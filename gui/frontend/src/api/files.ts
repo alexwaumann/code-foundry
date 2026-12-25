@@ -35,6 +35,8 @@ export interface FileReadView {
   /** "text/markdown", "image/png", "text/plain; charset=utf-8", … ("" when not found). */
   mime: string;
   modifiedAtMs: number | null;
+  /** The real file's etag, another one after every change: what a save replaces (api/unsaved.ts). "" for nothing there. */
+  etag: string;
   notFound: boolean;
   isDir: boolean;
   /** The file is in a temp folder, or otherwise outside home: it can be read and not saved. */
@@ -76,7 +78,7 @@ function decodeText(bytes: Uint8Array): { text: string; lossless: boolean } {
 
 /** What a tab edits where no file is yet: an empty text document at `path`, nothing on disk behind it. */
 export function blankFile(path: string, realPath = ""): FileReadView {
-  return { path, realPath, mode: 0, size: 0, truncated: false, truncatedStart: false, offset: 0, media: false, binary: false, mime: "text/plain", modifiedAtMs: null, notFound: false, isDir: false, outsideHome: false, text: "", lossless: true, image: null, pdf: null };
+  return { path, realPath, mode: 0, size: 0, truncated: false, truncatedStart: false, offset: 0, media: false, binary: false, mime: "text/plain", modifiedAtMs: null, etag: "", notFound: false, isDir: false, outsideHome: false, text: "", lossless: true, image: null, pdf: null };
 }
 
 /** Whether a MIME type is an image the webview can show (`image/svg+xml` included). */
@@ -119,6 +121,7 @@ export function toFileReadView(r: ReadFileResponse): FileReadView {
     binary: r.binary,
     mime: r.mimeType,
     modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null,
+    etag: r.etag,
     notFound: r.notFound,
     isDir: r.isDir,
     outsideHome: r.outsideHome,
@@ -153,11 +156,13 @@ export async function readFileTail(baseDir: string, path: string, conn: DaemonCo
 export interface FileVersion {
   size: number;
   modifiedAtMs: number | null;
+  /** The file's etag, when the daemon gave one: it tells versions apart where size and time do not. */
+  etag?: string;
 }
 
-/** One version of a file as a string, for telling it from another. */
+/** One version of a file as a string, for telling it from another: its etag, else its size and time. */
 export function versionStamp(v: FileVersion): string {
-  return `${String(v.size)}:${String(v.modifiedAtMs)}`;
+  return v.etag || `${String(v.size)}:${String(v.modifiedAtMs)}`;
 }
 
 /** FilesystemService.WriteFile's answer. A conflict wrote nothing. */

@@ -30,6 +30,7 @@ import { fileTab } from "@/surfaces/fileTarget";
 import { fakeLayoutState, layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
 import { useLayoutStore } from "./layout";
 import { useUiStore } from "./ui";
+import { fakeUnsaved, resetFakeUnsaved, versionEtag } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
@@ -46,11 +47,15 @@ vi.mock("@/lib/codeEditor", () => ({
 const api = vi.hoisted(() => ({ write: vi.fn(), read: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
-  writeFile: api.write,
   readFile: api.read,
 }));
+// The daemon holds the unsaved text, and saves it through the writes the tests answer.
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as Promise<FileWriteView>));
 
-const view = (over: Partial<FileReadView> = {}): FileReadView => ({ path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null, ...over });
+const view = (over: Partial<FileReadView> = {}): FileReadView => {
+  const v = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null, ...over };
+  return { ...v, etag: over.etag ?? versionEtag(v) };
+};
 const gone = () => view({ notFound: true, text: null, lossless: false, size: 0, modifiedAtMs: null });
 const written = (over: Partial<FileWriteView> = {}): FileWriteView => ({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false, ...over });
 
@@ -105,12 +110,13 @@ beforeEach(async () => {
   await resetFakeLayout("spaces");
   api.write.mockReset();
   api.read.mockReset();
+  resetFakeUnsaved();
 });
 
 afterEach(() => {
   lib.drafts.clear();
   lib.attached.clear();
-  useFileEditStore.setState({ sessions: {} });
+  useFileEditStore.setState({ sessions: {}, held: {} });
   useConfirmStore.setState({ pending: null });
 });
 
@@ -219,8 +225,10 @@ describe("saveFile", () => {
     await editing("a=22\n");
     api.write.mockResolvedValue(written());
     await expect(saveFile(KEY)).resolves.toBe("saved");
-    expect(api.write).toHaveBeenCalledWith("/w", "/w/.env", "a=22\n", expect.objectContaining({ size: 4, modifiedAtMs: 100 }), {});
-    expect(edit()).toMatchObject({ dirty: false, conflict: null, busy: false, view: { text: "a=22\n", size: 5, modifiedAtMs: 200 } });
+    // The daemon writes what it holds over the version the text was typed over.
+    expect(api.write).toHaveBeenCalledWith("", "/w/.env", "a=22\n", expect.objectContaining({ etag: "4:100" }), {});
+    expect(edit()).toMatchObject({ dirty: false, conflict: null, busy: false, view: { text: "a=22\n", size: 5, etag: "5:200" } });
+    expect(fakeUnsaved.has("/w/.env")).toBe(false);
     // The document is not fed back: a new `file` prop would reset the caret and history.
     expect(edit()?.seed).toBe("a=1\n");
   });
@@ -302,12 +310,13 @@ describe("saveFile", () => {
   });
 
   it.each([
-    ["changed", written({ conflict: true }), "changed"],
-    ["gone", written({ conflict: true, notFound: true, size: 0, modifiedAtMs: null }), "deleted"],
-  ])("a conflict (%s) keeps the draft and its baseline", async (_name, answer, conflict) => {
+    ["changed", view({ size: 9, modifiedAtMs: 300 }), "changed"],
+    ["gone", gone(), "deleted"],
+  ])("a conflict (%s) keeps the draft and its baseline", async (_name, disk, conflict) => {
     await editing("a=22\n");
     const key = edit()?.stateKey ?? "";
-    api.write.mockResolvedValue(answer);
+    api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(disk);
     await expect(saveFile(KEY)).resolves.toBe("conflict");
     expect(edit()).toMatchObject({ conflict, dirty: true, busy: false, view: { size: 4, modifiedAtMs: 100 } });
     expect(lib.drafts.get(key)).toBe("a=22\n");
@@ -316,11 +325,12 @@ describe("saveFile", () => {
   it("Overwrite forces, and a deleted file comes back as the baseline", async () => {
     await editing("a=22\n");
     api.write.mockResolvedValue(written({ conflict: true, notFound: true }));
+    api.read.mockResolvedValue(gone());
     await saveFile(KEY);
     api.write.mockResolvedValue(written());
     await expect(saveFile(KEY, { force: true })).resolves.toBe("saved");
     expect(api.write.mock.lastCall?.[4]).toEqual({ force: true });
-    expect(edit()).toMatchObject({ conflict: null, dirty: false, view: { notFound: false, modifiedAtMs: 200 } });
+    expect(edit()).toMatchObject({ conflict: null, dirty: false, view: { notFound: false, etag: "5:200" } });
   });
 
   it.each([
@@ -492,7 +502,7 @@ describe("a write and a reload never overlap", () => {
     expect(api.read).not.toHaveBeenCalled();
     finish(written());
     await saving;
-    expect(edit()).toMatchObject({ dirty: false, conflict: null, revision: 0, view: { text: "mine\n", modifiedAtMs: 200 } });
+    expect(edit()).toMatchObject({ dirty: false, conflict: null, revision: 0, view: { text: "mine\n", etag: "5:200" } });
   });
 
   it("Discard waits out a Save", async () => {
@@ -735,7 +745,7 @@ describe("closing a dirty tab", () => {
   });
 });
 
-describe("file.save", () => {
+describe("cmd+S (file.write)", () => {
   const select = () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
   };
@@ -765,8 +775,8 @@ describe("file.save", () => {
     expect(canSaveFile()).toBe(true);
     api.write.mockResolvedValue(written());
     presentFileSave();
-    expect(api.write).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => {
+      expect(api.write).toHaveBeenCalledTimes(1);
       expect(edit()?.dirty).toBe(false);
     });
   });
@@ -785,11 +795,11 @@ describe("file.save", () => {
     api.write.mockResolvedValue(written());
     presentFileSave();
     wrap.remove();
-    expect(api.write).toHaveBeenCalledTimes(1);
-    expect(api.write.mock.lastCall?.[1]).toBe("/w/.env");
     await vi.waitFor(() => {
+      expect(api.write).toHaveBeenCalledTimes(1);
       expect(edit()?.dirty).toBe(false);
     });
+    expect(api.write.mock.lastCall?.[1]).toBe("/w/.env");
   });
 
   it("with the keyboard in a clean editor, saves nothing rather than the tab beside it", async () => {
@@ -866,11 +876,11 @@ describe("Save File from the palette", () => {
     presentFileSave();
     wrap.remove();
     input.remove();
-    expect(api.write).toHaveBeenCalledTimes(1);
-    expect(api.write.mock.lastCall?.[1]).toBe("/w/.env");
     await vi.waitFor(() => {
+      expect(api.write).toHaveBeenCalledTimes(1);
       expect(edit()?.dirty).toBe(false);
     });
+    expect(api.write.mock.lastCall?.[1]).toBe("/w/.env");
     expect(other()?.dirty).toBe(true);
   });
 
@@ -914,7 +924,9 @@ describe("Save File from the palette", () => {
     api.write.mockResolvedValue(written({ path: "/w/b.txt" }));
     presentFileSave();
     input.remove();
-    expect(api.write.mock.lastCall?.[1]).toBe("/w/b.txt");
+    await vi.waitFor(() => {
+      expect(api.write.mock.lastCall?.[1]).toBe("/w/b.txt");
+    });
     await new Promise((r) => requestAnimationFrame(r));
     expect(editor.focus).not.toHaveBeenCalled();
   });

@@ -9,6 +9,7 @@ import { makeTab } from "@/shell/host";
 import { useRecentFilesStore } from "./recentFiles";
 import { applyThreadListEvent, emptyThreads, replaceThreads, useThreadsStore } from "./threads";
 import { HOME, useUiStore, type Selection } from "./ui";
+import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 // The library's memory of a draft (lib/codeEditor.ts).
 const dropped = vi.hoisted(() => [] as string[]);
@@ -19,6 +20,9 @@ vi.mock("@/lib/codeEditor", () => ({
     dropped.push(k);
   },
 }));
+
+// The daemon holds the unsaved text; nothing here saves.
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), () => Promise.reject(new Error("no writes here"))));
 
 const listThreads = vi.hoisted(() => vi.fn());
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), listThreads }));
@@ -112,11 +116,12 @@ describe("startArchiveCleanup", () => {
   describe("a File tab with unsaved edits", () => {
     const file = { ...makeTab("files", "File"), id: "files:env", title: ".env" };
     const key = fileEditKey("thread:a", file.id);
-    const view: FileReadView = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 1, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
+    const view: FileReadView = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 1, etag: "e1", notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
     const session = () => useFileEditStore.getState().sessions[key];
 
     beforeEach(async () => {
       dropped.length = 0;
+      resetFakeUnsaved();
       await startEdit(key, { panelKey: "thread:a", tabId: file.id, base: "/w" }, view);
     });
     afterEach(() => {
@@ -126,12 +131,16 @@ describe("startArchiveCleanup", () => {
     it.each<[string, Parameters<typeof applyThreadListEvent>[1]]>([
       ["a removed event", { kind: "removed", id: "a" }],
       ["a snapshot without the thread", { kind: "snapshot", threads: [thread("b")], retiredUsage: [] }],
-    ])("the thread removed (%s) drops the draft: nothing could reach it again", (_name, event) => {
+    ])("the thread removed (%s) ends its tab's session, and its text waits in the daemon for the file's next tab", async (_name, event) => {
       noteDraft(key, "SECRET=draft\n");
       const stateKey = session()?.stateKey ?? "";
       useThreadsStore.setState((s) => applyThreadListEvent(s, event));
       expect(session()).toBeUndefined();
       expect(dropped).toContain(stateKey);
+      // A removal the window did not ask about (the CLI, a thread): the user said nothing of the text.
+      await vi.waitFor(() => {
+        expect(fakeUnsaved.get("/w/.env")?.text).toBe("draft");
+      });
     });
   });
 
@@ -144,7 +153,7 @@ describe("startArchiveCleanup", () => {
     };
 
     beforeEach(async () => {
-      await startEdit(key, { panelKey: "thread:a", tabId: file.id, base: "/w" }, { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null } satisfies FileReadView);
+      await startEdit(key, { panelKey: "thread:a", tabId: file.id, base: "/w" }, { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, etag: "e1", notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null } satisfies FileReadView);
       noteDraft(key, "SECRET=draft\n");
     });
     afterEach(() => {

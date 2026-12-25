@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileReadView } from "@/api/files";
+import type { FileReadView, FileWriteView } from "@/api/files";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
 import { fileEditKey, noteDraft, startEdit, useFileEditStore } from "./fileEdit";
-import { guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";
+import { confirmRestartOverHeld, guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";
 import { guardCommand } from "./commandGuards";
 import { layoutOf, pane, seedLayout, space, tab as layoutTab } from "@/test/shellLayout";
 import { applyLayoutOp } from "@/api/layout";
@@ -11,6 +11,7 @@ import { fileTab } from "@/surfaces/fileTarget";
 import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
 import { useLayoutStore } from "./layout";
 import { useThreadsStore } from "./threads";
+import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 const lib = vi.hoisted(() => ({ drafts: new Map<string, string>() }));
@@ -20,9 +21,10 @@ vi.mock("@/lib/codeEditor", () => ({
   forgetDraft: (k: string) => lib.drafts.delete(k),
 }));
 const api = vi.hoisted(() => ({ write: vi.fn() }));
-vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), writeFile: api.write }));
+// The daemon holds the unsaved text, and saves it through the writes the tests answer.
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as Promise<FileWriteView>));
 
-const view: FileReadView = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
+const view: FileReadView = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, etag: "4:100", notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
 const tab = fileTab({ project: "", base: "/w", path: ".env" });
 const PANEL = "thread:s-1";
 const KEY = fileEditKey(PANEL, tab.id);
@@ -47,12 +49,13 @@ const thread = (id: string, archived: boolean) => ({ id, name: `Thread ${id}`, a
 beforeEach(async () => {
   await resetFakeLayout("spaces");
   api.write.mockReset();
+  resetFakeUnsaved();
   useThreadsStore.setState({ order: ["s-1", "s-3"], byId: { "s-1": thread("s-1", false), "s-3": thread("s-3", false) } as never });
 });
 
 afterEach(() => {
   lib.drafts.clear();
-  useFileEditStore.setState({ sessions: {} });
+  useFileEditStore.setState({ sessions: {}, held: {} });
   useConfirmStore.setState({ pending: null });
 });
 
@@ -322,16 +325,63 @@ describe("restarting with unsaved files", () => {
     });
     answerAlternate();
     await expect(asked).resolves.toBe(true);
+    // Discarded: the daemon's copy went before the restart was let through.
+    expect(fakeUnsaved.has("/w/.env")).toBe(false);
+  });
+
+  it("the window's relaunch asks nothing: what was typed goes to the daemon first, which keeps it", async () => {
+    await dirty();
+    const asked = guardRestart({ window: "true" });
+    if (asked === true) throw new Error("did not hand in");
+    await expect(asked).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(fakeUnsaved.get("/w/.env")?.text).toBe("a=22\n");
+  });
+
+  it("Save writes it, and nothing is left for the daemon's own question", async () => {
+    await dirty();
+    api.write.mockResolvedValue({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
+    const asked = guardRestart();
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerConfirm(true);
+    await expect(asked).resolves.toBe(true);
+    expect(api.write).toHaveBeenCalledTimes(1);
+    expect(fakeUnsaved.list()).toEqual([]);
+  });
+});
+
+describe("the update dialog's restart", () => {
+  it("names the unsaved text no tab here asked about, and waits for a yes", async () => {
+    // A file and a link to it: one file.
+    useFileEditStore.setState({ held: { "/Users/dev/notes.md": "/Users/dev/notes.md", "/Users/dev/link.md": "/Users/dev/notes.md" } });
+    const asked = confirmRestartOverHeld();
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("The unsaved text of ~/notes.md is lost.");
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
+  });
+
+  it("with none held, goes on at once", () => {
+    expect(confirmRestartOverHeld()).toBe(true);
   });
 });
 
 describe("startFileEditGuards", () => {
-  it("guards archive, remove, space.remove and app.restart (also with --window), and its removal lets them all through", async () => {
+  it("guards archive, remove, space.remove and app.restart (the window's relaunch only hands in), and its removal lets them all through", async () => {
     await dirty();
     const ui = { activeThreadId: "s-1" } as never;
     const stop = startFileEditGuards();
     try {
-      for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}], ["app.restart", { window: "true" }]] as const) {
+      const relaunch = guardCommand("app.restart", { window: "true" }, ui);
+      expect(relaunch).not.toBe(true);
+      await expect(relaunch).resolves.toBe(true);
+      expect(useConfirmStore.getState().pending).toBeNull();
+      for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}]] as const) {
         const asked = guardCommand(name, args, ui);
         expect(asked, name).not.toBe(true);
         await vi.waitFor(() => {

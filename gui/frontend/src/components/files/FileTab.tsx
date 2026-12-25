@@ -13,13 +13,13 @@ import { Button } from "@/components/ui/button";
 import { dirPart, fileName, relativeTo, resolvePath } from "@/lib/filePath";
 import { tildify } from "@/lib/path";
 import { setPreviewMode, useCodeViewStore } from "@/stores/codeView";
-import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileEditKey, focusEditor, focusEditorLine, focusNextEditor, noteDraft, noteEditor, noteRead, observeRead, reloadDraft, saveFile, startEdit, stopEdit, useFileEdit } from "@/stores/fileEdit";
+import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileEditKey, focusEditor, focusEditorLine, focusNextEditor, keepOwnText, noteDraft, noteEditor, noteRead, observeRead, reloadDraft, resumeEdit, saveFile, startEdit, stopEdit, takeHeldText, useFileEdit, useHeld } from "@/stores/fileEdit";
 import { noteFileKeyboard, readerPlaceOf, useFileFindOpen } from "@/stores/fileFind";
 import { canTell, dismissAsk, fileFacts, saveAndTell } from "@/stores/fileRequest";
 import { fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
 import { CodeBody } from "./CodeBody";
 import { openInEditor, revealInFinder, type FilePlace } from "./fileActions";
-import { ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEditBar";
+import { BehindBand, ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEditBar";
 import { FileRequestBand } from "./FileRequestBand";
 import { FileActions, FileHeader, HeaderAction, HeaderMeta, ModeSwitch, WrapToggle } from "./FileHeader";
 import { findMissing } from "./findMissing";
@@ -100,6 +100,10 @@ export function FileTab({ target }: { target: FileTarget }) {
   useEffect(() => {
     if (read.data) observeRead(editKey, read.data);
   }, [editKey, read.data]);
+  // The file's unsaved text, which the daemon holds (this tab's before a reload, or another's):
+  // the tab opens on it, as it was left.
+  const unsavedHere = useHeld(read.data?.realPath ?? "", read.data?.path ?? "");
+  const hasSession = session !== undefined;
   // What a save wrote is what the viewer shows when editing stops.
   const savedView = session?.view;
   useEffect(() => {
@@ -148,6 +152,9 @@ export function FileTab({ target }: { target: FileTarget }) {
   const [refreshes, setRefreshes] = useState(0);
 
   const editable = held === null && canEdit(file) && kind?.edit !== false;
+  useEffect(() => {
+    if (!hasSession && unsavedHere && held === null && read.data && kind?.edit !== false) void resumeEdit(editKey, { panelKey, tabId, base }, read.data);
+  }, [hasSession, unsavedHere, held, read.data, kind, editKey, panelKey, tabId, base]);
   const startEditing = useCallback(
     (): Promise<void> => (read.data ? startEdit(editKey, { panelKey, tabId, base }, read.data, { create: wantsNew }) : Promise.resolve()),
     [read.data, editKey, panelKey, tabId, base, wantsNew],
@@ -321,6 +328,17 @@ export function FileTab({ target }: { target: FileTarget }) {
           onDismiss={() => {
             dismissAsk(editKey);
             backToEditor();
+          }}
+        />
+      )}
+      {session?.behind && (
+        <BehindBand
+          busy={session.busy}
+          onTake={() => {
+            startOver(takeHeldText(editKey));
+          }}
+          onKeep={() => {
+            void keepOwnText(editKey).then(backToEditor);
           }}
         />
       )}

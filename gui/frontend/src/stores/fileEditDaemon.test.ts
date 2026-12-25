@@ -1,0 +1,481 @@
+/**
+ * The daemon's copy of a File tab's unsaved text (stores/fileEdit.ts, api/unsaved.ts), against a
+ * fake daemon with the mock's own store (test/fakeUnsaved.ts): one test for each way a draft can
+ * end, or not, that a test can show.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FileReadView, FileWriteView } from "@/api/files";
+import { fileTab } from "@/surfaces/fileTarget";
+import { findTab, openTab } from "@/shell/host";
+import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
+import { fakeDaemon, fakeUnsaved, handedIn, resetFakeUnsaved, versionEtag } from "@/test/fakeUnsaved";
+import { answerAlternate, useConfirmStore } from "./confirm";
+import {
+  HAND_IN_MS,
+  discardDraft,
+  dropPanelDrafts,
+  editorOpening,
+  fileEditKey,
+  flushUnsaved,
+  keepOwnText,
+  noteDraft,
+  noteEditor,
+  observeRead,
+  reloadDraft,
+  resumeEdit,
+  saveFile,
+  startEdit,
+  startUnsavedSync,
+  takeHeldText,
+  useFileEditStore,
+} from "./fileEdit";
+import { confirmCloseFile } from "./fileRequest";
+import { useHealthStore } from "./health";
+
+vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
+
+// The library's memory: a draft per key.
+const lib = vi.hoisted(() => ({ drafts: new Map<string, string>() }));
+vi.mock("@/lib/codeEditor", () => ({
+  loadCodeEditor: () => Promise.resolve(),
+  draftText: (k: string) => lib.drafts.get(k) ?? null,
+  forgetDraft: (k: string) => {
+    lib.drafts.delete(k);
+  },
+}));
+
+const api = vi.hoisted(() => ({ write: vi.fn(), read: vi.fn() }));
+vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), readFile: api.read }));
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as Promise<FileWriteView>));
+
+const ENV = "/w/.env";
+const view = (over: Partial<FileReadView> = {}): FileReadView => {
+  const v = { path: ENV, realPath: ENV, mode: 0o600, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null, ...over };
+  return { ...v, etag: over.etag ?? versionEtag(v) };
+};
+const gone = () => view({ notFound: true, text: null, lossless: false, size: 0, modifiedAtMs: null });
+const written = (over: Partial<FileWriteView> = {}): FileWriteView => ({ path: ENV, size: 5, modifiedAtMs: 200, conflict: false, notFound: false, ...over });
+
+const tab = fileTab({ project: "", base: "/w", path: ".env" });
+const A = { panelKey: "thread:s-1", tabId: tab.id, base: "/w" };
+const B = { panelKey: "thread:s-3", tabId: tab.id, base: "/w" };
+const KEY = fileEditKey(A.panelKey, A.tabId);
+const OTHER = fileEditKey(B.panelKey, B.tabId);
+const edit = (key = KEY) => useFileEditStore.getState().sessions[key];
+const held = () => fakeUnsaved.get(ENV)?.text;
+
+/** A session on screen for `target` (its tab open), its document `text`, typed. */
+async function typed(text: string, target = A, read = view()): Promise<string> {
+  const key = fileEditKey(target.panelKey, target.tabId);
+  if (!findTab(target.panelKey, tab.id)) {
+    openTab(target.panelKey, tab);
+    await layoutSettled();
+  }
+  await startEdit(key, target, read);
+  const s = edit(key);
+  if (!s) throw new Error("no session");
+  noteEditor(key, { focus: vi.fn(), caret: () => null, select: vi.fn(), focusInPlace: vi.fn() });
+  lib.drafts.set(s.stateKey, text);
+  noteDraft(key, text);
+  return key;
+}
+
+/** The user types on in `key`'s document. */
+function type(text: string, key = KEY): void {
+  const s = edit(key);
+  lib.drafts.set(s?.stateKey ?? "", text);
+  noteDraft(key, text);
+}
+
+/** A window that reloaded: this one's sessions and the library's drafts are gone, the daemon's text is not. */
+function reloadWindow(): void {
+  useFileEditStore.setState({ sessions: {}, held: {} });
+  lib.drafts.clear();
+}
+
+beforeEach(async () => {
+  await resetFakeLayout("spaces");
+  api.write.mockReset();
+  api.read.mockReset();
+  resetFakeUnsaved();
+});
+
+afterEach(async () => {
+  await flushUnsaved();
+  vi.useRealTimers();
+  lib.drafts.clear();
+  useFileEditStore.setState({ sessions: {}, held: {} });
+  useConfirmStore.setState({ pending: null });
+});
+
+describe("handing the text in", () => {
+  /** The tab open, then the clock the test's own (the layout's fake settles on real timers). */
+  const fakeClock = async () => {
+    openTab(A.panelKey, tab);
+    await layoutSettled();
+    vi.useFakeTimers();
+  };
+
+  it("goes once typing rests, the last text only: no call per keystroke", async () => {
+    await fakeClock();
+    await typed("a=2\n");
+    type("a=22\n");
+    type("a=222\n");
+    expect(handedIn).toEqual([]);
+    await vi.advanceTimersByTimeAsync(HAND_IN_MS);
+    expect(handedIn.map((h) => h.text)).toEqual(["a=222\n"]);
+    // Typed over the version the tab read.
+    expect(fakeUnsaved.get(ENV)).toMatchObject({ base: "4:100", text: "a=222\n" });
+    expect(useFileEditStore.getState().held[ENV]).toBe(ENV);
+  });
+
+  it("at once when the window hides", async () => {
+    await fakeClock();
+    const stop = startUnsavedSync();
+    try {
+      await typed("a=2\n");
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.waitFor(() => {
+        expect(held()).toBe("a=2\n");
+      });
+    } finally {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+      stop();
+    }
+  });
+
+  it("a document typed back to the file lets the daemon's copy go", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    type("a=1\n");
+    await flushUnsaved();
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+    expect(useFileEditStore.getState().held[ENV]).toBeUndefined();
+  });
+
+  it("a full daemon says so in the tab, which keeps the text", async () => {
+    await typed("a=2\n");
+    // Other files' texts take all the room: 64 MiB, two bytes short.
+    const mib = "x".repeat(1 << 20);
+    for (let i = 0; i < 63; i++) fakeUnsaved.edit(`/w/big${String(i)}`, "", mib, "1:1");
+    fakeUnsaved.edit("/w/last", "", mib.slice(2), "1:1");
+    await flushUnsaved();
+    expect(edit()?.failure).toContain("Only this tab has these edits: Code Foundry holds 64 MiB of unsaved text");
+    expect(edit()?.dirty).toBe(true);
+    // Typing does not clear it; a hand-in that goes does.
+    type("a=3\n");
+    expect(edit()?.failure).toContain("Only this tab has these edits");
+    fakeUnsaved.discard("/w/last", "");
+    await flushUnsaved();
+    expect(edit()?.failure).toBeNull();
+    expect(held()).toBe("a=3\n");
+  });
+});
+
+describe("how a draft ends", () => {
+  it("save: the daemon writes what it holds and lets it go", async () => {
+    await typed("a=2\n");
+    api.write.mockResolvedValue(written());
+    await expect(saveFile(KEY)).resolves.toBe("saved");
+    expect(api.write.mock.lastCall?.[2]).toBe("a=2\n");
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+    expect(useFileEditStore.getState().held[ENV]).toBeUndefined();
+  });
+
+  it("save conflict: nothing written, and the text stays with the tab and the daemon", async () => {
+    await typed("a=2\n");
+    api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(view({ size: 9, modifiedAtMs: 300 }));
+    await expect(saveFile(KEY)).resolves.toBe("conflict");
+    expect(edit()).toMatchObject({ conflict: "changed", dirty: true });
+    expect(held()).toBe("a=2\n");
+  });
+
+  it("Discard: the daemon's copy goes", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    await discardDraft(KEY);
+    await flushUnsaved();
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+  });
+
+  it("Reload over a conflict: the daemon's copy goes", async () => {
+    await typed("a=2\n");
+    observeRead(KEY, view({ size: 9, modifiedAtMs: 300, text: "theirs\n" }));
+    api.read.mockResolvedValue(view({ size: 9, modifiedAtMs: 300, text: "theirs\n" }));
+    await reloadDraft(KEY);
+    await flushUnsaved();
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+    expect(edit()).toMatchObject({ dirty: false, seed: "theirs\n" });
+  });
+
+  it("a tab closed with Discard: gone, unless another tab shows the file", async () => {
+    openTab(A.panelKey, tab);
+    openTab(B.panelKey, tab);
+    await layoutSettled();
+    await typed("a=2\n");
+    await flushUnsaved();
+    const asked = confirmCloseFile(A.panelKey, tab);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerAlternate();
+    await expect(asked).resolves.toBe(true);
+    await flushUnsaved();
+    // Thread s-3's tab shows the same file: it has the text still.
+    expect(held()).toBe("a=2\n");
+  });
+
+  it("a tab closed with Discard, the only one of its file: gone", async () => {
+    openTab(A.panelKey, tab);
+    await layoutSettled();
+    await typed("a=2\n");
+    await flushUnsaved();
+    const asked = confirmCloseFile(A.panelKey, tab);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerAlternate();
+    await asked;
+    await flushUnsaved();
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+  });
+
+  it("a tab that has not opened its file's text since a reload asks before it closes", async () => {
+    openTab(A.panelKey, tab);
+    await layoutSettled();
+    await typed("a=2\n");
+    await flushUnsaved();
+    reloadWindow();
+    useFileEditStore.setState({ held: { [ENV]: ENV } });
+    api.read.mockResolvedValue(view());
+    const asked = confirmCloseFile(A.panelKey, tab);
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.title).toBe("Save changes to .env?");
+    });
+    useConfirmStore.setState({ pending: null });
+  });
+
+  it("a thread removed without a question (the CLI): its text waits in the daemon for the file's next tab", async () => {
+    await typed("a=2\n");
+    dropPanelDrafts(A.panelKey);
+    await flushUnsaved();
+    expect(edit()).toBeUndefined();
+    expect(held()).toBe("a=2\n");
+  });
+
+  it("the file deleted on disk: the tab says so, and the text stays", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    observeRead(KEY, gone());
+    expect(edit()).toMatchObject({ conflict: "deleted", dirty: true });
+    expect(held()).toBe("a=2\n");
+    // Overwrite makes the file again from what the daemon holds.
+    api.write.mockResolvedValue(written());
+    await expect(saveFile(KEY, { force: true })).resolves.toBe("saved");
+    expect(api.write.mock.lastCall?.slice(2)).toEqual(["a=2\n", expect.anything(), { force: true }]);
+  });
+
+  it("a thread writing over it: Changed on disk, and the text stays", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    observeRead(KEY, view({ size: 7, modifiedAtMs: 150, text: "THREAD\n" }));
+    expect(edit()).toMatchObject({ conflict: "changed", dirty: true });
+    expect(held()).toBe("a=2\n");
+    // Save does not write over the thread's version; Overwrite does, over that version only.
+    api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(view({ size: 7, modifiedAtMs: 150, text: "THREAD\n" }));
+    await expect(saveFile(KEY)).resolves.toBe("conflict");
+    expect(api.write.mock.lastCall?.[3]).toMatchObject({ etag: "4:100" });
+    api.write.mockResolvedValue(written());
+    await expect(saveFile(KEY, { force: true })).resolves.toBe("saved");
+    expect(api.write.mock.lastCall?.[3]).toMatchObject({ etag: "7:150" });
+  });
+});
+
+describe("two tabs of one file", () => {
+  it("the one that is behind is refused, says so, and loses nothing", async () => {
+    await typed("mine\n");
+    await flushUnsaved();
+    await typed("theirs\n", B);
+    await flushUnsaved();
+    expect(edit(OTHER)?.behind).toBe(true);
+    expect(held()).toBe("mine\n");
+    expect(lib.drafts.get(edit(OTHER)?.stateKey ?? "")).toBe("theirs\n");
+    // Typing in it hands in nothing while it is behind.
+    type("theirs, more\n", OTHER);
+    await flushUnsaved();
+    expect(held()).toBe("mine\n");
+  });
+
+  it("Keep mine: its text goes in over the other", async () => {
+    await typed("mine\n");
+    await flushUnsaved();
+    await typed("theirs\n", B);
+    await flushUnsaved();
+    await keepOwnText(OTHER);
+    await flushUnsaved();
+    expect(held()).toBe("theirs\n");
+    expect(edit(OTHER)?.behind).toBe(false);
+    // Now the first is behind.
+    type("mine, more\n");
+    await flushUnsaved();
+    expect(edit()?.behind).toBe(true);
+  });
+
+  it("Use theirs: it opens on the other text", async () => {
+    await typed("mine\n");
+    await flushUnsaved();
+    await typed("theirs\n", B);
+    await flushUnsaved();
+    await takeHeldText(OTHER);
+    expect(edit(OTHER)).toMatchObject({ behind: false, seed: "mine\n", dirty: true, revision: 1 });
+    // It goes on from there.
+    type("mine, and more\n", OTHER);
+    await flushUnsaved();
+    expect(held()).toBe("mine, and more\n");
+  });
+
+  it("the other discarded: the one behind hands its own in", async () => {
+    await typed("mine\n");
+    await flushUnsaved();
+    await typed("theirs\n", B);
+    await flushUnsaved();
+    await discardDraft(KEY);
+    await flushUnsaved();
+    expect(held()).toBe("theirs\n");
+    expect(edit(OTHER)?.behind).toBe(false);
+  });
+});
+
+describe("a window that goes and comes back", () => {
+  it("a reload: the tab opens on the text, dirty, as it was left", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    reloadWindow();
+    await resumeEdit(KEY, A, view());
+    expect(edit()).toMatchObject({ dirty: true, seed: "a=2\n", conflict: null });
+    // And it saves over the version it was typed over.
+    api.write.mockResolvedValue(written());
+    await expect(saveFile(KEY)).resolves.toBe("saved");
+    expect(api.write.mock.lastCall?.[3]).toMatchObject({ etag: "4:100" });
+  });
+
+  it("a reload after the file moved on: the conflict band, not a clean tab", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    reloadWindow();
+    await resumeEdit(KEY, A, view({ size: 9, modifiedAtMs: 300, text: "newer\n" }));
+    expect(edit()).toMatchObject({ dirty: true, seed: "a=2\n", conflict: "changed" });
+  });
+
+  it("a reload after the file went: Deleted on disk", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    reloadWindow();
+    await resumeEdit(KEY, A, gone());
+    expect(edit()).toMatchObject({ dirty: true, seed: "a=2\n", conflict: "deleted" });
+  });
+
+  it("a reload in the middle of a hand-in: what got there is what comes back", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    type("a=22\n");
+    // The window goes before the next hand-in leaves.
+    reloadWindow();
+    await resumeEdit(KEY, A, view());
+    expect(edit()?.seed).toBe("a=2\n");
+  });
+
+  it("a new file's text comes back as a new file", async () => {
+    const key = fileEditKey(A.panelKey, A.tabId);
+    await startEdit(key, A, gone(), { create: true });
+    const s = edit();
+    noteEditor(key, { focus: vi.fn(), caret: () => null, select: vi.fn(), focusInPlace: vi.fn() });
+    lib.drafts.set(s?.stateKey ?? "", "new\n");
+    noteDraft(key, "new\n");
+    await flushUnsaved();
+    reloadWindow();
+    await resumeEdit(KEY, A, gone());
+    expect(edit()).toMatchObject({ creating: true, dirty: true, conflict: null, seed: "new\n" });
+  });
+
+  it("the library let the draft go: it comes back from the daemon", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    const stateKey = edit()?.stateKey ?? "";
+    lib.drafts.clear();
+    editorOpening(KEY, stateKey);
+    expect(edit()).toMatchObject({ dirty: true, seed: "a=2\n", failure: null, revision: 1 });
+  });
+});
+
+describe("the daemon", () => {
+  const ok = (pid: number) => {
+    useHealthStore.setState({ status: "ok", health: { pid, version: "1", uptimeSeconds: 1 }, error: null });
+  };
+
+  it("restarted under a living window: every text is handed in again, over the version it was typed over", async () => {
+    ok(10);
+    const stop = startUnsavedSync();
+    try {
+      await typed("a=2\n");
+      await flushUnsaved();
+      // A new daemon holds nothing.
+      fakeUnsaved.reset();
+      ok(11);
+      await vi.waitFor(() => {
+        expect(held()).toBe("a=2\n");
+      });
+      expect(fakeUnsaved.get(ENV)?.base).toBe("4:100");
+      expect(edit()?.dirty).toBe(true);
+    } finally {
+      stop();
+    }
+  });
+
+  it("unreachable (the Mac slept): nothing shown, and it goes once the daemon answers", async () => {
+    useHealthStore.setState({ status: "error", health: null, error: "down" });
+    const stop = startUnsavedSync();
+    try {
+      fakeDaemon.down = true;
+      await typed("a=2\n");
+      await flushUnsaved();
+      expect(edit()?.failure).toBeNull();
+      fakeDaemon.down = false;
+      ok(10);
+      await vi.waitFor(() => {
+        expect(held()).toBe("a=2\n");
+      });
+    } finally {
+      stop();
+    }
+  });
+
+  it("answering late: a save waits for the hand-in before it, and what was typed after goes after it", async () => {
+    await typed("a=2\n");
+    let release: (w: FileWriteView) => void = () => undefined;
+    api.write.mockReturnValue(
+      new Promise<FileWriteView>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const saving = saveFile(KEY);
+    type("a=22\n");
+    const later = flushUnsaved();
+    await vi.waitFor(() => {
+      expect(api.write).toHaveBeenCalledTimes(1);
+    });
+    expect(api.write.mock.lastCall?.[2]).toBe("a=2\n");
+    release(written());
+    await saving;
+    await later;
+    // The later text is held over what the save wrote.
+    expect(fakeUnsaved.get(ENV)).toMatchObject({ text: "a=22\n", base: "5:200" });
+    expect(edit()?.dirty).toBe(true);
+  });
+});

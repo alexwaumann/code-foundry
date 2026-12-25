@@ -92,6 +92,10 @@ that changed.
 still have it. In memory only, since an edited file is often a secret. A tab's dot, the question before a close or a
 restart, and a thread's request to edit all come from that. So a view needs to say only: here is the text, save it, drop it.
 
+**Built:** the window hands its text in with `file.edit` a moment after typing stops, and at once before a save, a close,
+a hidden window or a restart; `file.write` without text saves it, and `file.discard` drops it. A plugin's view does the
+same once views call actions with a credential of their own.
+
 **Settled:** a view may read a protected file (`~/.npmrc`, `~/.ssh/config`) that the user opened in it, and no other. "The
 user opened it" means that the call came from the window's own controls, with the window's own credential: a click on a
 file, or a choice in the picker. The daemon then lets that one tab read that one file until it closes. If a thread or a

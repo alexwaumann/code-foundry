@@ -15,9 +15,9 @@ export function EditStatus({ dirty, creating }: { dirty: boolean; creating: bool
   );
 }
 
-/** file.save's chord on a button, wherever the user put it. */
+/** cmd+S's chord on a button (file.write's), wherever the user put it. */
 export function SaveChord() {
-  const chord = useCommandsStore((s) => s.commands.find((c) => c.name === "file.save")?.keybindings[0]);
+  const chord = useCommandsStore((s) => s.commands.find((c) => c.name === "file.write")?.keybindings[0]);
   return chord ? <span className="font-normal opacity-70">{formatChord(chord)}</span> : null;
 }
 
@@ -60,6 +60,26 @@ export function ConflictBand({ conflict, busy, onReload, onOverwrite }: { confli
       )}
       <Button variant="outline" size="xs" disabled={busy} onClick={onOverwrite} data-testid="file-overwrite">
         Overwrite
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Under the header, when another tab or window handed in newer unsaved text of this file: this
+ * tab's text is not the one Code Foundry keeps. Use theirs takes that text; Keep mine hands this
+ * one in over it.
+ */
+export function BehindBand({ busy, onTake, onKeep }: { busy: boolean; onTake: () => void; onKeep: () => void }) {
+  return (
+    <div className={cn(BAND, "bg-cf-warning-surface text-cf-warning-text")} role="status" data-testid="file-behind">
+      <TriangleAlert className="size-3 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">Another tab has newer unsaved edits</span>
+      <Button variant="ghost" size="xs" disabled={busy} onClick={onTake} data-testid="file-take-theirs">
+        Use theirs
+      </Button>
+      <Button variant="outline" size="xs" disabled={busy} onClick={onKeep} data-testid="file-keep-mine">
+        Keep mine
       </Button>
     </div>
   );

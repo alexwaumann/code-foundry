@@ -11,6 +11,7 @@ import { findTab, shownTab, tabPlace, targetOf, type Tab } from "@/shell/host";
 import { fakeLayoutState, layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
+import { resetFakeUnsaved, versionEtag } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
@@ -29,12 +30,15 @@ const calls = vi.hoisted(() => [] as string[]);
 const api = vi.hoisted(() => ({ write: vi.fn(), read: vi.fn(), send: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
-  writeFile: (...args: unknown[]) => {
-    calls.push("write");
-    return api.write(...args) as Promise<FileWriteView>;
-  },
   readFile: api.read,
 }));
+// The daemon holds the unsaved text, and saves it through the writes the tests answer.
+vi.mock("@/api/unsaved", async (orig) =>
+  (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...args) => {
+    calls.push("write");
+    return api.write(...args) as Promise<FileWriteView>;
+  }),
+);
 vi.mock("./commands", async (orig) => ({
   ...(await orig<typeof import("./commands")>()),
   invokeConfirmed: (name: string, args: Record<string, string>) => {
@@ -48,7 +52,10 @@ const SECRET = "API_KEY=sk-live-4242\n";
 const ENV = "/w/.env";
 const PANEL = "thread:s-1";
 const ASK = { id: "ask-1", thread: "s-1", note: "Put the key on line 2" };
-const view = (over: Partial<FileReadView> = {}): FileReadView => ({ path: ENV, realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null, ...over });
+const view = (over: Partial<FileReadView> = {}): FileReadView => {
+  const v = { path: ENV, realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null, ...over };
+  return { ...v, etag: over.etag ?? versionEtag(v) };
+};
 const missing = () => view({ notFound: true, text: null, lossless: false, size: 0, modifiedAtMs: null });
 const written = (over: Partial<FileWriteView> = {}): FileWriteView => ({ path: ENV, size: SECRET.length, modifiedAtMs: 200, conflict: false, notFound: false, ...over });
 
@@ -85,6 +92,7 @@ beforeEach(async () => {
   api.write.mockReset();
   api.read.mockReset();
   api.send.mockReset();
+  resetFakeUnsaved();
   api.send.mockResolvedValue({ ok: true });
   useFileEditStore.setState({ sessions: {} });
   useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Set up billing", projectId: "repo", worktreePath: "/w", workspaceId: "", pendingWorktreePath: "", state: "connected", linkedPullRequests: [], agentRuns: [] } as unknown as ThreadView }, order: ["s-1"] });
@@ -154,6 +162,7 @@ describe("Save and tell", () => {
   it("a conflict sends nothing, and the request stands", async () => {
     await asked(SECRET);
     api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(view({ size: 9, modifiedAtMs: 300 }));
     await expect(saveAndTell(KEY)).resolves.toBe("conflict");
     expect(calls).toEqual(["write"]);
     expect((await tab()).params.asker).toBe("s-1");
@@ -503,13 +512,14 @@ describe("a new file", () => {
     api.write.mockResolvedValue(written());
     await saveAndTell(KEY);
     expect(calls).toEqual(["write", "send thread.send"]);
-    expect(api.write).toHaveBeenCalledWith("/w", ENV, SECRET, expect.anything(), { create: true });
+    expect(api.write).toHaveBeenCalledWith("", ENV, SECRET, expect.anything(), { create: true });
     expect(edit()).toMatchObject({ creating: false, dirty: false });
   });
 
   it("a file that appeared is a conflict: nothing replaced, nothing sent", async () => {
     await fresh(SECRET);
     api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(view());
     await expect(saveAndTell(KEY)).resolves.toBe("conflict");
     expect(calls).toEqual(["write"]);
     expect(edit()).toMatchObject({ conflict: "changed", creating: true, dirty: true });
@@ -518,10 +528,11 @@ describe("a new file", () => {
   it("Overwrite after that goes with force, not create", async () => {
     await fresh(SECRET);
     api.write.mockResolvedValue(written({ conflict: true }));
+    api.read.mockResolvedValue(view());
     await saveFile(KEY);
     api.write.mockResolvedValue(written());
     await saveFile(KEY, { force: true });
-    expect(api.write).toHaveBeenLastCalledWith("/w", ENV, SECRET, expect.anything(), { force: true });
+    expect(api.write).toHaveBeenLastCalledWith("", ENV, SECRET, expect.objectContaining({ etag: "4:100" }), { force: true });
     expect(edit()).toMatchObject({ creating: false, conflict: null });
   });
 

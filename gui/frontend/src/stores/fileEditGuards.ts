@@ -2,20 +2,26 @@
  * What the user does that would end a File tab's unsaved edits for good asks first: archiving or
  * removing a thread (thread.archive, thread.remove from a button, a menu, the palette or a key),
  * removing a space (space.remove: the dialog's removeSpace and the palette or a key), and
- * restarting the app (app.restart, with or without --window; the update dialog's Restart now). Each dirty file
- * that would end, open or put away, gets the Save, Discard, Keep editing question; Keep editing
- * stops the whole command. A space's removal ends its threads' files when it archives them, and
- * always the File tabs it closes rather than puts away (unlinked ones, and linked ones with
- * "Closes with thread" off). Snoozing, closing a thread's tab or moving it put the files away
- * with their edits, so they ask nothing; so does daemon.stop, which leaves the window and its
- * edits up. With nothing dirty every guard answers true at once. A thread's model or the CLI asks
- * nobody: the edits are kept and come back when the file is opened again for that thread.
+ * restarting the app (app.restart; the update dialog's Restart now). Each dirty file that would
+ * end, open or put away, gets the Save, Discard, Keep editing question; Keep editing stops the
+ * whole command. Discard keeps the daemon's text of a file that a tab the command leaves shows. A
+ * space's removal ends its threads' files when it archives them, and always the File tabs it
+ * closes rather than puts away (unlinked ones, and linked ones with "Closes with thread" off).
+ * Snoozing, closing a thread's tab or moving it put the files away with their edits, so they ask
+ * nothing; so do the window's own relaunch (app.restart --window) and daemon.stop, which end the
+ * window or the daemon and not both: the daemon holds every text, and a window that stays hands
+ * them in again when it comes back (stores/fileEdit.ts startUnsavedSync). The daemon asks itself
+ * about the text it holds before it stops or restarts (command.UnsavedNote). With nothing dirty
+ * every guard answers true at once. A thread's model or the CLI asks nobody: the edits are kept,
+ * in the daemon, and come back when the file is opened again.
  */
 import type { UiContextView } from "@/api/command";
+import { tildify } from "@/lib/path";
 import { subtreeIds } from "@/lib/lineage";
 import { threadTargets } from "@/lib/threadBatch";
 import { registerCommandGuard } from "./commandGuards";
-import { dirtyEdits, fileEditKeyOfTab, fileEditOf } from "./fileEdit";
+import { requestConfirm } from "./confirm";
+import { dirtyEdits, fileEditKeyOfTab, fileEditOf, flushUnsaved, hasEdits, heldFiles } from "./fileEdit";
 import { confirmEndEdits } from "./fileRequest";
 import { spaceOfThread, useLayoutStore, type LayoutState } from "./layout";
 import { useThreadsStore } from "./threads";
@@ -43,6 +49,12 @@ export function dirtyEditsOfThreads(ids: readonly string[]): string[] {
   return dirtyEdits((s) => panels.has(s.panelKey));
 }
 
+/** The File tabs of these threads, by their session keys: what archiving or removing them ends. */
+function tabsOfThreads(ids: readonly string[]): (key: string) => boolean {
+  const panels = new Set(ids.map((id) => `thread:${id}`));
+  return (key) => panels.has(key.slice(0, key.indexOf("\u0000")));
+}
+
 function threadName(id: string): string {
   const name = useThreadsStore.getState().byId[id]?.name ?? "";
   return name ? `“${name}”` : "this thread";
@@ -54,7 +66,7 @@ export function guardArchive(args: Readonly<Record<string, string>>, ctx: Pick<U
   const keys = dirtyEditsOfThreads(ids);
   if (keys.length === 0) return true;
   const why = ids.length === 1 ? `Archiving ${threadName(ids[0] ?? "")} closes this file for good.` : "Archiving these threads closes this file for good.";
-  return confirmEndEdits(keys, why);
+  return confirmEndEdits(keys, why, tabsOfThreads(ids));
 }
 
 /** Remove follows the creator tree, including archived children (Manager.removeCascadeTargets).
@@ -73,7 +85,7 @@ export function guardRemove(args: Readonly<Record<string, string>>, ctx: Pick<Ui
   const keys = dirtyEditsOfThreads(ids);
   if (keys.length === 0) return true;
   const why = ids.length === 1 ? `Removing ${threadName(ids[0] ?? "")} closes this file for good.` : "Removing these threads closes this file for good.";
-  return confirmEndEdits(keys, why);
+  return confirmEndEdits(keys, why, tabsOfThreads(ids));
 }
 
 /**
@@ -90,7 +102,7 @@ function closedFileEdits(layout: Pick<LayoutState, "panes" | "tabs">, space: str
     if (layout.panes[tab.paneId]?.spaceId !== space) elsewhere.add(key);
     else if (tab.thread === "" || tab.stays === true) here.add(key);
   }
-  return [...here].filter((key) => !elsewhere.has(key) && fileEditOf(key)?.dirty === true);
+  return [...here].filter((key) => !elsewhere.has(key));
 }
 
 /**
@@ -102,17 +114,21 @@ export function guardRemoveSpace(space: string, archive: boolean): Promise<boole
   const layout = useLayoutStore.getState();
   if (!(space in layout.spaces) || layout.spaceOrder.length < 2) return true;
   let threadKeys: string[] = [];
+  let archived: (key: string) => boolean = () => false;
   if (archive) {
     const threads = useThreadsStore.getState();
     const ids = threads.order.filter((id) => threads.byId[id]?.archivedAtMs === null && spaceOfThread(layout, id) === space);
     threadKeys = dirtyEditsOfThreads(ids);
+    archived = tabsOfThreads(ids);
   }
   const asked = new Set(threadKeys);
-  const closedKeys = closedFileEdits(layout, space).filter((key) => !asked.has(key));
+  const closed = new Set(closedFileEdits(layout, space));
+  const closedKeys = [...closed].filter((key) => fileEditOf(key)?.dirty === true && !asked.has(key));
   if (threadKeys.length === 0 && closedKeys.length === 0) return true;
+  const ends = (key: string) => archived(key) || closed.has(key);
   return (async () => {
-    if (threadKeys.length > 0 && !(await confirmEndEdits(threadKeys, "Removing this space archives its threads, which closes this file for good."))) return false;
-    return closedKeys.length === 0 || confirmEndEdits(closedKeys, "Removing this space closes this file.");
+    if (threadKeys.length > 0 && !(await confirmEndEdits(threadKeys, "Removing this space archives its threads, which closes this file for good.", ends))) return false;
+    return closedKeys.length === 0 || confirmEndEdits(closedKeys, "Removing this space closes this file.", ends);
   })();
 }
 
@@ -134,11 +150,41 @@ export function guardSpaceRemoveCommand(args: Readonly<Record<string, string>>):
   return space ? guardRemoveSpace(space, args.archive === "true") : true;
 }
 
-/** Asks about every dirty file before the app restarts, which ends them all; true when it may. */
-export function guardRestart(): Promise<boolean> | true {
+/**
+ * Asks about every dirty file before the app restarts, which ends them all; true when it may.
+ * The window's own relaunch (`window`) ends none: the daemon keeps them, so it only hands in what
+ * has not gone yet. Either way, every call about the texts is answered first, so that the daemon's
+ * own question names only what is still held.
+ */
+export function guardRestart(args: Readonly<Record<string, string>> = {}): Promise<boolean> | true {
+  if (!hasEdits()) return true;
+  if (args.window === "true") return flushUnsaved().then(() => true);
   const keys = dirtyEdits(() => true);
-  if (keys.length === 0) return true;
-  return confirmEndEdits(keys, "Restarting Code Foundry closes this file.");
+  return (async () => {
+    if (keys.length > 0 && !(await confirmEndEdits(keys, "Restarting Code Foundry closes this file.", () => true))) return false;
+    await flushUnsaved();
+    return true;
+  })();
+}
+
+/** command.UnsavedNote: what a restart does to the daemon's unsaved text, as a sentence; "" for none. */
+export function unsavedNote(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  let list = paths.slice(0, 3).map(tildify).join(", ");
+  if (paths.length > 3) list += ` and ${String(paths.length - 3)} more`;
+  return paths.length === 1 ? `The unsaved text of ${list} is lost.` : `The unsaved text of ${String(paths.length)} files (${list}) is lost.`;
+}
+
+/**
+ * The update dialog's Restart now, which is its own question, so the daemon asks none: the
+ * unsaved text the daemon still holds after guardRestart (a file no tab has opened since a
+ * reload, a removed thread's, another window's) is named, and the restart waits for a yes. True
+ * at once when there is none, as this window last heard (stores/fileEdit.ts startUnsavedSync).
+ */
+export function confirmRestartOverHeld(): true | Promise<boolean> {
+  const held = heldFiles();
+  if (held.length === 0) return true;
+  return requestConfirm({ title: "Restart Code Foundry?", message: unsavedNote(held), confirmLabel: "Restart", centered: true });
 }
 
 /** Registers the guards; returns their removal. */
@@ -147,7 +193,7 @@ export function startFileEditGuards(): () => void {
     registerCommandGuard(ARCHIVE, guardArchive),
     registerCommandGuard(REMOVE, guardRemove),
     registerCommandGuard(SPACE_REMOVE, guardSpaceRemoveCommand),
-    ...RESTARTS.map((name) => registerCommandGuard(name, guardRestart)),
+    ...RESTARTS.map((name) => registerCommandGuard(name, (args) => guardRestart(args))),
   ];
   return () => {
     for (const remove of removals) remove();

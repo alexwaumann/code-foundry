@@ -157,6 +157,7 @@ What owns what:
 | | `gh` | everything from GitHub: one record for each pull request, polling, writes |
 | | `action` | the commands a user saves for a project, and their runs |
 | Window | `layout` | spaces, panes, tabs, drafts' places |
+| | `unsaved` | the text the user typed in the editor and has not saved, in memory only, one for each file |
 | | `terminal` | shells and what is on their screens |
 | | `notification` | the bell |
 | | `settings`, `usertheme`, `backdrop` | the settings file, the user's themes and backdrops |
@@ -467,7 +468,7 @@ every replacement, and the copies would differ, as they do already.
 | --- | --- |
 | The pull request views | what a pull request needs from the user; whether it can be merged and why not; which thread gets a task about it |
 | The diff view | one way to read a diff, for a checkout and for a pull request |
-| The file view | knowing of unsaved text, and asking before it is lost; telling a thread that the file it asked the user to edit was saved |
+| The file view | telling a thread that the file it asked the user to edit was saved (the daemon holds the unsaved text, and the questions before a restart or a stop come from it) |
 | The projects view | the actions for projects, worktrees and Git, open to a plugin's view |
 | 1.0.0 | pointing: quotes with their file and lines, and images, for any thread. A plugin's question to the user, asked once and answered once. Which threads need the user. Whether the Mac is online |
 | No date | checking a theme's contrast; drawing a page or a view for a check without a window |

@@ -13,14 +13,14 @@
  * true: with no write since the request and nothing to write, there is nothing to tell, and
  * cmd+S does nothing, as anywhere.
  */
-import { versionStamp } from "@/api/files";
+import { readFile, versionStamp } from "@/api/files";
 import { errorMessage } from "@/api/stream";
 import { fileName, relativeTo } from "@/lib/filePath";
 import { tildify } from "@/lib/path";
 import { plainLine, plainName, plainPath } from "@/lib/plainText";
-import { ASK_PARAMS, fileOfTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
+import { ASK_PARAMS, fileOfTab, fileTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
 import { requestChoice } from "./confirm";
-import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, noteEditFailure, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
+import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, heldShownElsewhere, isHeld, noteEditFailure, resumeEdit, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
 import { activateTab, findTab, setTabParams, type Tab } from "@/shell/host";
 import { deliverThreadPrompt } from "./threadInfo";
 import { useThreadsStore } from "./threads";
@@ -127,7 +127,7 @@ function saveTab(key: string): Promise<TellOutcome> {
   return askOf(fileEditOf(key)) ? saveAndTell(key) : saveFile(key);
 }
 
-/** file.save in this window. With nothing to save, nothing happens; the command is still handled. */
+/** cmd+S, file.write without text, in this window. With nothing to save, nothing happens; the command is still handled. */
 export function presentFileSave(): boolean {
   const key = focusedEdit();
   if (key === null) return true;
@@ -136,17 +136,33 @@ export function presentFileSave(): boolean {
   return true;
 }
 
+const CLOSE_LOSES = "Unsaved edits are lost if you discard them.";
+
 /**
  * Asked before a File tab closes (SurfaceSpec.beforeClose): a dirty one asks Save, Discard
  * or Keep editing. A save that does not go through keeps the tab, on screen, showing why.
  * Discard throws the edits away now: a closed tab's dirty session would otherwise wait for the
- * file to come back (stores/fileEdit.ts prune).
+ * file to come back (stores/fileEdit.ts prune). A tab that has not opened its file's unsaved
+ * text yet (the daemon holds it: after a reload, or from another tab) asks the same, unless
+ * another tab shows the file, which keeps it.
  */
 export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boolean> {
   const key = fileEditKey(panelKey, tab.id);
   const s = fileEditOf(key);
-  if (!s?.dirty) return true;
-  return askEnd(key, s, { title: tab.title, message: "Unsaved edits are lost if you discard them." });
+  if (s?.dirty) return askEnd(key, s, { title: tab.title, message: CLOSE_LOSES });
+  const target = s ? null : fileOfTab(tab);
+  const path = target ? (fileTab(target).params.path ?? "") : "";
+  if (!target || !isHeld(path) || heldShownElsewhere(path, key)) return true;
+  return (async () => {
+    try {
+      await resumeEdit(key, { panelKey, tabId: tab.id, base: target.base }, await readFile(target.base, path));
+    } catch {
+      // The text stays with the daemon, where the file's next tab finds it.
+      return true;
+    }
+    const now = fileEditOf(key);
+    return !now?.dirty || askEnd(key, now, { title: tab.title, message: CLOSE_LOSES });
+  })();
 }
 
 /**
@@ -155,17 +171,21 @@ export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boo
  * Keep editing. Resolves true when every one was saved or discarded; false at the first Keep
  * editing or failed save, and then nothing is to happen. `why` says what ends them.
  */
-export async function confirmEndEdits(keys: readonly string[], why: string): Promise<boolean> {
+export async function confirmEndEdits(keys: readonly string[], why: string, ends: (key: string) => boolean = (key) => keys.includes(key)): Promise<boolean> {
   for (const key of keys) {
     const s = fileEditOf(key);
     if (!s?.dirty) continue;
-    if (!(await askEnd(key, s, { title: "", message: `${why} Unsaved edits are lost if you discard them.` }))) return false;
+    if (!(await askEnd(key, s, { title: "", message: `${why} Unsaved edits are lost if you discard them.` }, ends))) return false;
   }
   return true;
 }
 
-/** The Save, Discard, Keep editing question about one session; true once it may end. */
-async function askEnd(key: string, s: FileEdit, opts: { title: string; message: string }): Promise<boolean> {
+/**
+ * The Save, Discard, Keep editing question about one session; true once it may end. `ends` says
+ * which File tabs the same question ends (by their session keys): Discard keeps the daemon's text
+ * of the file for any other tab that shows it.
+ */
+async function askEnd(key: string, s: FileEdit, opts: { title: string; message: string }, ends: (key: string) => boolean = (k) => k === key): Promise<boolean> {
   const answer = await requestChoice({
     title: `Save changes to ${fileName(s.view?.path ?? s.path) || opts.title}?`,
     message: opts.message,
@@ -182,7 +202,7 @@ async function askEnd(key: string, s: FileEdit, opts: { title: string; message: 
     return false;
   }
   if (answer === "alternate") {
-    discardEdit(key);
+    discardEdit(key, ends);
     return true;
   }
   if ((await saveTab(key)) === "saved") return true;

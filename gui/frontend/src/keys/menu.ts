@@ -50,7 +50,7 @@ function menuContext() {
       if (!current || !thread || tab?.thread !== thread.id) return null;
     }
     if (name === "file.goto" && (!current || !canFindIn(ctx.activeThreadId))) return null;
-    if (name === "file.save" && !canSaveFile()) return null;
+    if (name === "file.write" && !canSaveFile()) return null;
     if ((name === "terminal.quick" || name === "terminal.cycle") && !tab?.thread) return null;
     if ((name === "tab.close" || name === "pane.close" || name === "pane.fullscreen") && !tab) return null;
     if ((name.startsWith("terminal.") || name.startsWith("tab.") || name.startsWith("pane.")) && !shellDrawn()) return null;

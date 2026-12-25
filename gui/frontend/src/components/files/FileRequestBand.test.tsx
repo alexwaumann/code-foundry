@@ -12,16 +12,20 @@ import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { useThreadsStore } from "@/stores/threads";
 import { fileOfTab, type FileAsk, type FileTarget } from "@/surfaces/fileTarget";
 import { FileTab } from "./FileTab";
+import { resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 const disk = vi.hoisted(() => new Map<string, Partial<FileReadView>>());
 const api = vi.hoisted(() => ({ write: vi.fn(), send: vi.fn(), searched: [] as string[] }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
+// The daemon holds the unsaved text, and saves it through `api.write`.
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as never));
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
-  writeFile: api.write,
   readFile: (_base: string, path: string) => {
     const f = disk.get(path) ?? { notFound: true };
-    return Promise.resolve({ path, realPath: path, mode: 0o600, size: 0, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: null, notFound: false, isDir: false, outsideHome: false, text: null, lossless: false, image: null, pdf: null, ...f });
+    const fields = { path, realPath: path, mode: 0o600, size: 0, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: null, notFound: false, isDir: false, outsideHome: false, text: null, lossless: false, image: null, pdf: null, ...f };
+    // The daemon's etag stands for a version: here its size and time.
+    return Promise.resolve({ ...fields, etag: f.etag ?? (fields.notFound ? "" : `${String(fields.size)}:${String(fields.modifiedAtMs)}`) });
   },
 }));
 vi.mock("@/api/filesystem", async (orig) => ({
@@ -108,7 +112,7 @@ const tell = () => screen.getByTestId<HTMLButtonElement>("file-request-tell");
 beforeEach(async () => {
   await resetFakeLayout(threadSeed("s-1"));
   useThreadsStore.setState({ byId: { "s-1": thread("s-1", "Set up billing"), "s-2": thread("s-2", "Another") }, order: ["s-1", "s-2"] });
-  useCommandsStore.setState({ commands: [{ name: "file.save", keybindings: ["cmd+s"] } as never] });
+  useCommandsStore.setState({ commands: [{ name: "file.write", keybindings: ["cmd+s"] } as never] });
   disk.set(ENV, text);
   api.write.mockReset();
   api.send.mockReset();
@@ -120,7 +124,8 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   disk.clear();
-  useFileEditStore.setState({ sessions: {} });
+  useFileEditStore.setState({ sessions: {}, held: {} });
+  resetFakeUnsaved();
   useCommandsStore.setState({ commands: [] });
 });
 
@@ -303,6 +308,8 @@ describe("the band", () => {
     await screen.findByTestId("draft");
     type("A=2\n");
     api.write.mockResolvedValue({ path: ENV, size: 9, modifiedAtMs: 300, conflict: true, notFound: false });
+    // What the daemon found: another version.
+    disk.set(ENV, { ...disk.get(ENV), size: 9, modifiedAtMs: 300 });
     fireEvent.click(tell());
     await screen.findByTestId("file-conflict");
     expect(band()).not.toBeNull();
@@ -422,7 +429,7 @@ describe("a new file", () => {
     await waitFor(() => {
       expect(screen.getByTestId("file-edit-status").textContent).toBe("Editing");
     });
-    expect(api.write).toHaveBeenCalledWith("/Users/me/w", ENV, "A=1\n", expect.anything(), { create: true });
+    expect(api.write).toHaveBeenCalledWith("", ENV, "A=1\n", expect.anything(), { create: true });
     expect(api.send).toHaveBeenCalledWith({ thread: "s-1", text: "I saved .env. Continue without reading its values." });
     expect(screen.getByTestId("file-edit")).not.toBeNull();
   });

@@ -23,8 +23,9 @@ import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, byUser, callSignal, confirmedIn, givenArg, goQuote, callerUnnamed } from "../invoke";
+import { blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
+import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
 import { formatPageCheck, pageCheckFailed, type CheckedPage } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -227,10 +228,47 @@ function writeConflict(etag: string, create: boolean, at: string, found: { etag?
   return `${at} is there already, so nothing was written: to replace it, pass etag ${found.etag ?? ""}, which it has now`;
 }
 
+/** saveConflict: why the unsaved text was not written, and what to pass to write it after all. */
+function saveConflict(create: boolean, at: string, found: { etag?: string; notFound?: boolean }): string {
+  if (found.notFound && create) return `${at} is there now, and the unsaved text was not written`;
+  if (found.notFound) return `nothing is at ${at} now, so the unsaved text was not written: pass create to make the file again`;
+  if (create) return `${at} is there now, so the unsaved text was not written: pass etag ${found.etag ?? ""}, which it has now, to replace it`;
+  return `${at} changed since the unsaved text was typed over it, so nothing was written: pass etag ${found.etag ?? ""}, which it has now, to replace it`;
+}
+
+/** file.write without text: the window saves the unsaved text it handed in, over the file it was typed over unless etag or create says otherwise. */
+function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string, string>) {
+  if (!fromWindow(ctx)) {
+    throw new CommandError("invalid", "needs what the file is to hold: --text, or --contents in base64 for bytes. Without either it saves what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does that");
+  }
+  const files = disk(world);
+  const path = a.path ?? "", real = files.realOf(path);
+  const t = files.unsaved.get(real);
+  if (!t) throw new CommandError("unavailable", `${path} has no unsaved text: it was saved or dropped since, or Code Foundry restarted. Nothing was written`, true, { why: "changed" });
+  let etag = (a.etag ?? "").trim(), create = a.create === "true";
+  if (etag && create) throw new CommandError("invalid", "an etag names the file that is there, and create says that none is: pass one of the two");
+  if (!etag && !create) [etag, create] = [t.base, t.base === ""];
+  let out: ReturnType<MockFiles["writeFile"]>;
+  try {
+    out = files.writeFile({ baseDir: "", path, contents: new TextEncoder().encode(t.text), size: 0n, modifiedAt: 0n, force: false, create, etag, anywhere: true });
+  } catch (err) {
+    throw exportError(err);
+  }
+  const at = out.resolvedPath ?? path;
+  if (out.conflict) throw new CommandError("unavailable", saveConflict(create, at, out), true, { why: "changed" });
+  const size = Number(out.size ?? 0n);
+  const held = files.unsaved.saved(real, t.etag, out.etag ?? "");
+  return Promise.resolve({
+    message: `saved ${at} (${byteSize(size)})${held ? "; newer unsaved text came in meanwhile, and is held" : ""}`,
+    resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created: create, unsaved: held }),
+  });
+}
+
 /** file.write: anywhere but Code Foundry's own data, a file that is there only by its etag; asks nobody. */
 function writeCommand(world: World): CommandEntry {
   return verb("file.write", {
     run: (ctx, a) => {
+      if (!givenArg(ctx, "text") && !blankArg(ctx, "text") && !givenArg(ctx, "contents") && !blankArg(ctx, "contents")) return saveUnsaved(world, ctx, a);
       const contents = writeContents(ctx, a);
       const path = a.path ?? "", etag = (a.etag ?? "").trim(), create = a.create === "true";
       if (etag && create) throw new CommandError("invalid", "an etag names the file that is there, and create says that none is: pass one of the two");
@@ -244,12 +282,60 @@ function writeCommand(world: World): CommandEntry {
       const at = out.resolvedPath ?? path;
       if (out.conflict) throw new CommandError("unavailable", writeConflict(etag, create, at, out), true, { why: "changed" });
       const size = Number(out.size ?? 0n);
+      const held = disk(world).unsaved.has(disk(world).realOf(path));
       return Promise.resolve({
-        message: `${etag ? "replaced" : "made"} ${at} (${byteSize(size)})`,
-        resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created: !etag }),
+        message: `${etag ? "replaced" : "made"} ${at} (${byteSize(size)})${held ? "; the user has unsaved text of it in the app, which they now see as changed on disk" : ""}`,
+        resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created: !etag, unsaved: held }),
       });
     },
   });
+}
+
+/** notTheirs: a caller who may not touch the user's unsaved text. */
+function notTheirs(what: string): ConnectError {
+  return new ConnectError(`${what} what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does`, Code.PermissionDenied);
+}
+
+/** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window hands in, reads, saves and drops. */
+function unsavedCommands(world: World): CommandEntry[] {
+  return [
+    verb("file.edit", {
+      run: (ctx, a) => {
+        if (!fromWindow(ctx)) throw notTheirs("file.edit holds");
+        if (!givenArg(ctx, "text") && !blankArg(ctx, "text")) throw new CommandError("invalid", "needs the text, the whole file");
+        const files = disk(world);
+        const path = a.path ?? "", text = a.text ?? "";
+        const t = files.unsaved.edit(files.realOf(path), path, text, (a.etag ?? "").trim());
+        if (t === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
+        if (t === "large") throw new CommandError("invalid", `is ${byteSize(Buffer.byteLength(text))}, more than the ${byteSize(MAX_TEXT)} the editor takes`);
+        if (t === "full") throw new ConnectError(`Code Foundry holds ${byteSize(MAX_TOTAL)} of unsaved text, the most it keeps: save or discard another file's to make room`, Code.ResourceExhausted);
+        return Promise.resolve({ message: `holding the unsaved text of ${path}`, resultJson: JSON.stringify({ path: t.path, etag: t.etag }) });
+      },
+    }),
+    verb("file.discard", {
+      run: (ctx, a) => {
+        if (!fromWindow(ctx)) throw notTheirs("file.discard drops");
+        const files = disk(world);
+        const path = a.path ?? "", real = files.realOf(path);
+        const ok = files.unsaved.discard(real, (a.etag ?? "").trim());
+        if (ok === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} was handed in since, from another tab or window: nothing was dropped`, true, { why: "changed" });
+        return Promise.resolve({ message: ok ? `dropped the unsaved text of ${path}` : `${path} has no unsaved text`, resultJson: JSON.stringify({ path: real, discarded: ok }) });
+      },
+    }),
+    verb("file.unsaved", {
+      run: (_ctx, a) => {
+        const files = disk(world);
+        const entry = (t: { path: string; asked: string; etag: string; base: string; text: string }, text: boolean) => ({ path: t.path, asked: t.asked, etag: t.etag, ...(t.base && { base: t.base }), size: Buffer.byteLength(t.text), ...(text && { text: t.text }) });
+        if (a.path) {
+          const t = files.unsaved.get(files.realOf(a.path));
+          const out = t ? [entry(t, true)] : [];
+          return Promise.resolve({ message: `${String(out.length)} file`, resultJson: JSON.stringify({ files: out }) });
+        }
+        const out = files.unsaved.list().map((t) => entry(t, false));
+        return Promise.resolve({ message: `${String(out.length)} files`, resultJson: JSON.stringify({ files: out }) });
+      },
+    }),
+  ];
 }
 
 /** Filesystem.exportGuarded: the preview's guard over where an export lands. */
@@ -387,13 +473,8 @@ export const commands: AreaCommands = (world) => [
     },
   }),
   ...["page.find", "page.find.next", "page.find.previous"].map((name) => verb(name, { run: (ctx) => showView(world, ctx, name) })),
-  // Listed for the chord; the window presents it, and anything that invokes it is refused.
-  verb("file.save", {
-    run: () => {
-      throw new CommandError("unavailable", "file.save: not available in this context: only the user can save a draft, from the window");
-    },
-  }),
   writeCommand(world),
+  ...unsavedCommands(world),
   pageExportCommand(world),
   ...pageCommands(world),
 ];

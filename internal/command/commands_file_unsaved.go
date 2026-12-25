@@ -147,7 +147,7 @@ func (d FileWriteDeps) edit(_ context.Context, uctx Context, a Args) (Result, er
 	case errors.Is(err, unsaved.ErrTooLarge):
 		return Result{}, InvalidArg("text", "is %s, more than the %s the editor takes", byteSize(len(a.String("text"))), byteSize(unsaved.MaxText))
 	case errors.Is(err, unsaved.ErrFull):
-		return Result{}, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("Code Foundry holds %s of unsaved text, the most it keeps: save or discard another file's, and this one is taken. Until then it is only in this tab", byteSize(unsaved.MaxTotal)))
+		return Result{}, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("Code Foundry holds %s of unsaved text, the most it keeps: save or discard another file's to make room", byteSize(unsaved.MaxTotal)))
 	case err != nil:
 		return Result{}, err
 	}
