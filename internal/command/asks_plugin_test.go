@@ -38,17 +38,61 @@ func (s *skills) Install(context.Context, string, marketplace.Kind) (skill.Chang
 	return skill.Change{}, nil
 }
 
+// installed are what is installed: lint and pdf with an update on offer, sheet off.
+var installed = []skill.Installed{
+	{Kind: marketplace.KindPlugin, Name: "lint", Registry: "tools", Tier: marketplace.TierEnterprise, Version: "1.0.0", Enabled: true, Update: &skill.Offer{Version: "1.1.0"}},
+	{Kind: marketplace.KindSkill, Name: "pdf", Registry: "skills", Tier: marketplace.TierCommunity, By: "Ann", Version: "20260101", Enabled: true,
+		SetupScript: "install.sh", Dir: "/cf-test/skills/pdf", Update: &skill.Offer{Version: "20260301"}},
+	{Kind: marketplace.KindSkill, Name: "sheet", Registry: "skills", Version: "20260101"},
+	{Kind: marketplace.KindSkill, Name: "mine", Local: true},
+}
+
+func (s *skills) Snapshot() *skill.Snapshot { return &skill.Snapshot{Installed: installed} }
+
+func (s *skills) Updates(kind marketplace.Kind) []skill.Installed {
+	var out []skill.Installed
+	for _, in := range installed {
+		if in.Update != nil && (kind == "" || in.Kind == kind) {
+			out = append(out, in)
+		}
+	}
+	return out
+}
+
+func (s *skills) Update(context.Context, string, marketplace.Kind) ([]skill.Change, error) {
+	s.installs++
+	return nil, nil
+}
+
+func (s *skills) Enable(context.Context, string, marketplace.Kind) (skill.Change, error) {
+	s.installs++
+	return skill.Change{}, nil
+}
+
+func (s *skills) Disable(context.Context, string, marketplace.Kind) (skill.Change, error) {
+	s.installs++
+	return skill.Change{}, nil
+}
+
+func (s *skills) Setup(_ context.Context, name string) (skill.SetupPlan, error) {
+	if name != "pdf" {
+		return skill.SetupPlan{}, skill.ErrNoSetup
+	}
+	return skill.SetupPlan{Name: "pdf", Dir: "/cf-test/skills/pdf", Script: "install.sh", Argv: []string{"/bin/sh", "install.sh"}}, nil
+}
+
 type installFixture struct {
 	reg    *command.Registry
 	queue  *userQueue
 	plug   *commandtest.Plugin
 	pkgs   *commandtest.PluginRegistry
 	skills *skills
+	term   *commandtest.Terminal
 }
 
 func newInstallFixture(t *testing.T) installFixture {
 	t.Helper()
-	f := installFixture{reg: newRegistry(), queue: &userQueue{}, skills: &skills{},
+	f := installFixture{reg: newRegistry(), queue: &userQueue{}, skills: &skills{}, term: &commandtest.Terminal{},
 		plug: &commandtest.Plugin{Plugins: []*v1.Plugin{
 			{Name: "pulse", DisplayName: "Pulse", Version: "1.2.0", NeedsConsent: true, ConsentText: pulseConsent},
 			{Name: "notes", DisplayName: "Notes", Version: "0.3.0", Enabled: true},
@@ -62,12 +106,17 @@ func newInstallFixture(t *testing.T) installFixture {
 		pkgs: &commandtest.PluginRegistry{BrowseRes: &v1.BrowsePluginsResponse{Entries: []*v1.PluginIndexEntry{
 			{Name: "pulse", DisplayName: "Pulse", Version: "v1.2.0", Registry: "code-foundry"},
 			{Name: "diff", DisplayName: "Diff", Version: "1.0.0", Registry: "code-foundry", Bundled: true},
-		}}},
+		}}, UpdateRes: []command.PluginUpdate{
+			{Name: "notes", CurrentVersion: "0.3.0", Version: "0.4.0", Registry: "code-foundry"},
+			{Name: "board", CurrentVersion: "2.0.0", Version: "2.1.0", Registry: "code-foundry"},
+			{Name: "radar", CurrentVersion: "1.0.0", Version: "2.0.0", Registry: "elsewhere", InstalledFrom: "code-foundry"},
+		}},
 	}
 	if err := errors.Join(
 		command.RegisterPlugin(f.reg, f.plug),
 		command.RegisterPluginRegistry(f.reg, f.pkgs, f.plug, nil),
-		command.RegisterSkill(f.reg, command.SkillDeps{Skills: f.skills}),
+		command.RegisterSkill(f.reg, command.SkillDeps{Skills: f.skills, Terminal: f.term, Project: &commandtest.Project{Projects: actionProjects},
+			Thread: &commandtest.Thread{Current: &v1.Thread{ProjectId: "r1", WorktreePath: actFeat}}}),
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -164,6 +213,41 @@ func TestPluginsAsk(t *testing.T) {
 				" It has a setup script, which runs outside the sandbox when it is set up.",
 			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "pdf", "kind": "skill"}},
 		}},
+		{"a skill's setup script", "skill.setup", map[string]string{"skill": "pdf"}, &request.Ask{
+			Title: "Run the setup script of the skill pdf outside the sandbox?", Summary: "Set up the skill pdf", Command: "/bin/sh install.sh", Allow: "Run setup",
+			Note: "It runs in /cf-test/skills/pdf, in a terminal of its own, and does what the script there says then.",
+			Call: &request.Call{Command: "skill.setup", Args: map[string]string{"skill": "pdf"}},
+		}},
+		{"a skill that is off", "skill.enable", map[string]string{"skill": "sheet"}, &request.Ask{
+			Title: "Enable the skill sheet?", Summary: "Enable the skill sheet", Allow: "Enable",
+			Note: "It comes from the marketplace skills. Claude Code loads it in every new session, in Code Foundry and outside it.",
+			Call: &request.Call{Command: "skill.enable", Args: map[string]string{"skill": "sheet", "kind": "skill", "enabled": "true"}},
+		}},
+		{"a skill that is on", "skill.enable", map[string]string{"skill": "pdf"}, nil},
+		{"a skill off", "skill.enable", map[string]string{"skill": "pdf", "enabled": "false"}, nil},
+		{"a Claude Code plugin's update", "skill.update", map[string]string{"skill": "lint"}, &request.Ask{
+			Title: "Update the Claude Code plugin lint?", Summary: "Update the Claude Code plugin lint", Allow: "Update",
+			Note: "It comes from the marketplace tools (enterprise). It goes from 1.0.0 to 1.1.0. Claude Code loads the new version in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
+			Call: &request.Call{Command: "skill.update", Args: map[string]string{"skill": "lint@tools", "kind": "plugin"}},
+		}},
+		{"a skill with no update", "skill.update", map[string]string{"skill": "sheet"}, nil},
+		{"every update", "skill.update", nil, &request.Ask{
+			Title: "Update the plugins and skills that have an update?", Summary: "Update lint 1.1.0, pdf 20260301", Allow: "Update",
+			Note: "On offer now: lint 1.1.0, pdf 20260301. Claude Code loads the new versions in every new session, in Code Foundry and outside it, and a plugin's hooks and MCP servers run programs as you there." +
+				" What is on offer when you allow it is what updates.",
+			Call: &request.Call{Command: "skill.update", Args: map[string]string{}},
+		}},
+		{"a plugin's update", "plugin.update", map[string]string{"plugin": "notes"}, &request.Ask{
+			Title: "Update the plugin notes?", Summary: "Update the plugin notes", Allow: "Update",
+			Note: "From 0.3.0 to 0.4.0, from the registry code-foundry. The new version starts at once, and it can read your files and run programs as you.",
+			Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": "notes"}},
+		}},
+		{"every plugin's update", "plugin.update", nil, &request.Ask{
+			Title: "Update the plugins that are on?", Summary: "Update the plugins notes", Allow: "Update",
+			Note: "On offer now: notes 0.3.0 to 0.4.0, from the registry code-foundry. The new versions start at once, and they can read your files and run programs as you." +
+				" What is on offer when you allow it is what updates.",
+			Call: &request.Call{Command: "plugin.update", Args: map[string]string{}},
+		}},
 		{"a Claude Code plugin", "skill.install", map[string]string{"skill": "lint"}, &request.Ask{
 			Title: "Install the Claude Code plugin lint?", Summary: "Install the Claude Code plugin lint", Allow: "Install",
 			Note: "It comes from the marketplace tools (enterprise). Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
@@ -218,6 +302,36 @@ func TestPluginsAskOnlyInASandbox(t *testing.T) {
 	}
 }
 
+// The consent to run a plugin's code is the user's to give: a thread out of the sandbox asks it
+// too, with the card a sandboxed one gets, whatever it says with its call. Installing without
+// enabling, and enabling what the user agreed to before, ask it nothing.
+func TestConsentAsksInEveryThread(t *testing.T) {
+	for _, tt := range []struct {
+		name, command string
+		args          map[string]string
+		title         string // "" for none
+	}{
+		{"enabling", "plugin.enable", map[string]string{"plugin": "pulse"}, "Enable the plugin Pulse 1.2.0?"},
+		{"installing and enabling", "plugin.install", map[string]string{"ref": "pulse", "enable": "true"}, "Install the plugin Pulse 1.2.0?"},
+		{"installing", "plugin.install", map[string]string{"ref": "pulse"}, ""},
+		{"enabling again", "plugin.enable", map[string]string{"plugin": "board"}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInstallFixture(t)
+			if _, err := f.reg.Invoke(t.Context(), byThread("s-free"), tt.command, tt.args, command.Confirmed(true), command.Yes("thread")); err != nil {
+				t.Fatal(err)
+			}
+			a := f.queue.take()
+			switch {
+			case tt.title == "" && (a != nil || f.changed() != 1):
+				t.Errorf("asked %+v, %d changes", a, f.changed())
+			case tt.title != "" && (a == nil || a.Title != tt.title || f.changed() != 0):
+				t.Errorf("asked %+v, %d changes", a, f.changed())
+			}
+		})
+	}
+}
+
 // A request holds what its question bound as it was, sealed only when the yes carries it out:
 // a daemon that restarted in between, with a seal of its own, carries it out still, and the
 // thread that reads the request cannot hand the values on as its own.
@@ -267,7 +381,17 @@ func (f installFixture) changed() int {
 		}
 	}
 	for _, c := range f.pkgs.Requests() {
-		if _, ok := c.(command.InstallPluginParams); ok {
+		switch c := c.(type) {
+		case command.InstallPluginParams:
+			n++
+		case commandtest.UpdatePlugins:
+			if !c.Check {
+				n++
+			}
+		}
+	}
+	for _, c := range f.term.Requests() {
+		if _, ok := c.(command.CreateTerminalParams); ok {
 			n++
 		}
 	}

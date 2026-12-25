@@ -17,8 +17,9 @@ import (
 // What a thread's call asks the user first (docs/PLUGIN-VIEWS.md section 4). A sandboxed
 // thread cannot reach the network or write outside its folders, but the daemon can, and does
 // what the thread asks. So the calls that would get past that are put before the user, and
-// so, for every thread, is what speaks for them. A command says beside its own definition
-// which of its calls these are (Command.Asks); everything else asks nothing.
+// so, for every thread, is what speaks for them or is their consent to give. A command says
+// beside its own definition which of its calls these are (Command.Asks); everything else asks
+// nothing.
 //
 // Such a call answers at once: it waits, with the request's id (AskedResult), and the thread
 // is woken with the result. Nothing that the caller says answers the question, neither --yes
@@ -58,6 +59,12 @@ type AskedResult struct {
 	State     pageapi.RequestState `json:"state" doc:"pending while it waits for the user, and running when they had allowed it for the thread before."`
 }
 
+// consentOfAgent reports a thread's call whose question is the user's consent (Command.Consent):
+// only the user can give it, so it is asked in every thread, as it is in a sandboxed one.
+func (c Command) consentOfAgent(ctx context.Context, uctx Context, args Args) bool {
+	return uctx.Agent && c.Consent && (c.ConfirmIf == nil || c.ConfirmIf(ctx, uctx, args))
+}
+
 // reasonArg is the argument that every command with Asks has beside its own (Register).
 var reasonArg = notForPages(ArgSpec{Name: "reason", Type: String,
 	Description: "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"})
@@ -75,7 +82,7 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 	r.mu.RLock()
 	queue := r.queue
 	r.mu.RUnlock()
-	if !c.AsksUnsandboxed && queue != nil && !queue.Sandboxed(uctx.CallerThreadID) {
+	if !c.AsksUnsandboxed && queue != nil && !queue.Sandboxed(uctx.CallerThreadID) && !c.consentOfAgent(ctx, uctx, args) {
 		return Result{}, false, nil
 	}
 	a, err := c.Asks(ctx, uctx, args)

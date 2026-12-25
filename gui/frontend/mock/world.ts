@@ -6653,7 +6653,7 @@ export class World {
       }
     } else if (entry.asks) {
       // Registry.ask: a sandboxed thread's call that gets past its sandbox waits for the user's yes.
-      const asked = this.requests.gate(name, entry.asks, call, values);
+      const asked = this.requests.gate(name, entry.asks, call, values, !!decl?.consent && confirmWanted());
       if (asked) return Promise.resolve(asked);
     }
     if (decl?.confirm) {

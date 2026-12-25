@@ -152,6 +152,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				kindArg,
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
 			},
+			Asks: updateSkillAsk(d.Skills),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("check") {
 					ups := d.Skills.Updates(kindOf(a))
@@ -215,6 +216,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				"of the active thread or worktree; when it exits 0 the skill no longer needs setup.",
 			Category: "Skill",
 			Args:     []ArgSpec{{Name: "skill", Type: String, Required: true, Positional: true, Description: "The skill's name"}},
+			Asks:     setupSkillAsk(d.Skills),
 			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
 				plan, err := d.Skills.Setup(ctx, a.String("skill"))
 				if err != nil {

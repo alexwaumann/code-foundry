@@ -321,7 +321,7 @@ What agents make, and what people add to the app.
 | `plugin.install` ⚿ | **ref**, enable, watch, build, force, fresh | Install a plugin, or link a folder. With `watch`, build it again on each change. A folder that is only linked is not watched, and `watch` or `build` go with `enable`. | `plugin.dev` |
 | `plugin.enable` ⚿ | **plugin**, enabled | Turn a plugin on or off. | `plugin.disable` |
 | `plugin.restart` | **plugin** | Re-read a plugin's manifest and start it afresh, also after it failed. |  |
-| `plugin.update` | plugin | Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. |  |
+| `plugin.update` ⚿ | plugin | Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. |  |
 | `plugin.uninstall` ⚿ | **plugin**, purge | Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). |  |
 
 ### skill
@@ -331,9 +331,9 @@ What agents make, and what people add to the app.
 | `skill.list` ᴿ | skill, worktree, user | The skills that are installed, or those in the `.claude` folders of checkouts and of the user. | `skill.installed`, `checkout.skills` |
 | `skill.search` ᴿ | query, tier, kind, fresh, *list* | A search of what the marketplaces offer, best match first, with the marketplaces themselves. | `skill.registries`, `skill.refresh` |
 | `skill.install` ⚿ | **skill** | Install a skill. |  |
-| `skill.enable` | **skill**, plugin, enabled | Turn a skill on or off, also one of a plugin. | `skill.disable`, `plugin.skills.enable`, `plugin.skills.disable` |
-| `skill.setup` | **skill** | Run a skill's setup in a terminal. |  |
-| `skill.update` | skill | Update skills. |  |
+| `skill.enable` ⚿ | **skill**, plugin, enabled | Turn a skill on or off, also one of a plugin. | `skill.disable`, `plugin.skills.enable`, `plugin.skills.disable` |
+| `skill.setup` ⚿ | **skill** | Run a skill's setup in a terminal. |  |
+| `skill.update` ⚿ | skill | Update skills. |  |
 | `skill.uninstall` | **skill** | Uninstall a skill from a marketplace. |  |
 
 ### mcp
@@ -478,15 +478,17 @@ The app itself.
 
 ## What asks first
 
-Settled. 20 actions wait for the user when a thread, or an HTML page, calls them. The user's own clicks and terminal
+Settled. 24 actions wait for the user when a thread, or an HTML page, calls them. The user's own clicks and terminal
 do not ask, beyond the usual question before something is deleted. An installed plugin does not ask either: installing it
 was the question, and its backend can run programs anyway. What a thread can do anyway with `gh`, `git` or its own tools
 asks nothing here: Claude's permission mode has judged it. What runs a command or reads a
-terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
+terminal asks only in a sandboxed thread, except the consent to a plugin that the user has not agreed to (`plugin.install`
+with `enable`, `plugin.enable`), which every thread asks. A thread's `--yes` answers the ordinary "are you sure" of the
+rest, and only the window and the user's own terminal answer for the user. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
 
 | Why | Actions |
 | --- | --- |
-| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`), `terminal.quick` (with `run`), `terminal.send`, `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `skill.install`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
+| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send`, `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
 | Reads what the user typed or saw | `terminal.text` (a terminal that was not started for its own command) |
 | Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop` |
 

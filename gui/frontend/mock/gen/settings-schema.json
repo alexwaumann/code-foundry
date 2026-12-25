@@ -1748,7 +1748,7 @@
     {
       "key": "keybindings.plugin.enable --enabled=false",
       "title": "Disable Plugin",
-      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents in your own terminal; a thread's call asks you). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.enable --enabled=false",
@@ -1758,7 +1758,7 @@
     {
       "key": "keybindings.plugin.enable",
       "title": "Enable Plugin",
-      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents in your own terminal; a thread's call asks you). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.enable",

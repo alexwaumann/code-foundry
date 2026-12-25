@@ -49,7 +49,7 @@ import {
   type SurfaceInit,
 } from "../pluginFormat";
 import type { PluginMenuGroupJSON } from "../pluginManifests";
-import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder } from "../pluginAsks";
+import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -521,6 +521,7 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.update", {
+      asks: (_ctx, a) => updatePluginAsk(world, a),
       run: async (_ctx, a) => {
         const check = yes(a, "check");
         const updates = await plugins.update(a.plugin ?? "", check);

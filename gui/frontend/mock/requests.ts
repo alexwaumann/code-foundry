@@ -21,7 +21,7 @@ import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { declaredCommand, type DeclaredCommand } from "./gen";
-import { askingThread, callerThread, confirmedIn, sealed, type CallContext } from "./invoke";
+import { askingThread, callerThread, sealed, type CallContext } from "./invoke";
 import { openTerminalTab } from "./terminalCommands";
 import { deliverAnswer, quoted, wakeTextMessage } from "./wakeText";
 import type { ConfirmNeeded, World } from "./world";
@@ -183,15 +183,16 @@ export class MockRequests {
 
   /**
    * Registry.ask (asks.go): a call that has to be asked does not run. Its answer, or undefined
-   * when the call goes on: not a thread's or a page's, a page's that the user confirmed, a thread
-   * that is not sandboxed, or nothing to ask.
+   * when the call goes on: not a thread's or a page's, a page's that the user confirmed (its yes up
+   * front answers nothing here), a thread that is not sandboxed, or nothing to ask. consent: the
+   * call's question is the user's consent (Command.Consent), which a thread out of the sandbox asks too.
    */
-  gate(name: string, asks: (ctx: CallContext, a: Record<string, string>) => MockAsk | null, call: CallContext, values: Record<string, string>): { message: string; resultJson: string } | undefined {
+  gate(name: string, asks: (ctx: CallContext, a: Record<string, string>) => MockAsk | null, call: CallContext, values: Record<string, string>, consent = false): { message: string; resultJson: string } | undefined {
     const agent = askingThread(call) !== "";
     const page = !agent && call.origin === CallOrigin.PAGE;
-    if (!agent && !page || page && confirmedIn(call)) return undefined;
+    if (!agent && !page || page && call.answer === true) return undefined;
     const thread = callerThread(call);
-    if (!this.sandboxed(thread)) return undefined;
+    if (!this.sandboxed(thread) && !(agent && consent)) return undefined;
     const a = asks(call, values);
     if (!a) return undefined;
     if (page) throw this.question(name, a);

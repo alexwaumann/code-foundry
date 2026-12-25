@@ -83,11 +83,7 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 		return nil, err
 	}
 	uctx := identified(ctx, callerContext(req.Msg.GetContext()))
-	opts := []command.InvokeOption{command.Confirmed(req.Msg.GetConfirmed())}
-	if req.Msg.GetYes() {
-		opts = append(opts, command.Yes(yesFrom(uctx)))
-	}
-	res, err := h.reg.Invoke(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs(), opts...)
+	res, err := h.reg.Invoke(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs(), answers(uctx, req.Msg)...)
 	if err != nil {
 		return nil, commandError(req.Msg.GetName(), err)
 	}
@@ -246,9 +242,33 @@ func identified(ctx context.Context, uctx command.Context) command.Context {
 	return uctx
 }
 
+// answers is what a call says to its command's question. Only the window's credential answers
+// for the user (confirmed): the window asked them, or it is their own terminal. An agent's
+// confirmed, which a thread's --yes sends, says yes up front as a page's does (command.Yes): it
+// answers an ordinary "are you sure", and leaves asked what is the user's to agree to.
+func answers(uctx command.Context, req *v1.InvokeCommandRequest) []command.InvokeOption {
+	yes := req.GetYes()
+	var opts []command.InvokeOption
+	if uctx.Agent {
+		yes = yes || req.GetConfirmed()
+	} else {
+		opts = append(opts, command.Confirmed(req.GetConfirmed()))
+	}
+	if yes {
+		opts = append(opts, command.Yes(yesFrom(uctx)))
+	}
+	return opts
+}
+
 // yesFrom is who says yes to a command's question up front, as the log names it: not which
 // page, since the log does not name a user's file.
 func yesFrom(uctx command.Context) string {
+	switch {
+	case uctx.Agent && uctx.Thread != "":
+		return "thread"
+	case uctx.Agent:
+		return "agent"
+	}
 	switch uctx.Origin {
 	case command.OriginPage:
 		return "page"

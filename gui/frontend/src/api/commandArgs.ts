@@ -130,7 +130,7 @@ export interface CommandArgNames {
   "plugin.secrets.delete": "key" | "plugin";
   "plugin.secrets.list": "plugin";
   "plugin.uninstall": "plugin" | "purge" | "reason";
-  "plugin.update": "check" | "fresh" | "plugin";
+  "plugin.update": "check" | "fresh" | "plugin" | "reason";
   "pr.auto-merge": "head" | "method" | "number" | "on" | "repo";
   "pr.checkbox": "checked" | "index" | "number" | "repo" | "text";
   "pr.close": "closed" | "number" | "repo";
@@ -170,13 +170,13 @@ export interface CommandArgNames {
   "settings.open": "focus" | "page" | "setting";
   "settings.reset": "key" | "reason";
   "settings.set": "key" | "reason" | "value";
-  "skill.enable": "enabled" | "kind" | "plugin" | "skill";
+  "skill.enable": "enabled" | "kind" | "plugin" | "reason" | "skill";
   "skill.install": "kind" | "reason" | "skill";
   "skill.list": "skill" | "user" | "worktree";
   "skill.search": "after" | "fresh" | "kind" | "limit" | "query" | "tier";
-  "skill.setup": "skill";
+  "skill.setup": "reason" | "skill";
   "skill.uninstall": "kind" | "skill";
-  "skill.update": "check" | "kind" | "skill";
+  "skill.update": "check" | "kind" | "reason" | "skill";
   "space.focus": "focus" | "index" | "space";
   "space.move": "index" | "space";
   "space.new": "focus" | "name";

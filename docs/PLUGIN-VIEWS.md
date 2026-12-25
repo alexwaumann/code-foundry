@@ -111,7 +111,7 @@ asks. Today `terminal.new --run` runs any command outside the sandbox, and a que
 
 **When it asks.** Claude's permission mode has already judged the call, so Code Foundry asks only where the call would get
 past that: a command that the daemon runs outside the sandbox, a plugin or skill that is installed, a terminal that the user
-works in, and a few actions that speak for the user. They are the 20 marked in [the list](PLUGIN-ACTIONS.md#what-asks-first).
+works in, and a few actions that speak for the user. They are the 24 marked in [the list](PLUGIN-ACTIONS.md#what-asks-first).
 
 - **These ask nothing.** `pr.merge`, `pr.auto-merge`, `pr.review`, `worktree.delete`, `git.branch.delete`,
   `action.run`, `file.write`, and settings. A thread changes several settings with one call.
@@ -124,6 +124,12 @@ works in, and a few actions that speak for the user. They are the 20 marked in [
   recorded there. `save-as` is there for a page that wants the user to pick the place, not as a limit.
 - Only a sandboxed thread asks before it runs a command or reads a terminal. Another one could do it itself. What speaks for the
   user asks in every thread.
+- An update of a plugin that is on, a skill's setup script, and an update or a switch on of a Claude Code plugin or skill ask as
+  their install does: what they bring runs as the user, or Claude Code loads it in every session. A shell started again in place
+  of one that ran another program (`terminal.new --replace`) runs that program again, and asks as a command line does.
+- Only the window and the user's own terminal answer for the user (`confirmed`). A thread's `--yes` answers the ordinary "are
+  you sure" of an action that needs no yes from the user, and nothing else: the consent to a plugin that the user has not
+  agreed to is asked in every thread.
 - **Claude Code says whether it is sandboxed**: `sandbox_enabled` in the `system/init` message that starts each turn (tested on
   2.1.354, on and off). It has read every settings file by then, the managed ones too, so the daemon reads none, and there is
   no setting of our own. The field is not documented. When it is missing or unknown, the thread counts as sandboxed, so an

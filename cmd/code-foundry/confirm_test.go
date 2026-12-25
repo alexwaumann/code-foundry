@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
@@ -164,6 +165,57 @@ func TestInvokeBindConfirm(t *testing.T) {
 			}
 			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
 				t.Errorf("ran with digests %q, want %q", got, tt.want)
+			}
+			if !strings.Contains(stderr.String(), tt.wantStderr) {
+				t.Errorf("stderr = %q, want containing %q", stderr.String(), tt.wantStderr)
+			}
+		})
+	}
+}
+
+// TestThreadsYesLeavesConsent: in a thread, --yes answers an ordinary question and not the
+// user's consent, and the thread is told who answers that.
+func TestThreadsYesLeavesConsent(t *testing.T) {
+	ran := 0
+	reg := command.NewRegistry()
+	for _, c := range []command.Command{
+		{Name: "x.drop", Title: "X", Category: "X", Confirm: "Drop it?"},
+		{Name: "x.enable", Title: "X", Category: "X", Confirm: "Run their code?", Consent: true},
+	} {
+		c.Run = func(context.Context, command.Context, command.Args) (command.Result, error) {
+			ran++
+			return command.Result{Message: "done"}, nil
+		}
+		if err := reg.Register(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path, h := codefoundryv1connect.NewCommandServiceHandler(api.NewCommand(reg))
+	mux := http.NewServeMux()
+	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Agent: true, Thread: "s-1"})))
+	}))
+	srv := httptest.NewUnstartedServer(mux)
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	c := &client.Client{Command: codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)}
+	for _, tt := range []struct {
+		cmd        string
+		wantErr    error
+		wantStderr string
+	}{
+		{cmd: "x.drop"},
+		{cmd: "x.enable", wantErr: exits(3), wantStderr: "Run their code?\n--yes does not answer this here: only the user can, in the app or in their own terminal."},
+	} {
+		t.Run(tt.cmd, func(t *testing.T) {
+			ran = 0
+			var stdout, stderr bytes.Buffer
+			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
+				interactive: func() bool { return false }}
+			_, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, nil, true)
+			if !ended(err, tt.wantErr) || (ran == 1) != (tt.wantErr == nil) {
+				t.Fatalf("err = %v, ran %d, want %v\nstderr: %s", err, ran, tt.wantErr, stderr.String())
 			}
 			if !strings.Contains(stderr.String(), tt.wantStderr) {
 				t.Errorf("stderr = %q, want containing %q", stderr.String(), tt.wantStderr)
