@@ -41,6 +41,7 @@ import { useAttentionCount } from "@/stores/threads";
 import { startZoomSync } from "@/lib/zoom";
 import { useUiStore, type FocusRegion } from "@/stores/ui";
 import { startViewSync } from "@/stores/views";
+import { startUnsavedSync } from "@/stores/fileEdit";
 import { startFileEditGuards } from "@/stores/fileEditGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startEmberResetSync } from "@/stores/emberReset";
@@ -87,6 +88,8 @@ function startApp(): () => void {
     startPutAwayUndo(),
     startNextThread(),
     startFileEditGuards(),
+    // The unsaved text of File tabs, which the daemon holds: handed in again after it restarts.
+    startUnsavedSync(),
     startWelcomeSync(),
     startUpdateSync(),
     startMenuCommands(),

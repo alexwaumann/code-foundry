@@ -584,3 +584,70 @@ func TestFileURL(t *testing.T) {
 		})
 	}
 }
+
+// A page learns at once that a file gained or lost unsaved text, and nothing of the text: a
+// hand-in as the user types tells it nothing new. A file that is not there yet can have some.
+func TestFileStatSaysUnsaved(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newFilePages(t)
+		p.write("app/a.txt", "on disk")
+		ctx, leave := context.WithCancel(t.Context())
+		defer leave()
+		ch, err := p.m.WatchData(ctx, plugin.DataCall{Resource: "file.stat", Args: fmt.Sprintf(`{"path":%q}`, p.at("app/a.txt"))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := func(when string) pageapi.FileInfo {
+			t.Helper()
+			synctest.Wait()
+			select {
+			case s := <-ch:
+				if s.Err != nil {
+					t.Fatalf("%s: %v", when, s.Err)
+				}
+				if strings.Contains(string(s.Data), "secret") {
+					t.Fatalf("%s: the page heard the text: %s", when, s.Data)
+				}
+				var out pageapi.FileInfo
+				if err := json.Unmarshal(s.Data, &out); err != nil {
+					t.Fatal(err)
+				}
+				return out
+			default:
+				t.Fatalf("%s: nothing", when)
+			}
+			return pageapi.FileInfo{}
+		}
+		if next("at first").Unsaved {
+			t.Fatal("unsaved before anything was typed")
+		}
+		a := p.at("app/a.txt")
+		typed, err := p.d.Unsaved.Edit(a, a, "secret", "e")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := next("typed"); !got.Unsaved || got.Size != len("on disk") {
+			t.Fatalf("typed: %+v", got)
+		}
+		if _, err := p.d.Unsaved.Edit(a, a, "secret, longer", typed.Etag); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if len(ch) > 0 {
+			t.Fatal("a hand-in told the page something")
+		}
+		if _, err := p.d.Unsaved.Discard(a, ""); err != nil {
+			t.Fatal(err)
+		}
+		if next("dropped").Unsaved {
+			t.Fatal("unsaved after the text was dropped")
+		}
+		made := p.at("app/new.txt")
+		if _, err := p.d.Unsaved.Edit(made, made, "secret", ""); err != nil {
+			t.Fatal(err)
+		}
+		if info, err := p.stat(target(made)); err != nil || info.Exists || !info.Unsaved {
+			t.Fatalf("a new file's text: %+v, %v", info, err)
+		}
+	})
+}

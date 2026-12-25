@@ -66,6 +66,12 @@ var to100 = []Step{
 		Does: "Keys you changed for the thread commands (snooze, next thread, search, thread info, a new thread in a tab, asking for a theme) follow them to their new names",
 		Run:  renameKeys(keysWork),
 	},
+	// A step of its own, after keys-work: file.save was renamed after a tip build ran those.
+	{
+		To: "1.0.0", Name: "keys-file-save",
+		Does: "A key you changed for Save File follows it to its new name",
+		Run:  renameKeys(keysFileSave),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -212,6 +218,12 @@ var keysWork = map[string]string{
 	"view.thread-diff":       "thread.diff",
 	"view.thread-info":       "thread.info",
 	"view.usage":             "usage.open",
+}
+
+// keysFileSave is file.save, cmd+S in a File tab, which became file.write when the daemon came
+// to hold the unsaved text that it saves.
+var keysFileSave = map[string]string{
+	"file.save": "file.write",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

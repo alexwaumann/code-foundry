@@ -39,6 +39,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
@@ -135,6 +136,9 @@ type stores struct {
 	// stopProjectActivity stops the glue that tells project which worktrees have live
 	// threads and when a thread edited files (projectactivity.go).
 	stopProjectActivity func()
+	// unsaved holds the text the user typed in the app's editor and has not saved, in memory
+	// only: it outlives the window and dies with the daemon. It holds no resources.
+	unsaved *unsaved.Store
 	// files is the daemon's file-search candidate index, invalidated from project
 	// FSEvents (fileindex_watch.go); stopFileIndexWatch stops its subscriber.
 	files              *fsx.FileIndex
@@ -220,6 +224,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	}
 	s.themes.OnChange(func(snap *usertheme.Snapshot) { s.settings.SetThemes(snap.Set()) })
 	s.themes.Watch(ctx)
+	s.unsaved = unsaved.New(s.bus)
 	s.backdrops = backdrop.New(backdrop.Options{Dir: p.Backdrops(), Settings: s.settings, Bus: s.bus, Log: log.With("store", "backdrop")})
 	// Start-time settings (see internal/daemon/settings.go for the live ones).
 	cfg := s.settings.Settings()

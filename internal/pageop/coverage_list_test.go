@@ -114,6 +114,7 @@ var covered = map[string][]string{
 	"topic project.CheckoutChanged":     {"diff.get", "git.branch.list"},
 	"topic project.GitStatusChanged":    {"worktree.list"},
 	"topic project.FileWritten":         {"file.stat"},
+	"topic unsaved.Changed":             {"file.stat"},
 	"topic project.Event":               {"project.list", "worktree.list", "diff.get"},
 	"topic workspace.Event":             {"workspace.list"},
 	"topic operation.Event":             {"worktree.list"}, // it also says what the app opened in an editor, Finder or the browser, of which nothing is left to tell
@@ -444,6 +445,7 @@ var private = map[reason]map[string]string{
 	secret: {
 		"rpc Plugin.ListSecrets":   "the plugins' keys in the Keychain. A plugin has its own from the SDK",
 		"verb plugin.secrets.list": "as Plugin.ListSecrets",
+		"verb file.unsaved":        "what the user typed in the app's editor and did not save, theirs alone and often a key. file.stat tells that a file has some",
 	},
 	spoken: {
 		"rpc Dictation.Session":          "the words of a dictation as they are heard, for the composer or the paste that they go to",

@@ -9,7 +9,7 @@ import { daemonTooOld, type Restarting } from "@/lib/update";
 import { beforeRestart } from "./beforeRestart";
 import { invokeConfirmed, refreshCommands } from "./commands";
 import { getUiContext } from "./context";
-import { guardRestart } from "./fileEditGuards";
+import { confirmRestartOverHeld, guardRestart } from "./fileEditGuards";
 import { useHealthStore } from "./health";
 import { restartCutsOff } from "@/lib/thread";
 import { useThreadsStore } from "./threads";
@@ -109,12 +109,19 @@ async function restartApp(): Promise<void> {
  * renders progress from the status events; errors land in the dialog, not a toast.
  * Restart switches the dialog to "Restarting…" and keeps it open: the window goes away.
  * A restart or relaunch first asks about unsaved File-tab edits (guardRestart, as the palette's
- * app.restart does); Keep editing closes the dialog so the file is in front, and nothing runs.
+ * app.restart does); Keep editing closes the dialog so the file is in front, and nothing runs. A
+ * restart then names the unsaved text the daemon holds that no tab asked about, which the daemon's
+ * own question would have (confirmRestartOverHeld).
  */
 export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
   if (action === "restart" || action === "relaunch") {
-    const asked = guardRestart();
+    const asked = guardRestart(action === "relaunch" ? { window: "true" } : {});
     if (asked !== true && !(await asked)) {
+      closeUpdateDialog();
+      return false;
+    }
+    const over = action === "restart" ? confirmRestartOverHeld() : true;
+    if (over !== true && !(await over)) {
       closeUpdateDialog();
       return false;
     }

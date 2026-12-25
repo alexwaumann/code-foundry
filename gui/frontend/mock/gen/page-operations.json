@@ -2869,6 +2869,10 @@
         {
           "name": "editable",
           "type": "boolean"
+        },
+        {
+          "name": "unsaved",
+          "type": "boolean"
         }
       ]
     },
@@ -2982,6 +2986,10 @@
         },
         {
           "name": "created",
+          "type": "boolean"
+        },
+        {
+          "name": "unsaved",
           "type": "boolean"
         }
       ]

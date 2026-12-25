@@ -6,7 +6,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
-import { MockRequests } from "./requests";
+import { MockRequests, tildePath } from "./requests";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -48,6 +48,7 @@ import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
+import { unsavedNote } from "./unsaved";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { provisionalName } from "./areas/provisionalName";
 import { trimSpace } from "./goStrings";
@@ -1366,6 +1367,7 @@ export class World {
     () => {
       this.restartDaemon();
     },
+    (unless) => (this.files ? unsavedNote(this.files.unsaved.list(), unless, tildePath) : ""),
   );
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
@@ -5299,6 +5301,8 @@ export class World {
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {
+    // The unsaved text was in its memory alone.
+    this.files?.unsaved.reset();
     // The daemon's streams end as it stops: a watch learns the cut from its next snapshot.
     this.logs.endWatches();
     // Manager.Shutdown: nothing fires while it stops (a thread wake is recorded for the next

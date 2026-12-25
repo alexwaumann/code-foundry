@@ -170,8 +170,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - thread.info (commands_thread_info.go), the thread info card's toggle;
 //   - thread.next (commands_view_thread_next.go) and thread.goto (commands_view_thread_goto.go);
 //   - file.goto (commands_view_file_find.go), the file finder over the thread on screen, also
-//     in its Text mode (--text),
-//     and file.save (commands_view_file_save.go), the window's own save of a File tab.
+//     in its Text mode (--text). cmd+S is file.write's (commands_file_write.go).
 //
 // Links open through url.open (RegisterGitOps).
 func RegisterView(r *Registry, d ViewDeps) error {
@@ -265,6 +264,6 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.fileSaveCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }

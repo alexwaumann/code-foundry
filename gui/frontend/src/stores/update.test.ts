@@ -10,7 +10,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 // Whether unsaved File-tab edits let a restart go (fileEditGuards.ts guardRestart): true at once
 // when nothing is dirty; a promise after the question.
 const guardRestart = vi.hoisted(() => vi.fn<() => true | Promise<boolean>>(() => true));
-vi.mock("./fileEditGuards", () => ({ guardRestart }));
+vi.mock("./fileEditGuards", () => ({ guardRestart, confirmRestartOverHeld: () => true }));
 
 const getUpdateStatus = vi.hoisted(() => vi.fn());
 vi.mock("@/api/update", async (orig) => ({ ...(await orig<typeof import("@/api/update")>()), getUpdateStatus }));

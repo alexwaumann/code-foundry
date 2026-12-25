@@ -149,6 +149,8 @@ export class MockUpdater {
     private readonly restartDaemon: () => void = () => {
       this.comeBack();
     },
+    /** command.UnsavedNote over the unsaved text the daemon holds, which ending it loses. */
+    private readonly unsavedNote: (unless: string) => string = () => "",
   ) {
     this.reset();
   }
@@ -596,12 +598,12 @@ export class MockUpdater {
           args: [],
           // The window alone cuts nothing off.
           confirmIf: (_ctx, a) => a.window !== "true",
-          confirm: () => restartConfirm(this.downloadedTarget() ? `Install ${this.downloadedTarget()} and restart Code Foundry` : "Restart Code Foundry", this.restartCost()),
+          confirm: () => this.unsavedNote("") + restartConfirm(this.downloadedTarget() ? `Install ${this.downloadedTarget()} and restart Code Foundry` : "Restart Code Foundry", this.restartCost()),
           confirmLabel: restartLabel,
         }),
       },
       verb("daemon.stop", {
-        confirm: () => stopConfirm(this.restartCost()),
+        confirm: () => this.unsavedNote("unless a window that shows it stays open until the daemon starts again") + stopConfirm(this.restartCost()),
         run: () => {
           const n = this.restartCost();
           // The mock stays up: it has no process to stop, and no window could start it again.

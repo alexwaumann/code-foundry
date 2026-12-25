@@ -135,7 +135,7 @@ describe("keys in the File tab's code editor", () => {
         cmd({ name: "thread.find.next", keybindings: ["cmd+g"] }),
         cmd({ name: "view.back", keybindings: ["cmd+["] }),
         cmd({ name: "help.open", keybindings: ["cmd+/"] }),
-        cmd({ name: "file.save", keybindings: ["cmd+s"] }),
+        cmd({ name: "file.write", keybindings: ["cmd+s"] }),
         cmd({ name: "x.open", keybindings: ["cmd+j"] }),
         cmd({ name: "x.bare", keybindings: ["f"] }),
       ],
@@ -206,9 +206,9 @@ describe("keys in the File tab's code editor", () => {
   });
 });
 
-describe("file.save in the palette", () => {
+describe("file.write in the palette", () => {
   it("is listed only over a tab that is editing", () => {
-    expect(inPalette(cmd({ name: "file.save" }))).toBe(false);
+    expect(inPalette(cmd({ name: "file.write" }))).toBe(false);
   });
 });
 

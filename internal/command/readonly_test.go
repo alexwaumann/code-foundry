@@ -52,7 +52,7 @@ var readOnly = []string{
 	"thread.agents", "thread.list", "thread.search", "thread.snooze-options", "thread.read", "search.list", "thread.subscriptions", "thread.wait",
 
 	"usage.get",
-	"workspace.list", "worktree.list", "file.apps",
+	"workspace.list", "worktree.list", "file.apps", "file.unsaved",
 	"layout.get"}
 
 // Every registered command is classified on purpose: the read-only ones are exactly the

@@ -17,7 +17,8 @@ import type { SurfaceContext, SurfaceSpec } from "./types";
  * one per file: params { project, base, path, line?, endLine?, seq? } (surfaces/fileTarget.ts). F (and the list) bring back the panel's last File tab, so the
  * entry is live only while the panel has one; dimmed otherwise, and hidden for a thread
  * without a project until it has one. A tab editing its file marks unsaved edits in its
- * strip and asks before it closes (stores/fileEdit.ts).
+ * strip and asks before it closes (stores/fileEdit.ts), and so does one whose file has unsaved
+ * text that the daemon holds (from before a reload, or another tab's).
  */
 /**
  * The id FileTab keys its edit session by (fileTab(target).id: the file's path), whatever id the
@@ -36,7 +37,7 @@ export const filesSurface: SurfaceSpec = {
   available: (ctx: SurfaceContext) => (lastTabOf(FILE_KIND, ctx.panelKey) ? "enabled" : noProjectNow(ctx.selection) ? "hidden" : "disabled"),
   watches: [...NO_PROJECT_WATCHES, tabChanges],
   beforeClose: (panelKey, tab) => confirmCloseFile(panelKey, editTab(tab)),
-  useUnsaved: (panelKey, tab) => useFileDirty(fileEditKey(panelKey, editTab(tab).id)),
+  useUnsaved: (panelKey, tab) => useFileDirty(fileEditKey(panelKey, editTab(tab).id), tab.params.path),
   waiting: (tab) => (fileOfTab(tab)?.ask ? "A thread asked you to edit this file" : null),
   render: (tab) => {
     const target = fileOfTab(tab);

@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -24,6 +25,8 @@ import (
 type writeHome struct {
 	root, outside, checkout, own string
 	reg                          *command.Registry
+	// unsaved holds the window's unsaved text.
+	unsaved *unsaved.Store
 }
 
 func newWriteHome(t *testing.T) writeHome {
@@ -57,8 +60,8 @@ func newWriteHome(t *testing.T) writeHome {
 		}
 	}
 	grants := preview.NewGrants(preview.NewFloor(root, paths.New(h.own)))
-	h.reg = newRegistry()
-	if err := command.RegisterFileWrite(h.reg, command.FileWriteDeps{Files: api.NewFilesystem(root, projecttest.New(nil), grants)}); err != nil {
+	h.reg, h.unsaved = newRegistry(), unsaved.New(nil)
+	if err := command.RegisterFileWrite(h.reg, command.FileWriteDeps{Files: api.NewFilesystem(root, projecttest.New(nil), grants), Unsaved: h.unsaved}); err != nil {
 		t.Fatal(err)
 	}
 	return h

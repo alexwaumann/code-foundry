@@ -10,7 +10,7 @@ const enc = new TextEncoder();
 describe("toFileReadView", () => {
   it("decodes a text file as UTF-8", () => {
     const v = toFileReadView(
-      create(ReadFileResponseSchema, { contents: enc.encode("# Héllo\n"), size: 9n, mimeType: "text/markdown", modifiedAt: 1_700_000_000_000n, resolvedPath: "/Users/dev/a/README.md", realPath: "/Users/dev/b/README.md", mode: 0o644 }),
+      create(ReadFileResponseSchema, { contents: enc.encode("# Héllo\n"), size: 9n, mimeType: "text/markdown", modifiedAt: 1_700_000_000_000n, etag: "9.lov9x0g0.2a", resolvedPath: "/Users/dev/a/README.md", realPath: "/Users/dev/b/README.md", mode: 0o644 }),
     );
     expect(v).toEqual({
       path: "/Users/dev/a/README.md",
@@ -24,6 +24,7 @@ describe("toFileReadView", () => {
       binary: false,
       mime: "text/markdown",
       modifiedAtMs: 1_700_000_000_000,
+      etag: "9.lov9x0g0.2a",
       notFound: false,
       isDir: false,
       outsideHome: false,
@@ -110,7 +111,7 @@ describe("lossless", () => {
 });
 
 describe("canEdit", () => {
-  const text: FileReadView = { path: "/x/a.ts", realPath: "/x/a.ts", mode: 0o644, size: 2, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 1, notFound: false, isDir: false, outsideHome: false, text: "a\n", lossless: true, image: null, pdf: null };
+  const text: FileReadView = { path: "/x/a.ts", realPath: "/x/a.ts", mode: 0o644, size: 2, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 1, etag: "e1", notFound: false, isDir: false, outsideHome: false, text: "a\n", lossless: true, image: null, pdf: null };
   it.each<[string, Partial<FileReadView>, boolean]>([
     ["whole text", {}, true],
     ["empty text", { text: "", size: 0 }, true],

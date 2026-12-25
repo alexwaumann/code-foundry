@@ -10,7 +10,7 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`. |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone). |
 | "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). Also an image or a PDF sent to a thread, by the path in its message, in parts of 1 MiB. |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `etag`. |
 
@@ -185,7 +185,7 @@ as the reads.
 
 | Operation | Arguments | Data |
 | --- | --- | --- |
-| "file.write" | `{ path, base?, text?, contents?, etag?, create? }` | `path`, `etag` (the file's now), `size`, `created`. |
+| "file.write" | `{ path, base?, text?, contents?, etag?, create? }` | `path`, `etag` (the file's now), `size`, `created`, `unsaved`. |
 
 ```js
 saveButton.onclick = async () => {
@@ -204,6 +204,9 @@ saveButton.onclick = async () => {
 - Without `etag` it makes a new file, and anything at the path is `changed`. `create: true`
   says so on purpose.
 - A symlink is written through. The folder must be there.
+- A file with the user's unsaved text is written all the same, and `unsaved` is true: the
+  app's editor then says that the file changed, and keeps their text. Saving, or dropping,
+  that text ("file.write" without `text`, "file.edit", "file.discard") is the app window's alone.
 - Refused as `invalid`: Code Foundry's own data, except its checkouts and pages.
 
 ## Drawing code

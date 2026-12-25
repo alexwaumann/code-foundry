@@ -216,7 +216,7 @@ export function isStartable(c: CommandView): boolean {
  * thread the move picker takes (lib/move canMove) or with somewhere else to run, thread.new --like only for one with a project or
  * workspace, thread.snooze --snoozed only for one not snoozed and --snoozed=false only for one that is or that the daemon woke, Stop Waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
- * fetched before the thread changed honest), file.save only over a tab that is editing, a command with a live
+ * fetched before the thread changed honest), file.write (cmd+S, Save File) only over a tab that is editing, a command with a live
  * pick list (palette/liveArgs) only with something to pick, and the layout's commands only
  * where the layout lets them run (shell/paletteGates).
  */
@@ -234,8 +234,8 @@ export function inPalette(c: CommandView): boolean {
   if (call === STOP_WAITING && activeThread()?.resident !== undefined) return false;
   // thread.unread: only for a thread idle at its prompt (lib/markUnread; the daemon's rule, for a list fetched before it changed).
   if (call === "thread.unread" && !canMarkUnread(activeThread())) return false;
-  // file.save: only with a File tab editing in front of it.
-  if (call === "file.save" && !canSaveFile()) return false;
+  // file.write: the window's Save File, only with a File tab editing in front of it.
+  if (call === "file.write" && !canSaveFile()) return false;
   // view.find file and its steps: only with a File tab that can search on screen.
   if (has(fileScoped, call) && !canSearchFile()) return false;
   // page.find and its steps: only with a page that can be searched on screen.
@@ -252,7 +252,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open", "file.write"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -347,7 +347,7 @@ export function pageCommand(chord: string): CommandView | undefined {
  * not. cmd+S in a prompt belongs to its prompt history picker, and a save must not leave a
  * file from a field the user was typing something else in.
  */
-const editorOnly: ReadonlySet<string> = new Set(["file.save"]);
+const editorOnly: ReadonlySet<string> = new Set(["file.write"]);
 
 /**
  * The command a focused terminal (a terminal tab or the quick terminal) or thread prompt
@@ -598,9 +598,10 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "file.goto": () => presentFileFinder(),
   // Window-local: the same finder in its Text mode (Search in Files…). The CLI's reaches every window through ShowView.
   "file.goto --text": () => presentTextFinder(),
-  // Window-local, and only here: saves the File tab in front (stores/fileEdit.ts). The daemon
-  // refuses every other caller, so an agent cannot save a user's half-typed draft.
-  "file.save": () => presentFileSave(),
+  // Window-local: cmd+S saves the File tab in front (stores/fileEdit.ts), file.write without text
+  // over what it handed in. The daemon refuses that to every other caller, so an agent cannot
+  // save a user's half-typed draft.
+  "file.write": () => presentFileSave(),
   // Window-local: the find bar of the thread in the content pane, or a step through its
   // matches (stores/threadFind.ts). The CLI's reach every window through ShowView.
   "thread.find": () => presentThreadFind("open") || true,

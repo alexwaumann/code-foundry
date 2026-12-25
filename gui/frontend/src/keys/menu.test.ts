@@ -5,7 +5,7 @@ import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { thread } from "@/test/projectsWorld";
 
 const host = vi.hoisted(() => ({
-  names: ["thread.archive", "thread.snooze", "file.save", "terminal.new", "terminal.quick", "view.zoom.in", "view.zoom.reset"],
+  names: ["thread.archive", "thread.snooze", "file.write", "terminal.new", "terminal.quick", "view.zoom.in", "view.zoom.reset"],
   update: vi.fn(() => Promise.resolve()),
   newTerminal: vi.fn(),
 }));

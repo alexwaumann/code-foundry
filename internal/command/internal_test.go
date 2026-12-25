@@ -23,7 +23,7 @@ var (
 		"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 		"ember.reset.apply", "ember.reset.prepare",
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.versions",
-		"file.save", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
+		"file.unsaved", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
 		"search.record", "search.report", "search.seen", "terminal.detach-companion",
 		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "thread.snooze-options", "view.find",
 	}

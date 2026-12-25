@@ -36,6 +36,7 @@ import { pagelibPages } from "./pagelib";
 import { tableFiles } from "./tables";
 import { testPdf } from "./pdf";
 import { fixturePng } from "./png";
+import { MockUnsaved } from "./unsaved";
 
 type ReadInit = MessageInitShape<typeof ReadFileResponseSchema>;
 type WriteInit = MessageInitShape<typeof WriteFileResponseSchema>;
@@ -592,7 +593,11 @@ export class MockFiles {
   /** Characters of the newest commit's subject, past its own, to see a long message (its body grows too). */
   longCommitSubject = 0;
 
+  /** The user's unsaved text, which the daemon holds in memory (mock/unsaved.ts): a restart ends it. */
+  readonly unsaved = new MockUnsaved();
+
   reset(): void {
+    this.unsaved.reset();
     this.committed.clear();
     this.comparisonFixtures.clear();
     this.rows.clear();
@@ -1019,7 +1024,8 @@ export class MockFiles {
     if (e.dir) return { ...base, isDir: true, size: BigInt(e.size ?? this.folderSize(real)), modifiedAt };
     const size = e.size ?? e.data.length;
     const media = mediaType(abs);
-    if (media) return { ...base, size: BigInt(size), binary: true, media: true, mimeType: media, modifiedAt };
+    const etag = etagOf(e.data, e.modifiedAt ?? FIXTURE_MTIME);
+    if (media) return { ...base, size: BigInt(size), binary: true, media: true, mimeType: media, modifiedAt, etag };
     // DetectMIME: by the name, else what the bytes look like (the fixture says).
     const mime = detectMime(abs, e.mime);
     const binary = Boolean(e.binary) || e.data.subarray(0, 8000).includes(0) || !textMime(mime);
@@ -1028,9 +1034,9 @@ export class MockFiles {
     const limit = Math.min(asked, binary ? READ_MAX : TEXT_MAX);
     if (tail && !binary && size > limit) {
       const t = tailOf(e.data, limit);
-      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: mime, modifiedAt };
+      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: mime, modifiedAt, etag };
     }
-    return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary, mimeType: mime, modifiedAt };
+    return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary, mimeType: mime, modifiedAt, etag };
   }
 
   /** What a page's file operations find at an absolute path (fsx.Reader.look): the whole file, a folder or nothing. */

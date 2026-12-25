@@ -2782,13 +2782,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.file.save",
+      "key": "keybindings.file.write",
       "title": "Save File",
-      "description": "Save the file being edited in the focused File tab.",
+      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat (data read file.stat) or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+s",
-      "placeholder": "file.save",
+      "placeholder": "file.write",
       "page": "keybindings",
       "section": "view"
     },

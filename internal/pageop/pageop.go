@@ -41,6 +41,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -76,6 +77,9 @@ type Deps struct {
 	// CheckEdit is an error for a file that the app's own editor does not take
 	// (api.Filesystem.CheckEdit).
 	CheckEdit func(ctx context.Context, base, path string) (string, error)
+	// Unsaved is the text the user typed in the app's editor and has not saved, of which a page
+	// learns only whether a file has it.
+	Unsaved *unsaved.Store
 	// Finder has the app's searches of the projects' files. They hide nothing by themselves.
 	Finder    Finder
 	Artifacts Artifacts

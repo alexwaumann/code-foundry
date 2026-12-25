@@ -18,6 +18,7 @@ import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { tooltipText } from "@/test/tooltip";
 import { FileTab } from "./FileTab";
+import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 // readFile answers from `files`; pdf.js does not run in jsdom (no canvas), so lib/pdf is a
 // fake that opens any blob as 3 pages and never draws.
@@ -26,9 +27,10 @@ const reads = vi.hoisted(() => [] as string[]);
 const writes = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 const tails = vi.hoisted(() => [] as string[]);
+// The daemon holds the unsaved text, and saves it through `writes`.
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => writes.fn(...a) as never));
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
-  writeFile: writes.fn,
   // A tail read (a .log) answers the same, and is noted.
   readFileTail: (base: string, path: string) => {
     tails.push(path.startsWith("/") ? path : `${base}/${path}`);
@@ -39,7 +41,9 @@ vi.mock("@/api/files", async (orig) => ({
     const abs = path.startsWith("/") ? path : `${base}/${path}`;
     reads.push(abs);
     const f = files.get(abs) ?? { notFound: true };
-    const view = { path: abs, size: 0, truncated: false, binary: true, mime: "", modifiedAtMs: null, notFound: false, isDir: false, outsideHome: false, text: null, lossless: false, image: null, pdf: null, ...f };
+    const fields = { path: abs, size: 0, truncated: false, binary: true, mime: "", modifiedAtMs: null, notFound: false, isDir: false, outsideHome: false, text: null, lossless: false, image: null, pdf: null, ...f };
+    // The daemon's etag stands for a version: here its size and time.
+    const view = { ...fields, etag: f.etag ?? (fields.notFound ? "" : `${String(fields.size)}:${String(fields.modifiedAtMs)}`) };
     return held.on
       ? new Promise((resolve) => {
           held.pending.push(() => {
@@ -170,7 +174,8 @@ afterEach(() => {
   tails.length = 0;
   loadPdf.mockClear();
   useCodeViewStore.setState({ diffStyle: "unified", wrap: false, preview: {} });
-  useFileEditStore.setState({ sessions: {} });
+  useFileEditStore.setState({ sessions: {}, held: {} });
+  resetFakeUnsaved();
   writes.fn.mockReset();
   copied.fn.mockClear();
   draft.text = null;
@@ -528,7 +533,9 @@ describe("editing", () => {
     await waitFor(() => {
       expect(status()).toBe("Editing");
     });
-    expect(writes.fn).toHaveBeenCalledWith("/Users/me/w", ENV, "A=22\n", expect.objectContaining({ size: 4, modifiedAtMs: 100 }), {});
+    // What the daemon held, over the version it was typed over.
+    expect(writes.fn).toHaveBeenCalledWith("", ENV, "A=22\n", expect.objectContaining({ etag: "4:100" }), {});
+    expect(fakeUnsaved.has(ENV)).toBe(false);
     expect(screen.getByTestId("file-meta").textContent).toContain("5 B");
     // The editor keeps the text it started from: a new one would reset its document.
     expect(screen.getByTestId("code-file").textContent).toBe("A=1\n");
@@ -853,7 +860,8 @@ describe("a file opened before its thread had a checkout", () => {
     await waitFor(() => {
       expect(writes.fn).toHaveBeenCalledTimes(1);
     });
-    expect(writes.fn.mock.calls[0]?.slice(0, 2)).toEqual([WT, MOVED]);
+    // The daemon saves the file the tab's session is on, in the worktree.
+    expect(writes.fn.mock.calls[0]?.[1]).toBe(MOVED);
   });
 
   it("stays read-only for good when the file is not in the worktree", async () => {

@@ -9,6 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -35,6 +36,12 @@ func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileI
 		return pageapi.FileInfo{}, fileError(err)
 	}
 	out := pageapi.FileInfo{Path: c.Path, OutsideHome: c.OutsideHome}
+	real := c.RealPath
+	if real == "" {
+		real = fsx.RealPath(c.Path)
+	}
+	// Whether there is unsaved text, and nothing of what it is.
+	out.Unsaved = p.Unsaved.Has(real)
 	if c.NotFound {
 		return out, nil
 	}
@@ -60,6 +67,8 @@ func (p fileStat) Changes(a pageapi.FileTarget) []plugin.Change {
 			files, ok := e.(project.WorktreeFilesChanged)
 			return ok && touches(files, a.Path)
 		}),
+		// Published only when a file gains or loses unsaved text, not as the user types.
+		plugin.On(p.Bus, func(e unsaved.Changed) bool { return e.Path == fsx.RealPath(a.Path) }),
 	}
 }
 

@@ -177,7 +177,7 @@ test("Save File from the palette puts the keyboard back in the editor", async ({
   const palette = page.locator('[data-region="palette"]');
   await expect(palette).toBeVisible();
   await page.keyboard.type("Save File");
-  await palette.locator('[data-command="file.save"]').click();
+  await palette.locator('[data-command="file.write"]').click();
   await expect(palette).toHaveCount(0);
   await expect.poll(() => disk(env)).toBe("A=10\n");
   await expect(editor(page)).toBeFocused();

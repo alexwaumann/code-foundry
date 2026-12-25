@@ -24,7 +24,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"ember.status", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.remove", "ember.memory.list",
-		"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.start", "ember.task.list", "file.write", "memory.list", "memory.add", "memory.remove", "memory.remove --all", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
+		"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.start", "ember.task.list", "file.discard", "file.edit", "file.unsaved", "memory.list", "memory.add", "memory.remove", "memory.remove --all", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 		"page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"mcp.list", "plugin.act", "plugin.check", "plugin.list", "plugin.logs", "plugin.menu", "plugin.new", "plugin.open", "plugin.search", "plugin.secrets.list",
 		"pr.close --closed=false", "pr.draft --draft=false", "pr.get", "pr.get --fresh", "pr.list", "pr.open",

@@ -50,6 +50,7 @@
   "file.find.text": "`file.find.text` is now `file.goto --text`",
   "file.match.text": "`file.match.text` is gone: the read file.search has the lines of some checkouts' files that contain a text",
   "file.reveal": "`file.reveal` is now `file.open-in --app com.apple.finder`",
+  "file.save": "`file.save` is now `file.write`",
   "file.search": "`file.search` is now `view.find file`",
   "file.search.next": "`file.search.next` is now `view.find file next`",
   "file.search.previous": "`file.search.previous` is now `view.find file previous`",

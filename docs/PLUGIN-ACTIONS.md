@@ -207,8 +207,14 @@ Projects, their checkouts, and what is in them.
 Built so far: `file.write` with `text` or `contents`. A file that is there is replaced only with its etag, and
 without one the error has the etag it has now. A page or a view sends at most 392 KiB of JSON in one call, what the
 relay carries of any: about that much plain text, or 290 KiB of bytes in base64. Its text is held to the call as it
-is sent, not to the worst that JSON's escapes could make of it. The CLI and threads write 1 MiB. `file.edit`,
-`file.discard`, `file.write` without text, `save-as` and `file.stat`'s unsaved text are still to come.
+is sent, not to the worst that JSON's escapes could make of it. The CLI and threads write 1 MiB.
+
+The daemon holds the unsaved text: one per file, by where its links lead, in memory only, at most 1 MiB of it and
+64 MiB in all. It is the user's, so `file.edit`, `file.discard` and `file.write` without text are the window's: a
+thread, the CLI, a page and Ember are refused them with the reason. Everybody learns from `file.stat` that there is
+unsaved text, and nothing else of it, and `file.read` gives what is on disk. Each `file.edit` answers with an etag for
+the next: a hand-in over an older one is refused, so that two tabs of the same file lose nothing. A write by a thread
+goes ahead, and the tab then says the file changed. Still to come: `save-as`, and a plugin's view handing in text.
 
 ### diff
 
@@ -486,7 +492,7 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 
 ## Internal
 
-68 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
+69 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
 
 **Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
 
@@ -504,7 +510,7 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
+`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `file.infer`, `file.directories`, `file.ignored`, `file.unsaved`, `search.record`, `search.seen`, `ember.task.version`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
 
 **A process of the app.**
 

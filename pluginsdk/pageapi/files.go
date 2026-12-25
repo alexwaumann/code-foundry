@@ -46,6 +46,7 @@ type FileInfo struct {
 	Viewable    bool      `json:"viewable" doc:"The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder."`
 	OutsideHome bool      `json:"outsideHome" doc:"It is in a temp folder or was reached through one, where other programs may replace it."`
 	Editable    bool      `json:"editable" doc:"The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder."`
+	Unsaved     bool      `json:"unsaved" doc:"The user typed in it in the app's editor and has not saved: their text is held in memory until they save it or drop it. What it is, and how much, nobody but the user sees. A file that is not there can have it too."`
 }
 
 // MediaKind is the element or viewer a file that is not text alone needs.
@@ -100,6 +101,7 @@ type FileWritten struct {
 	Etag    string `json:"etag" doc:"The file's now. Give it to the next file.write of this file."`
 	Size    int    `json:"size" doc:"In bytes."`
 	Created bool   `json:"created" doc:"Nothing was there before."`
+	Unsaved bool   `json:"unsaved" doc:"The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost."`
 }
 
 // FileOpenArgs are file.open's.

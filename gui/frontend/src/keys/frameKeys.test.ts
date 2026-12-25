@@ -21,7 +21,7 @@ const DEFAULTS: CommandView[] = [
   cmd("thread.archive", "cmd+shift+a"),
   cmd("thread.snooze --snoozed", "cmd+shift+s"),
   cmd("terminal.new", "cmd+t"),
-  cmd("file.save", "cmd+s"),
+  cmd("file.write", "cmd+s"),
   cmd("tab.reopen", "cmd+shift+t"),
   cmd("thread.agent.up", "escape"),
 ];
@@ -77,7 +77,7 @@ describe("frameChordAllowed", () => {
     ["pane.close", "cmd+shift+w", false],
     ["pane.move left", "cmd+ctrl+shift+h", false],
     ["terminal.new", "cmd+t", false],
-    ["file.save", "cmd+s", false],
+    ["file.write", "cmd+s", false],
     ["a snooze", "cmd+shift+s", false],
     ["tab.reopen", "cmd+shift+t", false],
     ["an unbound chord", "cmd+e", false],

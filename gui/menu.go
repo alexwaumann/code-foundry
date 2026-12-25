@@ -34,7 +34,7 @@ var settingsItem = menuCommand{"Settings…", "settings.open"}
 // Each inner slice is a group between separators. The window roles follow in appMenu.
 var fileMenu = [][]menuCommand{
 	{{"New Thread", "thread.new"}, {"Add Project…", "project.add"}},
-	{{"Go to File…", "file.goto"}, {"Save File", "file.save"}},
+	{{"Go to File…", "file.goto"}, {"Save File", "file.write"}},
 	{{"Reopen Closed Tab or Pane", "tab.reopen"}, {"Close Tab", "tab.close"}, {"Close Pane", "pane.close"}},
 }
 

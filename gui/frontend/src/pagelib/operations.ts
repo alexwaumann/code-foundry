@@ -2183,6 +2183,8 @@ export interface FileInfo {
   outsideHome: boolean;
   /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
   editable: boolean;
+  /** The user typed in it in the app's editor and has not saved: their text is held in memory until they save it or drop it. What it is, and how much, nobody but the user sees. A file that is not there can have it too. */
+  unsaved: boolean;
 }
 
 /** MediaKind is the element or viewer a file that is not text alone needs. */
@@ -2210,6 +2212,8 @@ export interface FileWritten {
   size: number;
   /** Nothing was there before. */
   created: boolean;
+  /** The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost. */
+  unsaved: boolean;
 }
 
 /**
