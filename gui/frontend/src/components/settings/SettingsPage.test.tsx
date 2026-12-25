@@ -311,6 +311,44 @@ describe("the settings page", () => {
     expect(within(row("appearance.scrollback_lines")).getByTestId("restart-pending")).toBeTruthy();
   });
 
+  it("a switch, a list and a recorder keep the focus while their save runs, and take no second change until it ends", async () => {
+    let end: (() => void) | undefined;
+    save.fn.mockImplementation(() => new Promise((resolve) => { end = () => { resolve({ ok: true }); }; }));
+    const settled = async () => { await act(async () => { end?.(); await Promise.resolve(); }); };
+    open();
+    const sw = within(row("threads.auto_name")).getByRole("switch");
+    sw.focus();
+    fireEvent.click(sw);
+    fireEvent.click(sw);
+    expect(save.fn).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(sw);
+    expect(sw).toHaveProperty("disabled", false);
+    await settled();
+    fireEvent.click(sw);
+    expect(save.fn).toHaveBeenCalledTimes(2);
+    await settled();
+
+    const list = trigger("threads.default_effort");
+    list.focus();
+    press(list, "Enter");
+    press(screen.getByRole("option", { name: "high" }), "Enter");
+    // Radix hands the focus back in a timeout, while the save still runs.
+    await waitFor(() => { expect(document.activeElement).toBe(list); });
+    expect(save.fn).toHaveBeenLastCalledWith({ "threads.default_effort": "high" });
+    expect(list).toHaveProperty("disabled", false);
+    await settled();
+
+    fireEvent.click(nav("keybindings"));
+    const recorder = within(row("keybindings.thread.new")).getByRole("button", { name: /shortcut/ });
+    fireEvent.click(recorder);
+    press(recorder, "F6");
+    expect(save.fn).toHaveBeenLastCalledWith({ "keybindings.thread.new": "f6" });
+    fireEvent.click(recorder);
+    expect(recorder.getAttribute("data-recording")).toBeNull();
+    expect(document.activeElement).toBe(recorder);
+    await settled();
+  });
+
   it("a number reverts on Escape, which leaves the page open, and commits on Enter", () => {
     open("appearance");
     const size = spin("appearance.font_size");

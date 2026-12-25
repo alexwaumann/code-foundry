@@ -29,11 +29,10 @@ export function WorkerModelsEditor({ field, value, pending, invalid, commit }: E
             size="xs"
             aria-pressed={on}
             aria-disabled={last || undefined}
-            disabled={pending}
             data-model={m.value}
             className={cn("rounded-full px-2.5 font-medium", on ? "border-cf-info bg-cf-info-surface text-cf-text hover:bg-cf-info/18 dark:border-cf-info dark:bg-cf-info-surface dark:hover:bg-cf-info/18" : "text-cf-text-muted")}
             onClick={() => {
-              if (last) return;
+              if (last || pending) return;
               commit(listSetting(toggleModel(list, m.value)));
             }}
           >
