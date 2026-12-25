@@ -16,7 +16,9 @@ vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/a
 /**
  * The prompt takes the keyboard a frame after the composer mounts, unless a text field took it
  * within that frame: the top bar's "+" shows a new space (its composer) and opens the space's name
- * field, and whichever focused last used to win (e2e/shell-spaces.spec.ts).
+ * field, and whichever focused last used to win (e2e/shell-spaces.spec.ts). Text put in before
+ * the frame brings it at once, so that what is typed once the text shows lands in the prompt
+ * (e2e/theme-model-flow.spec.ts).
  */
 
 let frames: FrameRequestCallback[] = [];
@@ -58,6 +60,56 @@ describe("the prompt's focus on mount", () => {
     expect(inPrompt()).toBe(false);
     frame();
     expect(inPrompt()).toBe(true);
+  });
+
+  it("text put in before that frame brings the keyboard along at once (composer.open's)", async () => {
+    render(<SelectedComposer />);
+    await settle();
+    expect(inPrompt()).toBe(false);
+    act(() => {
+      updateDraft("repo-cf", { text: "Make a color theme for Code Foundry and apply it: " });
+    });
+    expect(inPrompt()).toBe(true);
+  });
+
+  describe("mounted under a dialog", () => {
+    let dialog: HTMLElement;
+    beforeEach(() => {
+      dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.dataset.state = "open";
+      document.body.append(dialog);
+    });
+    afterEach(() => {
+      dialog.remove();
+    });
+
+    it("the dialog keeps the keyboard, and text put in as it closes brings it to the prompt", async () => {
+      render(<SelectedComposer />);
+      await settle();
+      frame();
+      frame();
+      expect(inPrompt()).toBe(false);
+      act(() => {
+        dialog.dataset.state = "closed";
+        updateDraft("repo-cf", { text: "Make a color theme for Code Foundry and apply it: " });
+      });
+      expect(inPrompt()).toBe(true);
+    });
+
+    it("closed with no text: the prompt leaves the keyboard where the dialog put it, then and later", async () => {
+      render(<SelectedComposer />);
+      await settle();
+      frame();
+      dialog.dataset.state = "closed";
+      frame();
+      expect(inPrompt()).toBe(false);
+      act(() => {
+        updateDraft("repo-cf", { text: "later" });
+      });
+      frame();
+      expect(inPrompt()).toBe(false);
+    });
   });
 
   it("leaves it in a text field that took it within that frame", async () => {
