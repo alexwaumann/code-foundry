@@ -21,7 +21,7 @@ import {
 } from "../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus, type ThreadSetupSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { MessageDelivery, MessageOrigin, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
-import { RELEASE_ITEM, RELEASE_DECISION } from "./emberChat";
+import { RELEASE_ITEM, RELEASE_DECISION, seededAgo } from "./emberChat";
 import { MockFollowUps } from "./emberFollowUps";
 import type { MockEmberVersions } from "./emberVersions";
 import { HOME } from "./filesystem";
@@ -94,16 +94,11 @@ export interface MockTask {
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000);
 
-/** Earlier today: two hours ago, or just after midnight when that would be yesterday. */
-function earlierToday(): Date {
-  const midnight = new Date();
-  midnight.setHours(0, 1, 0, 0);
-  return new Date(Math.max(midnight.getTime(), Date.now() - 2 * 3_600_000));
-}
-
 /** The seeded worker threads (World.addEmberWorkers adds them when Ember is enabled). */
 export function emberWorkers(): EmberWorkerFixture[] {
-  const today = earlierToday();
+  // On the day of the chat (mock/emberChat.ts), which closes the flaky one's task two hours ago.
+  const ago = seededAgo();
+  const today = ago(120);
   return [
     {
       id: "s-ember-notes", name: "Release notes for 0.20", model: "claude-opus-5-5[1m]", brief: "Write docs/release-notes/0.20.md from the PRs merged since v0.19.1",
@@ -146,9 +141,10 @@ export function emberWorkers(): EmberWorkerFixture[] {
 }
 
 function seedTasks(): MockTask[] {
-  const today = earlierToday();
+  const ago = seededAgo();
+  const today = ago(120);
   // When the chat closes it (mock/emberChat.ts, ago(121, 12)): the reply right after delivers its card.
-  const flakyDone = new Date(Math.min(today.getTime(), Date.now() - 121 * 60_000 + 12_000));
+  const flakyDone = ago(121, 12);
   const t = (o: Partial<MockTask> & Pick<MockTask, "id" | "title" | "state" | "position">, min: number): MockTask => ({
     detail: "", parentId: "", threadId: "", outcome: "", branch: "", createdAt: ago(min), updatedAt: ago(min), doneAt: null, ...o,
   });

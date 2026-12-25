@@ -83,8 +83,22 @@ function helpers(s: EmberChatScript) {
 export const RELEASE_ITEM = "ember-release-020";
 export const RELEASE_DECISION = "ember-release-links";
 
+/** How far back the seeded day of Ember goes: its chat begins 125 minutes ago. */
+const SEEDED_DAY = 130 * 60_000;
+
+/**
+ * The clock of Ember's seeded day (this chat, its workers and tasks): min minutes and sec seconds
+ * before now. The day is all of today, as the Board's Done today says of its tasks: just after
+ * midnight, when that much time back would be yesterday, the minutes shrink to fit since midnight,
+ * in the same order.
+ */
+export function seededAgo(now = Date.now()): (min: number, sec?: number) => Date {
+  const scale = Math.min(1, (now - new Date(now).setHours(0, 0, 0, 0)) / SEEDED_DAY);
+  return (min, sec = 0) => new Date(now - (min * 60_000 - sec * 1000) * scale);
+}
+
 export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
-  const ago = (min: number, sec = 0) => new Date(now - min * 60_000 + sec * 1000);
+  const ago = seededAgo(now);
   const { bash, end, text } = helpers(s);
 
   // 0. The flaky test: a worker started, its wake, a branch check, the task closed with its branch.
