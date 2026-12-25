@@ -425,4 +425,6 @@ Ember is then on for everybody.
 would miss the areas that land after it on a tip build.
 
 **UI tests that fail now and then** in a full `make gui-e2e`, and pass alone: `snooze-event.spec.ts:35` (the Snooze submenu does not open
-on hover), `app-menu.spec.ts:12` and `lineage.spec.ts:156`.
+on hover) and `lineage.spec.ts:156` (Previous agents does not unfold), both still passing with every stream and command delayed;
+`compose.spec.ts` "a long PDF's preview" (no page count after 5 s: the count waits for the first page's thumbnail, which waits for a
+system font, and a slow font load fails it the same way).

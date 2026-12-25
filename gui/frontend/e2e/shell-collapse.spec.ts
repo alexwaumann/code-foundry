@@ -231,8 +231,10 @@ test("a gutter between two collapsed panes drags the open panes on either side, 
   for (const [i, id] of ["p-m", "p-x"].entries()) {
     expect(await box(page, `[data-testid="shell-rail"][data-pane-id="${id}"]`)).toEqual({ ...rails[i], x: (rails[i]?.x ?? 0) + 120 });
   }
-  const resized = (await invocations()).filter((i) => i.name === "pane.resize");
-  expect(resized).toHaveLength(1);
+  // The panes are drawn at their new sizes before pane.resize reaches the daemon.
+  const resizes = async () => (await invocations()).filter((i) => i.name === "pane.resize");
+  await expect.poll(async () => (await resizes()).length).toBe(1);
+  const resized = await resizes();
   // The collapsed panes' stored sizes are untouched.
   expect((resized[0]?.args.size ?? "").split(",").slice(1, 3).map(Number)).toEqual([0.2, 0.2]);
 });

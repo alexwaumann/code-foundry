@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
-import { useLayoutStore } from "@/stores/layout";
+import { inOrder, useLayoutStore } from "@/stores/layout";
 import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
 import type { DropPlan } from "./drag/dropPlan";
@@ -24,10 +24,14 @@ async function keyboardInto(res: LayoutCommandResult | null): Promise<void> {
   keyboardIntoFocusedPane();
 }
 
-/** Shows a space (space.focus), the keyboard following into its focused pane. */
+/**
+ * Shows a space (space.focus), the keyboard following into its focused pane. After the window's
+ * focus writes before it (inOrder): a pane or tab focused a moment ago that reached the daemon
+ * after it would show that pane's space again.
+ */
 export async function switchSpace(id: string): Promise<void> {
   if (useLayoutStore.getState().currentSpaceId === id) return;
-  await keyboardInto(await runLayoutCommand("space.focus", { space: id, focus: "true" }));
+  await keyboardInto(await inOrder(() => runLayoutCommand("space.focus", { space: id, focus: "true" })));
 }
 
 /** ctrl+cmd+n: the nth space in the top bar, when there is one. */
@@ -117,7 +121,7 @@ export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boole
   try {
     // A group's: the threads it names (every space drop of a thread names it, one or several).
     const ids = command.name === "thread.space.move" && command.args.thread?.includes(",") && command.args.thread;
-    const result = ids ? await moveThreadGroup(ids.split(","), space) : await runLayoutCommand(command.name, command.args);
+    const result = ids ? await moveThreadGroup(ids.split(","), space) : await inOrder(() => runLayoutCommand(command.name, command.args));
     if (!result) return false;
     if (!ids) await afterRev(result.revision);
     received = result.changed && landed(useLayoutStore.getState(), command, result.revision);
@@ -128,13 +132,15 @@ export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boole
 }
 
 /** Grid steps can depend on the tab placed by the previous step. Only a
- * grid drop hands the keyboard to the pane it focused. */
+ * grid drop hands the keyboard to the pane it focused. Each step after the window's focus writes
+ * before it (inOrder): the press that began the drag focused the dragged tab's pane, and the
+ * daemon decides where a pane has room by the focused pane. */
 export async function runGridDrop(cmds: readonly DropStep[]): Promise<boolean> {
   for (const step of cmds) {
     const s = useLayoutStore.getState();
     const c = resolveStep(step, s, s.currentSpaceId);
     if (!c) return false;
-    const res = await runLayoutCommand(c.name, c.args);
+    const res = await inOrder(() => runLayoutCommand(c.name, c.args));
     if (!res) return false;
     await afterRev(res.revision);
   }
