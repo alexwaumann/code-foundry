@@ -13,6 +13,8 @@ vi.mock("@/api/command", async (orig) => ({
   confirmationOf: (err: unknown) => (err === needsConfirm ? { command: "thread.remove", title: "Remove Thread", message: "Remove thread s1?" } : null),
 }));
 const { runCommand } = await import("./commands");
+const updateSettings = vi.hoisted(() => vi.fn());
+vi.mock("@/api/settings", async (orig) => ({ ...(await orig<typeof import("@/api/settings")>()), updateSettings }));
 
 function snap(values: Record<string, string>, revision = 1): SettingsSnapshotView {
   return { values, path: "/h/settings.toml", revision, loadError: "", issues: [], restartPending: [] };
@@ -107,6 +109,34 @@ describe("zoomUi", () => {
     expect(useUiStore.getState().zoom).toBe(90);
     zoomUi(null);
     expect(useUiStore.getState().zoom).toBe(100);
+  });
+
+  it("keeps a zoom pressed while an earlier one is saved: that save's snapshot is older", async () => {
+    vi.useFakeTimers();
+    try {
+      applySettingsSnapshot(snap({ "appearance.zoom": "100" }));
+      const saves: { values: Record<string, string>; done: (s: SettingsSnapshotView) => void }[] = [];
+      updateSettings.mockImplementation((values: Record<string, string>) => new Promise((done) => saves.push({ values, done })));
+      zoomUi(1);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(saves.map((x) => x.values)).toEqual([{ "appearance.zoom": "110" }]);
+      // Reset while 110 is being saved; then its snapshot comes back, on the stream and as the answer.
+      zoomUi(null);
+      applySettingsSnapshot(snap({ "appearance.zoom": "110" }, 2));
+      saves[0]?.done(snap({ "appearance.zoom": "110" }, 2));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useUiStore.getState().zoom).toBe(100);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(saves.map((x) => x.values)).toEqual([{ "appearance.zoom": "110" }, { "appearance.zoom": "" }]);
+      saves[1]?.done(snap({ "appearance.zoom": "100" }, 3));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useUiStore.getState().zoom).toBe(100);
+      // Saved: a change to the file moves it again.
+      applySettingsSnapshot(snap({ "appearance.zoom": "125" }, 4));
+      expect(useUiStore.getState().zoom).toBe(125);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops at the ends of the ladder", () => {
