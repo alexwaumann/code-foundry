@@ -29,6 +29,10 @@ func runStatus(ctx context.Context, cl *cli, args []string) error {
 		return err
 	}
 	app, err := cl.appStatusOf(ctx, c, false)
+	if unknownName(err, "app.status") {
+		// A daemon from before app.status: its ping has the version, without the commit.
+		app.Version, err = ping.GetVersion(), nil
+	}
 	if err != nil {
 		return fmt.Errorf("daemon version: %w", err)
 	}

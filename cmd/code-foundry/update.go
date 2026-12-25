@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -188,6 +189,10 @@ func runningDaemon(ctx context.Context) *client.Client {
 // offer, --force, updates off in the daemon): the caller then installs directly.
 func (cl *cli) updateViaDaemon(ctx context.Context, c *client.Client, tag, channelFlag string, force bool) (why string, err error) {
 	app, err := cl.appStatusOf(ctx, c, true)
+	if unknownName(err, "app.status") {
+		// A daemon from before app.status (it still runs after an install of a newer CLI).
+		return "the running daemon is an older one", nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("check latest release: %w", err)
 	}
@@ -260,6 +265,12 @@ func (cl *cli) appStatusOf(ctx context.Context, c *client.Client, fresh bool) (p
 		return out, fmt.Errorf("app.status: %w", err)
 	}
 	return out, nil
+}
+
+// unknownName: err is a daemon's answer that it has no command name, as a daemon older than
+// this CLI answers for a name that came after it.
+func unknownName(err error, name string) bool {
+	return connect.CodeOf(err) == connect.CodeNotFound && strings.Contains(err.Error(), fmt.Sprintf("%s %q", command.ErrUnknownCommand, name))
 }
 
 // followDownload prints the daemon's download progress until the state leaves
