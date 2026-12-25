@@ -221,6 +221,8 @@ func (w *world) comes(t *testing.T, until string, before map[string]string) {
 	least := 1
 	if another {
 		least += strings.Count(before[call], text)
+	} else if c, x, lacks := strings.Cut(call, " lacks "); lacks {
+		call, text, least = c, x, 0
 	} else {
 		call, text, _ = strings.Cut(call, " has ")
 	}
@@ -228,15 +230,23 @@ func (w *world) comes(t *testing.T, until string, before map[string]string) {
 		w.ownComes(t, call, text, least)
 		return
 	}
-	for strings.Count(w.page.shows[call], text) < least {
+	for !enough(w.page.shows[call], text, least) {
 		if !w.page.take(t) {
 			t.Fatalf("it never came to %s: %s", until, w.page.shows[call])
 		}
 	}
 }
 
+// enough is whether shows has text least times, or none at all for a least of 0 (lacks).
+func enough(shows, text string, least int) bool {
+	if least == 0 {
+		return !strings.Contains(shows, text)
+	}
+	return strings.Count(shows, text) >= least
+}
+
 // ownComes follows a read that a page may not watch, as the user, until it has text least
-// times.
+// times (none at all for a least of 0).
 func (w *world) ownComes(t *testing.T, call, text string, least int) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -254,17 +264,20 @@ func (w *world) ownComes(t *testing.T, call, text string, least int) {
 		if shows = string(v.Data); v.Err != nil {
 			shows = string(plugin.ReadErrorCode(v.Err))
 		}
-		if strings.Count(shows, text) >= least {
+		if enough(shows, text, least) {
 			return
 		}
 	}
-	t.Fatalf("it never came to %s has %s: %s", call, text, shows)
+	t.Fatalf("it never came to %s with %s: %s", call, text, shows)
 }
 
 // waitsForNothing reports that what an Until says was there before the action, in a resource that
 // showed the same when it resolved. The work that it stands for would then go on into the next
 // action, which is blamed for what it changes.
 func waitsForNothing(until string, before, reply map[string]string) bool {
+	if call, text, lacks := strings.Cut(until, " lacks "); lacks {
+		return !strings.Contains(before[call], text) && reply[call] == before[call]
+	}
 	call, text, once := strings.Cut(until, " has ")
 	return once && !strings.HasPrefix(text, "another ") && strings.Contains(before[call], text) && reply[call] == before[call]
 }

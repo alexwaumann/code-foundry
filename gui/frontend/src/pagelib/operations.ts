@@ -1063,7 +1063,7 @@ export interface CommandTypes {
     /** The key it was posted with */
     key: string;
   }, Notification | null];
-  /** Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen). The result waits for the page's watches of layout.get, terminal.list. */
+  /** Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen). The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
   "pane.close": [{
     /** The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
     pane?: string;
@@ -1426,7 +1426,7 @@ export interface CommandTypes {
     /** The new name */
     name: string;
   }, LayoutChange | null];
-  /** Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry. The result waits for the page's watches of layout.get, terminal.list. */
+  /** Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry. The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
   "tab.close": [{
     /** The tabs (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
     tab?: string[];

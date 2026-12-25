@@ -220,6 +220,9 @@ func TestWaitsForNothing(t *testing.T) {
 		{"there before, and something changed", `a.list has "items":[]`, none, false},
 		{"another", `a.list has another "id"`, card, false},
 		{"of what the action made", `a.get {"id":"b"} has "id"`, card, false},
+		{"lacks what is still there", `a.list lacks "unseen":1`, card, false},
+		{"lacked it all along", `a.list lacks "id":"m"`, card, true},
+		{"lacked it before, and something changed", `a.list lacks "id":"m"`, none, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -18,7 +18,7 @@ func (l layout) tabClose() Command {
 	tabs.IDList, tabs.Repeatable = true, true
 	return Command{
 		Name: "tab.close", Title: "Close Tab", Category: layoutCategory,
-		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list"}},
+		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list", "terminal.text"}},
 		Description: "Close tabs (default: the focused one), a thread's tab (--thread), or every other tab of a tab's pane " +
 			"(--others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: " +
 			"they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a " +

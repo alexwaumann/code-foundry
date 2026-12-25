@@ -56,9 +56,10 @@ type Action struct {
 	Changes string
 	// Later are those that work after the reply changes, the first time or once more.
 	Later string
-	// Until is when that work is over: "thread.list {…} has text", each, or "has another text" if
-	// it may have that text already. One that is there before the action, of a resource that the
-	// action has not changed by its reply, waits for nothing and is refused.
+	// Until is when that work is over: "thread.list {…} has text", each, "has another text" if
+	// it may have that text already, or "lacks text" once it is gone. One that is so before the
+	// action, of a resource that the action has not changed by its reply, waits for nothing and
+	// is refused.
 	Until []string
 	// Shows is what the page shows by the time that the action resolves: "thread.list {…} has
 	// text", or "lacks text". What a thread needs the user for (pageapi.ThreadSummary.Needs) is
@@ -169,7 +170,7 @@ var window = []Action{
 		Changes: "layout.get"},
 	{Name: "tab.rename", Args: Args{"tab": "$tab", "name": "Cat"}, Before: steps{
 		with("terminal.new", Args{"no-thread": true, "argv": "cat"}, nil),
-		with("layout.get", Args{"space": "$space"}, ids{"tab": "spaces.root.tabs.id", "pane": "spaces.root.id"}),
+		with("layout.get", Args{"space": "$space"}, ids{"tab": "spaces.root.tabs.id", "pane": "spaces.root.id", "terminal": "spaces.root.tabs.terminalId"}),
 	},
 		Changes: "layout.get"},
 	{Name: "tab.move", Args: Args{"tab": "$tab", "edge": "right"}, Before: steps{with("terminal.new", Args{"no-thread": true, "argv": "cat"}, nil)}, Makes: ids{"right": "paneId"},
@@ -187,17 +188,56 @@ var window = []Action{
 	{Name: "pane.move", Args: Args{"pane": "$right", "direction": "left"},
 		Changes: "layout.get"},
 	// The user closes it, and so the page may open it again. A terminal's tab that closes ends
-	// its shell, and one that opens again starts a fresh one, after the reply.
-	{Name: "tab.close", User: true, Args: Args{"tab": "$tab"},
-		Changes: "layout.get", Later: "terminal.list"},
-	{Name: "tab.reopen", Args: Args{"space": "$space"},
+	// its terminal, and one that opens again starts a fresh shell for its tab, after the reply:
+	// each waits until that is done, which on a busy machine is well after the page is quiet.
+	{Name: "tab.close", User: true, Args: Args{"tab": "$tab"}, Until: []string{gone},
+		Changes: "layout.get", Later: "terminal.list terminal.text"},
+	{Name: "tab.reopen", Args: Args{"space": "$space"}, Until: []string{`layout.get lacks $terminal`, `terminal.list has another "state":"running"`},
 		Changes: "layout.get", Later: "layout.get terminal.list"},
-	{Name: "tab.close", Args: Args{"tab": []string{"$tab"}},
-		Changes: "layout.get", Later: "terminal.list"},
-	{Name: "pane.close", Args: Args{"pane": "$pane"},
-		Changes: "layout.get", Later: "terminal.list"},
+	{Name: "tab.close", Args: Args{"tab": []string{"$tab"}}, Before: steps{terminalIn("tab")}, Until: []string{gone},
+		Changes: "layout.get", Later: "terminal.list terminal.text"},
+	{Name: "pane.close", Args: Args{"pane": "$pane"}, Before: steps{terminalIn("pane")}, Until: []string{gone},
+		Changes: "layout.get", Later: "terminal.list terminal.text"},
 	{Name: "space.remove", Args: Args{"space": "$space"},
 		Changes: "layout.get"},
+}
+
+// gone is when terminal $terminal has ended and gone.
+const gone = `terminal.list {"terminal":"$terminal"} has not-found`
+
+// terminalIn makes $terminal the terminal of tab $id, or of the first tab of pane $id, as
+// layout.get has it now.
+func terminalIn(id string) step {
+	return func(t *testing.T, w *world) {
+		t.Helper()
+		var layout pageapi.Layout
+		if err := json.Unmarshal([]byte(w.command(t, true, "layout.get", nil)), &layout); err != nil {
+			t.Fatal(err)
+		}
+		var in func(n *pageapi.LayoutNode) string
+		in = func(n *pageapi.LayoutNode) string {
+			for _, tb := range n.Tabs {
+				if tb.ID == w.ids[id] || n.ID == w.ids[id] {
+					return tb.TerminalID
+				}
+			}
+			for i := range n.Children {
+				if found := in(&n.Children[i]); found != "" {
+					return found
+				}
+			}
+			return ""
+		}
+		for _, sp := range layout.Spaces {
+			if sp.Root != nil {
+				if found := in(sp.Root); found != "" {
+					w.ids["terminal"] = found
+					return
+				}
+			}
+		}
+		t.Fatalf("layout.get has no terminal in %s", w.ids[id])
+	}
 }
 
 // look has the daemon look at what a step did by hand in a checkout, which it would hear of
@@ -703,11 +743,7 @@ var app = []Action{
 		Changes: "theme.list"},
 	{Name: "terminal.new", User: true, Args: Args{"no-thread": true, "argv": "cat"}, Makes: ids{"terminal": "id"},
 		Changes: "layout.get terminal.list"},
-	// Its tab closes once it has ended.
-	{Name: "terminal.remove", Args: Args{"terminal": "$terminal"}, Until: []string{`terminal.list {"terminal":"$terminal"} has not-found`},
-		Later: "layout.get terminal.list terminal.text"},
-	{Name: "terminal.new", User: true, Args: Args{"no-thread": true, "argv": "cat"}, Makes: ids{"terminal": "id"},
-		Changes: "layout.get terminal.list"},
+	// Its tab is closed by the reply.
 	{Name: "terminal.remove", Args: Args{"terminal": "$terminal"},
 		Changes: "layout.get terminal.list terminal.text"},
 	{Name: "terminal.new", User: true, Args: Args{"no-thread": true, "argv": "cat"}, Makes: ids{"terminal": "id"},

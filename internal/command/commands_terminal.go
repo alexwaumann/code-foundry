@@ -18,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -289,27 +290,54 @@ func removeTerminalCommand(d TerminalDeps) Command {
 			if err != nil {
 				return Result{}, err
 			}
+			var msg string
 			switch {
 			case t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED:
 				if err := d.Terminal.Remove(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "removed terminal " + id}, nil
+				msg = "removed terminal " + id
 			case closable(d, t):
 				if err := d.Terminal.Close(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "closed terminal " + id}, nil
+				msg = "closed terminal " + id
+			default:
+				if err := d.Terminal.Kill(ctx, id); err != nil {
+					return Result{}, err
+				}
+				if err := d.Terminal.Remove(ctx, id); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+					return Result{}, fmt.Errorf("killed terminal %s, but could not remove it: %w", id, err)
+				}
+				msg = "killed and removed terminal " + id
 			}
-			if err := d.Terminal.Kill(ctx, id); err != nil {
-				return Result{}, err
+			if err := dropTerminalTab(ctx, d, t); err != nil {
+				return Result{}, fmt.Errorf("%s, but its tab is still open: %w", msg, err)
 			}
-			if err := d.Terminal.Remove(ctx, id); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-				return Result{}, fmt.Errorf("killed terminal %s, but could not remove it: %w", id, err)
-			}
-			return Result{Message: "killed and removed terminal " + id}, nil
+			return Result{Message: msg}, nil
 		},
 	}
+}
+
+// dropTerminalTab closes the tab of terminal t, which is gone, so that the reply comes after the
+// layout has it closed. The daemon's layout glue closes it too once it hears of the removal, but
+// later, and then finds nothing to do. A quick terminal has no tab, and a shell that replaced t
+// (terminal.new --replace) takes its tab over: both are the glue's.
+func dropTerminalTab(ctx context.Context, d TerminalDeps, t *v1.Terminal) error {
+	if d.Layout == nil || termlabel.IsQuick(t.GetLabels()) {
+		return nil
+	}
+	all, err := d.Terminal.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, o := range all {
+		if o.GetLabels()[termlabel.Replaces] == t.GetId() {
+			return nil
+		}
+	}
+	_, err = d.Layout.Apply(ctx, &core.DropTerminal{Terminal: t.GetId()}, layoutstore.ApplyOptions{})
+	return err
 }
 
 // closable is whether terminal t ends as a tab's close ends it: a shell or an action's run.
