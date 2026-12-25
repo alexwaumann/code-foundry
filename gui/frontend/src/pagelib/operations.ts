@@ -700,6 +700,67 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
+  /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. The result waits for the page's watches of action.list. */
+  "action.add": [{
+    /** Name, unique in the project (ignoring case) */
+    name: string;
+    /** Command line (may span lines) */
+    command: string;
+    /** Icon */
+    icon?: ActionIcon;
+    /** Where it runs: terminal (a tab in the window) or background (its output captured) */
+    mode?: ActionRunMode;
+    /** Also run (in the background) when a new thread creates its worktree */
+    onWorktreeCreate?: boolean;
+    /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
+    project?: string;
+  }, ProjectAction | null];
+  /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. The result waits for the page's watches of action.list. */
+  "action.edit": [{
+    /** Action name (ignoring case) or id */
+    action: string;
+    /** New name */
+    name?: string;
+    /** New command line */
+    command?: string;
+    /** Icon */
+    icon?: ActionIcon;
+    /** Where it runs: terminal (a tab in the window) or background (its output captured) */
+    mode?: ActionRunMode;
+    /** Run when a new thread creates its worktree */
+    onWorktreeCreate?: boolean;
+    /** Move to this 0-based place in the project's list */
+    position?: number;
+    /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
+    project?: string;
+  }, ProjectAction | null];
+  /** Remove an action from its project. Runs in progress keep going. The result waits for the page's watches of action.list. */
+  "action.remove": [{
+    /** Action name (ignoring case) or id */
+    action: string;
+    /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
+    project?: string;
+  }, null];
+  /** Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails. The result waits for the page's watches of action.list, action.runs, terminal.list. */
+  "action.run": [{
+    /** Action name (ignoring case) or id */
+    action: string;
+    /** The thread it runs for (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one) (or a unique suffix of 4+ characters) */
+    thread?: string;
+    /** Without a thread: the registered worktree it runs in */
+    worktree?: string;
+    /** Where it runs: terminal (a tab in the window) or background (its output captured) */
+    mode?: ActionRunMode;
+    /** Wait for the run to finish; print its output (background) and exit with its code. Interrupting the wait stops a background run */
+    wait?: boolean;
+    /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
+    focus?: boolean;
+  }, ActionRunOutcome | null];
+  /** Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end. The result waits for the page's watches of action.list, action.output, action.runs. */
+  "action.stop": [{
+    /** Run id (r-...) (or a unique suffix of 4+ characters) */
+    run: string;
+  }, ActionRunOutcome | null];
   /** Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first. The result waits for the page's watches of artifact.list. */
   "artifact.delete": [{
     /** The artifact's id. */
@@ -827,6 +888,43 @@ export interface CommandTypes {
     /** Make a new file: anything at the path is an error, also a file that appears during the write. */
     create?: boolean;
   }, FileWritten | null];
+  /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
+  "git.branch.delete": [{
+    /** Branch name */
+    branch: string;
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** Delete it even when not merged (its commits are lost, on origin too with remote) */
+    force?: boolean;
+    /** Also delete the branch on origin */
+    remote?: boolean;
+  }, DeletedBranch | null];
+  /** Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git). The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  "git.fetch": [{
+    /** Worktree path (CLI default: the working directory) */
+    worktree?: string;
+    /** A project instead: Project id, name, or a path inside it */
+    project?: string;
+  }, GitOp | null];
+  /** Make a project without git a git repository: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it. The result waits for the page's watches of project.list, worktree.list. */
+  "git.init": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+  }, ProjectSummary | null];
+  /** Pull the upstream branch, fast-forward only unless rebase. A conflicting rebase is aborted. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  "git.pull": [{
+    /** Worktree path (CLI default: the working directory) */
+    worktree: string;
+    /** Rebase local commits onto the upstream instead of requiring a fast-forward */
+    rebase?: boolean;
+  }, GitOp | null];
+  /** Push the current branch; a branch without upstream is pushed to origin and tracks it. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  "git.push": [{
+    /** Worktree path (CLI default: the working directory) */
+    worktree: string;
+    /** Overwrite the remote branch if it is where we last saw it */
+    forceWithLease?: boolean;
+  }, GitOp | null];
   /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
   "plugin.menu.run": [{
     /** Its whole name, as command.list gives it: plugin.<plugin>.<command>. */
@@ -934,6 +1032,62 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
+  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. The result waits for the page's watches of pr.list, project.list, worktree.list. */
+  "project.add": [{
+    /** Project folder to add without the dialog (a git repository or any folder under home) */
+    path?: string;
+    /** A repository to clone and add: owner/repo or https://github.com/owner/repo */
+    repo?: string;
+  }, ProjectSummary | null];
+  /** Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched. The result waits for the page's watches of project.list, worktree.list. */
+  "project.delete": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+  }, null];
+  /** Change a project's own settings. includeIgnored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; "" clears it. A name never reaches inside an ignored folder that does not match itself. The result waits for the page's watches of project.list. */
+  "project.edit": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** The patterns with commas between them, "" for none of its own */
+    includeIgnored: string;
+  }, ProjectSummary | null];
+  /** Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists. The result waits for the page's watches of project.list, worktree.list. */
+  "project.new": [{
+    /** Folder name: letters, digits, -, _ and . (not starting with .) */
+    name: string;
+  }, ProjectSummary | null];
+  /** Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there. Changes no watch: the result does not wait. */
+  "project.open": [{
+    /** Open this project's page: Project id, name, or a path inside it */
+    project?: string;
+    /** Open this workspace's page: its id or name */
+    workspace?: string;
+    /** With project: pick this worktree's row on the project's page */
+    worktree?: string;
+  }, NavigationResult];
+  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. The result waits for the page's watches of project.list, worktree.list. */
+  "project.publish": [{
+    /** Project id, name, or a path inside it (CLI default: the working directory's project) */
+    project: string;
+    /** GitHub user or organization (without it and a visibility: the app's dialog asks) */
+    owner?: string;
+    /** Repository name on GitHub (default: the project's name) */
+    name?: string;
+    /** Repository visibility (without it and an owner: the app's dialog asks) */
+    visibility?: RepoVisibility;
+  }, ProjectSummary | null];
+  /** Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, project.list, worktree.list. */
+  "project.remove": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+  }, null];
+  /** Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,. The result waits for the page's watches of project.list. */
+  "project.rename": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** New name */
+    name: string;
+  }, ProjectSummary | null];
   /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of terminal.list, terminal.text. */
   "terminal.new": [{
     /** A plugin's page only: its own name for the shell, 1 to 64 letters, digits, dots, underscores or hyphens. The page's thread owns the shell, or nobody on a page of no thread. Nothing else is given with it. */
@@ -1013,13 +1167,74 @@ export interface CommandTypes {
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];
+  /** Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal. The result waits for the page's watches of workspace.list. */
+  "workspace.edit": [{
+    /** Workspace id or name (`active`: the active one) */
+    workspace: string;
+    /** Add this project (id, name, or absolute path) */
+    addProject?: string;
+    /** Take this project out (id or name) */
+    removeProject?: string;
+    /** Where new threads start: a project of the workspace (id or name), or workspace */
+    primary?: string;
+    /** The folder the workspace's root moved to, under home */
+    root?: string;
+  }, WorkspaceSummary | null];
+  /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). The result waits for the page's watches of project.list, workspace.list, worktree.list. */
+  "workspace.new": [{
+    /** Workspace name (with only root: default the folder's name) */
+    name?: string;
+    /** Projects (id, name, or absolute path) */
+    projects?: string[];
+    /** A folder the workspace comes from (its CLAUDE.md, AGENTS.md and .claude reach its threads) */
+    root?: string;
+    /** Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project) */
+    primary?: string;
+  }, WorkspaceSummary | null];
+  /** Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay. The result waits for the page's watches of workspace.list. */
+  "workspace.remove": [{
+    /** Workspace id or name */
+    workspace: string;
+  }, null];
+  /** Rename a workspace (names are unique, whatever their case). The result waits for the page's watches of workspace.list. */
+  "workspace.rename": [{
+    /** Workspace id or name (default: the active workspace) */
+    workspace?: string;
+    /** New name */
+    name: string;
+  }, WorkspaceSummary | null];
+  /** Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete. The result waits for the page's watches of worktree.list. */
+  "worktree.cleanup": [{
+    /** Project id, name, or a path inside it */
+    project: string;
+  }, CleanedWorktrees | null];
+  /** Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; yes does not answer that question (the command fails as without it), force does. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  "worktree.delete": [{
+    /** Worktree path */
+    worktree: string;
+    /** Also delete the branch when it is merged into the default branch (with force: always) */
+    deleteBranch?: boolean;
+    /** Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with deleteBranch, delete an unmerged branch too */
+    force?: boolean;
+  }, null];
+  /** Create a worktree for a branch, creating the branch from base when it does not exist. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  "worktree.new": [{
+    /** Branch to check out */
+    branch: string;
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off) */
+    base?: string;
+    /** Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it. */
+    baseFromOrigin?: WorktreeNewBaseFromOrigin;
+  }, Worktree | null];
 }
 
-/** ActionListResult is action.list's result. */
-export interface ActionListResult {
-  /** By project, then in the order the user gave them. */
-  items: ProjectAction[];
-}
+/** ActionIcon is the icon the app shows an action with. */
+export type ActionIcon = "play" | "test" | "lint" | "configure" | "build" | "debug";
+
+/** ActionRunMode is where an action runs. */
+export type ActionRunMode = "terminal" | "background";
 
 /** ProjectAction is an action: a command line that the user defined for a project. */
 export interface ProjectAction {
@@ -1041,12 +1256,6 @@ export interface ProjectAction {
   lastRun?: ActionRunRecord;
 }
 
-/** ActionIcon is the icon the app shows an action with. */
-export type ActionIcon = "play" | "test" | "lint" | "configure" | "build" | "debug";
-
-/** ActionRunMode is where an action runs. */
-export type ActionRunMode = "terminal" | "background";
-
 /** ActionRunRecord is what the app remembers of a run when it has restarted. */
 export interface ActionRunRecord {
   /** action.runs has the run if it was started since the app was. */
@@ -1063,6 +1272,12 @@ export interface ActionRunRecord {
 /** ActionRunTrigger is what started a run. */
 export type ActionRunTrigger = "user" | "worktree-create";
 
+/** ActionListResult is action.list's result. */
+export interface ActionListResult {
+  /** By project, then in the order the user gave them. */
+  items: ProjectAction[];
+}
+
 /** ActionRunText is action.output's result. */
 export interface ActionRunText {
   /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be "". */
@@ -1076,6 +1291,42 @@ export interface ActionRunText {
   /** Once the run has ended, as action.runs has it. */
   exitCode?: number;
 }
+
+/**
+ * ActionRunOutcome is what action.run and action.stop give: the run as action.runs has it, and
+ * when action.run waited for a run in the background, what it printed.
+ */
+export interface ActionRunOutcome {
+  id: string;
+  actionId: string;
+  /** As it was when the run started. So is command. */
+  actionName: string;
+  command: string;
+  projectId: string;
+  /** The thread it belongs to. Left out for one that belongs to a worktree. */
+  threadId?: string;
+  /** The checkout it runs in. */
+  worktreePath: string;
+  mode: ActionRunMode;
+  /** The terminal it runs in, with mode terminal. */
+  terminalId?: string;
+  /** failed: it ended with an exit code other than 0, as one that was stopped does. */
+  state: ActionRunState;
+  /** Once it has ended. 128 and the signal's number for one that a signal ended, and -1 when its terminal was closed before anybody saw it exit. */
+  exitCode?: number;
+  startedAt?: string;
+  endedAt?: string;
+  trigger: ActionRunTrigger;
+  /** The TCP ports that its processes listen on, while it runs. */
+  ports: number[];
+  /** With wait, of a run in the background: its last 64 KiB, stdout and stderr together. action.output reads it in parts. */
+  output?: string;
+  /** output is only the end of what it printed. */
+  truncated?: boolean;
+}
+
+/** ActionRunState is whether a run goes on, or how it ended. */
+export type ActionRunState = "running" | "done" | "failed";
 
 /** ActionRunsResult is action.runs's result. */
 export interface ActionRunsResult {
@@ -1107,9 +1358,6 @@ export interface ActionRun {
   /** The TCP ports that its processes listen on, while it runs. */
   ports: number[];
 }
-
-/** ActionRunState is whether a run goes on, or how it ended. */
-export type ActionRunState = "running" | "done" | "failed";
 
 /** AppStatus is app.status's result. */
 export interface AppStatus {
@@ -2311,6 +2559,15 @@ export interface FileWritten {
   unsaved: boolean;
 }
 
+/** DeletedBranch is what git.branch.delete deleted. */
+export interface DeletedBranch {
+  branch: string;
+  /** The branch was here, and is deleted. */
+  local: boolean;
+  /** With remote: origin had it, and it is deleted there. */
+  remote: boolean;
+}
+
 /**
  * ProjectRefs is git.branch.list's result: a page of the branches, with what is the same on every
  * page.
@@ -2338,6 +2595,69 @@ export interface GitRef {
   remote: boolean;
   /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
   committedAt?: string;
+}
+
+/**
+ * GitOp is an operation of the app with Git: a fetch, a pull or a push, or making or opening a
+ * pull request, in one checkout. worktree.list has those of each checkout.
+ */
+export interface GitOp {
+  id: string;
+  /** pr-open shows a branch's pull request in the browser. */
+  kind: GitOpKind;
+  /** queued: it waits for another one in the same checkout. */
+  state: GitOpState;
+  /** Such as Push my-branch. */
+  title: string;
+  /** Left out for a folder of no project. */
+  projectId?: string;
+  worktreePath: string;
+  branch?: string;
+  queuedAt?: string;
+  startedAt?: string;
+  endedAt?: string;
+  /** How it ended, in a line: what was done, or with state failed why it was not. */
+  summary?: string;
+  /** The pull request it made or opened. */
+  url?: string;
+  /** The commands that it ran and what they printed, while it runs too. What a command prints comes when it ends. Only who selects it is woken as it prints. */
+  output?: GitOperationLog;
+}
+
+/** GitOpKind is what an operation does. */
+export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
+
+/** GitOpState is how far an operation is. */
+export type GitOpState = "queued" | "running" | "done" | "failed";
+
+/** GitOperationLog is what an operation printed. */
+export interface GitOperationLog {
+  /** Each command after a $, then what it printed. It can be "". */
+  text: string;
+  /** Only the last 64 KiB are here. */
+  truncated: boolean;
+}
+
+/** ProjectSummary is a project, as project.list and the app's project events have it. */
+export interface ProjectSummary {
+  id: string;
+  /** Its folder: of a Git repository the main checkout. */
+  path: string;
+  name: string;
+  defaultBranch?: string;
+  /** owner/name, if its origin is on GitHub. */
+  repo?: string;
+  /** The names of its Git remotes. Without any there is nothing to push to or pull from. */
+  remotes: string[];
+  git?: boolean;
+  /** When it was added to the app. */
+  registeredAt?: string;
+  /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
+  error?: string;
+  /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
+  originPath?: string;
+  /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
+  includeIgnored: string[];
 }
 
 /** DiffSource is one side of a comparison. */
@@ -3514,6 +3834,9 @@ export interface RecentlyMerged {
   more: boolean;
 }
 
+/** RepoVisibility is who can see a repository on GitHub. */
+export type RepoVisibility = "public" | "internal" | "private";
+
 /** PublishOwners is project.publish-owners's result. */
 export interface PublishOwners {
   /** The user first, then organizations by login. */
@@ -3534,9 +3857,6 @@ export interface PublishOwner {
 
 /** PublishOwnerKind is what an account is. */
 export type PublishOwnerKind = "user" | "organization";
-
-/** RepoVisibility is who can see a repository on GitHub. */
-export type RepoVisibility = "public" | "internal" | "private";
 
 /** GitHubRepository is one repository on GitHub, and where the app has or would have its clone. */
 export interface GitHubRepository {
@@ -5163,11 +5483,6 @@ export interface UsageBucket {
   cacheSavingsUsd: number;
 }
 
-/** WorkspaceListResult is workspace.list's result. */
-export interface WorkspaceListResult {
-  items: WorkspaceSummary[];
-}
-
 /** WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it. */
 export interface WorkspaceSummary {
   id: string;
@@ -5187,6 +5502,31 @@ export interface WorkspaceSummary {
   /** The names of the skills in its folder. */
   skills: string[];
 }
+
+/** WorkspaceListResult is workspace.list's result. */
+export interface WorkspaceListResult {
+  items: WorkspaceSummary[];
+}
+
+/** CleanedWorktrees are the checkouts that worktree.cleanup removed. */
+export interface CleanedWorktrees {
+  projectId: string;
+  /** In the project's order. Those that stay are not listed. */
+  removed: CleanedWorktree[];
+}
+
+/** CleanedWorktree is a checkout that a cleanup removed. */
+export interface CleanedWorktree {
+  path: string;
+  branch?: string;
+  /** merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout. */
+  kind?: CleanupKind;
+  /** Why it could go, for people to read. */
+  reason: string;
+}
+
+/** CleanupKind is why a cleanup could remove a checkout. */
+export type CleanupKind = "merged" | "squash-merged" | "no-commits";
 
 /**
  * WorktreeListResult is worktree.list's result. A project whose checkouts cannot be read yet is
@@ -5306,47 +5646,6 @@ export interface WorktreeSetup {
   exitCode?: number;
 }
 
-/**
- * GitOp is an operation of the app with Git: a fetch, a pull or a push, or making or opening a
- * pull request, in one checkout. worktree.list has those of each checkout.
- */
-export interface GitOp {
-  id: string;
-  /** pr-open shows a branch's pull request in the browser. */
-  kind: GitOpKind;
-  /** queued: it waits for another one in the same checkout. */
-  state: GitOpState;
-  /** Such as Push my-branch. */
-  title: string;
-  /** Left out for a folder of no project. */
-  projectId?: string;
-  worktreePath: string;
-  branch?: string;
-  queuedAt?: string;
-  startedAt?: string;
-  endedAt?: string;
-  /** How it ended, in a line: what was done, or with state failed why it was not. */
-  summary?: string;
-  /** The pull request it made or opened. */
-  url?: string;
-  /** The commands that it ran and what they printed, while it runs too. What a command prints comes when it ends. Only who selects it is woken as it prints. */
-  output?: GitOperationLog;
-}
-
-/** GitOpKind is what an operation does. */
-export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
-
-/** GitOpState is how far an operation is. */
-export type GitOpState = "queued" | "running" | "done" | "failed";
-
-/** GitOperationLog is what an operation printed. */
-export interface GitOperationLog {
-  /** Each command after a $, then what it printed. It can be "". */
-  text: string;
-  /** Only the last 64 KiB are here. */
-  truncated: boolean;
-}
-
 /** WorktreeOfThread is what a thread has of a checkout that it works in. */
 export interface WorktreeOfThread {
   /** The thread runs in it. */
@@ -5373,3 +5672,6 @@ export interface ThreadWorkspace {
   /** Files with instructions that the thread does not follow, since those of dir count. */
   strays: string[];
 }
+
+/** WorktreeNewBaseFromOrigin is the --base-from-origin of worktree.new. */
+export type WorktreeNewBaseFromOrigin = "yes" | "no";

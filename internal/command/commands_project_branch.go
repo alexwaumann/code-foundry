@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // git.branch.delete: once a worktree is removed, --delete-branch has nothing to
@@ -15,7 +17,8 @@ import (
 func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Command {
 	return Command{
 		Name:      "git.branch.delete",
-		JSON:      reflect.TypeFor[DeletedBranch](),
+		Page:      &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list"}},
+		JSON:      reflect.TypeFor[pageapi.DeletedBranch](),
 		NoPalette: true,
 		Title:     "Delete Branch",
 		Description: "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. " +
@@ -72,7 +75,7 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			if closed := res.ClosedPullRequests; len(closed) > 0 {
 				msg += "; GitHub closes " + pullRequestNumbers(closed) + ", based on it"
 			}
-			return Result{Message: msg, JSON: DeletedBranch{Branch: branch, Local: res.LocalDeleted, Remote: res.RemoteDeleted}}, nil
+			return Result{Message: msg, JSON: pageapi.DeletedBranch{Branch: branch, Local: res.LocalDeleted, Remote: res.RemoteDeleted}}, nil
 		},
 	}
 }

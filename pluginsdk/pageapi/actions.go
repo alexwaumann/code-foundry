@@ -127,3 +127,11 @@ type ActionRunText struct {
 	Before   int    `json:"before,omitempty" doc:"The app has output before this: give it as before to read it. Left out when it has none, which is also when start is not 0 and the output before it is gone: the last 64 KiB are kept."`
 	ExitCode *int   `json:"exitCode,omitempty" doc:"Once the run has ended, as action.runs has it."`
 }
+
+// ActionRunOutcome is what action.run and action.stop give: the run as action.runs has it, and
+// when action.run waited for a run in the background, what it printed.
+type ActionRunOutcome struct {
+	ActionRun
+	Output    string `json:"output,omitempty" doc:"With wait, of a run in the background: its last 64 KiB, stdout and stderr together. action.output reads it in parts."`
+	Truncated bool   `json:"truncated,omitempty" doc:"output is only the end of what it printed."`
+}

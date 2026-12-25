@@ -11,7 +11,7 @@ works in one of them alone. An operation of the app (an action, or a read of `cf
 
 The app's declared actions, the same in an HTML page and in a plugin's: `cf.invoke(name,
 {arg: value})`, its arguments in camelCase. The code-foundry-plugin skill has the rest: its
-`manifest.md` lists every operation with its arguments, and what they mean is in `pages.md` (pull
+`operations.md` lists every operation with its arguments, and what they mean is in `pages.md` (pull
 requests), `navigation.md` (what opens something), `threads.md`, `files.md` and `git.md`. A
 result's `data` is the action's own, often null.
 
@@ -30,6 +30,8 @@ result's `data` is the action's own, often null.
 | `cf.invoke("composer.stage")` | `text`, a `quote` (an object of file, lines and text) or `attachments` go in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says shown false when no window shows the thread, which then gets it once one does |
 | `cf.invoke("composer.open")` | a new thread's composer in a tab, or the space's empty one, with `text` and `attachments` as for composer.stage (never sent); `project` or `workspace` an id, `like` a thread's id, or `noProject` true; `focus` false as above |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
+| `cf.invoke("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it, `repo` owner/name clones it |
+| `cf.invoke("worktree.new")`, `cf.invoke("git.pull")` | `project` an id and `branch` for a new worktree, whose path is in the data; `worktree` the path for a pull. The other actions of projects, workspaces, worktrees and Git are in git.md of the code-foundry-plugin skill |
 | `cf.invoke("file.write")` | `path`, absolute or with `base` a folder, in a folder that exists; `text`, or `contents` in base64 for bytes; a file that is there is replaced only with `etag` from "file.stat", and otherwise the code is "changed" and the error has the etag it has now; asks nothing; the call's arguments at most 392 KiB as JSON: about that much plain text, or 290 KiB of bytes |
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
@@ -48,7 +50,6 @@ and `message` what it prints without.
 | `cf.run("thread.send")` | `thread`; `text` the message; `reply` wanted or none, required when `thread` is another thread than the page's |
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
 | `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it); several: one per line in `key` and in `value`, as one change, and one refused key changes nothing |
-| `cf.run("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |
 | `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
 | `cf.run("settings.open")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |
 | `cf.run("settings.reset")` | `key` `appearance.theme_dark` or `appearance.theme_light` back to the default theme; the user's themes stay |
@@ -58,7 +59,8 @@ and `message` what it prints without.
 page has its own clear step for exactly this (a button that says "Merge now", naming the PR) or
 the user asked for no question; otherwise leave it out. It goes beside the args, never among
 them, and still needs the click. It answers what the CLI's `--yes` does: deleting uncommitted
-work is asked all the same, and so is installing or enabling a plugin.
+work is asked all the same unless the call gives `force`, which says so, and installing or
+enabling a plugin is asked all the same.
 
 A page cannot download: an Export button writes into this thread's checkout, which "thread.list"
 names, and the result's `path` in its data says where. Build the contents in the handler and show

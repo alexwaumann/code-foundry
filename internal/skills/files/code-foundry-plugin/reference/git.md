@@ -10,7 +10,7 @@
 | `git.log` | The commits between two sides, or one commit with its whole message. |
 | `git.branch.list` | A project's default branch and its branches. Also to watch. |
 
-None of them writes to the repository or fetches.
+None of them writes to the repository or fetches. What does is under [Change it](#change-it).
 
 ## Worktrees
 
@@ -94,6 +94,38 @@ const here = threads.filter(t => t.checkouts?.some(c => c.path === w.path))
 
 A thread can work in several projects and has a checkout in each. Its `worktreePath` is only
 the folder it runs in: one of these, or its workspace's folder, which is no checkout at all.
+
+## Change it
+
+The app's own actions do it, by the names and arguments of its command line, in camelCase:
+
+| Action | Does | Resolves with |
+| --- | --- | --- |
+| `worktree.new` | A worktree for `branch`, made from `base` if the branch is new. | The worktree, with its `path`. |
+| `worktree.delete` | Deletes a worktree's folder, and its branch with `deleteBranch`. | Nothing. |
+| `worktree.cleanup` | Removes the worktrees whose work is merged and that nobody uses. | What it removed, and why. |
+| `git.fetch`, `git.pull`, `git.push` | As in the app. | The operation, as "worktree.list" has it, with its `output`. |
+| `git.branch.delete`, `git.init` | Deletes a branch with no worktree; makes a folder a repository. | The branch; the project. |
+| `project.add`, `project.new`, `project.edit`, `project.rename`, `project.publish` | Adds a folder or clones a repository; starts an empty project; changes, renames, or puts it on GitHub. | The project. |
+| `project.remove`, `project.delete` | Stops tracking a project; deletes one that New Project made. | Nothing. |
+| `workspace.new`, `workspace.edit`, `workspace.rename`, `workspace.remove` | Makes, changes, renames or forgets a workspace. | The workspace. |
+| `action.add`, `action.edit`, `action.remove` | A project's saved commands. | The action. |
+| `action.run`, `action.stop` | Runs one for a thread or a worktree; stops a run. | The run, with its output once it ended in the background. |
+| `project.open` | Takes the user to a project's page on Projects. | Whether its tab was open. |
+
+```js
+const wt = await cfView.invoke("worktree.new", { project, branch: "fix-login" })
+openRow(wt.path)
+```
+
+A fetch, pull or push resolves when it has ended. Watch "worktree.list" of the checkout with
+`items.operations.output` selected to show what it prints meanwhile. A failed one is an error
+whose message has the end of what it printed. Nothing cancels one, in the app either.
+
+Whatever the action changes is in your watches by the time it resolves. What would delete the
+user's work, or speaks for them, asks first in the app's dialog: `project.remove`,
+`project.delete`, `workspace.remove`, and `workspace.edit` that takes a project out. So do
+`action.add` and `action.edit` from an HTML page, which save a command that runs later.
 
 ## Uncommitted files
 

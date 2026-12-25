@@ -78,6 +78,22 @@ Account.AvatarURL string `json:"avatarUrl,omitempty"`
 Account.Login string `json:"login"`
 Account.Name string `json:"name,omitempty"`
 Account.URL string `json:"url,omitempty"`
+type ActionAddArgs struct
+ActionAddArgs.Command string `json:"command"`
+ActionAddArgs.Icon ActionIcon `json:"icon,omitempty"`
+ActionAddArgs.Mode ActionRunMode `json:"mode,omitempty"`
+ActionAddArgs.Name string `json:"name"`
+ActionAddArgs.OnWorktreeCreate *bool `json:"onWorktreeCreate,omitempty"`
+ActionAddArgs.Project string `json:"project,omitempty"`
+type ActionEditArgs struct
+ActionEditArgs.Action string `json:"action"`
+ActionEditArgs.Command string `json:"command,omitempty"`
+ActionEditArgs.Icon ActionIcon `json:"icon,omitempty"`
+ActionEditArgs.Mode ActionRunMode `json:"mode,omitempty"`
+ActionEditArgs.Name string `json:"name,omitempty"`
+ActionEditArgs.OnWorktreeCreate *bool `json:"onWorktreeCreate,omitempty"`
+ActionEditArgs.Position *int `json:"position,omitempty"`
+ActionEditArgs.Project string `json:"project,omitempty"`
 type ActionIcon string
 ActionIcon has "play"
 ActionIcon has "test"
@@ -97,6 +113,9 @@ type ActionOutputArgs struct
 ActionOutputArgs.Before int `json:"before,omitempty" min:"1"`
 ActionOutputArgs.Limit int `json:"limit,omitempty" min:"1"`
 ActionOutputArgs.Run string `json:"run"`
+type ActionRemoveArgs struct
+ActionRemoveArgs.Action string `json:"action"`
+ActionRemoveArgs.Project string `json:"project,omitempty"`
 type ActionRun struct
 ActionRun.ActionID string `json:"actionId"`
 ActionRun.ActionName string `json:"actionName"`
@@ -113,10 +132,21 @@ ActionRun.TerminalID string `json:"terminalId,omitempty"`
 ActionRun.ThreadID string `json:"threadId,omitempty"`
 ActionRun.Trigger ActionRunTrigger `json:"trigger"`
 ActionRun.WorktreePath string `json:"worktreePath"`
+type ActionRunArgs struct
+ActionRunArgs.Action string `json:"action"`
+ActionRunArgs.Focus *bool `json:"focus,omitempty"`
+ActionRunArgs.Mode ActionRunMode `json:"mode,omitempty"`
+ActionRunArgs.Thread string `json:"thread,omitempty"`
+ActionRunArgs.Wait *bool `json:"wait,omitempty"`
+ActionRunArgs.Worktree string `json:"worktree,omitempty"`
 type ActionRunMode string
 ActionRunMode has "terminal"
 ActionRunMode has "background"
 func (ActionRunMode) Values() []string
+type ActionRunOutcome struct
+ActionRunOutcome embeds ActionRun
+ActionRunOutcome.Output string `json:"output,omitempty"`
+ActionRunOutcome.Truncated bool `json:"truncated,omitempty"`
 type ActionRunRecord struct
 ActionRunRecord.ActionID string `json:"actionId"`
 ActionRunRecord.Mode ActionRunMode `json:"mode"`
@@ -147,6 +177,8 @@ ActionRunsArgs.Thread string `json:"thread,omitempty"`
 ActionRunsArgs.Worktree string `json:"worktree,omitempty"`
 type ActionRunsResult struct
 ActionRunsResult.Items []ActionRun `json:"items"`
+type ActionStopArgs struct
+ActionStopArgs.Run string `json:"run"`
 type ActivityStats struct
 ActivityStats.CommitsSource CommitsSource `json:"commitsSource,omitempty"`
 ActivityStats.Error string `json:"error,omitempty"`
@@ -363,6 +395,19 @@ Checks.Error string `json:"error,omitempty"`
 Checks.Items []Check `json:"items"`
 Checks.MayAppearUntil time.Time `json:"mayAppearUntil,omitzero"`
 Checks.More bool `json:"more"`
+type CleanedWorktree struct
+CleanedWorktree.Branch string `json:"branch,omitempty"`
+CleanedWorktree.Kind CleanupKind `json:"kind,omitempty"`
+CleanedWorktree.Path string `json:"path"`
+CleanedWorktree.Reason string `json:"reason"`
+type CleanedWorktrees struct
+CleanedWorktrees.ProjectID string `json:"projectId"`
+CleanedWorktrees.Removed []CleanedWorktree `json:"removed"`
+type CleanupKind string
+CleanupKind has "merged"
+CleanupKind has "squash-merged"
+CleanupKind has "no-commits"
+func (CleanupKind) Values() []string
 type ClosedNotifications struct
 ClosedNotifications.Items []Notification `json:"items"`
 ClosedNotifications.More bool `json:"more"`
@@ -486,6 +531,10 @@ DefaultBranchStatus.Commit *Commit `json:"commit,omitempty"`
 DefaultBranchStatus.Error string `json:"error,omitempty"`
 DefaultBranchStatus.Failing []Check `json:"failing"`
 DefaultBranchStatus.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+type DeletedBranch struct
+DeletedBranch.Branch string `json:"branch"`
+DeletedBranch.Local bool `json:"local"`
+DeletedBranch.Remote bool `json:"remote"`
 type DictationDownload struct
 DictationDownload.BytesPerSecond int `json:"bytesPerSecond,omitempty"`
 DictationDownload.ReceivedBytes int `json:"receivedBytes"`
@@ -1036,12 +1085,20 @@ FileWritten.Unsaved bool `json:"unsaved"`
 type FolderRepository struct
 FolderRepository.Name string `json:"name"`
 FolderRepository.Path string `json:"path"`
+type GitBranchDeleteArgs struct
+GitBranchDeleteArgs.Branch string `json:"branch"`
+GitBranchDeleteArgs.Force *bool `json:"force,omitempty"`
+GitBranchDeleteArgs.Project string `json:"project"`
+GitBranchDeleteArgs.Remote *bool `json:"remote,omitempty"`
 type GitBranchListArgs struct
 GitBranchListArgs.After string `json:"after,omitempty"`
 GitBranchListArgs.Branch string `json:"branch,omitempty"`
 GitBranchListArgs.Limit int `json:"limit,omitempty"`
 GitBranchListArgs.Project string `json:"project"`
 GitBranchListArgs.Query string `json:"query,omitempty"`
+type GitFetchArgs struct
+GitFetchArgs.Project string `json:"project,omitempty"`
+GitFetchArgs.Worktree string `json:"worktree,omitempty"`
 type GitFileVersion struct
 GitFileVersion embeds FileContents
 GitFileVersion.Binary bool `json:"binary"`
@@ -1071,6 +1128,8 @@ GitHubRepository.Name string `json:"name"`
 GitHubRepository.Owner string `json:"owner"`
 GitHubRepository.URL string `json:"url"`
 GitHubRepository.Visibility RepoVisibility `json:"visibility,omitempty"`
+type GitInitArgs struct
+GitInitArgs.Project string `json:"project"`
 type GitLogArgs struct
 GitLogArgs.After string `json:"after,omitempty"`
 GitLogArgs.Base *DiffSource `json:"base,omitempty"`
@@ -1117,6 +1176,12 @@ func (GitOperation) Values() []string
 type GitOperationLog struct
 GitOperationLog.Text string `json:"text"`
 GitOperationLog.Truncated bool `json:"truncated"`
+type GitPullArgs struct
+GitPullArgs.Rebase *bool `json:"rebase,omitempty"`
+GitPullArgs.Worktree string `json:"worktree"`
+type GitPushArgs struct
+GitPushArgs.ForceWithLease *bool `json:"forceWithLease,omitempty"`
+GitPushArgs.Worktree string `json:"worktree"`
 type GitRef struct
 GitRef.CommittedAt time.Time `json:"committedAt,omitzero"`
 GitRef.Name string `json:"name"`
@@ -1729,6 +1794,14 @@ ProjectAction.OnWorktreeCreate bool `json:"onWorktreeCreate"`
 ProjectAction.Position int `json:"position"`
 ProjectAction.ProjectID string `json:"projectId"`
 ProjectAction.UpdatedAt time.Time `json:"updatedAt,omitzero"`
+type ProjectAddArgs struct
+ProjectAddArgs.Path string `json:"path,omitempty"`
+ProjectAddArgs.Repo string `json:"repo,omitempty"`
+type ProjectDeleteArgs struct
+ProjectDeleteArgs.Project string `json:"project"`
+type ProjectEditArgs struct
+ProjectEditArgs.IncludeIgnored string `json:"includeIgnored"`
+ProjectEditArgs.Project string `json:"project"`
 type ProjectInspectArgs struct
 ProjectInspectArgs.Path string `json:"path"`
 type ProjectListArgs struct
@@ -1738,6 +1811,17 @@ ProjectListItem embeds ProjectSummary
 ProjectListItem.Activity *RepositoryActivity `json:"activity,omitempty"`
 type ProjectListResult struct
 ProjectListResult.Items []ProjectListItem `json:"items"`
+type ProjectNewArgs struct
+ProjectNewArgs.Name string `json:"name"`
+type ProjectOpenArgs struct
+ProjectOpenArgs.Project string `json:"project,omitempty"`
+ProjectOpenArgs.Workspace string `json:"workspace,omitempty"`
+ProjectOpenArgs.Worktree string `json:"worktree,omitempty"`
+type ProjectPublishArgs struct
+ProjectPublishArgs.Name string `json:"name,omitempty"`
+ProjectPublishArgs.Owner string `json:"owner,omitempty"`
+ProjectPublishArgs.Project string `json:"project"`
+ProjectPublishArgs.Visibility RepoVisibility `json:"visibility,omitempty"`
 type ProjectRefs struct
 ProjectRefs.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectRefs.DefaultRef string `json:"defaultRef,omitempty"`
@@ -1745,6 +1829,11 @@ ProjectRefs.Items []GitRef `json:"items"`
 ProjectRefs.More bool `json:"more"`
 ProjectRefs.Next string `json:"next,omitempty"`
 ProjectRefs.Total int `json:"total"`
+type ProjectRemoveArgs struct
+ProjectRemoveArgs.Project string `json:"project"`
+type ProjectRenameArgs struct
+ProjectRenameArgs.Name string `json:"name"`
+ProjectRenameArgs.Project string `json:"project"`
 type ProjectSummary struct
 ProjectSummary.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectSummary.Error string `json:"error,omitempty"`
@@ -3114,10 +3203,26 @@ WaitTargetKind has "timer"
 func (WaitTargetKind) Values() []string
 type WatchOp[A, R any] struct
 WatchOp embeds Operation
+type WorkspaceEditArgs struct
+WorkspaceEditArgs.AddProject string `json:"addProject,omitempty"`
+WorkspaceEditArgs.Primary string `json:"primary,omitempty"`
+WorkspaceEditArgs.RemoveProject string `json:"removeProject,omitempty"`
+WorkspaceEditArgs.Root string `json:"root,omitempty"`
+WorkspaceEditArgs.Workspace string `"json:\"workspace\" doc:\"Workspace id or name (`active`: the active one)\""`
 type WorkspaceListArgs struct
 WorkspaceListArgs.Workspace string `json:"workspace,omitempty"`
 type WorkspaceListResult struct
 WorkspaceListResult.Items []WorkspaceSummary `json:"items"`
+type WorkspaceNewArgs struct
+WorkspaceNewArgs.Name string `json:"name,omitempty"`
+WorkspaceNewArgs.Primary string `json:"primary,omitempty"`
+WorkspaceNewArgs.Projects []string `json:"projects,omitempty"`
+WorkspaceNewArgs.Root string `json:"root,omitempty"`
+type WorkspaceRemoveArgs struct
+WorkspaceRemoveArgs.Workspace string `json:"workspace"`
+type WorkspaceRenameArgs struct
+WorkspaceRenameArgs.Name string `json:"name"`
+WorkspaceRenameArgs.Workspace string `json:"workspace,omitempty"`
 type WorkspaceSummary struct
 WorkspaceSummary.CreatedAt time.Time `json:"createdAt,omitzero"`
 WorkspaceSummary.DefaultPrimary string `json:"defaultPrimary,omitempty"`
@@ -3152,6 +3257,12 @@ WorktreeBase.Name string `json:"name"`
 type WorktreeCleanup struct
 WorktreeCleanup.Reason string `json:"reason,omitempty"`
 WorktreeCleanup.Removable bool `json:"removable"`
+type WorktreeCleanupArgs struct
+WorktreeCleanupArgs.Project string `json:"project"`
+type WorktreeDeleteArgs struct
+WorktreeDeleteArgs.DeleteBranch *bool `json:"deleteBranch,omitempty"`
+WorktreeDeleteArgs.Force *bool `json:"force,omitempty"`
+WorktreeDeleteArgs.Worktree string `json:"worktree"`
 type WorktreeListArgs struct
 WorktreeListArgs.Project string `json:"project,omitempty"`
 WorktreeListArgs.Thread string `json:"thread,omitempty"`
@@ -3159,6 +3270,15 @@ WorktreeListArgs.Worktree string `json:"worktree,omitempty"`
 type WorktreeListResult struct
 WorktreeListResult.Items []Worktree `json:"items"`
 WorktreeListResult.Workspace *ThreadWorkspace `json:"workspace,omitempty"`
+type WorktreeNewArgs struct
+WorktreeNewArgs.Base string `json:"base,omitempty"`
+WorktreeNewArgs.BaseFromOrigin WorktreeNewBaseFromOrigin `json:"baseFromOrigin,omitempty"`
+WorktreeNewArgs.Branch string `json:"branch"`
+WorktreeNewArgs.Project string `json:"project"`
+type WorktreeNewBaseFromOrigin string
+WorktreeNewBaseFromOrigin has "yes"
+WorktreeNewBaseFromOrigin has "no"
+func (WorktreeNewBaseFromOrigin) Values() []string
 type WorktreeOfThread struct
 WorktreeOfThread.CreatedBranch string `json:"createdBranch,omitempty"`
 WorktreeOfThread.Instructions string `json:"instructions,omitempty"`
@@ -3199,9 +3319,14 @@ WorktreeUpstream.Name string `json:"name"`
 func CodeOf(err error) ErrorCode
 func ErrorCodes() []ErrorCode
 func Errorf(code ErrorCode, format string, args ...any) error
+var ActionAdd = action[ActionAddArgs, *ProjectAction]("action.add", AnyPage)
+var ActionEdit = action[ActionEditArgs, *ProjectAction]("action.edit", AnyPage)
 var ActionList = watch[ActionListArgs, ActionListResult]("action.list", AnyPage)
 var ActionOutput = watch[ActionOutputArgs, ActionRunText]("action.output", AnyPage)
+var ActionRemove = action[ActionRemoveArgs, None]("action.remove", AnyPage)
+var ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage)
 var ActionRuns = watch[ActionRunsArgs, ActionRunsResult]("action.runs", AnyPage)
+var ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage)
 var AppStatusRead = watch[None, AppStatus]("app.status", AnyPage)
 var ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage)
 var ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage)
@@ -3239,8 +3364,13 @@ var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
 var FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage)
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
+var GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
+var GitFetch = action[GitFetchArgs, *GitOp]("git.fetch", AnyPage)
+var GitInit = action[GitInitArgs, *ProjectSummary]("git.init", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)
+var GitPull = action[GitPullArgs, *GitOp]("git.pull", AnyPage)
+var GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage)
 var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage)
@@ -3266,9 +3396,17 @@ var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
 var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin)
 var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)
+var ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage)
+var ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage)
+var ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage)
 var ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage)
 var ProjectList = watch[ProjectListArgs, ProjectListResult]("project.list", AnyPage)
+var ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage)
+var ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage)
+var ProjectPublish = action[ProjectPublishArgs, *ProjectSummary]("project.publish", AnyPage)
 var ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publish-owners", AnyPage)
+var ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage)
+var ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage)
 var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
 var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
@@ -3297,8 +3435,15 @@ var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]
 var URLOpen = action[URLOpenArgs, None]("url.open", AnyPage)
 var UsageGet = watch[UsageGetArgs, UsageReport]("usage.get", AnyPage)
 var UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage)
+var WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage)
 var WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage)
+var WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage)
+var WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage)
+var WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage)
+var WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage)
+var WorktreeDelete = action[WorktreeDeleteArgs, None]("worktree.delete", AnyPage)
 var WorktreeList = watch[WorktreeListArgs, WorktreeListResult]("worktree.list", AnyPage)
+var WorktreeNew = action[WorktreeNewArgs, *Worktree]("worktree.new", AnyPage)
 
 # Outside the promise: only the app uses these.
 Action

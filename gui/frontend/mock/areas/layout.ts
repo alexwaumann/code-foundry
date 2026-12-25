@@ -1787,11 +1787,13 @@ function viewCommands(world: World): CommandEntry[] {
     return world.emitTo(showView(view, params)).cliResult(ctx);
   };
   // showPageTab: the page's tab in the current space.
-  const showPageTab = (ctx: Ctx, a: Args, kind: string, params: Record<string, string>) => {
+  // nav: the JSON is a page's NavigationResult (project.open), else PageTabResult.
+  const showPageTab = (ctx: Ctx, a: Args, kind: string, params: Record<string, string>, nav = false) => {
     refusePage(world, ctx, a);
-    const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a, wantsFocus(ctx, a));
+    const focus = wantsFocus(ctx, a);
+    const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a, focus);
     const n = windowsOf(world);
-    const json = pageTabJson(n, c);
+    const json = nav ? JSON.stringify({ ...(c.result.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) }) : pageTabJson(n, c);
     if (ctx?.activeView) return out("", json);
     const r = c.result;
     const msg = r.existing ? `${kind} tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} of space ${r.space ?? ""}` : `opened ${kind} tab ${r.tab ?? ""} in pane ${r.pane ?? ""} of space ${r.space ?? ""}`;
@@ -1833,7 +1835,7 @@ function viewCommands(world: World): CommandEntry[] {
         if (project && ws) invalid("give --project or --workspace, not both");
         if (worktree && !project) invalid("give --project with --worktree: the project whose page has its row");
         if (project) {
-          const res = await showPageTab(ctx, a, "projects", { project });
+          const res = await showPageTab(ctx, a, "projects", { project }, true);
           // The page is open: each window moves its cursor to the worktree's row.
           if (worktree) world.emitTo({ intent: { case: "focusProject", value: { projectId: project, worktreePath: worktree } } });
           return res;
@@ -1841,9 +1843,9 @@ function viewCommands(world: World): CommandEntry[] {
         if (ws) {
           const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
           if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
-          return showPageTab(ctx, a, "projects", { workspace: w.id });
+          return showPageTab(ctx, a, "projects", { workspace: w.id }, true);
         }
-        return showPageTab(ctx, a, "projects", {});
+        return showPageTab(ctx, a, "projects", {}, true);
       },
     }),
     show("view.back", "back"),

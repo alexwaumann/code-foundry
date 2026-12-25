@@ -207,6 +207,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:  "action.add",
+			Page:  &PageAction{Changes: []string{"action.list"}},
 			JSON:  actionJSON,
 			Title: "Add Action",
 			Description: "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with " +
@@ -241,6 +242,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:        "action.edit",
+			Page:        &PageAction{Changes: []string{"action.list"}},
 			JSON:        actionJSON,
 			NoPalette:   true,
 			Title:       "Edit Action",
@@ -305,6 +307,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:           "action.remove",
+			Page:           &PageAction{Changes: []string{"action.list"}},
 			JSON:           NoJSON,
 			NoPalette:      true,
 			Title:          "Remove Action",
@@ -326,6 +329,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:      "action.run",
+			Page:      &PageAction{Changes: []string{"action.list", "action.runs", "terminal.list"}, NewTab: true},
 			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Run Action",
@@ -343,7 +347,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				modeArg,
 				{Name: "wait", Type: Bool, Description: "Wait for the run to finish; print its output (background) and exit with its code. " +
 					"Interrupting the wait stops a background run"},
-				{Name: "here", Type: Path, DefaultToCwd: true, Description: "Where the CLI runs: without a thread or worktree, " +
+				{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread or worktree, " +
 					"the registered worktree containing it owns the run (CLI default: the working directory)"},
 				notForPages(terminalPaneArg),
 				focusArg,
@@ -400,7 +404,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					if rerr != nil {
 						return Result{}, rerr
 					}
-					if rec, ok := res.JSON.(ActionRunOutcome); ok && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
+					if rec, ok := res.JSON.(pageapi.ActionRunOutcome); ok && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
 						rec.Output, rec.Truncated = ended.GetOutput(), ended.GetOutputTruncated()
 						res.JSON = rec
 					}
@@ -446,6 +450,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:      "action.stop",
+			Page:      &PageAction{Changes: []string{"action.list", "action.output", "action.runs"}},
 			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Stop Action Run",

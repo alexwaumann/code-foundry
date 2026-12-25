@@ -34,39 +34,13 @@ func worktreeResult(ctx context.Context, r *Registry, msg, project, path string)
 		}), nil
 }
 
-// DeletedBranch is git.branch.delete's --json.
-type DeletedBranch struct {
-	Branch string `json:"branch"`
-	Local  bool   `json:"local" doc:"The branch was here, and is deleted."`
-	Remote bool   `json:"remote" doc:"With --remote: origin had it, and it is deleted there."`
-}
-
-// WorktreeCleanup is worktree.cleanup's --json.
-type WorktreeCleanup struct {
-	ProjectID string            `json:"projectId"`
-	Removed   []CleanedWorktree `json:"removed" doc:"In the project's order. Those that stay are not listed."`
-}
-
-// CleanupKind is why a cleanup could remove a checkout.
-type CleanupKind string
-
-func (CleanupKind) Values() []string { return []string{"merged", "squash-merged", "no-commits"} }
-
-// CleanedWorktree is a checkout that a cleanup removed.
-type CleanedWorktree struct {
-	Path   string      `json:"path"`
-	Branch string      `json:"branch,omitempty"`
-	Kind   CleanupKind `json:"kind,omitempty" doc:"merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout."`
-	Reason string      `json:"reason" doc:"Why it could go, for people to read."`
-}
-
 // worktreeCleanupOf is res as worktree.cleanup prints it.
-func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) WorktreeCleanup {
-	out := WorktreeCleanup{ProjectID: res.GetProjectId(), Removed: []CleanedWorktree{}}
+func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) pageapi.CleanedWorktrees {
+	out := pageapi.CleanedWorktrees{ProjectID: res.GetProjectId(), Removed: []pageapi.CleanedWorktree{}}
 	for _, rm := range res.GetRemoved() {
-		out.Removed = append(out.Removed, CleanedWorktree{
+		out.Removed = append(out.Removed, pageapi.CleanedWorktree{
 			Path: rm.GetWorktree().GetPath(), Branch: rm.GetWorktree().GetBranch(),
-			Kind: CleanupKind(publicvalue.Of(rm.GetKind())), Reason: rm.GetReason(),
+			Kind: pageapi.CleanupKind(publicvalue.Of(rm.GetKind())), Reason: rm.GetReason(),
 		})
 	}
 	return out
@@ -92,22 +66,14 @@ func actionResult(ctx context.Context, r *Registry, msg, id string) (Result, err
 		func(l pageapi.ActionListResult) any { return append(l.Items, pageapi.ProjectAction{})[0] }), nil
 }
 
-// ActionRunOutcome is the --json of action.run and action.stop: the run as action.runs has it,
-// and with action.run --wait what a run in the background printed.
-type ActionRunOutcome struct {
-	pageapi.ActionRun
-	Output    string `json:"output,omitempty" doc:"With action.run --wait, of a run in the background: its last 64 KiB, stdout and stderr together. action.output reads it in parts."`
-	Truncated bool   `json:"truncated,omitempty" doc:"output is only the end of what it printed."`
-}
-
 // actionRunJSON is the --json of action.run and action.stop.
-var actionRunJSON = reflect.TypeFor[ActionRunOutcome]()
+var actionRunJSON = reflect.TypeFor[pageapi.ActionRunOutcome]()
 
 // actionRunResult is run id: msg, and the run as action.runs has it now.
 func actionRunResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
 	return changed(ctx, r, Result{Message: msg}, "action.runs", pageapi.ActionRunsArgs{Run: id},
 		func(l pageapi.ActionRunsResult) any {
-			return ActionRunOutcome{ActionRun: append(l.Items, pageapi.ActionRun{})[0]}
+			return pageapi.ActionRunOutcome{ActionRun: append(l.Items, pageapi.ActionRun{})[0]}
 		}), nil
 }
 

@@ -184,6 +184,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		Command{
 			Name:         "project.remove",
+			Page:         &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "project.list", "worktree.list"}},
 			JSON:         NoJSON,
 			Title:        "Remove Project",
 			Description:  "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
@@ -207,6 +208,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		Command{
 			Name:        "worktree.new",
+			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
 			JSON:        worktreeJSON,
 			Title:       "New Worktree",
 			Description: "Create a worktree for a branch, creating the branch from base when it does not exist.",
@@ -242,6 +244,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		},
 		Command{
 			Name:  "worktree.delete",
+			Page:  &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
 			JSON:  NoJSON,
 			Title: "Remove Worktree",
 			Description: "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; " +

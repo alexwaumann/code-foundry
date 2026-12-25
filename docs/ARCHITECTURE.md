@@ -193,6 +193,11 @@ checks itself against them.
   follows it, with the guards of the read: what a page may not read, its command refuses in the same
   words. The frontend's types, the SDK and the mock daemon come from the declaration.
   `command.list` names every action and read, one in full, and what a menu offers.
+- **An action is declared once, on its command** (`Command.Page`): `cmd/pageactiongen` writes its
+  page operation from the command's arguments, result and description, and the line that has the
+  command run it. Only an action whose arguments differ for a page for a reason is declared by hand
+  in `pluginsdk/pageapi`. Every public command that changes something is a page operation, or is on
+  the short list in `internal/pageop/every_action_test.go` with its reason.
 
 What both have in common:
 
@@ -421,7 +426,8 @@ in this half is built, except where it says so.** Whoever builds a part moves it
    does not decide when one is needed. *Today some decisions and some actions still need a window.*
 2. **One list of names.** Keys, palette, menus, the CLI, pages, plugins and agents use the same
    actions and reads with the same arguments. What can be read can be followed with `watch`.
-   *Today commands and page operations are two lists that share many names.*
+   *Today some public actions are no page operation yet: they are listed, each with what brings it,
+   in `internal/pageop/every_action_test.go`.*
 3. **The agent does the work; the user points and decides.** Before something is added, ask: would
    the user be better off asking the agent? If so, what is needed is a better way to show the agent
    what they mean, such as quoting a text with its file or circling a part of a page. It is not a

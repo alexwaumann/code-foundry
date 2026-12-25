@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // CreatePullRequestParams is what GitOps.CreatePullRequest takes.
@@ -280,9 +281,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "git.fetch",
+			Page:  &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
 			JSON:  gitOperationJSON,
 			Title: "Git: Fetch",
-			Description: "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout " +
+			Description: "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout " +
 				"if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
 			Category: "Git",
 			Args: []ArgSpec{fetchWT,
@@ -307,6 +309,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		},
 		Command{
 			Name:        "git.pull",
+			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
 			JSON:        gitOperationJSON,
 			Title:       "Git: Pull",
 			Description: "Pull the upstream branch, fast-forward only unless --rebase. A conflicting rebase is aborted.",
@@ -323,6 +326,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		},
 		Command{
 			Name:        "git.push",
+			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
 			JSON:        gitOperationJSON,
 			Title:       "Git: Push",
 			Description: "Push the current branch; a branch without upstream is pushed to origin and tracks it.",
@@ -360,8 +364,8 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 					return r, err
 				}
 				line, link := linkCallerPR(ctx, d.Link, uctx, res.GetUrl())
-				if op, ok := r.JSON.(GitOperation); ok {
-					r.JSON = PullRequestCreated{GitOperation: op, ThreadLink: link}
+				if op, ok := r.JSON.(pageapi.GitOp); ok {
+					r.JSON = PullRequestCreated{GitOp: op, ThreadLink: link}
 				}
 				return withThreadLink(r, line, link), nil
 			}),

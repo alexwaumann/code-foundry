@@ -64,6 +64,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "workspace.new",
+			Page:  &PageAction{Changes: []string{"project.list", "workspace.list", "worktree.list"}},
 			JSON:  workspaceJSON,
 			Title: "New Workspace",
 			Description: "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them " +
@@ -143,6 +144,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:      "workspace.edit",
+			Page:      &PageAction{Changes: []string{"workspace.list"}},
 			JSON:      workspaceJSON,
 			NoPalette: true, NoKeybinding: true,
 			Title: "Edit Workspace",
@@ -229,6 +231,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:        "workspace.rename",
+			Page:        &PageAction{Changes: []string{"workspace.list"}},
 			JSON:        workspaceJSON,
 			Title:       "Rename Workspace",
 			Description: "Rename a workspace (names are unique, whatever their case).",
@@ -251,6 +254,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 		},
 		Command{
 			Name:      "workspace.remove",
+			Page:      &PageAction{Changes: []string{"workspace.list"}},
 			JSON:      NoJSON,
 			NoPalette: true,
 			Title:     "Remove Workspace",

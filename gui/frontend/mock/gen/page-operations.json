@@ -1,13 +1,25 @@
 {
   "operations": {
+    "action.add": {
+      "result": "ProjectAction"
+    },
+    "action.edit": {
+      "result": "ProjectAction"
+    },
     "action.list": {
       "result": "ActionListResult"
     },
     "action.output": {
       "result": "ActionRunText"
     },
+    "action.run": {
+      "result": "ActionRunOutcome"
+    },
     "action.runs": {
       "result": "ActionRunsResult"
+    },
+    "action.stop": {
+      "result": "ActionRunOutcome"
     },
     "app.status": {
       "result": "AppStatus"
@@ -123,11 +135,26 @@
     "file.write": {
       "result": "FileWritten"
     },
+    "git.branch.delete": {
+      "result": "DeletedBranch"
+    },
     "git.branch.list": {
       "result": "ProjectRefs"
     },
+    "git.fetch": {
+      "result": "GitOp"
+    },
+    "git.init": {
+      "result": "ProjectSummary"
+    },
     "git.log": {
       "result": "GitHistory"
+    },
+    "git.pull": {
+      "result": "GitOp"
+    },
+    "git.push": {
+      "result": "GitOp"
     },
     "mcp.list": {
       "result": "ThreadMCPStatus"
@@ -174,14 +201,32 @@
     "pr.reviewers": {
       "result": "ReviewerCandidates"
     },
+    "project.add": {
+      "result": "ProjectSummary"
+    },
+    "project.edit": {
+      "result": "ProjectSummary"
+    },
     "project.inspect": {
       "result": "InspectedFolder"
     },
     "project.list": {
       "result": "ProjectListResult"
     },
+    "project.new": {
+      "result": "ProjectSummary"
+    },
+    "project.open": {
+      "result": "NavigationResult"
+    },
+    "project.publish": {
+      "result": "ProjectSummary"
+    },
     "project.publish-owners": {
       "result": "PublishOwners"
+    },
+    "project.rename": {
+      "result": "ProjectSummary"
     },
     "repo.get": {
       "result": "GitHubRepository"
@@ -258,11 +303,26 @@
     "usage.open": {
       "result": "NavigationResult"
     },
+    "workspace.edit": {
+      "result": "WorkspaceSummary"
+    },
     "workspace.list": {
       "result": "WorkspaceListResult"
     },
+    "workspace.new": {
+      "result": "WorkspaceSummary"
+    },
+    "workspace.rename": {
+      "result": "WorkspaceSummary"
+    },
+    "worktree.cleanup": {
+      "result": "CleanedWorktrees"
+    },
     "worktree.list": {
       "result": "WorktreeListResult"
+    },
+    "worktree.new": {
+      "result": "Worktree"
     }
   },
   "types": {
@@ -381,6 +441,86 @@
       "values": [
         "terminal",
         "background"
+      ]
+    },
+    "ActionRunOutcome": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "actionId",
+          "type": "string"
+        },
+        {
+          "name": "actionName",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "type": "ActionRunMode"
+        },
+        {
+          "name": "terminalId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "ActionRunState"
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "trigger",
+          "type": "ActionRunTrigger"
+        },
+        {
+          "name": "ports",
+          "type": "number[]"
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "optional": true
+        }
       ]
     },
     "ActionRunRecord": {
@@ -1197,6 +1337,47 @@
         }
       ]
     },
+    "CleanedWorktree": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": "CleanupKind",
+          "optional": true
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ]
+    },
+    "CleanedWorktrees": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "removed",
+          "type": "CleanedWorktree[]"
+        }
+      ]
+    },
+    "CleanupKind": {
+      "values": [
+        "merged",
+        "squash-merged",
+        "no-commits"
+      ]
+    },
     "ClosedNotifications": {
       "fields": [
         {
@@ -1553,6 +1734,22 @@
           "name": "error",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "DeletedBranch": {
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string"
+        },
+        {
+          "name": "local",
+          "type": "boolean"
+        },
+        {
+          "name": "remote",
+          "type": "boolean"
         }
       ]
     },
@@ -5243,6 +5440,60 @@
         {
           "name": "total",
           "type": "number"
+        }
+      ]
+    },
+    "ProjectSummary": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "remotes",
+          "type": "string[]"
+        },
+        {
+          "name": "git",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "registeredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "originPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "includeIgnored",
+          "type": "string[]"
         }
       ]
     },

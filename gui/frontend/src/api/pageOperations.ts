@@ -35,6 +35,32 @@ export const sharedArgs = 8192;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
+  ["action.add", {
+    kind: "action", watch: false, needs: "", args: {
+      name: { type: "string", required: true },
+      command: { type: "string", required: true },
+      icon: { type: "string", required: false, values: ["play", "test", "lint", "configure", "build", "debug"] },
+      mode: { type: "string", required: false, values: ["terminal", "background"] },
+      onWorktreeCreate: { type: "boolean", required: false },
+      project: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["action.list"],
+  }],
+  ["action.edit", {
+    kind: "action", watch: false, needs: "", args: {
+      action: { type: "string", required: true },
+      name: { type: "string", required: false },
+      command: { type: "string", required: false },
+      icon: { type: "string", required: false, values: ["play", "test", "lint", "configure", "build", "debug"] },
+      mode: { type: "string", required: false, values: ["terminal", "background"] },
+      onWorktreeCreate: { type: "boolean", required: false },
+      position: { type: "number", required: false },
+      project: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["action.list"],
+  }],
   ["action.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: false },
@@ -50,6 +76,26 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["action.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      action: { type: "string", required: true },
+      project: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["action.list"],
+  }],
+  ["action.run", {
+    kind: "action", watch: false, needs: "", args: {
+      action: { type: "string", required: true },
+      thread: { type: "string", required: false },
+      worktree: { type: "string", required: false },
+      mode: { type: "string", required: false, values: ["terminal", "background"] },
+      wait: { type: "boolean", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["action.list", "action.runs", "terminal.list"],
+  }],
   ["action.runs", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: false },
@@ -58,6 +104,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       run: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["action.stop", {
+    kind: "action", watch: false, needs: "", args: {
+      run: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["action.list", "action.output", "action.runs"],
   }],
   ["app.status", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
@@ -404,6 +457,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 401408,
     changes: ["file.stat", "worktree.list"],
   }],
+  ["git.branch.delete", {
+    kind: "action", watch: false, needs: "", args: {
+      branch: { type: "string", required: true },
+      project: { type: "string", required: true },
+      force: { type: "boolean", required: false },
+      remote: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list"],
+  }],
   ["git.branch.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: true },
@@ -413,6 +476,21 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       limit: { type: "number", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["git.fetch", {
+    kind: "action", watch: false, needs: "", args: {
+      worktree: { type: "string", required: false },
+      project: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
+  }],
+  ["git.init", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["project.list", "worktree.list"],
   }],
   ["git.log", {
     kind: "read", watch: false, prefetch: true, needs: "", args: {
@@ -425,6 +503,22 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       limit: { type: "number", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["git.pull", {
+    kind: "action", watch: false, needs: "", args: {
+      worktree: { type: "string", required: true },
+      rebase: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
+  }],
+  ["git.push", {
+    kind: "action", watch: false, needs: "", args: {
+      worktree: { type: "string", required: true },
+      forceWithLease: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
   }],
   ["mcp.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -630,6 +724,29 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["thread.list", "mcp.list", "thread.read"],
   }],
+  ["project.add", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "string", required: false },
+      repo: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["pr.list", "project.list", "worktree.list"],
+  }],
+  ["project.delete", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["project.list", "worktree.list"],
+  }],
+  ["project.edit", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+      includeIgnored: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["project.list"],
+  }],
   ["project.inspect", {
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },
@@ -642,11 +759,52 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["project.new", {
+    kind: "action", watch: false, needs: "", args: {
+      name: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["project.list", "worktree.list"],
+  }],
+  ["project.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      project: { type: "string", required: false },
+      workspace: { type: "string", required: false },
+      worktree: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["project.publish", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+      owner: { type: "string", required: false },
+      name: { type: "string", required: false },
+      visibility: { type: "string", required: false, values: ["public", "internal", "private"] },
+    },
+    argsLimit: 8192,
+    changes: ["project.list", "worktree.list"],
+  }],
   ["project.publish-owners", {
     kind: "read", watch: false, needs: "", args: {
       allowStale: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["project.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "project.list", "worktree.list"],
+  }],
+  ["project.rename", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+      name: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["project.list"],
   }],
   ["repo.get", {
     kind: "read", watch: false, needs: "", args: {
@@ -892,11 +1050,63 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: [],
   }],
+  ["workspace.edit", {
+    kind: "action", watch: false, needs: "", args: {
+      workspace: { type: "string", required: true },
+      addProject: { type: "string", required: false },
+      removeProject: { type: "string", required: false },
+      primary: { type: "string", required: false },
+      root: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["workspace.list"],
+  }],
   ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       workspace: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["workspace.new", {
+    kind: "action", watch: false, needs: "", args: {
+      name: { type: "string", required: false },
+      projects: { type: "strings", required: false },
+      root: { type: "string", required: false },
+      primary: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["project.list", "workspace.list", "worktree.list"],
+  }],
+  ["workspace.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      workspace: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["workspace.list"],
+  }],
+  ["workspace.rename", {
+    kind: "action", watch: false, needs: "", args: {
+      workspace: { type: "string", required: false },
+      name: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["workspace.list"],
+  }],
+  ["worktree.cleanup", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["worktree.list"],
+  }],
+  ["worktree.delete", {
+    kind: "action", watch: false, needs: "", args: {
+      worktree: { type: "string", required: true },
+      deleteBranch: { type: "boolean", required: false },
+      force: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
   }],
   ["worktree.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -905,5 +1115,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["worktree.new", {
+    kind: "action", watch: false, needs: "", args: {
+      branch: { type: "string", required: true },
+      project: { type: "string", required: true },
+      base: { type: "string", required: false },
+      baseFromOrigin: { type: "string", required: false, values: ["yes", "no"] },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
   }],
 ]);

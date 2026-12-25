@@ -16,7 +16,7 @@ import (
 // pluginSkillFiles are the code-foundry-plugin skill's files.
 var pluginSkillFiles = []string{
 	"code-foundry-plugin/SKILL.md",
-	"code-foundry-plugin/reference/manifest.md", "code-foundry-plugin/reference/protocol.md",
+	"code-foundry-plugin/reference/manifest.md", "code-foundry-plugin/reference/operations.md", "code-foundry-plugin/reference/protocol.md",
 	"code-foundry-plugin/reference/pages.md", "code-foundry-plugin/reference/reads.md", "code-foundry-plugin/reference/threads.md", "code-foundry-plugin/reference/navigation.md", "code-foundry-plugin/reference/files.md", "code-foundry-plugin/reference/own-data.md", "code-foundry-plugin/reference/views.md", "code-foundry-plugin/reference/network.md", "code-foundry-plugin/reference/git.md", "code-foundry-plugin/reference/app.md", "code-foundry-plugin/reference/host-api.md",
 	"code-foundry-plugin/reference/wakes.md", "code-foundry-plugin/reference/owned.md", "code-foundry-plugin/reference/icons.md",
 	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md",
@@ -58,12 +58,13 @@ func TestRenderPluginSkill(t *testing.T) {
 	if pub := string(files[skills.Plugin+"/reference/publishing.md"]); !strings.Contains(pub, "/Users/ada/.code-foundry/claude/.claude/skills/code-foundry-plugin/example/.github") {
 		t.Error("publishing.md lacks the example's installed path")
 	}
-	manifest := string(files[skills.Plugin+"/reference/manifest.md"])
+	operations := string(files[skills.Plugin+"/reference/operations.md"])
 	for _, op := range pageapi.Operations() {
-		if !strings.Contains(manifest, "`"+op.Name+"`") {
-			t.Errorf("manifest.md lacks page operation %s", op.Name)
+		if !strings.Contains(operations, "`"+op.Name+"`") {
+			t.Errorf("operations.md lacks page operation %s", op.Name)
 		}
 	}
+	manifest := string(files[skills.Plugin+"/reference/manifest.md"])
 	for _, fact := range src.Facts {
 		if !strings.Contains(manifest, "`"+fact+"`") {
 			t.Errorf("manifest.md lacks the host fact %s", fact)

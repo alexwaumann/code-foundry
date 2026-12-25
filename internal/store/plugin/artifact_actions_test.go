@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -81,6 +82,11 @@ func TestArtifactActions(t *testing.T) {
 		// An empty text is a value, an empty file; bytes go as base64. The path is made absolute.
 		{"file.write", `{"path":"a.txt","base":"/w","text":"","etag":"e1"}`, map[string]string{"path": "/w/a.txt", "text": "", "etag": "e1"}},
 		{"file.write", `{"path":"/w/a.bin","contents":"AAE=","create":true}`, map[string]string{"path": "/w/a.bin", "contents": "AAE=", "create": "true"}},
+		// Those written from their commands (pageop.CommandActions) pass on what is given, a
+		// list one value on each line, and leave out what is not.
+		{"workspace.new", `{"name":"Both","projects":["web","api"]}`, map[string]string{"name": "Both", "projects": "web\napi"}},
+		{"worktree.delete", `{"worktree":"/w/side","deleteBranch":false}`, map[string]string{"worktree": "/w/side", "delete-branch": "false"}},
+		{"action.edit", `{"action":"Say","position":0}`, map[string]string{"action": "Say", "position": "0"}},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", false)
@@ -101,7 +107,7 @@ func TestArtifactActions(t *testing.T) {
 		tried[name] = true
 	}
 	for _, op := range pageapi.Operations() {
-		if op.Kind == pageapi.Action && plugin.ArtifactAction(op.Name) && !tried[op.Name] {
+		if op.Kind == pageapi.Action && plugin.ArtifactAction(op.Name) && !tried[op.Name] && !pageop.CommandActions[op.Name] {
 			t.Errorf("%s is not among these tests", op.Name)
 		}
 	}
