@@ -205,7 +205,7 @@ beforeEach(() => {
   setThemePreference("dark");
   setThemeSlots({ dark: "github-dark", light: "github-light" });
   useSettingsStore.setState({ snapshot: { values: {}, path: "", revision: 1, loadError: "", issues: [], restartPending: [] }, schema: null });
-  useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+  useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
   useThemePickerStore.setState({ preview: null, query: "", hint: null });
   useConfirmStore.setState({ pending: null });
   useUiStore.setState({ selection: HOME });

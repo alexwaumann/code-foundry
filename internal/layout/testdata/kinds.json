@@ -52,5 +52,6 @@
     "renameable": true,
     "default_frac": 0.3
   },
-  {"kind":"thread","link":"self","scope":"global","default_frac":0.5}
+  {"kind":"thread","link":"self","scope":"global","default_frac":0.5},
+  {"kind":"usage","link":"none","scope":"space","default_frac":0.5}
 ]

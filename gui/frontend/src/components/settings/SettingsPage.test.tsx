@@ -114,7 +114,7 @@ function setValues(values: Record<string, string>, extra: { loadError?: string; 
 }
 
 function open(page = "general") {
-  useViewsStore.setState({ settingsOpen: true, settingsPage: page, themesOpen: false, usageOpen: false, helpOpen: false });
+  useViewsStore.setState({ settingsOpen: true, settingsPage: page, themesOpen: false, helpOpen: false });
   return render(
     <TooltipProvider>
       <SettingsSheet />

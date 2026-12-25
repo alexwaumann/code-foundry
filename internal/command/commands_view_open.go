@@ -32,6 +32,7 @@ const (
 	tabMcp     = "mcp"
 	tabPRs     = "prs"
 	tabProjs   = "projects"
+	tabUsage   = "usage"
 )
 
 // tabs opens surfaces as tabs of the layout.
@@ -249,8 +250,8 @@ func (r PanelResult) tabMessage() string {
 	return msg + fmt.Sprintf("; windows=%d", r.Windows)
 }
 
-// pageTab opens a page's tab (the Pull Requests or Projects page, one per space) in the current
-// space, or in --pane's. params nil keeps what an open tab shows; empty replaces it.
+// pageTab opens a page's tab (the Pull Requests, Projects or Usage page, one per space) in the
+// current space, or where placeArgs say. params nil keeps what an open tab shows; empty replaces it.
 func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (*core.Result, error) {
 	return tabs{d.Layout}.open(ctx, uctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a, wantsFocus(uctx, a))
 }

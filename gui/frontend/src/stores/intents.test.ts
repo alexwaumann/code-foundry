@@ -186,14 +186,14 @@ describe("the stageComposer intent (composer.stage)", () => {
 describe("notify", () => {
   it("a link it carries is a button that opens its target", async () => {
     const { useViewsStore } = await import("./views");
-    useViewsStore.setState({ settingsOpen: false, settingsPage: "general", usageOpen: true });
+    useViewsStore.setState({ settingsOpen: false, settingsPage: "general" });
     applyIntent({ kind: "notify", level: "info", title: "Remembered: Use tabs", body: 'By thread "Fix login".', link: "settings:memory", linkLabel: "Show in Settings" });
     const opts = notify.mock.calls[0]?.[0] as Notice & { action: NoticeButton };
     expect(opts).toMatchObject({ level: "info", title: "Remembered: Use tabs" });
     expect(opts.description).toBe('By thread "Fix login".');
     expect(opts.action.label).toBe("Show in Settings");
     opts.action.onClick();
-    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "memory", usageOpen: false });
+    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "memory" });
   });
 
   it("a second link is a button before the first; a page showing the change skips the toast", async () => {
@@ -256,7 +256,7 @@ describe("showView from the daemon", () => {
   it("settings opens the sheet, needs.popup opens and closes the popup the daemon chose, help opens the overlay", async () => {
     const { startViewSync, useViewsStore } = await import("./views");
     const { useNeedsStore } = await import("./needs");
-    useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+    useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
     useNeedsStore.setState({ popup: null });
     const stop = startViewSync();
     try {

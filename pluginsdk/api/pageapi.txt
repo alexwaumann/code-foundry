@@ -3058,6 +3058,8 @@ UsageGetArgs.All bool `json:"all,omitempty"`
 UsageGetArgs.From string `json:"from,omitempty"`
 UsageGetArgs.Thread string `json:"thread,omitempty"`
 UsageGetArgs.To string `json:"to,omitempty"`
+type UsageOpenArgs struct
+UsageOpenArgs.Focus *bool `json:"focus,omitempty"`
 type UsageReport struct
 UsageReport.Buckets []UsageBucket `json:"buckets"`
 UsageReport.CostUSD float64 `json:"costUsd"`
@@ -3282,6 +3284,7 @@ var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", A
 var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage)
 var URLOpen = action[URLOpenArgs, None]("url.open", AnyPage)
 var UsageGet = watch[UsageGetArgs, UsageReport]("usage.get", AnyPage)
+var UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage)
 var WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage)
 var WorktreeList = watch[WorktreeListArgs, WorktreeListResult]("worktree.list", AnyPage)
 

@@ -2496,6 +2496,14 @@ declare module "@cf/view" {
           },
           null
       ];
+      /** Shows the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread. usage.get has the numbers. Changes no watch: the result does not wait. */
+      "usage.open": [
+          {
+              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              focus?: boolean;
+          },
+          NavigationResult
+      ];
   }
   /** ActionListResult is action.list's result. */
   export interface ActionListResult {

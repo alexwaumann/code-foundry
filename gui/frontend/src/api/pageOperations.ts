@@ -885,6 +885,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["usage.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
   ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       workspace: { type: "string", required: false },

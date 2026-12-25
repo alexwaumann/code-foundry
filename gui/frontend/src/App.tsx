@@ -15,7 +15,6 @@ import { ConsentDialog } from "@/components/plugin/ConsentDialog";
 import { HelpOverlay } from "@/components/help/HelpOverlay";
 import { EmberAir } from "@/components/ember/place/EmberAir";
 import { SettingsSheet } from "@/components/settings/SettingsSheet";
-import { UsageSheet } from "@/components/usage/UsageSheet";
 import { CommandPalette } from "@/components/palette/CommandPalette";
 import { RemoveSpaceDialog } from "@/components/shell/RemoveSpaceDialog";
 import { Shell } from "@/components/shell/Shell";
@@ -109,8 +108,8 @@ function startApp(): () => void {
 
 export function App() {
   useEffect(() => startApp(), []);
-  // Settings, Themes and Usage are modal sheets over the window (SettingsSheet,
-  // UsageSheet), which stays laid out under them.
+  // Settings and Themes are a modal sheet over the window (SettingsSheet), which stays laid
+  // out under it.
   useWindowTitle(useAttentionCount());
 
   return (
@@ -135,7 +134,6 @@ export function App() {
         </ShellDnd>
         <EmberAir />
         <SettingsSheet />
-        <UsageSheet />
         <CommandPalette />
         <HelpOverlay />
         <ConfirmDialog />

@@ -1,10 +1,10 @@
 /**
  * Window-level views that are not selections: the settings and themes sheet (one modal
- * over the window showing Settings or Themes), the usage sheet (at most one of the three is
- * open) and the help overlay. None replaces the content area: the window stays laid out under
- * them. Opened by settings.open / help.open (their chords are presented locally, see
- * keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The window's own settings and
- * usage keys and buttons toggle (toggleView); a ShowView only shows.
+ * over the window showing Settings or Themes) and the help overlay. None replaces the content
+ * area: the window stays laid out under them. Opened by settings.open / help.open (their chords
+ * are presented locally, see keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The
+ * window's own settings key and button toggle (toggleView); a ShowView only shows. The Usage,
+ * Pull Requests and Projects pages are tabs of the layout.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
@@ -43,13 +43,8 @@ interface ViewsState {
    */
   settingsPage: string;
   /**
-   * The Usage page (usage.open), shown in its own sheet. Never open with settings or
-   * themes.
-   */
-  usageOpen: boolean;
-  /**
    * The Themes page (theme.open), shown in the settings sheet in place of Settings.
-   * Never open with settings or usage.
+   * Never open with settings.
    */
   themesOpen: boolean;
   helpOpen: boolean;
@@ -66,7 +61,6 @@ export const SETTINGS_FIRST_PAGE = "general";
 export const useViewsStore = create<ViewsState>()(() => ({
   settingsOpen: false,
   settingsPage: SETTINGS_FIRST_PAGE,
-  usageOpen: false,
   themesOpen: false,
   helpOpen: false,
   helpTab: "guide",
@@ -77,25 +71,17 @@ export function selectSheetOpen(s: ViewsState): boolean {
   return s.settingsOpen || s.themesOpen;
 }
 
-/** Settings, Themes or Usage is up: none of them is a selection. */
-export function selectAnyViewOpen(s: ViewsState): boolean {
-  return selectSheetOpen(s) || s.usageOpen;
-}
-
-function anyViewOpen(): boolean {
-  return selectAnyViewOpen(useViewsStore.getState());
+function sheetOpen(): boolean {
+  return selectSheetOpen(useViewsStore.getState());
 }
 
 /**
- * The window's own settings and usage keys and sidebar buttons (keys/bindings.ts): a
- * toggle, closing the page that is already open (for settings, the sheet, whether it
- * shows Settings or Themes). The daemon's ShowView only shows (showView), since "Show
- * the Usage page" from the CLI or a thread must not close it.
+ * The window's own settings key and sidebar button (keys/bindings.ts): a toggle, closing the
+ * sheet when it is open, whether it shows Settings or Themes. The daemon's ShowView only
+ * shows (showView), since "Show Settings" from the CLI or a thread must not close it.
  */
-export function toggleView(name: "settings" | "usage"): boolean {
-  const v = useViewsStore.getState();
-  if (name === "settings" && selectSheetOpen(v)) closeSheet();
-  else if (name === "usage" && v.usageOpen) closeUsage();
+export function toggleView(name: "settings"): boolean {
+  if (selectSheetOpen(useViewsStore.getState())) closeSheet();
   else return showView(name);
   return true;
 }
@@ -124,11 +110,8 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "settings":
       // Already open: stays on the page it shows.
       if (!useViewsStore.getState().settingsOpen) {
-        setPages({ settingsOpen: true, settingsPage: SETTINGS_FIRST_PAGE, usageOpen: false, themesOpen: false, helpOpen: false });
+        setPages({ settingsOpen: true, settingsPage: SETTINGS_FIRST_PAGE, themesOpen: false, helpOpen: false });
       }
-      return true;
-    case "usage":
-      setPages({ usageOpen: true, settingsOpen: false, themesOpen: false, helpOpen: false });
       return true;
     case "themes":
     case "themes.dark":
@@ -238,21 +221,21 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // A plugin surface's show command (stores/pluginPanel.ts): a sheet would cover the panel.
       if (parsePluginView(name)) {
         if (!editingThemes()) {
-          useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+          useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
           return showPluginView(name);
         }
-        setPages({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false }, () => void showPluginView(name));
+        setPages({ settingsOpen: false, themesOpen: false, helpOpen: false }, () => void showPluginView(name));
         return true;
       }
-      // The Pull Requests and Projects pages are tabs: pr.dashboard.open and project.open open
-      // them in the layout and send nothing.
+      // The Usage, Pull Requests and Projects pages are tabs: usage.open, pr.dashboard.open and
+      // project.open open them in the layout and send nothing.
       return false;
   }
 }
 
 /**
  * view.back (-1) and view.forward (1): steps through the window's selection history
- * (stores/ui.ts back/forward). The settings, usage and themes pages are not selections, so
+ * (stores/ui.ts back/forward). The settings and themes pages are not selections, so
  * not history entries: back with one of them up closes it like its Esc or × (the Themes
  * page opened from Settings goes back to Settings), revealing what was on screen before
  * it, and does not step. Stepping to another selection closes such a page anyway
@@ -262,7 +245,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
 export function historyCommand(by: 1 | -1): boolean {
   if (by === -1) {
     const v = useViewsStore.getState();
-    const close = v.themesOpen ? closeThemes : v.settingsOpen ? closeSettings : v.usageOpen ? closeUsage : null;
+    const close = v.themesOpen ? closeThemes : v.settingsOpen ? closeSettings : null;
     if (close) {
       close();
       return true;
@@ -280,7 +263,7 @@ function requestPromptFocus(): void {
 
 /** Opens the settings page on one of its pages (SettingPageView.id), over any other window page. */
 export function openSettingsPage(page: string): void {
-  setPages({ settingsOpen: true, settingsPage: page, usageOpen: false, themesOpen: false, helpOpen: false });
+  setPages({ settingsOpen: true, settingsPage: page, themesOpen: false, helpOpen: false });
 }
 
 /** ShowView param of settings.open --setting: the key of the row to bring into view (internal/command ViewSettingParam). */
@@ -345,7 +328,7 @@ export async function openThemeEditor(id: string): Promise<boolean> {
   const views = useViewsStore.getState();
   if (!views.themesOpen) {
     resetThemePicker(t.scheme, views.settingsOpen ? "settings" : null);
-    setPages({ themesOpen: true, settingsOpen: false, usageOpen: false, helpOpen: false });
+    setPages({ themesOpen: true, settingsOpen: false, helpOpen: false });
   } else setPickerSlot(t.scheme);
   setPickerQuery("");
   previewTheme(id);
@@ -379,7 +362,7 @@ export function openThemes(slot?: ThemeSlot, from?: "settings"): void {
     return;
   }
   resetThemePicker(slot, from ?? (views.settingsOpen ? "settings" : null));
-  useViewsStore.setState({ themesOpen: true, settingsOpen: false, usageOpen: false, helpOpen: false });
+  useViewsStore.setState({ themesOpen: true, settingsOpen: false, helpOpen: false });
 }
 
 /**
@@ -445,12 +428,6 @@ export function closeSheet(): void {
   requestPromptFocus();
 }
 
-export function closeUsage(): void {
-  useViewsStore.setState({ usageOpen: false });
-  // Like closeSettings: back to the selection, whose prompt takes focus again.
-  requestPromptFocus();
-}
-
 /** help.open (cmd+/): closes the help overlay, or opens it on a tab (the guide by default). */
 export function toggleHelp(tab?: HelpTab): void {
   if (useViewsStore.getState().helpOpen) setHelpOpen(false);
@@ -473,18 +450,18 @@ export function setHelpTab(tab: HelpTab): void {
   useViewsStore.setState({ helpTab: tab });
 }
 
-/** Selecting something (a sidebar chord, the palette, the CLI) closes the settings or usage sheet. */
+/** Selecting something (a sidebar chord, the palette, the CLI) closes the settings sheet. */
 export function startViewSync(): () => void {
   let restoring = false;
   const unsubUi = useUiStore.subscribe((s, prev) => {
-    if (restoring || s.selection === prev.selection || !anyViewOpen()) return;
+    if (restoring || s.selection === prev.selection || !sheetOpen()) return;
     // Cancel in the Themes editor's confirm: the page and its edits stay, and so does what was selected under it.
     const back = () => {
       restoring = true;
       useUiStore.setState({ selection: prev.selection });
       restoring = false;
     };
-    setPages({ settingsOpen: false, usageOpen: false, themesOpen: false }, undefined, back);
+    setPages({ settingsOpen: false, themesOpen: false }, undefined, back);
   });
   // However the Themes page closes, its editor goes with it.
   const unsubViews = useViewsStore.subscribe((s, prev) => {
@@ -493,7 +470,7 @@ export function startViewSync(): () => void {
   // A terminal this window started or showed asks for the keyboard, which it cannot get under a
   // sheet over the window: the sheet closes, as selecting something does.
   const unsubPane = useShellViewStore.subscribe((s, prev) => {
-    if (s.overSheetsSeq !== prev.overSheetsSeq && anyViewOpen()) setPages({ settingsOpen: false, usageOpen: false, themesOpen: false });
+    if (s.overSheetsSeq !== prev.overSheetsSeq && sheetOpen()) setPages({ settingsOpen: false, themesOpen: false });
   });
   return () => {
     unsubUi();

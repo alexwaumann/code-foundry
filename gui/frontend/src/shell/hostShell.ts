@@ -30,7 +30,7 @@ import { layoutKindOf, seamTab } from "./kinds";
 import type { TabPlace, TabPlaceGroup, TabPlaces, TabTarget } from "./host";
 
 /** Kinds that are pages, the composer or a terminal, not a surface: never in a place. */
-const NOT_PANEL = new Set(["thread", "prs", "projects", "compose", "terminal"]);
+const NOT_PANEL = new Set(["thread", "prs", "projects", "usage", "compose", "terminal"]);
 
 /** A target with "current" resolved to the selection's. */
 export function resolveTarget(target: TabTarget): TabTarget {

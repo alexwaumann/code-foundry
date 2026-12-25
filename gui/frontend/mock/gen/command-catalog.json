@@ -12324,8 +12324,60 @@
       "title": "Usage",
       "kind": "action",
       "category": "View",
-      "description": "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
+      "description": "Show the Usage page, its tab in the current space: token usage and its cost per day and per model over every thread (--pane with --index, --beside a tab, a pane or a thread with --edge, or --outer).",
       "args": [
+        {
+          "name": "pane",
+          "type": "string",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "index",
+          "type": "int",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)",
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "beside",
+          "type": "string",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "edge",
+          "type": "enum",
+          "description": "With --beside: the side it goes on (default: right)",
+          "values": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ],
+          "commandLine": true
+        },
+        {
+          "name": "outer",
+          "type": "enum",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "values": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ],
+          "commandLine": true
+        },
+        {
+          "name": "size",
+          "type": "string",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)",
+          "values": [],
+          "commandLine": true
+        },
         {
           "name": "focus",
           "type": "bool",
@@ -12333,7 +12385,10 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "view.back",

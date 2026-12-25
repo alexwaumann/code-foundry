@@ -8,7 +8,7 @@ vi.mock("./themePicker", async (orig) => ({ ...(await orig<typeof import("./them
 
 describe("notifyLinkAction", () => {
   beforeEach(() => {
-    useViewsStore.setState({ settingsOpen: false, settingsPage: "general", usageOpen: false, themesOpen: true, helpOpen: true });
+    useViewsStore.setState({ settingsOpen: false, settingsPage: "general", themesOpen: true, helpOpen: true });
   });
 
   it("settings:<page> opens that Settings page over the others", () => {

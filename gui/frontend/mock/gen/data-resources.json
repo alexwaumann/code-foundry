@@ -3963,7 +3963,8 @@
     "thread.pin": "thread.pin is not a resource: it does something and returns no data",
     "thread.pr.link": "thread.pr.link is not a resource: it does something and returns no data",
     "thread.rename": "thread.rename is not a resource: it does something and returns no data",
-    "url.open": "url.open is not a resource: it does something and returns no data"
+    "url.open": "url.open is not a resource: it does something and returns no data",
+    "usage.open": "usage.open is not a resource: it does something and returns no data"
   },
   "unwatched": {
     "backdrop.read": "backdrop.read cannot be watched, only read",

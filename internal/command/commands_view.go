@@ -3,18 +3,16 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
-
-// ViewUsage is the ShowView name of the Usage page: token usage and its cost over every
-// thread the daemon tracks. A window shows it (a window that shows it already keeps
-// it); only the window's own key and sidebar button toggle it, like the settings page.
-const ViewUsage = "usage"
 
 // ViewBack is the ShowView name that goes back to what had the focus before (a tab, a pane,
 // a space) in the window's focus history. It is an action on per-window GUI state, not a
@@ -110,7 +108,7 @@ func (noPullRequests) GetPullRequest(context.Context, string, int) (*GetPullRequ
 var pageFocusArg = ArgSpec{Name: "focus", Type: Bool,
 	Description: "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there"}
 
-// showPage runs a page verb whose page is a sheet over every window (usage, settings, help):
+// showPage runs a page verb whose page is a sheet over every window (settings, help):
 // ShowView name in every window. Every window moves to the page, so a call from a thread's
 // CLI (CallerThreadID set) is refused while no window shows that thread, unless --focus says
 // the user asked: a model must not take the user's windows from what they are doing. The
@@ -134,9 +132,9 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 
 // RegisterView registers the View category's verbs:
 //
-//   - the pages: usage.open, settings.open and help.open, which move every window
-//     (UiIntent.ShowView, showPage), and pr.dashboard.open and project.open, a tab of the
-//     layout (showPageTab);
+//   - the pages: settings.open and help.open, which move every window (UiIntent.ShowView,
+//     showPage), and usage.open, pr.dashboard.open and project.open, a tab of the layout
+//     (showPageTab);
 //   - actions on each window's state (ShowView): view.back and view.forward;
 //   - the item verbs (commands_view_items.go): file.open, diff.open and
 //     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (mcp.open lives
@@ -177,26 +175,30 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	if d.Artifacts == nil {
 		d.Artifacts = noArtifacts{}
 	}
-	page := func(name string) func(context.Context, Context, Args) (Result, error) {
-		return func(_ context.Context, uctx Context, a Args) (Result, error) { return d.showPage(uctx, a, name, nil) }
-	}
 	show := func(name string) func(context.Context, Context, Args) (Result, error) {
 		return func(_ context.Context, uctx Context, _ Args) (Result, error) {
 			return EmitTo(d.Emitter, showViewIntent(name, nil)).CLIResult(uctx), nil
 		}
 	}
-	pageArgs := []ArgSpec{pageFocusArg}
 	cmds := []Command{
 		{
-			Name:        "usage.open",
-			JSON:        emitJSON,
-			Title:       "Usage",
-			Description: "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
-			Category:    "View",
-			// No default chord; bindable in settings. The CLI's report is usage.get. A page in
-			// every window, not a tab: the place that 1.0.0 gives it waits for its tab.
-			Args: pageArgs,
-			Run:  page(ViewUsage),
+			Name:  "usage.open",
+			JSON:  reflect.TypeFor[pageapi.NavigationResult](),
+			Title: "Usage",
+			Description: "Show the Usage page, its tab in the current space: token usage and its cost per day and per model over every thread " +
+				"(--pane with --index, --beside a tab, a pane or a thread with --edge, or --outer).",
+			Category: "View",
+			// No default chord; bindable in settings. The CLI's report is usage.get.
+			Args: usageOpenArgs(),
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				res, err := d.showPageTab(ctx, uctx, a, tabUsage, nil)
+				if tab, ok := res.JSON.(PageTabResult); ok {
+					// The page operation's result (pageapi.UsageOpen), as thread.open's.
+					res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: wantsFocus(uctx, a)}
+					res.panel = &PanelResult{Windows: tab.Windows, Tab: tab.Tab, Pane: tab.Pane, Space: tab.Space, Existing: tab.Existing}
+				}
+				return res, err
+			},
 		},
 		d.prDashboardCommand(),
 		d.prOpenCommand(),
@@ -254,4 +256,19 @@ func RegisterView(r *Registry, d ViewDeps) error {
 // lists.
 type SettingsSchemaReader interface {
 	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
+}
+
+// usageOpenArgs are usage.open's: a place, and the --focus of a page, which a thread that no
+// window shows needs to take the user there (refusePage). A page names no pane: it gives
+// --focus alone.
+func usageOpenArgs() []ArgSpec {
+	args := placeArgs()
+	for i := range args {
+		if args[i].Name == pageFocusArg.Name {
+			args[i] = pageFocusArg
+		} else {
+			args[i] = notForPages(args[i])
+		}
+	}
+	return args
 }

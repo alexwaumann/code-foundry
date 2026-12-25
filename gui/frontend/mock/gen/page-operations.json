@@ -255,6 +255,9 @@
     "usage.get": {
       "result": "UsageReport"
     },
+    "usage.open": {
+      "result": "NavigationResult"
+    },
     "workspace.list": {
       "result": "WorkspaceListResult"
     },

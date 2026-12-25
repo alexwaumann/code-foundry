@@ -31,7 +31,7 @@ beforeEach(() => {
   runCommandForResult.mockResolvedValue({ message: "", resultJson: "" });
   setThemePreference("dark");
   setThemeSlots(SLOTS);
-  useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+  useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
 });
 
 describe("pairHintFor", () => {
@@ -173,10 +173,10 @@ describe("the page state", () => {
     expect(useViewsStore.getState()).toMatchObject({ themesOpen: false, settingsOpen: false });
   });
 
-  it("opening settings or usage closes it", () => {
+  it("opening settings closes it", () => {
     openThemes();
-    showView("usage");
-    expect(useViewsStore.getState()).toMatchObject({ themesOpen: false, usageOpen: true });
+    showView("settings");
+    expect(useViewsStore.getState()).toMatchObject({ themesOpen: false });
   });
 });
 

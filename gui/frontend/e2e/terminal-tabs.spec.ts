@@ -176,7 +176,7 @@ test("Escape from the palette hands the keyboard back to the terminal tab or the
   await expect.poll(() => keyboardIn(page, "quick-terminal-host")).toBe(true);
 });
 
-test("a terminal tab stays attached under the settings and usage sheets", async ({ page }) => {
+test("a terminal tab stays attached under the settings sheet", async ({ page }) => {
   await s1ShellTab(page);
   await expect.poll(attachStreams).toBe(1);
   // The settings sheet is a modal over the window: the tab stays laid out under it, with its stream.
@@ -185,13 +185,6 @@ test("a terminal tab stays attached under the settings and usage sheets", async 
   await expect(tabHost(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("settings-page")).toHaveCount(0);
-  await expect(tabHost(page)).toHaveAttribute("data-attach-phase", "live");
-  // So is the Usage sheet.
-  await page.getByTestId("status-usage").click();
-  await expect(page.getByTestId("usage-page")).toBeVisible();
-  await expect(tabHost(page)).toHaveAttribute("data-attach-phase", "live");
-  await page.getByTestId("usage-page-close").click();
-  await expect(page.getByTestId("usage-page")).toHaveCount(0);
   await expect(tabHost(page)).toHaveAttribute("data-attach-phase", "live");
   await expect.poll(attachStreams).toBe(1);
 });
