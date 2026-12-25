@@ -99,10 +99,15 @@ test("a file that is written while it is read keeps the reader's place", async (
   await page.locator(".diff").hover();
   await page.mouse.wheel(0, 250);
   await expect(line(page, 120)).toBeInViewport();
-  // One that did not change, above the one that will.
+  // One that did not change, above the one that will. Lines that come into view are drawn again
+  // with their colours, each where it was: it is read once they are in.
+  await expect(line(page, 118).locator("span[style*=color]").first()).toBeAttached();
   const top = (await line(page, 118).boundingBox())?.y;
   await serve(page, { answers: answers([changedFile("src/a.ts", code, [10, 60, 120, 121, 180, 240])], 3) });
   await expect(line(page, 121)).toContainText("now another");
+  // The new line's colours come after its text, and the rows are drawn again for them, each where
+  // it was: one read in between is of a row that is going.
+  await expect(line(page, 121).locator("span[style*=color]").first()).toBeAttached();
   expect((await line(page, 118).boundingBox())?.y).toBe(top);
 });
 

@@ -557,6 +557,8 @@ export class MockPlugins {
     this.plugins = new Map(seed.plugins.map((p) => [p.name, p]));
     this.packaged = new Map(seed.plugins.map((p) => [p.name, p.manifest]));
     this.away.clear();
+    // What pages kept: one test's choice is no other's.
+    this.preferences = new PagePreferences();
     this.rows = seed.rows;
     this.registry.reset();
     this.home = MOCK_HOME;
