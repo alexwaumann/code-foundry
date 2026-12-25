@@ -29,3 +29,12 @@ func (h *Filesystem) WriteAnywhere(ctx context.Context, w command.FileWrite) (co
 	}
 	return command.FileWriteOutcome{Path: res.Path, Etag: res.Etag, Size: res.Size, Conflict: res.Conflict, Gone: res.NotFound}, nil
 }
+
+// LookAnywhere is what WriteAnywhere would find at path, writing nothing.
+func (h *Filesystem) LookAnywhere(_ context.Context, path string) (command.FileWriteOutcome, error) {
+	res, err := h.writer.Lookup(fsx.WriteRequest{Path: path, Anywhere: true})
+	if err != nil {
+		return command.FileWriteOutcome{}, fileError(err)
+	}
+	return command.FileWriteOutcome{Path: res.Path, Etag: res.Etag, Size: res.Size, Gone: res.NotFound}, nil
+}

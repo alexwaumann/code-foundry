@@ -17,8 +17,15 @@ import { resetFakeUnsaved } from "@/test/fakeUnsaved";
 const disk = vi.hoisted(() => new Map<string, Partial<FileReadView>>());
 const api = vi.hoisted(() => ({ write: vi.fn(), send: vi.fn(), searched: [] as string[] }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-// The daemon holds the unsaved text, and saves it through `api.write`.
-vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as never));
+// The daemon holds the unsaved text, saves it through `api.write`, and tells the thread that asked
+// through `api.send` (file.write --tell).
+vi.mock("@/api/unsaved", async (orig) =>
+  (await import("@/test/fakeUnsaved")).fakeUnsavedApi(
+    await orig(),
+    (...a) => api.write(...a) as never,
+    (thread, ask) => api.send({ thread, ask }) as Promise<unknown>,
+  ),
+);
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
   readFile: (_base: string, path: string) => {
@@ -37,7 +44,6 @@ vi.mock("@/api/filesystem", async (orig) => ({
 }));
 vi.mock("@/stores/commands", async (orig) => ({
   ...(await orig<typeof import("@/stores/commands")>()),
-  invokeConfirmed: (_name: string, args: unknown) => api.send(args) as Promise<unknown>,
   refreshCommands: () => Promise.resolve(),
 }));
 // The editor is the library's; here a text box the test types in.
@@ -299,7 +305,7 @@ describe("the band", () => {
     await waitFor(() => {
       expect(band()).toBeNull();
     });
-    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", text: "I saved .env. Continue without reading its values." });
+    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", ask: "ask-1" });
     expect(screen.getByTestId("file-edit-status").textContent).toBe("Editing");
   });
 
@@ -430,7 +436,7 @@ describe("a new file", () => {
       expect(screen.getByTestId("file-edit-status").textContent).toBe("Editing");
     });
     expect(api.write).toHaveBeenCalledWith("", ENV, "A=1\n", expect.anything(), { create: true });
-    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", text: "I saved .env. Continue without reading its values." });
+    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", ask: "ask-1" });
     expect(screen.getByTestId("file-edit")).not.toBeNull();
   });
 });

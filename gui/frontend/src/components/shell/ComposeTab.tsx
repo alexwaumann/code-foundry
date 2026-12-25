@@ -7,6 +7,7 @@ import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { onPromptInserted } from "@/stores/promptHistory";
 import { composeSelectionOf, focusedTab } from "@/stores/selectionBridge";
 import { useThreadsStore } from "@/stores/threads";
+import { selectSheetOpen, useViewsStore } from "@/stores/views";
 import { useWorkspacesStore } from "@/stores/workspaces";
 
 /**
@@ -33,8 +34,12 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
     composerTextChanged(tab.id, draft, targetKey);
   }, [tab.id, draft, targetKey]);
   // Text that composer.open gave the empty composer (its `text` param) makes it a draft of that
-  // text, as if typed here. Before the target's own text, which then stays the target's.
-  const fill = draft ? "" : (tab.params.text ?? "");
+  // text, as if typed here. Before the target's own text, which then stays the target's. Not
+  // while the settings sheet is over the window, which keeps the keyboard: the text comes in as
+  // the sheet closes, and the prompt takes the keyboard with it (Composer), so that what the
+  // user types once it shows lands there. Ask the model runs composer.open from the sheet.
+  const covered = useViewsStore(selectSheetOpen);
+  const fill = draft || covered ? "" : (tab.params.text ?? "");
   useEffect(() => {
     if (fill) void fillComposer(tab.id, fill);
   }, [tab.id, fill]);

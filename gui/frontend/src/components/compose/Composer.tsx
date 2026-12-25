@@ -390,22 +390,48 @@ function ComposerCard({
   // In the shell only the focused pane's composer takes it (the request is window-wide), read at
   // frame time, not from the pane's focused flag: a click in an unfocused composer focuses its
   // pane, and a re-run's deferred focus would close the popover that click opened.
+  //
+  // Text put in before that frame (composer.open's) brings the focus along at once, in the commit
+  // that shows it, so that what the user types as soon as it shows lands in the prompt. Mounted
+  // under a dialog, the focus waits for the dialog to close: text put in as it closes (the
+  // settings sheet holds composer.open's back: ComposeTab) brings it, and otherwise the dialog
+  // hands the keyboard back as it always did.
   const paneId = useShellPane()?.paneId ?? null;
   const mountSeq = useRef(focusSeq);
+  const focusDue = useRef<(() => void) | null>(null);
   useEffect(() => {
     const onMount = focusSeq === mountSeq.current;
     const before = document.activeElement;
-    const raf = requestAnimationFrame(() => {
+    const underDialog = () => onMount && document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') !== null;
+    const give = () => {
+      focusDue.current = null;
       if (!paneServesFocusNow(paneId)) return;
-      if (onMount && document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) return;
       const now = document.activeElement;
       if (onMount && now !== before && (now instanceof HTMLInputElement || now instanceof HTMLTextAreaElement)) return;
       editorRef.current?.focus();
-    });
+    };
+    let held = false;
+    let raf = 0;
+    const frame = () => {
+      if (focusDue.current === null) return;
+      if (underDialog()) {
+        held = true;
+        raf = requestAnimationFrame(frame);
+      } else if (held) focusDue.current = null;
+      else give();
+    };
+    focusDue.current = () => {
+      if (!underDialog()) give();
+    };
+    raf = requestAnimationFrame(frame);
     return () => {
+      focusDue.current = null;
       cancelAnimationFrame(raf);
     };
   }, [focusSeq, paneId]);
+  useLayoutEffect(() => {
+    if (text !== "") focusDue.current?.();
+  }, [text]);
 
   // Back to editable after a failed send: the prompt takes focus again.
   const wasBusy = useRef(busy);

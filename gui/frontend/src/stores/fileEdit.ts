@@ -28,12 +28,13 @@
  * and raises a conflict instead; a clean one starts over on the new version.
  */
 import { create } from "zustand";
-import { blankFile, canEdit, readFile, versionStamp, type FileReadView } from "@/api/files";
+import { blankFile, canEdit, readFile, type FileReadView } from "@/api/files";
 import { errorMessage, isUnreachable } from "@/api/stream";
 import { dropText, handInText, isChanged, listUnsaved, readText, saveText, type UnsavedFile } from "@/api/unsaved";
 import { draftText, forgetDraft, loadCodeEditor, type EditorHandle, type EditorPlace } from "@/lib/codeEditor";
 import { deepActiveElement } from "@/lib/keyTarget";
-import { findTab, setTabParams, shownTab, tabPlace, targetOf } from "@/shell/host";
+import { afterRev } from "@/shell/commands";
+import { shownTab, tabPlace, targetOf } from "@/shell/host";
 import { fileOfTab, fileTab } from "@/surfaces/fileTarget";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
@@ -293,6 +294,12 @@ interface HandIn {
   etag: string | null;
   /** The text `etag` stands for; null when none. */
   sent: string | null;
+  /**
+   * Texts handed in whose answer never came, since one that did: the first and the latest. Each
+   * named the same `etag`, so the daemon took one of them at most, and that one is the session's
+   * own (ownLost).
+   */
+  lost: string[];
   timer: ReturnType<typeof setTimeout> | undefined;
   /** What a failed hand-in said in the tab: typing does not clear it, the next hand-in that goes does. */
   failed: string | null;
@@ -305,7 +312,7 @@ const handIns = new Map<string, HandIn>();
 function handInOf(s: Pick<FileEdit, "sid">): HandIn {
   let h = handIns.get(s.sid);
   if (!h) {
-    h = { etag: null, sent: null, timer: undefined, failed: null, chain: Promise.resolve() };
+    h = { etag: null, sent: null, lost: [], timer: undefined, failed: null, chain: Promise.resolve() };
     handIns.set(s.sid, h);
   }
   return h;
@@ -380,8 +387,7 @@ async function handIn(key: string, s: FileEdit, text: string): Promise<void> {
   const h = handInOf(s);
   if (text === h.sent || !s.view) return;
   try {
-    h.etag = await handInText(getUiContext(), s.path, text, h.etag ?? s.view.etag);
-    h.sent = text;
+    await handInOver(s.path, s.view.etag, h, text);
     markHeld(heldFile(s), true);
     if (h.failed !== null && sessionOf(key, s.sid)?.failure === h.failed) patch(key, { failure: null });
     h.failed = null;
@@ -396,8 +402,63 @@ async function handIn(key: string, s: FileEdit, text: string): Promise<void> {
   }
 }
 
+/**
+ * Hands `text` in, typed over what the daemon holds from the session, else over the version
+ * (`base`) the session edits. A refusal can be of the session's own text, when the daemon took a
+ * hand-in whose answer never came: the session then goes on from that one.
+ */
+async function handInOver(path: string, base: string, h: HandIn, text: string, ctx = getUiContext()): Promise<void> {
+  const send = async () => {
+    try {
+      h.etag = await handInText(ctx, path, text, h.etag ?? base);
+    } catch (err) {
+      // No answer: the daemon may have taken it all the same.
+      if (isUnreachable(err)) noteLost(h, text);
+      throw err;
+    }
+  };
+  try {
+    await send();
+  } catch (err) {
+    if (!isChanged(err) || !(await ownLost(path, base, h, ctx))) throw err;
+    if (h.sent !== text) await send();
+  }
+  h.sent = text;
+  h.lost = [];
+}
+
+/** Notes a hand-in of `text` whose answer never came. */
+function noteLost(h: HandIn, text: string): void {
+  if (h.lost.includes(text)) return;
+  if (h.lost.length < 2) h.lost.push(text);
+  else h.lost[1] = text;
+}
+
+/**
+ * Whether what the daemon holds is a hand-in of the session's whose answer never came: one of
+ * its lost texts, typed over the version (`base`) it edits. The session then takes it up, as if
+ * the answer had come.
+ */
+async function ownLost(path: string, base: string, h: HandIn, ctx = getUiContext()): Promise<boolean> {
+  if (h.lost.length === 0) return false;
+  let held: UnsavedFile | null;
+  try {
+    held = await readText(ctx, path);
+  } catch {
+    return false;
+  }
+  const lost = h.lost;
+  h.lost = [];
+  if (held?.text === undefined || held.base !== base || !lost.includes(held.text)) return false;
+  h.etag = held.etag;
+  h.sent = held.text;
+  return true;
+}
+
 /** Drops what the daemon holds from the session, if it is still that; whether it was. A call that does not get there is tried again (startUnsavedSync). */
-async function letGo(s: Pick<FileEdit, "path" | "where">, h: HandIn): Promise<boolean> {
+async function letGo(s: Pick<FileEdit, "path" | "where" | "view">, h: HandIn): Promise<boolean> {
+  // A text typed back to the file's after a hand-in whose answer never came: that hand-in goes too.
+  if (h.etag === null && s.view) await ownLost(s.path, s.view.etag, h);
   const { etag, sent } = h;
   if (etag === null || sent === null) return false;
   h.etag = null;
@@ -698,6 +759,7 @@ export async function resumeEdit(key: string, target: { panelKey: string; tabId:
     const h = handInOf({ sid });
     h.etag = draft.etag;
     h.sent = draft.text;
+    h.lost = [];
     useFileEditStore.setState((s) => ({
       sessions: {
         ...s.sessions,
@@ -720,6 +782,8 @@ export async function takeHeldText(key: string): Promise<void> {
   patch(key, { busy: true });
   try {
     const draft = await readText(getUiContext(), s.path);
+    // Typed over a version the tab does not know: what it is dirty against is read from the file.
+    const disk = draft?.text !== undefined && draft.base !== s.view.etag ? await readFile(s.base, s.path).catch(() => null) : null;
     const now = session(key);
     if (now?.stateKey !== s.stateKey || !now.view) {
       patch(key, { busy: false });
@@ -736,11 +800,31 @@ export async function takeHeldText(key: string): Promise<void> {
     const h = handInOf(now);
     h.etag = draft.etag;
     h.sent = draft.text;
-    const view = now.view.etag === draft.base || now.creating ? now.view : { ...now.view, etag: draft.base };
-    patch(key, { view, seed: draft.text, stateKey: nextStateKey(), revision: now.revision + 1, dirty: draft.text !== view.text, failure: null, busy: false, behind: false, readsFrom: clock });
+    h.lost = [];
+    const over = now.view.etag === draft.base ? { view: now.view, dirty: draft.text !== now.view.text } : baseline({ ...now, view: now.view }, draft.base, draft.text, disk);
+    patch(key, { ...over, seed: draft.text, stateKey: nextStateKey(), revision: now.revision + 1, failure: null, busy: false, behind: false, readsFrom: clock });
   } catch (err) {
     patch(key, { busy: false, failure: `Could not take the other text: ${errorMessage(err)}` });
   }
+}
+
+/**
+ * What a held text typed over the version `base` is dirty against, in a tab that knows another
+ * version, whose text it is not: the file as it is now (`disk`). When that is `base`, that
+ * version's own text. When the file moved on, what is there now, and the band says so. With no
+ * telling, it is dirty.
+ */
+function baseline(s: FileEdit & { view: FileReadView }, base: string, text: string, disk: FileReadView | null): Pick<FileEdit, "view" | "creating" | "dirty" | "conflict" | "onDisk"> {
+  if (disk?.notFound === true) {
+    // Typed as a new file, and there is still none: it is a new file's text.
+    if (base === "") return { view: blankFile(s.path, disk.realPath), creating: true, dirty: text !== "", conflict: null, onDisk: "" };
+    return { view: { ...s.view, etag: base }, creating: s.creating, dirty: true, conflict: "deleted", onDisk: "" };
+  }
+  if (disk !== null && canEdit(disk)) {
+    const dirty = text !== disk.text;
+    return { view: disk, creating: false, dirty, conflict: dirty && disk.etag !== base ? "changed" : null, onDisk: disk.etag };
+  }
+  return { view: { ...s.view, etag: base }, creating: s.creating, dirty: true, conflict: s.conflict, onDisk: s.onDisk };
 }
 
 /** The tab is behind: its own text goes in over the newer one another tab or window handed in, which is then gone. */
@@ -752,6 +836,7 @@ export async function keepOwnText(key: string): Promise<void> {
     const h = handInOf(s);
     h.etag = held?.etag ?? s.view.etag;
     h.sent = null;
+    h.lost = [];
     patch(key, { behind: false });
     await handInNow(key);
   } catch (err) {
@@ -812,11 +897,6 @@ export function noteEditFailure(key: string, failure: string): void {
   patch(key, { failure });
 }
 
-/** The request standing on a session's tab, by its id (surfaces/fileTarget.ts FileAsk). */
-function askIdOf(s: FileEdit): string | undefined {
-  return findTab(s.panelKey, s.tabId)?.params.askId;
-}
-
 export type SaveOutcome = "saved" | "conflict" | "failed" | "skipped";
 
 /** The library keeps so many dormant drafts (EditStateManager's LRU) that the oldest went. */
@@ -828,8 +908,13 @@ const DRAFT_LOST = "The unsaved edits here are gone: only the 100 most recent ta
  * holds over the version it was typed over (Overwrite: over what is there now). Works whether or
  * not the tab is on screen. The returned etag becomes the baseline, so the read that follows sees
  * nothing new. Whatever goes wrong, the draft stays. The tab keeps editing.
+ *
+ * The daemon records the save on the file's requests to edit it (askSaved), wherever they show.
+ * `tell` is one of them, which it answers once the save stood: it ends the request and tells
+ * its thread, and `untold` hears why when that thread was not told. The save resolves once the
+ * layout shows what it did to the requests.
  */
-export async function saveFile(key: string, opts: { force?: boolean } = {}): Promise<SaveOutcome> {
+export async function saveFile(key: string, opts: { force?: boolean; tell?: string; untold?: (why: string) => void } = {}): Promise<SaveOutcome> {
   const s = session(key);
   if (!s?.view || s.busy || !(s.dirty || opts.force === true)) return "skipped";
   const text = textOf(s);
@@ -839,7 +924,6 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
   }
   const { view } = s;
   const force = opts.force === true;
-  const ask = askIdOf(s);
   clock += 1;
   patch(key, { busy: true, failure: null, readsFrom: clock });
   // The answer is about this document: the session may have let it go meanwhile (a clean tab left the screen).
@@ -853,24 +937,23 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
   const ctx = getUiContext();
   let how: { etag?: string; create?: boolean } = {};
   // Whether a refusal came while the text was handed in (another tab is ahead) or from the save itself.
-  const step = { handing: true };
+  const step = { handing: true, layout: 0 };
   try {
     // In turn, and the session settled in the same turn: a hand-in of what was typed meanwhile goes after, over the saved version.
-    return await inTurn(h, async (): Promise<SaveOutcome> => {
-      if (text !== h.sent) {
-        h.etag = await handInText(ctx, s.path, text, h.etag ?? view.etag);
-        h.sent = text;
-      }
+    const out = await inTurn(h, async (): Promise<SaveOutcome> => {
+      if (text !== h.sent) await handInOver(s.path, view.etag, h, text, ctx);
       step.handing = false;
       // Overwrite: over the version the band told of, or making the file again where nothing was.
       if (force) how = s.onDisk === "" ? { create: true } : { etag: s.onDisk };
-      const r = await saveText(ctx, s.path, how);
+      const r = await saveText(ctx, s.path, opts.tell ? { ...how, tell: opts.tell } : how);
       h.etag = null;
       h.sent = null;
+      h.lost = [];
       markHeld(heldFile(s), r.unsaved);
+      if (r.untold !== undefined) opts.untold?.(r.untold);
+      step.layout = r.layoutRevision ?? 0;
       clock += 1;
       const saved = { ...view, text, size: r.size, etag: r.etag, modifiedAtMs: Date.now(), notFound: false };
-      if (ask !== undefined && askIdOf(s) === ask) setTabParams(s.panelKey, s.tabId, (params) => ({ ...params, askSaved: versionStamp(saved) }));
       const now = current();
       if (!now) {
         patchOf(key, s.sid, { busy: false, readsFrom: clock });
@@ -882,6 +965,9 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
       if (dirty) handInSoon(key);
       return "saved";
     });
+    // Outside the turn, so that a hand-in of what is typed meanwhile does not wait on it.
+    if (step.layout > 0) await afterRev(step.layout);
+    return out;
   } catch (err) {
     if (!current()) {
       patchOf(key, s.sid, { busy: false });
@@ -1051,7 +1137,11 @@ async function refreshHeld(): Promise<void> {
 async function rejoin(restarted: boolean): Promise<void> {
   for (const [key, s] of Object.entries(useFileEditStore.getState().sessions)) {
     const h = handIns.get(s.sid);
-    if (restarted && h) h.sent = null;
+    // A new daemon holds nothing from before, of what was answered or not.
+    if (restarted && h) {
+      h.sent = null;
+      h.lost = [];
+    }
     if (restarted && s.behind) patch(key, { behind: false });
     if (h || s.dirty) void handInNow(key);
   }

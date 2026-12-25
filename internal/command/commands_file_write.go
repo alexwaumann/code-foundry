@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -42,9 +43,11 @@ type FileWriteOutcome struct {
 }
 
 // FileWriter writes for file.write (api.Filesystem.WriteAnywhere): symlinks resolved, refused in
-// Code Foundry's own data. A refusal is InvalidArgument.
+// Code Foundry's own data. A refusal is InvalidArgument. LookAnywhere is what a write of path
+// would find, writing nothing: its etag, or Gone.
 type FileWriter interface {
 	WriteAnywhere(ctx context.Context, w FileWrite) (FileWriteOutcome, error)
+	LookAnywhere(ctx context.Context, path string) (FileWriteOutcome, error)
 }
 
 // FileWriteDeps are RegisterFileWrite's dependencies.
@@ -54,6 +57,11 @@ type FileWriteDeps struct {
 	// Unsaved holds the user's unsaved text (commands_file_unsaved.go). Nil: file.edit and
 	// file.discard fail with Unimplemented, and file.write saves none.
 	Unsaved UnsavedTexts
+	// Layout holds the File tabs, and in them the requests to edit a file that a save answers
+	// (commands_file_ask.go). Nil: a save answers none.
+	Layout layoutstore.Store
+	// Thread tells the thread that asked that its file was saved. Nil: none is told.
+	Thread ThreadSender
 }
 
 // RegisterFileWrite registers file.write, and file.edit, file.discard and file.unsaved.
@@ -79,6 +87,8 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 			{Name: "contents", Type: String, FileOrStdin: true, ShowSize: true, Description: "What the file is to hold, as base64, for bytes that are not text" + FileInput},
 			{Name: "etag", Type: String, Description: "The etag of the file that is there (data read file.stat, file.read): it is replaced only while it has this one"},
 			{Name: "create", Type: Bool, Description: "Make a new file: refused if anything is at the path"},
+			{Name: "tell", Type: String, Internal: ForWindow, Description: "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends"},
+			{Name: "saved", Type: Bool, Internal: ForWindow, Description: "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"},
 		},
 		Run: d.run,
 	}}, d.unsavedCommands()...)...)
@@ -135,6 +145,10 @@ func (d FileWriteDeps) save(ctx context.Context, uctx Context, a Args) (Result, 
 	}
 	p := a.Path("path")
 	real := fsx.RealPath(p)
+	tell := strings.TrimSpace(a.String("tell"))
+	if a.Bool("saved") {
+		return d.tellSaved(ctx, p, real, tell)
+	}
 	t, ok := d.Unsaved.Get(real)
 	if !ok {
 		return Result{}, Failed(&pageapi.Error{Code: pageapi.Changed, Err: fmt.Errorf("%s has no unsaved text: it was saved or dropped since, or Code Foundry restarted. Nothing was written", p)})
@@ -146,6 +160,8 @@ func (d FileWriteDeps) save(ctx context.Context, uctx Context, a Args) (Result, 
 	if w.Etag == "" && !w.Create {
 		w.Etag, w.Create = t.Base, t.Base == ""
 	}
+	// Looked at before the write: a request that comes while it runs is not answered by it.
+	asks := d.asks(real)
 	out, err := d.Files.WriteAnywhere(ctx, w)
 	if err != nil {
 		return Result{}, writeRefusal(err)
@@ -158,7 +174,32 @@ func (d FileWriteDeps) save(ctx context.Context, uctx Context, a Args) (Result, 
 	if held {
 		msg += "; newer unsaved text came in meanwhile, and is held"
 	}
-	return Result{Message: msg, JSON: pageapi.FileWritten{Path: out.Path, Etag: out.Etag, Size: int(out.Size), Created: w.Create, Unsaved: held}}, nil
+	res := Result{Message: msg, JSON: pageapi.FileWritten{Path: out.Path, Etag: out.Etag, Size: int(out.Size), Created: w.Create, Unsaved: held}}
+	return d.answer(ctx, res, asks, tell, out.Etag), nil
+}
+
+// tellSaved is file.write --saved: nothing is written, as the user saved the file since the
+// request, and the request's thread is told while the file is still what that save left.
+func (d FileWriteDeps) tellSaved(ctx context.Context, p, real, tell string) (Result, error) {
+	if tell == "" {
+		return Result{}, InvalidArg("saved", "goes with tell, the request whose thread is told")
+	}
+	asks := d.asks(real)
+	var saved string
+	for _, k := range asks {
+		if k.id == tell {
+			saved = k.saved
+		}
+	}
+	now, err := d.Files.LookAnywhere(ctx, p)
+	if err != nil {
+		return Result{}, writeRefusal(err)
+	}
+	if saved == "" || now.Gone || now.Etag != saved {
+		return Result{}, Failed(&pageapi.Error{Code: pageapi.Changed, Err: fmt.Errorf("%s is not as the user's save left it, so nothing was told", p)})
+	}
+	res := Result{Message: fmt.Sprintf("%s is saved (%s)", now.Path, byteSize(int(now.Size))), JSON: pageapi.FileWritten{Path: now.Path, Etag: now.Etag, Size: int(now.Size)}}
+	return d.answer(ctx, res, asks, tell, now.Etag), nil
 }
 
 // saveConflict says why the unsaved text was not written, and what to pass to write it after all.

@@ -228,7 +228,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
-		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved}),
+		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved, Layout: d.Layout, Thread: d.Thread}),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),

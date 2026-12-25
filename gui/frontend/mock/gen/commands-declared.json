@@ -737,6 +737,12 @@
         "path": {
           "required": true
         },
+        "saved": {
+          "internal": "window"
+        },
+        "tell": {
+          "internal": "window"
+        },
         "text": {
           "showSize": true
         }

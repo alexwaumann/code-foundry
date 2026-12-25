@@ -340,6 +340,48 @@ describe("two tabs of one file", () => {
     expect(held()).toBe("mine, and more\n");
   });
 
+  describe("Use theirs, typed over another version than this tab's", () => {
+    // This tab read the first version; the other, the one after it, and typed it back to the first's text.
+    const v2 = view({ text: "a=2\n", modifiedAtMs: 200 });
+    const behind = async () => {
+      await typed("a=1\n", B, v2);
+      await flushUnsaved();
+      expect(fakeUnsaved.get(ENV)?.base).toBe(v2.etag);
+      await typed("mine\n");
+      await flushUnsaved();
+      expect(edit()?.behind).toBe(true);
+    };
+
+    it("is dirty against that version's own text, though it is this tab's version's", async () => {
+      await behind();
+      api.read.mockResolvedValue(v2);
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ behind: false, seed: "a=1\n", dirty: true, conflict: null, onDisk: v2.etag });
+      expect(edit()?.view?.text).toBe("a=2\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+
+    it("the file moved on since: dirty against what is there now, with the band", async () => {
+      await behind();
+      const v3 = view({ text: "a=3\n", modifiedAtMs: 300 });
+      api.read.mockResolvedValue(v3);
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ dirty: true, conflict: "changed", onDisk: v3.etag });
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+
+    it("the file cannot be read: dirty all the same", async () => {
+      await behind();
+      api.read.mockRejectedValue(new Error("unreadable"));
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ behind: false, seed: "a=1\n", dirty: true });
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+  });
+
   it("the other discarded: the one behind hands its own in", async () => {
     await typed("mine\n");
     await flushUnsaved();
@@ -454,6 +496,71 @@ describe("the daemon", () => {
     } finally {
       stop();
     }
+  });
+
+  describe("an answer lost on the way back, the text taken", () => {
+    /** The daemon takes "a=2\n", and its answer does not come. */
+    const lost = async () => {
+      fakeDaemon.lose = 1;
+      await typed("a=2\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=2\n");
+    };
+
+    it("the next hand-in goes on from the text the daemon took", async () => {
+      await lost();
+      type("a=22\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=22\n");
+      expect(edit()).toMatchObject({ behind: false, failure: null });
+    });
+
+    it("the same text again: taken up, not handed in twice", async () => {
+      await lost();
+      const stop = startUnsavedSync();
+      try {
+        ok(10);
+        await vi.waitFor(() => {
+          expect(handedIn).toHaveLength(1);
+        });
+        await flushUnsaved();
+        expect(edit()?.behind).toBe(false);
+        type("a=22\n");
+        await flushUnsaved();
+        expect(held()).toBe("a=22\n");
+      } finally {
+        stop();
+      }
+    });
+
+    it("a save saves it", async () => {
+      await lost();
+      api.write.mockResolvedValue(written());
+      await expect(saveFile(KEY)).resolves.toBe("saved");
+      expect(api.write.mock.lastCall?.[2]).toBe("a=2\n");
+      expect(held()).toBeUndefined();
+    });
+
+    it("typed back to the file: the daemon's copy goes", async () => {
+      await lost();
+      type("a=1\n");
+      await flushUnsaved();
+      expect(held()).toBeUndefined();
+      expect(useFileEditStore.getState().held[ENV]).toBeUndefined();
+    });
+
+    it("another tab's text since is still another's: behind", async () => {
+      await lost();
+      await typed("theirs\n", B);
+      await flushUnsaved();
+      await keepOwnText(OTHER);
+      await flushUnsaved();
+      expect(held()).toBe("theirs\n");
+      type("a=22\n");
+      await flushUnsaved();
+      expect(edit()?.behind).toBe(true);
+      expect(held()).toBe("theirs\n");
+    });
   });
 
   it("answering late: a save waits for the hand-in before it, and what was typed after goes after it", async () => {

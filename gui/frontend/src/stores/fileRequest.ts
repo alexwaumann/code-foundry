@@ -3,10 +3,12 @@
  * the File tab's params, so it waits for a tab that is not on screen and survives a reload;
  * dropping them finishes it for good.
  *
- * What the thread hears is one ordinary message through thread.send, the composer's path,
- * saying the file was saved: it carries the path as the user sees it and nothing from the
- * file. The message goes after a write that stood, never before and never after one that
- * failed or conflicted; a send that fails leaves the save standing and says so.
+ * What the thread hears is one ordinary message from the user, saying the file was saved: it
+ * carries the path as the user sees it and nothing from the file. The daemon sends it, as part
+ * of the save (internal/command commands_file_ask.go), after a write that stood, never before
+ * and never after one that failed or conflicted; a send that fails leaves the save standing and
+ * says so. Every save of the file, from whichever tab or window, is recorded on its requests
+ * (askSaved), so the band that shows one can tell of a save made elsewhere.
  *
  * While a tab has a request, Save and tell is what cmd+S, the palette's Save File and the
  * close dialog's Save do. Row two's Save writes and leaves the request up. "Saved" must be
@@ -15,14 +17,17 @@
  */
 import { readFile, versionStamp } from "@/api/files";
 import { errorMessage } from "@/api/stream";
-import { fileName, relativeTo } from "@/lib/filePath";
+import { saveText } from "@/api/unsaved";
+import { fileName } from "@/lib/filePath";
 import { tildify } from "@/lib/path";
 import { plainLine, plainName, plainPath } from "@/lib/plainText";
 import { ASK_PARAMS, fileOfTab, fileTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
 import { requestChoice } from "./confirm";
 import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, heldShownElsewhere, isHeld, noteEditFailure, resumeEdit, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
+import { afterRev } from "@/shell/commands";
 import { activateTab, findTab, setTabParams, type Tab } from "@/shell/host";
-import { deliverThreadPrompt } from "./threadInfo";
+import { getUiContext } from "./context";
+import { holdFailedNotice } from "./failedNotice";
 import { useThreadsStore } from "./threads";
 
 function tabOf(s: FileEdit): Tab | undefined {
@@ -44,11 +49,6 @@ function askOf(s: FileEdit | undefined): FileAsk | null {
 export function canTell(s: FileEdit, ask: FileAsk): boolean {
   if (s.view === null || s.busy || s.conflict !== null) return false;
   return s.dirty || (!s.creating && ask.saved === versionStamp(s.view));
-}
-
-/** What the thread is told: the path as the user sees it, nothing from the file, and not to go and read it. */
-export function savedMessage(path: string, project: string, base: string): string {
-  return `I saved ${(project ? relativeTo(path, base) : null) ?? tildify(path)}. Continue without reading its values.`;
 }
 
 /** Who asked, as a sentence's subject. The name is model-settable, so it is quoted and cleaned. */
@@ -88,31 +88,50 @@ function finish(s: FileEdit, ask: FileAsk): void {
 /** "saved" and told; "untold" when the write stood and the thread did not hear; otherwise the write's outcome and nothing was sent. */
 export type TellOutcome = SaveOutcome | "untold";
 
-/** Writes the draft, then tells the thread. The request ends before the send, so nothing can send twice. */
+/** Sessions whose Save and tell is on its way: a second press does nothing. */
+const telling = new Set<string>();
+
+/**
+ * Writes the draft, and the daemon tells the thread once the write stood, ending the request
+ * first, so nothing can send twice. With nothing to write, the save that is on disk since the
+ * request is told of.
+ */
 export async function saveAndTell(key: string): Promise<TellOutcome> {
   const s = fileEditOf(key);
   const ask = askOf(s);
-  if (!s || !ask || !canTell(s, ask)) return "skipped";
-  const project = tabOf(s)?.params.project ?? "";
-  const written = s.dirty ? await saveFile(key) : "saved";
-  if (written !== "saved") return written;
-  finish(s, ask);
-  const why = await tell(ask.thread, savedMessage(s.path, project, s.base));
-  if (why === null) return "saved";
-  noteEditFailure(key, `Saved, but ${askerLabel(useThreadsStore.getState().byId[ask.thread]?.name, "the thread")} was not told: ${plainName(why, MAX_WHY)}`);
-  return "untold";
+  if (!s || !ask || !canTell(s, ask) || telling.has(key)) return "skipped";
+  telling.add(key);
+  // The message being sent supersedes a failed prompt the thread's composer offers again.
+  const release = holdFailedNotice(ask.thread);
+  const told = { why: null as string | null };
+  try {
+    const untold = (why: string) => {
+      told.why = why;
+    };
+    const written = s.dirty ? await saveFile(key, { tell: ask.id, untold }) : await tellSaved(s, ask, untold);
+    if (written !== "saved" || told.why !== null) release();
+    if (written !== "saved") return written;
+    if (told.why === null) return "saved";
+    noteEditFailure(key, `Saved, but ${askerLabel(useThreadsStore.getState().byId[ask.thread]?.name, "the thread")} was not told: ${plainName(told.why, MAX_WHY)}`);
+    return "untold";
+  } finally {
+    telling.delete(key);
+  }
 }
 
 /** The most of a failure the band says: a removed thread's answer holds its name. */
 const MAX_WHY = 200;
 
-/** Sends the message: null when it went, else why not. */
-async function tell(thread: string, text: string): Promise<string | null> {
+/** Save and tell with nothing to write: the daemon tells while the file is still what the user's save since the request left. */
+async function tellSaved(s: FileEdit, ask: FileAsk, untold: (why: string) => void): Promise<SaveOutcome> {
   try {
-    return (await deliverThreadPrompt(thread, text)) ? null : "the send was declined.";
+    const r = await saveText(getUiContext(), s.path, { tell: ask.id, saved: true });
+    if (r.untold !== undefined) untold(r.untold);
+    if (r.layoutRevision) await afterRev(r.layoutRevision);
   } catch (err) {
-    return errorMessage(err);
+    untold(errorMessage(err));
   }
+  return "saved";
 }
 
 /** Dismiss: the request is over and nothing is sent. Editing goes on. */

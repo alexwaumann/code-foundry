@@ -32,7 +32,14 @@ export interface UnsavedSaved {
   created: boolean;
   /** Newer text came in during the save, from another tab, and is held. */
   unsaved: boolean;
+  /** With tell: why the thread that asked was not told, the save standing all the same. */
+  untold?: string;
+  /** The layout's revision with what the save did to requests to edit the file (askSaved, the one it ended). */
+  layoutRevision?: number;
 }
+
+/** What starts the warning of a save whose thread was not told (internal/command commands_file_ask.go UntoldWarning). */
+const UNTOLD = "the thread that asked was not told: ";
 
 /**
  * The daemon would not take it, as what it holds moved on: another tab or window handed in
@@ -71,12 +78,22 @@ export async function listUnsaved(ctx: UiContextView, conn: DaemonConnection = d
 
 /**
  * file.write without text: saves the held text over the file it was typed over; with `etag` over
- * the file that has it now (Overwrite), with `create` where nothing is.
+ * the file that has it now (Overwrite), with `create` where nothing is. With `tell`, a request to
+ * edit the file (file.open --edit): once the save stood the daemon ends it and tells its thread
+ * that the file was saved. With `saved` too, nothing is written: the user saved it already since
+ * the request, and the thread is told while the file is still that.
  */
-export async function saveText(ctx: UiContextView, path: string, opts: { etag?: string; create?: boolean }, conn: DaemonConnection = daemon): Promise<UnsavedSaved> {
+export async function saveText(ctx: UiContextView, path: string, opts: { etag?: string; create?: boolean; tell?: string; saved?: boolean }, conn: DaemonConnection = daemon): Promise<UnsavedSaved> {
   const args: Record<string, string> = { path };
   if (opts.etag) args.etag = opts.etag;
   if (opts.create === true) args.create = "true";
+  if (opts.tell) args.tell = opts.tell;
+  if (opts.saved === true) args.saved = "true";
   const res = await invokeCommand("file.write", ctx, args, conn);
-  return JSON.parse(res.resultJson) as UnsavedSaved;
+  const untold = res.warnings?.find((w) => w.startsWith(UNTOLD));
+  return {
+    ...(JSON.parse(res.resultJson) as UnsavedSaved),
+    ...(untold !== undefined ? { untold: untold.slice(UNTOLD.length) } : {}),
+    ...(res.layoutRevision ? { layoutRevision: res.layoutRevision } : {}),
+  };
 }

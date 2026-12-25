@@ -14,6 +14,7 @@ import { create } from "@bufbuild/protobuf";
 import type { LayoutApplyView, LayoutOpView, LayoutTabView } from "@/api/layout";
 import { LayoutEventSchema } from "@/gen/codefoundry/v1/layout_pb";
 import { MockLayout, SEEDS, opFromProto, seqIds, type LayoutEventInit, type State, type Tab } from "../../mock/layout";
+import type { Op } from "../../mock/layoutcore/model";
 
 export type { State as FakeLayoutState };
 
@@ -103,6 +104,13 @@ export async function resetFakeLayout(seed: State | string = "one-thread"): Prom
 /** The fake's layout now (internal/layout's JSON). */
 export function fakeLayoutState(): State {
   return layout.state();
+}
+
+/** Runs an op as the daemon does of its own accord, no window asking, its event sent to the slice. Gives the rev, 0 when nothing changed. */
+export async function daemonApply(op: Op): Promise<number> {
+  const { rev, changed } = layout.apply(op);
+  await flush();
+  return changed ? rev : 0;
 }
 
 /** One space with one pane holding a thread's tab (`thread`), focused: a mock seed's shape for any thread id. */
