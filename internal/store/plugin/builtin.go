@@ -1,0 +1,98 @@
+package plugin
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"slices"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
+)
+
+// BuiltIn is the bundled package and its surface that draw a kind of view (hostkit.ViewRoles)
+// when the user chose no replacement, or the chosen one cannot draw it (docs/PLUGIN-VIEWS.md,
+// section 5). Its package is always on, needs no consent and cannot be turned off or removed;
+// a copy of it is an ordinary plugin.
+type BuiltIn struct {
+	Package, Surface string
+}
+
+// builtIns is the one map of the built-in views, by kind. Only it makes a package built-in,
+// never a manifest, so that no other package can claim to be one. A kind's built-in is added
+// when it replaces the original view (docs/PLUGIN-VIEWS.md, section 6).
+var builtIns = map[string]BuiltIn{}
+
+// BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.
+func BuiltIns() map[string]BuiltIn { return maps.Clone(builtIns) }
+
+// CheckBuiltIns says what is wrong with the built-ins views in the catalog root (the app's
+// Bundled): each kind is a view a surface can draw, and its package is a bundled one that runs
+// no programs, with a surface that provides the kind.
+func CheckBuiltIns(root fs.FS, views map[string]BuiltIn) error {
+	var errs []error
+	for _, kind := range slices.Sorted(maps.Keys(views)) {
+		if err := checkBuiltIn(root, kind, views[kind]); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func checkBuiltIn(root fs.FS, kind string, v BuiltIn) error {
+	role, ok := hostkit.ViewRoleNamed(kind)
+	if !ok {
+		return fmt.Errorf("built-in %s: no view is called %q (hostkit.ViewRoles)", v.Package, kind)
+	}
+	if root == nil {
+		return fmt.Errorf("built-in %s of %q: the app has no bundled packages", v.Package, kind)
+	}
+	// readBundle refuses a package with an executable: a built-in runs nothing.
+	b, err := readBundle(root, v.Package)
+	if err != nil {
+		return fmt.Errorf("built-in %s of %q: %w", v.Package, kind, err)
+	}
+	i := slices.IndexFunc(b.manifest.Surfaces, func(s pluginsdk.SurfaceSpec) bool { return s.ID == v.Surface })
+	if i < 0 {
+		return fmt.Errorf("built-in %s of %q: it has no surface %q", v.Package, kind, v.Surface)
+	}
+	s := b.manifest.Surfaces[i]
+	if s.Provides != kind || string(s.Scope) != string(role.Scope) || s.When != "" {
+		return fmt.Errorf("built-in %s of %q: its surface %q has to provide %q, with the scope %q and no when", v.Package, kind, v.Surface, kind, role.Scope)
+	}
+	return nil
+}
+
+// builtInPackages are the packages of the valid entries of views, each with the kind that each of
+// its surfaces draws. An entry that is not valid is left out, and said in the log: the kind keeps
+// its original.
+func (m *Manager) builtInPackages(views map[string]BuiltIn) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, kind := range slices.Sorted(maps.Keys(views)) {
+		v := views[kind]
+		if err := checkBuiltIn(m.opts.Bundled, kind, v); err != nil {
+			m.log.Error("plugin: a built-in view is left out", "err", err)
+			continue
+		}
+		if out[v.Package] == nil {
+			out[v.Package] = map[string]string{}
+		}
+		out[v.Package][v.Surface] = kind
+	}
+	return out
+}
+
+// isBuiltIn says whether name is the package of a built-in view. Fixed for the daemon's life.
+func (m *Manager) isBuiltIn(name string) bool {
+	_, ok := m.builtIn[name]
+	return ok
+}
+
+// refuseBuiltIn is what the commands that would turn off or remove name say of a built-in.
+func (m *Manager) refuseBuiltIn(name, doing string) error {
+	if !m.isBuiltIn(name) {
+		return nil
+	}
+	return fmt.Errorf("%w: %s comes with Code Foundry and draws one of its views, so it cannot be %s. To change it, copy it (Create editable copy in Settings › Plugins, or plugin new <name> --from %s) and choose the copy in Settings › Plugins › Default views", ErrFailedPrecondition, name, doing, name)
+}

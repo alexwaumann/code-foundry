@@ -47,6 +47,7 @@ import type { DiffLocation, PullRequestDiffLocation, ViewLocation } from "@/page
 import type { LocationWrite } from "./locationWrites";
 import { retitleTab } from "@/shell/host";
 import { tabTitleOf } from "./tabTitle";
+import { BuiltInFailure, type Elsewhere } from "./StateNotice";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
@@ -787,10 +788,17 @@ export interface PageBodyProps {
   reusable?: boolean | undefined;
 }
 
-/** `children` is the app's own view of the tab, for a page that takes its place (`provider`).
+/** What a page body that is a view's built-in has in place of a fallback. */
+export interface BuiltInPage {
+  elsewhere: Elsewhere | null;
+}
+
+/** `children` is the app's own view of the tab, for a page that takes its place (`provider`),
+ * called `ownName` in the switch: the original, or the view's built-in. A built-in's page
+ * (`builtIn`) has none, and says what failed in the app's card.
  * The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, opened = version, away = false, identity, tabId, location, setLocation, reusable, above, children, provider, ownName = "Original", builtIn }: PageBodyProps & { above?: ReactNode; children?: ReactNode; provider?: string; ownName?: string; builtIn?: BuiltInPage | undefined }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -827,19 +835,33 @@ export function PluginPageBody({ page, version, opened = version, away = false, 
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
   }, [available, failed, capture, reason]);
-  const fallback = provider ? children : <PageDetails page={page} version={version} />;
+  const fallback = provider && !builtIn ? children : <PageDetails page={page} version={version} />;
 
   const custom = mode === "custom" && !failure;
-  const other = provider ? "Original" : "Details";
+  const other = provider ? ownName : "Details";
   useLayoutEffect(() => {
-    if (capture || hidden || !available) return;
+    // A built-in is what the tab falls back to: there is nothing to switch to.
+    if (capture || hidden || !available || builtIn) return;
     return bindTabMenu(tabId, "fallback", {
-      title: custom ? (provider ? "Switch to Original" : "Plugin details") : "Show " + (provider ?? page.title),
+      title: custom ? (provider ? `Switch to ${ownName}` : "Plugin details") : "Show " + (provider ?? page.title),
       run: () => { switchTo(custom ? "other" : "custom"); },
     });
-  }, [capture, hidden, available, tabId, custom, provider, page.title, switchTo]);
+  }, [capture, hidden, available, builtIn, tabId, custom, provider, ownName, page.title, switchTo]);
   if (hidden && (!available || !custom)) return null;
   if (!available) return fallback;
+  if (builtIn && failed) {
+    return (
+      <>
+        {above}
+        <BuiltInFailure
+          heading={failure.stalled ? "The view stopped responding" : "The view could not load"}
+          reason={reason || "The page did not say why"}
+          retry={() => { switchTo("custom"); }}
+          elsewhere={builtIn.elsewhere}
+        />
+      </>
+    );
+  }
   return (
     <>
       {(failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">

@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -66,6 +67,9 @@ type Options struct {
 	// Bundled is the app's read-only filesystem with one plugin per
 	// bundled/<name>/ directory. Nil omits bundled packages.
 	Bundled fs.FS
+	// BuiltIns are the built-in views, by kind: their packages are bundled ones that are always
+	// on (builtin.go). Nil takes the app's (BuiltIns()); a test sets its own.
+	BuiltIns map[string]BuiltIn
 	// Operations are what a page can call. Default: pageapi.Operations(); a test may have its
 	// own (pageapi.NewRead).
 	Operations []pageapi.Operation
@@ -212,6 +216,9 @@ func (o *Options) defaults() {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
+	if o.BuiltIns == nil {
+		o.BuiltIns = BuiltIns()
+	}
 	if o.Operations == nil {
 		o.Operations = pageapi.Operations()
 	}
@@ -247,7 +254,8 @@ type Manager struct {
 	// mu guards entries and closed; reads use snap.
 	mu      sync.Mutex
 	entries map[string]*entry
-	bundles map[string]*bundle // immutable for the daemon lifetime
+	bundles map[string]*bundle           // immutable for the daemon lifetime
+	builtIn map[string]map[string]string // the built-ins' packages: surface → kind; immutable too
 	closed  bool
 	snap    atomic.Pointer[Snapshot]
 
@@ -332,6 +340,7 @@ func New(opts Options) (*Manager, error) {
 		return nil, fmt.Errorf("plugin: %w", err)
 	}
 	m.bundles = loadBundles(opts.Bundled, opts.Log)
+	m.builtIn = m.builtInPackages(opts.BuiltIns)
 	m.avail.interval = availabilityInterval
 	m.devw.ticker = realTicker
 	m.devw.buildTimer = realTimer
@@ -400,7 +409,9 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		p.DevBuild = e.devBuild
 		p.DevBuild.Command = devConfig(e.dir, e.row.DevBuild, e.loaded).build
 	}
-	if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
+	if e.bundle != nil && m.isBuiltIn(e.name) {
+		p.BuiltIn = maps.Clone(m.builtIn[e.name])
+	} else if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
 		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)), len(e.skills))
 	}
 	p.Skills = m.skillsLocked(e)
@@ -589,6 +600,10 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	defer m.syncDevWatch(name)
 	defer m.syncSkills()
 	r.Name = name
+	if f.bundle != nil && m.isBuiltIn(name) {
+		// Always on: a choice the user made of the package before it was built in does not count.
+		r.Enabled = true
+	}
 	m.mu.Lock()
 	e, ok := m.entries[name]
 	if !ok {
@@ -721,8 +736,11 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 		return EnableResult{}, fmt.Errorf("%w: no plugin %q in %s", ErrNotFound, name, m.opts.Dir)
 	}
 	m.mu.Lock()
-	loadErr, needs, mf, r := e.loadErr, e.needs, e.manifest, e.row
+	loadErr, needs, mf, r, builtIn := e.loadErr, e.needs, e.manifest, e.row, e.bundle != nil && m.isBuiltIn(name)
 	m.mu.Unlock()
+	if builtIn {
+		return EnableResult{Plugin: m.public(name)}, nil // always on, with no consent to give
+	}
 	if needs != "" {
 		return EnableResult{}, causedError{msg: loadErr, cause: ErrFailedPrecondition}
 	}
@@ -774,6 +792,9 @@ func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
 	e, ok := m.entry(name)
 	if !ok {
 		return Plugin{}, fmt.Errorf("%w: no plugin %q", ErrNotFound, name)
+	}
+	if err := m.refuseBuiltIn(name, "turned off"); err != nil {
+		return Plugin{}, err
 	}
 	m.mu.Lock()
 	r := e.row

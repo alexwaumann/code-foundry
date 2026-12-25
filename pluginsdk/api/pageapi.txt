@@ -1880,6 +1880,7 @@ PluginCommand.Name string `json:"name"`
 PluginCommand.Title string `json:"title"`
 type PluginDetails struct
 PluginDetails.BackgroundTabs bool `json:"backgroundTabs,omitempty"`
+PluginDetails.BuiltIn bool `json:"builtIn,omitempty"`
 PluginDetails.Commands []PluginCommand `json:"commands"`
 PluginDetails.ConsentText string `json:"consentText,omitempty"`
 PluginDetails.ConsentedAt time.Time `json:"consentedAt,omitzero"`
@@ -2070,6 +2071,7 @@ PluginState has "failed"
 PluginState has "incompatible"
 func (PluginState) Values() []string
 type PluginSurface struct
+PluginSurface.BuiltInFor string `json:"builtInFor,omitempty"`
 PluginSurface.ID string `json:"id"`
 PluginSurface.Icon string `json:"icon,omitempty"`
 PluginSurface.Kind string `json:"kind"`

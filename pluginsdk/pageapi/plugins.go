@@ -82,6 +82,7 @@ type PluginDetails struct {
 	MinHostVersion  string               `json:"minHostVersion,omitempty" doc:"The oldest Code Foundry it runs on."`
 	BackgroundTabs  bool                 `json:"backgroundTabs,omitempty" doc:"Its tabs go on while they are hidden."`
 	Environment     *PluginEnvironment   `json:"environment,omitempty" doc:"What it adds to the environment of new threads. Left out when it adds nothing."`
+	BuiltIn         bool                 `json:"builtIn,omitempty" doc:"It comes with the app and draws one of its views: always on, and it cannot be turned off or removed. A copy of it is an ordinary plugin."`
 }
 
 // PluginHostNeed is a version of a plugin that needs a newer Code Foundry.
@@ -122,6 +123,7 @@ type PluginSurface struct {
 	ShowCommand string      `json:"showCommand" doc:"The command that opens it."`
 	Kind        string      `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
 	Provides    string      `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
+	BuiltInFor  string      `json:"builtInFor,omitempty" doc:"The app's view that it draws unless the user chose another, as the app's own."`
 }
 
 // PluginScope is what one tab or page of a plugin is about.

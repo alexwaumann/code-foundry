@@ -1,0 +1,44 @@
+import { FINDER_BUNDLE_ID } from "@/api/gitops";
+import { openInEditor } from "@/components/files/fileActions";
+import { runCommand } from "@/stores/commands";
+import { openUrl } from "@/stores/gh";
+import type { ProvidedView } from "@/stores/pluginViews";
+import type { Elsewhere } from "./StateNotice";
+
+/** A pull request target, pr:owner/name#42, as its page on GitHub. */
+function pullRequestUrl(target: string): string | null {
+  const m = /^pr:([^/#]+\/[^/#]+)#(\d+)$/.exec(target);
+  return m ? `https://github.com/${m[1] ?? ""}/pull/${m[2] ?? ""}` : null;
+}
+
+/** The folder of a worktree target, worktree:[<thread:heading, encoded>:]<path>. */
+function worktreePath(target: string): string | null {
+  const rest = target.startsWith("worktree:") ? target.slice("worktree:".length) : "";
+  const path = rest.startsWith("/") ? rest : rest.slice(rest.indexOf(":") + 1);
+  return path.startsWith("/") ? path : null;
+}
+
+/**
+ * Where what a built-in view shows opens without it (StateNotice BuiltInFailure): the pull
+ * requests on GitHub, a file in the editor, a checkout in Finder. Null when the target names
+ * nothing that opens elsewhere.
+ */
+export function elsewhereOf(view: ProvidedView, target: string): Elsewhere | null {
+  switch (view) {
+    case "prs":
+      return { label: "Open on GitHub", run: () => void openUrl("https://github.com/pulls") };
+    case "pr":
+    case "pr-diff": {
+      const url = pullRequestUrl(target);
+      return url ? { label: "Open on GitHub", run: () => void openUrl(view === "pr-diff" ? `${url}/files` : url) } : null;
+    }
+    case "file": {
+      const file = target.startsWith("file:/") ? target.slice("file:".length) : "";
+      return file ? { label: "Open in Editor", run: () => { openInEditor({ project: "", dir: file.slice(0, file.lastIndexOf("/")) || "/", file }); } } : null;
+    }
+    case "diff": {
+      const path = worktreePath(target);
+      return path ? { label: "Open in Finder", run: () => void runCommand("file.open-in", { base: path, app: FINDER_BUNDLE_ID }) } : null;
+    }
+  }
+}

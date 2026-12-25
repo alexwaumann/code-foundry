@@ -101,6 +101,10 @@ func (m *Manager) includeBundles(pkgs map[string]found, rows map[string]row) {
 		}
 	}
 	for name, b := range m.bundles {
+		if m.isBuiltIn(name) {
+			m.includeBuiltIn(pkgs, rows, name, b)
+			continue
+		}
 		if _, ok := pkgs[name]; ok {
 			continue
 		}
@@ -120,6 +124,21 @@ func (m *Manager) includeBundles(pkgs map[string]found, rows map[string]row) {
 		readSkills(&f)
 		pkgs[name] = f
 	}
+}
+
+// includeBuiltIn adds the package of a built-in view whatever else has its name: a removal or a
+// choice to turn it off from before it was built in, or a folder in the plugins directory, which
+// stays there unused and is named in the built-in's issues.
+func (m *Manager) includeBuiltIn(pkgs map[string]found, rows map[string]row, name string, b *bundle) {
+	f := found{bundle: b, manifest: b.manifest, warnings: slices.Clone(b.warnings)}
+	if other, ok := pkgs[name]; ok && other.link != "" {
+		f.warnings = append(f.warnings, fmt.Sprintf("%s is not used: %s comes with Code Foundry. Give that plugin another name to use it", other.link, name))
+	}
+	readSkills(&f)
+	pkgs[name] = f
+	r := rows[name]
+	r.Origin = originOf(KindBundled, bundleSource)
+	rows[name] = r
 }
 
 // The same choice of source serves Browse and Install. An existing external

@@ -2,14 +2,15 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { emptyContext } from "@/stores/context";
 import type { SurfaceManifest } from "@/stores/plugins";
 import { startSurfaceWatch, watchKeyOf } from "@/stores/pluginSurfaces";
-import { useChosenSurface, type ProvidedView } from "@/stores/pluginViews";
+import { useViewChoice, type ProvidedView } from "@/stores/pluginViews";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { useShellPane } from "@/shell/paneContext";
 import { viewRoles } from "@/api/viewRoles";
 import type { LocationChange } from "@/pagelib/view";
 import { locationWrites } from "./locationWrites";
-import type { PageLocation } from "./PluginPageBody";
-import { PluginSurfaceBody } from "./PluginSurface";
+import type { BuiltInPage, PageLocation } from "./PluginPageBody";
+import { elsewhereOf } from "./elsewhere";
+import { PluginSurfaceBody, StandInNotice } from "./PluginSurface";
 
 interface ViewProps {
   tabId: string;
@@ -31,20 +32,32 @@ interface ViewProps {
 /** Only the body changes. Opening, moving, restoring, naming and linking
  * this tab still use the host's resource identity in the current space.
  *
+ * What draws the body: the plugin chosen in Settings while it can, else the view's built-in, with
+ * why the chosen one cannot above it, else (a view with no built-in yet) the original.
+ *
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */
 export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView }) {
   const { tabId, target = "", children } = props;
   const linked = usePanelKey();
   const threadId = viewRoles[view].scope !== "global" && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
-  const panel = useChosenSurface(view);
+  const { chosen, builtIn, standIn } = useViewChoice(view);
   const hidden = useShellPane()?.background;
-  if (!panel) return hidden ? null : children;
-  const watchKey = watchKeyOf([view, panel.kind, threadId, target].join("/"), tabId);
-  return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} />;
+  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
+  if (!chosen) return builtIn ? own : hidden ? null : children;
+  const watchKey = watchKeyOf([view, chosen.kind, threadId, target].join("/"), tabId);
+  return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props} originalIsBuiltIn={!!builtIn}>{own}</ProvidedBody>;
 }
 
-function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location, keep, above, children }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string }) {
+/** The view's built-in, as the app's own body of the tab. */
+function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; threadId: string }) {
+  const { tabId, target = "" } = props;
+  const watchKey = watchKeyOf([view, panel.kind, threadId, target].join("/"), tabId);
+  const builtIn = useMemo(() => ({ elsewhere: elsewhereOf(view, target) }), [view, target]);
+  return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
+}
+
+function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location, keep, above, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
   useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, ...(target && { target }) }), [watchKey, plugin, surface, context, target]);
@@ -52,7 +65,9 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location
   return (
     <PluginSurfaceBody
       watchKey={watchKey}
-      originalView={children}
+      originalView={builtIn ? undefined : children}
+      originalIsBuiltIn={originalIsBuiltIn}
+      builtIn={builtIn}
       above={above}
       tabId={tabId}
       plugin={plugin}

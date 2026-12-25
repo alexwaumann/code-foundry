@@ -556,7 +556,10 @@ type PluginSurface struct {
 	// (a pull request's checks while they are fetched): neither on nor off.
 	Unknown bool `protobuf:"varint,11,opt,name=unknown,proto3" json:"unknown,omitempty"`
 	// Optional UI 2 view offered to the user as a default. No implicit access.
-	Provides      string `protobuf:"bytes,12,opt,name=provides,proto3" json:"provides,omitempty"`
+	Provides string `protobuf:"bytes,12,opt,name=provides,proto3" json:"provides,omitempty"`
+	// The view (one of provides') that it is the built-in of: what draws that view when the user
+	// chose no other, or the chosen one cannot draw it. Only the app makes a surface built-in.
+	BuiltInFor    string `protobuf:"bytes,13,opt,name=built_in_for,json=builtInFor,proto3" json:"built_in_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -668,6 +671,13 @@ func (x *PluginSurface) GetProvides() string {
 	return ""
 }
 
+func (x *PluginSurface) GetBuiltInFor() string {
+	if x != nil {
+		return x.BuiltInFor
+	}
+	return ""
+}
+
 type Plugin struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -729,7 +739,11 @@ type Plugin struct {
 	// With state INCOMPATIBLE: what to update. last_error says it in words.
 	NeedsUpdate PluginUpdateNeed `protobuf:"varint,38,opt,name=needs_update,json=needsUpdate,proto3,enum=codefoundry.v1.PluginUpdateNeed" json:"needs_update,omitempty"`
 	// The skills its package teaches every thread while it is enabled, by name.
-	Skills        []*PluginSkill `protobuf:"bytes,39,rep,name=skills,proto3" json:"skills,omitempty"`
+	Skills []*PluginSkill `protobuf:"bytes,39,rep,name=skills,proto3" json:"skills,omitempty"`
+	// It comes with the app and draws one of its views (a surface's built_in_for): always on,
+	// with no consent asked, and it cannot be turned off or removed. A copy of it is an ordinary
+	// plugin.
+	BuiltIn       bool `protobuf:"varint,40,opt,name=built_in,json=builtIn,proto3" json:"built_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1000,6 +1014,13 @@ func (x *Plugin) GetSkills() []*PluginSkill {
 		return x.Skills
 	}
 	return nil
+}
+
+func (x *Plugin) GetBuiltIn() bool {
+	if x != nil {
+		return x.BuiltIn
+	}
+	return false
 }
 
 // PluginHostNeed is a plugin version this Code Foundry is too old
@@ -5849,7 +5870,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\vPluginSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xbf\x02\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xe1\x02\n" +
 	"\rPluginSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -5862,8 +5883,10 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x12unavailable_reason\x18\n" +
 	" \x01(\tR\x11unavailableReason\x12\x18\n" +
 	"\aunknown\x18\v \x01(\bR\aunknown\x12\x1a\n" +
-	"\bprovides\x18\f \x01(\tR\bprovidesJ\x04\b\x05\x10\x06R\n" +
-	"placements\"\xd2\v\n" +
+	"\bprovides\x18\f \x01(\tR\bprovides\x12 \n" +
+	"\fbuilt_in_for\x18\r \x01(\tR\n" +
+	"builtInForJ\x04\b\x05\x10\x06R\n" +
+	"placements\"\xed\v\n" +
 	"\x06Plugin\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
@@ -5902,7 +5925,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"heldUpdate\x12'\n" +
 	"\x0fbackground_tabs\x18% \x01(\bR\x0ebackgroundTabs\x12C\n" +
 	"\fneeds_update\x18& \x01(\x0e2 .codefoundry.v1.PluginUpdateNeedR\vneedsUpdate\x123\n" +
-	"\x06skills\x18' \x03(\v2\x1b.codefoundry.v1.PluginSkillR\x06skillsJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b\x17\x10\x18J\x04\b$\x10%R\x0fdisabled_reasonR\vpermissionsR\agrantedR\fcapabilitiesR\x10page_credentials\"w\n" +
+	"\x06skills\x18' \x03(\v2\x1b.codefoundry.v1.PluginSkillR\x06skills\x12\x19\n" +
+	"\bbuilt_in\x18( \x01(\bR\abuiltInJ\x04\b\a\x10\bJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fJ\x04\b\x17\x10\x18J\x04\b$\x10%R\x0fdisabled_reasonR\vpermissionsR\agrantedR\fcapabilitiesR\x10page_credentials\"w\n" +
 	"\x0ePluginHostNeed\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12(\n" +
 	"\x10min_host_version\x18\x02 \x01(\tR\x0eminHostVersion\x12!\n" +

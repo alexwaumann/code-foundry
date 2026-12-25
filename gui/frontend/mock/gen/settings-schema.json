@@ -3147,7 +3147,7 @@
         {
           "id": "views",
           "title": "Default views",
-          "description": "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."
+          "description": "Choose which enabled plugin opens each view. Code Foundry uses its own view if the plugin is unavailable: the built-in, or the original where a view has none."
         },
         {
           "id": "registries",

@@ -204,6 +204,21 @@ interface Found {
   forAuthor?: string;
 }
 
+/** The built-in views by kind, as internal/store/plugin's builtin.go has them: empty until a view's
+ * built-in replaces its original. A package named here is always on, asks nothing and stays. */
+export const mockBuiltIns: Record<string, { package: string; surface: string }> = {};
+
+/** The surfaces of a package that are built-ins, with their views. */
+function builtInOf(name: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(mockBuiltIns).filter(([, b]) => b.package === name).map(([kind, b]) => [b.surface, kind]));
+}
+
+/** What plugin.enable with enabled false and plugin.uninstall say of a built-in (Manager.refuseBuiltIn). */
+function refuseBuiltIn(name: string, doing: string): void {
+  if (Object.keys(builtInOf(name)).length === 0) return;
+  throw precondition(`${name} comes with Code Foundry and draws one of its views, so it cannot be ${doing}. To change it, copy it (Create editable copy in Settings › Plugins, or plugin new <name> --from ${name}) and choose the copy in Settings › Plugins › Default views`);
+}
+
 interface MockPlugin {
   name: string;
   manifest: Manifest;
@@ -579,7 +594,7 @@ export class MockPlugins {
   }
 
   private needs(p: MockPlugin): boolean {
-    return !this.rows.get(p.name)?.consentedAt;
+    return !this.rows.get(p.name)?.consentedAt && Object.keys(builtInOf(p.name)).length === 0;
   }
 
   msg(p: MockPlugin, ctx?: UiContext | "none"): PluginInit {
@@ -602,6 +617,7 @@ export class MockPlugins {
       needsConsent: !p.loadErr && this.needs(p),
       consentText: !p.loadErr && this.needs(p) ? consentText(m, row?.origin || this.currentOrigin(p)) : "",
       backgroundTabs: p.enabled && frontendOnly(m) && m.background === true,
+      builtIn: Object.keys(builtInOf(p.name)).length > 0,
       pid: p.pid,
       ...(p.startedAt ? { startedAt: timestampFromDate(p.startedAt) } : {}),
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
@@ -618,6 +634,7 @@ export class MockPlugins {
           scope: s.scope || "thread",
           when: s.when ?? "",
           provides: s.provides ?? "",
+          builtInFor: builtInOf(p.name)[s.id] ?? "",
           showCommand: `plugin.${p.name}.show.${s.id}`,
           kind: `plugin.${p.name}.${s.id}`,
           ...(a ? { available: a.ok, unavailableReason: a.ok ? "" : a.reason, unknown: a.unknown ?? false } : {}),
@@ -1081,6 +1098,7 @@ export class MockPlugins {
   /** Disable: STOPPING then DISABLED, its commands gone, its threads, terminals, environment, notifications and wakes let go. */
   disable(name: string): PluginInit {
     const p = this.plugin(name);
+    refuseBuiltIn(name, "turned off");
     p.enabled = false;
     // Manager.Disable waits for the process to stop, so its answer is already disabled.
     this.stop(p, p.needs ? PluginState.INCOMPATIBLE : PluginState.DISABLED, undefined, true);
@@ -1671,6 +1689,7 @@ export class MockPlugins {
   /** plugin.uninstall: stop it, remove its threads and package; purge deletes its secrets, data, logs and consent. */
   uninstall(name: string, purge: boolean): { removed: string; purged: string[]; removedThreadIds: string[] } {
     if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
+    refuseBuiltIn(name, "uninstalled");
     const p = this.plugins.get(name);
     const leftovers = this.rows.has(name) || this.dataDirs.has(name) || (this.secrets.get(name) ?? []).length > 0;
     if (!p && !(purge && leftovers)) throw notFound(`no plugin ${q(name)} in ${this.dirs().pluginsDir}`);

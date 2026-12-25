@@ -1859,6 +1859,7 @@
         "items.surfaces.showCommand",
         "items.surfaces.kind",
         "items.surfaces.provides",
+        "items.surfaces.builtInFor",
         "items.wakes",
         "items.wakes.name",
         "items.wakes.title",
@@ -1905,6 +1906,7 @@
         "items.environment.scope.noProject",
         "items.environment.issues",
         "items.environment.updatedAt",
+        "items.builtIn",
         "pluginsDir",
         "dataDir"
       ]

@@ -241,7 +241,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
 		NextRestartAt: timestamp(p.NextRestartAt), Restarts: int32(p.Restarts), Protocol: int32(p.Protocol),
 		LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
-		BackgroundTabs: p.BackgroundTabs(),
+		BackgroundTabs: p.BackgroundTabs(), BuiltIn: len(p.BuiltIn) > 0,
 	}
 	fillInstall(out, p)
 	for _, c := range mf.Commands {
@@ -257,7 +257,8 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 			scope = pluginsdk.ScopeThread
 		}
 		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope),
-			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID)})
+			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID),
+			BuiltInFor: p.BuiltIn[s.ID]})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)
 	for _, s := range p.Skills {

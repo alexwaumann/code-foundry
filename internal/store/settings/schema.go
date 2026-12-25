@@ -216,7 +216,7 @@ var Pages = []Page{
 	{ID: PagePlugins, Title: "Plugins", Description: "Programs that add commands, panels and thread options to Code Foundry.",
 		Sections: []Section{
 			{ID: "background", Title: "Keep active while open", Description: "Plugins and trusted pages can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."},
-			{ID: "views", Title: "Default views", Description: "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."},
+			{ID: "views", Title: "Default views", Description: "Choose which enabled plugin opens each view. Code Foundry uses its own view if the plugin is unavailable: the built-in, or the original where a view has none."},
 			{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."},
 		}},
 	{ID: PageEmber, Title: "Ember", Description: "A resident agent that plans work, runs worker threads and reports back in its own chat.", Sections: []Section{
