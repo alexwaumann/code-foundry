@@ -16,8 +16,8 @@ export function PluginViewEditor({ field, value, pending, invalid, commit }: Edi
   const unavailable = value && !readyProvider(choice?.plugin);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <Select value={value || ORIGINAL} disabled={pending} onValueChange={(kind) => {
-        commit(kind === ORIGINAL ? "" : kind);
+      <Select value={value || ORIGINAL} onValueChange={(kind) => {
+        if (!pending) commit(kind === ORIGINAL ? "" : kind);
       }}>
         <SelectTrigger className="w-full" aria-label={field.title} aria-invalid={invalid || undefined} data-value={value} data-testid={view && `plugin-view-${view}`}>
           <SelectValue />

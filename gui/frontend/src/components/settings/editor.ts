@@ -5,7 +5,10 @@ export interface EditorProps {
   field: SettingFieldView;
   /** The daemon's value (the default when unset). */
   value: string;
-  /** A save is in flight. */
+  /**
+   * A save is in flight. An editor that has the keyboard then ignores a change rather than being
+   * disabled: a disabled control cannot hold the focus, nor take it back from a closing list.
+   */
   pending: boolean;
   invalid: boolean;
   /** Validates and saves a raw value ("" resets to the default). */

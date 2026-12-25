@@ -44,8 +44,8 @@ export function DictationToggleEditor({ field, value, pending, commit }: EditorP
     <Switch
       aria-label={field.title}
       checked={on}
-      disabled={pending}
       onCheckedChange={(checked) => {
+        if (pending) return;
         if (checked && snap && !snap.model.downloaded) {
           if (!snap.model.download) run("dictation.model.download");
           return;
@@ -120,9 +120,8 @@ export function DictationMicrophoneEditor({ field, value, pending, invalid, comm
   return (
     <Select
       value={value === "" ? SYSTEM_DEFAULT : value}
-      disabled={pending}
       onValueChange={(v) => {
-        commit(v === SYSTEM_DEFAULT ? "" : v);
+        if (!pending) commit(v === SYSTEM_DEFAULT ? "" : v);
       }}
     >
       <SelectTrigger className="w-full" aria-label={field.title} aria-invalid={invalid || undefined} data-value={value}>

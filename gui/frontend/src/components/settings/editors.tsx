@@ -17,9 +17,8 @@ export function BoolEditor({ field, value, pending, commit }: EditorProps) {
     <Switch
       aria-label={field.title}
       checked={on}
-      disabled={pending}
       onCheckedChange={(checked) => {
-        commit(checked ? "true" : "false");
+        if (!pending) commit(checked ? "true" : "false");
       }}
     />
   );
@@ -46,9 +45,8 @@ export function EnumEditor({ field, value, pending, invalid, commit, markDefault
   return (
     <Select
       value={toItem(value)}
-      disabled={pending}
       onValueChange={(v) => {
-        commit(v === EMPTY_ENUM ? "" : v);
+        if (!pending) commit(v === EMPTY_ENUM ? "" : v);
       }}
     >
       <SelectTrigger className="w-full" aria-label={field.title} aria-invalid={invalid || undefined} data-value={value}>
@@ -164,11 +162,11 @@ export function KeybindingEditor({ field, value, pending, invalid, commit, setEr
       data-recording={recording || undefined}
       aria-label={`${field.title} shortcut`}
       aria-invalid={invalid || undefined}
-      disabled={pending}
       className={cn("w-full justify-between px-2.5 font-normal", recording && "border-cf-focus ring-[3px] ring-cf-focus/50")}
       onClick={(e) => {
         // WebKit does not focus a button on click; the recorder needs the keydowns.
         e.currentTarget.focus();
+        if (pending) return;
         setError(null);
         setRecording((r) => !r);
       }}
