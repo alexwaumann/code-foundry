@@ -5,7 +5,6 @@
  * with the thread's seq. The EventService `thread` source carries only pending requests (a
  * pending_snapshot, then a pending event per change), for badges without a Watch.
  */
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
   ArtifactKind,
   MessageDelivery,
@@ -20,7 +19,8 @@ import {
   type ThreadPendingRequest,
   type ThreadRequestItem,
 } from "@/gen/codefoundry/v1/thread_pb";
-import { PromptScope, type SentPrompt } from "@/gen/codefoundry/v1/thread_prompts_pb";
+import type { SentPrompt } from "@/pagelib/operations";
+import { read, type ReadArgs } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { toAgentRunViews, type AgentRunView } from "./agents";
@@ -524,7 +524,7 @@ export async function* watchThread(threadId: string, signal: AbortSignal, conn: 
   }
 }
 
-/** Which threads prompt history reads (ThreadService.ListPrompts). */
+/** Which threads prompt history reads. */
 export type PromptScopeView = "thread" | "project" | "all";
 
 /** One prompt the user sent. */
@@ -541,28 +541,66 @@ export interface SentPromptView {
   composerText: string;
 }
 
-/**
- * What to list: one thread (`threadId`), the threads sharing a project with `threadId` or
- * with `projectIds` (neither: the threads without a project), or every thread. `query` is a
- * case-insensitive substring; `limit` defaults to 50 (at most 500).
- */
+/** One read of prompt history: one thread's prompts, those of the threads in projects (none: the threads without a project), or every thread's. */
+export type PromptsOf = { thread: string } | { projects: readonly string[] } | "all";
+
+/** What prompt history lists: the prompts of each read in `of` together, newest first. `query` is a case-insensitive substring. */
 export interface ListPromptsOptions {
-  scope: PromptScopeView;
-  threadId?: string;
-  projectIds?: readonly string[];
+  of: readonly PromptsOf[];
   query?: string;
-  limit?: number;
+  limit: number;
 }
 
-const PROMPT_SCOPES: Record<PromptScopeView, PromptScope> = { thread: PromptScope.THREAD, project: PromptScope.PROJECT, all: PromptScope.ALL };
+/** Prompts, newest first, and whether there are older ones. */
+export interface PromptPage {
+  prompts: SentPromptView[];
+  more: boolean;
+}
 
 export function toSentPromptView(p: SentPrompt): SentPromptView {
-  return { threadId: p.threadId, threadName: p.threadName, itemId: p.itemId, text: p.text, sentAt: p.sentAt ? timestampDate(p.sentAt) : new Date(0), composerText: p.composerText };
+  return { threadId: p.threadId, threadName: p.threadName ?? "", itemId: p.itemId, text: p.text, sentAt: p.createdAt ? new Date(p.createdAt) : new Date(0), composerText: p.composerText ?? "" };
 }
 
-/** ThreadService.ListPrompts: the prompts the user sent, newest first. */
-export async function listPrompts(opts: ListPromptsOptions, conn: DaemonConnection = daemon): Promise<SentPromptView[]> {
-  const c = await conn.client(ThreadService);
-  const res = await c.listPrompts({ scope: PROMPT_SCOPES[opts.scope], threadId: opts.threadId ?? "", projectIds: [...(opts.projectIds ?? [])], query: opts.query ?? "", limit: opts.limit ?? 0 });
-  return res.prompts.map(toSentPromptView);
+function promptArgs(of: PromptsOf): ReadArgs<"thread.search"> {
+  if (of === "all") return { role: "user" };
+  if ("thread" in of) return { role: "user", thread: of.thread };
+  return of.projects.length > 0 ? { role: "user", projects: [...of.projects] } : { role: "user", noProject: true };
+}
+
+/**
+ * Pages of prompts as one, newest first, without doubles, at most `limit`. A page with more
+ * may lack prompts newer than another page's, so the result stops at its oldest one and says
+ * that there are more.
+ */
+export function mergePrompts(pages: readonly PromptPage[], limit: number): PromptPage {
+  const seen = new Set<string>();
+  const all: SentPromptView[] = [];
+  for (const p of pages) {
+    for (const s of p.prompts) {
+      const key = `${s.threadId}\u0001${s.itemId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      all.push(s);
+    }
+  }
+  all.sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
+  let until = -Infinity;
+  for (const p of pages) {
+    const last = p.prompts.at(-1);
+    if (p.more && last) until = Math.max(until, last.sentAt.getTime());
+  }
+  const known = all.filter((s) => s.sentAt.getTime() >= until);
+  const prompts = known.slice(0, limit);
+  return { prompts, more: pages.some((p) => p.more) || known.length > limit };
+}
+
+/** thread.search --role user, whole: the prompts the user sent, newest first. Each read of `of` is one call; one read is one page as it is. */
+export async function listPrompts(opts: ListPromptsOptions, conn?: DaemonConnection): Promise<PromptPage> {
+  const pages = await Promise.all(
+    opts.of.map(async (of): Promise<PromptPage> => {
+      const res = await read("thread.search", { ...promptArgs(of), full: true, limit: opts.limit, ...(opts.query ? { query: opts.query } : {}) }, { conn });
+      return { prompts: (res.prompts?.items ?? []).map(toSentPromptView), more: res.prompts?.more ?? false };
+    }),
+  );
+  return pages.length === 1 && pages[0] ? pages[0] : mergePrompts(pages, opts.limit);
 }

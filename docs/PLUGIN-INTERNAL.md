@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 99 | about 33 |
+| RPCs | 97 | about 33 |
 
 ## The rule: one way in
 
@@ -66,8 +66,8 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    helper, `src/api/reads.ts`, typed from the records of `pagelib/operations.ts`. Moved: settings, backdrops, the updater,
    skills, memory, the actions' card and run dialog, the editor apps and their icons, and the version (130 to 111); searches,
    Ember's saved results, and the thread list, search, placement, MCP status, built-in slash commands and the Find dialog's
-   previews (111 to 99). `Thread.ListItems` (a pending ask's whole request on the Needs card) and `Thread.ListPrompts`
-   (whole prompts in one thread's scope) wait for what `thread.read` and `thread.search` lack.
+   previews (111 to 99); prompt history, on `thread.search --role user` with `thread`, `noProject` and `full`, and the Needs
+   card's ask, on `thread.request`, the window's own read for the lines of a terminal that a thread asks to read (99 to 97).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

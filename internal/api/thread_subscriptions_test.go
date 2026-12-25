@@ -139,14 +139,14 @@ func TestSendNoNotify(t *testing.T) {
 }
 
 func TestUserMessageOrigin(t *testing.T) {
-	fake, _, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s-1", State: thread.StateConnected})
 	at := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
 	fake.PutItems("s-1",
 		thread.Item{ID: "u1", Kind: thread.KindUserMessage, Text: "hi", CreatedAt: at},
 		thread.Item{ID: "u2", Kind: thread.KindUserMessage, Text: "[code-foundry wake] Thread s-2 is idle.\n```json\n{}\n```",
 			Origin: thread.OriginWake, WakeTitle: "Thread s-2 is idle.", WakeJSON: "{}", CreatedAt: at})
-	res, err := c.ListItems(context.Background(), connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: "s-1"}))
+	res, err := h.ListItems(context.Background(), connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: "s-1"}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -59,8 +59,6 @@ var covered = map[string][]string{
 	"rpc Filesystem.SearchText":            {"file.search"},
 	"rpc Filesystem.SuggestIncludeIgnored": {"file.ignored"},
 	"rpc Filesystem.ViewableFiles":         {"file.stat"},
-	"rpc Thread.ListItems":                 {"thread.read", "thread.list"},
-	"rpc Thread.ListPrompts":               {"thread.search"},
 	"rpc Thread.ReadAttachment":            {"file.read"},
 	"rpc Thread.WatchThread":               {"thread.read", "thread.agents", "mcp.list", "thread.subscriptions"},
 	"rpc Terminal.Attach":                  {"terminal.text", "terminal.list"}, // the escape codes are for an emulator: these say what they show
@@ -148,14 +146,15 @@ var covered = map[string][]string{
 	"verb app.status":             {"app.status"},
 	"verb memory.list":            {"memory.list"},
 	"verb skill.list":             {"skill.list"},
+	"verb thread.list":            {"thread.list"},
+	"verb thread.read":            {"thread.read"},
+	"verb thread.search":          {"thread.search"},
 
 	// The window's own reads (windowReads): each prints its read.
 	"verb backdrop.list":           {"backdrop.list"},
 	"verb backdrop.read":           {"backdrop.read"},
 	"verb ember.task.version":      {"ember.task.version"},
 	"verb ember.task.versions":     {"ember.task.versions"},
-	"verb thread.list":             {"thread.list"},
-	"verb thread.search":           {"thread.search"},
 	"verb ember.task.version.file": {"ember.task.version.file"},
 	"verb file.directories":        {"file.directories"},
 	"verb file.ignored":            {"file.ignored"},
@@ -166,6 +165,7 @@ var covered = map[string][]string{
 	"verb repo.search":             {"repo.search"},
 	"verb thread.commands.builtin": {"thread.commands.builtin"},
 	"verb thread.placement":        {"thread.placement"},
+	"verb thread.request":          {"thread.request"},
 
 	// The reads that RegisterReads gives a command of their names: each prints its read.
 	"verb diff.file":       {"diff.file"},
@@ -507,7 +507,6 @@ var same = map[string]string{
 	"verb ember.task.list":           "rpc Ember.WatchBoard",
 	"verb plugin.list":               "rpc Plugin.List",
 	"verb plugin.logs":               "rpc Plugin.Logs",
-	"verb thread.read":               "rpc Thread.ListItems",
 }
 
 // changes are the rpcs that do something rather than tell something.

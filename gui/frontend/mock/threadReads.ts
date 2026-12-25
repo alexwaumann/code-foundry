@@ -262,31 +262,46 @@ function usage({ world, args }: PageRead) {
   };
 }
 
-/** thread.search with role user: what the user sent, in the projects' threads or in all of them. */
+/** The most JSON of whole prompts in one answer (publicrecord.MaxFullPrompts). */
+const MAX_FULL_PROMPTS = 1 << 20;
+
+/** thread.search with role user: what the user sent, in one thread, in the projects' threads (none: those without a project) or in all of them. */
 function prompts(world: World, args: Json) {
   if (args.children !== undefined || args.subagents !== undefined || args.plugin !== undefined || args.perThread !== undefined) {
     throw pageReadRefused("role user is the user's own messages: children, subagents, plugin and perThread do not go with it");
   }
   const projectIds = strings(args.projects).toSorted();
-  const scope = projectIds.length ? PromptScope.PROJECT : PromptScope.ALL;
-  const limit = limited(args.limit, 50, 200);
+  const noProject = args.noProject === true, full = args.full === true, thread = text(args.thread).trim();
+  if (noProject && projectIds.length) throw pageReadRefused("noProject is the threads without one: not with projects");
+  let scope = PromptScope.ALL;
+  if (projectIds.length || noProject) scope = PromptScope.PROJECT;
+  else if (thread) scope = PromptScope.THREAD;
+  const limit = full ? limited(args.limit, 50, 50) : limited(args.limit, 50, 200);
   // One more than the limit says whether there are more.
-  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, projectIds, query: text(args.query).trim(), limit: limit + 1 }));
+  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, threadId: thread, projectIds, query: text(args.query).trim(), limit: limit + 1 }));
   const found = list(message(ListPromptsResponseSchema, res).prompts);
-  return {
-    threads: { items: [], more: false, total: 0 }, groups: { items: [], more: false, total: 0, hitCount: 0 },
-    prompts: {
-      more: found.length > limit,
-      items: found.slice(0, limit).map((p) => {
-        const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
-        return { ...p, createdAt: p.sentAt, text: said.text, truncated: long, composerText: long ? "" : composer.text };
-      }),
-    },
-  };
+  const items: Json[] = [];
+  let size = 0, more = found.length > limit;
+  for (const p of found.slice(0, limit)) {
+    if (full) {
+      const item = { ...p, createdAt: p.sentAt };
+      size += JSON.stringify(item).length;
+      if (items.length > 0 && size > MAX_FULL_PROMPTS) {
+        more = true;
+        break;
+      }
+      items.push(item);
+      continue;
+    }
+    const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
+    items.push({ ...p, createdAt: p.sentAt, text: said.text, truncated: long, composerText: long ? "" : composer.text });
+  }
+  return { threads: { items: [], more: false, total: 0 }, groups: { items: [], more: false, total: 0, hitCount: 0 }, prompts: { more, items } };
 }
 
 function search({ world, args }: PageRead) {
   if (text(args.role) === "user") return prompts(world, args);
+  if (args.thread !== undefined || args.noProject !== undefined || args.full !== undefined) throw pageReadRefused("thread, noProject and full go with role user, which lists the user's own messages");
   const query = text(args.query).trim();
   if (!query) throw pageReadRefused("query is empty");
   const limit = limited(args.limit, 50, 500), perThread = limited(args.perThread, 5, 500);
@@ -307,9 +322,26 @@ function search({ world, args }: PageRead) {
   };
 }
 
+/** thread.request: a request whole, with the terminal it asks to read (the window's own read). */
+function request({ world, args }: PageRead) {
+  const id = threadArg(args), itemId = text(args.item).trim();
+  if (!itemId) throw pageReadRefused("name the request's item with item");
+  threadOf(world, id);
+  const it = world.logs.snapshotValue(id).items.find((i) => i.id === itemId);
+  if (!it) throw pageReadFailed(`thread: no such item: ${itemId}`, "not-found");
+  const p = it.payload;
+  if (p?.case !== "permission" && p?.case !== "question") throw pageReadFailed(`the item ${itemId} is no request`, "not-found");
+  const t = p.value.app?.terminal;
+  return {
+    item: declaredValue("TranscriptItem", transcriptItem(it, true)),
+    ...(t ? { terminal: { name: t.name ?? "", folder: t.folder ?? "", ...(t.command ? { command: t.command } : {}), tail: [...(t.tail ?? [])] } } : {}),
+  };
+}
+
 export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.list": listThreads,
   "thread.read": read,
+  "thread.request": request,
   "thread.agents": agents,
   "usage.get": usage,
   "thread.subscriptions": ({ world, args }) => {

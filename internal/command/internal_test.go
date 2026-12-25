@@ -29,7 +29,7 @@ var (
 		"project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"search.record", "search.report", "search.seen", "terminal.cycle", "terminal.detach-companion",
 		"thread.agent.up", "thread.commands.builtin", "thread.diff", "thread.find", "thread.find.next", "thread.find.previous", "thread.info",
-		"thread.message.resend", "thread.placement", "thread.setup.discard", "thread.snooze-options", "view.back", "view.find", "view.forward",
+		"thread.message.resend", "thread.placement", "thread.request", "thread.setup.discard", "thread.snooze-options", "view.back", "view.find", "view.forward",
 	}
 	internalArgs = []string{
 		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",

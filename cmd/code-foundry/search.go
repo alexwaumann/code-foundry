@@ -55,7 +55,7 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, uctx *v1
 		}
 		out.print(s.Text, !s.Done)
 	}
-	e, err = followSearch(ctx, c, uctx, id, func(e pageapi.SearchEntry) {
+	e, err = followSearch(ctx, cl, c, uctx, id, func(e pageapi.SearchEntry) {
 		for _, s := range e.Steps {
 			showStep(s)
 		}
@@ -116,8 +116,9 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, uctx *v1
 }
 
 // followSearch follows search id (search.list --search) until it has ended, calling each with
-// it whole on every change, and returns it as it ended.
-func followSearch(ctx context.Context, c *client.Client, uctx *v1.UiContext, id string, each func(pageapi.SearchEntry)) (pageapi.SearchEntry, error) {
+// it whole on every change, and returns it as it ended. A failed follow keeps its code: a search
+// forgotten meanwhile is not-found.
+func followSearch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, id string, each func(pageapi.SearchEntry)) (pageapi.SearchEntry, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	w, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: "search.list", Context: uctx, Args: map[string]string{"search": id}}))
@@ -128,7 +129,7 @@ func followSearch(ctx context.Context, c *client.Client, uctx *v1.UiContext, id 
 	for w.Receive() {
 		m := w.Msg()
 		if m.GetError() != "" {
-			return pageapi.SearchEntry{}, errors.New(m.GetError())
+			return pageapi.SearchEntry{}, cl.readFailed("search.list", pageapi.ErrorCode(cmp.Or(m.GetCode(), string(pageapi.Failed))), m.GetError())
 		}
 		if m.GetDataJson() == "" {
 			continue // a heartbeat

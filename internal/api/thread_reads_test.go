@@ -53,7 +53,7 @@ func readItems() []thread.Item {
 		at("sub", thread.KindAssistantText, func(it *thread.Item) { it.Text, it.ParentToolUseID = "I looked", "toolu_2" }),
 		at("perm-1", thread.KindPermission, func(it *thread.Item) {
 			it.Request = &thread.Request{RequestID: "1", ToolName: "Bash", DisplayName: "Terminal", Title: "Run it", Description: "Runs the tests", ToolUseID: "toolu_4", AgentID: "a1",
-				BlockedPath: "/etc", DecisionReason: "outside", InputJSON: `{"command":"make test"}`, SuggestionsJSON: `[{}]`, State: thread.RequestPending}
+				BlockedPath: "/etc", DecisionReason: "outside", InputJSON: `{"command":"make test"}`, SuggestionsJSON: `[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"make test"}],"behavior":"allow","destination":"session"}]`, State: thread.RequestPending}
 		}),
 		at("plan-2", thread.KindPermission, func(it *thread.Item) {
 			it.CreatedAt = readAt.Add(-time.Minute)

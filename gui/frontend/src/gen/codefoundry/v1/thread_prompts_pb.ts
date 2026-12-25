@@ -26,16 +26,16 @@ export type ListPromptsRequest = Message<"codefoundry.v1.ListPromptsRequest"> & 
   scope: PromptScope;
 
   /**
-   * THREAD: the thread (required). PROJECT: the anchor thread whose project set defines
-   * the scope; exclusive with project_ids. Ignored for ALL.
+   * THREAD: the thread (required). PROJECT: only this thread, if it is in the project set,
+   * whether the sidebar shows it or not. Ignored for ALL.
    *
    * @generated from field: string thread_id = 2;
    */
   threadId: string;
 
   /**
-   * PROJECT without a thread_id: the project set (ids, names when unique, or paths
-   * inside a project), as the New-thread composer's Work-in picker fixes it.
+   * PROJECT: the project set (ids, names when unique, or paths inside a project); none is
+   * the threads without a project.
    *
    * @generated from field: repeated string project_ids = 3;
    */
@@ -159,9 +159,8 @@ export enum PromptScope {
   THREAD = 1,
 
   /**
-   * Every thread whose project set intersects the anchor thread's (thread_id), or the
-   * given project_ids. An empty set (a thread without a project, or neither thread_id nor
-   * project_ids) matches the threads without a project.
+   * Every thread whose project set intersects project_ids, or with thread_id that thread
+   * alone. No project_ids matches the threads without a project.
    *
    * @generated from enum value: PROMPT_SCOPE_PROJECT = 2;
    */

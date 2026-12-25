@@ -287,7 +287,8 @@ func (cl *cli) followDownload(ctx context.Context, c *client.Client) (pageapi.Up
 	for w.Receive() {
 		m := w.Msg()
 		if m.GetError() != "" {
-			return pageapi.UpdateStatus{}, fmt.Errorf("watch the download: %s", m.GetError())
+			// With its code, as watch.go keeps it: --json names why.
+			return pageapi.UpdateStatus{}, &failure{code: pageapi.ErrorCode(cmp.Or(m.GetCode(), string(pageapi.Failed))), msg: "watch the download: " + m.GetError()}
 		}
 		if m.GetDataJson() == "" {
 			continue // a heartbeat

@@ -20,6 +20,7 @@ import (
 type endedSearch struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
 	entry pageapi.SearchEntry
+	gone  bool // forgotten before it is followed
 }
 
 func (s endedSearch) Invoke(_ context.Context, req *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
@@ -39,6 +40,9 @@ func (s endedSearch) Watch(_ context.Context, req *connect.Request[v1.WatchComma
 	if req.Msg.GetName() != "search.list" || req.Msg.GetArgs()["search"] != s.entry.ID {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unexpected %s %v", req.Msg.GetName(), req.Msg.GetArgs()))
 	}
+	if s.gone {
+		return stream.Send(&v1.WatchCommandResponse{Error: "no search q-1", Code: string(pageapi.NotFound)})
+	}
 	js, err := json.Marshal(pageapi.SearchHistory{Items: []pageapi.SearchEntry{s.entry}})
 	if err != nil {
 		return err
@@ -46,23 +50,25 @@ func (s endedSearch) Watch(_ context.Context, req *connect.Request[v1.WatchComma
 	return stream.Send(&v1.WatchCommandResponse{DataJson: string(js)})
 }
 
-// A search that failed is a failed call, with --json as without.
+// A search that failed is a failed call, with --json as without, and one that is gone says so.
 func TestAgentSearchEnds(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
 		state  pageapi.SearchState
 		why    string
+		gone   bool
 		json   bool
 		exit   int
 		stdout string // what it starts with
 	}{
-		{"done, json", "done", "", true, 0, `{"id":"q-1",`},
-		{"failed", "failed", "signed out", false, 1, ""},
-		{"failed, json", "failed", "signed out", true, 1, `{"error":"signed out","code":"failed","data":{"id":"q-1",`},
+		{"done, json", "done", "", false, true, 0, `{"id":"q-1",`},
+		{"failed", "failed", "signed out", false, false, 1, ""},
+		{"failed, json", "failed", "signed out", false, true, 1, `{"error":"signed out","code":"failed","data":{"id":"q-1",`},
+		{"forgotten meanwhile, json", "running", "", true, true, 1, `{"error":"no search q-1","code":"not-found"}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, h := codefoundryv1connect.NewCommandServiceHandler(endedSearch{entry: pageapi.SearchEntry{
-				ID: "q-1", Mode: "agent", Query: "where", State: tt.state, Error: tt.why, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}})
+				ID: "q-1", Mode: "agent", Query: "where", State: tt.state, Error: tt.why, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}, gone: tt.gone})
 			srv := httptest.NewUnstartedServer(h)
 			srv.EnableHTTP2 = true
 			srv.StartTLS()

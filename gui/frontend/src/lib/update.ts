@@ -57,10 +57,9 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose window reads searches, Ember's saved results and threads by name (search.list,
-// ember.task.version, thread.search, thread.placement, mcp.list): an older daemon lacks what a
-// read takes from it, such as before and after of thread.read at an item's id.
-export const OLDEST_DAEMON = "v0.30.0-tip.450";
+// The first tip whose window reads prompt history and a pending ask by name (thread.search with
+// thread, noProject and full, and thread.request): an older daemon lacks those arguments and the read.
+export const OLDEST_DAEMON = "v0.30.0-tip.462";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

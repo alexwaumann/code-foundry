@@ -343,6 +343,13 @@ func (BaseFromOrigin) Values() []string
 type BuiltinCommands struct
 BuiltinCommands.Items []SlashCommand `json:"items"`
 BuiltinCommands.Version string `json:"claudeCodeVersion,omitempty"`
+type ChangeDestination string
+ChangeDestination has "session"
+ChangeDestination has "user-settings"
+ChangeDestination has "project-settings"
+ChangeDestination has "local-settings"
+ChangeDestination has "cli-arg"
+func (ChangeDestination) Values() []string
 type Check struct
 Check.App string `json:"app,omitempty"`
 Check.CheckRunID int `json:"checkRunId,omitempty"`
@@ -1758,11 +1765,30 @@ PendingRequest.ItemID string `json:"itemId"`
 PendingRequest.Summary string `json:"summary"`
 PendingRequest.ThreadID string `json:"threadId"`
 PendingRequest.ThreadName string `json:"threadName,omitempty"`
+type PermissionChange struct
+PermissionChange.Behavior RuleBehavior `json:"behavior,omitempty"`
+PermissionChange.Destination ChangeDestination `json:"destination,omitempty"`
+PermissionChange.Directories []string `json:"directories"`
+PermissionChange.Kind PermissionChangeKind `json:"kind"`
+PermissionChange.Mode SuggestedMode `json:"mode,omitempty"`
+PermissionChange.Rules []PermissionRule `json:"rules"`
+type PermissionChangeKind string
+PermissionChangeKind has "add-rules"
+PermissionChangeKind has "replace-rules"
+PermissionChangeKind has "remove-rules"
+PermissionChangeKind has "set-mode"
+PermissionChangeKind has "add-directories"
+PermissionChangeKind has "remove-directories"
+PermissionChangeKind has "other"
+func (PermissionChangeKind) Values() []string
 type PermissionMode string
 PermissionMode has "supervised"
 PermissionMode has "accept-edits"
 PermissionMode has "auto"
 func (PermissionMode) Values() []string
+type PermissionRule struct
+PermissionRule.Content string `json:"content,omitempty"`
+PermissionRule.Tool string `json:"tool"`
 type Person struct
 Person.AvatarURL string `json:"avatarUrl,omitempty"`
 Person.Bot bool `json:"bot,omitempty"`
@@ -2347,6 +2373,11 @@ type RequestState string
 RequestState has "pending"
 RequestState has "running"
 func (RequestState) Values() []string
+type RequestTerminal struct
+RequestTerminal.Command string `json:"command,omitempty"`
+RequestTerminal.Folder string `json:"folder"`
+RequestTerminal.Name string `json:"name"`
+RequestTerminal.Tail []string `json:"tail"`
 type ResolvedSource struct
 ResolvedSource.Commit string `json:"commit,omitempty"`
 ResolvedSource.Kind DiffSourceKind `json:"kind"`
@@ -2408,6 +2439,11 @@ type Reviews struct
 Reviews.Items []Review `json:"items"`
 Reviews.More bool `json:"more"`
 Reviews.Total *int32 `json:"total,omitempty"`
+type RuleBehavior string
+RuleBehavior has "allow"
+RuleBehavior has "deny"
+RuleBehavior has "ask"
+func (RuleBehavior) Values() []string
 type SearchEntry struct
 SearchEntry.Answer string `json:"answer,omitempty"`
 SearchEntry.ClaudeSessionID string `json:"claudeSessionId,omitempty"`
@@ -2748,6 +2784,14 @@ Subscribed.Warnings []string `json:"warnings"`
 type SubscriptionFailure struct
 SubscriptionFailure.Error string `json:"error"`
 SubscriptionFailure.ID string `json:"id"`
+type SuggestedMode string
+SuggestedMode has "supervised"
+SuggestedMode has "accept-edits"
+SuggestedMode has "auto"
+SuggestedMode has "plan"
+SuggestedMode has "bypass-permissions"
+SuggestedMode has "dont-ask"
+func (SuggestedMode) Values() []string
 type TabCloseArgs struct
 TabCloseArgs.Others *bool `json:"others,omitempty"`
 TabCloseArgs.Tab []string `json:"tab,omitempty"`
@@ -3285,9 +3329,16 @@ ThreadRequest.Plan string `json:"plan,omitempty"`
 ThreadRequest.Questions []ThreadQuestion `json:"questions"`
 ThreadRequest.Reason string `json:"decisionReason,omitempty"`
 ThreadRequest.RequestID string `json:"requestId"`
+ThreadRequest.Suggestions []PermissionChange `json:"suggestions"`
 ThreadRequest.Title string `json:"title,omitempty"`
 ThreadRequest.Tool string `json:"tool"`
 ThreadRequest.ToolUseID string `json:"toolUseId,omitempty"`
+type ThreadRequestArgs struct
+ThreadRequestArgs embeds OnThread
+ThreadRequestArgs.Item string `json:"item"`
+type ThreadRequestDetail struct
+ThreadRequestDetail.Item TranscriptItem `json:"item"`
+ThreadRequestDetail.Terminal *RequestTerminal `json:"terminal,omitempty"`
 type ThreadRequestKind string
 ThreadRequestKind has "permission"
 ThreadRequestKind has "question"
@@ -3328,13 +3379,16 @@ ThreadRetry.MaxRetries int32 `json:"maxRetries"`
 ThreadRetry.RetryAt time.Time `json:"retryAt,omitzero"`
 type ThreadSearchArgs struct
 ThreadSearchArgs.Children Inclusion `json:"children,omitempty"`
+ThreadSearchArgs.Full bool `json:"full,omitempty"`
 ThreadSearchArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
+ThreadSearchArgs.NoProject bool `json:"noProject,omitempty"`
 ThreadSearchArgs.PerThread *int32 `json:"perThread,omitempty" min:"1"`
 ThreadSearchArgs.Plugin string `json:"plugin,omitempty"`
 ThreadSearchArgs.Projects []string `json:"projects,omitempty"`
 ThreadSearchArgs.Query string `json:"query,omitempty"`
 ThreadSearchArgs.Role SearchRole `json:"role,omitempty"`
 ThreadSearchArgs.Subagents Inclusion `json:"subagents,omitempty"`
+ThreadSearchArgs.Thread string `json:"thread,omitempty"`
 type ThreadSearchResult struct
 ThreadSearchResult.CaseSensitive bool `json:"caseSensitive,omitempty"`
 ThreadSearchResult.Groups ThreadHitGroups `json:"groups"`
@@ -4142,6 +4196,7 @@ var ThreadRead = watch[ThreadReadArgs, TranscriptPage]("thread.read", AnyPage)
 var ThreadRemove = action[ThreadRemoveArgs, *ThreadBatch]("thread.remove", AnyPage)
 var ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread)
 var ThreadReportOp = action[ThreadReportArgs, *ThreadSummary]("thread.report", AnyPage)
+var ThreadRequestRead = read[ThreadRequestArgs, ThreadRequestDetail]("thread.request", AnyPage)
 var ThreadRespond = action[ThreadRespondArgs, *ThreadResponded]("thread.respond", AnyPage)
 var ThreadRestart = action[ThreadRestartArgs, *ThreadRestarted]("thread.restart", AnyPage)
 var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage)

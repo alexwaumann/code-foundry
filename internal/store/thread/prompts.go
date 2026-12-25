@@ -19,7 +19,7 @@ import (
 // Left out: wake messages (Origin), messages another thread sent (SentBy: the CLI's
 // $CODE_FOUNDRY_THREAD, a created thread's first prompt), subagent messages, and
 // messages with nothing but attachments. Threads a plugin owns are never read; hidden
-// child threads (InSidebar false) only in THREAD scope or as the PROJECT anchor.
+// child threads (InSidebar false) only in THREAD scope or as PROJECT's Only.
 // Archived and snoozed threads count. A run of the same text in one thread is listed
 // once, as its newest; a fork's copied history (the same item ids) once, under the
 // oldest thread that has it.
@@ -31,9 +31,8 @@ type PromptScope int
 const (
 	// PromptScopeThread: one thread (PromptQuery.ThreadID).
 	PromptScopeThread PromptScope = iota + 1
-	// PromptScopeProject: the threads whose project set intersects the anchor's
-	// (PromptQuery.ThreadID) or PromptQuery.ProjectIDs; an empty set matches the threads
-	// without a project.
+	// PromptScopeProject: the threads whose project set intersects PromptQuery.ProjectIDs;
+	// an empty set matches the threads without a project.
 	PromptScopeProject
 	// PromptScopeAll: every thread.
 	PromptScopeAll
@@ -48,11 +47,11 @@ const (
 // PromptQuery is ListPrompts' question.
 type PromptQuery struct {
 	Scope PromptScope
-	// ThreadID: THREAD's thread (required), or PROJECT's anchor (exclusive with
-	// ProjectIDs). Ignored for ALL.
+	// ThreadID: THREAD's thread (required), or PROJECT's only thread: then it alone, if it is in
+	// the set, whether the sidebar shows it or not. Ignored for ALL.
 	ThreadID string
-	// ProjectIDs: PROJECT's project set without an anchor (ids, names, or paths inside a
-	// project); none is the set of the threads without a project.
+	// ProjectIDs: PROJECT's project set (ids, names, or paths inside a project); none is the
+	// set of the threads without a project.
 	ProjectIDs []string
 	// Query is a case-insensitive substring of the display text; "" for every prompt.
 	Query string
@@ -86,7 +85,7 @@ func (m *Manager) ListPrompts(ctx context.Context, q PromptQuery) ([]SentPrompt,
 		return p.out, nil
 	}
 	only := ""
-	if q.Scope == PromptScopeThread {
+	if q.Scope != PromptScopeAll {
 		only = q.ThreadID
 	}
 	if err := scanPrompts(ctx, m.opts.DB, only, p.add); err != nil {
@@ -112,16 +111,23 @@ func (m *Manager) promptThreads(snap *Snapshot, q PromptQuery) (map[string]Threa
 		}
 		return out, nil
 	case PromptScopeProject:
-		set, anchor, err := m.promptProjectSet(snap, q)
+		set, err := m.promptProjectSet(q)
 		if err != nil {
 			return nil, err
 		}
+		if q.ThreadID != "" {
+			// One thread, as THREAD has it, if it is in the set.
+			t, ok := snap.Thread(q.ThreadID)
+			if !ok {
+				return nil, m.notFound(q.ThreadID)
+			}
+			if t.Owner == "" && sharesProject(t.ProjectIDs, set) {
+				out[t.ID] = t
+			}
+			return out, nil
+		}
 		exists := Known(snap.Threads)
 		for _, t := range snap.Threads {
-			if t.ID == anchor.ID && t.Owner == "" {
-				out[t.ID] = t // its own composer: shown or not
-				continue
-			}
 			if promptListed(t, exists) && sharesProject(t.ProjectIDs, set) {
 				out[t.ID] = t
 			}
@@ -139,18 +145,8 @@ func (m *Manager) promptThreads(snap *Snapshot, q PromptQuery) (map[string]Threa
 	return nil, fmt.Errorf("%w: a scope is required: thread, project or all", ErrInvalidArgument)
 }
 
-// promptProjectSet is PROJECT's project set: the anchor's, or q.ProjectIDs resolved.
-func (m *Manager) promptProjectSet(snap *Snapshot, q PromptQuery) ([]string, Thread, error) {
-	if q.ThreadID != "" {
-		if len(q.ProjectIDs) > 0 {
-			return nil, Thread{}, fmt.Errorf("%w: a thread id and project ids are exclusive", ErrInvalidArgument)
-		}
-		t, ok := snap.Thread(q.ThreadID)
-		if !ok {
-			return nil, Thread{}, m.notFound(q.ThreadID)
-		}
-		return t.ProjectIDs, t, nil
-	}
+// promptProjectSet is PROJECT's project set: q.ProjectIDs resolved.
+func (m *Manager) promptProjectSet(q PromptQuery) ([]string, error) {
 	var set []string
 	for _, ref := range q.ProjectIDs {
 		ref = strings.TrimSpace(ref)
@@ -160,7 +156,7 @@ func (m *Manager) promptProjectSet(snap *Snapshot, q PromptQuery) ([]string, Thr
 		if m.opts.Projects != nil { // without a project store (tests): an id
 			r, err := workspace.ResolveProject(m.opts.Projects.Snapshot(), ref)
 			if err != nil {
-				return nil, Thread{}, listRefError("project", ref, err)
+				return nil, listRefError("project", ref, err)
 			}
 			ref = r.ID
 		}
@@ -168,7 +164,7 @@ func (m *Manager) promptProjectSet(snap *Snapshot, q PromptQuery) ([]string, Thr
 			set = append(set, ref)
 		}
 	}
-	return set, Thread{}, nil
+	return set, nil
 }
 
 // promptListed reports whether PROJECT and ALL read t: not a plugin's, and in the

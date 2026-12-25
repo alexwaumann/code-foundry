@@ -82,7 +82,7 @@ export function promptText(text: string, composerText: string, name: (id: string
   return { text: shown.replace(/ {2,}/g, " ").trim(), composerText: composerText.replace(IMAGE, "").trim() };
 }
 
-/** ThreadService.ListPrompts over the world's threads. */
+/** The prompts of thread.search --role user over the world's threads (api.Thread.ListPrompts). */
 export function listPrompts(world: World, req: ListPromptsRequest): ListPromptsResponseInit {
   const threads = scopeThreads(world, req);
   const name = (id: string) => world.threads.get(id)?.name;
@@ -142,22 +142,18 @@ function scopeThreads(world: World, req: ListPromptsRequest): Set<string> {
       return new Set(t.owner ? [] : [t.id]);
     }
     case PromptScope.PROJECT: {
-      if (req.threadId && req.projectIds.length > 0) throw new CommandError("invalid", "invalid argument: a thread id and project ids are exclusive");
-      let set: string[];
-      let anchor = "";
+      const set = req.projectIds.map((ref) => {
+        const p = world.projects.get(ref) ?? [...world.projects.values()].find((x) => x.name === ref);
+        if (!p) throw new CommandError("invalid", `invalid argument: no project "${ref}"`);
+        return p.id;
+      });
+      const shares = (ids: string[]) => (ids.length === 0 || set.length === 0 ? ids.length === 0 && set.length === 0 : ids.some((id) => set.includes(id)));
+      // One thread, as THREAD has it, if it is in the set (the store's promptThreads).
       if (req.threadId) {
         const t = world.thread(req.threadId);
-        set = world.projectIdsOf(t);
-        anchor = t.owner ? "" : t.id;
-      } else {
-        set = req.projectIds.map((ref) => {
-          const p = world.projects.get(ref) ?? [...world.projects.values()].find((x) => x.name === ref);
-          if (!p) throw new CommandError("invalid", `invalid argument: no project "${ref}"`);
-          return p.id;
-        });
+        return new Set(!t.owner && shares(world.projectIdsOf(t)) ? [t.id] : []);
       }
-      const shares = (ids: string[]) => (ids.length === 0 || set.length === 0 ? ids.length === 0 && set.length === 0 : ids.some((id) => set.includes(id)));
-      return new Set(all.filter((id) => id === anchor || (listed(id) && shares(world.projectIdsOf(world.thread(id))))));
+      return new Set(all.filter((id) => listed(id) && shares(world.projectIdsOf(world.thread(id)))));
     }
     case PromptScope.ALL:
       return new Set(all.filter(listed));

@@ -8524,6 +8524,38 @@
       "watch": true
     },
     {
+      "name": "thread.request",
+      "title": "Read Thread Request",
+      "description": "A request of a thread, whole, with what the window shows of it besides: the last lines of a terminal that the thread asks to read.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread's id. Yours if left out.",
+          "defaultToThreadEnv": true,
+          "id": true
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The id of the request's item, as thread.list's pending has it.",
+          "positional": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "thread.project.remove",
       "title": "Remove Project from Thread",
       "description": "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
@@ -8698,10 +8730,25 @@
           ]
         },
         {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "With --role user: one thread, hidden or not"
+        },
+        {
           "name": "projects",
           "type": "ARG_TYPE_STRING",
           "description": "Only threads in these projects",
           "repeatable": true
+        },
+        {
+          "name": "no-project",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With --role user: threads with no project"
+        },
+        {
+          "name": "full",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With --role user: whole, up to 50"
         },
         {
           "name": "children",

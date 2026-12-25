@@ -1634,6 +1634,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["thread.list"],
   }],
+  ["thread.request", {
+    kind: "read", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      item: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["thread.respond", {
     kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
@@ -1657,7 +1664,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: false, needs: "", args: {
       query: { type: "string", required: false },
       role: { type: "string", required: false, values: ["user"] },
+      thread: { type: "string", required: false },
       projects: { type: "strings", required: false },
+      noProject: { type: "boolean", required: false },
+      full: { type: "boolean", required: false },
       children: { type: "string", required: false, values: ["include", "only"] },
       subagents: { type: "string", required: false, values: ["include", "only"] },
       plugin: { type: "string", required: false },

@@ -256,9 +256,10 @@ export interface CommandArgNames {
   "thread.remove": "next" | "reason" | "thread";
   "thread.rename": "auto" | "name" | "thread";
   "thread.report": "data" | "status" | "summary" | "thread";
+  "thread.request": "item" | "select" | "thread";
   "thread.respond": "answer" | "decision" | "interrupt" | "message" | "request" | "thread";
   "thread.restart": "thread";
-  "thread.search": "all" | "children" | "limit" | "per-thread" | "plugin" | "projects" | "query" | "role" | "select" | "subagents";
+  "thread.search": "all" | "children" | "full" | "limit" | "no-project" | "per-thread" | "plugin" | "projects" | "query" | "role" | "select" | "subagents" | "thread";
   "thread.send": "attachments" | "composer-text" | "for" | "notify" | "reply" | "text" | "thread" | "wait";
   "thread.setup.discard": "thread";
   "thread.shell.stop": "task" | "thread";

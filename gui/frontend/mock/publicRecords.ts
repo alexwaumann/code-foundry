@@ -127,6 +127,53 @@ export function cut(s: string, most: number): { text: string; cut: boolean } {
   return { text: bytes.subarray(0, most).toString().replace(/�+$/, ""), cut: true };
 }
 
+// Claude Code's names (sdk.d.ts PermissionUpdate) as the contract spells them (publicrecord.Suggestions).
+const CHANGE_KINDS: Record<string, string> = { addRules: "add-rules", replaceRules: "replace-rules", removeRules: "remove-rules", setMode: "set-mode", addDirectories: "add-directories", removeDirectories: "remove-directories" };
+const SUGGESTED_MODES: Record<string, string> = { default: "supervised", acceptEdits: "accept-edits", auto: "auto", plan: "plan", bypassPermissions: "bypass-permissions", dontAsk: "dont-ask" };
+const DESTINATIONS: Record<string, string> = { session: "session", userSettings: "user-settings", projectSettings: "project-settings", localSettings: "local-settings", cliArg: "cli-arg" };
+
+/** Claude's permission_suggestions as records; whatever a record cannot say all of is other. */
+export function suggestionsOf(raw: string): Json[] {
+  const other = () => ({ kind: "other", rules: [], directories: [] });
+  if (!raw) return [];
+  let list: unknown;
+  try { list = JSON.parse(raw); } catch { return [other()]; }
+  if (!Array.isArray(list)) return [other()];
+  return list.map((one: unknown): Json => {
+    if (typeof one !== "object" || one === null) return other();
+    const s = one as Json;
+    const kind = CHANGE_KINDS[text(s.type)];
+    if (!kind) return other();
+    const c: Json = { kind, rules: [], directories: [] };
+    if (s.destination !== undefined) {
+      const d = DESTINATIONS[text(s.destination)];
+      if (!d) return other();
+      c.destination = d;
+    }
+    if (kind === "set-mode") {
+      const mode = SUGGESTED_MODES[text(s.mode)];
+      if (!mode) return other();
+      c.mode = mode;
+    } else if (kind.endsWith("-directories")) {
+      const dirs = Array.isArray(s.directories) ? (s.directories as unknown[]) : [];
+      if (!dirs.length || dirs.some((d) => typeof d !== "string" || !d)) return other();
+      c.directories = dirs;
+    } else {
+      const rules = Array.isArray(s.rules) ? (s.rules as unknown[]) : [];
+      if (!["allow", "deny", "ask"].includes(text(s.behavior)) || !rules.length) return other();
+      const out: Json[] = [];
+      for (const r of rules) {
+        const rule = (r ?? {}) as Json;
+        if (!text(rule.toolName)) return other();
+        out.push({ tool: rule.toolName, ...(typeof rule.ruleContent === "string" ? { content: rule.ruleContent } : {}) });
+      }
+      c.behavior = s.behavior;
+      c.rules = out;
+    }
+    return c;
+  });
+}
+
 /** What a permission or a question asks of the user (threadRequest). */
 export function threadRequest(kind: string, r: Json, whole: boolean) {
   let given: { plan?: string; questions?: unknown } = {};
@@ -136,7 +183,7 @@ export function threadRequest(kind: string, r: Json, whole: boolean) {
   const up = r.passedUp as Json | undefined;
   return {
     ...r, kind: plan ? "plan" : kind, tool: r.toolName, input: input.text, plan: planned.text, inputTruncated: input.cut || planned.cut,
-    allowForSession: !!r.suggestionsJson, questions: kind === "question" ? given.questions : undefined,
+    allowForSession: !!r.suggestionsJson, suggestions: r.app ? [] : suggestionsOf(text(r.suggestionsJson)), questions: kind === "question" ? given.questions : undefined,
     passedUp: up && { ...up, threadId: up.fromThreadId, name: up.fromName },
   };
 }

@@ -1,7 +1,7 @@
 # Actions and reads
 
 For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
-1.0.0: **205 public names** (50 reads, 155 actions), and 68 internal ones. The last draft had 394 public names.
+1.0.0: **205 public names** (50 reads, 155 actions), and 69 internal ones. The last draft had 394 public names.
 Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
 does not have these names yet: this is what the workers build.
 
@@ -70,7 +70,7 @@ What the app is for.
 | --- | --- | --- | --- |
 | `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, needs, created-by, descendants-of, plugin, resident, limit | Threads with their report, what they wait for from the user (`pending`), and what they need the user for (`needs`). A removed one is a row with `removedAt`. The most recently active first, with no `after`: that order changes while one reads on. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
 | `thread.read` ᴿ | thread, item, agent, kinds, full, *history* | A conversation: text in the CLI, items elsewhere. With `item`, that one with nothing cut. | `thread.transcript`, `thread.item` |
-| `thread.search` ᴿ | query, role, projects, children, subagents, plugin, limit, per-thread; all in the CLI | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
+| `thread.search` ᴿ | query, role, projects, children, subagents, plugin, limit, per-thread, and with `role=user` thread, no-project and full; all in the CLI | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
 | `thread.agents` ᴿ | thread | The subagents a thread has started, those of its subagents among them, the oldest first. |  |
 | `thread.subscriptions` ᴿ | thread, all | What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. |  |
 | `thread.wait` ᴿ | thread, until, for, after | Wait for Thread. |  |
@@ -544,7 +544,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
+`thread.placement`, `thread.commands.builtin`, `thread.request`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
 
 **A process of the app.**
 

@@ -664,14 +664,27 @@ export interface ReadTypes {
     /** Long texts and what tools were given and returned whole, so fewer items fit in a page. */
     full?: boolean;
   }, TranscriptPage];
+  /** A request of a thread, whole, with what the window shows of it besides: the last lines of a terminal that the thread asks to read. */
+  "thread.request": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** The id of the request's item, as thread.list's pending has it. */
+    item: string;
+  }, ThreadRequestDetail];
   /** Searches the names of threads and what was said in them. With role user, lists the messages the user sent instead. */
   "thread.search": [{
     /** Words that must all be there. Text in quotes is one of them. With role user: text that a message has, in any case. Required without role. */
     query?: string;
     /** user: only the messages that the user sent, in prompts, instead of names and what was said. Wakes, messages of threads and those with only attachments are left out, and so are the threads that another thread made but for their own. children, subagents, plugin and perThread do not go with it, and limit is at most 200. */
     role?: SearchRole;
+    /** With role user: only what was sent to the thread with this id, whether the sidebar shows it or not. With projects or noProject, only if it is in them as well. */
+    thread?: string;
     /** Only threads that work in one of these projects, by id or name. */
     projects?: string[];
+    /** With role user: only threads without a project. Not with projects. */
+    noProject?: boolean;
+    /** With role user: the texts whole, and composerText with them. limit is at most 50 then, and fewer come when they are long: more says that there are others. */
+    full?: boolean;
     /** Threads that another thread made are not searched otherwise. */
     children?: Inclusion;
     /** What subagents said is not searched otherwise. */
@@ -6143,6 +6156,8 @@ export interface TranscriptRequest {
   decisionReason?: string;
   /** The user can also allow it for the rest of the conversation. */
   allowForSession?: boolean;
+  /** What allow-session of thread.respond changes besides this call, all of it, as Claude Code suggests it. Empty for an app's request, whose allow-session is for its action in this thread. */
+  suggestions: PermissionChange[];
   /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
   questions: ThreadQuestion[];
   /** The plan to approve, in Markdown. */
@@ -6164,6 +6179,47 @@ export interface TranscriptRequest {
 
 /** ThreadRequestKind is what a thread asks for. */
 export type ThreadRequestKind = "permission" | "question" | "plan";
+
+/**
+ * PermissionChange is one change to what Claude may do without asking, which allow-session
+ * of thread.respond makes.
+ */
+export interface PermissionChange {
+  /** other: one this version of the app does not know, and so cannot say what it does. */
+  kind: PermissionChangeKind;
+  /** Of add-rules, replace-rules and remove-rules. */
+  rules: PermissionRule[];
+  /** What the rules do. Of add-rules, replace-rules and remove-rules. */
+  behavior?: RuleBehavior;
+  /** Of set-mode. */
+  mode?: SuggestedMode;
+  /** Folders Claude may work in. Of add-directories and remove-directories. */
+  directories: string[];
+  /** Where Claude Code keeps it: session for the rest of the conversation, a settings file for longer. */
+  destination?: ChangeDestination;
+}
+
+/** PermissionChangeKind is what a PermissionChange does. */
+export type PermissionChangeKind = "add-rules" | "replace-rules" | "remove-rules" | "set-mode" | "add-directories" | "remove-directories" | "other";
+
+/** PermissionRule is a rule of Claude Code's: a tool, and what of its calls it matches. */
+export interface PermissionRule {
+  tool: string;
+  /** Which calls, such as git push:* of Bash. Left out for all of them. */
+  content?: string;
+}
+
+/** RuleBehavior is what a rule does to the calls it matches. */
+export type RuleBehavior = "allow" | "deny" | "ask";
+
+/**
+ * SuggestedMode is a permission mode of Claude Code: those a thread can have, and the others
+ * that Claude Code knows.
+ */
+export type SuggestedMode = "supervised" | "accept-edits" | "auto" | "plan" | "bypass-permissions" | "dont-ask";
+
+/** ChangeDestination is where Claude Code keeps a change. */
+export type ChangeDestination = "session" | "user-settings" | "project-settings" | "local-settings" | "cli-arg";
 
 /** ThreadQuestion is one question with the answers it offers. The user may also write one. */
 export interface ThreadQuestion {
@@ -6424,6 +6480,8 @@ export interface PendingRequest {
   decisionReason?: string;
   /** The user can also allow it for the rest of the conversation. */
   allowForSession?: boolean;
+  /** What allow-session of thread.respond changes besides this call, all of it, as Claude Code suggests it. Empty for an app's request, whose allow-session is for its action in this thread. */
+  suggestions: PermissionChange[];
   /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
   questions: ThreadQuestion[];
   /** The plan to approve, in Markdown. */
@@ -6517,6 +6575,28 @@ export interface TranscriptPage {
 
 /** ThreadReportArgsStatus is the --status of thread.report. */
 export type ThreadReportArgsStatus = "done" | "blocked" | "failed" | "progress";
+
+/**
+ * ThreadRequestDetail is thread.request's result: the window's own, since a terminal's lines
+ * are the user's to see and are in no other record.
+ */
+export interface ThreadRequestDetail {
+  /** The request's item, whole. */
+  item: TranscriptItem;
+  /** The terminal that the thread asks to read, as the user is shown it before they allow it. */
+  terminal?: RequestTerminal;
+}
+
+/** RequestTerminal is what the user is shown of a terminal that a thread asks to read. */
+export interface RequestTerminal {
+  /** What runs in it, such as zsh. */
+  name: string;
+  folder: string;
+  /** The command line that runs in it, or the last one that did. */
+  command?: string;
+  /** Its last lines. */
+  tail: string[];
+}
 
 /** ThreadRespondDecision is the --decision of thread.respond. */
 export type ThreadRespondDecision = "allow" | "allow-session" | "deny";

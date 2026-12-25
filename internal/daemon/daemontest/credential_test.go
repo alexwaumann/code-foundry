@@ -84,6 +84,7 @@ func TestAThreadsCredential(t *testing.T) {
 		{"thread.read", "is Ember's chat", map[string]any{"thread": ember, "item": "i-1"}},
 		{"thread.fork", "is Ember's chat", map[string]any{"thread": ember}},
 		{"thread.agents", "is Ember's chat", map[string]any{"thread": ember}},
+		{"thread.request", "only its window runs it", map[string]any{"thread": other, "item": "i-1"}},
 		{"ember.request.list", "is Ember's own", nil},
 		{"ember.archive.list", "is the user's alone", nil},
 		{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},

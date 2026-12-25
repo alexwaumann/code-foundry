@@ -13,6 +13,7 @@
  */
 import type { RefsView } from "@/api/project";
 import type { SkillSourceView, SkillView } from "@/api/filesystem";
+import type { ListPromptsOptions, PromptPage } from "@/api/thread";
 
 /** One StageAttachment the composer made (a picked or pasted file: its name, type, size and pages). */
 interface StagedFile {
@@ -93,20 +94,17 @@ const PROMPTS: readonly [string, string, string, string, string, number][] = [
 ];
 
 export const promptFakes = {
-  /** ThreadService.ListPrompts as the daemon scopes it: one thread, the threads sharing a project (with a thread, or the projects), or all; a case-insensitive substring. */
-  listPrompts: (opts: { scope: "thread" | "project" | "all"; threadId?: string; projectIds?: readonly string[]; query?: string; limit?: number }) => {
-    const projectOf = (id: string) => PROMPTS.find((p) => p[0] === id)?.[2] ?? "";
-    const projects = opts.scope === "project" ? (opts.threadId ? [projectOf(opts.threadId)] : [...(opts.projectIds ?? [])]) : [];
+  /** thread.search --role user as the daemon reads it: each read of `of` (one thread, the threads in projects, or all) together, a case-insensitive substring. */
+  listPrompts: (opts: ListPromptsOptions): Promise<PromptPage> => {
     const q = (opts.query ?? "").toLowerCase();
     const now = Date.now();
-    return Promise.resolve(
-      PROMPTS.filter(([threadId, , project, text]) => {
-        if (opts.scope === "thread" && threadId !== opts.threadId) return false;
-        if (opts.scope === "project" && !projects.includes(project)) return false;
-        return text.toLowerCase().includes(q);
-      })
-        .slice(0, opts.limit ?? 50)
-        .map(([threadId, threadName, , text, composerText, ago]) => ({ threadId, threadName, itemId: `u-${String(ago)}`, text, composerText, sentAt: new Date(now - ago * 60_000) })),
-    );
+    const found = PROMPTS.filter(([threadId, , project, text]) => {
+      const inRead = opts.of.some((of) => of === "all" || ("thread" in of ? threadId === of.thread : of.projects.includes(project)));
+      return inRead && text.toLowerCase().includes(q);
+    });
+    return Promise.resolve({
+      prompts: found.slice(0, opts.limit).map(([threadId, threadName, , text, composerText, ago]) => ({ threadId, threadName, itemId: `u-${String(ago)}`, text, composerText, sentAt: new Date(now - ago * 60_000) })),
+      more: found.length > opts.limit,
+    });
   },
 };

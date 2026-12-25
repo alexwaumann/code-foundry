@@ -261,6 +261,7 @@ func TestRules(t *testing.T) {
 		"filters and flags right": {declare: []func(*loader){
 			read[filterArgs, cards]("thing.list"),
 			verbOf("thing.new", command.NoJSON, command.ArgSpec{Name: "project", Type: command.String}, command.ArgSpec{Name: "no-project", Type: command.Bool}),
+			verbOf("thing.pick", command.NoJSON, command.ArgSpec{Name: "projects", Type: command.String, Repeatable: true}, command.ArgSpec{Name: "no-project", Type: command.Bool}),
 			verbOf("thing.remove", command.NoJSON, command.ArgSpec{Name: "branch", Type: command.Bool, Description: "Also delete its branch"}),
 			verbOf("thing.find", reflect.TypeFor[cards](), command.ArgSpec{Name: "all", Type: command.Bool, Description: "Include everything"}),
 		}},
