@@ -45,7 +45,7 @@ var readOnly = []string{
 	"memory.list", "notification.list", "page.check", "page.get",
 	"plugin.list", "plugin.logs", "plugin.secrets.list",
 	"skill.list",
-	"pr.get", "pr.list",
+	"pr.branches", "pr.get", "pr.list",
 	"project.list",
 	"request.list",
 	"settings.get",

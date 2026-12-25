@@ -25,7 +25,7 @@ var (
 		"ember.reset.apply", "ember.reset.prepare",
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.version", "ember.task.version.file", "ember.task.versions",
 		"file.directories", "file.ignored", "file.infer", "file.picked", "file.unsaved", "file.viewable", "layout.window", "notification.act", "notification.seen",
-		"page.find", "page.find.next", "page.find.previous", "page.update.dismiss", "palette.open",
+		"page.find", "page.find.next", "page.find.previous", "page.update.dismiss", "palette.open", "pr.branches",
 		"project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"search.record", "search.report", "search.seen", "terminal.cycle", "terminal.detach-companion", "theme.report",
 		"thread.agent.up", "thread.commands.builtin", "thread.diff", "thread.find", "thread.find.next", "thread.find.previous", "thread.info",

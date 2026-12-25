@@ -21,6 +21,7 @@ import { LinkedPullRequestSchema } from "../../src/gen/codefoundry/v1/thread_lif
 import { publicJson } from "../publicValue";
 import { threadRecord } from "../publicRecords";
 import { WorktreeDetailSchema } from "../../src/gen/codefoundry/v1/project_pb";
+import { GetBranchesPullRequestsResponseSchema } from "../../src/gen/codefoundry/v1/gh_pb";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { verb } from "../command";
@@ -79,6 +80,22 @@ export const commands: AreaCommands = (world) => {
       run: (_c, a) => {
         const detail = prDetailCall(() => world.gh.getWorktreeDetail(a.project ?? "", a.worktree ?? ""));
         return Promise.resolve({ message: "", resultJson: toJsonString(WorktreeDetailSchema, create(WorktreeDetailSchema, detail)) });
+      },
+    }),
+    // commands_pr_branches.go: the branches' pull requests in the order asked (gh activity.go
+    // BranchesPullRequests); one bad branch refuses the batch.
+    verb("pr.branches", {
+      run: (_c, a) => {
+        let raw: unknown;
+        try {
+          raw = JSON.parse(a.branches ?? "");
+        } catch {
+          raw = undefined;
+        }
+        if (raw !== null && !Array.isArray(raw)) throw new CommandError("invalid", 'branches: want a JSON list of {"repo": "owner/name", "branch": "..."}');
+        const list = ((raw ?? []) as { repo?: string; branch?: string }[]).map((b) => ({ repoSlug: b.repo ?? "", headRef: b.branch ?? "" }));
+        const res = prDetailCall(() => world.gh.getBranchesPullRequests(list));
+        return Promise.resolve({ message: "", resultJson: toJsonString(GetBranchesPullRequestsResponseSchema, create(GetBranchesPullRequestsResponseSchema, res)) });
       },
     }),
     verb("pr.merge", {
@@ -226,9 +243,6 @@ export const ghService: AreaService<typeof GhService> = (world) => {
   return {
     getViewer: () => ({ viewer: gh.dashboard.viewer, authenticated: gh.authenticated, fetchedAt: gh.dashboard.fetchedAt, lastError: "" }),
     getDashboard: () => gh.getDashboard(),
-    getRepoActivity: (req) => prDetailCall(() => gh.getRepoActivity(req.repoSlug)),
-    getBranchPullRequests: (req) => prDetailCall(() => gh.getBranchPullRequests(req.repoSlug, req.headRef)),
-    getBranchesPullRequests: (req) => prDetailCall(() => gh.getBranchesPullRequests(req.branches)),
     getPullRequestDetail: (req) => d().delayed(() => prDetailCall(() => ({ detail: d().get(req.repoSlug, req.number, req.refresh) }))),
     listReviewerCandidates: (req) => prDetailCall(() => d().listCandidates(req.repoSlug, req.number, req.query)),
     getPullRequestDiff: (req) => gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),

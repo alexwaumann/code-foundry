@@ -35,7 +35,7 @@ var noPalette = []string{
 	"plugin.install", "plugin.install --enable", "plugin.list", "plugin.logs", "plugin.new", "plugin.open", "plugin.restart",
 	"plugin.search", "plugin.secrets.delete", "plugin.secrets.list",
 	"plugin.uninstall", "pr.auto-merge", "pr.checkbox", "pr.close", "pr.close --closed=false", "pr.comment", "pr.draft", "pr.draft --draft=false",
-	"pr.get", "pr.get --fresh", "pr.list", "pr.merge", "pr.open", "pr.request-review", "pr.revert", "pr.review", "pr.task",
+	"pr.branches", "pr.get", "pr.get --fresh", "pr.list", "pr.merge", "pr.open", "pr.request-review", "pr.revert", "pr.review", "pr.task",
 	"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "git.branch.delete", "project.edit", "project.list", "request.answer", "request.list", "settings.get",
 	"search.promote", "search.list", "search.record", "search.remove", "search.start", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.list", "skill.search", "skill.enable", "skill.enable --enabled=false",

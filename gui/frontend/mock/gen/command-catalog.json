@@ -7544,6 +7544,24 @@
       "result": []
     },
     {
+      "name": "pr.branches",
+      "title": "List Pull Requests of Branches",
+      "kind": "read",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "The pull requests whose head is each branch, in the order asked, from the app's copy; the branches stay in the GitHub poll for 10 minutes.",
+      "args": [
+        {
+          "name": "branches",
+          "type": "string",
+          "description": "The branches, as JSON: [{\"repo\": \"owner/name\", \"branch\": \"...\"}]",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "pr.checkbox",
       "title": "Set Pull Request Task",
       "kind": "action",

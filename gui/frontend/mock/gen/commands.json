@@ -5629,6 +5629,24 @@
       "watch": true
     },
     {
+      "name": "pr.branches",
+      "title": "List Pull Requests of Branches",
+      "description": "The pull requests whose head is each branch, in the order asked, from the app's copy; the branches stay in the GitHub poll for 10 minutes.",
+      "category": "Pull Request",
+      "args": [
+        {
+          "name": "branches",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The branches, as JSON: [{\"repo\": \"owner/name\", \"branch\": \"...\"}]"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "pr.merge",
       "title": "Merge Pull Request",
       "description": "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",

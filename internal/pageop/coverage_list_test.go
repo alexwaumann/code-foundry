@@ -28,13 +28,10 @@ var inParts = []string{"rpc Filesystem.SearchText"}
 
 // covered is what public resources give, all of it, by the resources that do.
 var covered = map[string][]string{
-	"rpc Gh.GetBranchPullRequests":       {"pr.list"},
-	"rpc Gh.GetBranchesPullRequests":     {"pr.list"},
 	"rpc Gh.GetDashboard":                {"pr.list"},
 	"rpc Gh.GetPullRequestDetail":        {"pr.get"},
 	"rpc Gh.GetPullRequestDiff":          {"diff.get"}, // the patch between two commits is always the same
 	"rpc Gh.GetPullRequestFile":          {"diff.file", "pr.image"},
-	"rpc Gh.GetRepoActivity":             {"project.list"},
 	"rpc Gh.GetViewer":                   {"pr.list"},
 	"rpc Gh.ListReviewerCandidates":      {"pr.reviewers"},
 	"rpc Filesystem.ReadFile":            {"file.read", "file.stat"},
@@ -119,6 +116,7 @@ var covered = map[string][]string{
 	"verb terminal.list":             {"terminal.list"},
 	"verb layout.get":                {"layout.get"},
 	"verb layout.window":             {"layout.get"},
+	"verb pr.branches":               {"pr.list"},
 	"verb worktree.detail":           {"diff.get"}, // the branch's files with their lines are a comparison
 	"verb workspace.list":            {"workspace.list"},
 	"verb action.list":               {"action.list", "action.runs"},

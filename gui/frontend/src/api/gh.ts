@@ -1,4 +1,4 @@
-import { create } from "@bufbuild/protobuf";
+import { create, fromJsonString } from "@bufbuild/protobuf";
 import {
   CheckConclusion,
   CheckRollupState,
@@ -30,8 +30,11 @@ import {
   type PullRequestDetail,
   type ReviewerCandidate,
 } from "@/gen/codefoundry/v1/gh_pb";
+import { GetBranchesPullRequestsResponseSchema } from "@/gen/codefoundry/v1/gh_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { read, WINDOW } from "./reads";
 import { ms } from "./timestamp";
 
 // View models for GhService's reads. Generated types stay in src/api.
@@ -642,13 +645,28 @@ function toProjectPullRequestsView(p: ProjectPullRequests | undefined): ProjectP
   return { pullRequests: (p?.pullRequests ?? []).map(toPullRequestView), totalCount: p?.totalCount ?? 0, searchUrl: p?.searchUrl ?? "" };
 }
 
-export async function getRepoActivity(repoSlug: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<RepoActivityView> {
-  const c = await conn.client(GhService);
-  const r = await c.getRepoActivity({ repoSlug }, { signal });
-  const d = r.defaultBranch;
+/** The GitHub conclusions of project.list's checks ("timed-out") in the words of the window's ("timed_out"). */
+const conclusionWords = (c: string | undefined): string => (c ?? "").replaceAll("-", "_");
+
+/**
+ * A project's repository on GitHub as project.list gives it (its `activity`): its default
+ * branch and that branch's checks. Null default branch off GitHub and until a poll read it.
+ */
+export async function getRepoActivity(projectId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<RepoActivityView> {
+  const r = await read("project.list", { project: projectId }, { conn, signal, select: ["items.activity.repo", "items.activity.defaultBranch"] });
+  const a = r.items[0]?.activity;
+  const d = a?.defaultBranch;
   return {
-    repoSlug: r.repoSlug,
-    defaultBranch: d ? { branch: d.branch, rollup: toRollupView(d.rollup), failing: d.failing.map(toCheckRunView), fetchedAtMs: ms(d.fetchedAt), lastError: d.lastError } : null,
+    repoSlug: a?.repo ?? "",
+    defaultBranch: d
+      ? {
+          branch: d.branch,
+          rollup: { state: d.checks?.state ?? "none", total: d.checks?.total ?? 0, passed: d.checks?.passed ?? 0, failed: d.checks?.failed ?? 0, pending: d.checks?.pending ?? 0, skipped: d.checks?.skipped ?? 0 },
+          failing: d.failing.map((c) => ({ name: c.name, workflow: c.workflow ?? "", url: c.url ?? "", conclusion: conclusionWords(c.conclusion) })),
+          fetchedAtMs: d.fetchedAt ? Date.parse(d.fetchedAt) : null,
+          lastError: d.error ?? "",
+        }
+      : null,
   };
 }
 
@@ -657,15 +675,15 @@ export interface BranchPullRequestsQuery {
   headRef: string;
 }
 
+/** One branch's pull requests: pr.branches with that branch alone. */
 export async function getBranchPullRequests(
   repoSlug: string,
   headRef: string,
   conn: DaemonConnection = daemon,
   signal?: AbortSignal,
 ): Promise<BranchPullRequestsView> {
-  const c = await conn.client(GhService);
-  const r = await c.getBranchPullRequests({ repoSlug, headRef }, { signal });
-  return { pullRequests: r.pullRequests.map(toPullRequestView), fetchedAtMs: ms(r.fetchedAt), lastError: r.lastError };
+  const [e] = await getBranchesPullRequests([{ repoSlug, headRef }], conn, signal);
+  return { pullRequests: e?.pullRequests ?? [], fetchedAtMs: e?.fetchedAtMs ?? null, lastError: e?.lastError ?? "" };
 }
 
 export interface BranchPullRequestsBatchEntry extends BranchPullRequestsView {
@@ -673,14 +691,18 @@ export interface BranchPullRequestsBatchEntry extends BranchPullRequestsView {
   headRef?: string;
 }
 
+/**
+ * The pull requests of several branches, in the order asked, from the daemon's copy
+ * (pr.branches, the window's own); each branch stays in the GitHub poll for 10 minutes.
+ */
 export async function getBranchesPullRequests(
   branches: readonly BranchPullRequestsQuery[],
   conn: DaemonConnection = daemon,
   signal?: AbortSignal,
 ): Promise<BranchPullRequestsBatchEntry[]> {
   if (branches.length === 0) return [];
-  const c = await conn.client(GhService);
-  const r = await c.getBranchesPullRequests({ branches: branches.map((b) => ({ repoSlug: b.repoSlug, headRef: b.headRef })) }, { signal });
+  const res = await invokeCommand("pr.branches", WINDOW, { branches: JSON.stringify(branches.map((b) => ({ repo: b.repoSlug, branch: b.headRef }))) }, conn, { signal });
+  const r = fromJsonString(GetBranchesPullRequestsResponseSchema, res.resultJson, { ignoreUnknownFields: true });
   return r.entries.map((e) => ({
     repoSlug: e.repoSlug,
     headRef: e.headRef,

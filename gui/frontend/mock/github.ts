@@ -741,7 +741,7 @@ export class GhWorld {
     this.publishGh(this.polledEvent());
   }
 
-  /** GetRepoActivity: the slug normalized; tracked when a project's repository is it. */
+  /** api.Gh.GetRepoActivity, for project.list: the slug normalized; tracked when a project's repository is it. */
   getRepoActivity(repoSlug: string): ActivityInit {
     this.count("GetRepoActivity");
     const slug = normalizeSlug(repoSlug);
@@ -756,8 +756,9 @@ export class GhWorld {
     return { pullRequests: e?.pullRequests ?? [], fetchedAt: e?.fetchedAt, lastError: "" };
   }
 
+  /** api.Gh.GetBranchesPullRequests, for pr.branches. */
   getBranchesPullRequests(branches: readonly { repoSlug: string; headRef: string }[]) {
-    this.count("GetBranchesPullRequests");
+    this.count("pr.branches");
     return { entries: this.branchEntries(branches) };
   }
 

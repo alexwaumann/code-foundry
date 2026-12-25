@@ -1551,6 +1551,15 @@
         }
       }
     },
+    "pr.branches": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "branches": {
+          "required": true
+        }
+      }
+    },
     "pr.checkbox": {
       "args": {
         "checked": {

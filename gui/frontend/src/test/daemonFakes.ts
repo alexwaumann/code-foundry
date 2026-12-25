@@ -31,6 +31,7 @@ export const daemon = {
   invocations: [] as Invocation[],
   handlers: new Map<string, Handler>(),
   commands: [] as CommandView[],
+  /** By project id. */
   repoActivity: new Map<string, RepoActivityView>(),
   branchPullRequests: new Map<string, BranchPullRequestsView>(),
   worktreeDetail: new Map<string, WorktreeDetailView>(),
@@ -97,7 +98,7 @@ export const commandFakes = {
 const notFound = (what: string) => Promise.reject(new ConnectError(`${what} not faked`, Code.NotFound));
 
 export const ghFakes = {
-  getRepoActivity: (slug: string): Promise<RepoActivityView> => Promise.resolve(daemon.repoActivity.get(slug) ?? { repoSlug: slug, defaultBranch: null }),
+  getRepoActivity: (projectId: string): Promise<RepoActivityView> => Promise.resolve(daemon.repoActivity.get(projectId) ?? { repoSlug: "", defaultBranch: null }),
   getBranchPullRequests: (repoSlug: string, branch: string): Promise<BranchPullRequestsView> =>
     Promise.resolve(daemon.branchPullRequests.get(`${repoSlug.toLowerCase()}\u0000${branch}`) ?? { pullRequests: [], fetchedAtMs: null, lastError: "" }),
   getBranchesPullRequests: (branches: readonly BranchPullRequestsQuery[]): Promise<BranchPullRequestsView[]> =>
