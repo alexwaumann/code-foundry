@@ -1452,7 +1452,7 @@
     {
       "key": "keybindings.git.fetch",
       "title": "Fetch",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+      "description": "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "git.fetch",
@@ -1848,7 +1848,7 @@
     {
       "key": "keybindings.project.edit active",
       "title": "Include Ignored Files in Search",
-      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "project.edit active",
@@ -1858,7 +1858,7 @@
     {
       "key": "keybindings.git.init",
       "title": "Initialize Git",
-      "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
+      "description": "Make a project without git a git repository: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "git.init",
@@ -1868,7 +1868,7 @@
     {
       "key": "keybindings.project.new",
       "title": "New Project",
-      "description": "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
+      "description": "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "project.new",
@@ -1898,7 +1898,7 @@
     {
       "key": "keybindings.git.fetch --project active",
       "title": "Refresh Project Status",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+      "description": "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "git.fetch --project active",

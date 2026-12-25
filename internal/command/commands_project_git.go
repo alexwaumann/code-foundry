@@ -37,9 +37,10 @@ func worktreeProject(ctx context.Context, b ProjectLister, project, path string)
 func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Command {
 	return Command{
 		Name:  "git.init",
+		Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
 		JSON:  projectJSON,
 		Title: "Initialize Git",
-		Description: "Make a project without git a git repository: git init on the default branch " +
+		Description: "Make a project without git a git repository: `git init` on the default branch " +
 			"(init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
 		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",

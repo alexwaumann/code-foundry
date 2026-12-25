@@ -87,7 +87,7 @@ page's own (`terminal.new` with a `key`).
 
 ## Reading and changing application data
 
-`manifest.md` lists every operation a page has. Each snapshot's
+`operations.md` lists every operation a page has. Each snapshot's
 `reads` and `commands`, and **Details**, name the ones that apply to this view. Thread-specific operations only appear in a thread
 view. A global view can read lists without a selected thread.
 

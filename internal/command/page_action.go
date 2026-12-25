@@ -1,0 +1,20 @@
+package command
+
+// PageAction is what a page's call of a command needs beyond the command itself (Command.Page).
+// cmd/pageactiongen writes the action's declaration in pluginsdk/pageapi from it: each argument
+// that is not CLIOnly or internal, with its type, its values and its description, the command's
+// JSON as the result, and the command's description as what it does. A page's call then runs the
+// command, which asks the user what it asks anybody, in the app's dialog.
+type PageAction struct {
+	// Changes are the reads, by name, that can be watched and whose values the action can change:
+	// the watches of the page that asked show what it changed before the action resolves
+	// (pageapi.Operation.Changes). internal/daemon/daemontest holds the action to them.
+	Changes []string
+	// NewTab: the command opens a tab for what it makes, such as a terminal for an action's run.
+	// The user is taken there if they clicked in the page (plugin.InNewTab).
+	NewTab bool
+	// Navigation: the command only takes the user somewhere, a tab of its own, and its JSON is
+	// pageapi.NavigationResult. It goes there when the user clicked in the page
+	// (plugin.ToOwnTab), so its focus is no argument a page gives.
+	Navigation bool
+}

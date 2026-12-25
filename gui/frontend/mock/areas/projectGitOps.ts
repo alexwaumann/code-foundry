@@ -6,12 +6,11 @@
 import { statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { GitOpKind, GitOpKindSchema, GitOpSchema, GitOpState, type GitOp, type GitOpsService } from "../../src/gen/codefoundry/v1/gitops_pb";
+import { GitOpKind, GitOpSchema, GitOpState, type GitOp, type GitOpsService } from "../../src/gen/codefoundry/v1/gitops_pb";
 import { verb, type CommandEntry } from "../command";
 import { wireTime } from "../pageResults";
-import { publicValue } from "../publicValue";
+import { gitOp } from "../pageServices";
 import { CommandError } from "../errors";
 import { HOME, projectFolder } from "../filesystem";
 import { daemonGetenv } from "../daemonEnv";
@@ -437,15 +436,11 @@ export function openUrlOp(world: World, raw: string): Promise<GitOp> {
   );
 }
 
-/** GitOperation (commands_gitops_json.go): what ran, once it is done, as the verbs that ran it print it. */
+/** gitOperation (commands_gitops_json.go): what ran, once it is done, as worktree.list has it, with what it printed. */
 export function gitOperationJson(op: GitOp): Record<string, unknown> {
-  const at = (t: Timestamp | undefined) => (t ? wireTime(timestampDate(t).toISOString()) : undefined);
-  const [startedAt, endedAt] = [at(op.startedAt), at(op.finishedAt)];
-  return {
-    id: op.id, kind: publicValue(GitOpKindSchema, op.kind), title: op.title, ...(op.worktreePath ? { worktree: op.worktreePath } : {}),
-    ...(op.projectId ? { projectId: op.projectId } : {}), ...(op.branch ? { branch: op.branch } : {}), ...(startedAt ? { startedAt } : {}), ...(endedAt ? { endedAt } : {}),
-    summary: op.summary, output: op.output, ...(op.url ? { url: op.url } : {}),
-  };
+  const out: Record<string, unknown> = { ...gitOp(op) };
+  for (const k of ["queuedAt", "startedAt", "endedAt"]) if (typeof out[k] === "string") out[k] = wireTime(out[k]);
+  return out;
 }
 
 /** gitOpResult: a succeeded op is its summary (and URL) and the op as JSON; a failed one an Unknown error carrying the op. */

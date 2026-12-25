@@ -89,9 +89,8 @@ yes, `host-api.md`).
 An executable runs any host command in `reference/host-commands.md` and
 `reference/host-commands-thread-view.md` with `Host.Invoke`. Only the `plugin.<verb>`
 management commands are refused. A plugin's pages, and an executable for its own data,
-follow the app through the page operations, which they read and watch (`reads.md`, `pages.md`, `navigation.md`):
-
-{{cf.pageOperations}}
+follow the app through the page operations, which they read and watch (`reads.md`, `pages.md`, `navigation.md`).
+`operations.md` lists every one with its arguments.
 
 A plugin gets no token for the daemon and no other way in: what it needs is one of these.
 

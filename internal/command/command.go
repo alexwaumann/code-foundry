@@ -175,6 +175,12 @@ type Command struct {
 	// now (Registry.askAgain). A thread's request is checked so before it is carried out, so that
 	// the user's answer can say that it was put again (Registry.Recheck).
 	AskedAgain func(args Args) bool
+	// Page is how a page and a plugin's view call the command when pluginsdk/pageapi declares
+	// nothing of its name by hand: cmd/pageactiongen writes that declaration from this command,
+	// its arguments and its JSON, so that there is no second copy of them (page_action.go). Nil
+	// for a command with a declaration of its own, or one that no page calls, which
+	// internal/pageop's coverage list then says why.
+	Page *PageAction
 
 	// selects and watches are set by Register for a command with the name of a read, and of
 	// one that can be watched: --select prints some of its fields, and --watch follows it on

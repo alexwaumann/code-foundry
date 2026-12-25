@@ -42,6 +42,7 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 | Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag or a host command | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
+| Look up a page operation and its arguments | `operations.md` |
 
 `example/` has the backend starter and its HTML page.
 `go doc github.com/alexwaumann/code-foundry/pluginsdk` has the Go API. Import nothing below

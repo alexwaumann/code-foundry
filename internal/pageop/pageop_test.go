@@ -159,7 +159,7 @@ func matches(cmd command.Command, name string, t reflect.Type) error {
 		if a.Name != name {
 			continue
 		}
-		if list && !a.Repeatable {
+		if list && !a.Repeatable && !a.IDList {
 			return fmt.Errorf("--%s is given once, declared a list", name)
 		}
 		values := pageapi.Values(t)

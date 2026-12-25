@@ -32,7 +32,7 @@ vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, ch
 
 const PAGES = "http://127.0.0.1:4100";
 /** One of each kind of write a trusted page runs without a question. */
-const WRITES = ["git.push", "memory.remove", "terminal.remove", "page.export", "settings.set", "thread.send", "notification.post"];
+const WRITES = ["memory.add", "memory.remove", "terminal.remove", "page.export", "settings.set", "thread.send", "notification.post"];
 const { PageCheckStage } = await import("./PageCheckStage");
 const { usePageCheckStage } = await import("./pageCheckRunner");
 
@@ -176,7 +176,7 @@ it("gives a self-contained page no way to act", async () => {
   d.say({ type: "cf:view:ready" });
   d.say({ type: "cf:view:invoke", version: 1, id: 1, command: "pr.comment", args: { repo: "o/r", number: 7, body: "hi" } });
   d.say({ type: "cf:view:credential", version: 1, id: 2, command: "token", args: {} });
-  d.say({ type: "cf:run", id: "a", verb: "git.push", args: {} });
+  d.say({ type: "cf:run", id: "a", verb: "memory.add", args: {} });
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   for (const id of [1, 2]) expect(d.posts()).toContainEqual(expect.objectContaining({ type: "cf:view:response", id, result: noGesture }));
   expect(calls.action).not.toHaveBeenCalled();

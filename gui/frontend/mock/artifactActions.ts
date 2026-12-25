@@ -22,7 +22,16 @@ import { ConfirmNeeded, type World } from "./world";
 
 /** The registry's name of a page's argument (internal/store/plugin CommandArg). */
 const commandArg = (name: string) => name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-const commandArgs = (args: Args): Record<string, string> => Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)]));
+// A list is a repeatable argument or a list of ids: one value on each line, as the command line
+// sends a flag given more than once; an empty one is left out (internal/store/plugin commandArg).
+const commandValue = (key: string, value: unknown): string => {
+  if (!Array.isArray(value)) return String(value);
+  if (value.some((w) => typeof w !== "string" || /[\r\n]/.test(w))) throw pageReadRefused(`each of ${key} is one line`);
+  return value.join("\n");
+};
+const commandArgs = (args: Args): Record<string, string> =>
+  Object.fromEntries(Object.entries(args).filter(([, value]) => !Array.isArray(value) || value.length > 0)
+    .map(([key, value]) => [commandArg(key), commandValue(commandArg(key), value)]));
 
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
 

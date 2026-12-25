@@ -75,7 +75,26 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "projectId",
+        "name",
+        "command",
+        "icon",
+        "mode",
+        "onWorktreeCreate",
+        "position",
+        "createdAt",
+        "updatedAt",
+        "lastRun",
+        "lastRun.runId",
+        "lastRun.actionId",
+        "lastRun.projectId",
+        "lastRun.threadId",
+        "lastRun.mode",
+        "lastRun.trigger",
+        "lastRun.startedAt"
+      ]
     },
     {
       "name": "action.edit",
@@ -160,7 +179,26 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "projectId",
+        "name",
+        "command",
+        "icon",
+        "mode",
+        "onWorktreeCreate",
+        "position",
+        "createdAt",
+        "updatedAt",
+        "lastRun",
+        "lastRun.runId",
+        "lastRun.actionId",
+        "lastRun.projectId",
+        "lastRun.threadId",
+        "lastRun.mode",
+        "lastRun.trigger",
+        "lastRun.startedAt"
+      ]
     },
     {
       "name": "action.list",
@@ -349,7 +387,8 @@
           "name": "here",
           "type": "path",
           "description": "Where the CLI runs: without a thread or worktree, the registered worktree containing it owns the run (CLI default: the working directory)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "pane",
@@ -365,7 +404,25 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "actionId",
+        "actionName",
+        "command",
+        "projectId",
+        "threadId",
+        "worktreePath",
+        "mode",
+        "terminalId",
+        "state",
+        "exitCode",
+        "startedAt",
+        "endedAt",
+        "trigger",
+        "ports",
+        "output",
+        "truncated"
+      ]
     },
     {
       "name": "action.runs",
@@ -450,7 +507,25 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "actionId",
+        "actionName",
+        "command",
+        "projectId",
+        "threadId",
+        "worktreePath",
+        "mode",
+        "terminalId",
+        "state",
+        "exitCode",
+        "startedAt",
+        "endedAt",
+        "trigger",
+        "ports",
+        "output",
+        "truncated"
+      ]
     },
     {
       "name": "app.open",
@@ -3893,7 +3968,11 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "branch",
+        "local",
+        "remote"
+      ]
     },
     {
       "name": "git.branch.list",
@@ -3968,7 +4047,7 @@
       "title": "Git: Fetch",
       "kind": "action",
       "category": "Git",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+      "description": "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "args": [
         {
           "name": "worktree",
@@ -3983,14 +4062,30 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "kind",
+        "state",
+        "title",
+        "projectId",
+        "worktreePath",
+        "branch",
+        "queuedAt",
+        "startedAt",
+        "endedAt",
+        "summary",
+        "url",
+        "output",
+        "output.text",
+        "output.truncated"
+      ]
     },
     {
       "name": "git.init",
       "title": "Initialize Git",
       "kind": "action",
       "category": "Project",
-      "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
+      "description": "Make a project without git a git repository: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
       "args": [
         {
           "name": "project",
@@ -4001,7 +4096,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "git.log",
@@ -4111,7 +4218,23 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "kind",
+        "state",
+        "title",
+        "projectId",
+        "worktreePath",
+        "branch",
+        "queuedAt",
+        "startedAt",
+        "endedAt",
+        "summary",
+        "url",
+        "output",
+        "output.text",
+        "output.truncated"
+      ]
     },
     {
       "name": "git.push",
@@ -4134,7 +4257,23 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "kind",
+        "state",
+        "title",
+        "projectId",
+        "worktreePath",
+        "branch",
+        "queuedAt",
+        "startedAt",
+        "endedAt",
+        "summary",
+        "url",
+        "output",
+        "output.text",
+        "output.truncated"
+      ]
     },
     {
       "name": "help.open",
@@ -7281,7 +7420,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "project.delete",
@@ -7315,7 +7466,7 @@
       "title": "Edit Project",
       "kind": "action",
       "category": "Project",
-      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "args": [
         {
           "name": "project",
@@ -7333,7 +7484,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "project.list",
@@ -7502,7 +7665,7 @@
       "title": "New Project",
       "kind": "action",
       "category": "Project",
-      "description": "Start an empty project in ~/.code-foundry/projects/\u003cname\u003e: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
+      "description": "Start an empty project in ~/.code-foundry/projects/\u003cname\u003e: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
       "args": [
         {
           "name": "name",
@@ -7513,7 +7676,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "project.open",
@@ -7526,7 +7701,8 @@
           "name": "focus",
           "type": "bool",
           "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "project",
@@ -7550,10 +7726,14 @@
           "name": "pane",
           "type": "string",
           "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "project.publish",
@@ -7592,7 +7772,19 @@
           ]
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "project.remove",
@@ -7645,7 +7837,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "path",
+        "name",
+        "defaultBranch",
+        "repo",
+        "remotes",
+        "git",
+        "registeredAt",
+        "error",
+        "originPath",
+        "includeIgnored"
+      ]
     },
     {
       "name": "request.answer",
@@ -12492,7 +12696,18 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "name",
+        "projectIds",
+        "rootPath",
+        "rootMissing",
+        "createdAt",
+        "defaultPrimary",
+        "managedDir",
+        "instructions",
+        "skills"
+      ]
     },
     {
       "name": "workspace.list",
@@ -12573,7 +12788,18 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "name",
+        "projectIds",
+        "rootPath",
+        "rootMissing",
+        "createdAt",
+        "defaultPrimary",
+        "managedDir",
+        "instructions",
+        "skills"
+      ]
     },
     {
       "name": "workspace.remove",
@@ -12625,7 +12851,18 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "name",
+        "projectIds",
+        "rootPath",
+        "rootMissing",
+        "createdAt",
+        "defaultPrimary",
+        "managedDir",
+        "instructions",
+        "skills"
+      ]
     },
     {
       "name": "worktree.cleanup",
@@ -12644,7 +12881,14 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "projectId",
+        "removed",
+        "removed.path",
+        "removed.branch",
+        "removed.kind",
+        "removed.reason"
+      ]
     },
     {
       "name": "worktree.delete",
@@ -12832,7 +13076,66 @@
           ]
         }
       ],
-      "result": []
+      "result": [
+        "project",
+        "path",
+        "main",
+        "managed",
+        "branch",
+        "head",
+        "state",
+        "error",
+        "readAt",
+        "status",
+        "status.staged",
+        "status.modified",
+        "status.untracked",
+        "status.conflicted",
+        "status.upstream",
+        "status.upstream.name",
+        "status.upstream.gone",
+        "status.upstream.ahead",
+        "status.upstream.behind",
+        "status.base",
+        "status.base.name",
+        "status.base.ahead",
+        "status.base.behind",
+        "status.base.landed",
+        "status.operation",
+        "status.operation.kind",
+        "status.operation.step",
+        "status.operation.total",
+        "status.operation.branch",
+        "cleanup",
+        "cleanup.removable",
+        "cleanup.reason",
+        "setup",
+        "setup.action",
+        "setup.state",
+        "setup.exitCode",
+        "operations",
+        "operations.id",
+        "operations.kind",
+        "operations.state",
+        "operations.title",
+        "operations.projectId",
+        "operations.worktreePath",
+        "operations.branch",
+        "operations.queuedAt",
+        "operations.startedAt",
+        "operations.endedAt",
+        "operations.summary",
+        "operations.url",
+        "operations.output",
+        "operations.output.text",
+        "operations.output.truncated",
+        "thread",
+        "thread.primary",
+        "thread.createdWorktree",
+        "thread.createdBranch",
+        "thread.moved",
+        "thread.instructions"
+      ]
     }
   ]
 }

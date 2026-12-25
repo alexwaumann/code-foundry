@@ -265,7 +265,8 @@ func TestRenderPagesSkill(t *testing.T) {
 			}
 		}
 	}
-	if rows < 8 {
+	// Fewer as verbs become actions, of cf.invoke's table; none would mean the pattern broke.
+	if rows < 5 {
 		t.Errorf("verbs table has %d rows", rows)
 	}
 

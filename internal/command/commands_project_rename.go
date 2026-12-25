@@ -11,6 +11,7 @@ func renameCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{
 		Name:  "project.rename",
+		Page:  &PageAction{Changes: []string{"project.list"}},
 		JSON:  projectJSON,
 		Title: "Rename Project",
 		Description: "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. " +

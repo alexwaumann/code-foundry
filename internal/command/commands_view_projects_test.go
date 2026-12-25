@@ -11,7 +11,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // project.open shows the Projects page's tab; --project or --workspace says which page in the
@@ -65,7 +67,19 @@ func TestProjectOpen(t *testing.T) {
 			if got := emit.Intents(); tt.intent == nil && len(got) != 0 || tt.intent != nil && (len(got) != 1 || !commandtest.Equal(got[0], tt.intent)) {
 				t.Fatalf("intents = %v, want %v", got, tt.intent)
 			}
-			_, _, tb := store.Snapshot().State.FindTab(res.JSON.(command.PageTabResult).Tab)
+			if _, ok := res.JSON.(pageapi.NavigationResult); !ok {
+				t.Fatalf("json = %T, want a page's NavigationResult", res.JSON)
+			}
+			var tb *layout.Tab
+			for _, sp := range store.Snapshot().State.Spaces {
+				for _, p := range layout.Panes(sp.Root) {
+					for _, x := range p.Tabs {
+						if x.Kind == "projects" {
+							tb = x
+						}
+					}
+				}
+			}
 			if tb == nil || tb.Kind != "projects" || !maps.Equal(tb.Params, tt.want) && (len(tb.Params) != 0 || len(tt.want) != 0) {
 				t.Errorf("tab = %+v, want projects with %v", tb, tt.want)
 			}

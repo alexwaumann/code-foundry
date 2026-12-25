@@ -2004,7 +2004,7 @@
     {
       "name": "git.fetch",
       "title": "Git: Fetch",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+      "description": "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "category": "Git",
       "args": [
         {
@@ -2029,7 +2029,7 @@
             "project": "active"
           },
           "title": "Refresh Project Status",
-          "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+          "description": "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
           "category": "Project"
         }
       ]
@@ -4669,7 +4669,7 @@
     {
       "name": "project.edit",
       "title": "Edit Project",
-      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "category": "Project",
       "args": [
         {
@@ -4695,7 +4695,7 @@
             "project": "active"
           },
           "title": "Include Ignored Files in Search",
-          "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+          "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env.local, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
           "category": "Project",
           "ask": [
             "include-ignored"
@@ -4706,7 +4706,7 @@
     {
       "name": "git.init",
       "title": "Initialize Git",
-      "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
+      "description": "Make a project without git a git repository: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
       "category": "Project",
       "args": [
         {
@@ -4751,7 +4751,7 @@
     {
       "name": "project.new",
       "title": "New Project",
-      "description": "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
+      "description": "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
       "category": "Project",
       "args": [
         {

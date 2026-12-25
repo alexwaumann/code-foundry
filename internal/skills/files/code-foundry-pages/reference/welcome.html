@@ -168,7 +168,7 @@
     const markDictated = () => { setDictated(true); store.set("dictation", true).catch(() => {}); };
     const [hint, setHint] = useState("");
     const added = useProblem();
-    const addProject = () => { setHint(""); added.clear(); cf.run("project.add", {}).then(added.say).then((r) => { if (r.ok && r.message && /hint|code-foundry project add/i.test(r.message)) setHint(r.message); }); };
+    const addProject = () => { setHint(""); added.clear(); cf.invoke("project.add", {}).then(added.say).then((r) => { if (r.ok && r.message && /hint|code-foundry project add/i.test(r.message)) setHint(r.message); }); };
     const now = !step1 ? 1 : !hasProject ? 2 : !ran ? 3 : 4;
     const st = (n: number, done: boolean, locked = false): "done" | "now" | "next" | "locked" => done ? "done" : locked ? "locked" : now === n ? "now" : "next";
     const here = <Badge>start here</Badge>;

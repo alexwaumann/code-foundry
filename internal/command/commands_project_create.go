@@ -83,9 +83,10 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "project.new",
+			Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
 			JSON:  projectJSON,
 			Title: "New Project",
-			Description: "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch " +
+			Description: "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch " +
 				"(init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
 			Category: "Project",
 			Args: []ArgSpec{
@@ -102,6 +103,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 		},
 		Command{
 			Name:  "project.publish",
+			Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
 			JSON:  projectJSON,
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +
@@ -160,6 +162,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 		},
 		Command{
 			Name:  "project.delete",
+			Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
 			JSON:  NoJSON,
 			Title: "Delete Project",
 			Description: "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. " +

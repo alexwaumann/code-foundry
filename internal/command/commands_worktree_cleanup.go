@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // WorktreeCleaner lists the projects and removes one's landed worktrees. It cannot remove a
@@ -63,7 +64,8 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 	}
 	return r.RegisterAll(needs(projectB, needs(ops, Command{
 		Name:  "worktree.cleanup",
-		JSON:  reflect.TypeFor[WorktreeCleanup](),
+		Page:  &PageAction{Changes: []string{"worktree.list"}},
+		JSON:  reflect.TypeFor[pageapi.CleanedWorktrees](),
 		Title: "Clean Up Merged Worktrees",
 		Description: "Fetch, then remove the project's worktrees whose work is in origin/<default>: " +
 			"made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), " +

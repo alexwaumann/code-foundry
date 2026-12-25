@@ -65,3 +65,29 @@ func (PublishOwnerKind) Values() []string {
 type RepoVisibility string
 
 func (RepoVisibility) Values() []string { return []string{"public", "internal", "private"} }
+
+// DeletedBranch is what git.branch.delete deleted.
+type DeletedBranch struct {
+	Branch string `json:"branch"`
+	Local  bool   `json:"local" doc:"The branch was here, and is deleted."`
+	Remote bool   `json:"remote" doc:"With remote: origin had it, and it is deleted there."`
+}
+
+// CleanedWorktrees are the checkouts that worktree.cleanup removed.
+type CleanedWorktrees struct {
+	ProjectID string            `json:"projectId"`
+	Removed   []CleanedWorktree `json:"removed" doc:"In the project's order. Those that stay are not listed."`
+}
+
+// CleanupKind is why a cleanup could remove a checkout.
+type CleanupKind string
+
+func (CleanupKind) Values() []string { return []string{"merged", "squash-merged", "no-commits"} }
+
+// CleanedWorktree is a checkout that a cleanup removed.
+type CleanedWorktree struct {
+	Path   string      `json:"path"`
+	Branch string      `json:"branch,omitempty"`
+	Kind   CleanupKind `json:"kind,omitempty" doc:"merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout."`
+	Reason string      `json:"reason" doc:"Why it could go, for people to read."`
+}

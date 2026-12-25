@@ -15,8 +15,10 @@
 //
 // A read gives no token, password or key: what it returns is logged, shown and given to models.
 //
-// An action that the app has a command for needs no more than the line with plugin.ByCommand;
-// any other is a plugin.Actor. A navigation is a plugin.Navigator, provided by where it leads:
+// An action that the app has a command for is declared on the command (command.PageAction), and
+// `make gen` writes its operation and the line with plugin.ByCommand (actions_gen.go here and in
+// pluginsdk/pageapi). One whose arguments differ for a page, for a reason, is declared by hand,
+// with that line in a file here; any other action is a plugin.Actor. A navigation is a plugin.Navigator, provided by where it leads:
 // plugin.ToTab, InWindow or ToThread. If an operation uses something no provider has yet, add
 // that to Deps and to the daemon's pageProviders, whose test fails until it is there.
 package pageop
