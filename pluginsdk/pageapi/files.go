@@ -7,13 +7,14 @@ import "time"
 // pages are open), and in the home folder keys and the files where tools keep their tokens,
 // such as ~/.ssh, ~/.npmrc and ~/.config/gh/hosts.yml. What a symlink leads to counts. A path
 // that is refused, or outside those folders, is Invalid: the same call fails again, and
-// NotFound would tell a page that the file is not there.
+// NotFound would tell a page that the file is not there. A view of a File tab reads such a file
+// in its tab once the user has shown it, and nothing else of it.
 //
 // file.open shows a file to the user, and tells the page nothing of it. file.write writes
 // anywhere the user can, a key or a token too, but in Code Foundry's own data, and asks nobody.
 var (
 	// FileStat is file.stat.
-	FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
+	FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data, but for the file that the user showed the view of its File tab.")
 	// FileUnsaved is file.unsaved.
 	FileUnsaved = read[FileTarget, UnsavedText]("file.unsaved", OwnFile, "What the user typed in the view's file and has not saved, which the app holds: the view's own hand-ins (file.edit), or another tab's or window's, also from before the view was opened. Not-found when there is none. Only a plugin's view of a File tab reads it, and only for that tab's file: everybody else learns from file.stat that there is some, and nothing more.")
 	// FileRead is file.read.
