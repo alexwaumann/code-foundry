@@ -68,3 +68,11 @@ export function useDetail(target) {
     const texts = useResource("pr.get", target, { select: written });
     return useMemo(() => detailState(now, texts), [now.data, now.error, now.loading, texts.data, texts.error, texts.code]);
 }
+/**
+ * Where the tasks about the pull request go for this tab's thread (pr.get's work): undefined until
+ * the app answers, which it does from memory, asking GitHub for nothing. A read of its own, so that
+ * a thread that links the pull request does not send the rest again.
+ */
+export function useWork(target) {
+    return useResource("pr.get", target, { select: ["work"] }).data?.work;
+}

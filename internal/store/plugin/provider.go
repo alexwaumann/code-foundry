@@ -158,6 +158,13 @@ type CallerGuard[A, V any] interface {
 	Keep(by command.Asker, args A) (drop func(V) V, err error)
 }
 
+// CallerKeyed is for a CallerGuard whose drop is not the same for everybody who drops something:
+// pr.get's work leaves out the thread of the agent that asks. Only callers with the same key then
+// share a read.
+type CallerKeyed[A any] interface {
+	DropKey(by command.Asker, args A) string
+}
+
 // ReaderGuard is for the Reader of something that a thread in a sandbox is kept from by what
 // the arguments name, such as the text of a terminal of the user's (pageop terminals.go).
 // CheckReaders is an error when one of threads may not have what args name. They are the thread
@@ -265,14 +272,14 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 				return pageRead{}, err
 			}
 		}
-		drop, err := keep(r, call, args)
+		drop, dropKey, err := keep(r, call, args)
 		if err != nil {
 			return pageRead{}, argumentError(err)
 		}
 		n, ok := r.(Namer[A])
 		key, read, more := keyOf(op, args), r.Read, changes
 		if drop != nil {
-			key.args += " kept"
+			key.args += " kept" + dropKey
 		}
 		if b, ok := r.(PageBound[A, V]); ok && call.page != nil {
 			key.args += fmt.Sprintf("\x00page %p", call.page) // what is for one page is not another's
@@ -316,17 +323,22 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 	}}
 }
 
-// keep is CallerGuard.Keep for the caller of call, if r has one.
-func keep[A, V any](r Reader[A, V], call pageCall, args A) (func(V) V, error) {
+// keep is CallerGuard.Keep for the caller of call, if r has one, with CallerKeyed's key.
+func keep[A, V any](r Reader[A, V], call pageCall, args A) (func(V) V, string, error) {
 	g, ok := r.(CallerGuard[A, V])
 	if !ok {
-		return nil, nil
+		return nil, "", nil
 	}
 	by := call.by
 	if !call.pageless {
 		by.Outside = true
 	}
-	return g.Keep(by, args)
+	drop, err := g.Keep(by, args)
+	var key string
+	if k, ok := r.(CallerKeyed[A]); ok && drop != nil {
+		key = "\x00" + k.DropKey(by, args)
+	}
+	return drop, key, err
 }
 
 // argumentError is a Normalize error as a refusal. It ends a watch, except one that nobody can

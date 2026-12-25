@@ -1,7 +1,7 @@
 /** What the two pages ask the app for: the fields they show, and the types of what they get. */
 import { useMemo } from "react";
 import { detailState } from "./detail.js";
-import { useResource, type PullRequestDetail, type PullRequestList, type PullRequestTarget, type Selected } from "@cf/view";
+import { useResource, type PullRequestDetail, type PullRequestList, type PullRequestTarget, type Selected, type Work } from "@cf/view";
 
 /** A row's fields, each written whole from items: the check of what a page reads matches whole paths. */
 const row = [
@@ -81,4 +81,13 @@ export function useDetail(target: PullRequestTarget) {
   const now = useResource("pr.get", target, { select: standing });
   const texts = useResource("pr.get", target, { select: written });
   return useMemo(() => detailState(now, texts), [now.data, now.error, now.loading, texts.data, texts.error, texts.code]);
+}
+
+/**
+ * Where the tasks about the pull request go for this tab's thread (pr.get's work): undefined until
+ * the app answers, which it does from memory, asking GitHub for nothing. A read of its own, so that
+ * a thread that links the pull request does not send the rest again.
+ */
+export function useWork(target: PullRequestTarget): Work | undefined {
+  return useResource("pr.get", target, { select: ["work"] }).data?.work;
 }

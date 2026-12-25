@@ -102,8 +102,9 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			},
 		},
 		Command{
-			Name:  "project.publish",
-			Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
+			Name: "project.publish",
+			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
+			Page:  &PageAction{Changes: []string{"pr.get", "project.list", "worktree.list"}},
 			JSON:  projectJSON,
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +
@@ -161,8 +162,9 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			},
 		},
 		Command{
-			Name:  "project.delete",
-			Page:  &PageAction{Changes: []string{"project.list", "worktree.list"}},
+			Name: "project.delete",
+			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
+			Page:  &PageAction{Changes: []string{"pr.get", "project.list", "worktree.list"}},
 			JSON:  NoJSON,
 			Title: "Delete Project",
 			Description: "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. " +

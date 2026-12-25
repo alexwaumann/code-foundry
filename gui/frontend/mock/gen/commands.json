@@ -5110,7 +5110,7 @@
     {
       "name": "pr.task",
       "title": "Hand Pull Request Task to Thread",
-      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
       "category": "Pull Request",
       "args": [
         {
@@ -5158,8 +5158,13 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Send the task into this thread (as thread.send: mid-turn while it works) instead of starting one; not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters)",
+          "description": "Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "new",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Start a thread for it, wherever it would go otherwise; worktree, model, effort, focus and clone do too. Without thread or new it goes where pr.get's work says: into the thread that asks when that links the pull request (never an agent's own), to the review thread for a review, else to a new thread"
         },
         {
           "name": "worktree",
@@ -5207,7 +5212,7 @@
             "kind": "ask"
           },
           "title": "Ask About Pull Request",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
@@ -5218,7 +5223,7 @@
             "kind": "explain"
           },
           "title": "Explain Pull Request",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
@@ -5229,7 +5234,7 @@
             "kind": "findings"
           },
           "title": "Fix Pull Request Findings",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
@@ -5646,7 +5651,7 @@
     {
       "name": "pr.get",
       "title": "Show Pull Request",
-      "description": "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and ended; with --json also its reviews, conversations, commits and mergeability. A commit with more checks than are fetched says so (commit.checks.more), and commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. Name the pull request (repo and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll keeps current; --fresh asks GitHub now.",
+      "description": "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and ended; with --json also its reviews, conversations, commits, mergeability and where a task about it goes (work). A commit with more checks than are fetched says so (commit.checks.more), and commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. Name the pull request (repo and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll keeps current; --fresh asks GitHub now.",
       "category": "Pull Request",
       "args": [
         {
@@ -5664,7 +5669,7 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "A thread whose pull request it is: that of its branch, else the newest one it linked (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "A thread whose pull request it is: that of its branch, else the newest one it linked. With repo and number, the thread that asks, for work (or a unique suffix of 4+ characters) (default: the active thread)",
           "id": true,
           "contextBound": true
         },
@@ -5694,7 +5699,7 @@
             "fresh": "true"
           },
           "title": "Refresh Pull Request",
-          "description": "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and ended; with --json also its reviews, conversations, commits and mergeability. A commit with more checks than are fetched says so (commit.checks.more), and commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. Name the pull request (repo and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll keeps current; --fresh asks GitHub now.",
+          "description": "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and when it started and ended; with --json also its reviews, conversations, commits, mergeability and where a task about it goes (work). A commit with more checks than are fetched says so (commit.checks.more), and commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. Name the pull request (repo and number) or a thread (--thread, --context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll keeps current; --fresh asks GitHub now.",
           "category": "Pull Request",
           "available": true,
           "noPalette": true

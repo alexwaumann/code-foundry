@@ -304,6 +304,7 @@ type PullRequestDetail struct {
 	DefaultBranch  string      `json:"defaultBranch,omitempty" doc:"The repository's. Left out when it is not known."`
 	Viewer         ViewerScope `json:"viewer"`
 	Merging        Merging     `json:"merging"`
+	Work           Work        `json:"work" doc:"Where pr.task sends a task about it when no thread is named, for whoever asks. Of a thread's agent, never that thread."`
 	MergedBy       *Person     `json:"mergedBy,omitempty"`
 	MergeCommitSHA string      `json:"mergeCommitSha,omitempty"`
 	ClosedAt       time.Time   `json:"closedAt,omitzero"`
@@ -437,6 +438,38 @@ type Merging struct {
 	Blocker   MergeBlocker  `json:"blocker,omitempty" doc:"What keeps the user from merging it now: pr.merge refuses it. Left out when nothing does, as far as GitHub has said."`
 	Unknown   bool          `json:"unknown,omitempty" doc:"With no blocker: GitHub has not said yet whether it conflicts or what its rules ask, or the user's access is not known yet. pr.merge tries, and GitHub decides."`
 	Reason    string        `json:"reason,omitempty" doc:"The blocker, or what is not known, for people to read."`
+}
+
+// Work is where the tasks about a pull request go when nobody names a thread: what pr.task does
+// then, for the same caller. Only the user's own threads that link the pull request are places for
+// it (those of the sidebar, and Ember's), and the thread whose agent asks is none: it asks to hand
+// the work over.
+type Work struct {
+	Fix      WorkRoute     `json:"fix" doc:"For the tasks that push: checks, changes, conversations, conflicts and behind. They go to the thread that asks when that links the pull request, archived or not, and else to a new thread."`
+	Review   WorkRoute     `json:"review" doc:"A review goes to the thread that was handed this head to review, which is opened and sent nothing; else to the one handed a review last, for what changed since; else to a new thread."`
+	Reviewed *WorkReviewed `json:"reviewed,omitempty" doc:"The thread that reviews it. Left out when none does."`
+	Clones   string        `json:"clones,omitempty" doc:"owner/name, which a new thread clones first: no project is a clone of it."`
+}
+
+// WorkRoute is where one kind of task goes, and the other places it can go.
+type WorkRoute struct {
+	Goes   WorkPlace   `json:"goes"`
+	Places []WorkPlace `json:"places" doc:"Every place it can go, goes among them, in the order in which the app lists them."`
+}
+
+// WorkPlace is a thread that a task can go to, or a new thread.
+type WorkPlace struct {
+	ThreadID string `json:"threadId,omitempty" doc:"Left out for a new thread."`
+	Asks     bool   `json:"asks,omitempty" doc:"It is the thread that asks."`
+	Opens    bool   `json:"opens,omitempty" doc:"It was handed this head to review: pr.task names it and sends nothing."`
+}
+
+// WorkReviewed is the thread that reviews a pull request: the one handed its head, else the one
+// handed a review last.
+type WorkReviewed struct {
+	ThreadID string `json:"threadId"`
+	Head     string `json:"head,omitempty" doc:"The commit it was handed. Left out when that is not known."`
+	Current  bool   `json:"current" doc:"Whether that is the head now, or nothing says that it is not."`
 }
 
 // MergeBlocker is what keeps the user from merging a pull request now: it is closed or merged, a

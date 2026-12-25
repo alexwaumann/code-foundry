@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, ExternalLink, Eye, ShieldAlert } from "@cf/icons";
 import { view, useView } from "@cf/view";
-import type { Detail } from "./data.js";
+import { useWork, type Detail } from "./data.js";
 import type { Links } from "./discussion.js";
 import type { EditorProps } from "./compose.js";
-import { checkSummary, checkTone, readiness, taskLabels } from "./readiness.js";
+import { checkSummary, checkTone, readiness, taskButton } from "./readiness.js";
 
 type Props = Omit<EditorProps, "close"> & { links: Links };
 
-function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () => void }) {
+function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: { label: string; run: () => void } }) {
   const [all, expand] = useState(false);
   const { items: checkRuns, more: checkRunsTruncated } = detail.commit.checks;
   const summary = checkSummary(detail);
@@ -38,7 +38,7 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
       {checkRunsTruncated && <button className="text-link" onClick={links.github}>More checks on GitHub</button>}
     </div>
     <div className="check-actions">
-      {fix && <button className="control" onClick={fix}>Fix in new thread</button>}
+      {fix && <button className="control" onClick={fix.run}>{fix.label}</button>}
       {!!total && <button className="control" aria-expanded={all} onClick={() => expand(!all)}>
         {all ? "Show less" : "All " + total + (total === 1 ? " check" : " checks")} <ChevronDown />
       </button>}
@@ -50,9 +50,12 @@ export function Requirements({ target, detail, login, actions, writable, links }
   const grants = useView()?.commands;
   const rows = readiness(detail, login).rows;
   const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
-  const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy;
+  // A task's button waits for where the task goes, as the window's does.
+  const work = useWork(target);
+  const fix = work && rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy ?
+    { label: taskButton("checks", work), run: () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) } : undefined;
   return <div className="requirements">
-    <Runs detail={detail} links={links} fix={fix ? () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) : undefined} />
+    <Runs detail={detail} links={links} fix={fix} />
     {rows.filter(row => row.check !== "rollup").map(row => {
       const approval = row.check === "approval";
       const request = row.requested;
@@ -68,9 +71,9 @@ export function Requirements({ target, detail, login, actions, writable, links }
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>
         {row.link && grants?.includes("url.open") && <button className="control" disabled={!!actions.busy}
           onClick={() => links.external(row.link!)}>Approve on GitHub <ExternalLink /></button>}
-        {kind && grants?.includes("pr.task") && <button className="control" disabled={!!actions.busy || !writable}
+        {kind && work && grants?.includes("pr.task") && <button className="control" disabled={!!actions.busy || !writable}
           onClick={() => void actions.run(kind, () => view.invoke("pr.task", { ...target, kind }))}>
-          {taskLabels[kind]} in new thread
+          {taskButton(kind, work)}
         </button>}
       </section>;
     })}

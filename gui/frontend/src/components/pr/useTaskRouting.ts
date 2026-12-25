@@ -1,93 +1,44 @@
 /**
- * The threads a readiness box's task buttons route between (taskRouting, and reviewRouting
- * for the review-request rows), read once per box: every thread that links the pull
- * request, as the few fields routing reads (TaskThread). The selectors return string keys
- * compared with useShallow, so a thread elsewhere changing, or a field routing does not
- * read, re-renders nothing.
+ * The routings of a readiness box's task buttons (taskRouting, and reviewRouting for the
+ * review-request rows): the daemon's answer for the thread that asks (pr.get's work), with the
+ * threads it names by their names now.
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { PullRequestDetailView } from "@/api/gh";
-import type { LinkedPullRequestView, ThreadView } from "@/api/threads";
-import { inSidebar, type ThreadsById } from "@/lib/inSidebar";
-import { EMBER_RESIDENT } from "@/stores/ember";
-import { useProjectsStore } from "@/stores/projects";
-import { isOwned, useThreadsStore } from "@/stores/threads";
-import { useUiStore } from "@/stores/ui";
+import type { PrWorkView } from "@/api/prWork";
+import { usePrWork } from "@/stores/prWork";
+import { useThreadsStore } from "@/stores/threads";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { reviewRouting, type ReviewRouting } from "./reviewRouting";
-import { isProjectRepo, linkTo, taskRouting, type TaskRouting, type TaskThread } from "./taskRouting";
+import { reviewRoutingOf, type ReviewRouting } from "./reviewRouting";
+import { routingOf, type TaskRouting } from "./taskRouting";
 
-const SEP = "\u0000";
-
-type Repo = Pick<PullRequestDetailView["pullRequest"], "repoSlug" | "headSha">;
-
-/**
- * Whether a thread is one of the user's own: Ember's, or a thread the sidebar lists (the
- * sidebar's rules: not a plugin's or a resident's (isOwned), and not a child whose creator
- * is alive (inSidebar)).
- */
-export function userThread(t: Pick<ThreadView, "createdBy" | "owner" | "resident">, byId: ThreadsById): boolean {
-  return t.resident === EMBER_RESIDENT || (!isOwned(t) && inSidebar(t, byId));
-}
-
-/** What a thread's link to the pull request says of a review (LinkedPullRequestView's fields); null for no link. */
-type Link = Pick<LinkedPullRequestView, "role" | "reviewHeadSha" | "reviewedAt">;
-
-/** A thread's TaskThread as a key (decodeTaskThreads reads it back). `link` is its row for the pull request, null when none. */
-export function encodeTaskThread(t: ThreadView, link: Link | null, user: boolean): string {
-  const activity = t.lastActivityAtMs ?? t.createdAtMs ?? 0;
-  const flag = (b: boolean) => (b ? "1" : "");
-  const review = link?.role === "review";
-  return [t.id, flag(t.archivedAtMs !== null), String(activity), flag(link !== null), flag(user), flag(review), review ? link.reviewHeadSha : "", String(review ? (link.reviewedAt ?? 0) : 0), t.name].join(SEP);
-}
-
-export function decodeTaskThreads(keys: readonly string[]): TaskThread[] {
-  return keys.map((k) => {
-    const [id = "", archived = "", activity = "0", links = "", user = "", review = "", reviewHeadSha = "", reviewedAt = "0", ...name] = k.split(SEP);
-    return {
-      id,
-      archived: archived === "1",
-      activity: Number(activity),
-      links: links === "1",
-      user: user === "1",
-      role: review === "1" ? "review" : "none",
-      reviewHeadSha,
-      reviewedAt: Number(reviewedAt),
-      name: name.join(SEP),
-    };
-  });
-}
-
-/** A readiness box's routings: every task kind's (taskRouting), and the review-request rows' (reviewRouting). */
+/** A readiness box's routings: every task kind's but review's (tasks), and the review rows' (review). */
 export interface RowRouting {
   tasks: TaskRouting;
   review: ReviewRouting;
 }
 
+/** The threads that w names, each once. */
+export function workThreads(w: PrWorkView | null): string[] {
+  if (!w) return [];
+  const ids = [...w.fix.places, ...w.review.places].map((p) => p.threadId);
+  if (w.reviewed) ids.push(w.reviewed.threadId);
+  return [...new Set(ids.filter(Boolean))];
+}
+
+/** The routings for w, threads named by names (the id when unnamed or unknown). */
+export function rowRouting(w: PrWorkView, names: Readonly<Record<string, string>>): RowRouting {
+  const name = (id: string) => names[id]?.trim() || id;
+  return { tasks: routingOf(w.fix, w.clones, name), review: reviewRoutingOf(w, name) };
+}
+
 /**
- * The routings for ref's task buttons: the selection, the threads that link ref (matched
- * on the panel's slug or GitHub's current one) and whether the repository is a project
- * (true until projects have loaded: no clone hint on a guess); the review rows also read
- * the head.
+ * The routings of ref's task buttons for the thread that asks: the selected one in the window, a
+ * page's own in its dialog. Null until the daemon has answered for ref.
  */
-export function useTaskRouting(ref: PrRef, pr: Repo): RowRouting {
-  const selection = useUiStore((s) => (s.selection.kind === "thread" ? s.selection.id : null));
-  const isProject = useProjectsStore((s) => !s.loaded || s.order.some((id) => isProjectRepo([s.byId[id]?.githubSlug ?? ""], ref.slug, pr.repoSlug)));
-  const keys = useThreadsStore(
-    useShallow((s) => {
-      const out: string[] = [];
-      for (const t of Object.values(s.byId)) {
-        const link = linkTo(t.linkedPullRequests, ref, pr.repoSlug);
-        if (!link) continue;
-        out.push(encodeTaskThread(t, link, userThread(t, s.byId)));
-      }
-      return out;
-    }),
-  );
-  const head = pr.headSha;
-  return useMemo(() => {
-    const threads = decodeTaskThreads(keys);
-    return { tasks: taskRouting({ selection, ref, threads, isProject }), review: reviewRouting({ ref, headSha: head, threads, isProject }) };
-  }, [selection, ref, keys, isProject, head]);
+export function useTaskRouting(ref: PrRef, thread: string | null): RowRouting | null {
+  const work = usePrWork(ref, thread);
+  const ids = useMemo(() => workThreads(work), [work]);
+  const names = useThreadsStore(useShallow((s) => ids.map((id) => s.byId[id]?.name ?? "")));
+  return useMemo(() => (work ? rowRouting(work, Object.fromEntries(ids.map((id, i) => [id, names[i] ?? ""]))) : null), [work, ids, names]);
 }

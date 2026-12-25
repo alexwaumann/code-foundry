@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
-import type { Check, Checks, Mergeable, MergeBlocker, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
-import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands } from "../src/readiness";
+import type { Check, Checks, WorkPlace, Mergeable, MergeBlocker, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
+import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands, taskButton } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: MergeMethod[] = ["rebase", "squash"];
@@ -196,4 +196,14 @@ it("lets go of what an action said once the pull request is not as it left it", 
   expect(during("merge")).toEqual(["merged"]);
   expect(during("merge", true)).toEqual(["open", "draft", "auto"]);
   expect(during("revert")).toEqual(["merged"]);
+});
+
+it("names where a task goes as the app's work says, for the tab's thread", () => {
+  const work = (fix: WorkPlace, review: WorkPlace) => ({ fix: { goes: fix, places: [fix] }, review: { goes: review, places: [review] } });
+  const fresh = {}, here = { threadId: "s-1", asks: true };
+  expect(taskButton("checks", work(here, fresh))).toBe("Fix in this thread");
+  expect(taskButton("conflicts", work(fresh, fresh))).toBe("Resolve in new thread");
+  expect(taskButton("review", work(here, fresh))).toBe("Review in new thread");
+  expect(taskButton("review", work(fresh, { threadId: "s-2" }))).toBe("Re-review in same thread");
+  expect(taskButton("review", work(fresh, { threadId: "s-2", opens: true }))).toBe("Open thread");
 });

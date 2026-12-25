@@ -30,6 +30,7 @@ import { statusRegistry } from "@/lib/statusRegistry";
 import { cn } from "@/lib/utils";
 import { openUrl, pullRequestKey, useViewerLogin } from "@/stores/gh";
 import { revertPullRequest, setAutoMerge, setPullRequestDraft, toggleSection, useMergingMethod, usePrPanelStore, usePullRequestChange } from "@/stores/prPanel";
+import { useUiStore } from "@/stores/ui";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { AutoMergeButton } from "./AutoMergeButton";
 import { Avatar } from "./Avatar";
@@ -307,19 +308,21 @@ const rowTitle = (row: ReadinessRow) => (
  * at the right (under the text below 480px): the row's thread task (TaskButton), Approve on
  * GitHub, or for checks All N checks. A checks card lists its failing and pending checks. A
  * review-request row routes by its review thread (reviewRouting), which then names the
- * line under the title (ReviewThreadLine).
+ * line under the title (ReviewThreadLine). Where a task goes is the daemon's (routing), and the
+ * button waits for it.
  */
-function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessRow; d: PullRequestDetailView; prRef: PrRef; tabKey: string; viewer: string; routing: RowRouting }) {
+function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessRow; d: PullRequestDetailView; prRef: PrRef; tabKey: string; viewer: string; routing: RowRouting | null }) {
   const Icon = icons[row.icon];
   const verb = taskVerb(row.task, d, viewer);
   const checks = row.id === "checks" && d.checks.length > 0;
   const listed = useMemo(() => (checks ? cardChecks(d.checks) : []), [checks, d.checks]);
   const expandable = checks && (listed.length < d.checks.length || d.checksTruncated);
   const open = useChecksOpen(tabKey) && expandable;
-  const task = row.task !== null && verb !== null;
+  // The button waits for where the daemon sends the task (routing).
+  const task = row.task !== null && verb !== null && routing !== null;
   const review = row.task === "review" && verb !== null;
-  const menu = useMemo(() => (row.task === null || verb === null ? null : review ? reviewMenu(routing.review) : taskMenu(row.task, verb, routing.tasks)), [row.task, verb, review, routing]);
-  const reviewThread = review && routing.review.state !== "none";
+  const menu = useMemo(() => (row.task === null || verb === null || routing === null ? null : review ? reviewMenu(routing.review) : taskMenu(row.task, verb, routing.tasks)), [row.task, verb, review, routing]);
+  const reviewThread = review && routing !== null && routing.review.state !== "none";
   const approve = row.action?.kind === "approve-workflow" ? row.action.url : null;
   // A card with a button that takes room (a task, Approve) wraps it under the text when narrow; All N checks stays at the right.
   const wraps = task || approve !== null;
@@ -390,7 +393,9 @@ function PassedRow({ row, d, tabKey }: { row: ReadinessRow; d: PullRequestDetail
  */
 function Cards({ issues, passed, d, prRef, tabKey }: { issues: readonly ReadinessRow[]; passed: readonly ReadinessRow[]; d: PullRequestDetailView; prRef: PrRef; tabKey: string }) {
   const viewer = useViewerLogin();
-  const routing = useTaskRouting(prRef, d.pullRequest);
+  // Tasks go where the daemon says for the selected thread.
+  const selection = useUiStore((s) => (s.selection.kind === "thread" ? s.selection.id : null));
+  const routing = useTaskRouting(prRef, selection);
   if (issues.length === 0 && passed.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-2 px-4 pt-3 @max-[340px]:px-3" data-testid="pr-readiness" aria-label="Merge readiness">

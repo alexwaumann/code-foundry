@@ -254,6 +254,11 @@ The user writes questions directly in the dialog. Pass no question,
 thread, model or prompt. Success returns null data. Respect a declined
 or cancelled action and never retry it automatically.
 
+To say on the button where a task would go, read `pr.get` with `select: "work"`. Its
+`work.fix.goes` (the tasks that push) and `work.review.goes` name a `threadId`, or none for
+a new thread; `opens` means that thread reviewed this head already, so the review only
+opens it. The dialog starts from the same answer.
+
 ### Opening tabs
 
 On the destination read `snapshot.model`. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item

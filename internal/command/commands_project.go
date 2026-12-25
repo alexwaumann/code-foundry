@@ -183,8 +183,9 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 		},
 		Command{
-			Name:         "project.remove",
-			Page:         &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "project.list", "worktree.list"}},
+			Name: "project.remove",
+			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
+			Page:         &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"}},
 			JSON:         NoJSON,
 			Title:        "Remove Project",
 			Description:  "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",

@@ -1,7 +1,9 @@
 /**
  * The readiness box's thread tasks (pr.task, internal/command/commands_prtask.go): hands
  * one of a pull request's issues to a thread, sent into it (--thread, mid-turn like any
- * send) or to a new thread on the head branch that the daemon starts and focuses. One run
+ * send) or to a new thread on the head branch that the daemon starts and focuses (--new), or
+ * where the daemon says without either (pr.get's work). A review that a thread already has of
+ * this head is not sent again: the daemon names that thread (opened), which is opened. One run
  * per pull request and kind at a time; the row's button shows it (`running`). A task sent
  * to a parent goes to the thread whose own link it is (the daemon's forward,
  * viaThreadId): "Sent to <owner> for this thread", with Open selecting the owner.
@@ -13,6 +15,7 @@ import { prTaskArgs, type TaskTarget } from "@/components/pr/taskRouting";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { pullRequestKey } from "./gh";
+import { openThread } from "./openThread";
 import { openStartedThread } from "./prThreads";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
@@ -26,21 +29,26 @@ export const usePrTasksStore = create<PrTasksState>()(() => ({ running: {} }));
 
 export const taskKey = (ref: PrRef, kind: TaskKind): string => `${pullRequestKey(ref.slug, ref.number)}\u0000${kind}`;
 
-/** What pr.task's result says: the thread the task went to (empty when none), whether it was sent into it, and the thread it was forwarded from (empty when none). */
+/**
+ * What pr.task's result says: the thread the task went to (empty when none), whether it was sent
+ * into it, the thread it was forwarded from (empty when none), and whether nothing was sent
+ * because that thread has the review already (opened).
+ */
 export interface TaskResult {
   threadId: string;
   sent: boolean;
   viaThreadId: string;
+  opened: boolean;
 }
 
 /** pr.task's result JSON (PRTaskResult). */
 export function parseTaskResult(resultJson: string): TaskResult {
   try {
-    const v = JSON.parse(resultJson) as { threadId?: unknown; sent?: unknown; viaThreadId?: unknown } | null;
+    const v = JSON.parse(resultJson) as { threadId?: unknown; sent?: unknown; viaThreadId?: unknown; opened?: unknown } | null;
     const str = (x: unknown) => (typeof x === "string" ? x : "");
-    return { threadId: str(v?.threadId), sent: v?.sent === true, viaThreadId: str(v?.viaThreadId) };
+    return { threadId: str(v?.threadId), sent: v?.sent === true, viaThreadId: str(v?.viaThreadId), opened: v?.opened === true };
   } catch {
-    return { threadId: "", sent: false, viaThreadId: "" };
+    return { threadId: "", sent: false, viaThreadId: "", opened: false };
   }
 }
 
@@ -71,7 +79,7 @@ export function taskToast(message: string, sent: boolean): string {
  * Whether a result is the daemon's answer for a removed thread (removedWaitResult, exit
  * 1): no thread id and nothing sent. The task went nowhere.
  */
-export const taskWentNowhere = (out: Pick<TaskResult, "threadId" | "sent">): boolean => out.threadId === "" && !out.sent;
+export const taskWentNowhere = (out: Pick<TaskResult, "threadId" | "sent" | "opened">): boolean => out.threadId === "" && !out.sent && !out.opened;
 
 const selectedThread = (): string | null => {
   const sel = useUiStore.getState().selection;
@@ -79,7 +87,8 @@ const selectedThread = (): string | null => {
 };
 
 /**
- * Runs pr.task for kind into target. Resolves the thread's id, or null when it failed
+ * Runs pr.task for kind into target, or where the daemon says when target is null (pr.get's
+ * work for the selected thread). Resolves the thread's id, or null when it failed
  * (toasted by runCommandForResult with the daemon's error), went nowhere (the target
  * thread was removed: the daemon's message toasts as an error, without Open), or the same
  * task for this pull request is already running (a second press sends nothing). Otherwise
@@ -88,9 +97,10 @@ const selectedThread = (): string | null => {
  * FocusThread has selected already) nothing is toasted: the thread shows the task. A forwarded task's toast names the owner and the
  * sender (forwardToast; "this thread" is the one selected when the task was run, not
  * when the answer came); Open selects the owner (a child thread opens like one picked in
- * the thread info card's lineage group).
+ * the thread info card's lineage group). A review the daemon did not send, as the thread has it
+ * already (opened), opens that thread and says so.
  */
-export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget): Promise<string | null> {
+export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget | null): Promise<string | null> {
   const key = taskKey(ref, kind);
   if (usePrTasksStore.getState().running[key]) return null;
   // The thread the button was pressed in: "for this thread" means it, whatever is
@@ -105,7 +115,12 @@ export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget):
       notify({ level: "error", title: "Nothing was sent", description: res.message || "The thread was removed." });
       return null;
     }
-    const id = out.threadId || (target.threadId ?? "");
+    const id = out.threadId || (target?.threadId ?? "");
+    if (out.opened) {
+      openThread(id);
+      if (res.message) notify({ level: "neutral", title: "Already reviewed", description: res.message });
+      return id;
+    }
     const open = id !== "" && selectedThread() !== id;
     if (res.message && open) {
       const action = {

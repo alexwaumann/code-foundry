@@ -165,7 +165,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantCode:   connect.CodeUnavailable,
 			wantErrMsg: "cloned a/b into /cf/projects/a/b, which stays a project: fetch origin/fix/it: network down"},
 		{name: "not a project: a failed thread start after the clone says the clone stays",
-			args: args("a/b", "review"),
+			args: args("a/b", "review", "new", "true"),
 			setup: func(f *prThreadFixture) {
 				fork(f)
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b"}
@@ -700,7 +700,12 @@ func TestPullRequestTask(t *testing.T) {
 			if !slices.Equal(f.cloned, tt.wantCloned) {
 				t.Errorf("cloned = %v, want %v", f.cloned, tt.wantCloned)
 			}
-			threadReqs := f.thread.Requests()
+			// Where a task goes when nobody says is TestPullRequestTaskRoute's: here the list of
+			// threads that it reads is left out.
+			threadReqs := slices.DeleteFunc(f.thread.Requests(), func(r any) bool {
+				_, listed := r.(*v1.ListThreadsRequest)
+				return listed
+			})
 			if len(threadReqs) != len(tt.wantThread) {
 				t.Fatalf("thread requests = %v, want %v", threadReqs, tt.wantThread)
 			}

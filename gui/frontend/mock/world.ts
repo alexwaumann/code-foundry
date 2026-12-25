@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { heldCall, MockRequests, tildePath } from "./requests";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
+import { workOf } from "./prGet";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
@@ -3535,8 +3536,8 @@ export class World {
    * operation_read.go). A method here, so the command areas reach the page reads without
    * importing them: the reads import some of those areas.
    */
-  operationResult(resource: string, args: Record<string, unknown> = {}, signal?: AbortSignal, thread?: string): Promise<unknown> {
-    return operationResult(this, resource, args, signal, thread);
+  operationResult(resource: string, args: Record<string, unknown> = {}, signal?: AbortSignal, thread?: string, by?: ChatAsker): Promise<unknown> {
+    return operationResult(this, resource, args, signal, thread, by);
   }
 
   /** Registry.Recheck: what the yes to a request's call was given for has changed since its question (Command.AskedAgain). */
@@ -6409,6 +6410,7 @@ export class World {
         return w;
       },
       thread: (id) => this.threads.get(id),
+      work: (slug, canon, n, head, asker, self) => workOf(this, slug, canon, n, head, asker, self),
       linkReview: (id, ref, headSha) => {
         this.linkPullRequestByHand(id, ref, { headSha });
       },

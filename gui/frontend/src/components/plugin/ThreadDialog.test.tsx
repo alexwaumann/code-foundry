@@ -5,7 +5,7 @@ import { useThreadPrompt, type ThreadRequest } from "./useThreadPrompt";
 import type { ThreadOutcome } from "./pageAction";
 
 const services = vi.hoisted(() => ({
-  start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"],
+  start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
   review: { state: "current", thread: { id: "old", name: "Current review" },
     default: { kind: "open", threadId: "old", name: "Current review" },
     targets: [{ kind: "open", threadId: "old", name: "Current review" }, { kind: "new", threadId: null, clones: "" }] },
@@ -16,7 +16,12 @@ vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
 vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
 vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" } }), useViewerLogin: () => "aria" }));
 vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
-vi.mock("@/components/pr/useTaskRouting", () => ({ useTaskRouting: () => ({ review: services.review }) }));
+vi.mock("@/components/pr/useTaskRouting", () => ({
+  useTaskRouting: (_pr: unknown, thread: string | null) => {
+    services.asked.push(thread);
+    return { review: services.review };
+  },
+}));
 vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }] }) }));
 vi.mock("@/components/pr/useSpaceThreads", () => ({
   useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
@@ -37,14 +42,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(intent: ThreadRequest["intent"], recheck = vi.fn(async () => {})) {
+function mount(intent: ThreadRequest["intent"], recheck = vi.fn(async () => {}), thread?: string) {
   const { result } = renderHook(useThreadPrompt);
   const controller = new AbortController();
   let answer!: Promise<ThreadOutcome>;
   act(() => { answer = result.current.prompt(intent, controller.signal, recheck); });
   const request = result.current.request;
   if (!request) throw new Error("Missing thread request");
-  const ui = render(<ThreadDialog {...request} />);
+  const ui = render(<ThreadDialog {...request} thread={thread} />);
   const arm = () => { act(() => { vi.advanceTimersByTime(CONFIRM_ARM_MS + 10); }); };
   function submit(label: string) {
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -106,6 +111,16 @@ it("opens a review on the current head without sending a second task", async () 
   });
   expect(services.open).toHaveBeenCalledExactlyOnceWith("old");
   expect(services.task).not.toHaveBeenCalled();
+});
+
+it("asks where a task goes for the page's own thread, and for none from a page of none", () => {
+  services.asked.length = 0;
+  mount({ ...ask, operation: "task", kind: "review" }, undefined, "s-page");
+  expect(new Set(services.asked)).toEqual(new Set(["s-page"]));
+  cleanup();
+  services.asked.length = 0;
+  mount({ ...ask, operation: "task", kind: "review" });
+  expect(new Set(services.asked)).toEqual(new Set([null]));
 });
 
 it("sends a new review only after explicitly choosing it", async () => {

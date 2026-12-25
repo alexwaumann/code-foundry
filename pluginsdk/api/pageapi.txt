@@ -1944,6 +1944,7 @@ PullRequestDetail.Refreshing bool `json:"refreshing"`
 PullRequestDetail.ReviewThreads PullRequestReviewThreads `json:"reviewThreads"`
 PullRequestDetail.Reviewers PullRequestReviewers `json:"reviewers"`
 PullRequestDetail.Viewer ViewerScope `json:"viewer"`
+PullRequestDetail.Work Work `json:"work"`
 type PullRequestHead struct
 PullRequestHead.Branch string `json:"branch,omitempty"`
 PullRequestHead.Repo string `json:"repo,omitempty"`
@@ -3204,6 +3205,22 @@ WaitTargetKind has "timer"
 func (WaitTargetKind) Values() []string
 type WatchOp[A, R any] struct
 WatchOp embeds Operation
+type Work struct
+Work.Clones string `json:"clones,omitempty"`
+Work.Fix WorkRoute `json:"fix"`
+Work.Review WorkRoute `json:"review"`
+Work.Reviewed *WorkReviewed `json:"reviewed,omitempty"`
+type WorkPlace struct
+WorkPlace.Asks bool `json:"asks,omitempty"`
+WorkPlace.Opens bool `json:"opens,omitempty"`
+WorkPlace.ThreadID string `json:"threadId,omitempty"`
+type WorkReviewed struct
+WorkReviewed.Current bool `json:"current"`
+WorkReviewed.Head string `json:"head,omitempty"`
+WorkReviewed.ThreadID string `json:"threadId"`
+type WorkRoute struct
+WorkRoute.Goes WorkPlace `json:"goes"`
+WorkRoute.Places []WorkPlace `json:"places"`
 type WorkspaceEditArgs struct
 WorkspaceEditArgs.AddProject string `json:"addProject,omitempty"`
 WorkspaceEditArgs.Primary string `json:"primary,omitempty"`

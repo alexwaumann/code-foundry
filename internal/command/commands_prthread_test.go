@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -350,7 +351,8 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 				if _, err := f.reg.Invoke(context.Background(), command.Context{}, c.name, args); err != nil {
 					t.Fatal(err)
 				}
-				reqs := f.thread.Requests()
+				// Without a thread the rule asks for the threads first (commands_prtask_route.go).
+				reqs := slices.DeleteFunc(f.thread.Requests(), func(r any) bool { _, list := r.(*v1.ListThreadsRequest); return list })
 				if len(reqs) != 1 {
 					t.Fatalf("thread requests = %v", reqs)
 				}

@@ -75,8 +75,9 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 	}
 	return r.RegisterAll(
 		Command{
-			Name:  "project.add",
-			Page:  &PageAction{Changes: []string{"pr.list", "project.list", "worktree.list"}},
+			Name: "project.add",
+			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
+			Page:  &PageAction{Changes: []string{"pr.get", "pr.list", "project.list", "worktree.list"}},
 			JSON:  projectJSON,
 			Title: "Add Project",
 			Description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. " +

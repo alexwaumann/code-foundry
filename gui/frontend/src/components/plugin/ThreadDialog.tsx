@@ -97,14 +97,16 @@ function Link({ request }: { request: ThreadRequest }) {
     description={ids.length ? "Choose a thread in this space. The link is permanent." : "Open a thread in this space first."} />;
 }
 
-function Task({ request, detail, kind }: { request: ThreadRequest; detail: PullRequestDetailView; kind: TaskKind }) {
+/** A task's choices: where the daemon would send it for the page's thread (thread), first. */
+function Task({ request, detail, kind, thread }: { request: ThreadRequest; detail: PullRequestDetailView; kind: TaskKind; thread: string | null }) {
   const { pr } = request.intent;
-  const routing = useTaskRouting(pr, detail.pullRequest);
+  const routing = useTaskRouting(pr, thread);
   const readiness = useReadiness(detail);
   const verb = taskVerb(kind, detail, useViewerLogin());
   if (!verb || !readiness.rows.some(r => r.task === kind)) {
     return <Prompt request={request} heading="Task unavailable" choices={[]} description="Check the latest pull request status and your access." />;
   }
+  if (!routing) return <Prompt request={request} heading="Check pull request status" choices={[]} description="Checking available tasks…" />;
   const menu = kind === "review" ? reviewMenu(routing.review) : taskMenu(kind, verb, routing.tasks);
   const choices = menu.items.map(({ target, text, hint }) => ({
     id: JSON.stringify([detail.pullRequest.headSha, target]), label: target.kind === "open" ? "Open " + target.name : text,
@@ -124,7 +126,7 @@ function Task({ request, detail, kind }: { request: ThreadRequest; detail: PullR
   return <Prompt request={request} heading={menu.title} description={description} choices={choices} warn={pushes(kind)} />;
 }
 
-function TaskRequest({ request, kind }: { request: ThreadRequest; kind: TaskKind }) {
+function TaskRequest({ request, kind, thread }: { request: ThreadRequest; kind: TaskKind; thread: string | null }) {
   const { pr } = request.intent;
   const key = pullRequestKey(pr.slug, pr.number);
   const entry = useResource(pullRequestDetailResource, key);
@@ -133,7 +135,7 @@ function TaskRequest({ request, kind }: { request: ThreadRequest; kind: TaskKind
     return <Prompt request={request} heading="Check pull request status" choices={[]} description={
       entry?.error || detail?.fetchFailed ? "Could not verify the latest status. Refresh and try again." : "Checking available tasks…"} />;
   }
-  return <Task request={request} kind={kind} detail={detail} />;
+  return <Task request={request} kind={kind} detail={detail} thread={thread} />;
 }
 
 const starts = {
@@ -142,10 +144,11 @@ const starts = {
   fix: ["Fix findings", "Start a new thread to edit code for review findings and failed checks. This may create a worktree on the PR branch."],
 } as const;
 
-export default function ThreadDialog(request: ThreadRequest) {
+/** `thread` is the page's own thread, null for a page of none: a task goes there when it links the pull request. */
+export default function ThreadDialog({ thread = null, ...request }: ThreadRequest & { thread?: string | null }) {
   const { intent } = request;
   if (intent.operation === "link") return <Link request={request} />;
-  if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} />;
+  if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} thread={thread} />;
   const { operation, pr } = intent;
   const [title, description] = starts[operation];
   if (operation === "ask") return <ComposeDialog caller={intent.caller} questionFor={pr.slug + " #" + String(pr.number)}

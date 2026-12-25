@@ -33,9 +33,9 @@ var (
 	// PROpen is pr.open.
 	PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage, changes(), "Opens the pull request in a tab.")
 	// PRTask is pr.task.
-	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.list", "mcp.list", "thread.read"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
+	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("pr.get", "thread.list", "mcp.list", "thread.read"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
 	// ThreadPRLink is thread.pr.link.
-	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("thread.list"), "Links the pull request to a thread that the user picks.")
+	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Links the pull request to a thread that the user picks.")
 )
 
 // PullRequestTarget names a pull request.
@@ -66,7 +66,7 @@ func (PRRelation) Values() []string {
 type PRGetArgs struct {
 	Repo   string `json:"repo,omitempty" doc:"owner/name"`
 	Number *int32 `json:"number,omitempty" min:"1"`
-	Thread Thread `json:"thread,omitempty" doc:"Without repo and number: the thread whose pull request it is, that of its branch or else the newest one it linked. The thread of a plugin's tab, or the one that asks at the command line, if left out."`
+	Thread Thread `json:"thread,omitempty" doc:"Without repo and number: the thread whose pull request it is, that of its branch or else the newest one it linked. With them: the thread that asks, which work answers for. The thread of a plugin's tab, or the one that asks at the command line, if left out."`
 	Fresh  bool   `json:"fresh,omitempty" doc:"Ask GitHub again now. A watch gets what the polls bring."`
 }
 
