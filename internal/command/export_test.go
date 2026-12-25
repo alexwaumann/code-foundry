@@ -1,6 +1,8 @@
 package command
 
 import (
+	"context"
+	"slices"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/request"
@@ -56,4 +58,29 @@ func RenameForTest(t *testing.T, to, why map[string]string) {
 		*table = merged
 		t.Cleanup(func() { *table = before })
 	}
+}
+
+// OnRun has f called in place of command name's own Run: the test sees whether the call got as
+// far as running.
+func (r *Registry) OnRun(name string, f func(context.Context) (Result, error)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if c, ok := r.cmds[name]; ok {
+		c.Run = func(ctx context.Context, _ Context, _ Args) (Result, error) { return f(ctx) }
+	}
+}
+
+// WatchedAsking are the commands that ask and have a --watch: WatchRequest follows their read
+// without Asks, so each must be a read that refuses its readers itself.
+func (r *Registry) WatchedAsking() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []string
+	for name, c := range r.cmds {
+		if c.Asks != nil && c.watches {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }

@@ -29,12 +29,16 @@ import (
 // SkillBackend is the skill store (*skill.Store) as the skill.* commands use it.
 type SkillBackend interface {
 	Snapshot() *skill.Snapshot
+	// EnsureLoaded reads once when nothing has been read yet, as every operation does first.
+	EnsureLoaded(ctx context.Context)
 	Refresh(ctx context.Context) error
 	EntryRef(name string, kind marketplace.Kind) (marketplace.Entry, error)
 	Install(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Enable(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Disable(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Update(ctx context.Context, name string, kind marketplace.Kind) ([]skill.Change, error)
+	// UpdateAsked is Update held to the offers the user was asked about, by ID (skill.Store.UpdateAsked).
+	UpdateAsked(ctx context.Context, name string, kind marketplace.Kind, asked map[string]string) ([]skill.Change, error)
 	Updates(kind marketplace.Kind) []skill.Installed
 	Uninstall(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Setup(ctx context.Context, name string) (skill.SetupPlan, error)
@@ -128,9 +132,19 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				"~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. " +
 				"New threads pick it up at once.",
 			Category: "Skill",
-			Args:     []ArgSpec{nameArg, kindArg},
+			Args:     []ArgSpec{nameArg, kindArg, askedEntryArg},
 			Asks:     installSkillAsk(d.Skills),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if asked := a.String(askedEntryArg.Name); asked != "" {
+					d.Skills.EnsureLoaded(ctx)
+					e, err := d.Skills.EntryRef(a.String("skill"), kindOf(a))
+					if err != nil {
+						return Result{}, skillErr(err)
+					}
+					if entryDigest(e) != asked {
+						return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s in the marketplaces is not what the user was asked about any more; nothing was installed", a.String("skill")))
+					}
+				}
 				ch, err := d.Skills.Install(ctx, a.String("skill"), kindOf(a))
 				if err != nil {
 					return Result{}, skillErr(err)
@@ -151,6 +165,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				{Name: "skill", Type: String, Positional: true, Description: "The plugin or skill (default: every one with an update)"},
 				kindArg,
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
+				askedOffersArg,
 			},
 			Asks: updateSkillAsk(d.Skills),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -169,7 +184,16 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 					}
 					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: SkillChangeList{Items: offers}}, nil
 				}
-				chs, err := d.Skills.Update(ctx, a.String("skill"), kindOf(a))
+				held, err := heldOffers(ctx, a)
+				if err != nil {
+					return Result{}, err
+				}
+				var chs []skill.Change
+				if held != nil {
+					chs, err = d.Skills.UpdateAsked(ctx, a.String("skill"), kindOf(a), held)
+				} else {
+					chs, err = d.Skills.Update(ctx, a.String("skill"), kindOf(a))
+				}
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
@@ -215,7 +239,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Description: "Run a skill's setup script (/bin/sh <script> in the skill's directory) in a terminal tab " +
 				"of the active thread or worktree; when it exits 0 the skill no longer needs setup.",
 			Category: "Skill",
-			Args:     []ArgSpec{{Name: "skill", Type: String, Required: true, Positional: true, Description: "The skill's name"}},
+			Args:     []ArgSpec{{Name: "skill", Type: String, Required: true, Positional: true, Description: "The skill's name"}, askedSetupArg},
 			Asks:     setupSkillAsk(d.Skills),
 			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
 				plan, err := d.Skills.Setup(ctx, a.String("skill"))
@@ -232,6 +256,9 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				plan, err := d.Skills.Setup(ctx, a.String("skill"))
 				if err != nil {
 					return Result{}, skillErr(err)
+				}
+				if asked := a.String(askedSetupArg.Name); asked != "" && asked != setupDigest(plan) {
+					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the setup of the skill %s is not what the user was asked about any more; nothing ran", plan.Name))
 				}
 				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
 					Argv: plan.Argv, Cwd: plan.Dir, Labels: termlabel.SetupTerminal(o.thread, o.project, o.worktree, plan.Name),
@@ -270,8 +297,11 @@ func setupOwner(ctx context.Context, d SkillDeps, c Context) (owner, error) {
 // no setup script) to ErrInvalidArgs, and everything else (claude failing, the disk) to
 // the command's own failure.
 func skillErr(err error) error {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	switch {
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		return err
+	case errors.Is(err, skill.ErrNotAsked):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	for _, refusal := range []error{skill.ErrNotFound, skill.ErrAmbiguous, skill.ErrCollision, skill.ErrLocal, skill.ErrNoSetup, skill.ErrInvalidName} {
 		if errors.Is(err, refusal) {
@@ -505,6 +535,7 @@ type noSkills struct{}
 var errNoSkills = connect.NewError(connect.CodeUnimplemented, errors.New("the skill store is not running"))
 
 func (noSkills) Snapshot() *skill.Snapshot                  { return &skill.Snapshot{} }
+func (noSkills) EnsureLoaded(context.Context)               {}
 func (noSkills) Refresh(context.Context) error              { return errNoSkills }
 func (noSkills) Updates(marketplace.Kind) []skill.Installed { return nil }
 func (noSkills) Setup(context.Context, string) (skill.SetupPlan, error) {
@@ -524,6 +555,9 @@ func (noSkills) Disable(context.Context, string, marketplace.Kind) (skill.Change
 	return skill.Change{}, errNoSkills
 }
 func (noSkills) Update(context.Context, string, marketplace.Kind) ([]skill.Change, error) {
+	return nil, errNoSkills
+}
+func (noSkills) UpdateAsked(context.Context, string, marketplace.Kind, map[string]string) ([]skill.Change, error) {
 	return nil, errNoSkills
 }
 func (noSkills) Uninstall(context.Context, string, marketplace.Kind) (skill.Change, error) {

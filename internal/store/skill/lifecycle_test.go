@@ -417,6 +417,54 @@ func TestUpdateEvery(t *testing.T) {
 	}
 }
 
+// An update held to what the user was asked about refuses, before anything changes, one that
+// would change what the question did not name at that offer. What it named updates, and a skill
+// with no offer changes nothing.
+func TestUpdateAsked(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	h.claude.SetAvailable("enterprise-data@ai-marketplace", "1.3.0")
+	h.load(t)
+	if _, err := h.store.Install(ctx, "enterprise-data", ""); err != nil {
+		t.Fatal(err)
+	}
+	h.mustInstall(t, "pr-review")
+	marketplacetest.Commit(t, h.checkout, later, map[string]string{prReviewPath + "/SKILL.md": "---\nname: pr-review\n---\nv2\n"})
+	h.claude.SetAvailable("enterprise-data@ai-marketplace", "1.4.0")
+	h.load(t)
+	offers := map[string]string{}
+	for _, in := range h.store.Updates("") {
+		offers[in.ID()] = in.Update.Key()
+	}
+	if len(offers) != 2 {
+		t.Fatalf("offers = %v", offers)
+	}
+	for _, tt := range []struct {
+		name  string
+		kind  marketplace.Kind
+		asked map[string]string
+	}{
+		{"", "", nil},
+		{"", "", map[string]string{"pr-review": offers["pr-review"]}},
+		{"pr-review", marketplace.KindSkill, map[string]string{"pr-review": "an earlier commit"}},
+		{"enterprise-data", "", map[string]string{}},
+	} {
+		if chs, err := h.store.UpdateAsked(ctx, tt.name, tt.kind, tt.asked); !errors.Is(err, skill.ErrNotAsked) || chs != nil {
+			t.Errorf("%q held to %v: %+v, %v", tt.name, tt.asked, chs, err)
+		}
+	}
+	if got := h.store.Updates(""); len(got) != 2 {
+		t.Fatalf("updated unasked: %+v", got)
+	}
+	chs, err := h.store.UpdateAsked(ctx, "", "", offers)
+	if err != nil || len(chs) != 2 || chs[0].Error != "" || chs[1].Error != "" {
+		t.Fatalf("as asked: %+v, %v", chs, err)
+	}
+	if chs, err := h.store.UpdateAsked(ctx, "pr-review", marketplace.KindSkill, nil); err != nil || len(chs) != 1 || !chs[0].Unchanged {
+		t.Errorf("no offer: %+v, %v", chs, err)
+	}
+}
+
 func TestUninstallSkill(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t)

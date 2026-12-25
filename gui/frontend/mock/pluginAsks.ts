@@ -1,11 +1,13 @@
 /**
  * What a sandboxed thread's install, enable, link or update of a plugin asks the user first
  * (internal/command asks_plugin.go): what it is, where it comes from and what it can do then,
- * and the call that a yes makes, pinned to what was shown. skill.install's is mock/skills.ts's.
+ * and the call that a yes makes, pinned to what was shown. A look-up that fails refuses the call.
+ * skill.install's is mock/skills.ts's.
  */
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { PluginSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { wrapError } from "./errors";
+import { CommandError, wrapError } from "./errors";
 import { HOME } from "./filesystem";
 import { confirmDigest } from "./invoke";
 import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
@@ -30,7 +32,20 @@ function pluginTitle(p: PluginInit): string {
   return p.version ? `${name} ${p.version.replace(/^v/, "")}` : name;
 }
 
-/** installSource: what an install of ref brings, with ref pinned to the version a registry lists. */
+/** unworkable: asks.go's refusal of a call whose question cannot be worked out. */
+export function unworkable(what: string, err: unknown): Error {
+  if (err instanceof ConnectError && [Code.InvalidArgument, Code.NotFound, Code.AlreadyExists, Code.FailedPrecondition].includes(err.code)) return err;
+  if (err instanceof CommandError && err.kind !== "unavailable") return err;
+  const msg = err instanceof ConnectError ? err.rawMessage : err instanceof Error ? err.message : String(err);
+  return new ConnectError(`what this would ask the user cannot be worked out, so nothing was done: ${what}: ${msg}`, Code.FailedPrecondition);
+}
+
+/** offersArg: the offers a question names, as askedOffersArg carries them (Go's JSON of a map: keys sorted). */
+export function offersArg(offers: Record<string, string>): string {
+  return JSON.stringify(Object.fromEntries(Object.entries(offers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))));
+}
+
+/** installSource: what an install of ref brings, with ref pinned to the version a registry lists. One no registry lists refuses. */
 function installSource(world: World, ref: string): { ref: string; what: string; from: string; runs: string } {
   const s = { ref, what: ref, from: "", runs: "It can read your files and run programs as you." };
   if (ref.startsWith("/") || ref.startsWith("~")) return { ...s, what: `in ${ref}`, from: "It is linked from that folder. " };
@@ -38,13 +53,13 @@ function installSource(world: World, ref: string): { ref: string; what: string; 
   let entries: { name?: string; displayName?: string; version?: string; registry?: string; bundled?: boolean }[];
   try {
     entries = world.plugins.registry.browse(false).entries ?? [];
-  } catch {
-    return s;
+  } catch (err) {
+    throw unworkable("the registries", err);
   }
   const at = ref.indexOf("@");
   const name = at < 0 ? ref : ref.slice(0, at);
   const e = entries.find((x) => x.name === name);
-  if (!e) return s;
+  if (!e) throw new ConnectError(`no plugin "${name}" in the registries`, Code.NotFound);
   const version = (at < 0 ? "" : ref.slice(at + 1)) || (e.version ?? "");
   const what = `${e.displayName || name} ${version.replace(/^v/, "")}`;
   if (e.bundled) return { ...s, what, from: "It comes with the app. ", runs: "It adds pages that can read your files and use Code Foundry for you." };
@@ -64,11 +79,12 @@ export function installPluginAsk(world: World, a: Record<string, string>): MockA
   };
 }
 
-/** enablePluginAsk: plugin.enable's question; none for a plugin that is on, for turning one off, or for none at all. */
+/** enablePluginAsk: plugin.enable's question; none for a plugin that is on, or for turning one off. None at all refuses. */
 export function enablePluginAsk(world: World, a: Record<string, string>): MockAsk | null {
   if (a.enabled === "false") return null;
   const p = world.plugins.pluginMsg(a.plugin ?? "");
-  if (!p || p.enabled) return null;
+  if (!p) throw new ConnectError(`no plugin "${a.plugin ?? ""}" is installed`, Code.NotFound);
+  if (p.enabled) return null;
   const args: Record<string, string> = { plugin: p.name ?? "", enabled: "true" };
   let note = "The user enabled it before. It starts again, with the access it had.";
   if (p.needsConsent) {
@@ -88,9 +104,18 @@ export function enablePluginAsk(world: World, a: Record<string, string>): MockAs
   return ask;
 }
 
+/** updatesOn: the offered updates of the plugins that are on (asks_plugin.go updatesOfPluginsOn), by name. */
+export function updatesOn(world: World, name: string): Record<string, string> {
+  const on: Record<string, string> = {};
+  for (const u of world.plugins.offered(name)) {
+    if (!u.hostVersion && !u.installedFrom && !u.error && world.plugins.pluginMsg(u.name)?.enabled !== false) on[u.name] = u.version;
+  }
+  return on;
+}
+
 /**
  * updatePluginAsk: plugin.update's question, when a plugin that is on has a newer version on offer: the new code runs at
- * once. One that is off runs nothing until it is enabled, which asks.
+ * once. One that is off runs nothing until it is enabled, which asks. The call is held to the versions it names.
  */
 export function updatePluginAsk(world: World, a: Record<string, string>): MockAsk | null {
   if (yes(a, "check")) return null;
@@ -99,19 +124,20 @@ export function updatePluginAsk(world: World, a: Record<string, string>): MockAs
   if (on.length === 0) return null;
   for (const u of on) shown("plugin", `${u.name}${u.version}${u.registry}`);
   const version = (u: (typeof on)[number]) => `${u.currentVersion.replace(/^v/, "")} to ${u.version.replace(/^v/, "")}, from the registry ${u.registry}`;
+  const args: Record<string, string> = { "asked-offers": offersArg(Object.fromEntries(on.map((u) => [u.name, u.version]))) };
   const [first] = on;
   if (name && first) {
     return {
       title: `Update the plugin ${name}?`, summary: `Update the plugin ${name}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
       note: `From ${version(first)}. The new version starts at once, and it can read your files and run programs as you.`,
-      call: { command: "plugin.update", args: { plugin: name } },
+      call: { command: "plugin.update", args: { plugin: name, ...args } },
     };
   }
   const offers = on.map((u) => `${u.name} ${version(u)}`).join("; ");
   return {
     title: "Update the plugins that are on?", summary: `Update ${on.map((u) => u.name).join(", ")}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
-    note: `On offer now: ${offers}. The new versions start at once, and they can read your files and run programs as you. What is on offer when you allow it is what updates.`,
-    call: { command: "plugin.update", args: {} },
+    note: `On offer: ${offers}. The new versions start at once, and they can read your files and run programs as you. If another version is on offer by the time you allow it, nothing is updated.`,
+    call: { command: "plugin.update", args },
   };
 }
 
@@ -144,8 +170,8 @@ export function devPluginAsk(world: World, a: Record<string, string>): MockAsk |
   let dry: ReturnType<World["plugins"]["dev"]>;
   try {
     dry = world.plugins.dev(path, { consent: false, dryRun: true, force: yes(a, "force") });
-  } catch {
-    return null; // the call refuses it
+  } catch (err) {
+    throw unworkable(`what linking ${tildePath(path)} would run`, err);
   }
   const p = dry.plugin;
   const now = world.plugins.pluginMsg(p.name ?? "");

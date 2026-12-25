@@ -170,7 +170,10 @@ A user who quotes from a terminal in the composer has handed it over, and nothin
 2. The user sees the exact command, where it runs, and what the thread says it is for, in the card that Claude's own
    permission questions use, under Needs you and in the bell. A worker's request goes to the user, not to its lead.
 3. On yes, the daemon carries out exactly what was shown, and the thread is woken with the result. On no, the thread gets
-   the user's words.
+   the user's words. What can change before the yes, such as the version an update brings or a skill's setup script, is held
+   to what the card named: when something else is on offer by then, nothing is done and the thread is told so.
+   A call whose question cannot be worked out (what it would read fails, or finds nothing, or several) is refused, and nothing
+   runs.
 4. "Allow in this thread" remembers this action with these arguments until the thread is archived.
 5. In the user's own terminal, `code-foundry request list` and `code-foundry request answer` do the same. A thread's
    credential is refused there.

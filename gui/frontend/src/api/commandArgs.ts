@@ -134,7 +134,7 @@ export interface CommandArgNames {
   "plugin.secrets.delete": "key" | "plugin";
   "plugin.secrets.list": "plugin";
   "plugin.uninstall": "plugin" | "purge" | "reason";
-  "plugin.update": "check" | "fresh" | "plugin" | "reason";
+  "plugin.update": "asked-offers" | "check" | "fresh" | "plugin" | "reason";
   "pr.auto-merge": "head" | "method" | "number" | "on" | "repo";
   "pr.checkbox": "checked" | "index" | "number" | "repo" | "text";
   "pr.close": "closed" | "number" | "repo";
@@ -177,12 +177,12 @@ export interface CommandArgNames {
   "settings.reset": "key" | "reason";
   "settings.set": "key" | "reason" | "value";
   "skill.enable": "enabled" | "kind" | "plugin" | "reason" | "skill";
-  "skill.install": "kind" | "reason" | "skill";
+  "skill.install": "asked-entry" | "kind" | "reason" | "skill";
   "skill.list": "select" | "skill" | "user" | "watch" | "worktree";
   "skill.search": "after" | "fresh" | "kind" | "limit" | "query" | "select" | "tier" | "watch";
-  "skill.setup": "reason" | "skill";
+  "skill.setup": "asked-setup" | "reason" | "skill";
   "skill.uninstall": "kind" | "skill";
-  "skill.update": "check" | "kind" | "reason" | "skill";
+  "skill.update": "asked-offers" | "check" | "kind" | "reason" | "skill";
   "space.focus": "focus" | "index" | "space";
   "space.move": "index" | "space";
   "space.new": "focus" | "name";

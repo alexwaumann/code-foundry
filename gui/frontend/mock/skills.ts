@@ -19,6 +19,7 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { CheckoutSkill, SkillListResult, SkillSearchResult } from "../src/pagelib/operations";
 import { cursor } from "./gitCompare";
@@ -37,6 +38,8 @@ import {
 } from "../src/gen/codefoundry/v1/skill_pb";
 import { type CommandEntry, verb } from "./command";
 import { CommandError } from "./errors";
+import { confirmDigest } from "./invoke";
+import { offersArg } from "./pluginAsks";
 import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
 import type { InvokeOut } from "./gitops";
 import { table } from "./tabwriter";
@@ -243,6 +246,9 @@ function goTime(t: Date, utc = false): string {
 
 /** skill.Installed.ID: a plugin's name@marketplace, a skill's name. */
 const installedId = (i: { kind: Kind; name: string; registry: string }) => (i.kind === "plugin" && i.registry ? `${i.name}@${i.registry}` : i.name);
+
+/** asks_skill.go entryDigest: what an install's question shows of a marketplace entry. */
+const entryDigest = (e: Entry) => confirmDigest([e.kind, SKILL_MARKETPLACE, e.name, e.path, e.version, e.by].join("\0"));
 
 /** asks_skill.go skillWhat: what a card calls an installed one. */
 const askWhat = (i: { kind: Kind; name: string }) => (i.kind === "plugin" ? `Claude Code plugin ${i.name}` : `skill ${i.name}`);
@@ -574,12 +580,7 @@ export class MockSkills {
    * servers run programs as the user there.
    */
   private installAsk(a: Record<string, string>): MockAsk | null {
-    let e: Entry;
-    try {
-      e = this.entry(a.skill ?? "", a.kind ?? "");
-    } catch {
-      return null; // the call says it
-    }
+    const e = this.entry(a.skill ?? "", a.kind ?? "");
     const from = `It comes from the marketplace ${SKILL_MARKETPLACE} (${e.tier})${e.by ? `, by ${e.by}` : ""}`;
     let what = "skill", name = e.name;
     let note = `${from}. Claude Code loads it in every new session, in Code Foundry and outside it.`;
@@ -592,7 +593,7 @@ export class MockSkills {
     shown("name", e.name + e.by);
     return {
       title: `Install the ${what} ${e.name}?`, summary: `Install the ${what} ${e.name}`, command: "", note, allow: "Install", deny: DENY_LABEL, inThread: false,
-      call: { command: "skill.install", args: { skill: name, kind: e.kind } },
+      call: { command: "skill.install", args: { skill: name, kind: e.kind, "asked-entry": entryDigest(e) } },
     };
   }
 
@@ -602,32 +603,24 @@ export class MockSkills {
     return `It comes from the marketplace ${i.registry}${e?.tier ? ` (${e.tier})` : ""}${e?.by ? `, by ${e.by}` : ""}.`;
   }
 
-  /** asks_skill.go installedOne: the installed one that a call names, when exactly one is and it is no local skill. */
-  private installedOne(name: string, kind: string): Inst | null {
-    try {
-      const i = this.inst(name, kind);
-      return i.registry ? i : null;
-    } catch {
-      return null; // the call says it
-    }
+  /** asks_skill.go installedOne: the installed one that a call names. None, several, or a local skill refuse the call. */
+  private installedOne(name: string, kind: string): Inst {
+    const i = this.inst(name, kind);
+    if (!i.registry) throw new CommandError("invalid", `${name} is a local skill, which Code Foundry did not install: only removing it is for it`);
+    return i;
   }
 
   /** asks_skill.go setupSkillAsk: skill.setup's question; the script runs in a terminal of the thread's. */
   private setupAsk(a: Record<string, string>): MockAsk | null {
-    let plan: { i: Inst; script: string };
-    try {
-      plan = this.setupPlan(a.skill ?? "");
-    } catch {
-      return null; // the call says it
-    }
+    const plan = this.setupPlan(a.skill ?? "");
     const line = `/bin/sh ${plan.script}`, dir = this.dirOf(plan.i);
     shown("skill", plan.i.name);
     shown("run", line);
     shown("cwd", dir);
     return {
       title: `Run the setup script of the skill ${plan.i.name} outside the sandbox?`, summary: `Set up the skill ${plan.i.name}`, command: line,
-      note: `It runs in ${tildePath(dir)}, in a terminal of its own, and does what the script there says then.`, allow: "Run setup", deny: DENY_LABEL, inThread: false,
-      call: { command: "skill.setup", args: { skill: plan.i.name } },
+      note: `It runs in ${tildePath(dir)}, in a terminal of its own. A script that changes before you allow it does not run.`, allow: "Run setup", deny: DENY_LABEL, inThread: false,
+      call: { command: "skill.setup", args: { skill: plan.i.name, "asked-setup": this.setupDigest(plan) } },
     };
   }
 
@@ -635,7 +628,7 @@ export class MockSkills {
   private enableAsk(a: Record<string, string>): MockAsk | null {
     if (a.enabled === "false" || a.plugin) return null;
     const i = this.installedOne(a.skill ?? "", a.kind ?? "");
-    if (!i || i.enabled) return null;
+    if (i.enabled) return null;
     shown("skill", i.name);
     return {
       title: `Enable the ${askWhat(i)}?`, summary: `Enable the ${askWhat(i)}`, command: "", note: this.fromLine(i) + loads(i.kind, "it"), allow: "Enable", deny: DENY_LABEL, inThread: false,
@@ -651,13 +644,13 @@ export class MockSkills {
     if (a.check === "true") return null;
     if (a.skill) {
       const i = this.installedOne(a.skill, a.kind ?? "");
-      const to = i ? this.offer(i) : "";
-      if (!i || i.kind === "skill" && !to) return null;
+      const to = this.offer(i);
+      if (i.kind === "skill" && !to) return null;
       shown("skill", i.name);
       const from = to && i.version ? ` It goes from ${i.version} to ${to}.` : "";
       return {
         title: `Update the ${askWhat(i)}?`, summary: `Update the ${askWhat(i)}`, command: "", note: this.fromLine(i) + from + loads(i.kind, "the new version"), allow: "Update", deny: DENY_LABEL, inThread: false,
-        call: { command: "skill.update", args: { skill: installedId(i), kind: i.kind } },
+        call: { command: "skill.update", args: { skill: installedId(i), kind: i.kind, "asked-offers": offersArg({ [installedId(i)]: to }) } },
       };
     }
     const ups = [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
@@ -666,11 +659,28 @@ export class MockSkills {
     const names = ups.map((i) => `${i.name} ${this.offer(i)}`).join(", ");
     const plugins = ups.some((i) => i.kind === "plugin");
     const load = ` Claude Code loads the new versions in every new session, in Code Foundry and outside it${plugins ? ", and a plugin's hooks and MCP servers run programs as you there" : ""}.`;
+    const asked = offersArg(Object.fromEntries(ups.map((i) => [installedId(i), this.offer(i)])));
     return {
       title: "Update the plugins and skills that have an update?", summary: `Update ${names}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
-      note: `On offer now: ${names}.${load} What is on offer when you allow it is what updates.`,
-      call: { command: "skill.update", args: a.kind ? { kind: a.kind } : {} },
+      note: `On offer: ${names}.${load} If another update is on offer by the time you allow it, nothing is updated.`,
+      call: { command: "skill.update", args: { ...(a.kind ? { kind: a.kind } : {}), "asked-offers": asked } },
     };
+  }
+
+  /** asks_skill.go setupDigest: what a setup's question shows of it, where it runs and the command. */
+  private setupDigest(plan: { i: Inst; script: string }): string {
+    return confirmDigest(`${this.dirOf(plan.i)}\0/bin/sh ${plan.script}`);
+  }
+
+  /** Store.UpdateAsked: an update held to the offers its question named refuses one it would make that they do not name. */
+  private heldTo(targets: Inst[], held: Record<string, string>): void {
+    for (const i of targets) {
+      const to = this.offer(i);
+      if (i.kind === "skill" && !to && !i.missing) continue; // it changes nothing
+      const id = installedId(i);
+      if (!(id in held)) throw new ConnectError(`the user was not asked about updating ${id}; nothing was updated`, Code.FailedPrecondition);
+      if (held[id] !== to) throw new ConnectError(`${id} has another update on offer now than the one the user was asked about; nothing was updated`, Code.FailedPrecondition);
+    }
   }
 
   /** What is installed under a command's name (installed things are found on disk, the catalogue aside). */
@@ -805,6 +815,9 @@ export class MockSkills {
         run: async (_c, a) => {
           this.record("skill.install", a, ["skill", "kind", "reason"]);
           const e = this.entry(a.skill ?? "", a.kind ?? "");
+          if (a["asked-entry"] && a["asked-entry"] !== entryDigest(e)) {
+            throw new ConnectError(`${a.skill ?? ""} in the marketplaces is not what the user was asked about any more; nothing was installed`, Code.FailedPrecondition);
+          }
           const had = this.instOf(e);
           if (had) return { message: `${this.what(had)} ${had.version} is installed already`, resultJson: this.change("install", had, { unchanged: true }) };
           const taken = this.installed.get(instKey(e.kind, e.name));
@@ -835,6 +848,7 @@ export class MockSkills {
             return { message: formatSkillUpdates(views), resultJson: JSON.stringify({ items: offers }) };
           }
           const targets = a.skill ? [this.inst(a.skill, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
+          if (a["asked-offers"]) this.heldTo(targets.filter((i) => i.registry), JSON.parse(a["asked-offers"]) as Record<string, string>);
           const changes: string[] = [];
           const lines: string[] = [];
           for (const i of targets) {
@@ -886,7 +900,11 @@ export class MockSkills {
         run: async (ctx, a) => {
           this.record("skill.setup", a, ["skill", "reason"]);
           if (!ctx?.activeThreadId && !ctx?.activeWorktreePath && !ctx?.activeProjectId) throw new CommandError("invalid", "select a thread or project first");
-          const { i, script } = this.setupPlan(a.skill ?? "");
+          const plan = this.setupPlan(a.skill ?? "");
+          const { i, script } = plan;
+          if (a["asked-setup"] && a["asked-setup"] !== this.setupDigest(plan)) {
+            throw new ConnectError(`the setup of the skill ${i.name} is not what the user was asked about any more; nothing ran`, Code.FailedPrecondition);
+          }
           await this.step("skill.setup", 1);
           const t = this.deps.startSetup(ctx, i.name, this.dirOf(i), script);
           if (!t) throw new CommandError("invalid", "select a thread or project first");

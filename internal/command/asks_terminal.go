@@ -35,7 +35,9 @@ func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*reque
 			return nil, err
 		}
 		if len(argv) == 0 && line == "" && a.String("replace") != "" {
-			argv = againArgv(ctx, d.Terminal, a.String("replace"))
+			if argv, err = againArgv(ctx, d.Terminal, a.String("replace")); err != nil {
+				return nil, err
+			}
 		}
 		arg := "run"
 		switch {
@@ -60,13 +62,17 @@ func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*reque
 }
 
 // againArgv is what terminal.new --replace starts again of shell id: nil for a login shell, which
-// runs no command line of its own. A shell that is not there is left to the call to refuse.
-func againArgv(ctx context.Context, terms TerminalBackend, id string) []string {
+// runs no command line of its own. A shell that is not there, or a list that cannot be read,
+// refuses the call.
+func againArgv(ctx context.Context, terms TerminalBackend, id string) ([]string, error) {
 	prev, err := findShell(ctx, terms, id, "new --replace")
-	if err != nil || slices.Equal(prev.GetArgv(), defaultShell()) {
-		return nil
+	if err != nil {
+		return nil, unworkable("the shell it replaces", err)
 	}
-	return prev.GetArgv()
+	if slices.Equal(prev.GetArgv(), defaultShell()) {
+		return nil, nil
+	}
+	return prev.GetArgv(), nil
 }
 
 // askOwner is who a command line that a thread asks to run belongs to, and where it runs: where

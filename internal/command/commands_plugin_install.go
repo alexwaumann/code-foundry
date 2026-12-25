@@ -94,13 +94,14 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 			consentArg,
 		},
 		Asks: func(ctx context.Context, uctx Context, a Args) (*request.Ask, error) {
+			if err := installRefused(a); err != nil {
+				return nil, err
+			}
 			switch {
-			case installRefused(a) != nil:
-				return nil, nil // the call says what is wrong
 			case !runsFolder(a):
 				return installPluginAsk(b)(ctx, uctx, a)
 			case dev == nil:
-				return nil, nil
+				return nil, errNoFolderLinks
 			}
 			return devPluginAsk(dev)(ctx, uctx, a)
 		},
@@ -117,8 +118,10 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 			}
 			p := devParams(a)
 			p.DryRun = true
+			// A dry run that fails, other than by saying what is wrong, asks: the consent is not
+			// given without the question.
 			res, err := dev.Dev(ctx, p)
-			return err == nil && res.NeedsConsent
+			return err != nil && !saysWhatIsWrong(err) || err == nil && res.NeedsConsent
 		},
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 			if !runsFolder(a) {
@@ -158,9 +161,12 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 }
 
 // linkFolder is plugin.install of a folder that it enables, and builds with --watch.
+// errNoFolderLinks refuses a folder where nothing links one.
+var errNoFolderLinks = connect.NewError(connect.CodeUnimplemented, errors.New("linking a plugin folder is not available"))
+
 func linkFolder(ctx context.Context, r *Registry, dev PluginBackend, a Args) (Result, error) {
 	if dev == nil {
-		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("linking a plugin folder is not available"))
+		return Result{}, errNoFolderLinks
 	}
 	req := devParams(a)
 	req.Consent, req.ConsentDigest = true, a.String(consentArg.Name)

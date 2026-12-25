@@ -148,6 +148,10 @@ type PluginRegistryBackend interface {
 	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 	Install(context.Context, InstallPluginParams) (*InstallPluginResult, error)
 	Update(ctx context.Context, name string, check, refresh bool) ([]PluginUpdate, error)
+	// UpdateAsked is Update held to what the user was asked about: asked is the version of each
+	// enabled plugin's update that they allowed, by name. An enabled plugin's offer that it does
+	// not name at that version refuses the whole call, and each one installs the version checked.
+	UpdateAsked(ctx context.Context, name string, asked map[string]string) ([]PluginUpdate, error)
 	Uninstall(ctx context.Context, name string, purge bool) (*UninstallPluginResult, error)
 }
 
@@ -211,11 +215,20 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 			Args: []ArgSpec{
 				{Name: "plugin", Type: String, Positional: true, Description: "Plugin name (default: every plugin with an update)"},
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
-				freshArg,
+				freshArg, askedOffersArg,
 			},
 			Asks: updatePluginAsk(b, dev),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ups, err := b.Update(ctx, a.String("plugin"), a.Bool("check"), a.Bool("fresh"))
+				held, err := heldOffers(ctx, a)
+				if err != nil {
+					return Result{}, err
+				}
+				var ups []PluginUpdate
+				if held != nil && !a.Bool("check") {
+					ups, err = b.UpdateAsked(ctx, a.String("plugin"), held)
+				} else {
+					ups, err = b.Update(ctx, a.String("plugin"), a.Bool("check"), a.Bool("fresh"))
+				}
 				if err != nil {
 					return Result{}, err
 				}

@@ -44,6 +44,11 @@ func (f *installFake) Update(_ context.Context, name string, check, refresh bool
 	}, nil
 }
 
+func (f *installFake) UpdateAsked(ctx context.Context, name string, asked map[string]string) ([]plugin.PluginUpdate, error) {
+	f.got = append(f.got, asked)
+	return f.Update(ctx, name, false, false)
+}
+
 func (f *installFake) Uninstall(_ context.Context, name string, purge bool) (plugin.UninstallResult, error) {
 	f.got = append(f.got, []any{name, purge})
 	return plugin.UninstallResult{Removed: "/p/hello", Purged: []string{"its logs"}}, nil

@@ -86,6 +86,24 @@ func (h *Plugin) Update(ctx context.Context, name string, check, refresh bool) (
 	if err != nil {
 		return nil, pluginError(err)
 	}
+	return pluginUpdates(ups), nil
+}
+
+// UpdateAsked installs the newer versions as the user was asked about them
+// (plugin.Manager.UpdateAsked).
+func (h *Plugin) UpdateAsked(ctx context.Context, name string, asked map[string]string) ([]command.PluginUpdate, error) {
+	inst, err := h.installer()
+	if err != nil {
+		return nil, err
+	}
+	ups, err := inst.UpdateAsked(ctx, name, asked)
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return pluginUpdates(ups), nil
+}
+
+func pluginUpdates(ups []plugin.PluginUpdate) []command.PluginUpdate {
 	var out []command.PluginUpdate
 	for _, u := range ups {
 		out = append(out, command.PluginUpdate{
@@ -94,7 +112,7 @@ func (h *Plugin) Update(ctx context.Context, name string, check, refresh bool) (
 			NeedsHost: u.NeedsHost, HostVersion: u.Host,
 		})
 	}
-	return out, nil
+	return out
 }
 
 // Uninstall removes a plugin.

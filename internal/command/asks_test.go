@@ -23,11 +23,16 @@ type userQueue struct {
 	asked   []request.Ask
 	allowed bool // for the thread already
 	err     error
-	// read is the question before a read of a terminal, nil for none.
-	read *request.Ask
+	// read is the question before a read of a terminal, nil for none; readErr, when set, fails
+	// that look-up.
+	read    *request.Ask
+	readErr error
 }
 
 func (q *userQueue) ReadAsk(_ context.Context, _, id string) (*request.Ask, error) {
+	if q.readErr != nil {
+		return nil, q.readErr
+	}
 	if q.read == nil {
 		return nil, nil
 	}

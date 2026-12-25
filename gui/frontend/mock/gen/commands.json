@@ -4506,6 +4506,12 @@
           "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
         },
         {
+          "name": "asked-offers",
+          "type": "ARG_TYPE_STRING",
+          "description": "The updates the user was asked about: one on offer that it does not name refuses the call",
+          "internal": true
+        },
+        {
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
@@ -6416,6 +6422,12 @@
           ]
         },
         {
+          "name": "asked-entry",
+          "type": "ARG_TYPE_STRING",
+          "description": "The entry the user was asked about: another one by that name by then refuses the call",
+          "internal": true
+        },
+        {
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
@@ -6474,6 +6486,12 @@
           "required": true,
           "description": "The skill's name",
           "positional": true
+        },
+        {
+          "name": "asked-setup",
+          "type": "ARG_TYPE_STRING",
+          "description": "The setup the user was asked about: one that changed since refuses the call",
+          "internal": true
         },
         {
           "name": "reason",
@@ -6607,6 +6625,12 @@
           "name": "check",
           "type": "ARG_TYPE_BOOL",
           "description": "List the updates and install none"
+        },
+        {
+          "name": "asked-offers",
+          "type": "ARG_TYPE_STRING",
+          "description": "The updates the user was asked about: one on offer that it does not name refuses the call",
+          "internal": true
         },
         {
           "name": "reason",

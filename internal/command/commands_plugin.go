@@ -69,16 +69,23 @@ type PluginBackend interface {
 
 // pluginByName finds a plugin in the backend's list.
 func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin, bool) {
+	p, err := pluginNamed(ctx, b, name)
+	return p, err == nil && p != nil
+}
+
+// pluginNamed is the plugin called name in the backend's list, nil when none is: an error says
+// that the list could not be read, so whether there is one is not known.
+func pluginNamed(ctx context.Context, b PluginBackend, name string) (*v1.Plugin, error) {
 	res, err := b.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
 	if err != nil {
-		return nil, false
+		return nil, fmt.Errorf("the installed plugins: %w", err)
 	}
 	for _, p := range res.Msg.GetPlugins() {
 		if p.GetName() == name {
-			return p, true
+			return p, nil
 		}
 	}
-	return nil, false
+	return nil, nil
 }
 
 // pluginArg names an installed plugin.
@@ -153,8 +160,9 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if !a.Bool("enabled") {
 					return false
 				}
-				p, ok := pluginByName(ctx, b, a.String("plugin"))
-				return ok && p.GetNeedsConsent()
+				// A list that cannot be read asks: the consent is not given without the question.
+				p, err := pluginNamed(ctx, b, a.String("plugin"))
+				return err != nil || p.GetNeedsConsent()
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 				if p, ok := pluginByName(ctx, b, a.String("plugin")); ok && a.Bool("enabled") {
