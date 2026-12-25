@@ -142,7 +142,7 @@ func TestWatches(t *testing.T) {
 		"a change of it":             publish(gh.PullRequestChanged{Slug: "o/r", Number: 7}),
 	}
 	tested := map[string]bool{ // in their own files
-		"worktree.list": true, "diff.get": true, "git.branch.list": true, "file.stat": true,
+		"worktree.list": true, "diff.get": true, "diff.file": true, "git.branch.list": true, "file.stat": true,
 		"workspace.list": true,
 		"ember.status":   true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
 		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.list": true, "search.list": true,

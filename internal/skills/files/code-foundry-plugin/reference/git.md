@@ -5,8 +5,8 @@
 | Read | Gives |
 | --- | --- |
 | `worktree.list` | Checkouts with their branch, counts, sync state and the app's fetches, pulls and pushes in them: of one project, one checkout, a thread's, or every project's. Also to watch. |
-| `diff.get` | The files that differ between two sides of a checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. Of a pull request, its patch. |
-| `diff.file` | One side of one file. |
+| `diff.get` | The files that differ between two sides of a checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. Of a pull request, its files in the same way, and its patch. |
+| `diff.file` | One side of one file. Also to watch. |
 | `git.log` | The commits between two sides, or one commit with its whole message. |
 | `git.branch.list` | A project's default branch and its branches. Also to watch. |
 
@@ -140,12 +140,18 @@ For a pull request, give the head and base commits that `commit` of "pr.get" has
 const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, baseSha } : null)
 ```
 
-`data` has `files` for `Diff`, `headSha`, `baseSha` and `truncated`. Another head or base reads
+`data` has `files` for `Diff`, `headSha`, `baseSha`, `truncated` and the `totals` of "diff.get". Another head or base reads
 it again. Without `baseSha` you do not see that the base moved. The previous patch is hidden on a base
 change. While a new head loads on the same base, compare `data.headSha` with that
 head before you act on a line. An `error` can have a
 [`code`](reads.md#why-a-read-failed): "too-large" when GitHub writes no patch of it, which a retry
 does not help.
+
+Without the hook, "diff.get" with `repo` and `number` lists a pull request's files as it lists a
+checkout's, with `totals`, and each page also has a part of the patch: `next` goes on through
+both. A file's `headEtag` is the head commit, the `side` to give "diff.file". Leave out `head` to
+have the head that the pull request has now, and watch it to follow the pull request as it moves:
+`head.commit` says which commit a value is of.
 
 `Diff` fills its parent and scrolls inside it, so give the parent a height. It needs `ui.css`.
 

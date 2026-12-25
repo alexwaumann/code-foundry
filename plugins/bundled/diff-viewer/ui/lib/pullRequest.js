@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Copy, ExternalLink, GitCompare, RefreshCw, TriangleAlert } from "@cf/icons";
 import { Button, Popover, PopoverContent, PopoverTrigger, Tip } from "@cf/ui";
 import { useDraft, usePullRequestDiff, useResource, useView, view } from "@cf/view";
@@ -36,7 +36,7 @@ export function PullRequest({ target, threadId, given }) {
     const { data, error: failed, code, reload } = usePullRequestDiff(commit ? { ...target, headSha: commit.sha, baseSha: commit.baseSha } : null);
     const error = failed ?? (commit ? undefined : unread ?? detail?.error);
     const files = data?.files;
-    const totals = useMemo(() => ({ files: files?.length ?? 0, added: files?.reduce((n, { added = 0 }) => n + added, 0) ?? 0, deleted: files?.reduce((n, { deleted = 0 }) => n + deleted, 0) ?? 0 }), [files]);
+    const totals = data?.totals ?? { files: 0, added: 0, deleted: 0 };
     const path = location.path ?? files?.[0]?.path;
     const file = files?.find((one) => one.path === path);
     const pick = useCallback((to) => { setMenu(false); go({ path: to.path }); }, [go]);

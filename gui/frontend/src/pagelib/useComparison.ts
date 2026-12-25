@@ -82,7 +82,8 @@ const isFixed = (source: DiffSource | undefined) => source?.kind === "empty" || 
 /** Where a side of a file is, or null when it has none. */
 function placeOf({ path, oldPath, status, baseEtag, headEtag }: ComparedFile, side: LineSide): Pick<Side, "path" | "etag"> | null {
   if (side === "head") return status === "deleted" ? null : { path, etag: headEtag };
-  return status === "added" || status === "untracked" ? null : { path: oldPath ?? path, etag: baseEtag };
+  // A checkout's list always has baseEtag; only a pull request's leaves it out.
+  return status === "added" || status === "untracked" ? null : { path: oldPath ?? path, etag: baseEtag ?? "" };
 }
 
 const isCurrent = (compared: ComparedFile, side: LineSide, held: Side | undefined) => {

@@ -155,7 +155,7 @@ async function* changes(world: World, resource: string, signal: AbortSignal, out
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
-  if (resource === "diff.get" || resource === "git.branch.list" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
+  if (resource === "diff.get" || resource === "diff.file" || resource === "git.branch.list" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
   if (ofThreads) void pass(world.logs.follow(signal));
   // Nothing tells of a timer that is due.

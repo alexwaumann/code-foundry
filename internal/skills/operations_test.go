@@ -81,7 +81,7 @@ func TestOperationsChecker(t *testing.T) {
 		{"wrapped", "cf.watch(\"pr.get\", {repo, number}, set, {select: [\"commit.checks.items.name\",\n  \"commit.checks.items.status\"]})", nil},
 		{"no operation", `cf.read("pr.summary", { repo, number })`, []string{`no operation "pr.summary"`}},
 		{"an action read", `cfView.read("pr.merge", {})`, []string{`pr.merge is an action, not a read`}},
-		{"a read that is not watched", `cf.watch("diff.file", {})`, []string{`diff.file cannot be watched`}},
+		{"a read that is not watched", `cf.watch("git.log", {})`, []string{`git.log cannot be watched`}},
 		{"a read invoked", `cf.invoke("pr.get", {})`, []string{`pr.get is a read: read or watch it`}},
 		{"old argument", `cfView.read("git.branch.list", { projectId: id })`, []string{`git.branch.list takes no argument "projectId"`}},
 		{"old field", `useResource("pr.get", pr, { select: ["pullRequest.title", "isDraft"] })`, []string{`pr.get has no field "isDraft"`}},
@@ -97,7 +97,7 @@ func TestOperationsChecker(t *testing.T) {
 		{"a gone operation in a table", "| \"pr.summary\" | `{ repo, number }` | One. |", []string{`no operation "pr.summary"`}},
 		{"an old argument in a table", "| `worktree.list` | `{ projectId }`. Its checkouts. |", []string{`worktree.list takes no argument "projectId"`}},
 		{"a watch column", "| \"pr.get\" | `{ repo, number }` | yes | `commit` with `checks`. |", nil},
-		{"a wrong watch column", "| \"diff.file\" | `{ project }` | yes | `exists`, `isDraft`. |", []string{`diff.file: watch says yes`, `diff.file has no field "isDraft"`}},
+		{"a wrong watch column", "| \"git.log\" | `{ worktree }` | yes | `items`, `isDraft`. |", []string{`git.log: watch says yes`, `git.log has no field "isDraft"`}},
 	} {
 		got, _ := checkOperations(ops, tt.text)
 		if !slices.Equal(got, tt.want) {

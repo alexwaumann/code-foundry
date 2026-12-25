@@ -4,7 +4,7 @@ import { useInstance } from "./ask";
 import { bytes, client } from "./client";
 import type { DiffFile } from "./Diff";
 import { Failure } from "./fileParts";
-import type { PageErrorCode, PullRequestTarget } from "./operations";
+import type { CompareTotals, PageErrorCode, PullRequestTarget } from "./operations";
 import type { CallOptions } from "./view";
 
 /** A pull request at one head commit. */
@@ -26,18 +26,20 @@ export async function readPullRequestDiff({ repo, number, headSha, baseSha }: Pu
   let text = "";
   let after: string | undefined;
   let etag: string | undefined;
+  let totals: CompareTotals | undefined;
   for (;;) {
     signal?.throwIfAborted();
     const result = await client.read("diff.get", { repo, number, head: headSha, ...(baseSha && { base: baseSha }), ...(after && { after }) }, { signal });
     if (!result.ok) throw new Failure(result.error, result.code);
     const { patch, next, head, base, etag: of } = result.data;
+    totals ??= result.data.totals;
     if (!patch || !of || (etag && etag !== of) || !sameCommit(head.commit, headSha) || (baseSha && !sameCommit(base.commit, baseSha))) {
       throw new Failure("Diff changed while reading. Try again.", "changed");
     }
     etag = of;
     // Each part begins at a character: one of bytes, where its text was not valid, decodes alone.
     text += patch.text ?? decoder.decode(bytes(patch.contents ?? ""));
-    if (!next) return { text, headSha: head.commit ?? headSha, baseSha: base.commit ?? "", truncated: patch.truncated };
+    if (!next) return { text, headSha: head.commit ?? headSha, baseSha: base.commit ?? "", truncated: patch.truncated, totals };
     after = next;
   }
 }
@@ -59,6 +61,8 @@ export interface PullRequestDiff {
   baseSha: string;
   /** The patch was too long to be sent whole, so files at its end are missing. */
   truncated: boolean;
+  /** Its files and lines, as "diff.get" counts them: of the files that arrived, when the patch was cut. */
+  totals: CompareTotals;
 }
 
 export interface PullRequestDiffState {

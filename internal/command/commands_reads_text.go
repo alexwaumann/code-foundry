@@ -56,14 +56,8 @@ func fileVersionText(v pageapi.GitFileVersion) string {
 	return contentsText(v.FileContents, v.Size)
 }
 
+// differencesText is the files, and of a pull request after them its part of the patch.
 func differencesText(d pageapi.Differences) string {
-	if d.Patch != nil {
-		text := contentsText(d.Patch.FileContents, d.Patch.Size)
-		if d.Next != "" {
-			text += "\n(--after " + d.Next + " for more of the patch)"
-		}
-		return text
-	}
 	var b strings.Builder
 	for _, f := range d.Items {
 		path := f.Path
@@ -76,11 +70,20 @@ func differencesText(d pageapi.Differences) string {
 		}
 		b.WriteString("\n")
 	}
-	if len(d.Items) == 0 {
+	switch {
+	case d.Patch != nil && d.Patch.Offset > 0: // a page after the first: the patch goes on
+	case len(d.Items) == 0:
 		b.WriteString("nothing differs\n")
 	}
+	if d.Patch != nil && d.Patch.Offset < d.Patch.Size { // a page past the patch's end has files alone
+		b.WriteString("\n" + contentsText(d.Patch.FileContents, d.Patch.Size) + "\n")
+	}
 	if d.Next != "" {
-		b.WriteString("(--after " + d.Next + " for more files)\n")
+		more := "files"
+		if d.Patch != nil {
+			more = "files and of the patch"
+		}
+		b.WriteString("(--after " + d.Next + " for more " + more + ")\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

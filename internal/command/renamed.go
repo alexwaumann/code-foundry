@@ -356,7 +356,7 @@ var gone = map[string]string{
 	"git.changes":       "the read diff.get with base HEAD has a checkout's uncommitted files, and its etag says when they change: follow it with select etag",
 	"git.compare":       "the read diff.get has what differs, in a checkout or a pull request; a side is working, staged, merge-base, empty or a ref",
 	"git.file":          "the read diff.file has one side of a file, in a checkout or a pull request",
-	"pr.diff":           "the read diff.get with repo, number and head has a pull request's patch",
+	"pr.diff":           "the read diff.get with repo and number has a pull request's files and patch",
 	"pr.file":           "the read diff.file with repo, number and side (its head commit) has a file of a pull request",
 	"thread.attachment": "the read file.read has an attachment, by its path",
 

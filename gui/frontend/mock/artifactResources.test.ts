@@ -227,9 +227,16 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(checks.commit.checks.items).toHaveLength(7);
 
   const whole = await read<Differences>("diff.get", { repo, number, head: headSha });
-  expect(whole).toMatchObject({ head: { commit: headSha }, items: [], patch: { offset: 0, size: Buffer.byteLength(whole.patch?.text ?? "") } });
+  expect(whole).toMatchObject({ head: { commit: headSha }, patch: { offset: 0, size: Buffer.byteLength(whole.patch?.text ?? "") } });
   expect(whole).not.toHaveProperty("next");
   expect(whole.patch?.text).toContain("diff --git");
+  // Its files are listed as a checkout's, each with the head commit to read it at.
+  expect(whole.items.length).toBe((whole.patch?.text ?? "").split("diff --git ").length - 1);
+  expect(whole.items.every((f) => f.headEtag === headSha && !("baseEtag" in f))).toBe(true);
+  expect(whole.totals).toEqual({ files: whole.items.length, added: whole.items.reduce((n, f) => n + f.added, 0), deleted: whole.items.reduce((n, f) => n + f.deleted, 0) });
+  // Without a head, the one the pull request has now.
+  const { head: _, ...now } = await read<Differences>("diff.get", { repo, number });
+  expect(now).toEqual({ ...whole, head: undefined });
   // The mock's pull request has no base commit; a base given is then none.
   expect(await read("diff.get", { repo, number, head: headSha, ...(whole.base.commit && { base: whole.base.commit.toUpperCase() }) })).toMatchObject(whole);
 });

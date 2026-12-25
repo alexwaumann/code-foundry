@@ -14,7 +14,7 @@ import { unified } from "unified";
 import { GetRepoActivityResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
-import type { ReadTypes } from "../src/pagelib/operations";
+import type { ComparedFile, ReadTypes } from "../src/pagelib/operations";
 import type { ChatAsker } from "./emberChatKept";
 import { lookupGitHub, searchGitHub } from "./clone";
 import { appReads } from "./appReads";
@@ -25,6 +25,7 @@ import { asked, diffFile, diffGet } from "./gitCompare";
 import { detectMime } from "./files";
 import { gitBranchList, gitLog } from "./gitLog";
 import { worktreeList } from "./worktreeList";
+import { patchFiles } from "./patchFiles";
 import { goQuote } from "./invoke";
 import { fileRead, fileStat } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
@@ -104,18 +105,22 @@ function byCheckout(args: Record<string, unknown>) {
 const detail = (world: World, repo: string, number: number) =>
   create(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false)));
 
-/** A part of a pull request's patch, as diff.get has it (pr_diff.go). */
+/** A page of a pull request's diff, as diff.get has it (diff_get.go patch, pr_diff.go): its files and a part of its patch. */
 function pullRequestPatch(world: World, args: Record<string, unknown>) {
   if (args.paths !== undefined) throw pageReadRefused("paths is of a checkout: a pull request's patch is all of it");
-  const [offset = "", wanted = ""] = text(args.after).split(".");
-  const start = Number(offset || 0);
-  if (args.after !== undefined && (!/^[1-9]\d*$/.test(offset) || !wanted)) throw pageReadRefused("after is not the next of an earlier page");
-  if (start >= 4 << 20) throw pageReadRefused("after is not the next of an earlier page");
+  // As Go's strings.SplitN(after, ".", 3).
+  const [offset = "", itemAt = "", ...etag] = text(args.after).split("."), wanted = etag.join(".");
+  const start = Number(offset || 0), item = Number(itemAt || 0);
+  if (args.after !== undefined && (!/^[1-9]\d*$/.test(offset) || !/^\d+$/.test(itemAt) || !wanted)) throw pageReadRefused("after is not the next of an earlier page");
+  if (start > 4 << 20) throw pageReadRefused("after is not the next of an earlier page");
   if (start && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
   const base = text(args.base).toLowerCase();
   if (base && !isCommitSha(base)) throw pageReadRefused("a pull request's base is the full SHA of its commit");
-  const head = text(args.head).toLowerCase();
-  if (!isCommitSha(head)) throw pageReadRefused("a pull request's head is the full SHA of its commit");
+  const named = text(args.head).toLowerCase();
+  if (named && !isCommitSha(named)) throw pageReadRefused("a pull request's head is the full SHA of its commit");
+  // Without a head, the one the pull request has now.
+  const head = named || (detail(world, target(args).repo, target(args).number).pullRequest?.headSha.toLowerCase() ?? "");
+  if (!isCommitSha(head)) throw pageReadFailed("the pull request's head commit is not known yet", "unavailable");
   const at = { ...target(args), headSha: head };
   const ofBase = (sha: string) => {
     if (base && sha.toLowerCase() !== base) throw pageReadFailed("pull request base changed, refresh before reading changes", "changed");
@@ -137,10 +142,23 @@ function pullRequestPatch(world: World, args: Record<string, unknown>) {
   // pr_diff.go: each part ends before a character, so that each is whole text.
   const end = runeStart(patch, start + (1 << 20));
   const bytes = patch.subarray(start, end), asText = utf8(bytes);
+  const { files: all, skipped } = patchFiles(d.diff);
+  if (item > all.length) throw pageReadRefused(`the patch has only ${String(all.length)} files`);
+  // diff_get.go: up to 2000 files, and fewer when their names are long.
+  const items: ComparedFile[] = [];
+  let used = 0;
+  for (const f of all.slice(item)) {
+    const one = { ...f, headEtag: d.headSha }, size = Buffer.byteLength(JSON.stringify(one));
+    if (items.length === 2000 || (items.length > 0 && used + size > 512 << 10)) break;
+    used += size;
+    items.push(one);
+  }
+  const more = end < patch.length || item + items.length < all.length;
   return {
-    base: { kind: "ref", ...(base && { ref: base }), commit: d.baseSha }, head: { kind: "ref", ref: at.headSha, commit: d.headSha },
-    items: [], more: end < patch.length, ...(end < patch.length && { next: `${String(end)}.${of}` }),
-    totals: { files: 0, added: 0, deleted: 0 }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: of,
+    base: { kind: "ref", ...(base && { ref: base }), commit: d.baseSha }, head: { kind: "ref", ...(named && { ref: named }), commit: d.headSha },
+    items, more, ...(more && { next: `${String(end)}.${String(item + items.length)}.${of}` }),
+    totals: { files: all.length, added: all.reduce((n, f) => n + f.added, 0), deleted: all.reduce((n, f) => n + f.deleted, 0) },
+    skippedNames: skipped, refusedFiles: 0, unmatchedPaths: [], etag: of,
     patch: {
       size: patch.length, offset: start, truncated: d.truncated, mime: "text/x-diff",
       ...(asText !== undefined && JSON.stringify(asText).length <= CONTENTS_BYTES ? { text: asText } : { contents: bytes.toString("base64") }),
