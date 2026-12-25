@@ -20,6 +20,7 @@ import { goQuote, resolveId } from "./invoke";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
+import { threadNeeds } from "./needs";
 import { listPrompts } from "./prompts";
 import { cut, ITEM_KINDS, itemKind, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
 import { registerReads } from "./readRegistry";
@@ -90,7 +91,8 @@ function listThreads({ world, args }: PageRead) {
   });
   const found = removed === "only" ? [] : listed.threads.filter(({ s }) =>
     (!ids.length || ids.includes(s.id)) && (args.sidebar === undefined || args.sidebar === world.inSidebar(s)) &&
-    (args.snoozed === undefined || args.snoozed === (s.snoozedUntil !== null || s.savedAt !== null)) && (args.pinned === undefined || args.pinned === s.pinned));
+    (args.snoozed === undefined || args.snoozed === (s.snoozedUntil !== null || s.savedAt !== null)) && (args.pinned === undefined || args.pinned === s.pinned) &&
+    (args.needs === undefined || args.needs === (threadNeeds(s).needs !== "")));
   const summary = ({ s }: (typeof found)[number]) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, s.id, false)));
   const reported = (r: Json) => !report || ((r.report as Json | undefined)?.status ?? "none") === report;
   let live = found.map((t) => ({ t, row: summary(t) })).filter(({ row }) => reported(row));

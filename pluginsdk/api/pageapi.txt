@@ -835,6 +835,8 @@ EmberTeamMember.Depth int `json:"depth"`
 EmberTeamMember.ID string `json:"id"`
 EmberTeamMember.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberTeamMember.Name string `json:"name,omitempty"`
+EmberTeamMember.Needs ThreadNeed `json:"needs,omitempty"`
+EmberTeamMember.NeedsAnswer bool `json:"needsAnswer,omitempty"`
 EmberTeamMember.Report *ThreadReport `json:"report,omitempty"`
 EmberTeamMember.State ThreadState `json:"state,omitempty"`
 EmberTeamMember.Status ThreadStatus `json:"status,omitempty"`
@@ -893,6 +895,8 @@ EmberWorker.DescendantsWorking int `json:"descendantsWorking"`
 EmberWorker.ID string `json:"id"`
 EmberWorker.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberWorker.Name string `json:"name,omitempty"`
+EmberWorker.Needs ThreadNeed `json:"needs,omitempty"`
+EmberWorker.NeedsAnswer bool `json:"needsAnswer,omitempty"`
 EmberWorker.Removed bool `json:"removed"`
 EmberWorker.Report *ThreadReport `json:"report,omitempty"`
 EmberWorker.Saved bool `json:"saved"`
@@ -2522,6 +2526,7 @@ ThreadFilter.CreatedBy string `json:"createdBy,omitempty"`
 ThreadFilter.DescendantsOf string `json:"descendantsOf,omitempty"`
 ThreadFilter.Labels []string `json:"labels,omitempty"`
 ThreadFilter.Limit *int32 `json:"limit,omitempty"`
+ThreadFilter.Needs *bool `json:"needs,omitempty"`
 ThreadFilter.Pinned *bool `json:"pinned,omitempty"`
 ThreadFilter.Plugin string `json:"plugin,omitempty"`
 ThreadFilter.Project string `json:"project,omitempty"`
@@ -2589,6 +2594,16 @@ type ThreadNameMatches struct
 ThreadNameMatches.Items []ThreadNameMatch `json:"items"`
 ThreadNameMatches.More bool `json:"more"`
 ThreadNameMatches.Total int32 `json:"total"`
+type ThreadNeed string
+ThreadNeed has "permission"
+ThreadNeed has "question"
+ThreadNeed has "request"
+ThreadNeed has "done"
+ThreadNeed has "failed"
+ThreadNeed has "woke"
+ThreadNeed has "budget"
+ThreadNeed has "other"
+func (ThreadNeed) Values() []string
 type ThreadOpenArgs struct
 ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
 ThreadOpenArgs.Thread string `json:"thread"`
@@ -2823,6 +2838,8 @@ ThreadSummary.Model string `json:"model,omitempty"`
 ThreadSummary.Name string `json:"name,omitempty"`
 ThreadSummary.NameProvisional bool `json:"nameProvisional,omitempty"`
 ThreadSummary.Naming bool `json:"naming,omitempty"`
+ThreadSummary.Needs ThreadNeed `json:"needs,omitempty"`
+ThreadSummary.NeedsAnswer bool `json:"needsAnswer,omitempty"`
 ThreadSummary.ParentID string `json:"parentId,omitempty"`
 ThreadSummary.PendingMove *ThreadMove `json:"pendingMove,omitempty"`
 ThreadSummary.PendingWorktree string `json:"pendingWorktreePath,omitempty"`

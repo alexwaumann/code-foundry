@@ -126,7 +126,7 @@ export interface ThreadWorld {
    * or no longer (null): the daemon's overlay (internal/store/thread/waiting.go). setStatus then
    * sets the status under it; statusOf and reasonOf read that one.
    */
-  passUp(id: string, question: string | null): void;
+  passUp(id: string, question: string | null, app?: boolean): void;
   /** The queue of what threads asked the app to do (mock/requests.ts): thread.respond answers its requests. */
   readonly requests: Pick<MockRequests, "shownOn" | "answer">;
   setModel(id: string, model: string): void;
@@ -985,7 +985,7 @@ export class MockThreadLogs {
   /** passUpOverlayLocked (passup.go): the lead shows its oldest open passed-up request, or its own status once none is open. */
   private showPassUps(lead: string): void {
     const p = this.log(lead).pending.find((x) => x.fromThreadId);
-    this.world.passUp(lead, p ? `${p.question ? "question" : "permission"}: ${p.summary ?? ""}` : null);
+    this.world.passUp(lead, p ? `${p.question ? "question" : "permission"}: ${p.summary ?? ""}` : null, isAppRequest(p?.requestId ?? ""));
   }
 
   private setPending(id: string, pending: PendingInit[]): void {

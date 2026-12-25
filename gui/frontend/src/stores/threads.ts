@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import type { AgentRunUsageView, BackgroundShellView, ThreadListEventView, ThreadView, UsageBucketView } from "@/api/threads";
 import { inSidebar } from "@/lib/inSidebar";
-import { isSnoozed } from "@/lib/snooze";
-import { isActionableAsk, threadBadge } from "@/lib/thread";
+import { threadBadge } from "@/lib/thread";
 
 export interface ThreadsData {
   /** Every thread, owned ones (a plugin's) included. */
@@ -248,43 +247,28 @@ export function hideThread(id: string): () => void {
 }
 
 /**
- * The thread needs the user: needs-attention, in any state. The daemon persists status, so a
- * thread whose process stopped (or outlived a daemon restart) while asking a question or waiting
- * on a permission prompt still counts. "error" (interrupted) does not, and neither does a
- * notification naming the thread: the bell counts those. Nor does a thread whose transcript
- * Claude Code deleted (transcriptMissing), whatever status it kept: it cannot continue, so
- * nothing the user does there answers it. It stays a red error row in Active (lib/thread.ts
- * threadGroup) and is never in the Dock badge, the window title, Needs you, a space tab's count,
- * the Needs you jump or an alert.
- */
-export function isAttention(s: Pick<ThreadView, "status" | "state"> & Partial<Pick<ThreadView, "transcriptMissing">>): boolean {
-  return s.status === "attention" && s.transcriptMissing !== true;
-}
-
-/**
- * Thread ids that need the user, in `order`. An archived thread never counts, nor a snoozed one
- * unless it is blocked on an actionable ask (the window title, the dock badge, cmd+shift+a):
- * archiving one that was waiting (usually a finished turn) says the user is done with it,
- * snoozing says not until later, and it sits in a collapsed section; but a snoozed thread another
- * thread's message started can ask for a permission or an answer, which it shows under Needs you
- * with the snooze held. A snoozed thread counts again once the daemon wakes it ("snooze ended"
- * attention, snoozedUntilMs cleared). Neither does a thread hidden from the sidebar
- * (lib/inSidebar.ts: another thread created it and that creator still exists): its creator answers
- * it, not the user. Nor one whose transcript is gone (isAttention).
+ * Thread ids that need the user, in `order`: any need the daemon gives (ThreadView.needs), a
+ * finished turn too, so the Dock badge, the window title and the alert count them all. The
+ * daemon persists status, so a thread whose process stopped (or outlived a daemon restart) while
+ * asking still counts; it gives none to a thread that is archived, snoozed or saved and asks
+ * nothing, or whose transcript Claude Code deleted. A thread hidden from the sidebar
+ * (lib/inSidebar.ts: another thread created it and that creator still exists) does not count
+ * here: its creator answers it, not the user, and an ask of its that is the user's stands on the
+ * thread above it.
  */
 export function attentionIds(data: ThreadsData): string[] {
   return data.order.filter((id) => {
     const s = data.byId[id];
-    return s !== undefined && s.archivedAtMs === null && (!isSnoozed(s) || isActionableAsk(s)) && inSidebar(s, data.byId) && isAttention(s);
+    return s?.needs !== undefined && inSidebar(s, data.byId);
   });
 }
 
 /**
  * The thread is working: the "busy" badge (busy, or Claude starting; threadBadge), never
- * a thread that needs attention.
+ * a thread that waits on the user (its status is not busy then).
  */
 export function isRunning(s: Pick<ThreadView, "status" | "state">): boolean {
-  return !isAttention(s) && threadBadge(s) === "busy";
+  return threadBadge(s) === "busy";
 }
 
 /** Threads that are running (isRunning), in `order`, hidden ones left out (attentionIds). */

@@ -86,6 +86,27 @@ it("says what a thread waits for, of one and of all", async () => {
   expect((await read<ThreadListResult>("thread.list", { limit: 500 })).pending).toContainEqual(requests[0]);
 });
 
+it("says what each thread needs the user for, and lists those that need them (Thread.Needs)", async () => {
+  const { world, id, read } = reads("permission");
+  const rows = async (args: object) => (await read<ThreadListResult>("thread.list", { limit: 500, ...args })).items;
+  expect((await rows({ thread: [id] }))[0]).toMatchObject({ needs: "permission", needsAnswer: true });
+  const [all, needing, not] = [await rows({}), await rows({ needs: true }), await rows({ needs: false })];
+  expect(needing.map((t) => t.id)).toContain(id);
+  for (const t of needing) expect(t.needs, t.id).toBeTruthy();
+  for (const t of not) expect(t.needs, t.id).toBeUndefined();
+  expect([...needing, ...not].map((t) => t.id).toSorted()).toEqual(all.map((t) => t.id).toSorted());
+  // Put away, an ask still needs the user; a finished turn needs nothing.
+  const s = world.threads.get(id);
+  if (!s) throw new Error("no thread");
+  s.savedAt = new Date();
+  expect((await rows({ thread: [id] }))[0]).toMatchObject({ needs: "permission", needsAnswer: true });
+  s.statusReason = "finished";
+  expect((await rows({ thread: [id] }))[0]?.needs).toBeUndefined();
+  s.savedAt = null;
+  expect((await rows({ thread: [id] }))[0]).toMatchObject({ needs: "done" });
+  expect((await rows({ thread: [id] }))[0]?.needsAnswer).toBeUndefined();
+});
+
 it("gives a watch what concerns it", async () => {
   const { world, id, stop, watch } = reads();
   const other = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && t.projectId)?.id ?? "";

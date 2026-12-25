@@ -1321,8 +1321,20 @@ type Thread struct {
 	// by that setting then. Unset when the user (or a thread) saved it, or it is not saved;
 	// whatever clears saved_at clears it, and so does saving it again. Persisted.
 	AutoSavedAfter *durationpb.Duration `protobuf:"bytes,82,opt,name=auto_saved_after,json=autoSavedAfter,proto3" json:"auto_saved_after,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What the thread needs the user for, decided once for every place that counts it
+	// (internal/store/thread/needs.go): "permission", "question", "request" (the app's own),
+	// "done" (a turn the user has not seen), "failed" (a turn that ended in an API error, not
+	// seen), "woke" (its snooze ended), "budget" (stopped at its budget) or "other".
+	// "" when nothing: also when its transcript is gone, when it is archived, and when it is
+	// snoozed or saved unless it waits for an answer. A thread another thread made has its
+	// own: the sidebar's rule (created_by) says whether the user is the one to see it. Not
+	// persisted: it follows the status.
+	Needs string `protobuf:"bytes,83,opt,name=needs,proto3" json:"needs,omitempty"`
+	// needs waits for the user's answer (permission, question or request); the others are
+	// something to look at. Needs you lists these; the Dock badge counts every need.
+	NeedsAnswer   bool `protobuf:"varint,84,opt,name=needs_answer,json=needsAnswer,proto3" json:"needs_answer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Thread) Reset() {
@@ -1899,6 +1911,20 @@ func (x *Thread) GetAutoSavedAfter() *durationpb.Duration {
 		return x.AutoSavedAfter
 	}
 	return nil
+}
+
+func (x *Thread) GetNeeds() string {
+	if x != nil {
+		return x.Needs
+	}
+	return ""
+}
+
+func (x *Thread) GetNeedsAnswer() bool {
+	if x != nil {
+		return x.NeedsAnswer
+	}
+	return false
 }
 
 // ThreadSnoozeEvent is the event a snoozed thread waits on (Thread.snooze_event).
@@ -4776,7 +4802,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1e\n" +
 	"\n" +
 	"background\x18\x06 \x01(\bR\n" +
-	"background\"\xbb\x1b\n" +
+	"background\"\xf4\x1b\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12*\n" +
 	"\x11claude_session_id\x18\x02 \x01(\tR\x0fclaudeSessionId\x12\x1d\n" +
@@ -4866,7 +4892,9 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x12busy_under_pass_up\x18O \x01(\bR\x0fbusyUnderPassUp\x12D\n" +
 	"\fsnooze_event\x18P \x01(\v2!.codefoundry.v1.ThreadSnoozeEventR\vsnoozeEvent\x12&\n" +
 	"\x0fsnooze_ended_by\x18Q \x01(\tR\rsnoozeEndedBy\x12C\n" +
-	"\x10auto_saved_after\x18R \x01(\v2\x19.google.protobuf.DurationR\x0eautoSavedAfterB\b\n" +
+	"\x10auto_saved_after\x18R \x01(\v2\x19.google.protobuf.DurationR\x0eautoSavedAfter\x12\x14\n" +
+	"\x05needs\x18S \x01(\tR\x05needs\x12!\n" +
+	"\fneeds_answer\x18T \x01(\bR\vneedsAnswerB\b\n" +
 	"\x06_depthJ\x04\b\t\x10\n" +
 	"J\x04\b\x1f\x10 J\x04\b6\x107J\x04\b>\x10?R\vterminal_idR\x06renderR\x05flagsR\n" +
 	"in_sidebar\"\xf7\x02\n" +

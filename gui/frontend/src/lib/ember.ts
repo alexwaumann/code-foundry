@@ -37,7 +37,8 @@ export function flameState(t: { state: ThreadStateView; status: ThreadStatusView
 // ---------- worker threads ----------
 
 /** A worker thread as the board's words read it: a task's thread or one of its team. */
-type WorkerLike = Pick<EmberTaskThreadView, "state" | "status" | "statusReason" | "reportStatus" | "reportSummary"> & Partial<Pick<EmberTaskThreadView, "setup">> & { archived?: boolean; saved?: boolean; removed?: boolean };
+type WorkerLike = Pick<EmberTaskThreadView, "state" | "status" | "statusReason" | "reportStatus" | "reportSummary"> &
+  Partial<Pick<EmberTaskThreadView, "setup" | "needs" | "needsAnswer">> & { archived?: boolean; saved?: boolean; removed?: boolean };
 
 /**
  * A task's worker is working: on a turn, starting, or waiting on its own child threads
@@ -51,11 +52,13 @@ export function workerBusy(th: WorkerLike | null): boolean {
   return threadBadge(th) === "busy" || waitingCount(th) > 0;
 }
 
-/** A worker waits on the user: a pending permission request or question (the sidebar's "Needs input"). */
+/**
+ * A worker waits on the user, as the daemon says (needs): for an answer, and also when it was
+ * stopped at its budget or calls for another reason, which its row says as "Needs input" too.
+ */
 export function workerAsks(th: WorkerLike | null): boolean {
   if (th === null || th.archived === true || th.removed === true) return false;
-  const kind = statusLine({ ...th, statusChangedAtMs: null }).kind;
-  return kind === "input" || kind === "question";
+  return th.needsAnswer === true || th.needs === "budget" || th.needs === "other";
 }
 
 export interface Words {

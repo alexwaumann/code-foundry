@@ -11,6 +11,7 @@ import type { ThreadReportStatusView, ThreadView } from "@/api/threads";
 import { useEmberStore } from "@/stores/ember";
 import { useSettingsStore } from "@/stores/settings";
 import { useThreadsStore } from "@/stores/threads";
+import { withNeeds, withWorkerNeeds } from "./needs";
 
 export const EMBER_THREAD = "s-resident-ember";
 const MIN = 60_000;
@@ -150,9 +151,9 @@ function teamWorking(w: Worker): boolean {
   return w.status === "busy" && w.state !== "disconnected" && w.state !== "closing";
 }
 
-/** A team member waits on the user: a pending permission request or question while its process runs. */
+/** A team member waits on the user (team.go waitsOnUser): its need waits for an answer while its process runs. */
 function teamAsks(w: Worker): boolean {
-  return w.status === "attention" && w.state !== "disconnected" && w.state !== "closing" && /^(permission|question):/.test(w.statusReason);
+  return withWorkerNeeds(w).needsAnswer === true && w.state !== "disconnected" && w.state !== "closing";
 }
 
 /** The world behind a board: tasks, worker threads and timers, which tests change and publish. */
@@ -170,18 +171,20 @@ export class EmberWorld {
     const w = this.workers.find((x) => x.id === id);
     if (!w) throw new Error(`no worker ${id}`);
     const team = open ? this.workers.filter((x) => x.createdBy === id) : [];
-    const descendants: EmberTaskDescendantView[] = team.map((x) => ({
-      id: x.id,
-      name: x.name,
-      state: x.state,
-      status: x.status,
-      statusReason: x.statusReason,
-      reportStatus: x.report?.status ?? null,
-      reportSummary: x.report?.summary ?? "",
-      lastActivityAtMs: x.lastActivityAtMs,
-      depth: 1,
-    }));
-    return {
+    const descendants: EmberTaskDescendantView[] = team.map((x) =>
+      withWorkerNeeds({
+        id: x.id,
+        name: x.name,
+        state: x.state,
+        status: x.status,
+        statusReason: x.statusReason,
+        reportStatus: x.report?.status ?? null,
+        reportSummary: x.report?.summary ?? "",
+        lastActivityAtMs: x.lastActivityAtMs,
+        depth: 1,
+      }),
+    );
+    return withWorkerNeeds({
       id,
       name: w.name,
       state: w.state,
@@ -200,7 +203,7 @@ export class EmberWorld {
       descendantsTotal: team.length,
       descendants,
       setup: null,
-    };
+    });
   }
 
   board(): EmberBoardView {
@@ -271,7 +274,7 @@ export function setEmberEnabled(on: boolean): void {
 
 /** Ember's resident thread in the thread list (idle at its prompt, as the mock has it), with `others` beside it. */
 export function putEmberThread(o: Partial<ThreadView> = {}, others: ThreadView[] = []): void {
-  const ember = {
+  const ember = withNeeds({
     id: EMBER_THREAD,
     name: "Ember",
     resident: "ember",
@@ -291,7 +294,7 @@ export function putEmberThread(o: Partial<ThreadView> = {}, others: ThreadView[]
     snoozedUntilMs: null,
     savedAtMs: null,
     ...o,
-  } as unknown as ThreadView;
+  } as unknown as ThreadView);
   const all = [ember, ...others];
   useThreadsStore.setState({ byId: Object.fromEntries(all.map((t) => [t.id, t])), order: others.map((t) => t.id), owned: [EMBER_THREAD] });
 }

@@ -89,6 +89,9 @@ func TestAppAsk(t *testing.T) {
 	if got.Status != StatusNeedsAttention || got.StatusReason != "permission: Run brew install jq" || got.State != StateDisconnected {
 		t.Errorf("thread shows %v %q, %v", got.Status, got.StatusReason, got.State)
 	}
+	if n := got.Needs(); n != NeedRequest {
+		t.Errorf("thread needs %q, want a request", n)
+	}
 	var on []Item
 	for _, it := range e.items(s.ID).Items {
 		if it.Request != nil && it.Request.App != nil {
@@ -117,8 +120,8 @@ func TestAppAsk(t *testing.T) {
 	if len(q.answered) != 1 || !q.answered[0].Allow || !q.answered[0].ForSession {
 		t.Errorf("the queue got %+v", q.answered)
 	}
-	if got := e.snapshot(s.ID); got.Status != was.Status || got.StatusReason != was.StatusReason {
-		t.Errorf("after the answer the thread shows %v %q, before the request %v %q", got.Status, got.StatusReason, was.Status, was.StatusReason)
+	if got := e.snapshot(s.ID); got.Status != was.Status || got.StatusReason != was.StatusReason || got.Needs() != was.Needs() {
+		t.Errorf("after the answer the thread shows %v %q (needs %q), before the request %v %q (needs %q)", got.Status, got.StatusReason, got.Needs(), was.Status, was.StatusReason, was.Needs())
 	}
 	if _, err := e.m.Respond(e.ctx(), s.ID, "rq-1", Decision{Allow: true}); !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "no longer pending: allowed") {
 		t.Errorf("a second answer: %v", err)
@@ -143,11 +146,11 @@ func TestAppAskOfAWorker(t *testing.T) {
 	if p := up.PassedUp; p == nil || p.From != w.ID || p.FromName != "Builder" || p.WorkerRequest != "rq-1" || !p.Auto || up.App == nil {
 		t.Errorf("on the lead: %+v, passed up %+v", up, up.PassedUp)
 	}
-	if got := e.snapshot(lead.ID); got.Status != StatusNeedsAttention || !strings.HasPrefix(got.StatusReason, "permission: Builder asks: Run ") {
-		t.Errorf("lead shows %v %q", got.Status, got.StatusReason)
+	if got := e.snapshot(lead.ID); got.Status != StatusNeedsAttention || !strings.HasPrefix(got.StatusReason, "permission: Builder asks: Run ") || got.Needs() != NeedRequest {
+		t.Errorf("lead shows %v %q, needs %q", got.Status, got.StatusReason, got.Needs())
 	}
-	if got := e.snapshot(w.ID); got.Status == StatusNeedsAttention || got.StatusReason != "waiting on the user" {
-		t.Errorf("worker shows %v %q", got.Status, got.StatusReason)
+	if got := e.snapshot(w.ID); got.Status == StatusNeedsAttention || got.StatusReason != "waiting on the user" || got.Needs() != NeedNone {
+		t.Errorf("worker shows %v %q, needs %q", got.Status, got.StatusReason, got.Needs())
 	}
 	if n := len(wakes(e.items(lead.ID).Items)) + len(wakes(e.items(mid.ID).Items)); n != 0 {
 		t.Errorf("%d wakes above the worker", n)

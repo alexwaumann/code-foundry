@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { emberAttentionId, emberThreadOf } from "./ember";
 import { emptyThreads, replaceThreads } from "./threads";
+import { withNeeds } from "@/test/needs";
 
 function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
-  return { id, createdAtMs: 10, status: "idle", state: "connected", archivedAtMs: null, snoozedUntilMs: null, usage: [], ...over } as ThreadView;
+  return withNeeds({ id, createdAtMs: 10, status: "idle", statusReason: "", state: "connected", archivedAtMs: null, snoozedUntilMs: null, usage: [], ...over } as ThreadView);
 }
 
 describe("Ember's thread", () => {

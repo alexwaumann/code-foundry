@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildShellSections, needsBySpace, needsList, needsScopeOf, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
+import { ASK, CALL, DONE } from "@/test/needs";
 
 /**
  * The shell sidebar's sections. Threads come in creation order (oldest first), as the threads
@@ -29,9 +30,9 @@ function view(threads: ShellListThread[], opts: Partial<ShellListOptions> = {}):
 
 const WORLD: ShellListThread[] = [
   t("idle-a", { lastActivityAtMs: 100 }),
-  t("ask-a", { group: "prompt", statusChangedAtMs: 10 }),
-  t("ask-b", { group: "prompt", statusChangedAtMs: 20, spaceId: "B" }),
-  t("done-a", { group: "done", statusChangedAtMs: 5 }),
+  t("ask-a", { ...ASK, statusChangedAtMs: 10 }),
+  t("ask-b", { ...ASK, statusChangedAtMs: 20, spaceId: "B" }),
+  t("done-a", { ...DONE, statusChangedAtMs: 5 }),
   t("idle-b", { spaceId: "B" }),
   t("work-a", { group: "working" }),
   t("work-b", { group: "working", spaceId: "B" }),
@@ -77,12 +78,12 @@ describe("the shell sidebar's sections", () => {
   });
 
   it("a thread that needs you is listed there and never also under Active, even pinned", () => {
-    const rows = view([t("p", { pinned: true, group: "prompt" }), t("i")]);
+    const rows = view([t("p", { pinned: true, ...ASK }), t("i")]);
     expect(rows).toEqual(["# Needs you 1", "needs:p", "# Active 1", "idle:i"]);
   });
 
   it("lists only the user's own threads: one another thread started is in no section", () => {
-    const rows = view([t("mine", { group: "prompt" }), t("child", { group: "prompt", hidden: true }), t("child-idle", { hidden: true })]);
+    const rows = view([t("mine", { ...ASK }), t("child", { ...ASK, hidden: true }), t("child-idle", { hidden: true })]);
     expect(rows).toEqual(["# Needs you 1", "needs:mine"]);
   });
 
@@ -99,19 +100,19 @@ describe("the shell sidebar's sections", () => {
     expect(view(world({ savedAtMs: 1 }))).toEqual(["# Active 2", "pinned:q", "idle:i", "# Snoozed 1", "snoozed:p"]);
     expect(view(world({}))).toEqual(["# Active 3", "pinned:q", "pinned:p", "idle:i"]);
     // Asking while snoozed, it is under Needs you, as any snoozed thread that asks.
-    expect(view(world({ snoozedUntilMs: until, group: "prompt" }))).toEqual(["# Needs you 1", "needs:p", "# Active 2", "pinned:q", "idle:i"]);
+    expect(view(world({ snoozedUntilMs: until, ...ASK }))).toEqual(["# Needs you 1", "needs:p", "# Active 2", "pinned:q", "idle:i"]);
   });
 
   it("a snoozed thread that asks is under Needs you, not Snoozed, until it is answered (the snooze holds)", () => {
     const until = Date.now() + 60_000;
-    const asking = view([t("s", { group: "prompt", snoozedUntilMs: until }), t("z", { snoozedUntilMs: until })]);
+    const asking = view([t("s", { ...ASK, snoozedUntilMs: until }), t("z", { snoozedUntilMs: until })]);
     expect(asking).toEqual(["# Needs you 1", "needs:s", "# Snoozed 1", "snoozed:z"]);
-    expect(needsBySpace([t("s", { group: "prompt", snoozedUntilMs: until })])).toEqual({ A: 1 });
+    expect(needsBySpace([t("s", { ...ASK, snoozedUntilMs: until })])).toEqual({ A: 1 });
     // Answered and working, or done: back under Snoozed with its time; a nudge (not an ask) never leaves it.
     for (const group of ["working", "done"] as const) {
       expect(view([t("s", { group, snoozedUntilMs: until })])).toEqual(["# Snoozed 1", "snoozed:s"]);
     }
-    expect(view([t("s", { group: "prompt", nudge: true, savedAtMs: 1 })])).toEqual(["# Snoozed 1", "snoozed:s"]);
+    expect(view([t("s", { group: "prompt", savedAtMs: 1 })])).toEqual(["# Snoozed 1", "snoozed:s"]);
   });
 
   it("the scope: every space's asks, or this space's; with none here the header stays for its button", () => {
@@ -119,13 +120,13 @@ describe("the shell sidebar's sections", () => {
     expect(view(WORLD, { needsScope: "space" }).filter((r) => r.startsWith("needs") || r.startsWith("# Needs"))).toEqual(["# Needs you 1", "needs:ask-a"]);
     // B's ask is not listed under A's Active either way: it lives in B.
     expect(view(WORLD, { needsScope: "space" })).not.toContain("idle:ask-b");
-    const onlyElsewhere = [t("ask-b", { group: "prompt", spaceId: "B" }), t("i")];
+    const onlyElsewhere = [t("ask-b", { ...ASK, spaceId: "B" }), t("i")];
     expect(view(onlyElsewhere, { needsScope: "space" })).toEqual(["# Needs you 0", "# Active 1", "idle:i"]);
     expect(view([t("i")])).toEqual(["# Active 1", "idle:i"]);
   });
 
   it("the most recent ask first; one without a time after, newest created first", () => {
-    const rows = view([t("old", { group: "prompt", statusChangedAtMs: 1 }), t("none1", { group: "prompt" }), t("new", { group: "prompt", statusChangedAtMs: 9 }), t("none2", { group: "prompt" })]);
+    const rows = view([t("old", { ...ASK, statusChangedAtMs: 1 }), t("none1", { ...ASK }), t("new", { ...ASK, statusChangedAtMs: 9 }), t("none2", { ...ASK })]);
     expect(rows.slice(1)).toEqual(["needs:new", "needs:old", "needs:none2", "needs:none1"]);
   });
 
@@ -140,7 +141,7 @@ describe("the shell sidebar's sections", () => {
   });
 
   it("collapsed headers keep their count and hide their rows", () => {
-    const rows = view([t("a", { group: "prompt" }), t("i")], { needsCollapsed: true, activeCollapsed: true });
+    const rows = view([t("a", { ...ASK }), t("i")], { needsCollapsed: true, activeCollapsed: true });
     expect(rows).toEqual(["# Needs you 1 collapsed", "# Active 1 collapsed"]);
   });
 
@@ -169,30 +170,30 @@ describe("the Needs you list (the top bar's control and cmd+shift+a)", () => {
   });
 
   it("only the user's own threads that wait, never a thread's threads or archived ones; a snoozed one while it asks", () => {
-    const ts = [t("mine", { group: "prompt" }), t("child", { group: "prompt", hidden: true }), t("gone", { group: "prompt", archivedAtMs: 1 }), t("later", { group: "prompt", snoozedUntilMs: Date.now() + 60_000 }), t("err", { group: "error" })];
+    const ts = [t("mine", { ...ASK }), t("child", { ...ASK, hidden: true }), t("gone", { group: "prompt", archivedAtMs: 1 }), t("later", { ...ASK, snoozedUntilMs: Date.now() + 60_000 }), t("err", { group: "error" })];
     expect(needsList(ts, OPTS)).toEqual({ ids: ["later", "mine"], any: true });
-    expect(needsList([t("child", { group: "prompt", hidden: true })], OPTS)).toEqual({ ids: [], any: false });
+    expect(needsList([t("child", { ...ASK, hidden: true })], OPTS)).toEqual({ ids: [], any: false });
   });
 });
 
 describe("a space tab's count (needsBySpace)", () => {
   it("is, for each space, the threads Needs you lists for that space: a finished turn counts in neither", () => {
-    const ts = [...WORLD, t("child-b", { group: "prompt", hidden: true, spaceId: "B" }), t("done-b", { group: "done", spaceId: "B", statusChangedAtMs: 40 })];
+    const ts = [...WORLD, t("child-b", { ...ASK, hidden: true, spaceId: "B" }), t("done-b", { ...DONE, spaceId: "B", statusChangedAtMs: 40 })];
     const counts = needsBySpace(ts);
     expect(counts).toEqual({ A: 1, B: 1 });
     for (const space of ["A", "B", "C"]) expect(counts[space] ?? 0).toBe(needsList(ts, { currentSpaceId: space, needsScope: "space" }).ids.length);
   });
 
   it("has no entry for a space where nothing waits", () => {
-    expect(needsBySpace([t("done-a", { group: "done" }), t("idle-b", { spaceId: "B" })])).toEqual({});
+    expect(needsBySpace([t("done-a", { ...DONE }), t("idle-b", { spaceId: "B" })])).toEqual({});
   });
 });
 
 describe("a thread that calls without blocking: woken, a notification, an API error", () => {
-  const woke = (id: string, o: Partial<ShellListThread> = {}) => t(id, { group: "prompt", nudge: true, ...o });
+  const woke = (id: string, o: Partial<ShellListThread> = {}) => t(id, { ...CALL, ...o });
   const W: ShellListThread[] = [
     t("idle-a", { lastActivityAtMs: 100 }),
-    t("ask-a", { group: "prompt", statusChangedAtMs: 10 }),
+    t("ask-a", { ...ASK, statusChangedAtMs: 10 }),
     woke("woke-old", { statusChangedAtMs: 30 }),
     woke("woke-new", { statusChangedAtMs: 40 }),
     woke("woke-b", { statusChangedAtMs: 50, spaceId: "B" }),

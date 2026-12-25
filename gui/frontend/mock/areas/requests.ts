@@ -46,6 +46,7 @@ export function commands(world: World): CommandEntry[] {
         const q = world.requests.answer(a.id ?? "", d);
         let message = `allowed ${q.id}: ${q.summary}; thread ${q.thread} is woken with the result`;
         if (!d.allow) message = `denied ${q.id}: ${q.summary}; thread ${q.thread} is told`;
+        else if (q.state === "pending") message = `not done: what ${q.id} asks about has changed since you were asked, so it asks again: ${`${q.title} ${q.note}`.trim()}`;
         else if (d.inThread) message = `allowed ${q.id}, and the same for the rest of thread ${q.thread}: ${q.summary}`;
         return Promise.resolve({ message, resultJson: JSON.stringify(world.requests.record(q)) });
       },

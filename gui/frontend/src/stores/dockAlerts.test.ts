@@ -16,6 +16,7 @@ import { applyThreadListEvent, attentionIds, emptyThreads, replaceThreads, useTh
 import { useSettingsStore } from "./settings";
 import { applyNotificationEvent, resetNotifications } from "./notifications";
 import { note, noteEvent } from "@/test/notificationFakes";
+import { withNeeds } from "@/test/needs";
 
 const on: AlertSettings = { dockBadge: true, bounce: true, sound: false, soundVolume: 50, cooldownMs: 60_000 };
 const noBell: DockAlertsInput["notifications"] = { timeSensitive: 0, seq: 0, timeSensitiveArrived: [] };
@@ -213,7 +214,7 @@ describe("stepDockAlerts", () => {
 });
 
 function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
-  return {
+  return withNeeds({
     id,
     createdAtMs: 1,
     state: "connected",
@@ -226,7 +227,7 @@ function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
     usage: [],
     agentRuns: [],
     ...over,
-  } as unknown as ThreadView;
+  } as unknown as ThreadView);
 }
 
 describe("attentionIds (the badge count)", () => {
@@ -263,7 +264,7 @@ describe("attentionIds (the badge count)", () => {
   });
 
   // A thread whose transcript Claude Code deleted cannot continue: whatever status it kept, it
-  // never counts (stores/threads.ts isAttention); a red error row in Active says so instead.
+  // never counts (the daemon says it needs nothing); a red error row in Active says so instead.
   it.each<[string, Partial<ThreadView>]>([
     ["a finished turn", { statusReason: "finished" }],
     ["a permission", { statusReason: "permission: Bash" }],
@@ -275,7 +276,7 @@ describe("attentionIds (the badge count)", () => {
     const gone = thread("gone", { state: "disconnected", status: "attention", transcriptMissing: true, ...over });
     const data = replaceThreads(emptyThreads, [thread("other", { status: "attention", statusReason: "finished" }), gone]);
     expect(attentionIds(data)).toEqual(["other"]);
-    expect(attentionIds(replaceThreads(emptyThreads, [{ ...gone, transcriptMissing: undefined }]))).toEqual(["gone"]);
+    expect(attentionIds(replaceThreads(emptyThreads, [thread("gone", { state: "disconnected", status: "attention", ...over })]))).toEqual(["gone"]);
   });
 });
 
@@ -353,14 +354,14 @@ describe("startDockAlerts", () => {
 
   it("uses one slot for a team and a passed-up ask, skipping other residents, hidden work and worker finishes", () => {
     settings({ "ember.enabled": "true", "notifications.cooldown_seconds": "0" });
-    const member = (reason: string) => thread("member", { createdBy: "lead", status: "attention", statusReason: reason });
+    const member = (reason: string, o: Partial<ThreadView> = {}) => thread("member", { createdBy: "lead", status: "attention", statusReason: reason, ...o });
     update(ember());
     update(thread("scout", { resident: "scout", status: "attention", statusReason: "question: Pick one" }));
     update(thread("elsewhere", { createdBy: "scout", status: "attention", statusReason: "permission: Bash" }));
     update(thread("lead", { createdBy: "ember" }));
     update(member("finished"));
-    update({ ...member("permission: Bash"), state: "disconnected" });
-    update({ ...member("question: Which?"), archivedAtMs: 12 });
+    update(member("permission: Bash", { state: "disconnected" }));
+    update(member("question: Which?", { archivedAtMs: 12 }));
     expect(calls).toEqual(["badge 0"]);
     update(member("question: Which?"));
     update(ember("question: From worker"));

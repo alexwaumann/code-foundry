@@ -3013,8 +3013,12 @@
         "items.thread.descendants.items.report.stale",
         "items.thread.descendants.items.lastActivityAt",
         "items.thread.descendants.items.depth",
+        "items.thread.descendants.items.needs",
+        "items.thread.descendants.items.needsAnswer",
         "items.thread.descendants.more",
         "items.thread.descendants.total",
+        "items.thread.needs",
+        "items.thread.needsAnswer",
         "more",
         "next",
         "total",
@@ -10084,6 +10088,12 @@
           "values": []
         },
         {
+          "name": "needs",
+          "type": "bool",
+          "description": "true: only threads that need you (a permission, a question, a request, a turn you have not seen, …); false: the others",
+          "values": []
+        },
+        {
           "name": "created-by",
           "type": "string",
           "description": "Only threads created by this thread (id or suffix); user: by the user",
@@ -10152,6 +10162,8 @@
         "items.permissionMode",
         "items.state",
         "items.status",
+        "items.needs",
+        "items.needsAnswer",
         "items.createdAt",
         "items.lastActivityAt",
         "items.statusReason",
@@ -11183,6 +11195,8 @@
         "permissionMode",
         "state",
         "status",
+        "needs",
+        "needsAnswer",
         "createdAt",
         "lastActivityAt",
         "statusReason",

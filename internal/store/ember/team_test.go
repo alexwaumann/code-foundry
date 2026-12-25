@@ -153,8 +153,10 @@ func TestTaskTeamPublished(t *testing.T) {
 		c, _ := s.Task(open.ID)
 		return c.Thread != nil && c.Thread.Team.Waiting == 1 && c.Thread.Team.Working == 0
 	})
-	if c, _ := snap.Task(open.ID); len(c.Thread.Team.Members) != 1 || c.Thread.Team.Members[0].StatusReason != "question: which port?" {
-		t.Errorf("members = %+v", c.Thread.Team.Members)
+	// Each says what it needs the user for, as thread.list does, so the window counts as the daemon.
+	if c, _ := snap.Task(open.ID); len(c.Thread.Team.Members) != 1 || c.Thread.Team.Members[0].StatusReason != "question: which port?" ||
+		c.Thread.Team.Members[0].Needs != thread.NeedQuestion || c.Thread.Needs != lead.Needs() {
+		t.Errorf("members = %+v, lead needs %q", c.Thread.Team.Members, c.Thread.Needs)
 	}
 	if c, _ := snap.Task(finished.ID); c.Thread.Team.Total != 0 || c.Thread.Team.Members != nil {
 		t.Errorf("a done task's team = %+v, want none", c.Thread.Team)

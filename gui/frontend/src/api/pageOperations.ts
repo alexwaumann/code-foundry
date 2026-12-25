@@ -770,6 +770,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       workspace: { type: "string", required: false },
       labels: { type: "strings", required: false },
       sidebar: { type: "boolean", required: false },
+      needs: { type: "boolean", required: false },
       createdBy: { type: "string", required: false },
       descendantsOf: { type: "string", required: false },
       plugin: { type: "string", required: false },

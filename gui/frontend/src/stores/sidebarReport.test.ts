@@ -3,6 +3,7 @@ import type { ThreadView } from "@/api/threads";
 import type { SidebarOrderView } from "@/api/ui";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
+import { withNeeds } from "@/test/needs";
 
 /**
  * What the window reports of its sidebar (UiService.PublishSidebarOrder): the orders thread.next
@@ -22,7 +23,7 @@ const { openNeedsPopup, resetNeeds } = await import("./needs");
 const { resetLayout } = await import("./layout");
 
 const thread = (id: string, o: Partial<ThreadView> = {}) =>
-  ({
+  withNeeds({
     id,
     name: id,
     pinned: false,
@@ -36,7 +37,7 @@ const thread = (id: string, o: Partial<ThreadView> = {}) =>
     statusChangedAtMs: null,
     lastActivityAtMs: null,
     ...o,
-  }) as ThreadView;
+  } as ThreadView);
 
 function setThreads(...ts: ThreadView[]): void {
   useThreadsStore.setState({ byId: Object.fromEntries(ts.map((t) => [t.id, t])), order: ts.map((t) => t.id) });

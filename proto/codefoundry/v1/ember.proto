@@ -130,6 +130,10 @@ message EmberTaskThread {
   bool saved = 17;
   // Thread.setup, so the board says what a worker's setup is doing.
   ThreadSetup setup = 18;
+  // What it needs the user for, and whether that waits for an answer (Thread.needs,
+  // Thread.needs_answer), so the board counts the threads that the rest of the app does.
+  string needs = 19;
+  bool needs_answer = 20;
 }
 
 // EmberTaskDescendant is a thread below a task's worker thread, as the board shows it.
@@ -146,6 +150,9 @@ message EmberTaskDescendant {
   google.protobuf.Timestamp last_activity_at = 8;
   // How far below the task's thread it is (1: a thread it created).
   int32 depth = 9;
+  // As EmberTaskThread's.
+  string needs = 10;
+  bool needs_answer = 11;
 }
 
 // EmberBoard is the status, every task in board order, and Ember's pending timers.

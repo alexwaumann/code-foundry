@@ -43,6 +43,7 @@ type ThreadFilter struct {
 	Workspace     string       `json:"workspace,omitempty" doc:"An id or a name."`
 	Labels        []string     `json:"labels,omitempty" doc:"Only the threads that have all of these."`
 	Sidebar       *bool        `json:"sidebar,omitempty" doc:"true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others."`
+	Needs         *bool        `json:"needs,omitempty" doc:"true: only those that need the user (needs is there). false: only the others."`
 	CreatedBy     string       `json:"createdBy,omitempty" doc:"Only those that the thread with this id made. user: only those that no thread made."`
 	DescendantsOf string       `json:"descendantsOf,omitempty" doc:"Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them."`
 	Plugin        string       `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *."`
@@ -155,6 +156,16 @@ func (ThreadStatus) Values() []string {
 	return []string{"busy", "idle", "attention", "error"}
 }
 
+// ThreadNeed is what a thread needs the user for. permission, question and request wait for
+// their answer. done is a turn that they have not seen, failed one that ended in an error of
+// Claude's API, woke a snooze that ended, budget a turn stopped at the thread's budget, other
+// anything else to look at, such as wakes that are being dropped.
+type ThreadNeed string
+
+func (ThreadNeed) Values() []string {
+	return []string{"permission", "question", "request", "done", "failed", "woke", "budget", "other"}
+}
+
 // ThreadState is how a thread's Claude session is.
 type ThreadState string
 
@@ -198,6 +209,8 @@ type ThreadSummary struct {
 	PermissionMode     PermissionMode      `json:"permissionMode,omitempty" doc:"What it may do without asking."`
 	State              ThreadState         `json:"state,omitempty"`
 	Status             ThreadStatus        `json:"status,omitempty"`
+	Needs              ThreadNeed          `json:"needs,omitempty" doc:"What it needs the user for, as every part of the app counts it. Left out when nothing, and also when its conversation is gone, when it is archived, and when it is snoozed or saved for later unless it waits for an answer. A thread that another thread made has its own: the app's sidebar leaves it out while that other thread is there, and shows its asks on the thread above it."`
+	NeedsAnswer        bool                `json:"needsAnswer,omitempty" doc:"needs waits for the user's answer: a permission, a question or a request. The sidebar's Needs you lists these; the Dock's badge counts every need."`
 	CreatedAt          time.Time           `json:"createdAt,omitzero"`
 	LastActivityAt     time.Time           `json:"lastActivityAt,omitzero"`
 	StatusReason       string              `json:"statusReason,omitempty"`

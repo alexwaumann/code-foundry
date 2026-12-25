@@ -312,6 +312,7 @@ func (m *Manager) applyWaitingLocked(rec *record) bool {
 	// A passed-up question does not block the lead (its own would): its own busy is still
 	// reported, so it reads as working and can be interrupted.
 	rec.s.BusyUnderPassUp = overlay && raw.st == StatusBusy
+	rec.s.AppAskShown = overlay && m.overlayAskLocked(rec) != nil
 	return show != before
 }
 

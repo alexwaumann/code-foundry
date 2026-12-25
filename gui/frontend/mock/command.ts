@@ -201,6 +201,12 @@ export interface CommandEntry {
    * what a yes carries out (mock/requests.ts); null when this call asks nothing.
    */
   asks?: (ctx: CallContext, args: Record<string, string>) => MockAsk | null;
+  /**
+   * Command.AskedAgain: what the yes of args was given for has changed since its question, so
+   * nothing runs and the user is asked again (AskedAgain); a request is checked so before its
+   * yes is carried out (World.askedAgainOf).
+   */
+  askedAgain?: (args: Record<string, string>) => boolean;
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
@@ -215,6 +221,7 @@ export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavail
   rows?: Record<string, { when?: CommandEntry["when"]; title?: string; dynamicTitle?: RowDef["dynamicTitle"] }>;
   run: CommandEntry["run"];
   asks?: CommandEntry["asks"];
+  askedAgain?: CommandEntry["askedAgain"];
 }
 
 /**
@@ -224,9 +231,16 @@ export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavail
  */
 export function verb(name: string, behaviour: VerbBehaviour): CommandEntry {
   if (!daemonCommand(name)) throw new Error(`${name} is not a command the daemon registers (mock/gen/commands.json; make mockgen)`);
-  const { when, callWhen, run, enums, rows, asks, ...rest } = behaviour;
+  const { when, callWhen, run, enums, rows, asks, askedAgain, ...rest } = behaviour;
   // asDaemonDeclares keeps an own arg only for what the daemon computes: its choices and its miss.
   const args = Object.entries(enums ?? {}).map(([arg, e]) => ({ name: arg, type: 0 as ArgType, required: false, description: "", enumValues: e.values?.(), enumMiss: e.miss }));
   const ownRows = Object.entries(rows ?? {}).map(([call, r]) => ({ call, args: {}, description: "", category: "", keybindings: [], title: r.title ?? "", when: r.when, dynamicTitle: r.dynamicTitle }));
-  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), ...(callWhen && { callWhen }), run, ...(asks ? { asks } : {}) };
+  return {
+    cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }),
+    when: when ?? (() => true),
+    ...(callWhen && { callWhen }),
+    run,
+    ...(asks ? { asks } : {}),
+    ...(askedAgain ? { askedAgain } : {}),
+  };
 }

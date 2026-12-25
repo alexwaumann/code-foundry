@@ -19,6 +19,7 @@ import { setShellMode } from "@/stores/shellView";
 import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, startCommandNamed } from "./bindings";
 import { openRunInPicker } from "@/stores/movePicker";
 import { MOVE_PICK, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
+import { withNeeds } from "@/test/needs";
 
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 // The re-list a chord on a stale list waits for: a test sets what it lists.
@@ -38,7 +39,7 @@ function cmd(over: Partial<CommandView>): CommandView {
 }
 
 function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
-  return {
+  return withNeeds({
     id,
     claudeSessionId: "",
     projectId: "",
@@ -94,7 +95,7 @@ function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
     report: null,
     budgetUsd: 0,
     ...over,
-  };
+  });
 }
 
 function press(target: Element, init: KeyboardEventInit): KeyboardEvent {

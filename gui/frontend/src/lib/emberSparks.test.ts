@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EmberBoardView, EmberTaskThreadView, EmberTaskView } from "@/api/ember";
 import { EmberWorld } from "@/test/emberBoard";
+import { withWorkerNeeds } from "@/test/needs";
 import { waitingThreads, workingThreads } from "./ember";
 import { boardSparks, MOST_PLACES, placeAt, placesIn, seat, sparkNews, type BoardMoment } from "./emberSparks";
 
@@ -20,7 +21,12 @@ function news(change: (world: EmberWorld) => void, prepare: (world: EmberWorld) 
 }
 /** The same board, with one task's thread changed. */
 function rethread(board: EmberBoardView, id: string, thread: (th: EmberTaskThreadView) => Partial<EmberTaskThreadView>): EmberBoardView {
-  return { ...board, tasks: board.tasks.map((t) => (t.thread?.id === id ? { ...t, thread: { ...t.thread, ...thread(t.thread) } } : t)) };
+  // What it needs follows the new status, as the daemon's would.
+  const redo = (th: EmberTaskThreadView): EmberTaskThreadView => {
+    const { needs: _needs, needsAnswer: _answer, ...rest } = th;
+    return withWorkerNeeds({ ...rest, ...thread(th) });
+  };
+  return { ...board, tasks: board.tasks.map((t) => (t.thread?.id === id ? { ...t, thread: redo(t.thread) } : t)) };
 }
 
 describe("the threads that have a spark", () => {

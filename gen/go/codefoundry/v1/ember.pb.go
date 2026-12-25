@@ -469,7 +469,11 @@ type EmberTaskThread struct {
 	// Saved for later (Thread.saved_at): put away with no wake time, so the board says so.
 	Saved bool `protobuf:"varint,17,opt,name=saved,proto3" json:"saved,omitempty"`
 	// Thread.setup, so the board says what a worker's setup is doing.
-	Setup         *ThreadSetup `protobuf:"bytes,18,opt,name=setup,proto3" json:"setup,omitempty"`
+	Setup *ThreadSetup `protobuf:"bytes,18,opt,name=setup,proto3" json:"setup,omitempty"`
+	// What it needs the user for, and whether that waits for an answer (Thread.needs,
+	// Thread.needs_answer), so the board counts the threads that the rest of the app does.
+	Needs         string `protobuf:"bytes,19,opt,name=needs,proto3" json:"needs,omitempty"`
+	NeedsAnswer   bool   `protobuf:"varint,20,opt,name=needs_answer,json=needsAnswer,proto3" json:"needs_answer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -630,6 +634,20 @@ func (x *EmberTaskThread) GetSetup() *ThreadSetup {
 	return nil
 }
 
+func (x *EmberTaskThread) GetNeeds() string {
+	if x != nil {
+		return x.Needs
+	}
+	return ""
+}
+
+func (x *EmberTaskThread) GetNeedsAnswer() bool {
+	if x != nil {
+		return x.NeedsAnswer
+	}
+	return false
+}
+
 // EmberTaskDescendant is a thread below a task's worker thread, as the board shows it.
 type EmberTaskDescendant struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -644,7 +662,10 @@ type EmberTaskDescendant struct {
 	State          ThreadState            `protobuf:"varint,7,opt,name=state,proto3,enum=codefoundry.v1.ThreadState" json:"state,omitempty"`
 	LastActivityAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_activity_at,json=lastActivityAt,proto3" json:"last_activity_at,omitempty"`
 	// How far below the task's thread it is (1: a thread it created).
-	Depth         int32 `protobuf:"varint,9,opt,name=depth,proto3" json:"depth,omitempty"`
+	Depth int32 `protobuf:"varint,9,opt,name=depth,proto3" json:"depth,omitempty"`
+	// As EmberTaskThread's.
+	Needs         string `protobuf:"bytes,10,opt,name=needs,proto3" json:"needs,omitempty"`
+	NeedsAnswer   bool   `protobuf:"varint,11,opt,name=needs_answer,json=needsAnswer,proto3" json:"needs_answer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -740,6 +761,20 @@ func (x *EmberTaskDescendant) GetDepth() int32 {
 		return x.Depth
 	}
 	return 0
+}
+
+func (x *EmberTaskDescendant) GetNeeds() string {
+	if x != nil {
+		return x.Needs
+	}
+	return ""
+}
+
+func (x *EmberTaskDescendant) GetNeedsAnswer() bool {
+	if x != nil {
+		return x.NeedsAnswer
+	}
+	return false
 }
 
 // EmberBoard is the status, every task in board order, and Ember's pending timers.
@@ -1895,7 +1930,7 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x123\n" +
 	"\adone_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x06doneAt\x127\n" +
 	"\x06thread\x18\f \x01(\v2\x1f.codefoundry.v1.EmberTaskThreadR\x06thread\x12\x16\n" +
-	"\x06branch\x18\r \x01(\tR\x06branch\"\xc2\x06\n" +
+	"\x06branch\x18\r \x01(\tR\x06branch\"\xfb\x06\n" +
 	"\x0fEmberTaskThread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +
@@ -1916,7 +1951,9 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x11descendants_total\x18\x0f \x01(\x05R\x10descendantsTotal\x12E\n" +
 	"\vdescendants\x18\x10 \x03(\v2#.codefoundry.v1.EmberTaskDescendantR\vdescendants\x12\x14\n" +
 	"\x05saved\x18\x11 \x01(\bR\x05saved\x121\n" +
-	"\x05setup\x18\x12 \x01(\v2\x1b.codefoundry.v1.ThreadSetupR\x05setup\"\x93\x03\n" +
+	"\x05setup\x18\x12 \x01(\v2\x1b.codefoundry.v1.ThreadSetupR\x05setup\x12\x14\n" +
+	"\x05needs\x18\x13 \x01(\tR\x05needs\x12!\n" +
+	"\fneeds_answer\x18\x14 \x01(\bR\vneedsAnswer\"\xcc\x03\n" +
 	"\x13EmberTaskDescendant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x124\n" +
@@ -1926,7 +1963,10 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x0ereport_summary\x18\x06 \x01(\tR\rreportSummary\x121\n" +
 	"\x05state\x18\a \x01(\x0e2\x1b.codefoundry.v1.ThreadStateR\x05state\x12D\n" +
 	"\x10last_activity_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x0elastActivityAt\x12\x14\n" +
-	"\x05depth\x18\t \x01(\x05R\x05depth\"\xf7\x03\n" +
+	"\x05depth\x18\t \x01(\x05R\x05depth\x12\x14\n" +
+	"\x05needs\x18\n" +
+	" \x01(\tR\x05needs\x12!\n" +
+	"\fneeds_answer\x18\v \x01(\bR\vneedsAnswer\"\xf7\x03\n" +
 	"\n" +
 	"EmberBoard\x123\n" +
 	"\x06status\x18\x01 \x01(\v2\x1b.codefoundry.v1.EmberStatusR\x06status\x12/\n" +

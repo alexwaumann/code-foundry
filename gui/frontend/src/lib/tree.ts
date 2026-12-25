@@ -11,6 +11,7 @@
  * (not on name or status-text updates). The placement helper (which worktree a thread sits in) is here too;
  * the command context uses it.
  */
+import type { ThreadNeedView } from "@/api/threads";
 import { isSnoozed } from "./snooze";
 import type { ThreadGroup } from "./thread";
 
@@ -44,12 +45,14 @@ export interface ListThread {
   /** When it last did something (epoch ms): the idle band sorts by it, most recent first. Null or absent as for statusChangedAtMs. */
   lastActivityAtMs?: number | null;
   /**
-   * It calls for the user without blocking (the "prompt" group without an actionable ask,
-   * lib/thread.ts isActionableAsk): woken from a snooze, a notification or bell, an API error at
-   * the prompt, another attention reason. The shell's sidebar lists it at the
-   * top of Active, not under Needs you (lib/shellSections.ts). Absent: not.
+   * What it needs the user for, as the daemon decides it (ThreadView.needs); absent when
+   * nothing. With needsAnswer it is under Needs you; any other need but a finished turn calls
+   * for the user without blocking (a woken snooze, an API error at the prompt, a budget stop):
+   * the shell's sidebar lists it at the top of Active (lib/shellSections.ts).
    */
-  nudge?: boolean;
+  needs?: ThreadNeedView;
+  /** needs waits for the user's answer (ThreadView.needsAnswer). Absent: not. */
+  needsAnswer?: true;
 }
 
 /**

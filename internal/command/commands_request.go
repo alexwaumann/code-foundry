@@ -124,6 +124,9 @@ func RegisterRequest(r *Registry, b RequestBackend) error {
 
 func answeredRequest(q request.Request, d thread.Decision) string {
 	switch {
+	case d.Allow && q.State == request.Pending:
+		// Recheck: what it asked about changed before the yes, which does not cover it.
+		return "not done: what " + q.ID + " asks about has changed since you were asked, so it asks again: " + strings.TrimSpace(q.Title+" "+q.Note)
 	case !d.Allow:
 		return "denied " + q.ID + ": " + q.Summary + "; thread " + q.Thread + " is told"
 	case d.ForSession:

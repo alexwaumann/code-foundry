@@ -327,8 +327,8 @@ func TestPassUpOutlivesTheLeadsProcessNotARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := e.waitFor(lead.ID, "stopped", func(s Thread) bool { return s.State == StateDisconnected })
-	if l.PassedUp != 1 || l.StatusReason != "question: From Resize: Which?" {
-		t.Errorf("stopped lead = %d %q", l.PassedUp, l.StatusReason)
+	if l.PassedUp != 1 || l.StatusReason != "question: From Resize: Which?" || l.Needs() != NeedQuestion || l.AppAskShown {
+		t.Errorf("stopped lead = %d %q, needs %q", l.PassedUp, l.StatusReason, l.Needs())
 	}
 	if p := e.items(lead.ID).Pending; len(p) != 1 {
 		t.Errorf("pending after the close = %+v", p)

@@ -361,6 +361,10 @@ type Thread struct {
 	// and the thread's own status under it is busy. The question does not block the
 	// thread, which works on (waiting.go applyWaitingLocked). Not persisted.
 	BusyUnderPassUp bool
+	// AppAskShown: the shown status is a request of the app's own (appask.go) that it shows
+	// the user, not Claude's own prompt or a passed-up question (waiting.go
+	// applyWaitingLocked). Needs reads it. Not persisted.
+	AppAskShown bool
 	// BudgetUSD is the spending limit (0 = none); BudgetHitUSD the budget value the
 	// budget stop last fired for (0 = armed; budget.go). Persisted.
 	BudgetUSD    float64

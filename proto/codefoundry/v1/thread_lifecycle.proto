@@ -499,6 +499,18 @@ message Thread {
   // by that setting then. Unset when the user (or a thread) saved it, or it is not saved;
   // whatever clears saved_at clears it, and so does saving it again. Persisted.
   google.protobuf.Duration auto_saved_after = 82;
+  // What the thread needs the user for, decided once for every place that counts it
+  // (internal/store/thread/needs.go): "permission", "question", "request" (the app's own),
+  // "done" (a turn the user has not seen), "failed" (a turn that ended in an API error, not
+  // seen), "woke" (its snooze ended), "budget" (stopped at its budget) or "other".
+  // "" when nothing: also when its transcript is gone, when it is archived, and when it is
+  // snoozed or saved unless it waits for an answer. A thread another thread made has its
+  // own: the sidebar's rule (created_by) says whether the user is the one to see it. Not
+  // persisted: it follows the status.
+  string needs = 83;
+  // needs waits for the user's answer (permission, question or request); the others are
+  // something to look at. Needs you lists these; the Dock badge counts every need.
+  bool needs_answer = 84;
 }
 
 // ThreadSnoozeEvent is the event a snoozed thread waits on (Thread.snooze_event).

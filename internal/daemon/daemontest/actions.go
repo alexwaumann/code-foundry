@@ -57,6 +57,10 @@ type Action struct {
 	// it may have that text already. One that is there before the action, of a resource that the
 	// action has not changed by its reply, waits for nothing and is refused.
 	Until []string
+	// Shows is what the page shows by the time that the action resolves: "thread.list {…} has
+	// text", or "lacks text". What a thread needs the user for (pageapi.ThreadSummary.Needs) is
+	// held to it, so that a page that answers or marks a thread reads its own write.
+	Shows []string
 }
 
 // watched is what the page watches, each as soon as there is what it names.
@@ -225,6 +229,12 @@ const (
 	resumed   = `thread.list has another "status":"idle"`
 	attention = `thread.list {"thread":["$thread"]} has "status":"attention"`
 	asks      = `thread.list {"thread":["$thread"]} has "requestId"`
+	// What the thread needs the user for: a turn not seen, an answer, a request of the app's own.
+	needsLook     = `thread.list {"thread":["$thread"]} has "needs":"done"`
+	needsAnswer   = `thread.list {"thread":["$thread"]} has "needsAnswer":true`
+	answered      = `thread.list {"thread":["$thread"]} lacks "needsAnswer"`
+	needsRequest  = `thread.list {"thread":["$thread"]} has "needs":"request"`
+	requestIsDone = `thread.list {"thread":["$thread"]} lacks "needs":"request"`
 	// What the thread says to the two wakes of a request, each from its own capture: the items
 	// of one that is played twice have the same ids.
 	heardNo  = `thread.read {"thread":"$thread"} has Order from Sun`
@@ -275,11 +285,11 @@ var threads = []Action{
 		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "thread.interrupt", Args: Args{"thread": "$thread"}, Until: []string{idle},
 		Later: "thread.list thread.read"},
-	{Name: "thread.unread", Args: Args{"thread": "$thread"},
+	{Name: "thread.unread", Args: Args{"thread": "$thread"}, Shows: []string{needsLook},
 		Changes: "thread.list"},
-	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Ask"}, Until: []string{asks, attention},
+	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Ask"}, Until: []string{asks, attention, needsAnswer},
 		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
-	{Name: "thread.respond", Args: Args{"thread": "$thread", "answer": "Red"}, Until: []string{finished},
+	{Name: "thread.respond", Args: Args{"thread": "$thread", "answer": "Red"}, Until: []string{finished}, Shows: []string{answered},
 		Changes: "thread.list thread.read", Later: "thread.list thread.read"},
 	{Name: "thread.rename", Args: Args{"thread": "$thread", "name": "Second"},
 		Changes: "thread.list"},
@@ -429,13 +439,13 @@ var threads = []Action{
 	// A thread's command that waits for the user: denied, and allowed.
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Asker"}, Before: steps{claude("image.jsonl", "text-table.jsonl", "api-error.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{finished},
 		Changes: "thread.list", Later: "thread.list"},
-	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
+	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"}, Shows: []string{needsRequest},
 		Changes: "request.list thread.list thread.read"},
-	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "deny", "message": "not now"}, Until: []string{heardNo, finished},
+	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "deny", "message": "not now"}, Until: []string{heardNo, finished}, Shows: []string{requestIsDone},
 		Changes: "request.list thread.list thread.read", Later: "mcp.list thread.list thread.read"},
-	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
+	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"}, Shows: []string{needsRequest},
 		Changes: "request.list thread.list thread.read"},
-	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "allow"}, Until: []string{heardYes, attention},
+	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "allow"}, Until: []string{heardYes, attention}, Shows: []string{requestIsDone},
 		Changes: "request.list thread.list thread.read", Later: "request.list terminal.list thread.list thread.read"},
 }
 

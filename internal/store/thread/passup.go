@@ -301,14 +301,25 @@ func firstQuestion(it Item) string {
 // passed up and those of the app's own (appask.go); false when none is open or the thread is
 // put away. Callers hold m.mu.
 func (m *Manager) overlayLocked(rec *record) (string, bool) {
-	up, ask := m.oldestPassUpLocked(rec), m.oldestAskLocked(rec)
+	up, ask := m.oldestPassUpLocked(rec), m.overlayAskLocked(rec)
 	switch {
-	case ask != nil && (up == nil || ask.At.Before(up.at)):
+	case ask != nil:
 		return m.reasonLocked(ask), true
 	case up != nil:
 		return up.reason, true
 	}
 	return "", false
+}
+
+// overlayAskLocked is the request of the app's own that rec's overlay shows: its oldest one,
+// when it is older than the oldest question it passed up; nil when the overlay shows a question
+// or nothing. Callers hold m.mu.
+func (m *Manager) overlayAskLocked(rec *record) *appAsk {
+	up, ask := m.oldestPassUpLocked(rec), m.oldestAskLocked(rec)
+	if ask != nil && (up == nil || ask.At.Before(up.at)) {
+		return ask
+	}
+	return nil
 }
 
 // oldestPassUpLocked is rec's oldest open passed-up request, the one its overlay shows;

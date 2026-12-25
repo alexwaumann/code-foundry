@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellListThread } from "@/lib/shellSections";
+import { ASK } from "@/test/needs";
 
 /** Where a rename starts: the thread's row revealed, or the palette's prompt. */
 
@@ -37,7 +38,7 @@ const THREADS = [
   t("busy", { group: "working" }),
   t("later", { snoozedUntilMs: Date.now() + 60_000 }),
   t("old", { archivedAtMs: 1 }),
-  t("asks", { group: "prompt" }),
+  t("asks", { ...ASK }),
   t("child", { hidden: true }),
   t("there", { spaceId: "sp-b" }),
 ];

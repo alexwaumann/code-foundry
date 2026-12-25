@@ -68,6 +68,8 @@ type ListOptions struct {
 	Snoozed *bool
 	// Pinned: only pinned threads, or with false only the others.
 	Pinned *bool
+	// Needs: only threads that need the user (Thread.Needs), or with false only the others.
+	Needs *bool
 	// Sidebar: only threads the sidebar can list (Thread.InSidebar), or with false only the
 	// others.
 	Sidebar *bool
@@ -163,6 +165,8 @@ func (o ListOptions) Matches(t Thread) bool {
 	case o.Snoozed != nil && *o.Snoozed != t.Snoozed():
 		return false
 	case o.Pinned != nil && *o.Pinned != t.Pinned:
+		return false
+	case o.Needs != nil && *o.Needs != (t.Needs() != NeedNone):
 		return false
 	case !o.All && !o.IncludeArchived && !o.OnlyArchived && !t.ArchivedAt.IsZero():
 		return false

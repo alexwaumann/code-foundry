@@ -34,6 +34,7 @@ func openRequests(ctx context.Context, log *slog.Logger, st *stores, commands *c
 			}
 			return res.Message, err
 		},
+		Recheck:   commands.Recheck,
 		Sandboxed: st.thread.Sandboxed,
 		Output:    output,
 	})

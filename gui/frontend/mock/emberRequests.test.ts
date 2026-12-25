@@ -6,6 +6,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EmberBoardSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { MessageDelivery, MessageOrigin } from "../src/gen/codefoundry/v1/thread_pb";
+import { ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { EMBER_THREAD } from "./ember";
 import { RELEASE_DECISION, RELEASE_ITEM } from "./emberChat";
 import { World } from "./world";
@@ -111,4 +112,22 @@ it("recalls the folded conversation without grouping neighbors, and separates ol
   await expect(run("ember.recall", { around: "draft" })).rejects.toMatchObject({ code: Code.NotFound });
   await expect(run("ember.recall", { around: "reply", limit: "1" })).rejects.toThrow("alone");
   await expect(run("ember.recall", {}, create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }))).rejects.toThrow("is Ember's own");
+});
+
+it("gives each worker on the board what it needs the user for, as thread.list does, and the team its own", () => {
+  const { world, board } = fixture();
+  world.addEmberWorkers();
+  const worker = board().tasks.find((t) => t.thread?.id === "s-ember-notes")?.thread;
+  expect(worker).toMatchObject({ needs: "", needsAnswer: false });
+  world.setThreadStatus("s-ember-notes", ThreadStatus.NEEDS_ATTENTION, "question: 0.20 or 0.21?");
+  expect(board().tasks.find((t) => t.thread?.id === "s-ember-notes")?.thread).toMatchObject({ needs: "question", needsAnswer: true });
+  world.setThreadStatus("s-ember-notes", ThreadStatus.NEEDS_ATTENTION, "budget reached");
+  expect(board().tasks.find((t) => t.thread?.id === "s-ember-notes")?.thread).toMatchObject({ needs: "budget", needsAnswer: false });
+  const live = (d: { state: ThreadState }) => d.state === ThreadState.CONNECTED;
+  const lead = board().tasks.find((t) => t.thread?.descendants.some(live))?.thread;
+  const member = lead?.descendants.find(live);
+  if (!lead || !member) throw new Error("no team on the board");
+  world.setThreadStatus(member.id, ThreadStatus.NEEDS_ATTENTION, "permission: Bash rm -rf dist");
+  const after = board().tasks.find((t) => t.thread?.id === lead.id)?.thread;
+  expect(after?.descendants.find((d) => d.id === member.id)).toMatchObject({ needs: "permission", needsAnswer: true });
 });

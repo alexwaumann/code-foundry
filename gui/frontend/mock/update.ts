@@ -17,7 +17,7 @@ import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { AskedAgain, CommandError, wrapError } from "./errors";
+import { CommandError, wrapError } from "./errors";
 import { goSeconds, MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
 import { tildePath } from "./requests";
@@ -629,8 +629,8 @@ export class MockUpdater {
       },
       {
         ...verb("app.restart", {
+          askedAgain: (a) => this.unsavedSinceAsked(a),
           run: (_ctx, a) => {
-            if (this.unsavedSinceAsked(a)) return Promise.reject(new AskedAgain());
             if (a.window === "true") {
               const n = this.relaunch();
               if (n === 0) return Promise.resolve({ message: "no app window is connected; open it with `code-foundry app open`", resultJson: goJSON({ threadsInterrupted: 0, windows: 0 }) });
@@ -660,8 +660,8 @@ export class MockUpdater {
         confirm: () => this.unsavedNote(STOP_UNLESS) + stopConfirm(this.restartCost()),
         confirmBind: () => this.bindUnsaved(),
         cardQuestion: () => ["Stop the daemon?", sentences(unsavedCard(this.unsaved(), STOP_UNLESS, tildePath), cutOffNote(this.restartCost()), STAYS_OFF)],
-        run: (_ctx, a) => {
-          if (this.unsavedSinceAsked(a)) return Promise.reject(new AskedAgain());
+        askedAgain: (a) => this.unsavedSinceAsked(a),
+        run: () => {
           const n = this.restartCost();
           // The mock stays up: it has no process to stop, and no window could start it again.
           return Promise.resolve({ message: `stopping the daemon${cutOff(n)}; it stays off until \`code-foundry daemon start\` starts it`, resultJson: goJSON({ threadsInterrupted: n.threads }) });
