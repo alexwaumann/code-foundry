@@ -9,15 +9,18 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 
 | Kind | Files | Shown as |
 | --- | --- | --- |
-| Code and text | every text that is no other kind | Colours, line numbers, wrap, the lines it was opened at |
+| Code and text | every text that is no other kind | Colours, line numbers, wrap, the lines it was opened at. A line too long to wrap leaves wrap off, and its button says why |
 | Markdown | `.md`, `.markdown`, `.mdx` | Rendered, with local images, links and Mermaid diagrams, or source |
 | Mermaid | `.mmd`, `.mermaid` | The diagram, with its type and a flowchart's nodes, or source. One that cannot be drawn shows the parser's message |
 | Images | what the app knows as an image | Fitted to the tab. An SVG also as source |
 | PDF | `.pdf` | Its pages, drawn as you reach them |
 | Video and audio | what the app knows as such | The system's player |
-| Logs | `.log`, `.out`, `.ansi` | The last 1 MiB with terminal colours. Stays at the end while you are there, and comes back where you left it |
-| Tables | `.csv`, `.tsv` | A grid, or source. Cells beyond the header get a column of their own |
+| Logs | `.log` | The last 1 MiB, each line's time, level and fields in columns, with terminal colours. Show one level's lines alone. Stays at the end while you are there, and comes back where you left it |
+| Terminal output | `.out`, `.ansi`, and a `.txt` or a file without an extension that has terminal colours in it | As a log, with nothing in its text read as more |
+| Tables | `.csv`, `.tsv` | A grid, or source. A column's name sorts by it. Copy contents copies the rows in the order shown, separated by tabs. Cells beyond the header get a column of their own |
 | JSON | `.json` | A tree, or source. Every key and digit as the file has them. Comments are fine where tools allow them, as in `tsconfig.json` |
+| JSON Lines | `.jsonl`, `.ndjson` | A row for each record and a column for each key, sorted as a table is. A row opens into its tree, and a line that is no JSON says why |
+| Patches | `.patch`, `.diff` | As the app draws a diff, unified or split, or source |
 
 HTML pages, folders and files being edited stay with the app's own viewer.
 
@@ -37,8 +40,8 @@ running JavaScript, styling and the public SDK declarations. The copy starts off
 in Settings.
 
 - To show another kind of file, add a module beside `src/kinds/image.tsx` and name it in
-  `src/kinds/index.ts`. The first kind that shows a file gets it. `src/kinds/kind.ts` says what a
-  kind is and what it is given.
+  `src/kinds/index.ts`. The first kind that shows a file gets it, by its name or, for a text that
+  no kind takes, by what is in it. `src/kinds/kind.ts` says what a kind is and what it is given.
 - Edit `src/viewer.tsx` for what a tab holds and `src/header.tsx` for its buttons.
 - Edit `src/comment.tsx` and `src/quote.ts` for what goes to the message.
 - Edit `ui/style.css` for the layout. Colours come from the app's theme.

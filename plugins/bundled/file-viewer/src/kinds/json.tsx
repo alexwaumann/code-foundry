@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, FileWarning } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useFind } from "@cf/view";
 import { allNodes, hasComments, parseJson, pathTo, shown, type Json, type JsonNode } from "../json.js";
 import { State } from "../states.js";
+import { plural } from "../table.js";
 import { endsIn, type BodyProps, type Kind } from "./kind.js";
 
 /** How many members of one object or list show at a time. */
@@ -15,7 +16,7 @@ interface Goal { path: readonly number[] }
 /** The members that show with the one at `at` among them. */
 const around = (at: number): [number, number] => [at - at % STEP, at - at % STEP + STEP];
 
-function Node({ name, value, path = [], open = false, goal }: { name: string; value: Json; path?: readonly number[]; open?: boolean; goal?: Goal | undefined }) {
+export function Node({ name, value, path = [], open = false, goal }: { name: string; value: Json; path?: readonly number[]; open?: boolean; goal?: Goal | undefined }) {
   const wanted = goal?.path[path.length];
   const [opened, setOpened] = useState(open || wanted !== undefined);
   const [[from, to], setRange] = useState(() => around(wanted ?? 0));
@@ -63,14 +64,30 @@ function Values({ value }: { value: Json }) {
   return <ul ref={list} className="json text-code"><Node name="" value={value} open goal={goal} /></ul>;
 }
 
+let last: { text: string; path: string; parsed: { value: Json } | { error: string } } | undefined;
+/** The file's value, read once for the body and the header. */
+function parsedOf(text: string, path: string) {
+  if (last?.text === text && last.path === path) return last.parsed;
+  let parsed;
+  try { parsed = { value: parseJson(text, hasComments(path)) }; } catch (e) { parsed = { error: e instanceof Error ? e.message : String(e) }; }
+  last = { text, path, parsed };
+  return parsed;
+}
+
 function Tree({ file, content, onSource }: BodyProps) {
-  const parsed = useMemo(() => {
-    try { return { value: parseJson(content.text, hasComments(file.path)) }; } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
-  }, [content.text, file.path]);
+  const parsed = parsedOf(content.text, file.path);
   if ("error" in parsed) return <State icon={FileWarning} title={content.whole ? "Not valid JSON" : "Too large to show as a tree"} detail={content.whole ? parsed.error : ""}>
     <Button size="sm" variant="outline" onClick={onSource}>Show source</Button>
   </State>;
   return <Values value={parsed.value} />;
 }
 
-export const json: Kind = { id: "json", look: "Tree", read: "text", shows: endsIn("json"), Body: Tree };
+export const json: Kind = {
+  id: "json", look: "Tree", read: "text", shows: endsIn("json"), Body: Tree,
+  meta: ({ text, whole }, file) => {
+    const parsed = whole ? parsedOf(text, file.path) : null;
+    if (!parsed || "error" in parsed) return parsed ? "Invalid" : "";
+    const { value } = parsed;
+    return value.kind === "object" ? plural(value.members.length, "key") : value.kind === "list" ? plural(value.members.length, "item") : value.kind;
+  },
+};

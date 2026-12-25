@@ -1,23 +1,46 @@
-import { useMemo } from "react";
-import { VirtualList } from "@cf/view";
+import { useEffect, useMemo } from "react";
+import { Table } from "@cf/icons";
+import { useDraft } from "@cf/view";
 import { readTable } from "../csv.js";
+import { State } from "../states.js";
+import { columnOf, nextSort, numberOf, plural, sortedOrder, toTsv, type Sort } from "../table.js";
+import { Grid } from "./grid.js";
 import { endsIn, type BodyProps, type Kind } from "./kind.js";
 
-/** Comma or tab separated values. The first row names the columns. */
-function Grid({ file, content }: BodyProps) {
-  const { head, rows, keys, columns } = useMemo(() => {
-    const { head, rows } = readTable(file.path, content.text);
-    // Wide enough for what the first rows hold.
-    const widths = head.map((name, i) => Math.min(40, rows.slice(0, 200).reduce((most, row) => Math.max(most, row[i]?.length ?? 0), name.length)));
-    return { head, rows, keys: rows.map((_, i) => String(i)), columns: ["6ch", ...widths.map((w) => `${w + 3}ch`)].join(" ") };
-  }, [content.text, file.path]);
-  const line = (number: string, cells: readonly string[]) => <div className="grid-row" style={{ gridTemplateColumns: columns }}>
-    <span className="number">{number}</span>{head.map((_, i) => <span key={i}>{cells[i]}</span>)}
-  </div>;
-  return <div className="grid-table">
-    <div className="grid-head">{line("", head)}</div>
-    <VirtualList label="Rows" items={keys} estimateSize={28} getText={(_, i) => rows[i]!.join("\n")} renderItem={(_, i) => line(String(i + 1), rows[i]!)} />
-  </div>;
+let last: { path: string; text: string; table: ReturnType<typeof read> } | undefined;
+const read = (path: string, text: string) => {
+  const { head, rows } = readTable(path, text);
+  return { head, rows, columns: head.map((name, i) => columnOf(name, rows.map((row) => row[i]))) };
+};
+/** The file as a table, read once for the body and the header. */
+function tableOf(path: string, text: string) {
+  if (last?.path !== path || last.text !== text) last = { path, text, table: read(path, text) };
+  return last.table;
 }
 
-export const table: Kind = { id: "table", look: "Table", read: "text", shows: endsIn("csv", "tsv"), Body: Grid };
+/** Comma or tab separated values. The first row names the columns, and a click on a name sorts by it. */
+function Sheet({ file, content, onCopy }: BodyProps) {
+  const { head, rows, columns } = useMemo(() => tableOf(file.path, content.text), [content.text, file.path]);
+  const [sort, setSort] = useDraft<Sort | null>("sort", null);
+  const order = useMemo(() => {
+    const by = sort && sort.column < columns.length ? sort : null;
+    return sortedOrder(rows.length, by, (row, column) => {
+      const value = rows[row]![column] ?? "";
+      return value === "" ? null : columns[column]!.numeric ? numberOf(value) : value;
+    });
+  }, [rows, columns, sort]);
+  // What is copied is the table as it is shown.
+  useEffect(() => { onCopy(() => toTsv([head, ...order.map((row) => rows[row]!)])); return () => onCopy(null); }, [head, rows, order, onCopy]);
+  if (head.length === 0) return <State icon={Table} title="Empty file" detail="No header and no rows to show." />;
+  return <Grid label="Rows" columns={columns} order={order} number={(row) => row + 1} sort={sort}
+    onSort={(column) => setSort((now) => nextSort(now, column))}
+    cell={(row, column) => rows[row]![column] || <span className="empty" aria-label="empty">∅</span>} text={(row) => rows[row]!.join("\n")} />;
+}
+
+export const table: Kind = {
+  id: "table", look: "Table", read: "text", shows: endsIn("csv", "tsv"), Body: Sheet,
+  meta: ({ text }, file) => {
+    const { head, rows } = tableOf(file.path, text);
+    return `${plural(rows.length, "row")} · ${plural(head.length, "column")}`;
+  },
+};

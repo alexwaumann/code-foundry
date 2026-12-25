@@ -211,8 +211,9 @@ func undeclared(file, source string) []string {
 	for _, literal := range dottedPattern.FindAllStringSubmatch(source, -1) {
 		name := literal[1]
 		isFile := slices.ContainsFunc(fileSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
-		// Finder's bundle id is a value that file.open-in takes as its app.
-		if _, ok := kinds[name]; !ok && !isFile && !fields[name] && name != pageapi.Finder {
+		// Finder's bundle id is a value that file.open-in takes as its app. "log.level" is the key of
+		// a line's level in the JSON logs that ECS loggers write, which the file viewer reads.
+		if _, ok := kinds[name]; !ok && !isFile && !fields[name] && name != pageapi.Finder && name != "log.level" {
 			out = append(out, name)
 		}
 	}

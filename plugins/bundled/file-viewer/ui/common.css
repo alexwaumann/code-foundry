@@ -4,6 +4,7 @@
 .row .icon { color: var(--cf-text-muted) }
 .row .icon:hover, .row .icon[aria-pressed="true"] { color: var(--cf-text) }
 .row .icon[aria-pressed="true"] { background: var(--cf-control-hover) }
+.row .icon[aria-disabled="true"] { opacity: 0.5; color: var(--cf-text-muted); background: none }
 .file-icon { flex: none; width: 16px; height: 16px; color: var(--cf-text-muted) }
 .notice { display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 12px; border-bottom: 1px solid var(--cf-divider); background: color-mix(in srgb, var(--cf-surface-sunken) 50%, transparent); color: var(--cf-text-muted) }
 .notice svg { width: 12px; height: 12px }

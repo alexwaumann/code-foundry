@@ -1,16 +1,17 @@
 import { jsxs as _jsxs, jsx as _jsx } from "react/jsx-runtime";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, FileWarning } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useFind } from "@cf/view";
 import { allNodes, hasComments, parseJson, pathTo, shown } from "../json.js";
 import { State } from "../states.js";
+import { plural } from "../table.js";
 import { endsIn } from "./kind.js";
 /** How many members of one object or list show at a time. */
 const STEP = 200;
 /** The members that show with the one at `at` among them. */
 const around = (at) => [at - at % STEP, at - at % STEP + STEP];
-function Node({ name, value, path = [], open = false, goal }) {
+export function Node({ name, value, path = [], open = false, goal }) {
     const wanted = goal?.path[path.length];
     const [opened, setOpened] = useState(open || wanted !== undefined);
     const [[from, to], setRange] = useState(() => around(wanted ?? 0));
@@ -52,17 +53,34 @@ function Values({ value }) {
     });
     return _jsx("ul", { ref: list, className: "json text-code", children: _jsx(Node, { name: "", value: value, open: true, goal: goal }) });
 }
+let last;
+/** The file's value, read once for the body and the header. */
+function parsedOf(text, path) {
+    if (last?.text === text && last.path === path)
+        return last.parsed;
+    let parsed;
+    try {
+        parsed = { value: parseJson(text, hasComments(path)) };
+    }
+    catch (e) {
+        parsed = { error: e instanceof Error ? e.message : String(e) };
+    }
+    last = { text, path, parsed };
+    return parsed;
+}
 function Tree({ file, content, onSource }) {
-    const parsed = useMemo(() => {
-        try {
-            return { value: parseJson(content.text, hasComments(file.path)) };
-        }
-        catch (e) {
-            return { error: e instanceof Error ? e.message : String(e) };
-        }
-    }, [content.text, file.path]);
+    const parsed = parsedOf(content.text, file.path);
     if ("error" in parsed)
         return _jsx(State, { icon: FileWarning, title: content.whole ? "Not valid JSON" : "Too large to show as a tree", detail: content.whole ? parsed.error : "", children: _jsx(Button, { size: "sm", variant: "outline", onClick: onSource, children: "Show source" }) });
     return _jsx(Values, { value: parsed.value });
 }
-export const json = { id: "json", look: "Tree", read: "text", shows: endsIn("json"), Body: Tree };
+export const json = {
+    id: "json", look: "Tree", read: "text", shows: endsIn("json"), Body: Tree,
+    meta: ({ text, whole }, file) => {
+        const parsed = whole ? parsedOf(text, file.path) : null;
+        if (!parsed || "error" in parsed)
+            return parsed ? "Invalid" : "";
+        const { value } = parsed;
+        return value.kind === "object" ? plural(value.members.length, "key") : value.kind === "list" ? plural(value.members.length, "item") : value.kind;
+    },
+};

@@ -215,9 +215,9 @@ test("a log that was scrolled up comes back there, and one left at its end at it
 test("the names of a table's columns stand over their cells", async ({ page }) => {
   await writeFile(page, "/r/wide.csv", Array.from({ length: 3 }, (_, r) => Array.from({ length: 20 }, (_, c) => `value ${String(r)} ${String(c)}`).join(",")).join("\n"));
   await showFile(page, { path: "/r/wide.csv" });
-  const lefts = (row: Locator) => row.locator("span").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().left));
+  const lefts = (row: Locator) => row.locator(":scope > span").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().left));
   const names = page.locator(".grid-head .grid-row");
-  await expect(names.locator("span")).toHaveCount(21);
+  await expect(names.locator(":scope > span")).toHaveCount(21);
   expect(await lefts(names)).toEqual(await lefts(page.locator(".grid-row").nth(1)));
 });
 

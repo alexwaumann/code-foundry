@@ -14,6 +14,13 @@ export function shown(value: Json): string {
   return value.kind === "list" ? `[${value.members.length}]` : `{${value.members.length}}`;
 }
 
+/** A value as JSON on one line, every digit and key as the file has them. */
+export function jsonText(value: Json): string {
+  if ("text" in value) return value.text;
+  if (value.kind === "list") return `[${value.members.map(jsonText).join(",")}]`;
+  return `{${value.members.map(([key, member]) => `${JSON.stringify(key)}:${jsonText(member)}`).join(",")}}`;
+}
+
 /** Every value of a file, in its order. */
 export function allNodes(root: Json): JsonNode[] {
   const nodes: JsonNode[] = [];

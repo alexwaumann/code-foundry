@@ -19,3 +19,17 @@ export function ago(time: string | undefined, now: number): string {
   if (minutes < 48 * 60) return `saved ${Math.floor(minutes / 60)}h ago`;
   return `saved ${Math.floor(minutes / 60 / 24)}d ago`;
 }
+
+/** The longest line WebKit wraps in good time. One longer scrolls, whatever the reader chose. */
+export const WRAP_MAX_LINE = 50_000;
+
+/** Whether a line of the text is longer than that. */
+export function hasLongLine(text: string): boolean {
+  if (text.length <= WRAP_MAX_LINE) return false;
+  for (let start = 0; ;) {
+    const end = text.indexOf("\n", start);
+    if ((end < 0 ? text.length : end) - start > WRAP_MAX_LINE) return true;
+    if (end < 0) return false;
+    start = end + 1;
+  }
+}
