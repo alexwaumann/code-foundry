@@ -155,7 +155,7 @@ func (t *tx) placeOpened(sp *Space, o OpenedTab, lead string) (Result, error) {
 	if asp, _, _ := t.st.FindTab(threadTabID(t.st, anchor)); asp != sp {
 		anchor = lead
 	}
-	r, err := t.placeBy(sp, chosen, tb, false, w, h, anchor)
+	r, err := t.placeBy(sp, chosen, tb, false, w, h, anchor, "")
 	if err != nil {
 		// No rule refuses a tab that was checked when it was opened; should one, it stays with
 		// its thread and comes back when the thread opens again.

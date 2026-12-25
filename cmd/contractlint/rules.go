@@ -573,8 +573,8 @@ func sameArgs(c contract, r report) {
 			flags[right(a.member)] = a
 			fromContext = fromContext || a.cliOnly && a.filled
 		}
-		for _, arg := range c.operations[i].args {
-			name := right(arg)
+		for _, of := range flagsOf(c, c.operations[i], flags) {
+			name, arg := of.name, of.arg
 			flag, ok := flags[name]
 			delete(flags, name)
 			if !ok || flag.cliOnly {
@@ -594,6 +594,33 @@ func sameArgs(c contract, r report) {
 			}
 		}
 	}
+}
+
+// opFlag is an argument of an operation as the command line spells it.
+type opFlag struct {
+	name string
+	arg  member
+}
+
+// flagsOf are the flags that an operation's arguments are on the command line. An argument that
+// is an object is one flag that takes it as JSON, as a read's command does (git.log's --base);
+// where the command has no flag of that name, it is a flag for each of its members, named for the
+// two as plugin.CommandArg passes an action's (composer.stage's --quote-file).
+func flagsOf(c contract, op operation, flags map[string]flagged) []opFlag {
+	var out []opFlag
+	for _, arg := range op.args {
+		_, whole := flags[right(arg)]
+		i := slices.IndexFunc(c.types, func(t object) bool { return t.name == arg.typ })
+		if arg.kind != other || whole || i < 0 {
+			out = append(out, opFlag{right(arg), arg})
+			continue
+		}
+		for _, f := range c.types[i].fields {
+			f.optional = f.optional || arg.optional
+			out = append(out, opFlag{right(arg) + "-" + right(f), f})
+		}
+	}
+	return out
 }
 
 // elsewise is a default in an argument's doc: an operation declares it nowhere else.

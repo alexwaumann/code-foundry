@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { attachmentsParam } from "@/api/composer";
 import { Composer } from "@/components/compose/Composer";
 import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
 import { composerTextChanged, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
@@ -12,7 +13,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 
 /**
  * The new-thread composer of a compose tab, for what its params say it starts from (project,
- * workspace, like; none: home), filled in with its `text` param when composer.open gave one. A draft tab's text is its own (its `draft` param, or the one being
+ * workspace, like; none: home), filled in with its `text` and `attachments` params when composer.open gave them. A draft tab's text is its own (its `draft` param, or the one being
  * started for it); what the user types or attaches starts, relabels and clears the draft
  * (shell/composerDrafts.ts).
  */
@@ -40,9 +41,11 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   // user types once it shows lands there. Ask the model runs composer.open from the sheet.
   const covered = useViewsStore(selectSheetOpen);
   const fill = draft || covered ? "" : (tab.params.text ?? "");
+  // The files it staged for the composer (its `attachments` param) come in with the text.
+  const files = draft || covered ? "" : (tab.params.attachments ?? "");
   useEffect(() => {
-    if (fill) void fillComposer(tab.id, fill);
-  }, [tab.id, fill]);
+    if (fill || files) void fillComposer(tab.id, fill, attachmentsParam(files));
+  }, [tab.id, fill, files]);
   // Text already there when the tab shows its empty composer (a heading pick in a space with no
   // pane moved it here) is a draft, as if typed here. Not No project's: its welcome prefill is not
   // the user's text.

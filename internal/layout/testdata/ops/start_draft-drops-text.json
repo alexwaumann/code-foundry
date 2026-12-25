@@ -1,5 +1,5 @@
 {
-  "doc": "A composer filled in becomes a draft of its text: the draft keeps its other params, and the text param goes, so the text is not put in again.",
+  "doc": "A composer filled in becomes a draft of its text and files: the draft keeps its other params, and the text and attachments params go, so they are not put in again.",
   "state": {
     "v": 1,
     "spaces": [
@@ -15,7 +15,8 @@
               "kind": "compose",
               "params": {
                 "project": "pj",
-                "text": "Fix the login"
+                "text": "Fix the login",
+                "attachments": "[{\"path\":\"/att/1.png\",\"name\":\"shot.png\"}]"
               }
             }
           ],

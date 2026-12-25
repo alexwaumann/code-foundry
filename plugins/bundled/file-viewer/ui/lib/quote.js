@@ -1,7 +1,11 @@
 /** More than this is named and not quoted: the agent reads the file itself. */
 const MOST = 8000;
-/** "src/a.ts:3-4", the lines as a quote, and the reader's words. */
-export function quoteLines(path, text, { start, end }, words) {
-    const quote = text.split("\n").slice(start - 1, end).map((line) => `> ${line}`.trimEnd()).join("\n");
-    return [`${path}:${start === end ? start : `${start}-${end}`}`, ...(quote.length <= MOST ? [quote] : []), ...(words.trim() ? [words.trim()] : [])].join("\n");
+/**
+ * What Add to message stages (composer.stage): the reader's words, and the lines as a quote of
+ * the file. The app shows the quote's place first ("src/a.ts:3-4") and each of its lines after
+ * "> ", so that nothing quoted reads as the user's own words.
+ */
+export function staged(path, text, { start, end }, words) {
+    const quoted = text.split("\n").slice(start - 1, end).join("\n");
+    return { text: words.trim(), quote: { file: path, lines: start === end ? `${start}` : `${start}-${end}`, text: quoted.length <= MOST ? quoted : "" } };
 }

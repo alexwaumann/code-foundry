@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,8 +13,13 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
 func TestThreadUnaryAndErrorCodes(t *testing.T) {
@@ -264,6 +271,57 @@ func TestThreadStageAttachmentPath(t *testing.T) {
 			}
 			if calls := fake.Calls(); len(calls) != 1 || calls[0] != tt.wantCall {
 				t.Errorf("calls = %q, want %q", calls, tt.wantCall)
+			}
+		})
+	}
+}
+
+// A thread's attachment by path is read as file.read reads one for it: keys and Code Foundry's own
+// data are refused, by the file that the path leads to. The user's are read as the daemon's user.
+func TestThreadStageAttachmentAsItsCaller(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(rel string) string {
+		t.Helper()
+		p := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("\x89PNG\r\n\x1a\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	shot, key := write("Desktop/shot.png"), write(".ssh/id_test")
+	link := filepath.Join(home, "Desktop", "key.png")
+	if err := os.Symlink(key, link); err != nil {
+		t.Fatal(err)
+	}
+	asThread := capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-2"})
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		path string
+		want string // "" for staged
+	}{
+		{name: "the thread's own file", ctx: asThread, path: shot},
+		{name: "a key", ctx: asThread, path: key, want: "keys and Code Foundry's own data may not be read"},
+		{name: "a key by a link", ctx: asThread, path: link, want: "keys and Code Foundry's own data may not be read"},
+		{name: "nothing there", ctx: asThread, path: filepath.Join(home, "gone.png"), want: "does not exist"},
+		{name: "a folder", ctx: asThread, path: filepath.Join(home, "Desktop"), want: "is a directory"},
+		{name: "outside the home folder", ctx: asThread, path: "/etc/hosts", want: "is outside your home directory"},
+		{name: "a staged one is itself", ctx: asThread, path: "/attachments/1-shot.png"},
+		{name: "the user's key", ctx: t.Context(), path: key},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := bus.New()
+			fake := threadtest.New(b)
+			h := NewThread(fake, b).WithFiles(preview.PageFiles(home, paths.New(filepath.Join(home, ".code-foundry")), nil))
+			_, err := h.StageAttachment(tc.ctx, connect.NewRequest(&v1.StageAttachmentRequest{Path: tc.path}))
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
 	}

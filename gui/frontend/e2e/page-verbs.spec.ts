@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { emit, openApp, resetMock, row, threadPrompt } from "./fixtures";
+import { emit, invokeAs, openApp, openStreams, resetMock, row, threadPrompt } from "./fixtures";
 
 // The intents behind the page verbs: composer.stage (UiIntent.StageComposer),
 // settings.open --page and --setting (ShowView "settings.<page>") and project.add without a
@@ -9,16 +9,30 @@ test.beforeEach(async () => {
   await resetMock();
 });
 
-// composer.stage's text on a new line after what is there, another thread's left alone, the window
-// staying put: src/stores/intents.test.ts ("the stageComposer intent"). Here only the real editor.
+// composer.stage's text on a new line after what is there, files attached, a send under way waited
+// for, the keyboard staying where it is for another thread: src/stores/composerStaged.test.ts. Who
+// may stage what: internal/command's TestComposerStage. Here only the real editor and the window.
 test("composer.stage fills the shown thread's prompt, which takes the keyboard", async ({ page }) => {
   await openApp(page);
   await row(page, "s:s-6").click();
   const prompt = threadPrompt(page);
   await expect(prompt).toBeVisible();
-  expect(await emit({ stageComposer: { threadId: "s-6", text: "Add my first project" } })).toBe(1);
+  // The daemon counts the thread as shown once its Watch is open.
+  await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"] ?? 0).toBe(1);
+  const res = await invokeAs("", "composer.stage", { thread: "s-6", text: "Add my first project" });
+  expect(JSON.parse(res.resultJson)).toEqual({ shown: true, threadId: "s-6" });
   await expect(prompt).toHaveText("Add my first project");
   await expect(prompt).toBeFocused();
+});
+
+test("composer.stage for a thread no window shows is held until one does, past a reload", async ({ page }) => {
+  await openApp(page);
+  const res = await invokeAs("", "composer.stage", { thread: "s-6", "quote-file": "src/a.ts", "quote-lines": "3", "quote-text": "const a = 1;", text: "Why?" });
+  expect(JSON.parse(res.resultJson)).toEqual({ shown: false, threadId: "s-6" });
+  await page.reload();
+  await row(page, "s:s-6").click();
+  const prompt = threadPrompt(page);
+  for (const line of ["src/a.ts:3", "> const a = 1;", "Why?"]) await expect(prompt.getByText(line, { exact: true })).toBeVisible();
 });
 
 // settings.open --page opening Settings on that page, and moving an open one: src/stores/views.test.ts ("settings.<page>" opens settings on that page…); the nav's current page follows settingsPage in src/components/settings/SettingsPage.test.tsx.

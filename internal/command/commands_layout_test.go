@@ -16,6 +16,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The callers a layout verb tells apart: the app (a view), the user's own CLI (no view, no
@@ -540,12 +541,12 @@ func TestLayoutWithoutAStore(t *testing.T) {
 func TestLayoutComposerDrafts(t *testing.T) {
 	f := newLayoutFixture(t)
 	res := f.must(t, fromApp, "composer.open", map[string]string{"project": "pj-1"})
-	tab := res.JSON.(command.LayoutResult).TabID
+	tab := res.LayoutTab
 	if f.focus() != "sp-main/p-left/"+tab {
 		t.Fatalf("composer.open: focus %s, tab %s", f.focus(), tab)
 	}
-	if again := f.must(t, fromApp, "composer.open", nil).JSON.(command.LayoutResult); again.TabID != tab {
-		t.Fatalf("a second composer.open opened %s; want the empty composer %s", again.TabID, tab)
+	if again := f.must(t, fromApp, "composer.open", nil); again.LayoutTab != tab || again.JSON != (pageapi.NavigationResult{Existing: true, Focused: true}) {
+		t.Fatalf("a second composer.open opened %s (%+v); want the empty composer %s", again.LayoutTab, again.JSON, tab)
 	}
 	res = f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "id": "d-first0001", "label": "Fix"})
 	if res.JSON.(command.LayoutResult).DraftID != "d-first0001" {
@@ -585,9 +586,9 @@ func TestComposerOpenText(t *testing.T) {
 		}
 		return tb.Params
 	}
-	tab := f.must(t, fromApp, "composer.open", map[string]string{"project": "pj-1"}).JSON.(command.LayoutResult).TabID
+	tab := f.must(t, fromApp, "composer.open", map[string]string{"project": "pj-1"}).LayoutTab
 	res := f.must(t, fromCLI, "composer.open", map[string]string{"text": "Fix the login"})
-	if got := res.JSON.(command.LayoutResult).TabID; got != tab {
+	if got := res.LayoutTab; got != tab {
 		t.Fatalf("the text went to %s, not the empty composer %s", got, tab)
 	}
 	if p := params(tab); p["project"] != "pj-1" || p[core.TextParam] != "Fix the login" || !strings.Contains(res.Message, "filled in") {
@@ -601,7 +602,7 @@ func TestComposerOpenText(t *testing.T) {
 		t.Fatalf("drafts %+v", d)
 	}
 
-	other := f.must(t, fromApp, "composer.open", map[string]string{"no-project": "true", "text": command.AskThemeText}).JSON.(command.LayoutResult).TabID
+	other := f.must(t, fromApp, "composer.open", map[string]string{"no-project": "true", "text": command.AskThemeText}).LayoutTab
 	if p := params(other); len(p) != 1 || p[core.TextParam] != command.AskThemeText {
 		t.Fatalf("no project: %v", p)
 	}

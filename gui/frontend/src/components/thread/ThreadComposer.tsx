@@ -44,6 +44,7 @@ import { learnCorrections } from "@/stores/dictationLearning";
 import { interruptThread, sendThreadDraft, setThreadEffort, setThreadModel, setThreadPermission, threadDraftKey } from "@/stores/threadActions";
 import { useUiStore } from "@/stores/ui";
 import { registerCiteTarget } from "@/stores/cite";
+import { useStagedTake } from "@/stores/composerStaged";
 import { cancelSetup } from "@/stores/setupActions";
 import { setAreaMode } from "./cite/regions";
 import { ReferenceList } from "./cite/ReferenceList";
@@ -159,6 +160,8 @@ export function ThreadComposer({
   const draftKey = threadDraftKey(threadId, emberFocus);
   // Writing to a preview tab's thread keeps its tab (shell/preview.ts).
   useKeepPreviewOnDraft(threadId, draftKey);
+  // What composer.stage holds for the thread comes into the draft while a composer shows it.
+  useStagedTake(threadId);
   const text = useDraft(draftKey, "text");
   const hasAttachments = useDraft(draftKey, "attachments").length > 0;
   const phase = useDraft(draftKey, "phase");

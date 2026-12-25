@@ -8,7 +8,7 @@ import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema }
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { artifactActionHandlers, ownRuns, ownTabs, pluginPageActions } from "./artifactActions";
+import { artifactActionHandlers, isOwnTab, ownRuns, pluginPageActions } from "./artifactActions";
 import { launches } from "./artifactApps";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
@@ -68,8 +68,12 @@ function asked(reply: unknown) {
 }
 
 it("answers every navigation that a trusted file can make", () => {
-  const declared = [...pageOperations].flatMap(([name, op]) => op.kind === "navigation" && op.needs !== "plugin" ? [name] : []);
-  expect([...Object.keys(navigations), ...ownTabs].sort()).toEqual(declared.sort());
+  // By hand in artifactNavigation, or by the command of its name.
+  const unanswered = [...pageOperations].flatMap(([name, op]) =>
+    op.kind === "navigation" && op.needs !== "plugin" && !(name in navigations) && !(isOwnTab(name) && daemonCommand(name)) ? [name] : []);
+  expect(unanswered).toEqual([]);
+  // What artifactNavigation answers is a navigation, and none of the app's own tabs.
+  expect(Object.keys(navigations).filter((name) => pageOperations.get(name)?.kind !== "navigation" || isOwnTab(name))).toEqual([]);
 });
 
 it("answers every action that a trusted file can ask for", () => {

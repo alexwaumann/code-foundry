@@ -30,13 +30,13 @@ export interface Served {
 }
 
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -113,7 +113,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       if (data.type === "cf:view:invoke") {
         self.invoked.push([command, args]);
         const refused = served?.answers[command];
-        port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { staged: true, threadId: "s-1" } : null } });
+        port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { shown: !self.offScreen, threadId: "s-1" } : null } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {
@@ -184,6 +184,11 @@ export async function showFile(page: Page, target: FileTarget): Promise<void> {
 /** Gives the page a target, a location or answers. Those already there stay, but for `answers`, which are all of them, and a page that watches one hears. */
 export async function serve(page: Page, next: Partial<Served>): Promise<void> {
   await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.serve?.(next); }, next);
+}
+
+/** composer.stage answers that no window shows the thread: the app keeps what was staged for it. */
+export async function threadOffScreen(page: Page): Promise<void> {
+  await page.evaluate(() => { (window as unknown as HostWindow).pluginHost.offScreen = true; });
 }
 
 /** What the page asked the app to do, in order. All of it succeeds, but for what `serve` refuses, and none of it happens. */

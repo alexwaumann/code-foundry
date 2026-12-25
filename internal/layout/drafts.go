@@ -22,6 +22,10 @@ const DraftParam = "draft"
 // the window that shows the tab first makes it a draft of that text, and StartDraft drops it.
 const TextParam = "text"
 
+// AttachmentsParam is the empty composer's param that holds the files to attach
+// (NewThread.Attachments), as TextParam holds its text.
+const AttachmentsParam = "attachments"
+
 // MaxDraftLabel is the most runes a draft's label keeps.
 const MaxDraftLabel = 80
 
@@ -57,6 +61,7 @@ func draftParams(p map[string]string) map[string]string {
 	out := maps.Clone(p)
 	delete(out, DraftParam)
 	delete(out, TextParam)
+	delete(out, AttachmentsParam)
 	if len(out) == 0 {
 		return nil
 	}
@@ -170,16 +175,26 @@ func followDrafts(st *State) {
 // pane that does not fit opens folded (Result.Collapsed). Under Single, Beside is refused, as
 // open_thread's is.
 //
-// Text fills the composer in (TextParam): the text the user reads, edits and sends.
+// Index and Edge place it as open_surface's do (OpenSurface): at Index in Pane's strip, or in a new
+// pane on Edge of Pane, or of the whole pane area without one, which takes Frac of the room. The
+// space's empty composer that is open elsewhere moves there.
+//
+// Text fills the composer in (TextParam): the text the user reads, edits and sends. Attachments
+// are its files (AttachmentsParam), as the window reads them: JSON, a list of the staged copy's
+// path and the file's name.
 type NewThread struct {
-	Space  string            `json:"space,omitempty"`
-	Pane   string            `json:"pane,omitempty"`
-	Beside string            `json:"beside,omitempty"`
-	Params map[string]string `json:"params,omitempty"`
-	Text   string            `json:"text,omitempty"`
-	Focus  bool              `json:"focus,omitempty"`
-	W      float64           `json:"w,omitempty"`
-	H      float64           `json:"h,omitempty"`
+	Space       string            `json:"space,omitempty"`
+	Pane        string            `json:"pane,omitempty"`
+	Beside      string            `json:"beside,omitempty"`
+	Index       *int              `json:"index,omitempty"`
+	Edge        Edge              `json:"edge,omitempty"`
+	Frac        float64           `json:"frac,omitempty"`
+	Params      map[string]string `json:"params,omitempty"`
+	Text        string            `json:"text,omitempty"`
+	Attachments string            `json:"attachments,omitempty"`
+	Focus       bool              `json:"focus,omitempty"`
+	W           float64           `json:"w,omitempty"`
+	H           float64           `json:"h,omitempty"`
 }
 
 // OpName implements Op.
@@ -189,18 +204,21 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 	switch {
 	case o.Params[DraftParam] != "":
 		return Result{}, fmt.Errorf("new_thread opens the empty composer; a draft opens with open_draft: %w", ErrInvalidArgument)
-	case o.Params[TextParam] != "":
-		return Result{}, fmt.Errorf("new_thread's text is its own field, not a param: %w", ErrInvalidArgument)
+	case o.Params[TextParam] != "", o.Params[AttachmentsParam] != "":
+		return Result{}, fmt.Errorf("new_thread's text and attachments are fields of their own, not params: %w", ErrInvalidArgument)
+	case o.Beside != "" && (o.Index != nil || o.Edge != ""):
+		return Result{}, fmt.Errorf("beside is a place of its own: no index or edge: %w", ErrInvalidArgument)
 	}
 	var res Result
 	var err error
 	if o.Beside != "" {
 		res, err = o.beside(t)
 	} else {
-		op := &OpenSurface{Space: o.Space, Pane: o.Pane, Tab: &Tab{Kind: "compose", Params: maps.Clone(o.Params)}, Focus: o.Focus, W: o.W, H: o.H}
+		op := &OpenSurface{Space: o.Space, Pane: o.Pane, Tab: &Tab{Kind: "compose", Params: maps.Clone(o.Params)}, Focus: o.Focus,
+			Index: o.Index, Edge: o.Edge, Frac: o.Frac, W: o.W, H: o.H}
 		res, err = op.apply(t)
 	}
-	if err != nil || o.Text == "" {
+	if err != nil || o.Text == "" && o.Attachments == "" {
 		return res, err
 	}
 	_, _, tb := t.st.FindTab(res.Tab)
@@ -211,7 +229,11 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 	if tb.Params == nil {
 		tb.Params = map[string]string{}
 	}
-	tb.Params[TextParam] = o.Text
+	for k, v := range map[string]string{TextParam: o.Text, AttachmentsParam: o.Attachments} {
+		if v != "" {
+			tb.Params[k] = v
+		}
+	}
 	return res, nil
 }
 
@@ -306,7 +328,8 @@ func (o *StartDraft) apply(t *tx) (Result, error) {
 		params = map[string]string{}
 	}
 	params[DraftParam] = id
-	delete(params, TextParam) // the draft has it now
+	delete(params, TextParam) // the draft has them now
+	delete(params, AttachmentsParam)
 	tb.Params = params
 	_, key, err := Identify(tb)
 	if err != nil {

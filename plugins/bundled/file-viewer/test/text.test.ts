@@ -3,7 +3,7 @@ import { ansiLine } from "../src/ansi";
 import { parseRows, readTable } from "../src/csv";
 import { ago, countLines, formatSize } from "../src/format";
 import { shownFolder } from "../src/paths";
-import { quoteLines } from "../src/quote";
+import { staged } from "../src/quote";
 
 test("separated values: quotes, line breaks in them, and the last line with or without its break", () => {
   expect(parseRows('a,b\r\n"1, ""x""","two\nlines"\n,\n', ",")).toEqual([["a", "b"], ['1, "x"', "two\nlines"], ["", ""]]);
@@ -20,9 +20,9 @@ test("terminal output: styles until they are reset, other sequences gone, a line
 
 test("a comment has the place, the lines and the words, and leaves out a long quote", () => {
   const text = "a\n\n  b\nc";
-  expect(quoteLines("src/a.ts", text, { start: 2, end: 3 }, " Why? ")).toBe("src/a.ts:2-3\n>\n>   b\nWhy?");
-  expect(quoteLines("src/a.ts", text, { start: 4, end: 4 }, "")).toBe("src/a.ts:4\n> c");
-  expect(quoteLines("src/a.ts", "x".repeat(9000), { start: 1, end: 1 }, "Long")).toBe("src/a.ts:1\nLong");
+  expect(staged("src/a.ts", text, { start: 2, end: 3 }, " Why? ")).toEqual({ text: "Why?", quote: { file: "src/a.ts", lines: "2-3", text: "\n  b" } });
+  expect(staged("src/a.ts", text, { start: 4, end: 4 }, "")).toEqual({ text: "", quote: { file: "src/a.ts", lines: "4", text: "c" } });
+  expect(staged("src/a.ts", "x".repeat(9000), { start: 1, end: 1 }, "Long")).toEqual({ text: "Long", quote: { file: "src/a.ts", lines: "1", text: "" } });
 });
 
 test("the header's words", () => {

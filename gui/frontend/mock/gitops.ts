@@ -18,6 +18,8 @@ export interface InvokeOut {
   warnings?: string[];
   /** InvokeCommandResponse.layout_revision: the layout's with the command's change. */
   layoutRevision?: bigint;
+  /** InvokeCommandResponse.layout_tab: the tab of that change, for a command whose JSON is not the layout's. */
+  layoutTab?: string;
 }
 
 /** What linking pr.create's pull request to the calling thread did ("threadLink" in its JSON). */

@@ -15,7 +15,7 @@ import (
 // agents that use it, so it is a decision: a name goes in here with it.
 var (
 	internalCommands = []string{
-		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
+		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take",
 		"dictation.allow", "dictation.hold-key", "dictation.paste-last", "dictation.recent.open", "dictation.toggle",
 		"ember.archive.list", "ember.archive.read",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",

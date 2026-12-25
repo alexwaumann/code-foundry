@@ -225,12 +225,14 @@ export function setThreadSpace(t: Tx, thread: string, space: string): void {
   (t.st.threads[thread] ??= { space }).space = space;
 }
 
-/** placeComposer: composer tb (prepared, not open) under Panes and Single. */
-export function placeComposer(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, w: number, h: number): Result {
+/** placeComposer: composer tb (prepared, not open) under Panes and Single; an edge as a thread's open takes one (Single: none). */
+export function placeComposer(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, edgeIn: Edge | "", w: number, h: number): Result {
   let into: Node | null = null;
   let anchor: Node | null = null;
-  let edge: Edge | "" = "";
-  if (chosen && holdsThread(chosen)) into = chosen;
+  let edge: Edge | "" = edgeIn;
+  if (edge && t.opts.mode === "single") edge = "";
+  else if (edge) anchor = chosen;
+  else if (chosen && holdsThread(chosen)) into = chosen;
   else if (chosen && (t.opts.mode !== "single" || !threadPane(sp))) {
     anchor = chosen;
     edge = "left";

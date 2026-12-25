@@ -1,7 +1,7 @@
 import { notify } from "@/lib/notify";
 import type { UiIntentView } from "@/api/ui";
 import { threadFocus } from "@/lib/inSidebar";
-import { stageInThreadComposer } from "./composerText";
+import { heldFor } from "./composerStaged";
 import { runCommandForResult } from "./commands";
 import { getUiContext } from "./context";
 import { notifyLinkAction, showingPage } from "./notifyLinks";
@@ -125,8 +125,8 @@ export function applyIntent(intent: UiIntentView): void {
       showAgentRun(intent.threadId, intent.runId);
       break;
     case "stageComposer":
-      // composer.stage: text in the thread's composer, not sent, where the window shows it.
-      stageInThreadComposer(intent.threadId, intent.text);
+      // composer.stage: the thread holds something, which a composer of it takes now or when it mounts.
+      void heldFor(intent.threadId);
       break;
   }
 }

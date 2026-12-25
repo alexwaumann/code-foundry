@@ -51,7 +51,7 @@ var noPalette = []string{
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
 	"file.apps",
 	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
-	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.open",
+	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take", "composer.open",
 	// The reads that RegisterReads gives a command of their names.
 	"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 }

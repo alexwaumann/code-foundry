@@ -380,7 +380,7 @@ func threadError(err error) error {
 }
 
 // StageAttachment stores an image or PDF for a message, sent as bytes or as a path the
-// daemon reads, and returns its path.
+// daemon reads, and returns its path. A path is read as its caller may read it (openerFor).
 func (h *Thread) StageAttachment(ctx context.Context, req *connect.Request[v1.StageAttachmentRequest]) (*connect.Response[v1.StageAttachmentResponse], error) {
 	m := req.Msg
 	var path string
@@ -389,7 +389,10 @@ func (h *Thread) StageAttachment(ctx context.Context, req *connect.Request[v1.St
 	case m.GetPath() != "" && len(m.GetData()) > 0:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("set either data or path, not both"))
 	case m.GetPath() != "":
-		path, err = h.store.StageAttachmentFile(ctx, m.GetPath(), m.GetMimeType(), int(m.GetPages()))
+		if err := h.keepChatAttachment(ctx, m.GetPath()); err != nil {
+			return nil, err
+		}
+		path, err = h.store.StageAttachmentFile(ctx, m.GetPath(), m.GetMimeType(), int(m.GetPages()), h.openerFor(ctx))
 	default:
 		path, err = h.store.StageAttachment(ctx, m.GetName(), m.GetMimeType(), m.GetData(), int(m.GetPages()))
 	}

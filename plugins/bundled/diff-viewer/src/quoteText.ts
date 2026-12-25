@@ -11,10 +11,14 @@ export function placeOf({ path, side, start, end, endSide = side }: DiffLines): 
   return `${path}:${lines(start, end)}${side === "base" ? " (old lines)" : ""}`;
 }
 
-/** The place, what is compared, and the lines as a patch has them. */
-export function quoteLines(selected: DiffSelection, compared: string): string {
-  const quote = selected.text.replace(/\n$/, "").split("\n").map((line) => `> ${line}`.trimEnd()).join("\n");
-  return [`${placeOf(selected)}, in the diff of ${compared}`, ...(quote.length <= MOST ? [quote] : [])].join("\n");
+/**
+ * What Add to message stages (composer.stage): the lines as a patch has them, quoted from their
+ * place and what is compared. The app shows the place first and each line after "> ", so that
+ * nothing quoted reads as the user's own words.
+ */
+export function staged(selected: DiffSelection, compared: string) {
+  const quoted = selected.text.replace(/\n$/, "");
+  return { quote: { file: `${placeOf(selected)}, in the diff of ${compared}`, text: quoted.length <= MOST ? quoted : "" } };
 }
 
 /** "Lines 3–5 of a.ts", for the reader. Lines that begin on one side and end on the other are only counted. */

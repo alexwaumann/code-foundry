@@ -400,7 +400,7 @@ func (t *tx) restore(sp *Space, thread string, w, h float64, res *Result) error 
 		if asp, _, _ := t.st.FindTab(threadTabID(t.st, anchor)); asp != sp {
 			anchor = thread
 		}
-		r, err := t.placeBy(sp, nil, it.tab, false, w, h, anchor)
+		r, err := t.placeBy(sp, nil, it.tab, false, w, h, anchor, "")
 		if err != nil {
 			return err
 		}

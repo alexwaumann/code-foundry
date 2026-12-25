@@ -783,6 +783,8 @@ export function focusedThread(st: State): string {
 export const DRAFT_PARAM = "draft";
 /** The empty composer's text to fill it in with (drafts.go TextParam). */
 export const TEXT_PARAM = "text";
+/** The empty composer's files to fill it in with (drafts.go AttachmentsParam). */
+export const ATTACHMENTS_PARAM = "attachments";
 export const MAX_DRAFT_LABEL = 80;
 
 export function draftOf(tb: Tab | null | undefined): string {
@@ -793,6 +795,7 @@ export function draftParams(p: Record<string, string> | undefined): Record<strin
   const out = { ...p };
   Reflect.deleteProperty(out, DRAFT_PARAM);
   Reflect.deleteProperty(out, TEXT_PARAM);
+  Reflect.deleteProperty(out, ATTACHMENTS_PARAM);
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

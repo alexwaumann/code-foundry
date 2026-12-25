@@ -238,7 +238,7 @@ var layoutJSON = reflect.TypeFor[LayoutResult]()
 
 // layoutResult is a commit's result, with msg for the CLI only (the app shows the change).
 func layoutResult(uctx Context, c layoutstore.Commit, msg string) Result {
-	res := Result{JSON: layoutChange(c), LayoutRevision: int64(c.Rev)}
+	res := Result{JSON: layoutChange(c), LayoutRevision: int64(c.Rev), LayoutTab: c.Result.Tab}
 	if uctx.ActiveView == "" {
 		if !c.Changed {
 			msg += " (nothing changed)"

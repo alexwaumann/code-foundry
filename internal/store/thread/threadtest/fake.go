@@ -344,8 +344,9 @@ func (f *Fake) StageAttachment(_ context.Context, name, mimeType string, data []
 }
 
 // StageAttachmentFile records "StageAttachmentFile <path> <mime>" (and " pages=<n>"
-// when pages is set) and returns /attachments/<N>-<base of path>.
-func (f *Fake) StageAttachmentFile(_ context.Context, path, mimeType string, pages int) (string, error) {
+// when pages is set) and returns /attachments/<N>-<base of path>. With open, a path outside
+// /attachments/ is opened with it first, and its error returned.
+func (f *Fake) StageAttachmentFile(_ context.Context, path, mimeType string, pages int, open thread.Opener) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	call := fmt.Sprintf("StageAttachmentFile %s %s", path, mimeType)
@@ -354,6 +355,13 @@ func (f *Fake) StageAttachmentFile(_ context.Context, path, mimeType string, pag
 	}
 	if err := f.record(call); err != nil {
 		return "", err
+	}
+	if open != nil && !strings.HasPrefix(path, "/attachments/") {
+		file, err := open(path)
+		if err != nil {
+			return "", err
+		}
+		_ = file.Close()
 	}
 	f.staged++
 	return fmt.Sprintf("/attachments/%d-%s", f.staged, filepath.Base(path)), nil

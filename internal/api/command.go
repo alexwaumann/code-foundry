@@ -98,7 +98,7 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision}), nil
+	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab}), nil
 }
 
 // Watch follows the read of a command's name with the command's arguments (command --watch).

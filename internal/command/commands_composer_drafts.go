@@ -2,14 +2,24 @@ package command
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"unicode/utf8"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	composerstore "github.com/alexwaumann/code-foundry/internal/store/composer"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The composer as a tab and its drafts. composer.open is the shell's New thread: it focuses the
-// space's empty composer or opens one, filled in with --text for the user to send. The draft
+// space's empty composer or opens one, filled in with --text and --attachments for the user to send. The draft
 // verbs are the composer's and the sidebar row's: the composer starts, relabels and clears its
 // draft as the user types; the row opens or discards it. So the draft verbs are the window's
 // alone (ForWindow): a draft is the user's, and a model starts threads with thread.new.
@@ -26,22 +36,30 @@ const AskThemeText = "Make a color theme for Code Foundry and apply it: "
 func (l layout) composerCommands() []Command {
 	return []Command{
 		{
-			Name: "composer.open", JSON: layoutJSON, Title: "New Thread in a Tab", Category: layoutCategory,
+			Name: "composer.open", JSON: reflect.TypeFor[pageapi.NavigationResult](), Title: "New Thread in a Tab", Category: layoutCategory,
 			Description: "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an " +
-				"empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of " +
-				"that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as " +
-				"is single). --project, --workspace, --like or --no-project say what the thread will start from; without them " +
-				"the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
+				"empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, " +
+				"or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is " +
+				"single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge " +
+				"of the whole pane area). --project, --workspace, --like or --no-project say what the thread will start from; " +
+				"without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user " +
+				"reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
+			// A page names no space or pane: its composer opens where a thread's tab opens.
 			Args: []ArgSpec{
-				spaceArg("The space (default: the pane's, else the current one)"),
-				paneIDArg("pane", "The pane it opens in"),
-				{Name: "beside", Type: String, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
-					"in the space); refused when layout.threads_open_as is single"},
+				notForPages(spaceArg("The space (default: the pane's, else the current one)")),
+				notForPages(paneIDArg("pane", "The pane it opens in")),
+				notForPages(ArgSpec{Name: "index", Type: Int, Description: "With --pane: its place in the strip, from 0"}),
+				notForPages(ArgSpec{Name: "beside", Type: String, Description: "In a new pane beside this pane, or beside this tab's or thread's pane (an id, " +
+					"in the space): on its right, and with --edge on that side (refused when layout.threads_open_as is single)"}),
+				notForPages(edgeArg("edge", "With --beside: the side it goes on (default: right)")),
+				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area")),
+				notForPages(sizeArg),
 				{Name: "project", Type: String, Description: "The project the thread starts in"},
 				{Name: "workspace", Type: String, Description: "The workspace the thread starts in"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "A thread the new one starts like" + IDHelp},
 				{Name: "no-project", Type: Bool, Description: "The thread starts in no project, in your home folder"},
 				{Name: "text", Type: String, FileOrStdin: true, Description: "Text in the composer, not sent: a draft the user reads, edits and sends" + FileInput},
+				{Name: "attachments", Type: Path, Repeatable: true, Description: "An image or PDF in the composer (at most 10)"},
 				focusArg,
 			},
 			Rows: []Row{{
@@ -64,10 +82,14 @@ func (l layout) composerCommands() []Command {
 				if n := utf8.RuneCountInString(text); n > composerStageMost {
 					return Result{}, InvalidArg("text", "is %d characters, more than %d", n, composerStageMost)
 				}
-				if a.String("beside") != "" && a.String("pane") != "" {
-					return Result{}, InvalidArg("beside", "--beside is a place of its own: no --pane")
+				op := &core.NewThread{Space: a.String("space"), Params: params, Text: text, Focus: wantsFocus(uctx, a)}
+				if err := l.composerPlace(a, op); err != nil {
+					return Result{}, err
 				}
-				op := &core.NewThread{Space: a.String("space"), Pane: a.String("pane"), Beside: a.String("beside"), Params: params, Text: text, Focus: wantsFocus(uctx, a)}
+				var err error
+				if op.Attachments, err = l.composerFiles(ctx, a); err != nil {
+					return Result{}, err
+				}
 				switch {
 				case a.Bool("no-project"):
 					op.Params = map[string]string{} // none: the composer of no project
@@ -79,13 +101,15 @@ func (l layout) composerCommands() []Command {
 					return Result{}, err
 				}
 				msg := fmt.Sprintf("composer tab %s in pane %s of space %s", c.Result.Tab, c.Result.Pane, c.Result.Space)
-				if text != "" {
+				if text != "" || op.Attachments != "" {
 					msg += ", filled in"
 				}
 				if c.Result.Collapsed {
 					msg += " (folded: no room for another open pane)"
 				}
-				return layoutResult(uctx, c, msg), nil
+				res := layoutResult(uctx, c, msg)
+				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: op.Focus}
+				return res, nil
 			},
 		},
 		{
@@ -158,4 +182,69 @@ func (l layout) draftOp(did string, build func(Args) core.Op) func(context.Conte
 		}
 		return layoutResult(uctx, c, did+" "+a.String("draft")), nil
 	}
+}
+
+// composerPlace is composer.open's place in op, as thread.open takes one: --pane with --index;
+// --beside alone, a new pane on the right that the space's composer moves to (core.NewThread
+// Beside); --beside a pane or a tab with --edge or --size; or --outer.
+func (l layout) composerPlace(a Args, op *core.NewThread) error {
+	pane, beside, edge, outer := a.String("pane"), a.String("beside"), a.String("edge"), a.String("outer")
+	switch {
+	case pane != "" && (beside != "" || outer != ""), beside != "" && outer != "":
+		return InvalidArg("pane", "give one of --pane, --beside (with --edge) or --outer")
+	case edge != "" && beside == "":
+		return InvalidArg("edge", "--edge goes with --beside; an edge of the whole area is --outer")
+	case a.Has("index") && pane == "":
+		return InvalidArg("index", "--index goes with --pane")
+	case a.Has("size") && beside == "" && outer == "":
+		return InvalidArg("size", "--size is that of a new pane: it goes with --beside or --outer")
+	case beside != "" && edge == "" && !a.Has("size"):
+		op.Beside = beside
+	case beside != "":
+		snap, err := l.state()
+		if err != nil {
+			return err
+		}
+		if op.Pane, err = l.paneOf(snap.State, beside); err != nil {
+			return err
+		}
+		op.Edge = edgeOf(a)
+	case outer != "":
+		op.Edge = core.Edge(outer)
+	default:
+		op.Pane = pane
+	}
+	if a.Has("index") {
+		i := a.Int("index")
+		op.Index = &i
+	}
+	var err error
+	op.Frac, err = size(a)
+	return err
+}
+
+// composerFiles stages composer.open's --attachments, read as the caller may read them, and gives
+// them as the composer tab's param takes them (core.AttachmentsParam).
+func (l layout) composerFiles(ctx context.Context, a Args) (string, error) {
+	v := a.String("attachments")
+	if v == "" {
+		return "", nil
+	}
+	files := strings.Split(v, "\n")
+	switch {
+	case len(files) > stageAttachmentsMost:
+		return "", InvalidArg("attachments", "are %d files, more than %d", len(files), stageAttachmentsMost)
+	case l.thread == nil:
+		return "", connect.NewError(connect.CodeUnimplemented, errors.New("attachments are not available"))
+	}
+	out := make([]composerstore.Attachment, 0, len(files))
+	for _, f := range files {
+		res, err := l.thread.StageAttachment(ctx, connect.NewRequest(&v1.StageAttachmentRequest{Path: f}))
+		if err != nil {
+			return "", err
+		}
+		out = append(out, composerstore.Attachment{Path: res.Msg.GetPath(), Name: filepath.Base(f)})
+	}
+	b, err := json.Marshal(out)
+	return string(b), err
 }

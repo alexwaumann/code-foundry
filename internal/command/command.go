@@ -395,6 +395,9 @@ type Result struct {
 	// LayoutRevision is the layout's revision with the change that the command made in it, 0
 	// for none. Only the app's window reads it: it waits for the change to arrive.
 	LayoutRevision int64
+	// LayoutTab is the tab of that change, the one it opened, moved or focused: for the app's
+	// window, which needs it from a command whose JSON is a page's (composer.open).
+	LayoutTab string
 	// panel is where a command that gives a page's NavigationResult placed its tab, for tests.
 	panel *PanelResult
 }

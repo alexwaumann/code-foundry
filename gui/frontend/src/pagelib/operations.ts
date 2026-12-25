@@ -736,10 +736,31 @@ export interface CommandTypes {
     /** false takes it out of the library. One that no thread links then goes. */
     saved?: boolean;
   }, Artifact | null];
-  /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. Changes no watch: the result does not wait. */
+  /** Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did. Changes no watch: the result does not wait. */
+  "composer.open": [{
+    /** The project the thread starts in: its id, as project.list gives it. */
+    project?: string;
+    /** The workspace the thread starts in: its id, as workspace.list gives it. */
+    workspace?: string;
+    /** The id of a thread that the new one starts like. */
+    like?: string;
+    /** The thread starts in no project, in the user's home folder. Not with project, workspace or like. */
+    noProject?: boolean;
+    /** Words as the user would type them. At most 16384 characters. */
+    text?: string;
+    /** Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused. */
+    attachments?: string[];
+    /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+    focus?: boolean;
+  }, NavigationResult];
+  /** Puts text, a quote of a file's lines or files in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. A thread that is not on screen gets it when it is next shown, an archived one too. A thread that is gone is an error, and so is Ember's chat. Changes no watch: the result does not wait. */
   "composer.stage": [{
-    /** Plain text as the user would type it, such as a path with its lines and a quote. Not blank. At most 16384 characters. */
-    text: string;
+    /** Words as the user would type them. They go after the quote. At most 16384 characters. */
+    text?: string;
+    /** Lines of a file, quoted as the app's file viewers quote them: the file and its lines, then each line after "> ". */
+    quote?: ComposerQuote;
+    /** Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused. */
+    attachments?: string[];
     /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
     thread?: string;
   }, ComposerStaged | null];
@@ -1365,11 +1386,21 @@ export interface CommandArgument {
 /** CommandArgType is what an argument takes. */
 export type CommandArgType = "string" | "path" | "int" | "bool" | "enum" | "json";
 
+/** ComposerQuote is the quote of composer.stage. */
+export interface ComposerQuote {
+  /** The quoted lines, at most 16384 characters. Left out, the file and its lines are named and not quoted. */
+  text?: string;
+  /** The file they are from, as the user knows it: a path in the project. One line of at most 1024 characters. */
+  file: string;
+  /** One line, as 12, or the first and the last, as 12-18. */
+  lines?: string;
+}
+
 /** ComposerStaged is composer.stage's result. */
 export interface ComposerStaged {
-  /** The text is in the composer. False when no window of the app shows the thread. */
-  staged: boolean;
-  /** The thread whose composer it was for. */
+  /** A window shows the thread, and its composer has it now. False: the app keeps it until the thread is shown, and a restart of the app drops it. */
+  shown: boolean;
+  /** The thread whose composer it is for. */
   threadId: string;
 }
 

@@ -1309,15 +1309,15 @@ func (*UiIntent_InvokeCommand_) isUiIntent_Intent() {}
 
 func (*UiIntent_StageComposer_) isUiIntent_Intent() {}
 
-// StageComposer puts text in a thread's composer without sending it (composer.stage,
-// a page's "Ask Claude about this" button): a window that shows the thread replaces
-// its draft when the draft is empty, else adds the text on a new line after it, and
-// focuses the prompt. A window that does not show the thread ignores it; the user
-// reads, edits and sends the text themselves.
+// StageComposer says that a thread's composer holds what composer.stage put there: a window
+// that shows the thread takes it (composer.take) into the thread's draft, on a new line
+// after it, and focuses the prompt when the thread is selected. A window that does not show
+// the thread takes it when it next does. Each watcher also gets one for every thread that
+// holds something as it subscribes, so it can come twice. The user reads, edits and sends
+// it themselves.
 type UiIntent_StageComposer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1355,13 +1355,6 @@ func (*UiIntent_StageComposer) Descriptor() ([]byte, []int) {
 func (x *UiIntent_StageComposer) GetThreadId() string {
 	if x != nil {
 		return x.ThreadId
-	}
-	return ""
-}
-
-func (x *UiIntent_StageComposer) GetText() string {
-	if x != nil {
-		return x.Text
 	}
 	return ""
 }
@@ -1935,7 +1928,7 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\tVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x15\n" +
-	"\x13WatchIntentsRequest\"\xfa\x0e\n" +
+	"\x13WatchIntentsRequest\"\xf2\x0e\n" +
 	"\bUiIntent\x12O\n" +
 	"\x0efocus_terminal\x18\x01 \x01(\v2&.codefoundry.v1.UiIntent.FocusTerminalH\x00R\rfocusTerminal\x12L\n" +
 	"\rfocus_project\x18\x02 \x01(\v2%.codefoundry.v1.UiIntent.FocusProjectH\x00R\ffocusProject\x12I\n" +
@@ -1946,10 +1939,9 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\x0eshow_agent_run\x18\b \x01(\v2%.codefoundry.v1.UiIntent.ShowAgentRunH\x00R\fshowAgentRun\x12O\n" +
 	"\x0einvoke_command\x18\t \x01(\v2&.codefoundry.v1.UiIntent.InvokeCommandH\x00R\rinvokeCommand\x12O\n" +
 	"\x0estage_composer\x18\n" +
-	" \x01(\v2&.codefoundry.v1.UiIntent.StageComposerH\x00R\rstageComposer\x1a@\n" +
+	" \x01(\v2&.codefoundry.v1.UiIntent.StageComposerH\x00R\rstageComposer\x1a8\n" +
 	"\rStageComposer\x12\x1b\n" +
-	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\x1a\xef\x01\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadIdJ\x04\b\x02\x10\x03R\x04text\x1a\xef\x01\n" +
 	"\rInvokeCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12D\n" +
 	"\x04args\x18\x02 \x03(\v20.codefoundry.v1.UiIntent.InvokeCommand.ArgsEntryR\x04args\x123\n" +

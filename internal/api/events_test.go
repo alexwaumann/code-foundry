@@ -427,6 +427,31 @@ func TestEventsResyncsSourceAfterDrops(t *testing.T) {
 	}
 }
 
+// The ui source's snapshot is the standing intents: a window that connects learns them first.
+func TestEventsUISnapshotIsStanding(t *testing.T) {
+	b := bus.New()
+	held := &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "standing"}}}
+	events := NewEvents(EventsDeps{Bus: b, Standing: []Standing{func() []*v1.UiIntent { return []*v1.UiIntent{held} }}})
+	route := events.Route()
+	mux := http.NewServeMux()
+	mux.Handle(route.Path, route.Handler)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client := codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
+	s, err := client.Watch(t.Context(), connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UI}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := &eventStream{t: t, s: s}
+	if got := describe(stream.next()); got != "ui.palette standing" {
+		t.Fatalf("first event = %q, want the standing intent", got)
+	}
+	command.BusEmitter{Bus: b}.Emit(&v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "live"}}})
+	if got := describe(stream.next()); got != "ui.palette live" {
+		t.Fatalf("then %q, want the live intent", got)
+	}
+}
+
 func TestEventsDoneEndsStream(t *testing.T) {
 	f := newEventsFixture(t)
 	ctx := t.Context()

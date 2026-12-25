@@ -15,4 +15,6 @@ export const eventSnapshots = {
   update: (world: World): SourcedEvent[] => [{ source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } }],
   action: (world: World): SourcedEvent[] => [{ source: EventSource.ACTION, event: { event: { case: "action", value: world.actions.snapshot() } } }],
   plugin: (world: World): SourcedEvent[] => [{ source: EventSource.PLUGIN, event: { event: { case: "plugin", value: world.plugins.snapshot() } } }],
+  // The standing intents (EventsDeps.Standing): one StageComposer for each thread that holds what composer.stage put there.
+  ui: (world: World): SourcedEvent[] => [...world.composerHeld.keys()].map((threadId) => ({ source: EventSource.UI, event: { event: { case: "ui", value: { intent: { case: "stageComposer", value: { threadId } } } } } })),
 };

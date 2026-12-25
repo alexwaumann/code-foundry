@@ -99,7 +99,7 @@ describe("ui intent mapping", () => {
       },
     ],
     [{ case: "showAgentRun" as const, value: { threadId: "s1", runId: "a1" } }, { kind: "showAgentRun", threadId: "s1", runId: "a1" }],
-    [{ case: "stageComposer" as const, value: { threadId: "s1", text: "Add a project" } }, { kind: "stageComposer", threadId: "s1", text: "Add a project" }],
+    [{ case: "stageComposer" as const, value: { threadId: "s1" } }, { kind: "stageComposer", threadId: "s1" }],
   ])("maps %#", (intent, want) => {
     expect(toUiIntentView(create(UiIntentSchema, { intent }))).toEqual(want);
   });

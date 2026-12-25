@@ -1633,7 +1633,7 @@
     {
       "key": "keybindings.composer.open",
       "title": "New Thread in a Tab",
-      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
+      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge of the whole pane area). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "composer.open",

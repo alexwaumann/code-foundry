@@ -16,13 +16,16 @@ vi.mock("@/api/thread", async (orig) => ({
   },
 }));
 
+const takeHeld = vi.hoisted(() => vi.fn<(threadId: string) => Promise<{ text: string; attachments: { path: string; name: string }[] }[]>>());
+vi.mock("@/api/composer", () => ({ takeHeld }));
+
 const { applyIntent, clearPendingFocus, PENDING_FOCUS_MS } = await import("./intents");
+const { mountComposer, resetHeld } = await import("./composerStaged");
 const { useThreadsStore } = await import("./threads");
 const { useTerminalsStore } = await import("./terminals");
 const { HOME, useUiStore } = await import("./ui");
 const { getDraft, updateDraft } = await import("./compose");
 const { threadDraftKey } = await import("./threadActions");
-const { startThreadWatch } = await import("./thread");
 const { resetLayout } = await import("./layout");
 const { resetShellView, useShellViewStore } = await import("./shellView");
 const { registerQuickHost, resetQuickHosts } = await import("@/shell/quickTerminal");
@@ -157,44 +160,26 @@ describe("the focusThread intent (child threads)", () => {
 });
 
 describe("the stageComposer intent (composer.stage)", () => {
-  const stage = (text: string, threadId = "s1") => {
-    applyIntent({ kind: "stageComposer", threadId, text });
-  };
-  let hide: () => void;
-  beforeEach(() => {
-    updateDraft(threadDraftKey("s1"), { text: "" });
-    hide = startThreadWatch("s1");
-  });
   afterEach(() => {
-    hide();
+    resetHeld();
+    takeHeld.mockReset();
   });
 
-  it("fills an empty draft of the thread the window shows and focuses its prompt", () => {
-    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
-    stage("Add my first project");
-    expect(getDraft(threadDraftKey("s1")).text).toBe("Add my first project");
-    expect(useUiStore.getState().promptFocusSeq).toBe(1);
+  it("a composer of the thread that this window has takes what the daemon holds", async () => {
+    takeHeld.mockResolvedValue([{ text: "Add my first project", attachments: [] }]);
+    updateDraft(threadDraftKey("s1"), { text: "" });
+    const unmount = mountComposer("s1");
+    applyIntent({ kind: "stageComposer", threadId: "s1" });
+    await vi.waitFor(() => {
+      expect(getDraft(threadDraftKey("s1")).text).toBe("Add my first project");
+    });
+    expect(takeHeld).toHaveBeenCalledWith("s1");
+    unmount();
   });
 
-  it("goes on a new line after a draft that has text", () => {
-    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
-    updateDraft(threadDraftKey("s1"), { text: "I was typing  \n" });
-    stage("then this");
-    expect(getDraft(threadDraftKey("s1")).text).toBe("I was typing\nthen this");
-  });
-
-  it("fills the draft of a thread in another pane, and the keyboard stays where the user is", () => {
-    stage("hello");
-    expect(getDraft(threadDraftKey("s1")).text).toBe("hello");
-    expect(useUiStore.getState()).toMatchObject({ selection: HOME, promptFocusSeq: 0 });
-  });
-
-  it("a window that does not show the thread leaves it alone, also with a tab of it selected", () => {
-    hide();
-    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
-    stage("hello");
-    expect(getDraft(threadDraftKey("s1")).text).toBe("");
-    expect(useUiStore.getState().promptFocusSeq).toBe(0);
+  it("a window with no composer of the thread takes nothing until one mounts", () => {
+    applyIntent({ kind: "stageComposer", threadId: "s1" });
+    expect(takeHeld).not.toHaveBeenCalled();
   });
 });
 

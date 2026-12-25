@@ -31,11 +31,7 @@ import (
 // keptFromChat is Ember's thread, and whether the command of ctx is run by neither the user nor
 // Ember.
 func (h *Thread) keptFromChat(ctx context.Context) (chat string, kept bool) {
-	by, ok := command.AskerFrom(ctx)
-	if !ok {
-		c := capability.CallerFromContext(ctx)
-		by = command.Asker{Agent: c.Agent, Thread: c.Thread}
-	}
+	by := askerOf(ctx)
 	if !by.Agent && !by.Outside {
 		return "", false
 	}
@@ -43,6 +39,17 @@ func (h *Thread) keptFromChat(ctx context.Context) (chat string, kept bool) {
 		return "", false
 	}
 	return chat, !by.Agent || by.Thread != chat
+}
+
+// askerOf is who makes the call of ctx: the command's asker, else the caller its token names (a
+// thread's own calls of the few RPCs threads may make).
+func askerOf(ctx context.Context) command.Asker {
+	by, ok := command.AskerFrom(ctx)
+	if !ok {
+		c := capability.CallerFromContext(ctx)
+		by = command.Asker{Agent: c.Agent, Thread: c.Thread}
+	}
+	return by
 }
 
 // emberChat is the id of Ember's thread, "" while there is none.

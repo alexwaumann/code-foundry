@@ -203,14 +203,17 @@ message UiIntent {
     StageComposer stage_composer = 10;
   }
 
-  // StageComposer puts text in a thread's composer without sending it (composer.stage,
-  // a page's "Ask Claude about this" button): a window that shows the thread replaces
-  // its draft when the draft is empty, else adds the text on a new line after it, and
-  // focuses the prompt. A window that does not show the thread ignores it; the user
-  // reads, edits and sends the text themselves.
+  // StageComposer says that a thread's composer holds what composer.stage put there: a window
+  // that shows the thread takes it (composer.take) into the thread's draft, on a new line
+  // after it, and focuses the prompt when the thread is selected. A window that does not show
+  // the thread takes it when it next does. Each watcher also gets one for every thread that
+  // holds something as it subscribes, so it can come twice. The user reads, edits and sends
+  // it themselves.
   message StageComposer {
     string thread_id = 1;
-    string text = 2;
+    // 2 was the text, until the daemon held it (2026-12-25).
+    reserved 2;
+    reserved "text";
   }
 
   // InvokeCommand asks the GUI to run a command through its normal flow (runCommand):

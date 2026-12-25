@@ -144,24 +144,43 @@ pull request or a file, so show where it leads, as a `title` or in its text.
 
 ### Put text in a composer
 
-"composer.stage" adds text to what the user is writing to a thread. It goes on a new line
-after their own words and is never sent. Use it for a place in a file, a quote or a question
-that the user may want to change first.
+"composer.stage" adds words, a quote of a file's lines or files to what the user is writing to
+a thread. It goes on a new line after their own words and is never sent. Use it for a place in a
+file, a quote or a question that the user may want to change first.
 
 ```js
 quote.onclick = async () => {
-  const result = await cfView.invoke("composer.stage", { text: "src/queue.ts:28-35\n> " + line })
+  const result = await cfView.invoke("composer.stage", {
+    text: "Why does this retry?",
+    quote: { file: "src/queue.ts", lines: "28-35", text: selectedLines },
+  })
   note.textContent = !result.ok ? result.error
-    : result.data?.staged ? "Added to the message" : "Open the thread first"
+    : result.data?.shown ? "Added to the message" : "Added to the message; show the thread to see it"
 }
 ```
 
-- `text` is plain text of up to 16,384 characters, not blank.
+- `text` is plain text of up to 16,384 characters. Give it, a `quote` or `attachments`.
+- `quote` is `{ file, lines, text }`: the file as the user knows it (a path in the project, one
+  line), which lines (`12` or `12-18`), and those lines as they are. The composer shows the
+  file and lines first and each quoted line after "> ", so that a quote never reads as the
+  user's own words. `text` and `lines` may be left out.
+- `attachments` are up to 10 absolute paths of images and PDFs. Each is read as your page may
+  read it with "file.read": keys and Code Foundry's own data are refused.
 - Without `thread` it is the thread of the page's tab. A page in a tab without one, and a
-  trusted HTML file, name it: `{ text, thread: id }`. Any thread will do.
-- `result.data` is `{ staged, threadId }`. Only a thread that is on screen takes text, in any
-  pane and any window, also an archived one. For another, `staged` is false and nothing has
-  changed. Offer the click again then. A thread that is gone is an error.
+  trusted HTML file, name it: `{ text, thread: id }`. Any thread will do but Ember's chat.
+- `result.data` is `{ shown, threadId }`. A thread that a window shows has it at once. For
+  another, `shown` is false and the app keeps it until a window shows the thread; a restart of
+  the app drops it. A thread that is gone is an error.
+
+"composer.open" does the same for a new thread: it opens a composer in a tab, or shows the
+space's empty one, with `text` and `attachments` in it, and the user sends it or not. `project`
+or `workspace` (an id), `like` (a thread's id) or `noProject: true` says what the thread starts
+from; with none of them it starts from what it did. With `focus: false` the user stays where
+they are. `result.data` is `{ existing, focused }`.
+
+```js
+ask.onclick = () => cfView.invoke("composer.open", { project: projectId, text: "Look into the failing check" })
+```
 
 ### Dictating text
 

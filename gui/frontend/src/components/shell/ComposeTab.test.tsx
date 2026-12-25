@@ -11,7 +11,7 @@ vi.mock("@/components/compose/Composer", () => ({ Composer: () => null }));
 const { ComposeTab } = await import("./ComposeTab");
 
 /**
- * composer.open's text (the tab's `text` param) and the settings sheet: the sheet keeps the
+ * composer.open's text and files (the tab's `text` and `attachments` params) and the settings sheet: the sheet keeps the
  * keyboard while it is up, so the text waits for it to close and comes in with the keyboard
  * (the prompt's side: compose/ComposerMountFocus.test.tsx).
  */
@@ -29,7 +29,12 @@ afterEach(cleanup);
 describe("composer.open's text", () => {
   it("fills the composer in at once with no sheet up", () => {
     render(<ComposeTab tab={tab} />);
-    expect(fillComposer).toHaveBeenCalledWith("t-c", ASK);
+    expect(fillComposer).toHaveBeenCalledWith("t-c", ASK, []);
+  });
+
+  it("its files come in with it, read from the tab's attachments param", () => {
+    render(<ComposeTab tab={{ ...tab, params: { attachments: JSON.stringify([{ path: "/att/1-a.png", name: "a.png" }]) } }} />);
+    expect(fillComposer).toHaveBeenCalledWith("t-c", "", [{ path: "/att/1-a.png", name: "a.png" }]);
   });
 
   it("waits while the settings sheet is up (Ask the model), and comes in as it closes", () => {
@@ -40,6 +45,6 @@ describe("composer.open's text", () => {
       useViewsStore.setState({ themesOpen: false });
     });
     expect(fillComposer).toHaveBeenCalledTimes(1);
-    expect(fillComposer).toHaveBeenCalledWith("t-c", ASK);
+    expect(fillComposer).toHaveBeenCalledWith("t-c", ASK, []);
   });
 });

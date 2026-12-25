@@ -254,6 +254,10 @@ message InvokeCommandResponse {
   // The layout's revision with the change of a command that made one, 0 for any other. The
   // app's window waits for it before it moves the keyboard; it is in no public answer.
   int64 layout_revision = 5;
+  // The tab of that change: the one it opened, moved or focused, "" for none. The window takes
+  // it from here when result_json is not the layout's own (composer.open gives a page's
+  // navigation result); it is in no public answer either.
+  string layout_tab = 6;
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.

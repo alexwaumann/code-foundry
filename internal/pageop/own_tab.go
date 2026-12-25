@@ -8,14 +8,17 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The navigations to a thread and to a terminal, and a new terminal, which the app's commands do:
-// they know how a snoozed thread opens, that a quick terminal is under its thread, and who a shell
-// belongs to. A page may name any that it can read.
+// The navigations to a thread, a new thread's composer and a terminal, and a new terminal, which
+// the app's commands do: they know how a snoozed thread opens, where an empty composer is, that a
+// quick terminal is under its thread, and who a shell belongs to. A page may name any that it can
+// read.
 
 func init() {
 	provide(func(Deps) plugin.Provider {
 		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadOpenArgs) error { return needThread(&a.Thread) })
 	})
+	// The command reads each attachment as the page may read it (file.read's refusals).
+	provide(func(Deps) plugin.Provider { return plugin.ToOwnTab(pageapi.ComposerOpen, nil) })
 	provide(func(Deps) plugin.Provider {
 		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalOpenArgs) error { return wantID(a.Terminal, "a terminal's") })
 	})

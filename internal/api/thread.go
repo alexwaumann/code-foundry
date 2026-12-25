@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
@@ -25,6 +26,8 @@ const threadWatchBuffer = 2048
 type Thread struct {
 	store thread.Store
 	bus   *bus.Bus
+	// files reads what a page or a thread attaches by path (WithFiles).
+	files *fsx.Reader
 	beat  time.Duration // WatchThread's heartbeat interval; zero is HeartbeatInterval (tests shorten it)
 	wakes time.Duration // WatchThread's look at the wake list's targets; zero is wakeRefresh (tests shorten it)
 }

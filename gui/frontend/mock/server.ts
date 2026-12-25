@@ -883,7 +883,7 @@ function routes(base: ConnectRouter): void {
   router.service(EventService, areaService(EventService, world, {
     // Snapshots first in the order events.proto promises (project, workspace, terminal,
     // thread, gh, gitops, theme, settings, update, action, plugin, skill, memory, search,
-    // layout, notification, page), then everything published, filtered by `sources`
+    // layout, notification, page) and the standing intents, then everything published, filtered by `sources`
     // (mock/eventStream.ts). setClientState is mock/areas/shell.ts's.
     watch: (req, ctx) => {
       const initial = (): SourcedEvent[] => [
@@ -905,6 +905,7 @@ function routes(base: ConnectRouter): void {
         ...(world.layout.held ? [] : [{ source: EventSource.LAYOUT, event: { event: { case: "layout" as const, value: world.layout.snapshotEvent() } } }]),
         { source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: world.notifications.event() } } },
         { source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } },
+        ...eventSnapshots.ui(world),
       ];
       return tracked("EventService/Watch", watchEvents(world, req, initial, ctx.signal));
     },

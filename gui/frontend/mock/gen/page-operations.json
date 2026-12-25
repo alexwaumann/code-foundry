@@ -36,6 +36,9 @@
     "command.list": {
       "result": "Commands"
     },
+    "composer.open": {
+      "result": "NavigationResult"
+    },
     "composer.stage": {
       "result": "ComposerStaged"
     },
@@ -1507,7 +1510,7 @@
     "ComposerStaged": {
       "fields": [
         {
-          "name": "staged",
+          "name": "shown",
           "type": "boolean"
         },
         {

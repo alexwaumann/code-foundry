@@ -2914,7 +2914,7 @@
     {
       "name": "composer.open",
       "title": "New Thread in a Tab",
-      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
+      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge of the whole pane area). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
       "category": "Layout",
       "args": [
         {
@@ -2930,9 +2930,41 @@
           "id": true
         },
         {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0"
+        },
+        {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, in the space); refused when layout.threads_open_as is single"
+          "description": "In a new pane beside this pane, or beside this tab's or thread's pane (an id, in the space): on its right, and with --edge on that side (refused when layout.threads_open_as is single)"
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "In a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
         },
         {
           "name": "project",
@@ -2960,6 +2992,12 @@
           "type": "ARG_TYPE_STRING",
           "description": "Text in the composer, not sent: a draft the user reads, edits and sends (@<path>: read from that file, -: stdin)",
           "fileOrStdin": true
+        },
+        {
+          "name": "attachments",
+          "type": "ARG_TYPE_PATH",
+          "description": "An image or PDF in the composer (at most 10)",
+          "repeatable": true
         },
         {
           "name": "focus",
@@ -9468,21 +9506,42 @@
     },
     {
       "name": "composer.stage",
-      "title": "Put Text in Composer",
-      "description": "Put text in a thread's composer without sending it, in every app window that shows the thread, and focus its prompt: it replaces an empty draft, else goes on a new line after it. The user reads, edits and sends it.",
+      "title": "Put in Composer",
+      "description": "Put text, a quote of a file's lines or files in a thread's composer without sending it: on a new line after what the user has typed, for them to read, change and send. A window that shows the thread takes it at once and focuses its prompt when the thread is selected; for any other thread the app keeps it until the thread is shown, also with no window open (a restart of the app drops it). The quote shows its file and lines, then each of its lines after \"> \", as the file viewers quote. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
       "category": "View",
       "args": [
         {
           "name": "text",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The text to put in the composer",
+          "description": "Words for the composer, after the quote",
           "positional": true
+        },
+        {
+          "name": "quote-text",
+          "type": "ARG_TYPE_STRING",
+          "description": "The quoted lines, with --quote-file (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
+          "name": "quote-file",
+          "type": "ARG_TYPE_STRING",
+          "description": "The file the quote is of, as the user knows it (a path in the project)"
+        },
+        {
+          "name": "quote-lines",
+          "type": "ARG_TYPE_STRING",
+          "description": "One line, as 12, or the first and the last, as 12-18"
+        },
+        {
+          "name": "attachments",
+          "type": "ARG_TYPE_PATH",
+          "description": "An image or PDF to attach (at most 10)",
+          "repeatable": true
         },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread whose composer gets the text (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected one) (or a unique suffix of 4+ characters)",
+          "description": "Thread whose composer gets it (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected one) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         }
@@ -9740,6 +9799,24 @@
       "readOnly": true,
       "noPalette": true,
       "watch": true
+    },
+    {
+      "name": "composer.take",
+      "title": "Take Staged",
+      "description": "Give what composer.stage holds for a thread, and hold it no longer: a composer of the thread puts it in its draft.",
+      "category": "View",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The thread (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        }
+      ],
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "pane.fullscreen",
