@@ -18,9 +18,10 @@ import (
 // pr.task: give an agent something to do about a pull request. It reads the pull request and
 // builds the prompt for the kind (prtaskprompt.go, prprompt.go). ask, explain and findings start
 // a thread of their own, as the pull request's menu does (startPRThread). The other kinds, what
-// the readiness rows offer, either go into an existing thread (--thread, as thread.send:
-// mid-turn when the thread works) or start a thread in the worktree on the pull request's head
-// branch, cloning the repository first when no project is a clone of it.
+// the readiness rows offer, go into an existing thread (--thread, as thread.send: mid-turn when
+// the thread works), or start a thread in the worktree on the pull request's head branch,
+// cloning the repository first when no project is a clone of it (--new). Without either, the
+// rule in prwork.go chooses, as pr.get's work says it would.
 
 // prTask is one pr.task kind.
 type prTask struct {
@@ -99,6 +100,9 @@ type PRTaskResult struct {
 	// ReviewedSince is, for a review sent into a thread that reviewed an earlier
 	// head, that head: the prompt was a re-review of ReviewedSince..ReviewHeadSHA.
 	ReviewedSince string `json:"reviewedSince,omitempty"`
+	// Opened: a review that nobody sent anywhere (no --thread, no --new) found ThreadID
+	// already handed this head, so nothing was sent (Sent is false) and nothing started.
+	Opened bool `json:"opened,omitempty"`
 }
 
 // prTaskCommand is pr.task, registered with the other pull request thread commands.
@@ -109,9 +113,13 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 		{Name: "text", Type: String, Description: "The question, for ask"},
 		{Name: "pick", Type: Bool, Description: "The user picks the thread in the app's window: what a page's pr.task does"},
 		{Name: "thread", Type: String, ID: ThreadID,
-			Description: "Send the task into this thread (as thread.send: mid-turn while it works) instead of starting one; not for ask, explain and findings. " +
+			Description: "Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. " +
 				"When its link to the pull request came from a thread it created, the task goes to that thread instead, " +
 				"and this one gets a note and one wake when that thread settles" + IDHelp},
+		{Name: "new", Type: Bool,
+			Description: "Start a thread for it, wherever it would go otherwise; worktree, model, effort, focus and clone do too. " +
+				"Without thread or new it goes where pr.get's work says: into the thread that asks when that links the pull request (never an agent's own), " +
+				"to the review thread for a review, else to a new thread"},
 		worktree, model, effort, createdFocusArg, prTaskCloneArg,
 	}
 	// A page gives only the pull request and the kind: the user picks the thread (pick), and
@@ -129,8 +137,9 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 		Description: "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings " +
 			"(fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: " +
 			"review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, " +
-			"or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's " +
-			"branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+			"or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's " +
+			"branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, " +
+			"and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
 		Category: "Pull Request",
 		Args:     args,
 		// The kinds that were commands of their own keep their titles, so that a failure's toast
@@ -150,7 +159,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 				return Result{}, InvalidArg("kind", "kind must be one of %s", strings.Join(PRTaskKinds, ", "))
 			}
 			if a.Bool("pick") {
-				return Result{}, InvalidArg("pick", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or leave it out for a new one")
+				return Result{}, InvalidArg("pick", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or new, or neither for where pr.get's work says")
 			}
 			if a.Given("text") && kind != "ask" {
 				return Result{}, InvalidArg("text", "text is the question of ask")
@@ -167,6 +176,8 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			if err := checkPRTaskArgs(a, id != ""); err != nil {
 				return Result{}, err
 			}
+			// --new=false is no new thread: the rule chooses.
+			fresh := a.Bool("new") || slices.ContainsFunc(prTaskNewThreadArgs, func(name string) bool { return name != "new" && a.Given(name) })
 			if err := checkPRTaskNoClone(a, task); err != nil {
 				return Result{}, err
 			}
@@ -178,13 +189,16 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			if id != "" {
 				return d.sendPRTask(ctx, uctx, id, prTaskSlugs(s, detail.GetPullRequest().GetRepoSlug()), n, task, detail)
 			}
+			if !fresh {
+				return d.routePRTask(ctx, uctx, a, s, n, task, detail)
+			}
 			return d.startPRTask(ctx, uctx, a, s, n, task, detail)
 		},
 	}
 }
 
-// prTaskNewThreadArgs are pr.task's args that only a new thread uses.
-var prTaskNewThreadArgs = []string{"worktree", "model", "effort", "focus", "clone"}
+// prTaskNewThreadArgs are pr.task's args that only a new thread uses: given, the task starts one.
+var prTaskNewThreadArgs = []string{"new", "worktree", "model", "effort", "focus", "clone"}
 
 // checkPRTaskArgs refuses, before anything is read, an arg that only a new thread uses
 // given together with thread: it would be ignored.

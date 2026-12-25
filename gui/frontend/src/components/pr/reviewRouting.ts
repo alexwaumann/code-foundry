@@ -1,27 +1,18 @@
 /**
- * Where the review task goes (the "Your review is requested" and "Changed since
- * your review" rows), as pure data. Every other task kind keeps taskRouting.
- *
- * A review thread for the pull request is one of the user's own threads (TaskThread.user),
- * not archived (a snoozed one counts), whose link to it has the review role (pr.task
- * review made it, #1055). It is on this head when its recorded head equals the pull
- * request's, both known, case aside. Three states:
+ * Where the review task goes (the "Your review is requested" and "Changed since your review"
+ * rows), as the daemon says it (pr.get's work, internal/command/prwork.go). Every other task kind
+ * goes by the fix route (taskRouting.ts). Three states:
  *
  * - none: no review thread. "Review in new thread"; the menu is New thread, then the user's
- *   unarchived threads that link the pull request (any role) by most recent activity. The
- *   default stays New thread even when the selected thread links it: a review is its own
- *   thread unless the user picks one.
- * - changed: review threads, none on this head. "Re-review in same thread" sends into the
- *   most recently handed one (the daemon scopes it to what changed); the menu is the review
- *   threads, most recent review first, then New thread.
- * - current: a review thread is on this head. "Open thread" opens it; the menu is Open
- *   thread, then New thread.
- *
- * An unknown pull request head (a detail without one) never claims a change: a review
- * thread then counts as current.
+ *   threads that link the pull request.
+ * - changed: review threads, none on this head. "Re-review in same thread" sends into the one
+ *   handed a review most recently (the daemon scopes it to what changed); the menu is the review
+ *   threads, then New thread.
+ * - current: a review thread is on this head. "Open thread" opens it; the menu is Open thread,
+ *   then New thread.
  */
-import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { buttonLabel, menuHint, menuLabel, TASK_TITLES, threadName, type TaskRouting, type TaskTarget, type TaskThread } from "./taskRouting";
+import type { PrWorkView } from "@/api/prWork";
+import { buttonLabel, menuHint, menuLabel, routingOf, TASK_TITLES, type TaskRouting, type TaskTarget, type ThreadName } from "./taskRouting";
 import type { TaskKind } from "./readiness";
 
 export type ReviewState = "none" | "changed" | "current";
@@ -40,39 +31,12 @@ export interface ReviewRouting extends TaskRouting {
   thread: ReviewThread | null;
 }
 
-const sameSha = (a: string, b: string): boolean => a !== "" && b !== "" && a.toLowerCase() === b.toLowerCase();
-
-const byActivity = (a: TaskThread, b: TaskThread): number => b.activity - a.activity || a.id.localeCompare(b.id);
-const byReview = (a: TaskThread, b: TaskThread): number => b.reviewedAt - a.reviewedAt || byActivity(a, b);
-
-/** Whether t is a review thread for the pull request (see the file comment). */
-export const isReviewThread = (t: TaskThread): boolean => t.user && t.links && !t.archived && t.role === "review";
-
-/**
- * The review routing for ref. `headSha` is the pull request's head ("" when not
- * known); `threads` the threads that may be targets (those that link ref; others are
- * ignored); `isProject` whether a project is a clone of the repository.
- */
-export function reviewRouting(input: { ref: PrRef; headSha: string; threads: readonly TaskThread[]; isProject: boolean }): ReviewRouting {
-  const { ref, headSha, threads, isProject } = input;
-  const fresh: TaskTarget = { kind: "new", threadId: null, clones: isProject ? "" : ref.slug };
-  const reviews = threads.filter(isReviewThread).sort(byReview);
-  const named = (t: TaskThread): ReviewThread => ({ id: t.id, name: threadName(t), headSha: t.reviewHeadSha });
-  const onHead = headSha === "" ? reviews[0] : reviews.find((t) => sameSha(t.reviewHeadSha, headSha));
-  if (onHead) {
-    const open: TaskTarget = { kind: "open", threadId: onHead.id, name: threadName(onHead) };
-    return { state: "current", thread: named(onHead), default: open, targets: [open, fresh] };
-  }
-  const [latest] = reviews;
-  if (latest) {
-    const targets: TaskTarget[] = reviews.map((t) => ({ kind: "other", threadId: t.id, name: threadName(t) }));
-    return { state: "changed", thread: named(latest), default: targets[0] ?? fresh, targets: [...targets, fresh] };
-  }
-  const linking: TaskTarget[] = threads
-    .filter((t) => t.user && t.links && !t.archived)
-    .sort(byActivity)
-    .map((t) => ({ kind: "other", threadId: t.id, name: threadName(t) }));
-  return { state: "none", thread: null, default: fresh, targets: [fresh, ...linking] };
+/** The review routing of the daemon's work, every thread by its name (name). */
+export function reviewRoutingOf(w: PrWorkView, name: ThreadName): ReviewRouting {
+  const r = w.reviewed;
+  const thread: ReviewThread | null = r ? { id: r.threadId, name: name(r.threadId), headSha: r.head } : null;
+  const state: ReviewState = r === null ? "none" : r.current ? "current" : "changed";
+  return { state, thread, ...routingOf(w.review, w.clones, name, false) };
 }
 
 /** What a task button shows: its words, the menu's heading, and each menu item (the default first). */

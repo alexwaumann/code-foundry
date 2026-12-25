@@ -32,6 +32,7 @@ import type {
 import { matchesReviewerSearch, reviewerSearchTokens } from "@/components/pr/reviewerSearch";
 import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
+import { routeOf } from "../../mock/prWork";
 import { setTaskLine, taskMessage } from "../../mock/taskBody";
 import { daemon, needsConfirm, type Invocation } from "./daemonFakes";
 
@@ -767,7 +768,9 @@ class PrWorld {
       return { message: v.done.replace("%d", String(n)), resultJson: JSON.stringify({ commitSha: head }) };
     });
     // pr.task: ask, explain and findings start a thread of their own (stores/prThreads.ts); the
-    // other kinds go into --thread, else a new thread starts (stores/prTasks.ts).
+    // other kinds go into --thread, a new thread with --new, else where pr.get's work says for
+    // the thread that asks (src/test/prWorkFake.ts, the mock's rule), a review of this head being
+    // sent nowhere (opened).
     h.set("pr.task", async (inv) => {
       const [slug, n] = this.target(inv);
       const kind = inv.args.kind ?? "";
@@ -782,7 +785,16 @@ class PrWorld {
         return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
       }
       if (this.failNext.delete("pr.task")) throw this.refuse(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out and pass --worktree`);
-      const to = inv.args.thread ?? "";
+      let to = inv.args.thread ?? "";
+      if (!to && inv.args.new !== "true") {
+        // Imported here: the fake reads the stores, which this module's importers mock.
+        const { workNow } = await import("./prWorkFake");
+        const goes = routeOf(workNow({ slug, number: n }, inv.context.activeThreadId), kind === "review").goes;
+        if (goes.opens && goes.threadId) {
+          return { message: `Already reviewed at this head in ${goes.threadId}: nothing was sent`, resultJson: JSON.stringify({ threadId: goes.threadId, sent: false, opened: true }) };
+        }
+        to = goes.threadId ?? "";
+      }
       if (this.removedThreads.has(to)) return { message: `thread ${to} was removed at 2026-11-03 10:00\ncost: $0.42`, resultJson: "" };
       const owner = this.forwards.get(to);
       if (owner) return { message: `Sent to ${owner} for ${to} (#7); wait with: code-foundry thread wait ${owner} --after 7`, resultJson: JSON.stringify({ threadId: owner, viaThreadId: to, sent: true, ordinal: 7 }) };

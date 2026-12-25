@@ -13,6 +13,8 @@ vi.mock("./commands", () => ({
 }));
 const notify = vi.hoisted(() => vi.fn<(n: Notice) => void>());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
+const openThread = vi.hoisted(() => vi.fn<(id: string) => void>());
+vi.mock("./openThread", () => ({ openThread }));
 
 const { runPrTask } = await import("./prTasks");
 const { useUiStore } = await import("./ui");
@@ -54,5 +56,15 @@ describe("runPrTask", () => {
     answer.resolve?.({ message: "Sent to Fix resize race (s-3) (#4)", resultJson: '{"threadId":"s-3","sent":true}' });
     await expect(run).resolves.toBe("s-3");
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("the daemon's choice, a review the thread has of this head already: opens it, sent nothing, says so", async () => {
+    useThreadsStore.setState({ byId: { "s-4": thread("s-4", { name: "Review #7" }) } });
+    useUiStore.setState({ selection: { kind: "none" } });
+    const run = runPrTask({ slug: "o/r", number: 7 }, "review", null);
+    answer.resolve?.({ message: "Already reviewed at this head (a1b2c3d) in Review #7 (s-4): nothing was sent", resultJson: '{"threadId":"s-4","sent":false,"opened":true}' });
+    await expect(run).resolves.toBe("s-4");
+    expect(openThread).toHaveBeenCalledWith("s-4");
+    expect(notify.mock.calls[0]?.[0]).toMatchObject({ level: "neutral", title: "Already reviewed" });
   });
 });

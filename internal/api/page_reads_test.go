@@ -190,6 +190,15 @@ func pageReads() []pageReadCase {
 		{op: "pr.get", name: "checks", args: `{"repo":"O/R","number":7}`, fields: checksPart, watch: true, set: checks},
 		{op: "pr.get", name: "checks-thread", args: `{"repo":"o/r","number":7}`, fields: checksPart, plugin: `{}`, inThread: true, set: checks},
 		{op: "pr.get", name: "checks-truncated", args: `{"repo":"o/r","number":7}`, fields: checksPart, set: truncatedChecks},
+		// Where its tasks go, for the thread that asks: a plugin's tab's, and none for a file.
+		{op: "pr.get", name: "work", args: `{"repo":"O/R","number":7}`, inThread: true,
+			fields: []string{"work"}, watch: true, set: func(p *operationPages) {
+				p.gh.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, ReviewRequestedTotal: 1, FetchedAt: readAt})
+				p.projects.Put(project.Project{ID: "p-1", Path: "/src/r", Name: "r", GitHubSlug: "o/r"})
+				p.threads.Put(thread.Thread{ID: tabThread, LinkedPullRequests: []thread.LinkedPullRequest{{Slug: "o/r", Number: 7}}})
+				p.threads.Put(thread.Thread{ID: "s-00000000b002", LastActivityAt: readAt, LinkedPullRequests: []thread.LinkedPullRequest{
+					{Slug: "o/r", Number: 7, Role: thread.LinkReview, ReviewHeadSHA: readHead, ReviewedAt: readAt}}})
+			}},
 		{op: "project.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "One & <two>", RegisteredAt: readAt, DefaultBranch: "main", GitHubSlug: "o/r",
 				OriginPath: "o/r", Remotes: []string{"origin"}, Git: true, IncludeIgnored: []string{".env"}, Error: "an error",

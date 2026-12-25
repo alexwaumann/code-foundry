@@ -20,6 +20,12 @@
  * origin names the repository on a host that is not github.com refuses a clone
  * (unrecognisedClone).
  *
+ * Without thread or new the task goes where pr.get's work says for the caller (mock/prWork.ts):
+ * the thread that asks (the window's selection, a thread's agent's --context-thread) when it
+ * links the pull request, never an agent's own, the review thread for a review, else a new
+ * thread. A review that a thread already has of this head is sent nowhere: the result names
+ * it (opened).
+ *
  * review links the pull request to the thread the task reaches (new, --thread, or
  * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that
  * reviewed an earlier head gets the re-review scoped to the change since. With --clone=false (the
@@ -41,6 +47,8 @@ import { PROJECTS, cloneExists } from "./clone";
 import { callerThread, given } from "./invoke";
 import { COMMIT_SHA, PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
 import { OWN_KINDS, startOwnPrThread } from "./prThreads";
+import { routeOf } from "./prWork";
+import type { Work } from "../src/pagelib/operations";
 
 /** pr.task's kinds, as the daemon's PRTaskKinds. */
 export const PR_TASK_KINDS = ["ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"] as const;
@@ -58,8 +66,8 @@ const TITLES: Readonly<Record<SentKind, string>> = {
   behind: "Bring the branch up to date",
 };
 
-/** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs). */
-const NEW_THREAD_ARGS = ["worktree", "model", "effort", "focus", "clone"] as const;
+/** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs): given, the task starts one. */
+const NEW_THREAD_ARGS = ["new", "worktree", "model", "effort", "focus", "clone"] as const;
 
 /** The worktree shape pr.task reads (world.ts's MockWorktree). */
 export interface TaskWorktree {
@@ -104,6 +112,8 @@ export interface PrTaskDeps {
   /** Creates the head branch's worktree in project, tracking origin/<head>. */
   addWorktree(project: TaskProject, branch: string, head: string): TaskWorktree;
   thread(id: string): { id: string; name: string; linkedPullRequests: readonly TaskLink[] } | undefined;
+  /** pr.get's work for slug#n (canon GitHub's name, head its head) for the thread that asks and the agent's own (self). */
+  work(slug: string, canon: string, n: number, head: string, asker: string, self: string): Work;
   /** thread.pr.link with review: links ref ("owner/name#N") to thread id as a review of headSha. */
   linkReview(id: string, ref: string, headSha: string): void;
   /** A note in the thread's conversation (no turn). */
@@ -250,6 +260,8 @@ export interface PrTaskResult {
   reviewHeadSha?: string;
   reviewLinkError?: string;
   reviewedSince?: string;
+  /** A review routed to a thread that has this head already: nothing was sent. */
+  opened?: boolean;
 }
 
 const label = (t: { id: string; name: string }): string => (t.name ? `${t.name} (${t.id})` : t.id);
@@ -273,7 +285,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       // checkPullRequestArgs: the number first, then the slug (the kind is the registry's enum check).
       if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", "number must be a positive pull request number");
       if (!slug) throw new CommandError("invalid", "repo is required");
-      if (args.pick === "true") throw new CommandError("invalid", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or leave it out for a new one");
+      if (args.pick === "true") throw new CommandError("invalid", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or new, or neither for where pr.get's work says");
       if (given(ctx, "text", args) && asked !== "ask") throw new CommandError("invalid", "text is the question of ask");
       const own = OWN_KINDS.find((k) => k === asked);
       if (own) {
@@ -284,7 +296,9 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       const kind = asked as SentKind;
       // Args only a new thread uses are refused with thread before anything is read
       // (Args.Given: the declaration's focus default does not count).
-      const threadId = args.thread ?? "";
+      let threadId = args.thread ?? "";
+      // --new=false is no new thread: the rule chooses.
+      const fresh = args.new === "true" || NEW_THREAD_ARGS.some((a) => a !== "new" && given(ctx, a, args));
       if (threadId) {
         const extra = NEW_THREAD_ARGS.find((a) => given(ctx, a, args));
         if (extra) throw new CommandError("invalid", `${extra} is for a new thread; with thread the task goes into that thread as it is`);
@@ -318,6 +332,18 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
           return { message: `${message}\ncould not link ${ref} to thread ${label} as a review: ${why}`, resultJson: JSON.stringify(out) };
         }
       };
+
+      // Neither --thread nor --new: where pr.get's work says for this caller.
+      if (!threadId && !fresh) {
+        const goes = routeOf(d.work(slug, canon, n, pr.headSha, ctx?.activeThreadId ?? "", callerThread(ctx)), kind === "review").goes;
+        const t = goes.threadId ? d.thread(goes.threadId) : undefined;
+        if (t && goes.opens) {
+          const at = pr.headSha ? `this head (${pr.headSha.slice(0, 7)})` : "this head";
+          const result: PrTaskResult = { threadId: t.id, sent: false, opened: true };
+          return { message: `Already reviewed at ${at} in ${label(t)}: nothing was sent`, resultJson: JSON.stringify(result) };
+        }
+        if (t) threadId = t.id;
+      }
 
       // --thread: a follow-up message, no focus; forwarded to the link's owner.
       if (threadId) {

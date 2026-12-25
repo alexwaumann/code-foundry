@@ -46,7 +46,7 @@ func RegisterPullRequestGet(r *Registry) error {
 		Title:     "Show Pull Request",
 		Description: "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App " +
 			"that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and " +
-			"when it started and ended; with --json also its reviews, conversations, commits and mergeability. A commit with more checks than are fetched says so (commit.checks.more), and " +
+			"when it started and ended; with --json also its reviews, conversations, commits, mergeability and where a task about it goes (work). A commit with more checks than are fetched says so (commit.checks.more), and " +
 			"commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. " +
 			"Name the pull request (repo and number) or a thread (--thread, " +
 			"--context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll " +
@@ -57,7 +57,8 @@ func RegisterPullRequestGet(r *Registry) error {
 			{Name: "repo", Type: String, Positional: true, Description: `GitHub repository, "owner/name"`},
 			{Name: "number", Type: Int, Positional: true, Description: "Pull request number"},
 			// A page names no thread: its tab's is the one it means.
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "A thread whose pull request it is: that of its branch, else the newest one it linked" + IDHelp},
+			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "A thread whose pull request it is: that of its branch, else the newest one it linked. " +
+				"With repo and number, the thread that asks, for work" + IDHelp},
 			{Name: "fresh", Type: Bool, Description: "Ask GitHub now rather than give the app's copy"},
 		},
 		// As pr.close's row: the title of what was a command of its own.
@@ -66,6 +67,9 @@ func RegisterPullRequestGet(r *Registry) error {
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			repo, number := strings.TrimSpace(a.String("repo")), a.Int("number")
 			more := map[string]any{}
+			if t := a.String("thread"); t != "" {
+				more["thread"] = t
+			}
 			switch {
 			case repo != "" && number > 0:
 			case repo != "" || a.Has("number"):
@@ -73,7 +77,6 @@ func RegisterPullRequestGet(r *Registry) error {
 					return Result{}, err
 				}
 			case a.String("thread") != "":
-				more["thread"] = a.String("thread")
 			default:
 				return Result{}, InvalidArg("repo", "name a pull request (repo and number) or a thread (--thread)")
 			}

@@ -43,8 +43,8 @@ export async function pageResource(world: World, caller: PageCaller, { resource,
  * An operation's result as a command that shares its name prints it with --json
  * (internal/command operation_read.go): the same read a page makes, without a page.
  */
-export function operationResult(world: World, resource: string, args: Record<string, unknown> = {}, signal: AbortSignal = new AbortController().signal, thread?: string): Promise<unknown> {
-  return wholeValue(world, { path: "", view: "", check: () => undefined, ...(thread ? { thread } : {}) }, { resource, argsJson: JSON.stringify(args) }, signal);
+export function operationResult(world: World, resource: string, args: Record<string, unknown> = {}, signal: AbortSignal = new AbortController().signal, thread?: string, by?: ChatAsker): Promise<unknown> {
+  return wholeValue(world, { path: "", view: "", check: () => undefined, ...(thread ? { thread } : {}), ...(by ? { by } : {}) }, { resource, argsJson: JSON.stringify(args) }, signal);
 }
 
 /** The value of a read; a watch's (followed) gets what the polls bring, never asking GitHub again itself. */

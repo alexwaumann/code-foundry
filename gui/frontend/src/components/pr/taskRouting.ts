@@ -1,19 +1,11 @@
 /**
- * Where a readiness row's thread task goes (pr.task), as pure data: the row's verb, the
- * default target and the ▾ menu's targets. Table-tested in taskRouting.test.ts.
- *
- * Routing: the targets are the user's own threads that link this pull request
- * (userThread: sidebar threads and Ember's, never a child thread whose creator is alive),
- * then a new thread. The selection is first and the default when it is one of them
- * (pr.task --thread); otherwise the default is a new thread (no --thread: the daemon
- * reuses or creates the worktree on the head branch, cloning the repository first when it
- * is no project). The others follow by most recent activity, uncapped; archived ones are
- * left out unless selected. A parent links its created threads' pull requests, so the
- * daemon forwards a task sent to it to the thread whose own link it is.
+ * Where a readiness row's thread task goes (pr.task), as the daemon says it (pr.get's work for the
+ * thread that asks, internal/command/prwork.go): the row's verb, the default target and the ▾
+ * menu's targets. The window only names them; which thread gets a task is the daemon's.
  */
 import type { PullRequestDetailView } from "@/api/gh";
+import type { WorkPlaceView, WorkRouteView } from "@/api/prWork";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { samePullRequest } from "./model";
 import type { TaskKind } from "./readiness";
 import { sameLogin } from "./review";
 
@@ -51,29 +43,9 @@ export function taskVerb(task: TaskKind | null, d: Pick<PullRequestDetailView, "
   return TASK_VERBS[task];
 }
 
-/** What routing reads of a thread (useTaskThreads derives it from the stores). */
-export interface TaskThread {
-  id: string;
-  name: string;
-  archived: boolean;
-  /** Its last activity, else its creation, epoch ms; 0 when neither is known. */
-  activity: number;
-  /** Its linked pull requests include this one (linksPullRequest). */
-  links: boolean;
-  /** One of the user's own threads (userThread): in the sidebar, or Ember's. */
-  user: boolean;
-  /** Its link to this pull request's role: "review" when pr.task review handed it (reviewRouting). */
-  role: "none" | "review";
-  /** For a review: the head it was handed ("" when not known). */
-  reviewHeadSha: string;
-  /** For a review: when it was last handed, epoch ms; 0 when not known. */
-  reviewedAt: number;
-}
-
 /**
- * Where a task goes: the selected thread, another thread that links the pull request, or a
- * new thread; or, for a review already on the head (reviewRouting), opening its thread
- * (no task is sent).
+ * Where a task goes: the thread that asks, another thread that links the pull request, or a
+ * new thread; or, for a review already on the head, opening its thread (no task is sent).
  */
 export type TaskTarget =
   | { kind: "this"; threadId: string }
@@ -87,52 +59,25 @@ export interface TaskRouting {
   targets: TaskTarget[];
 }
 
-/**
- * Whether linked (a thread's linked pull requests) holds ref: its number, and the slug as
- * the panel names it or as GitHub does now (`repoSlug`, after a rename), case aside.
- */
-export function linksPullRequest(linked: readonly { slug: string; number: number }[], ref: PrRef, repoSlug: string): boolean {
-  return linked.some((l) => isLinkTo(l, ref, repoSlug));
-}
-
-const isLinkTo = (l: { slug: string; number: number }, ref: PrRef, repoSlug: string): boolean => samePullRequest(l, ref) || (repoSlug !== "" && samePullRequest(l, { slug: repoSlug, number: ref.number }));
+/** A thread's name as the menu shows it: its id when it has none or is not known. */
+export type ThreadName = (id: string) => string;
 
 /**
- * linked's row for ref (linksPullRequest's match), a review row first, the most recently
- * handed of them (a thread holding rows under an old and a new slug); undefined for none.
+ * The daemon's place as a target, named by name. `here` says "this thread" of the thread that
+ * asks; without it that thread goes by its name, as in the review menu.
  */
-export function linkTo<L extends { slug: string; number: number; role: string; reviewedAt: number | null }>(linked: readonly L[], ref: PrRef, repoSlug: string): L | undefined {
-  const rows = linked.filter((l) => isLinkTo(l, ref, repoSlug));
-  const reviews = rows.filter((l) => l.role === "review").sort((a, b) => (b.reviewedAt ?? 0) - (a.reviewedAt ?? 0));
-  return reviews[0] ?? rows[0];
+export function targetOf(p: WorkPlaceView, clones: string, name: ThreadName, here = true): TaskTarget {
+  if (p.threadId === "") return { kind: "new", threadId: null, clones };
+  if (p.opens) return { kind: "open", threadId: p.threadId, name: name(p.threadId) };
+  if (p.asks && here) return { kind: "this", threadId: p.threadId };
+  return { kind: "other", threadId: p.threadId, name: name(p.threadId) };
 }
 
-/** A thread's name as the menu shows it: its id when it has none. */
-export const threadName = (t: Pick<TaskThread, "id" | "name">): string => t.name.trim() || t.id;
-
-/** Whether a project is a clone of the repository (its GitHub slug, or GitHub's current name for it), case aside. */
-export function isProjectRepo(projectSlugs: readonly string[], ...slugs: readonly string[]): boolean {
-  const want = new Set(slugs.filter(Boolean).map((s) => s.toLowerCase()));
-  return projectSlugs.some((s) => s !== "" && want.has(s.toLowerCase()));
-}
-
-/**
- * The routing for ref. `selection` is the selected thread's id (null for a page, a
- * composer, or a thread the threads store does not know); `threads` the threads that may
- * be targets (those that link ref; others are ignored); `isProject` whether a project is
- * a clone of the repository.
- */
-export function taskRouting(input: { selection: string | null; ref: PrRef; threads: readonly TaskThread[]; isProject: boolean }): TaskRouting {
-  const { selection, ref, threads, isProject } = input;
-  const fresh: TaskTarget = { kind: "new", threadId: null, clones: isProject ? "" : ref.slug };
-  const target = (t: TaskThread): boolean => t.user && t.links;
-  const selected = selection === null ? undefined : threads.find((t) => t.id === selection && target(t));
-  const here: TaskTarget[] = selected ? [{ kind: "this", threadId: selected.id }] : [];
-  const others: TaskTarget[] = threads
-    .filter((t) => t.id !== selection && target(t) && !t.archived)
-    .sort((a, b) => b.activity - a.activity || a.id.localeCompare(b.id))
-    .map((t) => ({ kind: "other", threadId: t.id, name: threadName(t) }));
-  return { default: here[0] ?? fresh, targets: [...here, ...others, fresh] };
+/** The daemon's route (pr.get's work) as the button's default and its menu (targetOf). */
+export function routingOf(r: WorkRouteView, clones: string, name: ThreadName, here = true): TaskRouting {
+  const targets = r.places.map((p) => targetOf(p, clones, name, here));
+  const at = r.places.findIndex((p) => p.threadId === r.goes.threadId);
+  return { default: targets[at] ?? targetOf(r.goes, clones, name, here), targets };
 }
 
 /** The button: "Fix in this thread", "Fix in new thread", "Fix in <name>". */
@@ -166,9 +111,15 @@ export function menuLabel(t: TaskTarget): string {
 /** A menu item's hint: the clone a new thread starts with, if any. */
 export const menuHint = (t: TaskTarget): string => (t.kind === "new" && t.clones ? `Clones ${t.clones} first` : "");
 
-/** pr.task's args for the target: --thread for a thread, none for a new one. */
-export function prTaskArgs(ref: PrRef, kind: TaskKind, t: TaskTarget): Record<string, string> {
+/**
+ * pr.task's args for the target: --thread for a thread, --new for a new one. Without a target the
+ * daemon chooses, as pr.get's work says for the thread that asks: the button's default, so that a
+ * thread that went since is not sent to.
+ */
+export function prTaskArgs(ref: PrRef, kind: TaskKind, t: TaskTarget | null): Record<string, string> {
   const args: Record<string, string> = { repo: ref.slug, number: String(ref.number), kind };
-  if (t.threadId !== null) args.thread = t.threadId;
+  if (t === null) return args;
+  if (t.threadId === null) args.new = "true";
+  else args.thread = t.threadId;
   return args;
 }

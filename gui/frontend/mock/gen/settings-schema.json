@@ -1988,7 +1988,7 @@
     {
       "key": "keybindings.pr.task",
       "title": "Hand Pull Request Task to Thread",
-      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.task",

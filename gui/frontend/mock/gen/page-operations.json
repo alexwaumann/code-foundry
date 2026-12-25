@@ -5859,6 +5859,10 @@
           "type": "Merging"
         },
         {
+          "name": "work",
+          "type": "Work"
+        },
+        {
           "name": "mergedBy",
           "type": "Person",
           "optional": true,
@@ -9896,6 +9900,77 @@
         "pr",
         "plugin",
         "timer"
+      ]
+    },
+    "Work": {
+      "fields": [
+        {
+          "name": "fix",
+          "type": "WorkRoute"
+        },
+        {
+          "name": "review",
+          "type": "WorkRoute"
+        },
+        {
+          "name": "reviewed",
+          "type": "WorkReviewed",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "clones",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "WorkPlace": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "asks",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "opens",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "WorkReviewed": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "head",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "current",
+          "type": "boolean"
+        }
+      ]
+    },
+    "WorkRoute": {
+      "fields": [
+        {
+          "name": "goes",
+          "type": "WorkPlace"
+        },
+        {
+          "name": "places",
+          "type": "WorkPlace[]"
+        }
       ]
     },
     "WorkspaceListResult": {

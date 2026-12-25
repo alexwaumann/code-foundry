@@ -262,13 +262,13 @@ Pull requests.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `pr.list` ᴿ | query, repo, branch, state, relation (authored / review-requested / reviewed / merged / project), fresh, limit | The pull requests the app knows, what each needs, and what of it the user should do. | `pr.dashboard`, `pr.branch`, `pr.viewer` |
-| `pr.get` ᴿ | *pr* or thread, fresh | All about one: checks, conversation, whether it can merge or why not, and the thread its work would go to. | `pr.detail`, `pr.checks`, `pr.refresh`, and `pr.get` (now `pullRequest` alone) |
+| `pr.get` ᴿ | *pr* or thread, fresh | All about one: checks, conversation, whether it can merge or why not, and where a task about it goes for who asks (`work`). | `pr.detail`, `pr.checks`, `pr.refresh`, and `pr.get` (now `pullRequest` alone) |
 | `pr.reviewers` ᴿ | *pr*, query | Who can be asked to review a pull request, narrowed by a search. |  |
 | `pr.image` ᴿ | *pr*, **url** | A GitHub-hosted raster image from the current pull request. |  |
 | `pr.open` | *pr* or worktree, browser, thread, pane, focus | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show`, and `pr.open` (now `browser`) |
 | `pr.dashboard.open` | pane, focus | Open the pull requests dashboard. | `view.pullrequests` |
 | `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
-| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, worktree, clone, model, effort, focus | Give an agent something to do about a pull request. | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
+| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
 | `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
 | `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. It refuses what `pr.get` says blocks the merge; what GitHub has not said yet, GitHub decides. |  |
 | `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |
@@ -282,8 +282,8 @@ Pull requests.
 
 Built so far, as of the rename. `pr.list` and `pr.get` say what a pull request needs: `status`, what it waits for, and
 `needs`, what of it the user should do. `pr.get` says whether the user can merge it (`merging.blocker` and `reason`, or
-`unknown` while GitHub has not said), and `pr.merge` holds every caller to that rule. Where its work would go is still
-worked out by the window (the pull request views, below). `pr.list` takes
+`unknown` while GitHub has not said), and `pr.merge` holds every caller to that rule. `pr.get`'s `work` says where a
+task about it goes for who asks, and `pr.task` without `thread` or `new` hands it there. `pr.list` takes
 `limit` and says `more`, without `after` and `next`: its lists are the app's copy, whole. *place* is `pane` and `focus`, as
 for the other tabs, and of *worker* `pr.task` takes `model`, `effort` and `focus`. A part of `pr.get` asks GitHub for no
 more than the read it replaced: `pullRequest` alone nothing for a listed pull request, with `commit.sha`, `commit.checks`,
@@ -546,7 +546,6 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| `pr.get` says where a pull request's work would go | medium | the pull request views |
 | Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git and actions can; threads, the window and the rest follow | medium | the projects view |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |

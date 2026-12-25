@@ -5,7 +5,8 @@
  *
  * pr.get reads apart what costs apart, by what the call selects (prGet.Part): pullRequest alone
  * is the row, which the lists have; with the commit's sha, its checks and the fetch's times it
- * is the checks of the head; anything else is the whole detail.
+ * is the checks of the head; work beside the row is where its tasks go (mock/prWork.ts), for the
+ * thread that asks; anything else is the whole detail, work included.
  */
 import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs, type Timestamp } from "@bufbuild/protobuf/wkt";
@@ -20,7 +21,11 @@ import type { InvokeOut } from "./gitops";
 import type { PageRead } from "./pageReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { CHECKS_APPEAR_WITHIN_MS, checkProvider, dashboardOf, detailOf, mayAppear, pullRequestOf, viewerOf, withoutChecks, type CountedChecks } from "./prRecords";
+import { askerOf } from "./emberChatKept";
+import { routeWork, workClones, workThreads } from "./prWork";
 import { publicJson, publicValue } from "./publicValue";
+import type { Work } from "../src/pagelib/operations";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { World } from "./world";
 
 type Json = Record<string, unknown>;
@@ -55,16 +60,32 @@ export function threadPullRequest(world: World, id: string): [string, number] | 
   return out[0];
 }
 
-/** prGet.Part: the row, the checks, or "" for the whole. */
-function partOf(select: readonly string[] | undefined): "row" | "checks" | "" {
+/** prGet.Part: the row, the checks, work, or "" for the whole. */
+function partOf(select: readonly string[] | undefined): "row" | "checks" | "work" | "" {
   if (!select?.length) return "";
-  let part: "row" | "checks" = "row";
+  let checks = false, work = false;
   for (const f of select) {
     if (f === "pullRequest" || f.startsWith("pullRequest.")) continue;
-    if (f === "commit.sha" || f === "commit.current" || f === "commit.checks" || f.startsWith("commit.checks.") || f === "fetchedAt" || f === "error") part = "checks";
+    if (f === "commit.sha" || f === "commit.current" || f === "commit.checks" || f.startsWith("commit.checks.") || f === "fetchedAt" || f === "error") checks = true;
+    else if (f === "work" || f.startsWith("work.")) work = true;
     else return "";
   }
-  return part;
+  if (checks && work) return "";
+  return checks ? "checks" : work ? "work" : "row";
+}
+
+/**
+ * prGet.work: where the tasks about slug#n go for the thread that asks, leaving out the thread of
+ * the agent that asks (self). canon is GitHub's name for the repository, head the pull request's.
+ */
+export function workOf(world: World, slug: string, canon: string, n: number, head: string, asker: string, self: string): Work {
+  const sources = [...world.threads.values()].map((t) => ({
+    id: t.id, createdBy: t.createdBy, owner: t.owner, resident: t.resident, archived: t.archivedAt !== null,
+    activity: t.lastActivityAt.getTime() || t.createdAt.getTime(),
+    links: t.linkedPullRequests.map((l) => ({ slug: l.slug, number: l.number, review: l.review && { headSha: l.review.headSha, at: l.review.at.getTime() } })),
+  }));
+  const clones = workClones([...world.projects.values()].map((p) => p.githubSlug), slug, canon);
+  return routeWork({ head, asker, self, threads: workThreads(sources, [slug, canon], n), clones });
 }
 
 /** time.Time's JSON (RFC 3339 with nanoseconds, trailing zeros dropped), in UTC as Timestamp.AsTime gives it. */
@@ -106,9 +127,10 @@ function checksOf(world: World, slug: string, number: number) {
 }
 
 /** pr.get as a page reads it: the part that the call selects. */
-export function prGetRead({ world, args, thread, select, followed }: PageRead): unknown {
+export function prGetRead({ world, args, thread, select, followed, by }: PageRead): unknown {
   let repo: string, number: number;
-  if (args.repo === undefined && args.number === undefined) {
+  const named = !(args.repo === undefined && args.number === undefined);
+  if (!named) {
     // A trusted file has no thread whose pull request it could mean.
     if (!thread) throw pageReadRefused("name a pull request with repo and number, or a thread");
     const pr = threadPullRequest(world, thread);
@@ -127,13 +149,17 @@ export function prGetRead({ world, args, thread, select, followed }: PageRead): 
     else prDetailCall(() => d.get(repo, number, true));
   }
   const part = partOf(select);
+  // With a pull request named, the thread is the one that asks; an agent's own is never a place.
+  const work = (row: { repo: unknown; head: { sha: unknown } }) => workOf(world, repo, text(row.repo), number, text(row.head.sha), named ? (thread ?? "") : "", by?.thread ?? "");
   if (part === "") {
     const stored = message(PullRequestDetailSchema, prDetailCall(() => d.get(repo, number, false)));
     const whole = detailOf(stored, message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
-    return failed ? { ...whole, error: failed } : whole;
+    const out = { ...whole, work: work(whole.pullRequest) };
+    return failed ? { ...out, error: failed } : out;
   }
   const row = pullRequestOf(message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
   if (part === "row") return { pullRequest: row, commit: { sha: row.head.sha, current: true } };
+  if (part === "work") return { pullRequest: row, commit: { sha: row.head.sha, current: true }, work: work(row) };
   const c = checksOf(world, repo, number);
   const head = text(row.head.sha);
   return {
@@ -260,8 +286,8 @@ function formatPullRequest(d: { pullRequest: Json; commit: { checks: Json }; err
   ])}`;
 }
 
-/** pr.get: what the read of its name gives, as text; --fresh fails when asking GitHub did. */
-export async function prGet(world: World, a: Record<string, string>): Promise<InvokeOut> {
+/** pr.get: what the read of its name gives, as text; --fresh fails when asking GitHub did. A thread's agent is who asks (by). */
+export async function prGet(world: World, a: Record<string, string>, ctx?: UiContext): Promise<InvokeOut> {
   const repo = (a.repo ?? "").trim(), number = Number(a.number ?? "0");
   const args: Json = {};
   if (repo !== "" && number > 0) Object.assign(args, { repo, number });
@@ -270,7 +296,7 @@ export async function prGet(world: World, a: Record<string, string>): Promise<In
     throw new CommandError("invalid", "repo is required");
   } else if (!a.thread) throw new CommandError("invalid", "name a pull request (repo and number) or a thread (--thread)");
   if (a.fresh === "true") args.fresh = true;
-  const out = await world.operationResult("pr.get", args, undefined, a.thread || undefined) as { pullRequest: Json; commit: { checks: Json }; error?: string };
+  const out = await world.operationResult("pr.get", args, undefined, a.thread || undefined, askerOf(ctx)) as { pullRequest: Json; commit: { checks: Json }; error?: string };
   if (a.fresh === "true" && out.error) {
     throw new ConnectError(`asking GitHub for #${String(out.pullRequest.number)} failed, the app's copy is unchanged: ${out.error}`, Code.Unavailable);
   }

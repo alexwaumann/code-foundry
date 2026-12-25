@@ -6,6 +6,7 @@ import { dropToasterTimers } from "@/test/toaster";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
+vi.mock("@/api/prWork", async (orig) => { const real = await orig<typeof import("@/api/prWork")>(); return { ...real, watchPrWork: (await import("@/test/prWorkFake")).fakeWatchPrWork(real.prWorkOf) }; });
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
@@ -20,8 +21,9 @@ const { useUiStore } = await import("@/stores/ui");
 /**
  * The readiness rows' thread tasks (TaskButton, stores/prTasks.ts) in a pull request tab
  * against src/test/prWorld.ts: which rows get which button, where it routes, the pr.task
- * args each target sends, the busy state and the toasts. The routing rules themselves are
- * table-tested in taskRouting.test.ts.
+ * args each target sends, the busy state and the toasts. Where a task goes is the daemon's
+ * (pr.get's work, internal/command/prwork_test.go), here the mock's port of it
+ * (src/test/prWorkFake.ts).
  */
 
 let world: ReturnType<typeof seedPrWorld>;
@@ -142,14 +144,14 @@ describe("which rows get which button", () => {
 });
 
 describe("running pr.task", () => {
-  it("into this thread: --thread with the selection; the thread shows the task, so no toast", async () => {
+  it("into this thread: the button names no thread, the daemon sends it to the selection; the thread shows the task, so no toast", async () => {
     await fromThread("s-1");
     link("s-1", [145]);
     renderPrPanel();
     await openPr(145);
     fireEvent.click(byTestId("pr-task-checks"));
     await settle();
-    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks", thread: "s-1" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks" }]);
     await settle();
     expect(toastTexts().join(" ")).not.toContain("Sent to s-1");
   });
@@ -193,7 +195,7 @@ describe("running pr.task", () => {
     });
     fireEvent.click(byTestId("pr-task-checks"));
     await settle();
-    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks", thread: "s-1" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "145", kind: "checks" }]);
     await expectToast("Sent to Port the fix for this thread");
     expect(toastTexts().join(" ")).not.toContain("thread wait");
     fireEvent.click(toastOpen("Sent to Port the fix for this thread") as HTMLElement);
@@ -207,7 +209,7 @@ describe("running pr.task", () => {
     expect(targets(openTargets("behind"))).toEqual([{ text: "In a new thread", default: true }]);
   });
 
-  it("a new thread: no --thread; Started thread … with Open", async () => {
+  it("a new thread: the button names none; Started thread … with Open", async () => {
     await resetPrStores();
     renderPrPanel();
     await openPr(139);
@@ -333,9 +335,10 @@ describe("the review rows' routing", () => {
     fireEvent.click(byTestId("pr-task-review"));
     await settle();
     await pick(within(openTargets("review")).getAllByTestId("pr-task-target")[1] as HTMLElement);
+    // The button names no thread (the daemon re-reviews in s-3); New thread asks for one.
     expect(tasks()).toEqual([
-      { repo: SLUG, number: "139", kind: "review", thread: "s-3" },
       { repo: SLUG, number: "139", kind: "review" },
+      { repo: SLUG, number: "139", kind: "review", new: "true" },
     ]);
   });
 
@@ -370,7 +373,7 @@ describe("the review rows' routing", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
     expect(tasks()).toEqual([]);
     await pick(within(openTargets("review")).getAllByTestId("pr-task-target")[1] as HTMLElement);
-    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review", new: "true" }]);
   });
 
   it("the thread's name in the line opens it", async () => {
@@ -401,7 +404,10 @@ describe("the review rows' routing", () => {
     await settle();
     expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review" }]);
     linkReview("s-3", 139, OLD, Date.now());
-    expect(buttons()).toEqual({ review: "Re-review in same thread" });
+    // The daemon's answer follows the link.
+    await vi.waitFor(() => {
+      expect(buttons()).toEqual({ review: "Re-review in same thread" });
+    });
     expect(lineOf("review-stale")).toBe("Changed since Fix resize race reviewed 9f8e7d6");
     // The thread working on something else: no running mark while the review is of an older head.
     act(() => {

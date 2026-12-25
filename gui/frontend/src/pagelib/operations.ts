@@ -1023,7 +1023,7 @@ export interface CommandTypes {
     /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.get. The review is of that commit, and refused when the pull request has new ones. */
     head: string;
   }, ReviewOutcome | null];
-  /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of thread.list, mcp.list, thread.read. */
+  /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of pr.get, thread.list, mcp.list, thread.read. */
   "pr.task": [{
     /** owner/name */
     repo: string;
@@ -1032,14 +1032,14 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. The result waits for the page's watches of pr.list, project.list, worktree.list. */
+  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
   "project.add": [{
     /** Project folder to add without the dialog (a git repository or any folder under home) */
     path?: string;
     /** A repository to clone and add: owner/repo or https://github.com/owner/repo */
     repo?: string;
   }, ProjectSummary | null];
-  /** Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched. The result waits for the page's watches of project.list, worktree.list. */
+  /** Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched. The result waits for the page's watches of pr.get, project.list, worktree.list. */
   "project.delete": [{
     /** Project id, name, or a path inside it */
     project: string;
@@ -1065,7 +1065,7 @@ export interface CommandTypes {
     /** With project: pick this worktree's row on the project's page */
     worktree?: string;
   }, NavigationResult];
-  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. The result waits for the page's watches of project.list, worktree.list. */
+  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. The result waits for the page's watches of pr.get, project.list, worktree.list. */
   "project.publish": [{
     /** Project id, name, or a path inside it (CLI default: the working directory's project) */
     project: string;
@@ -1076,7 +1076,7 @@ export interface CommandTypes {
     /** Repository visibility (without it and an owner: the app's dialog asks) */
     visibility?: RepoVisibility;
   }, ProjectSummary | null];
-  /** Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, project.list, worktree.list. */
+  /** Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched. The result waits for the page's watches of action.list, action.output, action.runs, diff.file, diff.get, git.branch.list, pr.get, project.list, worktree.list. */
   "project.remove": [{
     /** Project id, name, or a path inside it */
     project: string;
@@ -1110,7 +1110,7 @@ export interface CommandTypes {
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];
-  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.list, thread.read. */
+  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of pr.get, terminal.list, thread.list, thread.read. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
     archived?: boolean;
@@ -1140,7 +1140,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, null];
-  /** Links the pull request to a thread that the user picks. The result waits for the page's watches of thread.list. */
+  /** Links the pull request to a thread that the user picks. The result waits for the page's watches of pr.get, thread.list. */
   "thread.pr.link": [{
     /** owner/name */
     repo: string;
@@ -3206,6 +3206,8 @@ export interface PullRequestDetail {
   defaultBranch?: string;
   viewer: ViewerScope;
   merging: Merging;
+  /** Where pr.task sends a task about it when no thread is named, for whoever asks. Of a thread's agent, never that thread. */
+  work: Work;
   mergedBy?: Person;
   mergeCommitSha?: string;
   closedAt?: string;
@@ -3635,6 +3637,52 @@ export interface AutoMerge {
  * up to date with, or required checks or reviews are missing.
  */
 export type MergeBlocker = "closed" | "merged" | "draft" | "access" | "conflicts" | "behind" | "blocked";
+
+/**
+ * Work is where the tasks about a pull request go when nobody names a thread: what pr.task does
+ * then, for the same caller. Only the user's own threads that link the pull request are places for
+ * it (those of the sidebar, and Ember's), and the thread whose agent asks is none: it asks to hand
+ * the work over.
+ */
+export interface Work {
+  /** For the tasks that push: checks, changes, conversations, conflicts and behind. They go to the thread that asks when that links the pull request, archived or not, and else to a new thread. */
+  fix: WorkRoute;
+  /** A review goes to the thread that was handed this head to review, which is opened and sent nothing; else to the one handed a review last, for what changed since; else to a new thread. */
+  review: WorkRoute;
+  /** The thread that reviews it. Left out when none does. */
+  reviewed?: WorkReviewed;
+  /** owner/name, which a new thread clones first: no project is a clone of it. */
+  clones?: string;
+}
+
+/** WorkRoute is where one kind of task goes, and the other places it can go. */
+export interface WorkRoute {
+  goes: WorkPlace;
+  /** Every place it can go, goes among them, in the order in which the app lists them. */
+  places: WorkPlace[];
+}
+
+/** WorkPlace is a thread that a task can go to, or a new thread. */
+export interface WorkPlace {
+  /** Left out for a new thread. */
+  threadId?: string;
+  /** It is the thread that asks. */
+  asks?: boolean;
+  /** It was handed this head to review: pr.task names it and sends nothing. */
+  opens?: boolean;
+}
+
+/**
+ * WorkReviewed is the thread that reviews a pull request: the one handed its head, else the one
+ * handed a review last.
+ */
+export interface WorkReviewed {
+  threadId: string;
+  /** The commit it was handed. Left out when that is not known. */
+  head?: string;
+  /** Whether that is the head now, or nothing says that it is not. */
+  current: boolean;
+}
 
 /** PullRequestImage is pr.image's result. */
 export interface PullRequestImage {

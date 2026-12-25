@@ -5,12 +5,14 @@ import { useThreadsStore } from "./threads";
 
 describe("parseTaskResult", () => {
   it.each([
-    ['{"threadId":"s-3","sent":true,"ordinal":4}', { threadId: "s-3", sent: true, viaThreadId: "" }],
-    ['{"threadId":"s-kid","viaThreadId":"s-3","sent":true}', { threadId: "s-kid", sent: true, viaThreadId: "s-3" }],
-    ['{"threadId":"s-9","sent":false,"cloned":true}', { threadId: "s-9", sent: false, viaThreadId: "" }],
-    ['{"sent":false}', { threadId: "", sent: false, viaThreadId: "" }],
-    ["", { threadId: "", sent: false, viaThreadId: "" }],
-    ["not json", { threadId: "", sent: false, viaThreadId: "" }],
+    ['{"threadId":"s-3","sent":true,"ordinal":4}', { threadId: "s-3", sent: true, viaThreadId: "", opened: false }],
+    ['{"threadId":"s-kid","viaThreadId":"s-3","sent":true}', { threadId: "s-kid", sent: true, viaThreadId: "s-3", opened: false }],
+    ['{"threadId":"s-9","sent":false,"cloned":true}', { threadId: "s-9", sent: false, viaThreadId: "", opened: false }],
+    // A review that the thread has of this head already: named, nothing sent.
+    ['{"threadId":"s-4","sent":false,"opened":true}', { threadId: "s-4", sent: false, viaThreadId: "", opened: true }],
+    ['{"sent":false}', { threadId: "", sent: false, viaThreadId: "", opened: false }],
+    ["", { threadId: "", sent: false, viaThreadId: "", opened: false }],
+    ["not json", { threadId: "", sent: false, viaThreadId: "", opened: false }],
   ])("%s", (json, want) => {
     expect(parseTaskResult(json)).toEqual(want);
   });

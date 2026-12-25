@@ -4,9 +4,21 @@ export const methods = {
     squash: { title: "Squash" },
     rebase: { title: "Rebase" },
 };
-export const taskLabels = {
+const taskLabels = {
     checks: "Fix", changes: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", review: "Review",
 };
+/**
+ * A task button's words: where pr.task sends the task when nobody picks, as pr.get's work says for
+ * this tab's thread. The window's buttons say the same. A task that pushes goes only to the thread
+ * that asks, or to a new one.
+ */
+export function taskButton(kind, work) {
+    if (kind === "review") {
+        const goes = work.review.goes;
+        return goes.opens ? "Open thread" : goes.threadId ? "Re-review in same thread" : "Review in new thread";
+    }
+    return taskLabels[kind] + (work.fix.goes.threadId ? " in this thread" : " in new thread");
+}
 const order = Object.keys(methods);
 export function allowedMethods(allowed) {
     // Older cached details have an empty list. The daemon and GitHub

@@ -68,6 +68,8 @@ const selected: Record<string, string[]> = {
   "pr.get/checks.json": checksPart,
   "pr.get/checks-thread.json": checksPart,
   "pr.get/checks-truncated.json": checksPart,
+  "pr.get/work.plugin.json": ["work"],
+  "pr.get/work.trusted.json": ["work"],
   "project.list/record.json": ["items.name", "items.repo"],
 };
 it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results)).map(file => [op, file] as const)))(

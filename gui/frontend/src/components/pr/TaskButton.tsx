@@ -17,14 +17,15 @@ const targetKey = (t: TaskTarget): string => (t.threadId === null ? "new" : `${t
  * with the default checked. `menu` is the row's (taskMenu over the box's taskRouting, or
  * reviewMenu for a review-request row). Runs pr.task (runPrTask), or opens the thread for
  * an "open" target; while pr.task runs the main part spins and is aria-disabled, and a
- * second press sends nothing.
+ * second press sends nothing. The main part names no thread: the daemon sends the task where
+ * it says now, which is the default unless that thread went since. A menu item names its own.
  */
 export function TaskButton({ kind, verb, prRef, menu }: { kind: TaskKind; verb: string; prRef: PrRef; menu: TaskMenu }) {
   const busy = usePrTasksStore((s) => s.running[taskKey(prRef, kind)] ?? false);
   const label = menu.label;
-  const run = (t: TaskTarget) => {
+  const run = (t: TaskTarget, routed = false) => {
     if (t.kind === "open") openThread(t.threadId);
-    else void runPrTask(prRef, kind, t);
+    else void runPrTask(prRef, kind, routed ? null : t);
   };
   return (
     <SplitButton
@@ -35,7 +36,7 @@ export function TaskButton({ kind, verb, prRef, menu }: { kind: TaskKind; verb: 
       reason={null}
       busy={busy}
       onRun={() => {
-        run(menu.default);
+        run(menu.default, true);
       }}
       menuLabel={`${verb} in…`}
       menuClassName="w-64"

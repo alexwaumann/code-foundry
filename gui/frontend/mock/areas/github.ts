@@ -179,7 +179,7 @@ export const commands: AreaCommands = (world) => {
         return prDetailCall(() => d.setAutoMerge(slug, n, enabled, method, head)).message;
       },
     }),
-    verb("pr.get", { run: (_ctx, a) => prGet(world, a) }),
+    verb("pr.get", { run: (ctx, a) => prGet(world, a, ctx) }),
     verb("pr.list", { run: (_ctx, a) => prList(world, a) }),
     verb("thread.pr.link", {
       when: (ctx) => (ctx?.activeThreadId ?? "") !== "",

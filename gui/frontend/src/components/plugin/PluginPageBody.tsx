@@ -154,6 +154,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const { prompt, request: dialog } = useThreadPrompt();
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
+  // The thread the page is of: a pull request's task goes there when it links the pull request.
+  const pageThread = usePluginSurfacesStore(s => s.watches[watchKey]?.context?.activeThreadId) || null;
   const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, opened);
   const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
   const canDictate = !!page.preferencesId && !capture && dictation.available;
@@ -715,7 +717,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       />
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
-      {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
+      {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} thread={pageThread} /></Suspense>}
       {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" />
         : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>

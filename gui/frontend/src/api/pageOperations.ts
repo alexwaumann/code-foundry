@@ -722,7 +722,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.list", "mcp.list", "thread.read"],
+    changes: ["pr.get", "thread.list", "mcp.list", "thread.read"],
   }],
   ["project.add", {
     kind: "action", watch: false, needs: "", args: {
@@ -730,14 +730,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       repo: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.list", "project.list", "worktree.list"],
+    changes: ["pr.get", "pr.list", "project.list", "worktree.list"],
   }],
   ["project.delete", {
     kind: "action", watch: false, needs: "", args: {
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["project.list", "worktree.list"],
+    changes: ["pr.get", "project.list", "worktree.list"],
   }],
   ["project.edit", {
     kind: "action", watch: false, needs: "", args: {
@@ -783,7 +783,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       visibility: { type: "string", required: false, values: ["public", "internal", "private"] },
     },
     argsLimit: 8192,
-    changes: ["project.list", "worktree.list"],
+    changes: ["pr.get", "project.list", "worktree.list"],
   }],
   ["project.publish-owners", {
     kind: "read", watch: false, needs: "", args: {
@@ -796,7 +796,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "project.list", "worktree.list"],
+    changes: ["action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"],
   }],
   ["project.rename", {
     kind: "action", watch: false, needs: "", args: {
@@ -913,7 +913,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["terminal.list", "thread.list", "thread.read"],
+    changes: ["pr.get", "terminal.list", "thread.list", "thread.read"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {
@@ -983,7 +983,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["pr.get", "thread.list"],
   }],
   ["thread.read", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {

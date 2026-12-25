@@ -1,4 +1,4 @@
-import type { Check, MergeMethod, PullRequestTaskKind } from "@cf/view";
+import type { Check, MergeMethod, PullRequestTaskKind, Work } from "@cf/view";
 
 /** The kinds of pr.task that a requirement hands to a thread: not those that start one of their own. */
 type RowTask = Exclude<PullRequestTaskKind, "ask" | "explain" | "findings">;
@@ -14,9 +14,21 @@ export const methods = {
 export type Method = keyof typeof methods;
 export type Operation = "merge" | "auto";
 export type Change = "ready" | "draft" | "close" | "reopen" | "revert" | "cancel";
-export const taskLabels: Record<RowTask, string> = {
+const taskLabels: Record<RowTask, string> = {
   checks: "Fix", changes: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", review: "Review",
 };
+/**
+ * A task button's words: where pr.task sends the task when nobody picks, as pr.get's work says for
+ * this tab's thread. The window's buttons say the same. A task that pushes goes only to the thread
+ * that asks, or to a new one.
+ */
+export function taskButton(kind: RowTask, work: Work): string {
+  if (kind === "review") {
+    const goes = work.review.goes;
+    return goes.opens ? "Open thread" : goes.threadId ? "Re-review in same thread" : "Review in new thread";
+  }
+  return taskLabels[kind] + (work.fix.goes.threadId ? " in this thread" : " in new thread");
+}
 export interface Requirement { requested?: boolean; check?: "rollup" | "approval"; link?: string; task?: RowTask; text: string; detail?: string; tone: Tone }
 export interface Readiness {
   title: string;

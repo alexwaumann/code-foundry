@@ -1,8 +1,10 @@
 package pageop
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 
@@ -25,13 +27,15 @@ func init() {
 // row is the GitHub store's record, which costs no request for a pull request that it knows;
 // the checks are one request when they moved; the rest is the detail, which a watch has
 // fetched as often as the app's own view of it does. What a call selects decides which it
-// reads (plugin.Parted), so that a page that shows a row asks GitHub for nothing more.
+// reads (plugin.Parted), so that a page that shows a row asks GitHub for nothing more. Where its
+// tasks go (work) is the row and the app's threads, and asks GitHub for nothing either.
 type prGet struct{ Deps }
 
 // The parts of pr.get, the whole of it being "".
 const (
 	prPartRow    = "row"
 	prPartChecks = "checks"
+	prPartWork   = "work"
 )
 
 func (prGet) Normalize(a *pageapi.PRGetArgs) error {
@@ -48,27 +52,40 @@ func (prGet) Normalize(a *pageapi.PRGetArgs) error {
 	if err := normalizeTarget(&target); err != nil {
 		return err
 	}
-	a.Repo, a.Thread = target.Repo, "" // whoever asks
+	// With a pull request named, the thread is the one that asks, which work answers for. So
+	// those who ask from different threads read apart, also a part that does not differ.
+	a.Repo = target.Repo
 	return nil
 }
 
 // Part is the row for fields of pullRequest alone, the checks for those with the commit's sha,
-// checks and whether it is current, and the times of the fetch, and else the whole.
+// checks and whether it is current, and the times of the fetch, work for work beside the row,
+// and else the whole.
 func (prGet) Part(fields []string) string {
 	if len(fields) == 0 {
 		return ""
 	}
-	part := prPartRow
+	checks, work := false, false
 	for _, f := range fields {
 		switch {
 		case f == "pullRequest" || strings.HasPrefix(f, "pullRequest."):
 		case f == "commit.sha" || f == "commit.current" || f == "commit.checks" || strings.HasPrefix(f, "commit.checks.") || f == "fetchedAt" || f == "error":
-			part = prPartChecks
+			checks = true
+		case f == "work" || strings.HasPrefix(f, "work."):
+			work = true
 		default:
 			return ""
 		}
 	}
-	return part
+	switch {
+	case checks && work:
+		return ""
+	case checks:
+		return prPartChecks
+	case work:
+		return prPartWork
+	}
+	return prPartRow
 }
 
 func (p prGet) Read(ctx context.Context, a pageapi.PRGetArgs) (pageapi.PullRequestDetail, error) {
@@ -91,15 +108,18 @@ func (p prGet) ReadPart(ctx context.Context, a pageapi.PRGetArgs, part string) (
 		}
 	}
 	switch part {
-	case prPartRow, prPartChecks:
+	case prPartRow, prPartChecks, prPartWork:
 		pr, err := p.PullRequests.PullRequestSummary(ctx, target.Repo, int(target.Number))
 		if err != nil {
 			return pageapi.PullRequestDetail{}, failed(err)
 		}
 		out := pageapi.PullRequestDetail{PullRequest: pullRequestOf(pr)}
-		if part == prPartRow {
+		if part != prPartChecks {
 			// The selection leaves the commit out; what there is of it is the row's head.
 			out.Commit = pageapi.PullRequestAtCommit{SHA: out.PullRequest.Head.SHA, Current: true}
+			if part == prPartWork {
+				out.Work = p.work(ctx, target, out.PullRequest, string(a.Thread), "", nil)
+			}
 			return out, nil
 		}
 		var from command.PullRequestChecksBackend = p.Gh
@@ -119,8 +139,68 @@ func (p prGet) ReadPart(ctx context.Context, a pageapi.PRGetArgs, part string) (
 	if err != nil {
 		return pageapi.PullRequestDetail{}, failed(err)
 	}
-	return detailOf(d, now), nil
+	out := detailOf(d, now)
+	out.Work = p.work(ctx, target, out.PullRequest, string(a.Thread), "", nil)
+	return out, nil
 }
+
+// work is where the tasks about the pull request go for the thread that asks, leaving out the
+// thread of the agent that asks (self): command.RoutePRWork, which pr.task follows. clones is
+// what to say of a clone when that is known already, nil to look at the projects.
+func (p prGet) work(ctx context.Context, target pageapi.PullRequestTarget, pr pageapi.PullRequest, asker, self string, clones *string) pageapi.Work {
+	slugs := []string{target.Repo}
+	if pr.Repo != "" && !strings.EqualFold(pr.Repo, target.Repo) {
+		slugs = append(slugs, pr.Repo)
+	}
+	n := int(target.Number)
+	in := command.PRWorkInput{Head: pr.Head.SHA, Asker: asker, Self: self}
+	if p.Threads != nil {
+		snap := p.Threads.Snapshot()
+		var linking []*v1.Thread
+		for _, t := range snap.Threads {
+			if threadLinks(t, slugs, n) {
+				linking = append(linking, p.Threads.messages.Thread(t))
+			}
+		}
+		in.Threads = command.PRWorkThreads(linking, thread.Known(snap.Threads), slugs, n)
+	}
+	switch {
+	case clones != nil:
+		in.Clones = *clones
+	case p.Project != nil:
+		// Projects that cannot be listed now say no clone, rather than one that may be there.
+		if projects, err := p.Project.List(ctx); err == nil {
+			in.Clones = command.PRWorkClones(projects, target.Repo, pr.Repo)
+		}
+	}
+	return command.PRWorkPublic(command.RoutePRWork(in))
+}
+
+// threadLinks reports whether t links the pull request number under one of slugs.
+func threadLinks(t thread.Thread, slugs []string, n int) bool {
+	return slices.ContainsFunc(t.LinkedPullRequests, func(l thread.LinkedPullRequest) bool {
+		return l.Number == n && slices.ContainsFunc(slugs, func(s string) bool { return strings.EqualFold(s, l.Slug) })
+	})
+}
+
+// Keep leaves the thread of an agent that asks out of where the work goes: it asks in order to
+// hand the work over, as pr.task has it. That thread is the read's key (DropKey).
+func (p prGet) Keep(by command.Asker, a pageapi.PRGetArgs) (func(pageapi.PullRequestDetail) pageapi.PullRequestDetail, error) {
+	if !by.Agent || by.Thread == "" {
+		return nil, nil
+	}
+	return func(v pageapi.PullRequestDetail) pageapi.PullRequestDetail {
+		if v.Work.Fix.Places == nil {
+			return v // a part without work
+		}
+		target := pageapi.PullRequestTarget{Repo: cmp.Or(a.Repo, v.PullRequest.Repo), Number: v.PullRequest.Number}
+		v.Work = p.work(context.Background(), target, v.PullRequest, string(a.Thread), by.Thread, &v.Work.Clones)
+		return v
+	}, nil
+}
+
+// DropKey is the agent's thread, which Keep leaves out.
+func (prGet) DropKey(by command.Asker, _ pageapi.PRGetArgs) string { return by.Thread }
 
 // target is the pull request that a is about.
 func (p prGet) target(ctx context.Context, a pageapi.PRGetArgs) (pageapi.PullRequestTarget, error) {
@@ -166,6 +246,10 @@ func (p prGet) ChangesPart(a pageapi.PRGetArgs, part string) []plugin.Change {
 			// its time.
 			out = append(out, p.detailFetched(t, true))
 		}
+		if part == "" || part == prPartWork {
+			n := int(*a.Number)
+			out = append(out, p.workMoved(func() int { return n })...)
+		}
 		return out
 	}
 	// A thread's pull request is the one of its branch, or the last one linked, so it can be
@@ -192,7 +276,48 @@ func (p prGet) ChangesPart(a pageapi.PRGetArgs, part string) []plugin.Change {
 	if part == "" {
 		out = append(out, plugin.On(p.Bus, func(e gh.PullRequestDetailUpdated) bool { return t.is(e.Slug, e.Number) }))
 	}
+	if part == "" || part == prPartWork {
+		out = append(out, p.workMoved(t.numberNow)...)
+	}
 	return out
+}
+
+// workMoved are what moves where the work goes (work): a thread that links a pull request of
+// that number, or did when last seen, changed or went; a thread went, whose children are the
+// user's then; a project came or went, which is a clone or not. Another repository's pull
+// request of the same number reads once more for nothing; its slug may be an old name.
+func (p prGet) workMoved(number func() int) []plugin.Change {
+	var (
+		mu     sync.Mutex
+		linked = map[string]bool{}
+	)
+	links := func(t thread.Thread) bool {
+		n := number()
+		return slices.ContainsFunc(t.LinkedPullRequests, func(l thread.LinkedPullRequest) bool { return l.Number == n })
+	}
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e thread.Event) bool {
+			mu.Lock()
+			defer mu.Unlock()
+			switch e := e.(type) {
+			case thread.Updated:
+				now, was := links(e.Thread), linked[e.Thread.ID]
+				linked[e.Thread.ID] = now
+				return now || was
+			case thread.Removed:
+				delete(linked, e.ID)
+				return true
+			}
+			return false
+		}),
+		plugin.On(p.Bus, func(e project.Event) bool {
+			switch e.(type) {
+			case project.ProjectUpdated, project.ProjectRemoved:
+				return true
+			}
+			return false
+		}),
+	}
 }
 
 // threadTarget is the pull request that a thread is about, as it was when somebody last looked.
@@ -212,6 +337,13 @@ func (t *threadTarget) another() bool {
 	changed := slug != t.slug || number != t.number
 	t.slug, t.number = slug, number
 	return changed
+}
+
+// numberNow is the number of the pull request as it was when last looked at.
+func (t *threadTarget) numberNow() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.number
 }
 
 func (t *threadTarget) is(slug string, number int) bool {
