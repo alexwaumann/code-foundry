@@ -822,17 +822,23 @@ async function summarizePdf(a: DraftAttachment): Promise<void> {
 }
 
 /**
- * A PDF's page count arrived. It goes to the draft that holds the PDF now
- * (a draft can have moved to another target meanwhile; one that is gone ignores them).
+ * A PDF's page count arrived. It goes to every draft that holds the PDF now (a draft can
+ * have moved to another target meanwhile; one that is gone ignores them; a draft being
+ * started is under two keys for a moment, and the one it keeps may be either).
  * A PDF short enough to go inline that takes the message over the inline cap is removed
  * again, chips and all, with a notice (while the draft is idle and the PDF not staged yet;
  * a send under way, or a failed one the user may retry, leaves it to the daemon); a longer
  * one gets the "reads it page by page" notice.
  */
 export function settlePdf(id: string, pages: number): void {
-  const at = findAttachment(id);
-  if (!at) return;
-  const { key, a } = at;
+  for (const [key, d] of Object.entries(useComposeStore.getState().drafts)) {
+    const a = d.attachments.find((x) => x.id === id);
+    if (a) settlePdfIn(key, a, pages);
+  }
+}
+
+function settlePdfIn(key: string, a: DraftAttachment, pages: number): void {
+  const { id } = a;
   const d = getDraft(key);
   const settled: DraftAttachment = { ...a, pages };
   const others = d.attachments.filter((x) => x.id !== id);

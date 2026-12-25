@@ -582,6 +582,16 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
     expect(getDraft(KEY).notice).toBe("notes.txt: not a PNG, JPEG, GIF, WebP or PDF file · book.pdf has 30 pages; Claude reads it page by page");
   });
 
+  it("gives a PDF's count to every draft holding it: a draft being started is under two keys for a moment", () => {
+    const [pdf] = addAttachments(KEY, [sized("book.pdf", "application/pdf", 10)]);
+    if (!pdf) throw new Error("not added");
+    updateDraft("draft:d-new", { attachments: getDraft(KEY).attachments });
+    settlePdf(pdf.id, 30);
+    // The draft keeps the new key; the old one goes.
+    expect(getDraft("draft:d-new").attachments.map((a) => a.pages)).toEqual([30]);
+    expect(getDraft(KEY).attachments.map((a) => a.pages)).toEqual([30]);
+  });
+
   it("removes a short PDF, chip and all, that takes the message over the inline cap", () => {
     const [img] = addAttachments(KEY, [sized("big.png", "image/png", 9 * MB)]);
     const [a, b, long] = addAttachments(KEY, [sized("a.pdf", "application/pdf", 9 * MB), sized("b.pdf", "application/pdf", 9 * MB), sized("long.pdf", "application/pdf", 19 * MB)]);
