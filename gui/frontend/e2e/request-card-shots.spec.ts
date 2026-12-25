@@ -10,7 +10,8 @@ import { openRowThread, threadPaneOf } from "./shell-threads";
  * "Allow in this thread", the card under Needs you (on hover and in the popup), a worker's
  * request on its lead, the rows after a yes and a no, and a request to read the user's terminal
  * (sketch r2) with its confirm step, and before: what a thread out of the sandbox gets, the text
- * without a card, as every thread did until reads asked.
+ * without a card, as every thread did until reads asked. Then the cards for what speaks for the
+ * user (FOR_USER) and for what runs new code or an old command line (CLOSE_GAPS).
  */
 
 const RUN = "brew install jq";
@@ -57,6 +58,21 @@ const FOR_USER = [
   { name: "setting-reset", setup: ["settings/external?gitops.editor_command=subl%20-w"], command: "settings.reset", args: { key: "gitops.editor_command" }, reason: "to open files where you open them yourself", title: "Reset the editor command?" },
   { name: "thread-new", setup: [], command: "thread.new", args: { prompt: "Fix the flaky resize test" }, reason: "a worker for the test while I go on", title: "Start a thread in Auto?", supervised: true },
   { name: "thread-mode", setup: [], command: "thread.edit", args: { thread: "s-3", permission: "accept-edits" }, reason: "so that edits stop asking you", title: "Put this thread in Accept Edits?", supervised: true },
+] as const;
+
+/**
+ * What runs new code or an old command line (asks_skill.go, asks_plugin.go updatePluginAsk, asks_terminal.go), and the
+ * consent to a plugin, which a thread out of the sandbox is asked for too. Each with what sets it up and its card's title.
+ */
+const CLOSE_GAPS = [
+  { name: "skill-setup", setup: [], command: "skill.setup", args: { skill: "jira-sync" }, reason: "to sync the tickets this branch closes", title: "Run the setup script of the skill jira-sync outside the sandbox?" },
+  { name: "skill-enable", setup: [], command: "skill.enable", args: { skill: "sql-helper" }, reason: "to check the migration's SQL", title: "Enable the skill sql-helper?" },
+  { name: "skill-update", setup: [], command: "skill.update", args: { skill: "enterprise-data" }, reason: "for the fix to the warehouse queries", title: "Update the Claude Code plugin enterprise-data?" },
+  { name: "skill-update-all", setup: [], command: "skill.update", args: {}, reason: "to start the review on the latest versions", title: "Update the plugins and skills that have an update?" },
+  { name: "plugin-update", setup: [], command: "plugin.update", args: { plugin: "test-watcher" }, reason: "for the fix to flaky test detection", title: "Update the plugin test-watcher?" },
+  { name: "plugin-update-all", setup: [], command: "plugin.update", args: {}, reason: "to pick up the fixes before the release", title: "Update the plugins that are on?" },
+  { name: "replace", setup: [], command: "terminal.new", args: { replace: "t-top" }, reason: "to start top again after it hung", title: "Run this command outside the sandbox?" },
+  { name: "consent-unsandboxed", setup: ["sandbox?thread=s-3&on=false"], command: "plugin.enable", args: { plugin: "acme-data" }, reason: "to query the warehouse for the report", title: "Enable the plugin Acme Data 1.2.0?" },
 ] as const;
 
 test.beforeEach(async () => {
@@ -121,6 +137,17 @@ for (const scheme of ["dark", "light"] as const) {
         for (const step of c.setup) await mockPost(step);
         // A supervised thread: tightening its own mode asks nothing.
         if ("supervised" in c) await call("s-3", "thread.edit", { thread: "s-3", permission: "supervised" }, "to be asked before edits");
+        await call("s-3", c.command, c.args, c.reason);
+        await openApp(page);
+        await openRowThread(page, "s-3");
+        await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toContainText(c.title);
+        await shot(page, c.name);
+      });
+    }
+
+    for (const c of CLOSE_GAPS) {
+      test(`a request that closes a gap: ${c.name.replaceAll("-", " ")}`, async ({ page }) => {
+        for (const step of c.setup) await mockPost(step);
         await call("s-3", c.command, c.args, c.reason);
         await openApp(page);
         await openRowThread(page, "s-3");

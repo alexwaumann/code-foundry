@@ -94,7 +94,7 @@ func updatePluginAsk(b PluginRegistryBackend, plugins PluginBackend) func(contex
 			names[i], offers[i] = u.Name, u.Name+" "+version(u)
 		}
 		return &request.Ask{
-			Title: "Update the plugins that are on?", Summary: "Update the plugins " + strings.Join(names, ", "),
+			Title: "Update the plugins that are on?", Summary: "Update " + strings.Join(names, ", "),
 			Note: "On offer now: " + strings.Join(offers, "; ") + ". The new versions start at once, and they can read your files and run programs as you. " +
 				"What is on offer when you allow it is what updates.",
 			Allow: "Update", Deny: denyLabel,

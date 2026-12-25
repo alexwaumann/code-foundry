@@ -109,7 +109,7 @@ export function updatePluginAsk(world: World, a: Record<string, string>): MockAs
   }
   const offers = on.map((u) => `${u.name} ${version(u)}`).join("; ");
   return {
-    title: "Update the plugins that are on?", summary: `Update the plugins ${on.map((u) => u.name).join(", ")}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
+    title: "Update the plugins that are on?", summary: `Update ${on.map((u) => u.name).join(", ")}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
     note: `On offer now: ${offers}. The new versions start at once, and they can read your files and run programs as you. What is on offer when you allow it is what updates.`,
     call: { command: "plugin.update", args: {} },
   };

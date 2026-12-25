@@ -243,7 +243,7 @@ func TestPluginsAsk(t *testing.T) {
 			Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": "notes"}},
 		}},
 		{"every plugin's update", "plugin.update", nil, &request.Ask{
-			Title: "Update the plugins that are on?", Summary: "Update the plugins notes", Allow: "Update",
+			Title: "Update the plugins that are on?", Summary: "Update notes", Allow: "Update",
 			Note: "On offer now: notes 0.3.0 to 0.4.0, from the registry code-foundry. The new versions start at once, and they can read your files and run programs as you." +
 				" What is on offer when you allow it is what updates.",
 			Call: &request.Call{Command: "plugin.update", Args: map[string]string{}},
