@@ -90,7 +90,7 @@ import {
   Mergeable,
   type ReviewerCandidateSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
-import { matchesReviewerSearch, reviewerSearchTokens } from "../src/components/pr/reviewerSearch";
+import { matchesReviewerSearch, reviewerSearchTokens } from "../src/lib/pr/reviewerSearch";
 import { setTaskLine, taskMessage } from "./taskBody";
 import { PrDetailError, prDetailCall, fullKeyOf, isCommitSha, prNotFound, REVIEWER_LOGIN_RE, TEAM_SLUG_RE } from "./ghRules";
 import { behind, ofCommit, prNodeId, type OfCommit } from "./ghRecords";

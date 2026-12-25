@@ -16,14 +16,14 @@ vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
 vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
 vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" } }), useViewerLogin: () => "aria" }));
 vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
-vi.mock("@/components/pr/useTaskRouting", () => ({
+vi.mock("@/lib/pr/useTaskRouting", () => ({
   useTaskRouting: (_pr: unknown, thread: string | null) => {
     services.asked.push(thread);
     return { review: services.review };
   },
 }));
-vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }] }) }));
-vi.mock("@/components/pr/useSpaceThreads", () => ({
+vi.mock("@/lib/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }] }) }));
+vi.mock("@/lib/pr/useSpaceThreads", () => ({
   useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
 }));
 vi.mock("@/stores/threads", () => ({

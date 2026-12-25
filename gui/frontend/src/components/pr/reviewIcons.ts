@@ -1,5 +1,5 @@
 import { Check, CircleCheck, CircleX, MessageSquare, type LucideIcon } from "lucide-react";
-import type { Verdict, YourReview } from "./review";
+import type { Verdict, YourReview } from "@/lib/pr/review";
 
 /**
  * Each verdict's icons: `icon` in the Review menu and the composer's label, `button` on

@@ -3,7 +3,7 @@ import { ChevronDown, ExternalLink, FileDiff, FileX, GitCompare, RefreshCw, Tria
 import { isTooLargeMessage, tooLargeText } from "@/api/prDiff";
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/files/states";
 import { CopyPathAction, FileHeader, HeaderAction, WrapToggle } from "@/components/files/FileHeader";
-import { cachedParsePrDiff, type PrDiffFile, type PrDiffModel } from "@/components/pr/diffModel";
+import { cachedParsePrDiff, type PrDiffFile, type PrDiffModel } from "@/components/diff/diffModel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";

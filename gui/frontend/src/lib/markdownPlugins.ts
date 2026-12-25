@@ -1,5 +1,5 @@
 /**
- * The markdown renderer's parse (components/pr/Markdown): its remark and rehype plugins,
+ * The markdown renderer's parse (components/markdown/Markdown): its remark and rehype plugins,
  * in one place so the in-thread find's text (lib/markdownText) runs exactly the parse the
  * thread renders and the two cannot drift.
  */

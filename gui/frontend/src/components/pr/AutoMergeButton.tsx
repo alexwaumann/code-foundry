@@ -5,7 +5,7 @@ import { DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { setAutoMerge, usePullRequestChange } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { autoMergeHint, defaultMergeMethod, MERGE_METHOD_LABELS, mergeAvailability } from "./merge";
+import { autoMergeHint, defaultMergeMethod, MERGE_METHOD_LABELS, mergeAvailability } from "@/lib/pr/merge";
 import { SplitButton } from "./SplitButton";
 
 /**

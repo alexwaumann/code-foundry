@@ -11,14 +11,14 @@ import { openUrl } from "@/stores/gh";
 import { sectionOpenByDefault, toggleOrder, toggleSection, usePrPanelStore, type PrSection } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { Avatar } from "./Avatar";
-import { Markdown, type MarkdownExtras } from "./Markdown";
-import { usePanelMarkdownExtras } from "./prLinks";
+import { Markdown, type MarkdownExtras } from "@/components/markdown/Markdown";
+import { usePanelMarkdownExtras } from "@/components/markdown/prLinks";
 import { TaskBox } from "./TaskBox";
-import { ago, commentCount, conversation, detailAges, reviewerStatus, reviewVerb, threadLocation, type ConversationItem, type ReviewerStatus } from "./model";
+import { ago, commentCount, conversation, detailAges, reviewerStatus, reviewVerb, threadLocation, type ConversationItem, type ReviewerStatus } from "@/lib/pr/model";
 import { ReadinessCards } from "./ReadinessBox";
 import { ReviewerPicker } from "./ReviewerPicker";
-import { toneText } from "./tones";
-import { VirtualStack } from "./VirtualStack";
+import { toneText } from "@/lib/pr/tones";
+import { VirtualStack } from "@/lib/VirtualStack";
 
 function useSectionOpen(tabKey: string, section: PrSection): boolean {
   return usePrPanelStore((s) => s.byTab[tabKey]?.open[section] ?? sectionOpenByDefault[section]);

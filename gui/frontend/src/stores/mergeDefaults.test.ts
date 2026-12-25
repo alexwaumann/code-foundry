@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { defaultMergeMethod } from "@/components/pr/merge";
+import { defaultMergeMethod } from "@/lib/pr/merge";
 import { mergeMethodDefault, setMergeMethodDefault, useMergeDefaultsStore } from "./mergeDefaults";
 
 beforeEach(() => {

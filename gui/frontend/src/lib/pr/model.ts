@@ -3,7 +3,7 @@
  * tones and durations, reviewer status, the summary's conversation and the timeline.
  */
 import type { CheckView, PullRequestCommentView, PullRequestCommitView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewThreadView } from "@/api/gh";
-import { PR_AGE } from "@/components/prs/format";
+import { PR_AGE } from "@/lib/pr/format";
 import { formatAge, formatDuration } from "@/lib/duration";
 import type { SortOrder } from "@/stores/prPanel";
 

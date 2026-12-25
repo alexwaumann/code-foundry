@@ -6,7 +6,7 @@ vi.mock("@/stores/prThreads", async (orig) => ({ ...(await orig<typeof import("@
 
 const { usePrThreadsStore, startingKey } = await import("@/stores/prThreads");
 const { ASK_ELSEWHERE_HINT, ASK_KEYS_HINT, ASK_SENDING_HINT, PrAskComposer } = await import("./PrAskComposer");
-const { composerKeyAction } = await import("./keys");
+const { composerKeyAction } = await import("@/lib/pr/keys");
 
 const REF = { slug: "acme/repo", number: 7 };
 

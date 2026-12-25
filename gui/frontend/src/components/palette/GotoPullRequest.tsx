@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from "react";
-import { PrStateIcon } from "@/components/prs/PrBits";
+import { PrStateIcon } from "@/lib/pr/PrBits";
 import { useNow } from "@/lib/clock";
 import { gotoPullRequests, prRowStatus, rankShape, repoLabels, type GotoPrHit } from "@/lib/gotoPullRequest";
 import { knownTitle, type KnownPr } from "@/lib/knownPrs";

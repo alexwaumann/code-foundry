@@ -345,7 +345,7 @@ export const CHIP_PROP = "dataCfPath";
 
 /**
  * A rehype plugin: prose paths in text nodes become `<span data-cf-path="token">token</span>`
- * (components/pr/Markdown renders those as chips). Runs after sanitize, so the mark is ours.
+ * (components/markdown/Markdown renders those as chips). Runs after sanitize, so the mark is ours.
  * Linear in the text; a text node without a slash or a dot is skipped at once.
  */
 export function rehypePathChips() {

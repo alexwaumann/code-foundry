@@ -1,6 +1,6 @@
 import { FigureCard } from "@/components/charts/FigureCard";
 import { cn } from "@/lib/utils";
-import type { Card, Section } from "./pageModel";
+import type { Card, Section } from "@/lib/pr/pageModel";
 
 /**
  * The five counts under the charts. A click shows only that card's section (the card

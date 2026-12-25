@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PluginsSubmenu } from "@/components/plugins/PluginsSubmenu";
-import { FETCH_AGE } from "@/components/prs/format";
+import { FETCH_AGE } from "@/lib/pr/format";
 import { dropdownMenuKit } from "@/components/thread/menuKit";
 import { Tip } from "@/components/ui/tooltip";
 import { formatChord } from "@/keys/chord";
@@ -26,12 +26,12 @@ import { openUrl, pullRequestKey, useFreshness, useViewerLogin } from "@/stores/
 import { copyPullRequestLink, linkPullRequestToThread, refreshPullRequest, setPullRequestDraft, usePrPanelStore, usePullRequestChange } from "@/stores/prPanel";
 import { canClosePullRequest, canReopenPullRequest, closePullRequest, copyPullRequestBranch, reopenPullRequest, usePullRequestClosing } from "@/stores/prClose";
 import { startingKey, startPrThread, usePrThreadsStore, type PrThreadKind } from "@/stores/prThreads";
-import { links, useLinks, useSpaceThreads } from "./useSpaceThreads";
+import { links, useLinks, useSpaceThreads } from "@/lib/pr/useSpaceThreads";
 import { useThreadsStore } from "@/stores/threads";
-import { toneText } from "./tones";
-import { sameLogin } from "./review";
+import { toneText } from "@/lib/pr/tones";
+import { sameLogin } from "@/lib/pr/review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { COPY_LINK_CHORD, POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "./keys";
+import { COPY_LINK_CHORD, POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "@/lib/pr/keys";
 
 export function Item(props: { title: string; hint?: ReactNode; busy?: boolean; children?: ReactNode }) {
   return <DropdownMenuItemContent {...props} busyTestId="pr-menu-busy" />;

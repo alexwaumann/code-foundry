@@ -10,7 +10,7 @@ import { create } from "zustand";
 import { getPullRequestDiff, getPullRequestFile, type PullRequestDiffView } from "@/api/prDiff";
 import { errorMessage } from "@/api/stream";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
-import { ExpandError, prFileLoader } from "@/components/pr/diffModel";
+import { ExpandError, prFileLoader } from "@/components/diff/diffModel";
 import { onPullRequestDetails, pullRequestDetail, pullRequestDetailResource, pullRequestKey } from "./gh";
 import { prefetchHeld } from "./prPrefetch";
 import { createResource } from "./resource";

@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { GitPullRequest } from "lucide-react";
 import { DefaultView } from "@/components/plugin/DefaultView";
-import { PullRequestTabIcon } from "@/components/pr/PrRefIcon";
+import { PullRequestTabIcon } from "@/lib/pr/PrRefIcon";
 import { PullRequestSurface } from "@/components/pr/PullRequestSurface";
-import { COPY_LINK_CHORD } from "@/components/pr/keys";
+import { COPY_LINK_CHORD } from "@/lib/pr/keys";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
 import { copyPullRequestLink, panelPullRequestTab } from "@/stores/prPanel";
 import { useProjectsStore } from "@/stores/projects";

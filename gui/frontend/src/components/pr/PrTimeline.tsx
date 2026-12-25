@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { openUrl } from "@/stores/gh";
 import { usePrPanelStore } from "@/stores/prPanel";
 import { Avatar } from "./Avatar";
-import { Markdown } from "./Markdown";
-import { usePanelMarkdownExtras } from "./prLinks";
-import { ago, reviewVerb, timeline, type TimelineEntry } from "./model";
-import { toneText } from "./tones";
-import { VirtualStack } from "./VirtualStack";
+import { Markdown } from "@/components/markdown/Markdown";
+import { usePanelMarkdownExtras } from "@/components/markdown/prLinks";
+import { ago, reviewVerb, timeline, type TimelineEntry } from "@/lib/pr/model";
+import { toneText } from "@/lib/pr/tones";
+import { VirtualStack } from "@/lib/VirtualStack";
 
 /** Where an entry sits on the rail: the line runs from the first entry's icon to the last's. */
 interface RailPos {

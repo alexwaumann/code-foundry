@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Plus, SquareTerminal } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { PrRefIcon } from "@/components/pr/PrRefIcon";
+import { PrRefIcon } from "@/lib/pr/PrRefIcon";
 import { dropdownMenuKit, type MenuKit } from "@/components/thread/menuKit";
 import { createdUnder } from "@/lib/inSidebar";
 import { useThreadCheckouts } from "@/components/thread/useThreadCheckouts";

@@ -10,8 +10,8 @@
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
-import type { TaskKind } from "@/components/pr/readiness";
-import { prTaskArgs, type TaskTarget } from "@/components/pr/taskRouting";
+import type { TaskKind } from "@/lib/pr/readiness";
+import { prTaskArgs, type TaskTarget } from "@/lib/pr/taskRouting";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { pullRequestKey } from "./gh";

@@ -1,4 +1,4 @@
-import type { PrStateTone } from "@/components/prs/prState";
+import type { PrStateTone } from "@/lib/pr/prState";
 import type { Tone } from "./model";
 
 /**

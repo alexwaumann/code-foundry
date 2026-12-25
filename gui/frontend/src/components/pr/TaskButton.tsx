@@ -4,10 +4,10 @@ import { Tip } from "@/components/ui/tooltip";
 import { openThread } from "@/stores/openThread";
 import { runPrTask, taskKey, usePrTasksStore } from "@/stores/prTasks";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import type { TaskKind } from "./readiness";
-import type { TaskMenu } from "./reviewRouting";
+import type { TaskKind } from "@/lib/pr/readiness";
+import type { TaskMenu } from "@/lib/pr/reviewRouting";
 import { SplitButton } from "./SplitButton";
-import type { TaskTarget } from "./taskRouting";
+import type { TaskTarget } from "@/lib/pr/taskRouting";
 
 const targetKey = (t: TaskTarget): string => (t.threadId === null ? "new" : `${t.kind}:${t.threadId}`);
 

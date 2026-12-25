@@ -13,8 +13,8 @@ const drawn = vi.hoisted(() => vi.fn());
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-vi.mock("./PrBits", async (orig) => {
-  const real = await orig<typeof import("./PrBits")>();
+vi.mock("@/lib/pr/PrBits", async (orig) => {
+  const real = await orig<typeof import("@/lib/pr/PrBits")>();
   return {
     ...real,
     Diff: (props: { pr: PullRequestView }) => {

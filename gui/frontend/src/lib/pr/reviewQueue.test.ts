@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PrNeedView, PullRequestView, ReviewEntryView } from "@/api/gh";
-import { asksForReview } from "@/components/pr/review";
+import { asksForReview } from "@/lib/pr/review";
 import { needsReviewCount, reviewNeed, reviewQueue, type NeedsWhy, type Verdict } from "./reviewQueue";
 
 const review = (author: string, state: string): ReviewEntryView => ({ author, state, submittedAtMs: 1, commitSha: "h" });

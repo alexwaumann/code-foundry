@@ -8,7 +8,7 @@ const tableWidth = vi.hoisted(() => ({ px: 1100 }));
 vi.mock("@/lib/useWidth", () => ({ useWidth: () => [{ current: null }, tableWidth.px] }));
 
 const { MergedRow, OtherPrRow, PrTable } = await import("./PrRows");
-const { groupByRepo, otherStatus, tableItems } = await import("./pageModel");
+const { groupByRepo, otherStatus, tableItems } = await import("@/lib/pr/pageModel");
 
 /**
  * The Pull Requests page's tables: the columns a table shows at its width, in header

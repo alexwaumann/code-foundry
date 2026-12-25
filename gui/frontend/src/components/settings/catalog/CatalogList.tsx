@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { VirtualStack } from "@/components/pr/VirtualStack";
+import { VirtualStack } from "@/lib/VirtualStack";
 import { cn } from "@/lib/utils";
 import { countWords } from "./model";
 

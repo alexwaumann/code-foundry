@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Activity, CheckCircle2, ChevronRight, CircleAlert, Clock, X } from "lucide-react";
-import { VirtualStack } from "@/components/pr/VirtualStack";
+import { VirtualStack } from "@/lib/VirtualStack";
 import { StatusCircle } from "@/components/status/StatusCircle";
 import { useThreadActivity } from "@/components/thread/activity";
 import { useThreadCtx } from "@/components/thread/context";

@@ -17,11 +17,11 @@ import { learnCorrections } from "@/stores/dictationLearning";
 import { submitReview, usePrPanelStore } from "@/stores/prPanel";
 import { clearReviewDraft, closeReviewDialog, reviewDialogShows, setReviewDraft, useReviewDialogStore, type ReviewDraft } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { composerKeyAction } from "./keys";
+import { composerKeyAction } from "@/lib/pr/keys";
 import { PrDialogHeading } from "./PrDialogHeading";
-import { canSubmit, disabledVerdicts, OWN_PULL_REQUEST_NOTE, reviewHint, VERDICT_SPECS, VERDICTS, type Verdict } from "./review";
+import { canSubmit, disabledVerdicts, OWN_PULL_REQUEST_NOTE, reviewHint, VERDICT_SPECS, VERDICTS, type Verdict } from "@/lib/pr/review";
 import { verdictIcons } from "./reviewIcons";
-import { statusPill } from "./tones";
+import { statusPill } from "@/lib/pr/tones";
 
 /** The badge per verdict: its icon in the verdict's tone (Comment the review's eye, quiet). */
 const badge: Record<Verdict, { icon: LucideIcon; className: string }> = {

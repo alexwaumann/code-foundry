@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { prStateLook } from "@/components/prs/prState";
+import { prStateLook } from "@/lib/pr/prState";
 import { useLinkedPrViews } from "@/components/sidebar/useLinkedPrs";
 import { cn } from "@/lib/utils";
 import type { Tab } from "@/shell/host";

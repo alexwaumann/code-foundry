@@ -9,8 +9,8 @@
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { listReviewerCandidates, parseMergeResult, parseRevertResult, type MergeMethodView, type PullRequestDetailView } from "@/api/gh";
-import { mergeArgs } from "@/components/pr/merge";
-import type { Verdict } from "@/components/pr/review";
+import { mergeArgs } from "@/lib/pr/merge";
+import type { Verdict } from "@/lib/pr/review";
 import { copyText } from "@/lib/clipboard";
 import type { TaskItem } from "@/lib/taskItems";
 import { pullRequestTab, type PrRef } from "@/surfaces/pullrequestTarget";

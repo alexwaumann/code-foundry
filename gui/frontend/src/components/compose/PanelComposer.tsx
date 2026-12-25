@@ -10,7 +10,7 @@ import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { cn } from "@/lib/utils";
 import { focusPaneOf } from "@/shell/paneBox";
 import { learnCorrections } from "@/stores/dictationLearning";
-import { composerKeyAction } from "./keys";
+import { composerKeyAction } from "@/lib/pr/keys";
 
 /**
  * Sizes the textarea to its text, from its 3 rows up to its max-height (6 rows), past

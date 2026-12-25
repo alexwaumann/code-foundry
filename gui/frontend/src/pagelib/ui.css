@@ -10,7 +10,7 @@
 @import "../components/ui/menu.css";
 
 @source "../components/ui";
-@source "../components/prs/RowList.tsx";
+@source "../lib/RowList.tsx";
 @source "../lib/NavRow.tsx";
 @source "./MarkdownFence.tsx";
 @source "./code/Cut.tsx";

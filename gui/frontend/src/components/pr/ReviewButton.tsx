@@ -6,9 +6,9 @@ import { pullRequestDiffResource } from "@/stores/prDiff";
 import { useReviewingVerdict } from "@/stores/prPanel";
 import { draftVerdict, openReviewDialog } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { asksForReview, disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "./review";
+import { asksForReview, disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "@/lib/pr/review";
 import { yourReviewIcon } from "./reviewIcons";
-import { toneBadge } from "./tones";
+import { toneBadge } from "@/lib/pr/tones";
 
 const sizes = {
   default: "h-7 gap-1 px-2 text-label",

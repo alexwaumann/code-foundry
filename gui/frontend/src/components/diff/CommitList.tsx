@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CompareCommitView, CompareLogView } from "@/api/compare";
-import { Age } from "@/components/prs/PrBits";
-import { RowList } from "@/components/prs/RowList";
+import { Age } from "@/lib/pr/PrBits";
+import { RowList } from "@/lib/RowList";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useNav, type NavItem } from "@/lib/nav";
 import { NavProvider, NavRow } from "@/lib/NavRow";

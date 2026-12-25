@@ -12,7 +12,7 @@ import { pullRequestDiffResource, warmPullRequestDiff } from "@/stores/prDiff";
 import { innerTabOf, refreshPullRequest, setInnerTab, usePrPanelStore, type PrInnerTab } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { Banner } from "./Banner";
-import { ago, timeline } from "./model";
+import { ago, timeline } from "@/lib/pr/model";
 import { PrAskComposer } from "./PrAskComposer";
 import { DiffButton } from "./DiffButton";
 import { PrHeader } from "./PrHeader";
@@ -20,9 +20,9 @@ import { PrMenu } from "./PrMenu";
 import { OrderToggle, PrOverview } from "./PrOverview";
 import { PrTimeline } from "./PrTimeline";
 import { HeaderStatus, SeededHeaderStatus, SeededReadinessCards } from "./ReadinessBox";
-import { useReadiness, useSeedReadiness } from "./useReadiness";
-import { detailFresh, statusTone } from "./readiness";
-import { seedDetail } from "./seed";
+import { useReadiness, useSeedReadiness } from "@/lib/pr/useReadiness";
+import { detailFresh, statusTone } from "@/lib/pr/readiness";
+import { seedDetail } from "@/lib/pr/seed";
 
 const innerTabs: { id: PrInnerTab; label: string; testId: string }[] = [
   { id: "overview", label: "Overview", testId: "pr-tab-overview" },

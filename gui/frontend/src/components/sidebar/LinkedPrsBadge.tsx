@@ -1,5 +1,5 @@
-import { toneText } from "@/components/pr/tones";
-import { prStateLook } from "@/components/prs/prState";
+import { toneText } from "@/lib/pr/tones";
+import { prStateLook } from "@/lib/pr/prState";
 import { threadKey } from "@/lib/tree";
 import { cn } from "@/lib/utils";
 import { pullRequestDetailResource, pullRequestKey } from "@/stores/gh";

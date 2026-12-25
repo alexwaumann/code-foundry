@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { prStateLook } from "@/components/prs/prState";
+import { prStateLook } from "@/lib/pr/prState";
 import { useNow } from "@/lib/clock";
 import { prKey } from "@/lib/knownPrs";
 import { threadLabel } from "@/lib/prompt";

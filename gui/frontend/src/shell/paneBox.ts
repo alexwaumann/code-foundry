@@ -1,6 +1,6 @@
 /**
  * A pane's box (components/shell/PaneView.tsx) as what a surface inside it reaches for: popups
- * keep inside it (their collision boundary, components/pr/keys.ts usePanelBoundary), and a surface
+ * keep inside it (their collision boundary, lib/pr/keys.ts usePanelBoundary), and a surface
  * part that closes (a pull request's Ask or Review composer) hands the keyboard back to it, so the
  * pane's keys (its surface's own, SurfaceSpec.onKey) keep working. One mark on every open pane,
  * whatever it shows: no surface marks its own box.

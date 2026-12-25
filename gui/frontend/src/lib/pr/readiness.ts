@@ -5,7 +5,7 @@
  * only says what the detail shows.
  */
 import type { CheckView, PullRequestDetailView, PullRequestReviewerView } from "@/api/gh";
-import { reviewNeed } from "@/components/prs/reviewQueue";
+import { reviewNeed } from "@/lib/pr/reviewQueue";
 import { ago, checkTone, threadLocation, type Tone } from "./model";
 import { asksForReview, reviewVisible, sameLogin } from "./review";
 

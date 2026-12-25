@@ -1,6 +1,6 @@
 import { CircleCheck, CircleDashed, CircleDot, CircleX } from "lucide-react";
 import type { CheckRollupView, PrStateView, PullRequestView } from "@/api/gh";
-import { prStateText, toneText } from "@/components/pr/tones";
+import { prStateText, toneText } from "@/lib/pr/tones";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";

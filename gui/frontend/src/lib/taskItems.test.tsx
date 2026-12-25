@@ -5,7 +5,7 @@ import type { TaskItem } from "./taskItems";
 
 vi.mock("@/stores/gh", () => ({ openUrl: vi.fn() }));
 
-const { Markdown } = await import("@/components/pr/Markdown");
+const { Markdown } = await import("@/components/markdown/Markdown");
 
 afterEach(cleanup);
 

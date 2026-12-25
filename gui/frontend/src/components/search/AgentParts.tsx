@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Loader2, X } from "lucide-react";
 import type { AgentHitView, AgentStepView, SearchEntryView } from "@/api/search";
-import { Markdown, type MarkdownExtras } from "@/components/pr/Markdown";
+import { Markdown, type MarkdownExtras } from "@/components/markdown/Markdown";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
 import { answerPreview, summaryLine } from "@/lib/agentSearch";
 import { dayLabel } from "@/lib/threadSearch";
@@ -85,7 +85,7 @@ function AnswerRef({ n, tight, onRef }: { n: number; tight: boolean; onRef: ((n:
 
 /**
  * The answer as markdown, inert (the model's text, from old thread content: no links,
- * images or raw HTML; components/pr/Markdown). Its [n] are small numbered markers for the
+ * images or raw HTML; components/markdown/Markdown). Its [n] are small numbered markers for the
  * hits it has; one with no such hit stays as typed, as it points at nothing.
  */
 export function AnswerText({ answer, hits, onRef, className }: { answer: string; hits: readonly Pick<AgentHitView, "n">[]; onRef?: (n: number) => void; className?: string }) {

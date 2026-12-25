@@ -4,7 +4,7 @@ import { openPrBesidePage, PR_PANE, SLUG } from "./shell-pages";
 
 /**
  * The pull request page's review rows: screenshots only. Routing, labels, lines and which
- * command each button runs are tested in vitest (src/components/pr/reviewRouting.test.ts,
+ * command each button runs are tested in vitest (src/lib/pr/reviewRouting.test.ts,
  * PrTasks.test.tsx, readiness.test.ts). SHOTS=<dir> saves the pull request's pane with
  * #139's "Your review is requested" row in each state (no review thread; Refactor sidebar
  * tree reviewed an older head; it reviewed this head, then is reviewing it), the menu of the

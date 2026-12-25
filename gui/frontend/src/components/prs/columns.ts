@@ -3,7 +3,7 @@
  * for, dropping the least important first as it narrows. Pure.
  */
 import { fitColumns } from "@/components/table/fit";
-import type { Section } from "./pageModel";
+import type { Section } from "@/lib/pr/pageModel";
 
 export type Column = "Repository" | "#" | "Author" | "Title" | "Why" | "Your review" | "Status" | "Checks" | "Comments" | "Diff" | "Age" | "Merged";
 

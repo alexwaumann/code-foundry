@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { NamedTagKind } from "@/lib/namedTags";
 import type { TagKind } from "@/lib/prompt";
-import type { PrStateTone } from "@/components/prs/prState";
+import type { PrStateTone } from "@/lib/pr/prState";
 
 /**
  * The accent of a text tag, as `--chip-accent`: a theme token, so it follows the scheme.
@@ -23,7 +23,7 @@ export const TAG_ACCENT: Record<Exclude<TagKind, "image" | NamedTagKind>, string
 /** The accent of a named tag: a thread's, since it too names a record by its id. */
 export const NAMED_ACCENT = TAG_ACCENT.thread;
 
-/** A pull request tag's accent per state tone (components/prs/prState.ts): open, merged, closed, draft or unknown. */
+/** A pull request tag's accent per state tone (lib/pr/prState.ts): open, merged, closed, draft or unknown. */
 export const PR_ACCENT: Record<PrStateTone, string> = {
   emerald: "[--chip-accent:var(--cf-success)]",
   violet: "[--chip-accent:var(--cf-highlight)]",

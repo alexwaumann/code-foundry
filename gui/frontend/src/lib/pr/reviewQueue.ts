@@ -1,5 +1,5 @@
 import type { PrNeedView, PullRequestView } from "@/api/gh";
-import { sameLogin, type YourReview } from "@/components/pr/review";
+import { sameLogin, type YourReview } from "@/lib/pr/review";
 import { pullRequestKey } from "@/stores/gh";
 
 /** Why a pull request needs the viewer's review: the daemon's reason (internal/store/gh/pr_needs.go). */
