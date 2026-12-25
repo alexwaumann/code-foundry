@@ -60,6 +60,13 @@ func (s *Store) ReviewerCandidates(ctx context.Context, slug string, number int,
 	owner, name := splitSlug(k.slug)
 	return submitRead(ctx, s, "candidates|"+k.String()+"|"+query, func(ctx context.Context) (ReviewerCandidates, error) {
 		now := s.opts.Now()
+		if query == "" {
+			// A write that was ahead in the queue has left it since. GitHub's answer would take its
+			// place, and whoever reads next, as a page that waits for that write, would have to ask too.
+			if requested, ok := s.reviewers.written(k, now); ok {
+				return ReviewerCandidates{Candidates: requested}, nil
+			}
+		}
 		repoUsers, repoTruncated, repoCached := s.reviewers.repo(k.slug, now)
 		if query != "" && repoCached && !repoTruncated {
 			if author, requested, prOK := s.reviewers.pr(k, now); prOK {
