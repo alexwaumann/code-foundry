@@ -28,8 +28,8 @@ import (
 // name, nothing required is missing, and an enum has one of its values. A pageapi.Thread
 // among them is the thread of the page's tab, or for an operation on a thread the one that a
 // trusted HTML file named. The manager also decides who may read, so a Reader is never told
-// who asks, only for an operation that is WhileOpen how long the page stays (OpenPage). A
-// panic in a Reader fails the call with the code failed.
+// who asks, only for a PageBound one how long the page that reads once stays. A panic in a
+// Reader fails the call with the code failed.
 type Reader[A, V any] interface {
 	// Normalize checks what the declaration cannot say and rewrites the arguments to one
 	// spelling. Pages whose arguments are then equal share one read and one watch, so two
@@ -53,18 +53,25 @@ type Reader[A, V any] interface {
 
 type openPageKey struct{}
 
-// WithOpenPage tells the provider of an operation that is WhileOpen that page ends when the
-// page that asks closes, or may not go on.
+// WithOpenPage says that a read of an operation that is ForOpenPage is a page's, whose page
+// ends when the page that asks closes, or may not go on (PageBound).
 func WithOpenPage(ctx, page context.Context) context.Context {
 	return context.WithValue(ctx, openPageKey{}, page)
 }
 
-// OpenPage is for the Read of an operation that is WhileOpen: a context that ends with the
-// page that asks. There is none for a page that nobody keeps open, such as one that closed
-// meanwhile.
-func OpenPage(ctx context.Context) (context.Context, bool) {
+// openPageOf is the page of WithOpenPage. There is none for a page that nobody keeps open, such
+// as one that closed meanwhile.
+func openPageOf(ctx context.Context) (context.Context, bool) {
 	page, ok := ctx.Value(openPageKey{}).(context.Context)
 	return page, ok && page.Err() == nil
+}
+
+// PageBound is for the Reader of a value that has more for an open page that reads it once, such
+// as an address that works for that page only and until it closes. ForPage adds it to v, the
+// value that Read gave, for page, a context that ends with that page. A watch, and a read of a
+// caller with no open page, never have it, and a page's read is shared with no other caller.
+type PageBound[A, V any] interface {
+	ForPage(page context.Context, args A, v V) (V, error)
 }
 
 type followedKey struct{}
@@ -223,6 +230,8 @@ type pageCall struct {
 	// readers are the threads that the read answers to (ReaderGuard): an agent's, or the owners
 	// of an HTML page. None for the user, a plugin and a page that is nobody's.
 	readers []string
+	// page ends with the open page that reads once (PageBound); nil for a watch and for no page.
+	page context.Context
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -264,6 +273,17 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		key, read, more := keyOf(op, args), r.Read, changes
 		if drop != nil {
 			key.args += " kept"
+		}
+		if b, ok := r.(PageBound[A, V]); ok && call.page != nil {
+			key.args += fmt.Sprintf("\x00page %p", call.page) // what is for one page is not another's
+			all, page := read, call.page
+			read = func(ctx context.Context, a A) (V, error) {
+				v, err := all(ctx, a)
+				if err != nil {
+					return v, err
+				}
+				return b.ForPage(page, a, v)
+			}
 		}
 		if p, ok := r.(Parted[A, V]); ok {
 			part := p.Part(call.fields)

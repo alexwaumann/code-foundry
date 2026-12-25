@@ -390,13 +390,15 @@ func commandToProto(c command.Listed) *v1.Command {
 		})
 	}
 	return &v1.Command{
-		Name:                 c.Name,
-		Title:                c.Title,
-		Description:          c.Description,
-		Category:             c.Category,
-		Args:                 args,
-		Keybindings:          c.Keybindings,
-		Available:            c.Available,
+		Name:        c.Name,
+		Title:       c.Title,
+		Description: c.Description,
+		Category:    c.Category,
+		Args:        args,
+		Keybindings: c.Keybindings,
+		// What the window offers is the command's own call, which CallWhen can narrow: a key
+		// and the palette run it without arguments.
+		Available:            c.Available && (len(c.Calls) == 0 || c.Calls[0].Available),
 		RequiresConfirmation: c.Confirm != "",
 		ReadOnly:             c.ReadOnly,
 		NoPalette:            c.NoPalette,

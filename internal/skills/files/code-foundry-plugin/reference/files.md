@@ -10,9 +10,8 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone). |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone), and in a page's read, not a watch, `url` (below). |
 | "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). Also an image or a PDF sent to a thread, by the path in its message, in parts of 1 MiB. |
-| "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `etag`. |
 
 In React, use [the hooks](#a-file-in-react), which do all that follows.
 
@@ -128,21 +127,21 @@ one of the page's watches. Images in `Markdown` hold none.
 
 ## Images, PDFs, video and audio
 
-"file.url" gives an address to put in `src`, or to hand to `fetch` or a library such as
-PDF.js. Use it for what is shown, and "file.read" for text.
+A page's read of "file.stat" has `url`, an address to put in `src`, or to hand to `fetch` or
+a library such as PDF.js: a watch has none. Use it for what is shown, and "file.read" for text.
 
 ```js
 const img = document.querySelector("img")
 cfView.watch("file.stat", { path }, async (stat) => {
   if (!stat.ok || !stat.data.exists) return
-  const file = await cfView.read("file.url", { path })
-  if (file.ok) img.src = file.data.url
+  const file = await cfView.read("file.stat", { path })
+  if (file.ok && file.data.url) img.src = file.data.url
 })
 ```
 
 - The address is for this page only and works until the page closes. Never save it or put it
   in a link for another page. If it stops working while the page is open, as after Code
-  Foundry restarts, ask again.
+  Foundry restarts, ask again. A folder, nothing, and a file that cannot be opened have none.
 - It serves the file that is at the path when it is used. A file that changed gets another
   address, so the element loads it again: ask when `etag` is another one.
 - Video and audio seek, and `fetch` takes a `Range` header for a part. The `ETag` of an

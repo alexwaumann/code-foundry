@@ -10,9 +10,11 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
 // diff.open: what a thread shows in a Diff tab, or a pull request's diff. Its check is the tab's own read
@@ -27,6 +29,9 @@ const (
 	diffSourceHelp = "working, staged, merge-base, or any branch, tag or sha"
 )
 
+// diffSides are --side's values: which version of the file --line counts in.
+var diffSides = []string{"head", "base"}
+
 // diffHides are --hide's values: the parts of the tab it can take away. The user can
 // always bring them back from the tab.
 var diffHides = []string{"compare", "files"}
@@ -36,13 +41,17 @@ func diffArgs() []ArgSpec {
 	return []ArgSpec{
 		{Name: "path", Type: Path, Positional: true, Repeatable: true, Description: "A changed file or directory in one of the thread's checkouts: absolute, or relative to --worktree (default: the current directory). " +
 			"One file is selected in the whole list; more than one, or a directory, gets a tab of its own listing only them. The checkout's root, or none: every changed file. " +
-			"One that matches no changed file is named in a warning; if none does, the call is refused. Of a pull request: the file to show, relative to the repository"},
+			"One that matches no changed file is named in a warning; if none does, the call is refused. Of a pull request: the file to show, in the thread's checkout of its repository"},
 		{Name: "project", Type: String, Description: "The project of --worktree (default: the one it is a checkout of)"},
 		{Name: "worktree", Type: Path, Description: "Which of the thread's checkouts (default: the one the paths are in, else the thread's own)"},
 		{Name: "repo", Type: String, Description: `A pull request's diff instead: its GitHub repository, "owner/name", with --number`},
 		{Name: "number", Type: Int, Description: "The pull request's number, with --repo"},
 		{Name: "base", Type: String, Description: "The older side: " + diffSourceHelp + " (default: merge-base, where the branch left its base)"},
 		{Name: "head", Type: String, Description: "The newer side: " + diffSourceHelp + " (default: working, the files on disk)"},
+		{Name: "commit", Type: String, Description: "One commit's changes instead: a sha, branch, tag or HEAD~2, compared with its first parent. Not with --base, --head or --scope"},
+		{Name: "line", Type: Int, Description: "1-based line of the one file in --path to scroll to and mark, as --side numbers it"},
+		{Name: "end-line", Type: Int, Description: "The last line of a range that begins at --line"},
+		{Name: "side", Type: Enum, Enum: diffSides, Default: "head", Description: "Which version of the file --line counts in: head (the newer one) or base (the older one)"},
 		notForPages(ArgSpec{Name: "scope", Type: Enum, Enum: []string{"working", "branch"}, Default: "working",
 			Description: "working: the base against the file on disk, uncommitted changes included; branch: against the last commit. Not with --base or --head"}),
 		notForPages(ArgSpec{Name: "title", Type: String, Description: fmt.Sprintf("Name a tab of your own with this; the same title updates the same tab. Without one, a side (--base, --head, --scope), --note, --hide or a narrowed list still get a tab of their own, and the rest pick a file in the checkout's. At most %d characters", maxDiffTitle)}),
@@ -74,6 +83,16 @@ func diffSource(v string, def v1.DiffSourceKind) (*v1.DiffSource, string) {
 func diffSources(a Args) (base, head *v1.DiffSource, baseParam, headParam string, err error) {
 	if a.Given("scope") && (a.String("base") != "" || a.String("head") != "") {
 		return nil, nil, "", "", InvalidArg("scope", "says the same as --base and --head: give one or the other")
+	}
+	if c := a.String("commit"); c != "" {
+		for _, arg := range []string{"base", "head", "scope"} {
+			if a.Given(arg) {
+				return nil, nil, "", "", InvalidArg("commit", "is both sides, the commit and its parent: not with --%s", arg)
+			}
+		}
+		base, baseParam = diffSource(c+"^", v1.DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE)
+		head, headParam = diffSource(c, v1.DiffSourceKind_DIFF_SOURCE_KIND_WORKING_TREE)
+		return base, head, baseParam, headParam, nil
 	}
 	base, baseParam = diffSource(a.String("base"), v1.DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE)
 	head, headParam = diffSource(a.String("head"), v1.DiffSourceKind_DIFF_SOURCE_KIND_WORKING_TREE)
@@ -187,6 +206,25 @@ func diffHideParam(a Args) (string, error) {
 	return strings.Join(hide, ","), nil
 }
 
+// diffLine is --line with --end-line, 0 for none. --side says which version of the file
+// counts it, so it is nothing without one.
+func diffLine(a Args) (int, error) {
+	line, err := fileLine(a)
+	if err == nil && line == 0 && a.Given("side") {
+		return 0, InvalidArg("side", "says which version --line counts in: give --line too")
+	}
+	return line, err
+}
+
+// diffAtLine adds the line that a diff tab marks at its file, and the side whose numbers it
+// has when that is the base (gui/frontend/src/surfaces/diffTarget.ts).
+func diffAtLine(params map[string]string, a Args, line int) {
+	atLine(params, line, a.Int("end-line"))
+	if line > 0 && a.String("side") == "base" {
+		params["side"] = "base"
+	}
+}
+
 // diffText is a --title or --note as the tab may show it, within limit characters.
 func diffText(a Args, name string, limit int) (string, error) {
 	s := plainNote(a.String(name))
@@ -257,7 +295,7 @@ func (d ViewDeps) runDiffOpen(ctx context.Context, uctx Context, a Args) (Result
 // runPRDiff is diff.open of a pull request: its diff tab, at the file of --path, beside the
 // thread or, without one, in a tab of no thread.
 func (d ViewDeps) runPRDiff(ctx context.Context, uctx Context, a Args) (Result, error) {
-	for _, arg := range []string{"worktree", "project", "base", "head", "scope", "title", "note", "hide"} {
+	for _, arg := range []string{"worktree", "project", "base", "head", "scope", "commit", "title", "note", "hide"} {
 		if a.Given(arg) {
 			return Result{}, InvalidArg(arg, "a pull request's diff is all of it: --%s is for a checkout's", arg)
 		}
@@ -269,18 +307,67 @@ func (d ViewDeps) runPRDiff(ctx context.Context, uctx Context, a Args) (Result, 
 	if slug == "" || a.Int("number") <= 0 {
 		return Result{}, InvalidArg("number", "a pull request is --repo owner/name and --number")
 	}
+	line, err := diffLine(a)
+	if err != nil {
+		return Result{}, err
+	}
 	params := map[string]string{"slug": slug, "number": strconv.Itoa(a.Int("number"))}
-	if p := a.String("path"); p != "" {
-		if strings.Contains(p, "\n") || filepath.IsAbs(p) || p == ".." || strings.HasPrefix(p, "../") {
-			return Result{}, InvalidArg("path", "one file, relative to the repository")
+	if p := a.Path("path"); p != "" {
+		rel, err := d.prDiffPath(ctx, uctx, a, slug, p)
+		if err != nil {
+			return Result{}, err
 		}
-		params["path"], params[core.SeqParam] = p, openedNow()
+		params["path"], params[core.SeqParam] = rel, openedNow()
+		diffAtLine(params, a, line)
+	} else if line > 0 {
+		return Result{}, InvalidArg("line", "is a line of one file: give it with --path")
 	}
 	out, err := openItem(ctx, tabs{d.Layout}, d.Emitter, uctx, a, a.String("thread"), tabPRDiff, params)
 	if err != nil {
 		return Result{}, err
 	}
 	return out.result(uctx), nil
+}
+
+// prDiffPath is --path of a pull request's diff as the tab takes it, relative to the
+// repository. The CLI makes a path absolute, so it is in one of the caller's checkouts: the
+// thread's, --context-worktree, or one of a project whose GitHub repository is slug. Which of
+// the first two is the pull request's is not checked: a file that is not in its diff is no
+// error there.
+func (d ViewDeps) prDiffPath(ctx context.Context, uctx Context, a Args, slug, p string) (string, error) {
+	if strings.Contains(p, "\n") {
+		return "", InvalidArg("path", "one file of the pull request")
+	}
+	t := &v1.Thread{}
+	if id := a.String("thread"); id != "" && d.Thread != nil {
+		got, err := d.Thread.Get(ctx, id, false)
+		if err != nil {
+			return "", err
+		}
+		t = proto.Clone(got).(*v1.Thread)
+	}
+	if uctx.ActiveWorktreePath != "" {
+		t.CheckoutPaths = append(t.CheckoutPaths, &v1.ThreadCheckoutPath{Path: uctx.ActiveWorktreePath})
+	}
+	if d.Projects != nil {
+		projects, err := d.Projects.List(ctx)
+		if err != nil {
+			return "", err
+		}
+		for _, pr := range projects {
+			if !strings.EqualFold(pr.GetGithubSlug(), slug) {
+				continue
+			}
+			for _, w := range pr.GetWorktrees() {
+				t.CheckoutPaths = append(t.CheckoutPaths, &v1.ThreadCheckoutPath{Path: w.GetPath()})
+			}
+		}
+	}
+	_, _, rel, ok := checkoutOf(t, p)
+	if !ok || rel == "" {
+		return "", InvalidArg("path", "%s is not a file in a checkout of %s, of the thread or of --context-worktree, so it has no place in the pull request", p, slug)
+	}
+	return rel, nil
 }
 
 // runPanelDiff is diff.open of a checkout. A tab of the thread's own names the thread that
@@ -335,11 +422,26 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	if err != nil {
 		return nil, nil, err
 	}
-	res, err := d.Diffs.CompareWorktree(ctx, connect.NewRequest(&v1.CompareWorktreeRequest{ProjectId: c.project, Path: c.root, Base: base, Head: head, Paths: c.rels}))
+	line, err := diffLine(a)
 	if err != nil {
 		return nil, nil, err
 	}
-	m := res.Msg
+	compare := func(base *v1.DiffSource) (*v1.CompareWorktreeResponse, error) {
+		res, err := d.Diffs.CompareWorktree(ctx, connect.NewRequest(&v1.CompareWorktreeRequest{ProjectId: c.project, Path: c.root, Base: base, Head: head, Paths: c.rels}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	m, err := compare(base)
+	commit := a.String("commit") != ""
+	if commit && (err != nil || m.GetError() != "") {
+		// A root commit has no parent: its changes are all of its files.
+		m, err = compare(&v1.DiffSource{Kind: v1.DiffSourceKind_DIFF_SOURCE_KIND_REF, Ref: project.EmptyTree})
+	}
+	if err != nil {
+		return nil, nil, err
+	}
 	branch := a.String("scope") == "branch"
 	switch {
 	case m.GetError() != "":
@@ -356,6 +458,12 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	if c.root == t.GetWorktreePath() {
 		params["own"] = "1"
 	}
+	if commit {
+		// The tab's commit mode (gui/frontend/src/components/diff/commits.ts): both sides as
+		// the commits they resolved to, so that the tab shows that commit after a branch moves.
+		baseParam, headParam = "ref:"+m.GetBase().GetSha(), "ref:"+m.GetHead().GetSha()
+		params["commit"] = m.GetHead().GetSha()
+	}
 	for k, v := range map[string]string{"base": baseParam, "head": headParam, "title": title, "note": note, "hide": hide} {
 		if v != "" {
 			params[k] = v
@@ -367,12 +475,16 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 		if old := m.GetFiles()[i].GetOldPath(); old != "" {
 			params["oldPath"] = old
 		}
+		diffAtLine(params, a, line)
 	} else if len(c.rels) > 0 {
 		params["paths"] = strings.Join(listed, "\n")
 	}
+	if line > 0 && params["path"] == "" {
+		return nil, nil, InvalidArg("line", "is a line of one changed file: give that file alone with --path")
+	}
 	// Anything but choosing a file is the thread's, in a tab of its own: the checkout's is the
 	// user's. A side counts as given, default or not: the own tab may compare something else.
-	if a.Given("base") || a.Given("head") || a.Given("scope") || title != "" || note != "" || hide != "" || params["paths"] != "" {
+	if a.Given("base") || a.Given("head") || a.Given("scope") || commit || title != "" || note != "" || hide != "" || params["paths"] != "" {
 		params["thread"] = asker
 	}
 	return params, warnings, nil

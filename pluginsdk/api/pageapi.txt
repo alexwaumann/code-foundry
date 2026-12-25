@@ -520,8 +520,12 @@ DiffGetArgs.Paths []string `json:"paths,omitempty"`
 type DiffOpenArgs struct
 DiffOpenArgs embeds DiffTarget
 DiffOpenArgs.Base string `json:"base,omitempty"`
+DiffOpenArgs.Commit string `json:"commit,omitempty"`
+DiffOpenArgs.EndLine int `json:"endLine,omitempty" min:"1"`
 DiffOpenArgs.Head string `json:"head,omitempty"`
+DiffOpenArgs.Line int `json:"line,omitempty" min:"1"`
 DiffOpenArgs.Path []string `json:"path,omitempty"`
+DiffOpenArgs.Side DiffSide `json:"side,omitempty"`
 DiffOpenArgs.Thread Thread `json:"thread,omitempty"`
 type DiffSide string
 DiffSide has "base"
@@ -904,11 +908,6 @@ func (*Error) Error() string
 func (*Error) Unwrap() error
 type ErrorCode string
 func (ErrorCode) KeepsValue() bool
-type FileAddress struct
-FileAddress.Etag string `json:"etag"`
-FileAddress.MIME string `json:"mime"`
-FileAddress.Size int `json:"size"`
-FileAddress.URL string `json:"url"`
 type FileAppsArgs struct
 FileAppsArgs.Refresh bool `json:"refresh,omitempty"`
 type FileAppsResult struct
@@ -947,6 +946,7 @@ FileInfo.OutsideHome bool `json:"outsideHome"`
 FileInfo.Path string `json:"path"`
 FileInfo.RealPath string `json:"realPath,omitempty"`
 FileInfo.Size int `json:"size"`
+FileInfo.URL string `json:"url,omitempty"`
 FileInfo.Unsaved bool `json:"unsaved"`
 FileInfo.Viewable bool `json:"viewable"`
 type FileMatch struct
@@ -3156,8 +3156,7 @@ var FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage)
 var FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage)
 var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
-var FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage)
-var FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage)
+var FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage)
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)

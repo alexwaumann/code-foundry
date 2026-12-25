@@ -18,8 +18,8 @@ export interface PageOperation {
   kind: "read" | "action" | "navigation";
   /** A read that can also be watched. */
   watch: boolean;
-  /** What it returns works only until the page that asked closes. */
-  whileOpen?: true;
+  /** A page's read, not a watch, has more while the page is open, such as file.stat's url: the daemon must know that it is. */
+  forOpenPage?: true;
   /** A page may ask for the value ahead of the read or watch that needs it. */
   prefetch?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
@@ -183,6 +183,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       base: { type: "string", required: false },
       head: { type: "string", required: false },
       path: { type: "strings", required: false },
+      commit: { type: "string", required: false },
+      line: { type: "number", required: false, min: 1 },
+      endLine: { type: "number", required: false, min: 1 },
+      side: { type: "string", required: false, values: ["base", "head"] },
     },
     argsLimit: 8192,
     changes: [],
@@ -367,14 +371,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["file.stat", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      path: { type: "string", required: true },
-      base: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["file.url", {
-    kind: "read", watch: false, whileOpen: true, needs: "", args: {
+    kind: "read", watch: true, forOpenPage: true, prefetch: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },

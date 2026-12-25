@@ -29,8 +29,17 @@ type diffShowArgs struct {
 	pageapi.CheckoutTarget
 	Base   *pageapi.DiffSource `json:"base,omitempty"`
 	Head   *pageapi.DiffSource `json:"head,omitempty"`
+	Commit string              `json:"commit,omitempty"`
 	Path   string              `json:"path,omitempty"`
-	Thread pageapi.Thread      `json:"thread,omitempty"`
+	lineMark
+	Thread pageapi.Thread `json:"thread,omitempty"`
+}
+
+// lineMark is the line of its file that a diff tab goes to and marks.
+type lineMark struct {
+	Line    int              `json:"line,omitempty"`
+	EndLine int              `json:"endLine,omitempty"`
+	Side    pageapi.DiffSide `json:"side,omitempty"`
 }
 
 // prRevision names a pull request at one head commit.
@@ -77,4 +86,5 @@ type prFileVersion struct {
 type prDiffShowArgs struct {
 	pageapi.PullRequestTarget
 	Path string `json:"path,omitempty"`
+	lineMark
 }

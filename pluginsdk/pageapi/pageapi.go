@@ -101,9 +101,9 @@ type Operation struct {
 	Kind Kind
 	// Watch: a page can also follow the value as it changes. A Read without it is one-shot.
 	Watch bool
-	// WhileOpen: what it returns works until the page that asked closes, so the host tells the
-	// provider how long that is. Never with Watch, whose value pages share.
-	WhileOpen bool
+	// ForOpenPage: a page's read, not a watch, has more while the page that asked is open, such
+	// as an address for that page alone, so the host tells the provider how long that is.
+	ForOpenPage bool
 	// Fixed: the arguments name the value itself, as a commit's SHA does, so an answer from
 	// some seconds ago is as good as a new one. A read that can be watched needs no such
 	// promise: its changes say when an answer is outdated. Where an argument that the name
@@ -194,12 +194,12 @@ func readFixed[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
 	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Fixed: true, Needs: needs, Doc: doc})}
 }
 
-func readWhileOpen[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
-	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, WhileOpen: true, Needs: needs, Doc: doc})}
-}
-
 func watch[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {
 	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs, Doc: doc})}
+}
+
+func watchForOpenPage[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {
+	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, ForOpenPage: true, Needs: needs, Doc: doc})}
 }
 
 func action[A, R any](name string, needs Needs, c changed, doc string) ActionOp[A, R] {
@@ -235,7 +235,7 @@ func Operations() []Operation {
 // Prefetch reports that a page may ask for the value ahead of the read that needs it: the host
 // can tell whether the answer still holds when that read comes.
 func (o Operation) Prefetch() bool {
-	return o.Kind == Read && (o.Watch || o.Fixed) && !o.WhileOpen && o.Needs != InstalledPlugin
+	return o.Kind == Read && (o.Watch || o.Fixed) && o.Needs != InstalledPlugin
 }
 
 // Args are the arguments a plugin's page gives, in the order they are declared. A Thread is

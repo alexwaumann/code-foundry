@@ -22,7 +22,6 @@ func TestResource(t *testing.T) {
 		{"thread.search", true, "cannot be watched"},
 		{"pr.merge", false, "is not a resource"},
 		{"pr.open", false, "is not a resource"},
-		{"file.url", false, "only for an open page"},
 		{"plugin.enable", false, `there is no resource "plugin.enable"`},
 	}
 	for _, tc := range tests {

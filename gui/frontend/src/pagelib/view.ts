@@ -84,10 +84,18 @@ export interface DiffLocation {
    * that. Go to the file when there is a path and this is not the one last followed. It stays when
    * the path goes, and with what the page sets. */
   seq: number;
+  /** The line of the file that the tab was opened at, counted from 1 in the version that `side`
+   * has: mark it, and go to it with the file. Left out without one. It goes when the page sets
+   * another file or other sides. */
+  line?: number;
+  /** The last line of a range from `line`. Left out for one line. */
+  endLine?: number;
+  /** "head", the newer version, or "base". Given with `line`. */
+  side?: "base" | "head";
 }
 
 /** What a page with the role "pr-diff" shows of its pull request. */
-export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
+export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq" | "line" | "endLine" | "side">;
 
 /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
  * view has is its role's. */

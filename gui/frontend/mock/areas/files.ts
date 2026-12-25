@@ -448,7 +448,11 @@ function pageExportCommand(world: World): CommandEntry {
 
 /** commands_file_open_in.go: a file or folder in an editor, or in Finder. A workspace's folder and the settings file are the app's own: Finder shows them without an op. */
 function fileOpenIn(world: World): CommandEntry {
+  // where: the workspace's folder when one is active without a worktree.
+  const where = (worktree: string, workspace: string) => (c: UiContext | undefined) => (!c?.activeWorktreePath && c?.activeWorkspaceId ? workspace : worktree);
   return verb("file.open-in", {
+    dynamicTitle: where("", "Open Workspace in Editor"),
+    rows: { [`file.open-in --app ${FINDER}`]: { dynamicTitle: where("", "Open Workspace in Finder") } },
     when: (c) => !!c?.activeWorktreePath || !!c?.activeWorkspaceId || !c?.activeView || c.activeView === "projects",
     whyUnavailable: () => "no worktree or workspace is active",
     run: async (ctx, a) => {

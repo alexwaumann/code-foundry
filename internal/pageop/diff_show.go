@@ -34,6 +34,11 @@ func (diffShow) Normalize(a *diffShowArgs) error {
 			return bare(err)
 		}
 	}
+	if a.Commit != "" {
+		if err := (project.DiffSource{Kind: project.SourceRef, Ref: a.Commit}).Check(); err != nil {
+			return bare(err)
+		}
+	}
 	if a.Path == "" {
 		return nil
 	}
@@ -70,10 +75,44 @@ func (p diffShow) Find(ctx context.Context, a diffShowArgs) (*layout.Tab, error)
 	if a.Head != nil {
 		tb.Params["head"] = sideParam(*a.Head, pageapi.DiffWorkingTree)
 	}
+	if a.Commit != "" {
+		base, head, err := p.commitSides(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		tb.Params["commit"], tb.Params["base"], tb.Params["head"] = head, "ref:"+base, "ref:"+head
+	}
 	if a.Path != "" {
 		tb.Params["path"], tb.Params["oldPath"], tb.Params[layout.SeqParam] = a.Path, "", openedNow()
+		a.mark(tb.Params)
 	}
 	return tb, nil
+}
+
+// commitSides are the commit that a.Commit names and its first parent, as SHAs: the empty tree
+// for a root commit. The tab's commit mode has both (gui/frontend/src/components/diff/commits.ts),
+// so that it shows that commit after a branch moves.
+func (p diffShow) commitSides(ctx context.Context, a diffShowArgs) (base, head string, err error) {
+	compare := func(base string) (project.WorktreeCompare, error) {
+		req := project.CompareRequest{ProjectID: a.Project, Path: a.Worktree,
+			Base: project.DiffSource{Kind: project.SourceRef, Ref: base}, Head: project.DiffSource{Kind: project.SourceRef, Ref: a.Commit}}
+		if a.Path != "" {
+			req.Paths = []string{a.Path}
+		}
+		return p.Git.Compare(ctx, req)
+	}
+	c, err := compare(a.Commit + "^")
+	if errors.Is(err, project.ErrNotFound) {
+		// A root commit has no parent: its changes are all of its files.
+		c, err = compare(project.EmptyTree)
+	}
+	if errors.Is(err, project.ErrNotFound) {
+		return "", "", fmt.Errorf("%s names no commit in this checkout", a.Commit)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return c.Base.SHA, c.Head.SHA, nil
 }
 
 // worksIn reports whether worktree is the folder the thread works in, so that its Diff tab

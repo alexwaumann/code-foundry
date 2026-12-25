@@ -6,7 +6,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ArtifactResourceQuerySchema, HoldArtifactRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { FileAddress } from "../src/pagelib/operations";
+import type { FileInfo } from "../src/pagelib/operations";
 import { artifactResource, holdArtifact } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
@@ -18,7 +18,7 @@ const world = new World();
 beforeAll(() => new Promise<void>(resolve => { server.listen(0, "127.0.0.1", resolve); }));
 afterAll(() => { server.close(); });
 
-it("gives an open page an address that ends with it, as the daemon does", async () => {
+it("gives an open page's read of file.stat an address that ends with it, as the daemon does", async () => {
   const disk = new MockFiles(() => undefined);
   world.files = disk;
   world.pageLinks = new PageLinks(disk, `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`);
@@ -30,15 +30,15 @@ it("gives an open page an address that ends with it, as the daemon does", async 
   write("0123456789");
   const signal = new AbortController().signal;
   const read = async (path: string, viewId = "v") => JSON.parse(await artifactResource(world,
-    create(ArtifactResourceQuerySchema, { ...page, documentId, resource: "file.url", argsJson: JSON.stringify({ path }), viewId }), signal)) as FileAddress;
+    create(ArtifactResourceQuerySchema, { ...page, documentId, resource: "file.stat", argsJson: JSON.stringify({ path }), viewId }), signal)) as FileInfo & { url: string; etag: string };
   const code = (path: string, viewId?: string) => read(path, viewId).then(() => "", (err: unknown) => (err as ConnectError).findDetails(PageCallFailureSchema)[0]?.code);
 
-  expect(await code("~/notes/one two.png")).toBe("unavailable");
+  expect((await read("~/notes/one two.png")).url).toBeUndefined();
   const view = holdArtifact(world, create(HoldArtifactRequestSchema, { ...page, documentId, viewId: "v" }), signal);
   await view.next();
-  expect(await code("~/notes/one two.png", "other")).toBe("unavailable");
-  expect(await code("~/notes")).toBe("invalid");
-  expect(await code("~/notes/none")).toBe("not-found");
+  expect((await read("~/notes/one two.png", "other")).url).toBeUndefined();
+  expect((await read("~/notes")).url).toBeUndefined();
+  expect((await read("~/notes/none")).url).toBeUndefined();
   expect(await code("~/.ssh/id")).toBe("invalid");
 
   const first = await read("~/notes/one two.png");

@@ -26,15 +26,6 @@ const ViewBack = "back"
 // window at the end of its history ignores it.
 const ViewForward = "forward"
 
-// hasWorktreeThreadContext is diff.open's availability: a thread is active and
-// it sits in a registered worktree (the GUI passes the placement as ActiveProjectID and
-// ActiveWorktreePath; the CLI with --context-thread plus --context-project and
-// --context-worktree). A terminal alone does not count: the GUI never selects one (a
-// Projects-page bottom shell brings its worktree, but the page has no thread).
-func hasWorktreeThreadContext(c Context) bool {
-	return hasThread(c) && hasWorktree(c)
-}
-
 // ViewDeps are RegisterView's dependencies.
 type ViewDeps struct {
 	Emitter Emitter

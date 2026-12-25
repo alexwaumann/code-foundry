@@ -73,9 +73,6 @@ func TestReadData(t *testing.T) {
 	if _, err := pluginsdk.Read(ctx, h, pageapi.PRReviewers, pageapi.PRReviewersArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: 9}}); pageapi.CodeOf(err) != pageapi.NotFound {
 		t.Errorf("a read that the test gave nothing for: %v", err)
 	}
-	if _, err := pluginsdk.Read(ctx, h, pageapi.FileURL, pageapi.FileTarget{Path: "/a"}); pageapi.CodeOf(err) != pageapi.Invalid {
-		t.Errorf("a read for open pages: %v", err)
-	}
 }
 
 func TestWatchData(t *testing.T) {

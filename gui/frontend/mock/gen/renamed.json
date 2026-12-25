@@ -57,6 +57,7 @@
   "file.save": "`file.save` is now `file.write`",
   "file.search.next": "`file.search.next` is now `view.find file next`",
   "file.search.previous": "`file.search.previous` is now `view.find file previous`",
+  "file.url": "`file.url` is now `file.stat \u003cpath\u003e`",
   "git.changes": "`git.changes` is gone: the read diff.get with base HEAD has a checkout's uncommitted files, and its etag says when they change: follow it with select etag",
   "git.compare": "`git.compare` is gone: the read diff.get has what differs, in a checkout or a pull request; a side is working, staged, merge-base, empty or a ref",
   "git.file": "`git.file` is gone: the read diff.file has one side of a file, in a checkout or a pull request",

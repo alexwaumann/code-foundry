@@ -1,5 +1,5 @@
 import { fileTabOf } from "./artifactApps";
-import { diffTabOf } from "./diffShow";
+import { diffTabOf, markParams } from "./diffShow";
 import type { World } from "./world";
 
 /** Where a navigation leads (internal/store/plugin navigate.go): what the page gets of a tab
@@ -33,7 +33,8 @@ function openFile(world: World, a: Args): Destination {
 function showDiff(world: World, a: Args): Destination {
   if (a.repo) {
     const path = (a.path as unknown as string[] | undefined)?.[0];
-    return openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(path ? { path, seq: String(Date.now()) } : {}) });
+    // IntoTab: a param left "" takes the open tab's away.
+    return openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(path ? { path, seq: String(Date.now()), ...markParams(a) } : {}) }, { merge: true });
   }
   const { title, params } = diffTabOf(world, a);
   return openTab(world, "diff", title, params, { merge: true });

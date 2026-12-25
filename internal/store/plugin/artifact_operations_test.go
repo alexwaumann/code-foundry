@@ -52,7 +52,7 @@ func TestPrefetchable(t *testing.T) {
 	}
 	want := []string{
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
-		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search", "file.url",
+		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"thread.commands.builtin", "thread.placement", "thread.search",
 	}

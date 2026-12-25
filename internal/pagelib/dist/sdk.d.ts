@@ -459,9 +459,17 @@ declare module "@cf/view" {
        * that. Go to the file when there is a path and this is not the one last followed. It stays when
        * the path goes, and with what the page sets. */
       seq: number;
+      /** The line of the file that the tab was opened at, counted from 1 in the version that `side`
+       * has: mark it, and go to it with the file. Left out without one. It goes when the page sets
+       * another file or other sides. */
+      line?: number;
+      /** The last line of a range from `line`. Left out for one line. */
+      endLine?: number;
+      /** "head", the newer version, or "base". Given with `line`. */
+      side?: "base" | "head";
   }
   /** What a page with the role "pr-diff" shows of its pull request. */
-  export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
+  export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq" | "line" | "endLine" | "side">;
   /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
    * view has is its role's. */
   export interface LocationChange {
@@ -957,6 +965,11 @@ declare module "@cf/view" {
   export function useFile(file: FileTarget | null, options: Omit<FileOptions, "line"> & {
       as: "bytes";
   }): FileState<FileBytes>;
+  /** What a page's read of file.stat has of a file that it can load: its `url`, for this page until it closes. */
+  type FileAddress = FileInfo & {
+      url: string;
+      etag: string;
+  };
   export interface FileUrlState {
       /** Until the first answer. */
       loading: boolean;
@@ -1700,8 +1713,6 @@ declare module "@cf/view" {
       ];
       /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
       "file.stat": [FileTarget, FileInfo];
-      /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
-      "file.url": [FileTarget, FileAddress];
       /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
       "git.branch.list": [
           {
@@ -1953,12 +1964,12 @@ declare module "@cf/view" {
           },
           TerminalListResult
       ];
-      /** What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open. */
+      /** What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open. */
       "terminal.text": [
           {
               /** The terminal's id, as terminal.list gives it. */
               terminal: string;
-              /** The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal. */
+              /** The newest rows, this many. As many as its screen has if left out, and never more than 5000, nor more than 4,000 characters hold: before reads the rows above them. */
               rows?: number;
               /** before of a part: the rows before it. Without it you get the newest. */
               before?: number;
@@ -2158,6 +2169,14 @@ declare module "@cf/view" {
               head?: string;
               /** The file to show, relative to the checkout or the repository: one. The whole comparison stays listed, and a file that is not in it is no error. */
               path?: string[];
+              /** One commit's changes in a checkout instead of base and head: anything Git names a commit by, compared with its first parent, or with no files for the first commit. */
+              commit?: string;
+              /** The line of path to go to and mark, counted from 1 in the version that side names. */
+              line?: number;
+              /** The last line of a range that begins at line. */
+              endLine?: number;
+              /** The version of the file that line counts in: head, the newer one, if left out. */
+              side?: DiffSide;
           },
           NavigationResult
       ];
@@ -2956,6 +2975,8 @@ declare module "@cf/view" {
       /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
       contents?: string;
   }
+  /** DiffSide is the side of a diff that a comment is on. */
+  export type DiffSide = "base" | "head";
   /** EmberArchiveListResult is ember.archive.list's result. */
   export interface EmberArchiveListResult {
       items: EmberArchive[];
@@ -3576,20 +3597,11 @@ declare module "@cf/view" {
       editable: boolean;
       /** The user typed in it in the app's editor and has not saved: their text is held in memory until they save it or drop it. What it is, and how much, nobody but the user sees. A file that is not there can have it too. */
       unsaved: boolean;
+      /** An address to show or load the file by, for src, fetch or a library that loads by address, such as an image, a video or a PDF: also for parts of the file (Range). Only a page's read has it, not a watch nor the command line, and it works for that page only and until it closes. It serves what is at the path when it is used, and is another one for another etag: watch file.stat and read it again when the etag changes. If it stops working while the page is open, as after Code Foundry restarts, read again. Left out for a folder, for nothing and for a file that cannot be opened. */
+      url?: string;
   }
   /** MediaKind is the element or viewer a file that is not text alone needs. */
   export type MediaKind = "image" | "pdf" | "audio" | "video";
-  /** FileAddress is file.url's result. */
-  export interface FileAddress {
-      /** For src, fetch or a library that loads by address. Another one for another etag, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again. */
-      url: string;
-      /** What it is served as: by the name, else by the first bytes. */
-      mime: string;
-      /** In bytes. */
-      size: number;
-      /** The file's now, as in file.stat. An answer has the one it served as its ETag. */
-      etag: string;
-  }
   /** FileWritten is file.write's result. */
   export interface FileWritten {
       /** Absolute, as asked. Symlinks are not followed. */
@@ -4442,8 +4454,6 @@ declare module "@cf/view" {
       /** The first 20, oldest first. */
       comments: PullRequestComments;
   }
-  /** DiffSide is the side of a diff that a comment is on. */
-  export type DiffSide = "base" | "head";
   /** ViewerScope is what the user may do with a pull request. */
   export interface ViewerScope {
       /** Write access: ask for reviews, merge, revert. */
@@ -5109,7 +5119,7 @@ declare module "@cf/view" {
   }
   /** TerminalRows is terminal.text's result. */
   export interface TerminalRows {
-      /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be "". */
+      /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be "". One row longer than 4,000 characters keeps its end, after "…". */
       text: string;
       /** The first row that text is of, from 0 for the oldest that the terminal keeps. */
       start: number;

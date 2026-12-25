@@ -44,7 +44,7 @@ export interface CommandArgNames {
   "dictation.vocabulary.remove": "term";
   "diff.file": "etag" | "number" | "path" | "project" | "repo" | "select" | "side" | "worktree";
   "diff.get": "after" | "base" | "head" | "number" | "paths" | "project" | "repo" | "select" | "watch" | "worktree";
-  "diff.open": "base" | "focus" | "head" | "hide" | "note" | "number" | "pane" | "path" | "project" | "repo" | "scope" | "thread" | "title" | "worktree";
+  "diff.open": "base" | "commit" | "end-line" | "focus" | "head" | "hide" | "line" | "note" | "number" | "pane" | "path" | "project" | "repo" | "scope" | "side" | "thread" | "title" | "worktree";
   "ember.archive.list": "select" | "watch";
   "ember.archive.read": "after" | "id" | "select";
   "ember.followup.act": "action" | "at" | "choices" | "id" | "revision" | "text";
@@ -200,8 +200,8 @@ export interface CommandArgNames {
   "terminal.open": "focus" | "pane" | "terminal";
   "terminal.quick": "focus" | "height" | "open" | "reason" | "run" | "thread";
   "terminal.remove": "terminal";
-  "terminal.send": "reason" | "run" | "terminal";
-  "terminal.text": "before" | "reason" | "rows" | "select" | "terminal" | "unwrap" | "watch";
+  "terminal.send": "keys" | "reason" | "run" | "terminal" | "text";
+  "terminal.text": "before" | "reason" | "rows" | "select" | "terminal" | "to-file" | "unwrap" | "watch";
   "theme.delete": "file" | "theme";
   "theme.list": "select" | "theme" | "watch";
   "theme.open": "copy" | "slot" | "theme";

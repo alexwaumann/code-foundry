@@ -134,9 +134,18 @@ func quickRunAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.
 }
 
 // sendAsk is terminal.send's question: the line goes into a shell of the user's, as if they had
-// typed it.
+// typed it. Text and keys can run a command line too, in a shell or in what runs there, so they
+// are asked the same way, unless the terminal is the caller's own command's (terminal.new --run
+// or --argv for its thread): what is typed there goes only to the command that the user allowed.
 func sendAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
-	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
+		in, err := typedInput(a)
+		if err != nil {
+			return nil, err
+		}
+		if in.arg != "" {
+			return typeAsk(ctx, d, c, a, in)
+		}
 		t, text, err := sendLine(ctx, d.Terminal, a)
 		if err != nil {
 			return nil, err
@@ -151,6 +160,30 @@ func sendAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask,
 			Call: &request.Call{Command: "terminal.send", Args: map[string]string{"terminal": t.GetId(), "run": text}},
 		}, nil
 	}
+}
+
+// typeAsk is terminal.send's question for --text and --keys.
+func typeAsk(ctx context.Context, d TerminalDeps, c Context, a Args, in typed) (*request.Ask, error) {
+	t, err := typeTarget(ctx, d.Terminal, a.String("terminal"))
+	if err != nil {
+		return nil, err
+	}
+	if c.CallerThreadID != "" && termlabel.IsCommand(t.GetLabels()) && t.GetLabels()[termlabel.Thread] == c.CallerThreadID {
+		return nil, nil
+	}
+	if err := shown(in.arg, in.shown); err != nil {
+		return nil, err
+	}
+	what := "this text"
+	if in.arg == "keys" {
+		what = "these keys"
+	}
+	return &request.Ask{
+		Title: "Type " + what + " into your terminal?", Summary: "Type " + in.shown + " into a terminal", Command: in.shown,
+		Note:  "What is typed into " + terminalPlace(t) + " can run a command there, outside the sandbox. The thread does not get its output.",
+		Allow: "Type once", Deny: denyLabel, InThread: true,
+		Call: &request.Call{Command: "terminal.send", Args: map[string]string{"terminal": t.GetId(), in.arg: a.String(in.arg)}},
+	}, nil
 }
 
 // terminalPlace names a terminal by what the user knows it by: its thread's quick terminal, or

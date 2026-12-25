@@ -23,11 +23,6 @@ type ThreadGetter interface {
 	Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error)
 }
 
-// cliThread is a CLI call that names a thread (--thread, --context-thread or
-// $CODE_FOUNDRY_THREAD). It cannot name the thread's workspace or worktree, which When
-// would need; Run reads them from the thread instead (panelCheck).
-func cliThread(c Context) bool { return c.ActiveView == "" && hasThread(c) }
-
 // panelCheck checks that a thread can show a surface, and returns the tab's params (what
 // the surface shows; nil for a surface that follows the thread). A refusal is an error:
 // refuse for "the thread has nothing to show there". nil: any thread can.

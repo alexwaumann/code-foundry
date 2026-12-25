@@ -486,7 +486,7 @@ var private = map[reason]map[string]string{
 		"rpc Command.Missing":               "why a name is not in Command.List; a page's cf.run gets the same words",
 		"rpc Command.Watch":                 "how the command line follows a read: its command's --watch",
 		"rpc Event.Watch":                   "the app's one stream of what the topics here say",
-		"rpc Filesystem.PreviewFile":        "an address for the app's viewer. A page has file.url, and file.read gives the bytes",
+		"rpc Filesystem.PreviewFile":        "an address for the app's viewer. A page has file.stat's url, and file.read gives the bytes",
 		"rpc Filesystem.StreamFile":         "as Filesystem.PreviewFile, for video and audio",
 		"rpc Health.Ping":                   "whether the daemon answers",
 		"rpc Page.GetPage":                  "whether the app trusts a page, which the page does not decide",

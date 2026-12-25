@@ -45,6 +45,16 @@ func TestDiffShow(t *testing.T) {
 	git := projecttest.NewGitStatuses(b)
 	git.Set("p-1", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/w", State: project.GitCurrent}, {Path: "/other", State: project.GitCurrent}}})
 	git.Set("folder", project.GitStatus{State: project.GitNone})
+	// HEAD's parent is p1; root is the first commit.
+	commits := map[string]string{"HEAD": "c1", "HEAD^": "p1", "root": "r0", project.EmptyTree: project.EmptyTree}
+	git.OnCompare = func(_ context.Context, req project.CompareRequest) (project.WorktreeCompare, error) {
+		base, okb := commits[req.Base.Ref]
+		head, okh := commits[req.Head.Ref]
+		if !okb || !okh {
+			return project.WorktreeCompare{}, project.ErrNotFound
+		}
+		return project.WorktreeCompare{Base: project.ResolvedSource{SHA: base}, Head: project.ResolvedSource{SHA: head}}, nil
+	}
 	op := diffShow{Deps{Bus: b, Git: git, Project: oneProject{}, Thread: oneThread{}}}
 	side := func(kind pageapi.DiffSourceKind, ref string) *pageapi.DiffSource {
 		return &pageapi.DiffSource{Kind: kind, Ref: ref}
@@ -71,6 +81,13 @@ func TestDiffShow(t *testing.T) {
 		{"a file", in("/w", diffShowArgs{Path: "src/a b.go"}), "Diff · Web", map[string]string{"path": "src/a b.go", "oldPath": ""}},
 		{"a file, spelled another way", in("/w", diffShowArgs{Path: "./src//a.go"}), "Diff · Web", map[string]string{"path": "src/a.go", "oldPath": ""}},
 		{"a repository in the checkout", in("/w", diffShowArgs{Path: "vendor/lib/"}), "Diff · Web", map[string]string{"path": "vendor/lib/", "oldPath": ""}},
+		{"one commit", in("/w", diffShowArgs{Commit: "HEAD"}), "Diff · Web", map[string]string{"commit": "c1", "base": "ref:p1", "head": "ref:c1"}},
+		{"the first commit, by itself", in("/w", diffShowArgs{Commit: "root"}), "Diff · Web", map[string]string{"commit": "r0", "base": "ref:" + project.EmptyTree, "head": "ref:r0"}},
+		{"a line", in("/w", diffShowArgs{Path: "a.go", lineMark: lineMark{Line: 4}}), "Diff · Web", map[string]string{"path": "a.go", "oldPath": "", "line": "4"}},
+		{"a range of the old side", in("/w", diffShowArgs{Path: "a.go", lineMark: lineMark{Line: 4, EndLine: 9, Side: "base"}}), "Diff · Web",
+			map[string]string{"path": "a.go", "oldPath": "", "line": "4", "endLine": "9", "side": "base"}},
+		{"a line of a commit", in("/w", diffShowArgs{Commit: "HEAD", Path: "a.go", lineMark: lineMark{Line: 4, Side: "head"}}), "Diff · Web",
+			map[string]string{"commit": "c1", "base": "ref:p1", "head": "ref:c1", "path": "a.go", "oldPath": "", "line": "4"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := op.Normalize(&tc.args); err != nil {
@@ -85,6 +102,10 @@ func TestDiffShow(t *testing.T) {
 			}
 			delete(tb.Params, layout.SeqParam)
 			want := map[string]string{"project": "p-1", "worktree": tc.args.Worktree}
+			if tc.args.Path != "" {
+				// A file without a line takes away the line the open tab marks.
+				want["line"], want["endLine"], want["side"] = "", "", ""
+			}
 			maps.Copy(want, tc.want)
 			if tb.Kind != "diff" || tb.Title != tc.title || !maps.Equal(tb.Params, want) {
 				t.Errorf("%s %q %v, want %q %v", tb.Kind, tb.Title, tb.Params, tc.title, want)
@@ -104,10 +125,14 @@ func TestDiffShow(t *testing.T) {
 		{"an option", in("/w", diffShowArgs{Base: side("ref", "--all")}), "cannot start with -"},
 		{"a path out of the checkout", in("/w", diffShowArgs{Path: "../a.go"}), "must be a path inside the worktree"},
 		{"one of Git's own files", in("/w", diffShowArgs{Path: ".git/config"}), "is inside .git"},
+		{"a commit that is an option", in("/w", diffShowArgs{Commit: "--all"}), "cannot start with -"},
 	} {
 		if err := op.Normalize(&tc.args); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "invalid argument") {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
 		}
+	}
+	if _, err := op.Find(t.Context(), in("/w", diffShowArgs{Commit: "gone"})); err == nil || !strings.Contains(err.Error(), "gone names no commit") {
+		t.Errorf("a commit that names nothing: %v", err)
 	}
 	for _, to := range []pageapi.CheckoutTarget{{Project: "p-1", Worktree: "/w/src"}, {Project: "p-2", Worktree: "/w"}, {Project: "folder", Worktree: "/w"}} {
 		if tb, err := op.Find(t.Context(), diffShowArgs{CheckoutTarget: to}); plugin.ReadErrorCode(err) != pageapi.NotFound {

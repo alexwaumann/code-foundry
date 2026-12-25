@@ -48,7 +48,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let file: { model: object; location: object | null } | null = null;
     let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
     const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};
@@ -70,7 +70,8 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       const at = disk.get(full(args));
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
-      if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, etag: at.revision } };
+      // A page's read of file.stat has the address of the file.
+      if (command === "file.stat") return { ...ok, data: { ...stat(full(args)).data, url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml" } };
       // A mark is a short token, as the daemon's is, for all of the text up to it.
       const before = args.after === undefined ? undefined : marks.get(args.after);
       if (args.after && (before === undefined || !at.text.startsWith(before))) return { ok: false, error: "It was written anew.", code: "changed" };

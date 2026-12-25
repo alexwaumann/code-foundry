@@ -14,6 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
+// emptyTree is git's tree of no files, which a root commit is compared against.
+const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+// commits are the refs that the commit cases name; root has no parent.
+var commits = map[string]string{"HEAD~1": "c1c1", "HEAD~1^": "p1p1", "root": "r0r0", emptyTree: emptyTree, "HEAD": "h0h0", "HEAD^": "c1c1"}
+
 func twoCheckouts() *v1.Thread {
 	t := richThread()
 	t.CheckoutPaths = []*v1.ThreadCheckoutPath{{ProjectId: "r1", Path: "/wt"}, {ProjectId: "r2", Path: "/api"}, {ProjectId: "r3", Path: "/wt/vendor/lib"}}
@@ -130,6 +136,34 @@ func TestPanelDiff(t *testing.T) {
 			wantParams: apart(map[string]string{"title": "The two files", "note": "Row height now comes from one place.", "hide": "compare,files"})},
 		{name: "a title and note are plain text", args: map[string]string{"title": "two\n  lines\x07", "note": "a\tb"},
 			wantParams: apart(map[string]string{"title": "two lines", "note": "a b"})},
+
+		// A commit, and a line of a file.
+		{name: "a commit against its parent", args: map[string]string{"commit": "HEAD~1"}, diffs: &commandtest.FileDiffs{Commits: commits},
+			wantParams: apart(map[string]string{"commit": "c1c1", "base": "ref:p1p1", "head": "ref:c1c1"}),
+			wantBase:   &v1.DiffSource{Kind: ref, Ref: "HEAD~1^"}, wantHead: &v1.DiffSource{Kind: ref, Ref: "HEAD~1"}},
+		{name: "a root commit against nothing", args: map[string]string{"commit": "root"}, diffs: &commandtest.FileDiffs{Commits: commits},
+			wantParams: apart(map[string]string{"commit": "r0r0", "base": "ref:" + emptyTree, "head": "ref:r0r0"}),
+			wantBase:   &v1.DiffSource{Kind: ref, Ref: emptyTree}, wantHead: &v1.DiffSource{Kind: ref, Ref: "root"}},
+		{name: "a commit that names nothing", args: map[string]string{"commit": "gone"}, diffs: &commandtest.FileDiffs{Commits: commits},
+			code: connect.CodeFailedPrecondition, msg: "gone does not name a commit"},
+		{name: "a commit's file at a line", args: map[string]string{"commit": "HEAD~1", "path": "/wt/a.go", "line": "12"}, diffs: &commandtest.FileDiffs{Commits: commits},
+			wantParams: apart(map[string]string{"commit": "c1c1", "base": "ref:p1p1", "head": "ref:c1c1", "path": "a.go", "line": "12"}),
+			wantBase:   &v1.DiffSource{Kind: ref, Ref: "HEAD~1^"}, wantHead: &v1.DiffSource{Kind: ref, Ref: "HEAD~1"}, wantPaths: []string{"a.go"}},
+		{name: "a line stays in the user's tab", args: map[string]string{"path": "/wt/a.go", "line": "3", "end-line": "9"},
+			wantParams: own(map[string]string{"path": "a.go", "line": "3", "endLine": "9"}), wantPaths: []string{"a.go"}},
+		{name: "a line of the old side", args: map[string]string{"path": "/wt/a.go", "line": "3", "side": "base"},
+			wantParams: own(map[string]string{"path": "a.go", "line": "3", "side": "base"}), wantPaths: []string{"a.go"}},
+		{name: "the head side said aloud", args: map[string]string{"path": "/wt/a.go", "line": "3", "side": "head"},
+			wantParams: own(map[string]string{"path": "a.go", "line": "3"}), wantPaths: []string{"a.go"}},
+		{name: "a commit with a side", args: map[string]string{"commit": "HEAD", "base": "main"}, argErr: "commit"},
+		{name: "a commit with a scope", args: map[string]string{"commit": "HEAD", "scope": "branch"}, argErr: "commit"},
+		{name: "a line without a file", args: map[string]string{"line": "3"}, argErr: "line"},
+		{name: "a line of two files", args: map[string]string{"path": "/wt/a.go\n/wt/b.go", "line": "3"}, argErr: "line"},
+		{name: "a line of a directory", args: map[string]string{"path": "/wt/src", "line": "3"},
+			diffs: &commandtest.FileDiffs{Res: &v1.CompareWorktreeResponse{Files: []*v1.CompareFile{{Path: "src/a.go"}}}}, argErr: "line"},
+		{name: "line 0", args: map[string]string{"path": "/wt/a.go", "line": "0"}, argErr: "line"},
+		{name: "an end before the line", args: map[string]string{"path": "/wt/a.go", "line": "5", "end-line": "4"}, argErr: "end-line"},
+		{name: "a side without a line", args: map[string]string{"path": "/wt/a.go", "side": "base"}, argErr: "side"},
 
 		// Several checkouts: one tab shows one.
 		{name: "a sibling checkout's file", thread: twoCheckouts(), args: map[string]string{"path": "/api/h.go"},
@@ -250,6 +284,52 @@ func TestPanelDiffAsker(t *testing.T) {
 			openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", map[string]string{
 				"project": "r1", "worktree": "/wt", "own": "1", "note": "Look here", "thread": tt.want,
 			})
+		})
+	}
+}
+
+// diff.open of a pull request: its diff tab at a file, and at a line of either side of it.
+func TestPRDiffAtLine(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   map[string]string
+		want   map[string]string
+		argErr string
+	}{
+		{name: "a file", args: map[string]string{"path": "/wt/src/a.go"}, want: map[string]string{"path": "src/a.go"}},
+		{name: "a line of the new side", args: map[string]string{"path": "/wt/a.go", "line": "4"}, want: map[string]string{"path": "a.go", "line": "4"}},
+		{name: "a range of the old side", args: map[string]string{"path": "/wt/a.go", "line": "4", "end-line": "6", "side": "base"},
+			want: map[string]string{"path": "a.go", "line": "4", "endLine": "6", "side": "base"}},
+		{name: "a file in a checkout of the repository", args: map[string]string{"repo": "Owner/Repo", "path": "/repo/b.go"}, want: map[string]string{"slug": "Owner/Repo", "path": "b.go"}},
+		{name: "a file in no checkout", args: map[string]string{"path": "/elsewhere/a.go"}, argErr: "path"},
+		{name: "a file in a checkout of another repository", args: map[string]string{"path": "/repo/b.go"}, argErr: "path"},
+		{name: "the checkout itself", args: map[string]string{"path": "/wt"}, argErr: "path"},
+		{name: "a line without a file", args: map[string]string{"line": "4"}, argErr: "line"},
+		{name: "a commit", args: map[string]string{"commit": "HEAD"}, argErr: "commit"},
+		{name: "a side without a line", args: map[string]string{"path": "/wt/a.go", "side": "base"}, argErr: "side"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newPRFixture(t, readablePR())
+			args := map[string]string{"repo": "acme/web", "number": "77"}
+			maps.Copy(args, tt.args)
+			inCheckout := command.Context{Origin: command.OriginCLI, ActiveWorktreePath: "/wt"}
+			_, err := f.reg.Invoke(context.Background(), inCheckout, "diff.open", args)
+			if checkItemErr(t, err, 0, tt.argErr) {
+				if tabs := f.tabsOf("prdiff"); len(tabs) != 0 {
+					t.Errorf("a refusal opened %+v", tabs)
+				}
+				return
+			}
+			tabs := f.tabsOf("prdiff")
+			if len(tabs) != 1 {
+				t.Fatalf("diff tabs %+v, want one", tabs)
+			}
+			want := map[string]string{"slug": "acme/web", "number": "77", "seq": tabs[0].Params["seq"]}
+			maps.Copy(want, tt.want)
+			if !maps.Equal(tabs[0].Params, want) || want["seq"] == "" {
+				t.Errorf("params = %v, want %v with a seq", tabs[0].Params, want)
+			}
 		})
 	}
 }

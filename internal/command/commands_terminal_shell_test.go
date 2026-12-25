@@ -415,8 +415,17 @@ func TestTerminalSend(t *testing.T) {
 		{name: "an exited shell", terminals: shell(exited, "", "ls"), wantCode: connect.CodeFailedPrecondition, wantMsg: "has exited"},
 		{name: "a control character", terminals: shell(running, "", ""), args: map[string]string{"run": "ls\x1b"}, wantErr: command.ErrInvalidArgs},
 		{name: "not a shell", terminals: []*v1.Terminal{{Id: "t-sh", State: running, LastCommand: "ls", Labels: termlabel.PluginTerminal("p", "x")}},
-			wantErr: command.ErrUnavailable, wantMsg: "terminal t-sh is not a shell"},
-		{name: "unknown", wantErr: command.ErrUnavailable, wantMsg: "no terminal t-sh"},
+			wantCode: connect.CodeFailedPrecondition, wantMsg: "terminal t-sh is not a shell"},
+		{name: "unknown", wantCode: connect.CodeNotFound, wantMsg: "no terminal t-sh"},
+		{name: "text", terminals: shell(running, "vim", ""), args: map[string]string{"text": "i\tx\r\ny"}, wantKeys: "i\tx\ry"},
+		{name: "keys", terminals: shell(running, "vim", ""), args: map[string]string{"keys": "escape  Ctrl-C up enter shift-tab"}, wantKeys: "\x1b\x03\x1b[A\r\x1b[Z"},
+		{name: "text into a plugin's terminal", terminals: []*v1.Terminal{{Id: "t-sh", State: running, Labels: termlabel.PluginTerminal("p", "x")}},
+			args: map[string]string{"text": "q"}, wantKeys: "q"},
+		{name: "text into an exited one", terminals: shell(exited, "", ""), args: map[string]string{"text": "q"}, wantCode: connect.CodeFailedPrecondition, wantMsg: "has exited"},
+		{name: "keys into none", args: map[string]string{"keys": "enter"}, wantCode: connect.CodeNotFound, wantMsg: "no terminal t-sh"},
+		{name: "ctrl and a word", terminals: shell(running, "", ""), args: map[string]string{"keys": "ctrl-cc"}, wantErr: command.ErrInvalidArgs, wantMsg: `no key "ctrl-cc"`},
+		{name: "too many keys", terminals: shell(running, "", ""), args: map[string]string{"keys": strings.Repeat("up ", 65)}, wantErr: command.ErrInvalidArgs, wantMsg: "65 keys"},
+		{name: "run and text", terminals: shell(running, "", ""), args: map[string]string{"run": "ls", "text": "ls"}, wantErr: command.ErrInvalidArgs, wantMsg: "one of"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -443,7 +452,7 @@ func TestTerminalSend(t *testing.T) {
 				}
 			case err != nil:
 				t.Fatal(err)
-			case !strings.HasPrefix(res.Message, "ran "):
+			case !strings.HasPrefix(res.Message, "ran ") && !strings.HasPrefix(res.Message, "typed "):
 				t.Errorf("message = %q", res.Message)
 			}
 		})

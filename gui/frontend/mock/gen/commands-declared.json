@@ -425,9 +425,6 @@
     },
     "diff.open": {
       "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
       "args": {
         "pane": {
           "id": "pane"
@@ -2152,8 +2149,7 @@
     },
     "terminal.send": {
       "computed": [
-        "when",
-        "whyUnavailable"
+        "when"
       ],
       "args": {
         "terminal": {

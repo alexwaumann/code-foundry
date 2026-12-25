@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
@@ -111,10 +112,32 @@ func (terminalText) Normalize(a *pageapi.TerminalTextArgs) error {
 	return wantID(a.Terminal, "a terminal's")
 }
 
+// MaxTerminalChars is the most text that a read of a terminal gives, in characters: what a
+// thread reads whole. Fewer rows are given when theirs are longer, and before reads the others.
+const MaxTerminalChars = 4000
+
 func (p terminalText) Read(ctx context.Context, a pageapi.TerminalTextArgs) (pageapi.TerminalRows, error) {
-	t, err := p.Terminals.Text(ctx, a.Terminal, terminal.TextOptions{Rows: a.Rows, Before: a.Before, Unwrap: a.Unwrap})
+	o := terminal.TextOptions{Rows: a.Rows, Before: a.Before, Unwrap: a.Unwrap}
+	t, err := p.Terminals.Text(ctx, a.Terminal, o)
+	// Fewer rows, as many as about fit, until they do: two or three reads, not a search.
+	for n := t.End - t.Start; err == nil && n > 1 && utf8.RuneCountInString(t.Text) > MaxTerminalChars; {
+		o.Rows = max(1, min(n-1, n*MaxTerminalChars*9/10/utf8.RuneCountInString(t.Text)))
+		if t, err = p.Terminals.Text(ctx, a.Terminal, o); err != nil || t.End-t.Start >= n {
+			break
+		}
+		n = t.End - t.Start
+	}
 	if err != nil {
 		return pageapi.TerminalRows{}, terminalError(err)
+	}
+	// One row that is longer still keeps its end, where a line's message is.
+	if n := utf8.RuneCountInString(t.Text); n > MaxTerminalChars {
+		cut := t.Text
+		for range n - MaxTerminalChars + 1 {
+			_, size := utf8.DecodeRuneInString(cut)
+			cut = cut[size:]
+		}
+		t.Text = "…" + cut
 	}
 	return pageapi.TerminalRows{Text: t.Text, Start: t.Start, End: t.End, Before: t.Start, Total: t.Total}, nil
 }

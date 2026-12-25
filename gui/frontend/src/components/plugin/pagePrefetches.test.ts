@@ -49,9 +49,9 @@ it("reads after a dwell that nothing ended: the page, its way out of view, or th
 
 it("tells the page's author what cannot be prefetched, and asks for none of it", async () => {
   const p = page();
-  for (const command of ["action.run", "pr.merge", "file.url", "terminal.new", "nothing"]) await p.rest(command);
+  for (const command of ["action.run", "pr.merge", "file.read", "terminal.new", "nothing"]) await p.rest(command);
   expect(p.read).not.toHaveBeenCalled();
-  expect(p.refused()).toEqual(["action.run", "pr.merge", "file.url", "terminal.new", "nothing"].map(name => name + " cannot be prefetched"));
+  expect(p.refused()).toEqual(["action.run", "pr.merge", "file.read", "terminal.new", "nothing"].map(name => name + " cannot be prefetched"));
 });
 
 it("counts each operation for itself, and all that run together", async () => {

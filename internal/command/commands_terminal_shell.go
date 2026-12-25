@@ -98,33 +98,45 @@ func replaceShell(ctx context.Context, r *Registry, d TerminalDeps, quick *sync.
 }
 
 // sendTerminalCommand is terminal.send: a command line typed into a shell of the app's, once it
-// is at its prompt. Without one, the shell's last command again ("Run Last Command Again").
+// is at its prompt; without one, the shell's last command again ("Run Last Command Again").
+// Or text or keys, typed into any terminal of the app's at once (terminal_keys.go).
 func sendTerminalCommand(d TerminalDeps) Command {
 	return Command{
 		Name:  "terminal.send",
 		JSON:  NoJSON,
 		Title: "Run Last Command Again",
-		Description: "Type a command line into a shell, then Return: --run, else its last command again. " +
+		Description: "Type into a terminal. A command line into a shell, then Return: --run, else its last command again. " +
 			"The last command is the last foreground job's command line as the process list gave it. " +
-			"It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
+			"It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself. " +
+			"Or --text or --keys, into any terminal that runs, at once: what a program there reads, such as an answer to its prompt.",
 		Category: "Terminal",
 		Args: []ArgSpec{
 			terminalArg(true),
 			{Name: "run", Type: String, Description: "The command line to run instead of the last command " +
 				"(a restored terminal's, which its new shell never ran)"},
+			{Name: "text", Type: String, Description: "Text to type as it is, 4,096 bytes at most; a newline is Return. Not with --run or --keys"},
+			{Name: "keys", Type: String, Description: "Keys to press, by name, separated by spaces: enter, tab, shift-tab, escape, backspace, delete, space, " +
+				"up, down, left, right, home, end, pageup, pagedown, ctrl-a to ctrl-z. Not with --run or --text"},
 		},
-		When: activeShell(d),
-		WhyUnavailable: func(c Context) string {
-			if !hasTerminal(c) {
-				return ""
-			}
-			if ids, err := terminalIDs(d.Terminal)(context.Background()); err == nil && !slices.Contains(ids, c.ActiveTerminalID) {
-				return "no terminal " + c.ActiveTerminalID
-			}
-			return "terminal " + c.ActiveTerminalID + " is not a shell"
-		},
-		Asks: sendAsk(d),
+		// Text and keys go to any terminal; a line only to a shell, which Run says.
+		When:     hasTerminal,
+		CallWhen: activeShell(d),
+		Asks:     sendAsk(d),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			in, err := typedInput(a)
+			if err != nil {
+				return Result{}, err
+			}
+			if in.arg != "" {
+				t, err := typeTarget(ctx, d.Terminal, a.String("terminal"))
+				if err != nil {
+					return Result{}, err
+				}
+				if _, err := d.Terminal.Write(ctx, connect.NewRequest(&v1.WriteTerminalRequest{Id: t.GetId(), Data: in.data})); err != nil {
+					return Result{}, fmt.Errorf("terminal.send: %w", err)
+				}
+				return Result{Message: "typed into terminal " + t.GetId()}, nil
+			}
 			t, text, err := sendLine(ctx, d.Terminal, a)
 			if err != nil {
 				return Result{}, err

@@ -292,7 +292,7 @@ it("holds the page open from the first read whose value lasts as long as it, als
     await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
   });
   const api = vi.mocked(readArtifactResource).mockResolvedValue(result);
-  const address = { ...read, command: "file.url", args: { path: "~/shot.png" } };
+  const address = { ...read, command: "file.stat", args: { path: "~/shot.png" } };
   client.receive(read);
   expect(holdArtifact).not.toHaveBeenCalled();
   client.receive({ ...address, id: 3 });
@@ -318,7 +318,7 @@ it.each([
   const lost = vi.fn();
   const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
   vi.mocked(holdArtifact).mockImplementation(async function* () { yield await Promise.reject<"held">(err); });
-  const address = { ...read, command: "file.url", args: { path: "~/shot.png" } };
+  const address = { ...read, command: "file.stat", args: { path: "~/shot.png" } };
   for (const id of [1, 2]) {
     client.receive({ ...address, id });
     await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith({ type: "cf:view:response", id, result: told }, "*"); });

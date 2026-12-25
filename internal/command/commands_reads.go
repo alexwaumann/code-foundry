@@ -126,6 +126,9 @@ func (r *Registry) readCommand(op pageapi.Operation) (Command, error) {
 	if ask, ok := readAsks[op.Name]; ok {
 		c.Asks = ask(r)
 	}
+	if more, ok := readMore[op.Name]; ok {
+		c = more(r, c)
+	}
 	return c, nil
 }
 

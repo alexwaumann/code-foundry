@@ -3,7 +3,9 @@ import { FileDiff, FileText, FileX, GitCompare, TriangleAlert } from "lucide-rea
 import { getCompareFile, type CompareFileSidesView, type CompareTarget } from "@/api/compare";
 import { CodeDiff, CodeScroll, type CodeDiffInput } from "@/components/code/CodeDiff";
 import { useCompared } from "@/components/code/useCompared";
+import type { SelectedLineRange } from "@pierre/diffs";
 import { VIRTUALIZE_LINES } from "@/components/files/CodeBody";
+import { LINE_AT, useScrollToLine } from "@/components/files/useScrollToLine";
 import type { FilePlace } from "@/components/files/fileActions";
 import { FileActions, FileHeader, HeaderAction, WrapToggle } from "@/components/files/FileHeader";
 import { firstChangeLine } from "@/components/files/fileKind";
@@ -13,7 +15,7 @@ import { useFileChanges, useOnWindowVisible, useTabRead, useThrottled, useWorktr
 import { Button } from "@/components/ui/button";
 import { openFileInPanel } from "@/stores/filePanel";
 import { useCodeViewStore } from "@/stores/codeView";
-import { sourceParam } from "@/surfaces/diffTarget";
+import { sourceParam, type DiffMark } from "@/surfaces/diffTarget";
 import { compareFileCache } from "./diffCaches";
 import { modeChange, sameSides, type FileRow } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
@@ -30,7 +32,7 @@ function useParsed(d: CompareFileSidesView | null, name: string, oldName: string
 /** Git lists the file as modified, for what is not in its contents: those of the two sides are equal. */
 const onlyBeside = (d: CompareFileSidesView, row: FileRow) => !d.status && d.old.present && d.new.present && row.status === "M" && !row.added && !row.deleted;
 
-function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { d: CompareFileSidesView | null; error: string | null; reload: () => void; parsed: ReturnType<typeof useParsed>["parsed"]; comparing: boolean; row: FileRow; listed: boolean; compared: string }) {
+function Body({ d, error, reload, parsed, comparing, row, listed, compared, mark, seq }: { d: CompareFileSidesView | null; error: string | null; reload: () => void; parsed: ReturnType<typeof useParsed>["parsed"]; comparing: boolean; row: FileRow; listed: boolean; compared: string; mark: DiffMark | undefined; seq: number | undefined }) {
   if (!d && error)
     return (
       <FileEmptyState icon={TriangleAlert} heading="Cannot read the diff" detail={error} testId="diff-error">
@@ -45,7 +47,13 @@ function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { 
   if (d.status === "R" && parsed?.lines === 0) return <FileEmptyState icon={GitCompare} heading="Renamed" detail={`From ${row.oldPath}; the contents are the same.`} testId="diff-renamed" />;
   if ((!parsed || !d.status || parsed.lines === 0) && !listed) return <FileEmptyState icon={GitCompare} heading="No changes" detail={`${row.path} is no longer in this comparison.`} testId="diff-unlisted" />;
   if (!parsed || !d.status || parsed.lines === 0) return <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={(!d.status && modeChange(row)) || (onlyBeside(d, row) ? "Something else about the file changed." : `${compared}.`)} testId="diff-none" />;
-  return <DiffCode input={parsed} lines={parsed.lines} />;
+  return <DiffCode input={parsed} lines={parsed.lines} mark={mark} seq={seq} />;
+}
+
+/** A mark as the library's selection: the base's lines are its deletions, the head's its additions. */
+function markRange(m: DiffMark): SelectedLineRange {
+  const side = m.side === "base" ? "deletions" : "additions";
+  return { start: m.line, end: m.endLine ?? m.line, side, endSide: side };
 }
 
 /**
@@ -54,11 +62,16 @@ function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { 
  * change of its width (a zoom, a resize of the pane), as the File tab's top line does
  * (components/files/useKeepTopLine.ts).
  */
-export function DiffCode({ input, lines }: { input: CodeDiffInput; lines: number }) {
+export function DiffCode({ input, lines, mark, seq }: { input: CodeDiffInput; lines: number; mark?: DiffMark | undefined; seq?: number | undefined }) {
   const box = useRef<HTMLDivElement>(null);
   const virtual = lines > VIRTUALIZE_LINES;
   useKeepTopLine(box, virtual, "index");
-  const diff = <CodeDiff selection={input.selection} fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} />;
+  const { line = 0, endLine = 0, side = "head" } = mark ?? {};
+  const marked = useMemo(() => (line ? { range: markRange({ line, endLine, side }) } : undefined), [line, endLine, side]);
+  // The marked line lands a third down, as a File tab's.
+  useScrollToLine(box, line || undefined, virtual, LINE_AT, "[data-selected-line]", seq);
+  const selection = input.selection ?? marked;
+  const diff = <CodeDiff selection={selection} fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} />;
   return virtual ? (
     <div ref={box} className="flex min-h-0 flex-1 flex-col" data-testid="diff-code" data-virtual="">
       <CodeScroll className="min-h-0 flex-1 overflow-auto">{diff}</CodeScroll>
@@ -78,9 +91,10 @@ export function DiffCode({ input, lines }: { input: CodeDiffInput; lines: number
  * never says less than the row, and when what a side reads from is written: this file on disk,
  * the index. A save that keeps the counts changes nothing else. Refresh reads the list too. `listed` false: the file left
  * the comparison, and it stays on screen saying so, read like any other in case it comes back.
- * `live` false: nothing moves it but Refresh, for one commit, which does not change.
+ * `live` false: nothing moves it but Refresh, for one commit, which does not change. `mark`: the
+ * line that the tab was opened at, marked and scrolled to, once more for each `seq`.
  */
-export function DiffFile({ target, row, listed, compared, onRefresh, live = true }: { target: CompareTarget; row: FileRow; listed: boolean; compared: string; onRefresh: () => void; live?: boolean }) {
+export function DiffFile({ target, row, listed, compared, onRefresh, live = true, mark, seq }: { target: CompareTarget; row: FileRow; listed: boolean; compared: string; onRefresh: () => void; live?: boolean; mark?: DiffMark | undefined; seq?: number | undefined }) {
   const { projectId, worktree, base, head } = target;
   const key = [projectId, worktree, sourceParam(base), sourceParam(head), row.path, row.oldPath].join("\u0000");
   // A read that answers what the last one did keeps its answer, so nothing is parsed or drawn
@@ -162,7 +176,7 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
       {mode && <NoticeBar testId="diff-mode">{mode}</NoticeBar>}
       {d && (d.old.truncated || d.new.truncated) && <NoticeBar testId="diff-truncated">Over 1 MiB: the diff covers the first MiB of each side</NoticeBar>}
       {d && !listed && parsed && parsed.lines > 0 && <NoticeBar testId="diff-unlisted-notice">Not in this comparison's file list</NoticeBar>}
-      <Body d={d} error={read.error} reload={reload} parsed={parsed} comparing={comparing} row={row} listed={listed} compared={compared} />
+      <Body d={d} error={read.error} reload={reload} parsed={parsed} comparing={comparing} row={row} listed={listed} compared={compared} mark={mark} seq={seq} />
     </div>
   );
 }

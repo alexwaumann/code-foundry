@@ -57,6 +57,31 @@ func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileI
 	return out, nil
 }
 
+// FileLinks gives an open page addresses of files (preview.PageLinks).
+type FileLinks interface {
+	// URL is the address of the file at path until page ends.
+	URL(page context.Context, path, revision string) (string, error)
+}
+
+// ForPage gives a page's read the address of the file for that page. Opened and not only
+// looked at: an address of a file that cannot be read is of no use.
+func (p fileStat) ForPage(page context.Context, _ pageapi.FileTarget, v pageapi.FileInfo) (pageapi.FileInfo, error) {
+	if !v.Exists || v.Dir || p.Links == nil {
+		return v, nil
+	}
+	f, c, err := p.openFile(v.Path)
+	if err != nil {
+		return v, nil
+	}
+	_ = f.Close()
+	url, err := p.Links.URL(page, v.Path, c.Revision)
+	if err != nil {
+		return v, err
+	}
+	v.URL = url
+	return v, nil
+}
+
 // statEvery is how often a watched path is asked for, which no page waits for in a checkout.
 const statEvery = time.Second
 

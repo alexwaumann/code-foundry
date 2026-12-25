@@ -81,8 +81,12 @@ type GitFileVersion struct {
 // DiffOpenArgs are diff.open's.
 type DiffOpenArgs struct {
 	DiffTarget
-	Base   string   `json:"base,omitempty" doc:"The old side of a checkout's diff, as diff.get takes it. A tab that opens has merge-base if left out."`
-	Head   string   `json:"head,omitempty" doc:"The new side. A tab that opens has working if left out."`
-	Path   []string `json:"path,omitempty" doc:"The file to show, relative to the checkout or the repository: one. The whole comparison stays listed, and a file that is not in it is no error."`
-	Thread Thread   `json:"thread,omitempty"`
+	Base    string   `json:"base,omitempty" doc:"The old side of a checkout's diff, as diff.get takes it. A tab that opens has merge-base if left out."`
+	Head    string   `json:"head,omitempty" doc:"The new side. A tab that opens has working if left out."`
+	Path    []string `json:"path,omitempty" doc:"The file to show, relative to the checkout or the repository: one. The whole comparison stays listed, and a file that is not in it is no error."`
+	Commit  string   `json:"commit,omitempty" doc:"One commit's changes in a checkout instead of base and head: anything Git names a commit by, compared with its first parent, or with no files for the first commit."`
+	Line    int      `json:"line,omitempty" min:"1" doc:"The line of path to go to and mark, counted from 1 in the version that side names."`
+	EndLine int      `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line."`
+	Side    DiffSide `json:"side,omitempty" doc:"The version of the file that line counts in: head, the newer one, if left out."`
+	Thread  Thread   `json:"thread,omitempty"`
 }

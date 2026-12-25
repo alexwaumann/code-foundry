@@ -48,8 +48,6 @@ func (o Operation) CheckCaller(watch bool) error {
 	switch {
 	case o.Kind != Read:
 		return Errorf(Invalid, "%s is not a resource: it does something and returns no data", o.Name)
-	case o.WhileOpen:
-		return Errorf(Invalid, "%s is only for an open page: what it returns stops working when that page closes", o.Name)
 	case o.Needs == InstalledPlugin:
 		return Errorf(Invalid, "%s is only for an open page of a plugin: it is about the tab that the page is in", o.Name)
 	case watch && !o.Watch:

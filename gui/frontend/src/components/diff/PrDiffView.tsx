@@ -14,6 +14,7 @@ import { pullRequestAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { pullRequestDiffResource, pullRequestFileLoader, refreshPullRequestDiff } from "@/stores/prDiff";
 import { pullRequestUrl } from "@/stores/prPanel";
 import { useResource } from "@/stores/resource";
+import type { DiffMark } from "@/surfaces/diffTarget";
 import { prDiffOfTab, prDiffTab, type PrDiffTarget } from "@/surfaces/prDiffTarget";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { StyleSwitch } from "./CompareBar";
@@ -96,7 +97,7 @@ function Bar({ base, head, files, review }: { base: string; head: string; files:
 }
 
 /** One file of the diff: the Diff tab's header and code, from the patch, its hunks expanded by reading the head commit's copy. */
-function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | undefined; row: FileRow; loader: FileDiffContentsLoader; url: string; onRefresh: () => void }) {
+function PrFile({ file, row, loader, url, onRefresh, mark, seq }: { file: PrDiffFile | undefined; row: FileRow; loader: FileDiffContentsLoader; url: string; onRefresh: () => void; mark?: DiffMark | undefined; seq?: number | undefined }) {
   const input = useMemo(() => (file ? { fileDiff: file.fileDiff, loadDiffFiles: loader } : null), [file, loader]);
   const code = file && !file.binary && file.lines > 0 && input;
   const actions = (
@@ -124,7 +125,7 @@ function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | unde
     body = <FileEmptyState icon={GitCompare} heading="No changes in the contents" detail={mode} testId="pr-diff-none" />;
     notice = undefined;
   }
-  else body = <DiffCode input={code} lines={file.lines} />;
+  else body = <DiffCode input={code} lines={file.lines} mark={mark} seq={seq} />;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="pr-diff-file" data-path={row.path}>
       <FileHeader icon={FileDiff} name={row.name} dir={row.dir} fullPath={row.oldPath ? `${row.path}\nrenamed from ${row.oldPath}` : row.path} whenTruncated={!row.oldPath} actions={actions} />
@@ -161,7 +162,7 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
   // What the tab shows is its params, kept over its newest ones: nothing about that opens or activates it.
   const keep = useCallback(
     (file: string) => {
-      setTabParams("current", tabId, (now) => prDiffTab({ ...(prDiffOfTab({ params: now }) ?? target), file }).params);
+      setTabParams("current", tabId, (now) => prDiffTab({ ...(prDiffOfTab({ params: now }) ?? target), file, mark: undefined }).params);
     },
     [tabId, target],
   );
@@ -218,7 +219,7 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
         {error && <NoticeBar testId="pr-diff-refresh-error">Could not refresh: {error}</NoticeBar>}
         <div className="flex min-h-0 flex-1">
           {rail && <FileList view={view} rows={rows} current={listed ? current : null} onPick={pick} rail height={height} query={query} onQuery={setQuery} fold={undefined} onFold={noop} totals={false} />}
-          <PrFile key={current.key} file={listed ? prFileOf(model, current) : undefined} row={current} loader={loader} url={url} onRefresh={refresh} />
+          <PrFile key={current.key} file={listed ? prFileOf(model, current) : undefined} row={current} loader={loader} url={url} onRefresh={refresh} mark={current.path === target.file ? target.mark : undefined} seq={target.seq} />
         </div>
       </>
     );

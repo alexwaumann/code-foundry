@@ -11,7 +11,7 @@ import type { DiffLocation, LocationChange } from "@/pagelib/view";
 import { setTabParams } from "@/shell/host";
 import { useShellPane } from "@/shell/paneContext";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
-import { diffOfTab, diffTab, sameSource, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
+import { diffOfTab, diffTab, leavesMark, sameSource, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
 import { diffLocation, diffViewTarget, movedDiff } from "@/surfaces/pageLocation";
 import { CommitBand } from "./CommitBand";
 import { CommitList } from "./CommitList";
@@ -46,7 +46,7 @@ interface DiffViewProps {
 function useKeep(tabId: string, target: DiffTarget) {
   return useCallback(
     (t: Partial<DiffTarget>) => {
-      setTabParams("current", tabId, (now) => diffTab({ ...(diffOfTab({ params: now }) ?? target), ...t }).params);
+      setTabParams("current", tabId, (now) => diffTab({ ...(diffOfTab({ params: now }) ?? target), ...t, ...(leavesMark(t) && { mark: undefined }) }).params);
     },
     [target, tabId],
   );
@@ -233,7 +233,7 @@ function Comparison({ tabId, tabTitle, target }: DiffViewProps) {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {target.commit && <CommitBand projectId={project} worktree={worktree} sha={target.commit.sha} commit={shownCommit} slug={slug} />}
             {current ? (
-              <DiffFile key={current.key} target={compare} row={current} listed={listed} compared={compared} onRefresh={reload} live={!inCommit} />
+              <DiffFile key={current.key} target={compare} row={current} listed={listed} compared={compared} onRefresh={reload} live={!inCommit} mark={current.path === target.file ? target.mark : undefined} seq={target.seq} />
             ) : !view ? (
               <FileLoading />
             ) : view.skippedNames === 0 ? (

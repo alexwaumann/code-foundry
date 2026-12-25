@@ -22,6 +22,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
+import { EMPTY_TREE } from "../gitCompare";
 import { verb, type CommandEntry } from "../command";
 import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
@@ -1441,8 +1442,10 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   const t = world.thread(thread);
   if (!t.projectId || !t.worktreePath) precondition(`thread ${thread} runs in no project worktree`);
   if (givenArg(ctx, "scope") && (a.base || a.head)) invalid("says the same as --base and --head: give one or the other");
-  const base = diffSource(a.base ?? "", DiffSourceKind.MERGE_BASE);
-  let head = diffSource(a.head ?? "", DiffSourceKind.WORKING_TREE);
+  const commit = a.commit ?? "";
+  if (commit) for (const arg of ["base", "head", "scope"]) if (givenArg(ctx, arg)) invalid(`is both sides, the commit and its parent: not with --${arg}`);
+  let base = diffSource(commit ? `${commit}^` : (a.base ?? ""), DiffSourceKind.MERGE_BASE);
+  let head = diffSource(commit || (a.head ?? ""), DiffSourceKind.WORKING_TREE);
   if (a.scope === "branch") head = diffSource("HEAD", DiffSourceKind.WORKING_TREE);
   const c = resolveDiffPaths(world, thread, a);
   const title = diffText(a, "title", MAX_TITLE);
@@ -1451,7 +1454,22 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   const hides = a.hide ? a.hide.split("\n") : [];
   for (const h of hides) if (!DIFF_HIDES.includes(h)) invalid(`want ${DIFF_HIDES.join(" or ")}, got ${goQuote(h)}`);
   const hide = hides.join(",");
-  const m = compareWorktree(world, c.project, c.root, base.src, head.src, c.rels);
+  const line = diffLine(ctx, a);
+  let m: CompareWorktreeResponse;
+  try {
+    m = compareWorktree(world, c.project, c.root, base.src, head.src, c.rels);
+  } catch (err) {
+    if (!commit) throw err;
+    m = create(CompareWorktreeResponseSchema, { error: "no parent" });
+  }
+  if (commit && m.error) {
+    // A root commit has no parent: its changes are all of its files.
+    m = compareWorktree(world, c.project, c.root, create(DiffSourceSchema, { kind: DiffSourceKind.REF, ref: EMPTY_TREE }), head.src, c.rels);
+  }
+  if (commit) {
+    base = { src: base.src, param: `ref:${m.base?.sha ?? ""}` };
+    head = { src: head.src, param: `ref:${m.head?.sha ?? ""}` };
+  }
   const branch = a.scope === "branch";
   const what = c.rels.length === 0 ? "this checkout" : c.rels.join(", ");
   if (m.error) throw new ConnectError(`cannot compare: ${m.error}`, Code.FailedPrecondition);
@@ -1467,16 +1485,40 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   }
   const params: Record<string, string> = { project: c.project, worktree: c.root };
   if (c.root === t.worktreePath) params.own = "1";
+  // The tab's commit mode: both sides as the commits they resolved to.
+  if (commit) params.commit = m.head?.sha ?? "";
   for (const [k, v] of Object.entries({ base: base.param, head: head.param, title, note, hide })) if (v) params[k] = v;
   // One file stays in the whole list; anything else narrows the list.
   const one = c.rels.length === 1 ? m.files.find((f) => f.path === c.rels[0]) : undefined;
   if (one) {
     Object.assign(params, { path: one.path, seq: String(Date.now()) });
     if (one.oldPath) params.oldPath = one.oldPath;
+    diffAtLine(params, a, line);
   } else if (c.rels.length > 0) params.paths = listed.join("\n");
+  if (line > 0 && !params.path) invalid("is a line of one changed file: give that file alone with --path");
   // Anything but choosing a file is the thread's, in a tab of its own: the checkout's is the user's.
-  if (givenArg(ctx, "base") || givenArg(ctx, "head") || givenArg(ctx, "scope") || title || note || hide || params.paths) params.thread = asker;
+  if (givenArg(ctx, "base") || givenArg(ctx, "head") || givenArg(ctx, "scope") || commit || title || note || hide || params.paths) params.thread = asker;
   return { params, warnings };
+}
+
+/** diffLine: --line with --end-line, 0 for none; --side is nothing without a line. */
+function diffLine(ctx: Ctx, a: Args): number {
+  const line = fileLine(ctx, a);
+  if (givenArg(ctx, "end-line") && (line === 0 || Number(a["end-line"]) < line)) invalid("the last line of a range that begins at --line, so from --line on");
+  if (line === 0 && givenArg(ctx, "side")) invalid("says which version --line counts in: give --line too");
+  return line;
+}
+
+/** The params of a Diff tab for the line it marks in its file (diffLineParams). */
+const DIFF_LINE_PARAMS = ["line", "endLine", "side"];
+
+/** diffAtLine: the line a diff tab marks at its file, with its side when that is the base. */
+function diffAtLine(params: Record<string, string>, a: Args, line: number): void {
+  if (line === 0) return;
+  params.line = String(line);
+  const end = Number(a["end-line"] ?? "0");
+  if (end > line) params.endLine = String(end);
+  if (a.side === "base") params.side = "base";
 }
 
 /** The params of a Diff tab while it shows one commit of its Commits list (diffCommitParams). */
@@ -1531,11 +1573,14 @@ function intoUsersDiff(world: World, thread: string, asker: string, asked: Recor
   head = sideParam(head, "working");
   if (base !== sideParam(asked.base ?? "", "merge-base") || head !== sideParam(asked.head ?? "", "working")) {
     let row: { path: string; oldPath: string } | undefined;
-    try {
-      const m = compareWorktree(world, mine.project ?? "", mine.worktree ?? "", paramSource(base, "merge-base"), paramSource(head, "working"), [file]);
-      row = m.error ? undefined : m.files.find((f) => f.path === file);
-    } catch {
-      row = undefined;
+    // A line is counted in the file of the sides it was asked in, which the user's are not.
+    if (!asked.line) {
+      try {
+        const m = compareWorktree(world, mine.project ?? "", mine.worktree ?? "", paramSource(base, "merge-base"), paramSource(head, "working"), [file]);
+        row = m.error ? undefined : m.files.find((f) => f.path === file);
+      } catch {
+        row = undefined;
+      }
     }
     if (!row) return { ...asked, thread: asker };
     file = row.path;
@@ -1548,6 +1593,7 @@ function intoUsersDiff(world: World, thread: string, asker: string, asked: Recor
   setOrDrop(mine, "seq", asked.seq ?? "");
   if (oldPath === file) oldPath = "";
   setOrDrop(mine, "oldPath", oldPath);
+  for (const k of DIFF_LINE_PARAMS) setOrDrop(mine, k, asked[k] ?? "");
   return mine;
 }
 
@@ -1638,7 +1684,7 @@ function itemCommands(world: World): CommandEntry[] {
   // diff.open: a checkout's Diff tab, or with --repo and --number a pull request's (runDiffOpen).
   const diff = (name: string) =>
     verb(name, {
-      when: (c) => (Boolean(c?.activeThreadId) && Boolean(c?.activeProjectId) && Boolean(c?.activeWorktreePath)) || (!c?.activeView && Boolean(c?.activeThreadId)),
+      // Any caller: a pull request's diff needs no thread, and run refuses a checkout's without one.
       run: (ctx, a) => {
         if (a.repo || givenArg(ctx, "number")) return Promise.resolve(pullRequestDiff(ctx, a));
         const id = a.thread ?? "";
@@ -1655,19 +1701,35 @@ function itemCommands(world: World): CommandEntry[] {
     });
   // runPRDiff: its diff tab, at the file of --path, beside the thread or in a tab of no thread.
   const pullRequestDiff = (ctx: Ctx, a: Args) => {
-    for (const arg of ["worktree", "project", "base", "head", "scope", "title", "note", "hide"]) {
+    for (const arg of ["worktree", "project", "base", "head", "scope", "commit", "title", "note", "hide"]) {
       if (givenArg(ctx, arg)) invalid(`a pull request's diff is all of it: --${arg} is for a checkout's`);
     }
     const slug = repoSlugArg(a, a.repo !== undefined);
     if (!slug || !(Number(a.number ?? "0") > 0)) invalid("a pull request is --repo owner/name and --number");
+    const line = diffLine(ctx, a);
     const params: Record<string, string> = { slug, number: String(Number(a.number)) };
     const path = a.path ?? "";
     if (path) {
-      if (path.includes("\n") || path.startsWith("/") || path === ".." || path.startsWith("../")) invalid("one file, relative to the repository");
-      Object.assign(params, { path, seq: String(Date.now()) });
-    }
+      Object.assign(params, { path: prDiffPath(ctx, a, slug, path), seq: String(Date.now()) });
+      diffAtLine(params, a, line);
+    } else if (line > 0) invalid("is a line of one file: give it with --path");
     const { message, result } = openItem(world, ctx, a, a.thread ?? "", "prdiff", params);
     return out(message, navigationJson(result));
+  };
+  // prDiffPath: --path of a pull request's diff, relative to the checkout that holds it: the thread's, --context-worktree, or one of the repository's projects.
+  const prDiffPath = (ctx: Ctx, a: Args, slug: string, path: string): string => {
+    if (path.includes("\n")) invalid("one file of the pull request");
+    const t = a.thread ? world.thread(a.thread) : undefined;
+    const ofRepo = [...world.projects.values()].filter((p) => p.githubSlug.toLowerCase() === slug.toLowerCase()).flatMap((p) => p.worktrees.map((w) => w.path));
+    const roots = [t?.worktreePath ?? "", ...Object.values(t?.checkoutPaths ?? {}), ctx?.activeWorktreePath ?? "", ...ofRepo].filter(Boolean);
+    let rel: string | undefined;
+    let root = "";
+    for (const r of roots) {
+      const v = inCheckout(r, path);
+      if (v !== undefined && r.length > root.length) [rel, root] = [v, r];
+    }
+    if (!rel) invalid(`${path} is not a file in a checkout of ${slug}, of the thread or of --context-worktree, so it has no place in the pull request`);
+    return rel;
   };
   // file.open --images: a Gallery tab (runPanelGallery).
   const gallery = (ctx: Ctx, a: Args) => {

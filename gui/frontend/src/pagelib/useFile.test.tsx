@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "viewer/file/file:1:/a", version: 1, model: { path: "/a" }, state: null, draft: null,
-  reads: ["file.stat", "file.read", "file.url"], commands: [], actions: [], requests: [], theme: {},
+  reads: ["file.stat", "file.read"], commands: [], actions: [], requests: [], theme: {},
 };
 
 /** A page over a disk whose files a test writes. Answers come a task after the question. */
@@ -27,8 +27,9 @@ async function openPage(disk: Record<string, FakeFile>) {
     if (type !== "cf:view:read") return;
     const answer = () => {
       const file = disk[path];
-      const result = !file ? { ok: false, error: "there is no file", code: "not-found" }
-        : command === "file.url" ? { ok: true, data: { url: `http://x/${String(++addresses)}`, mime: "", size: file.size(), etag: file.etag() } } : file.read({ ...args, path });
+      // A page's read of file.stat has an address of the file.
+      const result = command === "file.stat" ? { ok: true, data: { ...stat(path).data, ...(file && { url: `http://x/${String(++addresses)}`, mime: "" }) } }
+        : !file ? { ok: false, error: "there is no file", code: "not-found" } : file.read({ ...args, path });
       sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result });
     };
     if (held) held.push(answer);

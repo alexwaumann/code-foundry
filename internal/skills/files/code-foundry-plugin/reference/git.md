@@ -292,7 +292,13 @@ The checkout has one such tab, which is the user's. If it is open it comes forwa
 a file that you leave out stays as it is there. While the app's own viewer shows one commit, a side
 or a file that you name brings back the comparison from before that commit. The whole comparison
 stays listed. `path` is one file that "diff.file" takes, and one that does not differ is no error.
+`commit` in place of the sides shows one commit against its parent. `line`, with `endLine` and
+`side` (`head` or `base`), marks a line of `path` and scrolls to it.
 For a pull request give `repo` and `number` in place of the checkout, and no sides.
+
+```js
+note.onclick = () => cfView.invoke("diff.open", { project, worktree, commit: "HEAD~2", path: ["src/queue.ts"], line: 41 })
+```
 
 ## List the commits
 

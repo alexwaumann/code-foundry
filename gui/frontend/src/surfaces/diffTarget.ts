@@ -24,6 +24,32 @@ export const COMMITTED_HEAD: CompareSource = { kind: "ref", ref: "HEAD" };
 /** git's empty tree: what a root commit is compared against. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
+/**
+ * A line of the file shown that a thread or a page opened the tab at (diff.open's line): marked
+ * and scrolled to, counted in the version of the file that `side` has. It goes with the file:
+ * another file or other sides leave it.
+ */
+export interface DiffMark {
+  line: number;
+  /** The last line of a range from `line`; absent for one line. */
+  endLine?: number;
+  side: "base" | "head";
+}
+
+/** A mark as tab params: line, endLine past it, and side only when it is the base. */
+export function markParams(m: DiffMark | undefined): Record<string, string> {
+  if (!m) return {};
+  return { line: String(m.line), ...(m.endLine && m.endLine > m.line ? { endLine: String(m.endLine) } : {}), ...(m.side === "base" ? { side: "base" } : {}) };
+}
+
+/** A tab's mark, absent without a line from 1 or without a file to mark it in. */
+export function markOfParams(params: Readonly<Record<string, string>>): DiffMark | undefined {
+  const line = Number(params.line);
+  if (!params.path || !Number.isInteger(line) || line < 1) return undefined;
+  const end = Number(params.endLine);
+  return { line, ...(Number.isInteger(end) && end > line ? { endLine: end } : {}), side: params.side === "base" ? "base" : "head" };
+}
+
 /** One commit shown from the Commits list, and what All changes goes back to. */
 export interface DiffCommit {
   sha: string;
@@ -43,8 +69,10 @@ export interface DiffTarget {
   file: string;
   /** A rename's source of that file; "" otherwise. */
   oldPath: string;
-  /** The number of the last opening at a file (diff.open); absent before one. Only a page that draws the tab reads it. */
+  /** The number of the last opening at a file (diff.open); absent before one. */
   seq?: number;
+  /** The line of the file that the last opening marked; absent for none. */
+  mark?: DiffMark;
   /** The thread's own checkout: its title needs no project name to tell it from the others. */
   own: boolean;
   /** What the file list is filtered by. */
@@ -90,7 +118,7 @@ export function sameSource(a: CompareSource, b: CompareSource): boolean {
   return sourceParam(a) === sourceParam(b);
 }
 
-/** A checkout's Diff tab: params { project, worktree, thread?, base?, head?, path?, oldPath?, seq?, own?, filter?, fold?, paths?, title?, note?, hide?, commit?, backBase?, backHead?, backPath?, backOldPath?, commits? }, defaults left out. */
+/** A checkout's Diff tab: params { project, worktree, thread?, base?, head?, path?, oldPath?, seq?, line?, endLine?, side?, own?, filter?, fold?, paths?, title?, note?, hide?, commit?, backBase?, backHead?, backPath?, backOldPath?, commits? }, defaults left out. */
 export function diffTab(t: DiffTarget, title: string = t.heading || (t.thread ? FROM_THREAD : DIFF_TITLE)): Tab {
   const key = { project: t.project, worktree: t.worktree, ...(t.thread ? { thread: t.thread } : {}), ...(t.heading ? { title: t.heading } : {}) };
   const params: Record<string, string> = { ...key };
@@ -99,6 +127,7 @@ export function diffTab(t: DiffTarget, title: string = t.heading || (t.thread ? 
   if (t.file) params.path = t.file;
   if (t.file && t.oldPath && t.oldPath !== t.file) params.oldPath = t.oldPath;
   if (t.seq) params.seq = String(t.seq);
+  if (t.file) Object.assign(params, markParams(t.mark));
   if (t.own) params.own = "1";
   if (t.filter) params.filter = t.filter;
   if (t.fold !== undefined) params.fold = t.fold ? "1" : "0";
@@ -129,6 +158,7 @@ export function diffOfTab(tab: Pick<Tab, "params">): DiffTarget | null {
     file: path,
     oldPath: path ? oldPath : "",
     ...(seq > 0 ? { seq } : {}),
+    ...withMark(tab.params),
     own: tab.params.own === "1",
     ...(tab.params.filter ? { filter: tab.params.filter } : {}),
     ...(tab.params.fold === undefined ? {} : { fold: tab.params.fold === "1" }),
@@ -150,4 +180,15 @@ export function diffOfTab(tab: Pick<Tab, "params">): DiffTarget | null {
       : {}),
     ...(tab.params.commits === "1" ? { commitsOpen: true } : {}),
   };
+}
+
+/** `{ mark }` of a tab's params, or nothing, so that a target without one has no such member. */
+export function withMark(params: Readonly<Record<string, string>>): { mark?: DiffMark } {
+  const mark = markOfParams(params);
+  return mark ? { mark } : {};
+}
+
+/** A change of the file or of the sides leaves the mark, which was counted in them, unless it names one. */
+export function leavesMark(change: Partial<DiffTarget>): boolean {
+  return !("mark" in change) && (["file", "oldPath", "base", "head", "commit"] as const).some((k) => k in change);
 }

@@ -19,6 +19,8 @@ describe("what a page is told of a Diff tab", () => {
       { base: { kind: "merge-base" }, head: { kind: "working-tree" }, paths: ["src", "a.ts"], hide: ["compare"], seq: 0 }],
     ["one commit, with the way back", { base: { kind: "ref", ref: PARENT }, head: { kind: "ref", ref: SHA }, file: "c.ts", commit: { sha: SHA, base: { kind: "staged" }, head: COMMITTED_HEAD, file: "b.ts", oldPath: "a.ts" } },
       { base: { kind: "ref", ref: PARENT }, head: { kind: "ref", ref: SHA }, path: "c.ts", commit: { sha: SHA, back: { base: { kind: "index" }, head: { kind: "ref", ref: "HEAD" }, path: "b.ts", oldPath: "a.ts" } }, seq: 0 }],
+    ["opened at a line of the old side", { file: "a.ts", seq: 2, mark: { line: 4, endLine: 6, side: "base" } },
+      { base: { kind: "merge-base" }, head: { kind: "working-tree" }, path: "a.ts", seq: 2, line: 4, endLine: 6, side: "base" }],
     ["the first commit, from no file", { base: { kind: "ref", ref: EMPTY_TREE }, head: { kind: "ref", ref: SHA }, commit: { sha: SHA, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "" } },
       { base: { kind: "empty" }, head: { kind: "ref", ref: SHA }, commit: { sha: SHA, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" } } }, seq: 0 }],
   ])("%s", (_name, o, want) => {
@@ -41,6 +43,7 @@ describe("what a page is told of a Diff tab", () => {
   it("of a pull request is the file", () => {
     expect(prDiffLocation({ slug: "o/r", number: 1, file: "" })).toEqual({ seq: 0 });
     expect(prDiffLocation({ slug: "o/r", number: 1, file: "a.ts", seq: 2 })).toEqual({ path: "a.ts", seq: 2 });
+    expect(prDiffLocation({ slug: "o/r", number: 1, file: "a.ts", seq: 2, mark: { line: 3, side: "head" } })).toEqual({ path: "a.ts", seq: 2, line: 3, side: "head" });
   });
 });
 
@@ -55,6 +58,17 @@ describe("what a page sets", () => {
     expect(movedDiff(t, { path: "c.ts", oldPath: null })).toEqual({ ...t, file: "c.ts", oldPath: "" });
     expect(movedDiff(t, { base: null, path: null, oldPath: null })).toEqual({ ...t, base: DEFAULT_BASE, file: "", oldPath: "" });
     expect(movedDiff(t, { base: { kind: "empty" } }).base).toEqual({ kind: "ref", ref: EMPTY_TREE });
+  });
+
+  it("leaves the line with another file or side, and keeps it otherwise", () => {
+    const t = target({ file: "a.ts", seq: 4, mark: { line: 3, side: "head" } });
+    expect(movedDiff(t, {})).toEqual(t);
+    expect(movedDiff(t, { path: "a.ts" })).toEqual(t);
+    expect(movedDiff(t, { path: "b.ts" })).not.toHaveProperty("mark");
+    expect(movedDiff(t, { head: { kind: "index" } })).not.toHaveProperty("mark");
+    const pr = { slug: "o/r", number: 1, file: "a.ts", seq: 2, mark: { line: 3, side: "base" as const } };
+    expect(movedPrDiff(pr, { path: "a.ts" })).toEqual(pr);
+    expect(movedPrDiff(pr, { path: "b.ts" })).toEqual({ slug: "o/r", number: 1, file: "b.ts", seq: 2 });
   });
 
   it("leaves the commit with another side, not with a file or the same side", () => {

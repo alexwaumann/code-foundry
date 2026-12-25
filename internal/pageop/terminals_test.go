@@ -2,18 +2,23 @@ package pageop_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A page follows the terminals, one of them and what it shows, and leaves them as they are.
@@ -84,7 +89,8 @@ func TestTerminalsAreFollowed(t *testing.T) {
 	})
 }
 
-// A read further back ends where the last one began, and no read is of more than 5000 rows.
+// A read further back ends where the last one began, and no read is of more than 5000 rows
+// (TestTerminalTextCap: nor of more than 4,000 characters).
 func TestTerminalTextWindow(t *testing.T) {
 	d := deps()
 	terms := terminaltest.New(d.Bus)
@@ -98,13 +104,49 @@ func TestTerminalTextWindow(t *testing.T) {
 	for args, want := range map[string]string{
 		`"rows":3`:                  `{"text":"x\nx\nend","start":5998,"end":6001,"before":5998,"total":6001}`,
 		`"rows":2,"before":5998`:    `{"text":"x\nx","start":5996,"end":5998,"before":5996,"total":6001}`,
-		`"rows":100000`:             `"start":1001,"end":6001,"before":1001,`,
+		`"rows":100000`:             `,"end":6001,"before":`,
 		`"rows":1,"unwrap":true`:    `"text":"end"`,
 		`"rows":100000,"before":10`: `"start":0,"end":10,"total"`,
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"terminal":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
 			t.Errorf("%s: %.200s, want %s", args, got, want)
 		}
+	}
+}
+
+// A read gives 4,000 characters at most: the newest rows that fit, and before reads the rows
+// above them. One row that is longer keeps its end.
+func TestTerminalTextCap(t *testing.T) {
+	d := deps()
+	terms := terminaltest.New(d.Bus)
+	d.Terminals = terms
+	term, err := terms.Create(t.Context(), terminal.Spec{Argv: []string{"sh"}, Cols: 100, Rows: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := strings.Repeat("y", 99)
+	_ = terms.Emit(term.ID, []byte(strings.Repeat(row+"\n", 200)+strings.Repeat("z", 9000)+"!"))
+	m := manager(t, d)
+	read := func(args string) pageapi.TerminalRows {
+		t.Helper()
+		var r pageapi.TerminalRows
+		if err := json.Unmarshal([]byte(told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"terminal":"`+term.ID+`",`+args+`}`))), &r); err != nil {
+			t.Fatal(err)
+		}
+		if n := utf8.RuneCountInString(r.Text); n > pageop.MaxTerminalChars {
+			t.Errorf("%s: %d characters", args, n)
+		}
+		return r
+	}
+	wide := read(`"rows":150,"before":200`)
+	if wide.End != 200 || wide.Before != wide.Start || wide.End-wide.Start < 30 || !strings.HasPrefix(wide.Text, row) {
+		t.Errorf("rows %d to %d, before %d", wide.Start, wide.End, wide.Before)
+	}
+	if back := read(`"rows":150,"before":` + strconv.Itoa(wide.Start)); back.End != wide.Start {
+		t.Errorf("further back ends at %d, want %d", back.End, wide.Start)
+	}
+	if long := read(`"rows":1,"unwrap":true`); !strings.HasPrefix(long.Text, "…z") || !strings.HasSuffix(long.Text, "z!") {
+		t.Errorf("one long row: %.20s…%s", long.Text, long.Text[max(0, len(long.Text)-10):])
 	}
 }
 

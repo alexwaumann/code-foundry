@@ -80,6 +80,9 @@ type FileDiffs struct {
 	// During, when set, runs inside each comparison, before it answers (a test's change made
 	// while the daemon compares).
 	During func(*v1.CompareWorktreeRequest)
+	// Commits, when set, are the commits that refs name: the default response has a ref side's
+	// SHA from it, and an Error for a ref it lacks.
+	Commits map[string]string
 }
 
 var _ command.WorktreeComparer = (*FileDiffs)(nil)
@@ -99,6 +102,19 @@ func (f *FileDiffs) CompareWorktree(_ context.Context, r *connect.Request[v1.Com
 	res := &v1.CompareWorktreeResponse{
 		BaseRef: "origin/main", MergeBase: "abc",
 		Base: &v1.ResolvedDiffSource{Label: "origin/main"}, Head: &v1.ResolvedDiffSource{Label: "Working tree"},
+	}
+	for _, side := range []struct {
+		src *v1.DiffSource
+		res *v1.ResolvedDiffSource
+	}{{r.Msg.GetBase(), res.Base}, {r.Msg.GetHead(), res.Head}} {
+		if f.Commits == nil || side.src.GetKind() != v1.DiffSourceKind_DIFF_SOURCE_KIND_REF {
+			continue
+		}
+		sha, ok := f.Commits[side.src.GetRef()]
+		if !ok {
+			return connect.NewResponse(&v1.CompareWorktreeResponse{Error: side.src.GetRef() + " does not name a commit in this checkout"}), nil
+		}
+		side.res.Kind, side.res.Label, side.res.Sha = side.src.GetKind(), side.src.GetRef(), sha
 	}
 	for _, p := range r.Msg.GetPaths() {
 		if f.Unlisted != nil && f.Unlisted(r.Msg.GetBase().GetRef(), p) {
