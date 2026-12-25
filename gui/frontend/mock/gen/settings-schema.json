@@ -2270,7 +2270,7 @@
     {
       "key": "keybindings.terminal.send",
       "title": "Run Last Command Again",
-      "description": "Type a command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
+      "description": "Type into a terminal. A command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself. Or --text or --keys, into any terminal that runs, at once: what a program there reads, such as an answer to its prompt.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "terminal.send",

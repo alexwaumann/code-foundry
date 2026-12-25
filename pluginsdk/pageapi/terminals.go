@@ -7,7 +7,7 @@ var (
 	// TerminalList is terminal.list.
 	TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. With terminal, that one: an unknown one is an error. With key, the shell that the plugin's page opened by it, or none: that is read, not followed.")
 	// TerminalText is terminal.text.
-	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
+	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
 	// TerminalNew is terminal.new.
 	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("terminal.list", "terminal.text"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
 	// TerminalOpen is terminal.open.
@@ -102,14 +102,14 @@ func (TerminalKind) Values() []string {
 // TerminalTextArgs are terminal.text's.
 type TerminalTextArgs struct {
 	TerminalTarget
-	Rows   int  `json:"rows,omitempty" min:"1" doc:"The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."`
+	Rows   int  `json:"rows,omitempty" min:"1" doc:"The newest rows, this many. As many as its screen has if left out, and never more than 5000, nor more than 4,000 characters hold: before reads the rows above them."`
 	Before int  `json:"before,omitempty" min:"1" doc:"before of a part: the rows before it. Without it you get the newest."`
 	Unwrap bool `json:"unwrap,omitempty" doc:"Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece."`
 }
 
 // TerminalRows is terminal.text's result.
 type TerminalRows struct {
-	Text   string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be \"\"."`
+	Text   string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be \"\". One row longer than 4,000 characters keeps its end, after \"…\"."`
 	Start  int    `json:"start" doc:"The first row that text is of, from 0 for the oldest that the terminal keeps."`
 	End    int    `json:"end" doc:"The row after the last one."`
 	Before int    `json:"before,omitempty" doc:"There are rows above these: give it as before to read them. Left out when there are none."`

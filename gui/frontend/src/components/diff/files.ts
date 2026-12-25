@@ -163,3 +163,23 @@ export function inProject(title: string, o: { project: string; own: boolean }): 
 export function narrowedTo(paths: readonly string[]): string {
   return paths.length === 1 ? `Listing only ${plainPath(paths[0] ?? "")}` : `Listing only ${String(paths.length)} paths`;
 }
+
+/** A hunk's lines on each side, as @pierre/diffs counts them (from 1). */
+interface HunkLines {
+  additionStart: number;
+  additionCount: number;
+  deletionStart: number;
+  deletionCount: number;
+}
+
+/**
+ * Whether the diff shows `line` of `side`: it is in a hunk, and not in an unchanged part that the
+ * diff folds away or that a pull request's patch leaves out. A mark at a line that is not shown is
+ * not drawn, and the file stays at its start (diff.open's docs say so).
+ */
+export function lineShown(hunks: readonly HunkLines[], line: number, side: "base" | "head"): boolean {
+  return hunks.some((h) => {
+    const [start, count] = side === "base" ? [h.deletionStart, h.deletionCount] : [h.additionStart, h.additionCount];
+    return line >= start && line < start + count;
+  });
+}

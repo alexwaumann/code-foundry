@@ -6528,7 +6528,8 @@ export class World {
         const internal = declaredCommand(e.cmd.name)?.args?.[a.name]?.internal;
         return !internal || (window && internal === "window");
       }) } }))
-      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, rows, ...cmd }, when, declared }) => ({ ...cmd, available: when(ctx), rows: (rows ?? []).map(({ when: rowWhen, ...r }) => ({ ...r, available: when(ctx) && (rowWhen?.(ctx) ?? true) })), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
+      // The window offers the command's own call, which callWhen can narrow (api command.go).
+      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, rows, dynamicTitle, ...cmd }, when, callWhen, declared }) => ({ ...cmd, title: dynamicTitle?.(ctx) || cmd.title, available: when(ctx) && (callWhen?.(ctx) ?? true), rows: (rows ?? []).map(({ when: rowWhen, dynamicTitle: rowTitle, ...r }) => ({ ...r, title: rowTitle?.(ctx) || r.title, available: when(ctx) && (rowWhen?.(ctx) ?? true) })), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
       .filter((c) => includeUnavailable || c.available)
       .sort(listOrder);
   }

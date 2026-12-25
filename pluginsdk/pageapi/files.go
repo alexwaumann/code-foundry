@@ -13,11 +13,9 @@ import "time"
 // anywhere the user can, a key or a token too, but in Code Foundry's own data, and asks nobody.
 var (
 	// FileStat is file.stat.
-	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
+	FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
 	// FileRead is file.read.
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes.")
-	// FileURL is file.url.
-	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 
 	// FileWrite is file.write.
 	FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage, changes("file.stat", "worktree.list"), "Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64.")
@@ -47,6 +45,7 @@ type FileInfo struct {
 	OutsideHome bool      `json:"outsideHome" doc:"It is in a temp folder or was reached through one, where other programs may replace it."`
 	Editable    bool      `json:"editable" doc:"The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder."`
 	Unsaved     bool      `json:"unsaved" doc:"The user typed in it in the app's editor and has not saved: their text is held in memory until they save it or drop it. What it is, and how much, nobody but the user sees. A file that is not there can have it too."`
+	URL         string    `json:"url,omitempty" doc:"An address to show or load the file by, for src, fetch or a library that loads by address, such as an image, a video or a PDF: also for parts of the file (Range). Only a page's read has it, not a watch nor the command line, and it works for that page only and until it closes. It serves what is at the path when it is used, and is another one for another etag: watch file.stat and read it again when the etag changes. If it stops working while the page is open, as after Code Foundry restarts, read again. Left out for a folder, for nothing and for a file that cannot be opened."`
 }
 
 // MediaKind is the element or viewer a file that is not text alone needs.
@@ -110,12 +109,4 @@ type FileOpenArgs struct {
 	Line    int  `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1."`
 	EndLine int  `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line. The app's own viewer marks the first alone."`
 	Edit    bool `json:"edit,omitempty" doc:"Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told."`
-}
-
-// FileAddress is file.url's result.
-type FileAddress struct {
-	URL  string `json:"url" doc:"For src, fetch or a library that loads by address. Another one for another etag, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again."`
-	MIME string `json:"mime" doc:"What it is served as: by the name, else by the first bytes."`
-	Size int    `json:"size" doc:"In bytes."`
-	Etag string `json:"etag" doc:"The file's now, as in file.stat. An answer has the one it served as its ETag."`
 }

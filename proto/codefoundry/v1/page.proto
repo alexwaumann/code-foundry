@@ -28,7 +28,7 @@ service PageService {
   rpc WatchArtifactResources(WatchArtifactResourcesRequest) returns (stream WatchArtifactResourcesResponse) {}
   // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
   // an empty message once it is held. A read that names the view may give the page what works
-  // only while it is open (file.url), and that ends with the stream.
+  // only while it is open (file.stat's url), and that ends with the stream.
   rpc HoldArtifact(HoldArtifactRequest) returns (stream HoldArtifactResponse) {}
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}

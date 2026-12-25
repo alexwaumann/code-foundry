@@ -195,7 +195,7 @@ Projects, their checkouts, and what is in them.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `file.read` ᴿ | **path**, base, offset, length, tail, etag, after | The contents of a file, or a part of it. | `thread.attachment` |
-| `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and an address to load it by. | `file.url`, which stays beside it until it merges in |
+| `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and, for a page that holds its view open, an address to load it by. | `file.url` |
 | `file.match` ᴿ | **checkouts**, query, files-only, limit | The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. |  |
 | `file.search` ᴿ | **checkouts**, **query**, match-case, whole-word, regex, limit | The lines of some checkouts' files that contain a text, file by file. | `file.match.text` |
 | `file.apps` ᴿ | refresh | The editors on this Mac and Finder, with their icons. | `editor.list`, `editor.icon` |
@@ -226,7 +226,7 @@ saved, and on the user's Save and tell the daemon tells the thread that asked; t
 | --- | --- | --- | --- |
 | `diff.get` ᴿ | worktree or *pr*, base, head, paths, after | The files that differ between two sides, with an etag to watch. A side is `working`, `staged`, `merge-base`, `empty` or a ref (a ref with one of those names takes `~0`). A pull request's is its patch, in parts that `after` goes on with. | `git.compare`, `git.changes`, `pr.diff` |
 | `diff.file` ᴿ | worktree or *pr*, **side**, **path**, etag | One side of one file. | `git.file`, `pr.file` |
-| `diff.open` | worktree or *pr*, base, head, path, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab. | `view.open.diff`, `diff.show`, `pr.diff.show` |
+| `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab: of two sides, or of one commit against its parent, at a file, and at a line of either side of it, marked. A line that the diff does not show, in an unchanged part that it folds away or outside a pull request's patch, is not marked, and the file opens at its start. | `view.open.diff`, `diff.show`, `pr.diff.show` |
 
 ### action
 
@@ -246,11 +246,11 @@ saved, and on the user's Save and tell the daemon tells the thread that asked; t
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `terminal.list` ᴿ | terminal, key, thread, plugin | The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. | `terminal.get`, `companion.status` |
-| `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap | What a terminal shows, as plain text: its screen, or more rows. |  |
+| `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap, to-file | What a terminal shows, as plain text: its screen, or more rows, at most 4,000 characters. With `to-file`, the newest rows up to 1 MiB go to a new file instead, written as `file.write` would write it for the caller. |  |
 | `terminal.new` ⚿ | key, thread or no-thread, cwd, argv, run, replace, *place* | Start a shell in a tab. With `replace`, in place of another one. | `companion.open`, `companion.focus`, `terminal.new-free`, `terminal.reset` |
 | `terminal.open` | **terminal**, *place* | Open a terminal's tab, or focus it when it is open: by the placement rules (--pane: in that pane). |  |
 | `terminal.quick` ⚿ | thread, open, run, height, focus | Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. |  |
-| `terminal.send` ⚿ | **terminal**, **run** | Run a command line in a terminal: it waits for the prompt, and is refused while something runs. | `terminal.rerun` |
+| `terminal.send` ⚿ | **terminal**, run, text, keys | Run a command line in a shell: it waits for the prompt, and is refused while something runs. Or type text, or press keys such as `enter` or `ctrl-c`, in any terminal that runs. | `terminal.rerun` |
 | `terminal.remove` | **terminal** | Remove a terminal, ending its process first if it runs: that asks the user, unless a shell or an action's run. | `terminal.close`, `terminal.kill` |
 
 ## GitHub
@@ -494,7 +494,7 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Why | Actions |
 | --- | --- |
-| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send`, `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
+| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send` (`text` and `keys` too, except into a terminal that runs the thread's own command, whose card said that the thread can type into it), `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
 | Reads what the user typed or saw | `terminal.text` (a terminal that was not started for its own command) |
 | Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop` |
 

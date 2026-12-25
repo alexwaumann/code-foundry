@@ -12,8 +12,8 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
-import { askingThread, callerIsUser, givenArg, goQuote } from "./invoke";
-import { DENY_LABEL, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
+import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./invoke";
+import { DENY_LABEL, legible, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
 import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 import type { TerminalListResult } from "../src/pagelib/operations";
@@ -344,10 +344,73 @@ function sendLine(world: World, a: Record<string, string>) {
   return { t, text: runInput(line) };
 }
 
-/** terminalPlace: a terminal by what the user knows it by. */
-function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd?: string }): string {
+/** terminal_keys.go: what --keys names, as xterm sends it in its normal cursor mode. */
+const KEY_BYTES: Record<string, string> = {
+  enter: "\r", tab: "\t", "shift-tab": "\x1b[Z", escape: "\x1b", backspace: "\x7f", delete: "\x1b[3~", space: " ",
+  up: "\x1b[A", down: "\x1b[B", right: "\x1b[C", left: "\x1b[D", home: "\x1b[H", end: "\x1b[F", pageup: "\x1b[5~", pagedown: "\x1b[6~",
+};
+const MAX_SEND_TEXT = 4096;
+const MAX_SEND_KEYS = 64;
+
+/** typedInput: the --text or --keys of a call, arg "" for neither; one of --run, --text and --keys at most. */
+function typedInput(a: Record<string, string>): { data: string; shown: string; arg: "" | "text" | "keys" } {
+  if (["run", "text", "keys"].filter((n) => a[n]).length > 1) invalidArg("pass one of --run, --text and --keys");
+  const text = a.text ?? "";
+  if (text) {
+    const bytes = new TextEncoder().encode(text).length;
+    if (bytes > MAX_SEND_TEXT) invalidArg(`${String(bytes)} bytes, over ${String(MAX_SEND_TEXT)}: type it in parts, or write it to a file`);
+    const t = text.replaceAll("\r\n", "\n");
+    for (const ch of t) {
+      const c = ch.codePointAt(0) ?? 0;
+      if ((c < 0x20 && ch !== "\t" && ch !== "\n") || c === 0x7f) invalidArg(`the text has a control character (U+${c.toString(16).toUpperCase().padStart(4, "0")}): press it with --keys`);
+    }
+    return { data: t.replaceAll("\n", "\r"), shown: t, arg: "text" };
+  }
+  const names = (a.keys ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (names.length === 0) return { data: "", shown: "", arg: "" };
+  if (names.length > MAX_SEND_KEYS) invalidArg(`${String(names.length)} keys, over ${String(MAX_SEND_KEYS)}`);
+  const data = names.map((n) => {
+    const ctrl = /^ctrl-([a-z])$/.exec(n);
+    const k = KEY_BYTES[n] ?? (ctrl ? String.fromCharCode((ctrl[1] ?? "a").charCodeAt(0) - 96) : undefined);
+    if (k === undefined) invalidArg(`no key ${goQuote(n)}: enter, tab, shift-tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown, or ctrl-a to ctrl-z`);
+    return k;
+  }).join("");
+  return { data, shown: names.join(" "), arg: "keys" };
+}
+
+/** typeTarget: any terminal of the app's that still runs. */
+function typeTarget(world: World, id: string) {
+  if (!id) invalidArg("name a terminal");
+  const t = world.terms.get(id);
+  if (!t) throw new CommandError("notfound", `no terminal ${id}`);
+  if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${id} has exited`);
+  return t;
+}
+
+/** typeAsk: terminal.send's question for --text and --keys, none for the caller's own command's terminal. */
+function typeAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>, typed: ReturnType<typeof typedInput>): MockAsk | null {
+  const t = typeTarget(world, a.terminal ?? "");
+  const caller = callerThread(ctx);
+  if (caller && t.labels.kind === "command" && t.labels.thread === caller) return null;
+  shown(typed.arg, typed.shown);
+  return {
+    title: `Type ${typed.arg === "keys" ? "these keys" : "this text"} into your terminal?`, summary: `Type ${typed.shown} into a terminal`, command: typed.shown,
+    note: `It goes to ${terminalPlace(t)}. What is typed there can run a command, outside the sandbox. The thread does not get its output.`,
+    allow: "Type once", deny: DENY_LABEL, inThread: true, call: { command: "terminal.send", args: { terminal: t.id, [typed.arg]: a[typed.arg] ?? "" } },
+  };
+}
+
+/** terminalPlace: a terminal by what the user knows it by, and what runs there now: what gets what is typed. */
+function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd?: string; title?: string; foreground?: string; argv: string[] }): string {
   const cwd = t.liveCwd || t.cwd;
-  return isQuick(t.labels) ? `a thread's quick terminal in ${tildePath(cwd)}` : `the terminal in ${tildePath(cwd)}`;
+  const name = isQuick(t.labels) ? "a thread's quick terminal" : t.title ? `the terminal \u201c${cardWords(t.title)}\u201d` : "the terminal";
+  return `${name} in ${legible(tildePath(cwd))}, where ${cardWords(t.foreground || quoteArgs(t.argv))} runs`;
+}
+
+/** cardWords: what the call did not give, legible and cut at 80 characters. */
+function cardWords(s: string): string {
+  const chars = Array.from(s);
+  return legible(chars.length > 80 ? `${chars.slice(0, 79).join("")}\u2026` : s);
 }
 
 /**
@@ -363,7 +426,7 @@ function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<stri
   if (argv.length === 0 && line === "" && a.replace) argv = againArgv(world, a.replace);
   let arg = "run";
   if (argv.length === 0 && line === "") return null; // a shell for the user, with nothing in it
-  if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into");
+  if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows is the terminal's own program, not a line typed into another one");
   if (line !== "") argv = [DEFAULT_SHELL[0] ?? "/bin/zsh", "-lc", line];
   else [arg, line] = ["argv", quoteArgs(argv)];
   shown(arg, line);
@@ -392,7 +455,7 @@ function runAsk(argv: string[], line: string, o: { cwd: string; project: string;
   shown("cwd", o.cwd);
   return {
     title: "Run this command outside the sandbox?", summary: `Run ${line}`, command: line,
-    note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
+    note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own, which the thread can type into.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
     run: { argv, cwd: o.cwd, project: o.project, worktree: o.worktree },
   };
 }
@@ -449,15 +512,11 @@ export function terminalCommands(world: World): CommandEntry[] {
     const t = world.terms.get(ctx?.activeTerminalId ?? "");
     return t !== undefined && isPanel(t.labels);
   };
-  const notShell = (ctx: UiContext | undefined) => {
-    if (!hasTerminal(ctx)) return "";
-    const id = ctx?.activeTerminalId ?? "";
-    return world.terms.has(id) ? `terminal ${id} is not a shell` : `no terminal ${id}`;
-  };
   return [
     verb("terminal.new", {
-      // No When: only the call without arguments needs a thread or a worktree to own the shell,
-      // and the daemon's CallWhen for that reaches no list the window reads. Run says what it lacks.
+      // No When: only the call without arguments needs a thread or a worktree to own the shell
+      // (canStartShell). Run says what it lacks.
+      callWhen: (ctx) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView),
       callDetail: (_ctx, a) => (a.replace ? resetDetail(findShell(world, a.replace, "new --replace")) : ""),
       asks: (ctx, a) => newTerminalAsk(world, ctx, a),
       run: async (ctx, a) => {
@@ -541,10 +600,13 @@ export function terminalCommands(world: World): CommandEntry[] {
       },
     }),
     verb("terminal.send", {
-      when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
-      whyUnavailable: notShell,
-      // sendAsk: the line goes into a shell of the user's, as if they had typed it.
-      asks: (_ctx, a) => {
+      // Text and keys go to any terminal; a line only to a shell, which run says.
+      when: hasTerminal,
+      callWhen: isPanelTerminal,
+      // sendAsk: the line goes into a shell of the user's, as if they had typed it; text and keys can run one too.
+      asks: (ctx, a) => {
+        const typed = typedInput(a);
+        if (typed.arg) return typeAsk(world, ctx, a, typed);
         const { t, text } = sendLine(world, a);
         shown("run", text);
         return {
@@ -554,6 +616,12 @@ export function terminalCommands(world: World): CommandEntry[] {
         };
       },
       run: async (_ctx, a) => {
+        const typed = typedInput(a);
+        if (typed.arg) {
+          const t = typeTarget(world, a.terminal ?? "");
+          world.write(t.id, new TextEncoder().encode(typed.data));
+          return { message: `typed into terminal ${t.id}`, resultJson: "" };
+        }
         const { t, text } = sendLine(world, a);
         await typeRun(world, t.id, text);
         return { message: `ran ${text} in terminal ${t.id}`, resultJson: "" };

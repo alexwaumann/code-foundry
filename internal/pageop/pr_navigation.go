@@ -47,6 +47,7 @@ func (prDiffShow) Find(_ context.Context, a prDiffShowArgs) (*layout.Tab, error)
 	tb := prTab("prdiff", "Diff ", a.PullRequestTarget)
 	if a.Path != "" {
 		tb.Params["path"], tb.Params[layout.SeqParam] = a.Path, openedNow()
+		a.mark(tb.Params)
 	}
 	return tb, nil
 }

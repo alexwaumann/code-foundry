@@ -45,8 +45,12 @@ export function diffLocation(t: DiffTarget): DiffLocation {
     ...(t.paths?.length && { paths: [...t.paths] }),
     ...(t.hide?.length && { hide: [...t.hide] }),
     seq: t.seq ?? 0,
+    ...markOf(t),
   };
 }
+
+/** A tab's mark, as a location has it. */
+const markOf = ({ file, mark }: Pick<DiffTarget, "file" | "mark">) => (file && mark ? { line: mark.line, ...(mark.endLine && { endLine: mark.endLine }), side: mark.side } : {});
 
 /** t after what a page set. A side that is another one leaves the commit that the tab was at, unless the page names one. */
 export function movedDiff(t: DiffTarget, change: LocationChange): DiffTarget {
@@ -54,6 +58,8 @@ export function movedDiff(t: DiffTarget, change: LocationChange): DiffTarget {
   const next = { ...t, base: side(change.base, DEFAULT_BASE, t.base), head: side(change.head, DEFAULT_HEAD, t.head) };
   if (change.path !== undefined) next.file = change.path ?? "";
   if (change.oldPath !== undefined) next.oldPath = change.oldPath ?? "";
+  // The mark was counted in the file and the sides it was opened at.
+  if (next.file !== t.file || !sameSource(next.base, t.base) || !sameSource(next.head, t.head)) delete next.mark;
   if (change.commit) {
     const { sha, back } = change.commit;
     next.commit = { sha, base: sourceOf(back.base), head: sourceOf(back.head), file: back.path ?? "", oldPath: back.oldPath ?? "" };
@@ -73,11 +79,13 @@ export function changeableNow({ path, head }: Readonly<Record<string, string>>):
 }
 
 export function prDiffLocation(t: PrDiffTarget): PullRequestDiffLocation {
-  return { ...(t.file && { path: t.file }), seq: t.seq ?? 0 };
+  return { ...(t.file && { path: t.file }), seq: t.seq ?? 0, ...markOf(t) };
 }
 
 export function movedPrDiff(t: PrDiffTarget, { path }: LocationChange): PrDiffTarget {
-  return path === undefined ? t : { ...t, file: path ?? "" };
+  if (path === undefined || (path ?? "") === t.file) return t;
+  const { mark: _left, ...rest } = t;
+  return { ...rest, file: path ?? "" };
 }
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;

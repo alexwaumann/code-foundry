@@ -84,6 +84,11 @@ func newAskingFixture(t *testing.T) askingFixture {
 		term: &commandtest.Terminal{Terminals: []*v1.Terminal{
 			{Id: "t-shell", Argv: []string{shell, "-l"}, Cwd: actFeat, LastCommand: "make release", Labels: termlabel.Shell("s-1", "r1", actFeat)},
 			{Id: "t-dev", Argv: []string{"make", "dev"}, Cwd: actFeat, Labels: termlabel.Shell("s-1", "r1", actFeat)},
+			{Id: "t-cmd", Argv: []string{shell, "-lc", "npm init"}, Cwd: actFeat, Labels: termlabel.CommandTerminal("s-1", "r1", actFeat, "rq-0", "npm init")},
+			{Id: "t-cmd2", Argv: []string{shell, "-lc", "npm init"}, Cwd: actFeat, Labels: termlabel.CommandTerminal("s-2", "r1", actFeat, "rq-9", "npm init")},
+			{Id: "t-plugin", Argv: []string{"htop"}, Cwd: actFeat, Labels: termlabel.PluginTerminal("top", "Top")},
+			{Id: "t-vim", Argv: []string{shell, "-l"}, Cwd: actFeat, Title: "\u202enotes", Foreground: "vim notes.md", Labels: termlabel.Shell("s-1", "r1", actFeat)},
+			{Id: "t-done", Argv: []string{shell, "-l"}, Cwd: actFeat, State: v1.TerminalState_TERMINAL_STATE_EXITED, Labels: termlabel.Shell("s-1", "r1", actFeat)},
 		}}}
 	projects := &commandtest.Project{Projects: actionProjects}
 	threads := &commandtest.Thread{Current: &v1.Thread{ProjectId: "r1", WorktreePath: actFeat}}
@@ -223,7 +228,7 @@ func TestWhatIsAsked(t *testing.T) {
 		run           *request.Run
 		call          map[string]string // the arguments of the call, "" for none
 	}{
-		{"a command line", "terminal.new", map[string]string{"run": "make release\n"}, "make release", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, shell, "-lc", "make release"), nil},
+		{"a command line", "terminal.new", map[string]string{"run": "make release\n"}, "make release", "Runs in " + actFeat + ", in a terminal of its own, which the thread can type into.", run(actFeat, shell, "-lc", "make release"), nil},
 		{"a program", "terminal.new", map[string]string{"argv": "git commit -m 'a b'"}, "git commit -m 'a b'", "Runs in", run(actFeat, "git", "commit", "-m", "a b"), nil},
 		{"in another folder", "terminal.new", map[string]string{"run": "make", "cwd": actLib}, "make", "Runs in " + actLib, run(actLib, shell, "-lc", "make"), nil},
 		{"in the home folder", "terminal.new", map[string]string{"no-thread": "true", "run": "brew install jq"}, "brew install jq", "Runs in ~,", run(home, shell, "-lc", "brew install jq"), nil},
@@ -231,7 +236,18 @@ func TestWhatIsAsked(t *testing.T) {
 			map[string]string{"terminal": "t-shell", "run": "make release"}},
 		{"a line for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "run": "ls"}, "ls", "does not get its output", nil,
 			map[string]string{"terminal": "t-shell", "run": "ls"}},
-		{"a shell's program again", "terminal.new", map[string]string{"replace": "t-dev"}, "make dev", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, "make", "dev"), nil},
+		{"text for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "text": "rm -rf build\n"}, "rm -rf build\n", "It goes to the terminal in " + actFeat + ", where " + shell + " -l runs. What is typed there can run a command", nil,
+			map[string]string{"terminal": "t-shell", "text": "rm -rf build\n"}},
+		{"keys for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "keys": "Up Enter"}, "up enter", "outside the sandbox", nil,
+			map[string]string{"terminal": "t-shell", "keys": "Up Enter"}},
+		{"text for another thread's command", "terminal.send", map[string]string{"terminal": "t-cmd2", "text": "y\n"}, "y\n", "where " + shell + " -lc 'npm init' runs", nil,
+			map[string]string{"terminal": "t-cmd2", "text": "y\n"}},
+		{"keys for a plugin's terminal", "terminal.send", map[string]string{"terminal": "t-plugin", "keys": "ctrl-c"}, "ctrl-c", "where htop runs", nil,
+			map[string]string{"terminal": "t-plugin", "keys": "ctrl-c"}},
+		// What gets the keys is the program that runs in the shell now, under the title it set.
+		{"keys for a program in a shell", "terminal.send", map[string]string{"terminal": "t-vim", "keys": "escape"}, "escape", "the terminal \u201c<U+202E>notes\u201d in " + actFeat + ", where vim notes.md runs", nil,
+			map[string]string{"terminal": "t-vim", "keys": "escape"}},
+		{"a shell's program again", "terminal.new", map[string]string{"replace": "t-dev"}, "make dev", "Runs in " + actFeat + ", in a terminal of its own, which the thread can type into.", run(actFeat, "make", "dev"), nil},
 		{"in the quick terminal", "terminal.quick", map[string]string{"run": "make"}, "make", "Runs in " + actFeat, run(actFeat, shell, "-lc", "make"), nil},
 		{"a new action", "action.add", map[string]string{"name": "ship", "command": "make ship", "on-worktree-create": "true"}, "make ship", "also runs by itself", nil,
 			map[string]string{"name": "ship", "command": "make ship", "icon": "play", "project": "r1", "mode": "terminal", "on-worktree-create": "true"}},
@@ -290,6 +306,8 @@ func TestWhatAsksNothing(t *testing.T) {
 		{"the command it has", "action.edit", map[string]string{"action": "test", "command": "make test", "icon": "test"}},
 		{"running an action", "action.run", map[string]string{"action": "test"}},
 		{"removing one", "action.remove", map[string]string{"action": "test"}},
+		{"text for its own command", "terminal.send", map[string]string{"terminal": "t-cmd", "text": "my-package\n"}},
+		{"keys for its own command", "terminal.send", map[string]string{"terminal": "t-cmd", "keys": "down enter"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newAskingFixture(t)
@@ -315,12 +333,53 @@ func TestRefusedInsteadOfAsked(t *testing.T) {
 		{"an escape code", "terminal.new", map[string]string{"run": "echo \x1b[2K"}, "control character"},
 		{"in an action", "action.add", map[string]string{"name": "x", "command": "a\u2066b"}, "U+2066"},
 		{"a program to type into", "terminal.new", map[string]string{"run": "ls", "argv": "zsh -l"}, "not both"},
+		{"hidden text to type", "terminal.send", map[string]string{"terminal": "t-shell", "text": "echo \u202egnp.exe"}, "U+202E"},
+		{"an escape code to type", "terminal.send", map[string]string{"terminal": "t-shell", "text": "\x1b[2K"}, "press it with --keys"},
+		{"a key that is not one", "terminal.send", map[string]string{"terminal": "t-shell", "keys": "enter f13"}, "no key \"f13\""},
+		{"text and keys", "terminal.send", map[string]string{"terminal": "t-shell", "text": "ls", "keys": "enter"}, "one of --run"},
+		{"too much text", "terminal.send", map[string]string{"terminal": "t-shell", "text": strings.Repeat("a", 4097)}, "over 4096"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newAskingFixture(t)
 			_, err := f.reg.Invoke(t.Context(), byThread("s-1"), tt.command, tt.args)
 			if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), tt.says) || f.queue.take() != nil || f.ran() > 0 {
 				t.Errorf("err = %v, want %q", err, tt.says)
+			}
+		})
+	}
+}
+
+// Who is asked before text is typed into a terminal (terminal.send --text, --keys): what a
+// sandboxed thread or its page types could run a command line outside the sandbox.
+func TestWhoIsAskedToType(t *testing.T) {
+	page := command.Context{ActiveThreadID: "s-1", ActiveWorktreePath: actFeat, Window: true, Origin: command.OriginPage}
+	for _, tt := range []struct {
+		name     string
+		ctx      command.Context
+		terminal string
+		want     string
+	}{
+		{"a sandboxed thread, into a shell", byThread("s-1"), "t-shell", "queued"},
+		{"a sandboxed thread, into its own command", byThread("s-1"), "t-cmd", "runs"},
+		{"a sandboxed thread, into another's command", byThread("s-1"), "t-cmd2", "queued"},
+		{"a thread without a sandbox", byThread("s-free"), "t-shell", "runs"},
+		{"a page of a sandboxed thread", page, "t-shell", "dialog"},
+		{"the user's terminal", command.Context{Origin: command.OriginCLI}, "t-shell", "runs"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newAskingFixture(t)
+			_, err := f.reg.Invoke(t.Context(), tt.ctx, "terminal.send", map[string]string{"terminal": tt.terminal, "text": "y\n"})
+			got := "runs"
+			switch {
+			case asked(err) != nil:
+				got = "dialog"
+			case err != nil:
+				t.Fatal(err)
+			case f.queue.take() != nil:
+				got = "queued"
+			}
+			if got != tt.want || (f.ran() > 0) != (tt.want == "runs") {
+				t.Errorf("%s, %d writes, want %s (%v)", got, f.ran(), tt.want, err)
 			}
 		})
 	}

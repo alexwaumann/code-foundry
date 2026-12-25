@@ -36,6 +36,10 @@ func TestPullRequestTabArgs(t *testing.T) {
 	for _, path := range []string{"../x", "/x", "a//b", "."} {
 		refuses(t, m, "diff.open", fmt.Sprintf(`%s,"path":[%q]}`, onPR, path))
 	}
+	for _, mark := range []string{`"line":3`, `"path":["a"],"line":-1`, `"path":["a"],"line":3,"endLine":2`, `"path":["a"],"side":"base"`,
+		`"path":["a"],"line":3,"side":"left"`, `"commit":"HEAD"`} {
+		refuses(t, m, "diff.open", onPR+","+mark+"}")
+	}
 }
 
 // Whatever is said to a thread, and which one, is between the user and the app.

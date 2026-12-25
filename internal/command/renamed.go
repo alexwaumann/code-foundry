@@ -169,6 +169,7 @@ var renamed = map[string]string{
 	"file.find.text":            "file.goto --text",
 	"file.reveal":               "file.open-in --app com.apple.finder",
 	"file.save":                 "file.write",
+	"file.url":                  "file.stat <path>",
 	// file.search, the find in a file's tab before 1.0.0 (view.find file now), is the name of
 	// the read of the lines of files that contain a text, which has its command: it cannot also
 	// answer for the old one. A key the user bound to it moves in the upgrade (keys-files).

@@ -241,6 +241,9 @@ func (m mail) drain() {
 // to a page operation's data, for a caller that has checked who asks and that they may: the
 // call has the arguments, whose they are and which fields are wanted.
 func (m *Manager) readResource(ctx context.Context, op string, call pageCall) ResourceSnapshot {
+	if page, ok := openPageOf(ctx); ok {
+		call.page = page
+	}
 	r, err := m.resource(op, call)
 	if err != nil {
 		return ResourceSnapshot{Err: err}

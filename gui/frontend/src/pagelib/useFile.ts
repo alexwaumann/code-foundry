@@ -2,7 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { ask, Cancelled, useInstance } from "./ask";
 import { client } from "./client";
 import { asBytes, asText, Failure, linesIn, PART, readEnd, readStart, type Form, type Held } from "./fileParts";
-import type { FileAddress, FileTarget, PageErrorCode, ReadTypes } from "./operations";
+import type { FileInfo, FileTarget, PageErrorCode, ReadTypes } from "./operations";
 
 /** Which part of a file a page has. */
 export interface FileRange {
@@ -169,6 +169,18 @@ export function useFile(file: FileTarget | null, { as = "text", from = "start", 
   return useMemo(() => ({ ...state, more: opened.more, reload: opened.reload }), [state, opened]);
 }
 
+/** What a page's read of file.stat has of a file that it can load: its `url`, for this page until it closes. */
+export type FileAddress = FileInfo & { url: string; etag: string };
+
+/** The address of a file: a page's read of file.stat, refused where that has none. */
+async function addressOf(target: FileTarget, signal: AbortSignal): Promise<FileAddress> {
+  const info = await ask("file.stat", target, signal);
+  if (!info.exists) throw new Failure(`Nothing is at ${info.path}`, "not-found");
+  if (info.dir) throw new Failure(`${info.path} is a folder`, "invalid");
+  if (!info.url || !info.etag) throw new Failure(`${info.path} cannot be opened`, "invalid");
+  return { ...info, url: info.url, etag: info.etag };
+}
+
 export interface FileUrlState {
   /** Until the first answer. */
   loading: boolean;
@@ -198,7 +210,7 @@ function inLine<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T> {
 
 function openAddress(key: string, watched: boolean) {
   const { target } = JSON.parse(key) as { target: FileTarget | null };
-  const file = follow(target, watched, (target, signal) => (watched ? ask("file.url", target, signal) : inLine(signal, () => ask("file.url", target, signal))));
+  const file = follow(target, watched, (target, signal) => (watched ? addressOf(target, signal) : inLine(signal, () => addressOf(target, signal))));
   let tried: string | undefined;
   return {
     ...file,

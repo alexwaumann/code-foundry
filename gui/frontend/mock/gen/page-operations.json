@@ -117,9 +117,6 @@
     "file.stat": {
       "result": "FileInfo"
     },
-    "file.url": {
-      "result": "FileAddress"
-    },
     "file.write": {
       "result": "FileWritten"
     },
@@ -2839,26 +2836,6 @@
         }
       ]
     },
-    "FileAddress": {
-      "fields": [
-        {
-          "name": "url",
-          "type": "string"
-        },
-        {
-          "name": "mime",
-          "type": "string"
-        },
-        {
-          "name": "size",
-          "type": "number"
-        },
-        {
-          "name": "etag",
-          "type": "string"
-        }
-      ]
-    },
     "FileAppsResult": {
       "fields": [
         {
@@ -2937,6 +2914,11 @@
         {
           "name": "unsaved",
           "type": "boolean"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
         }
       ]
     },

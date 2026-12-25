@@ -1,12 +1,10 @@
-/** The addresses file.url gives an open page, and their route (internal/preview/pagelinks.go). */
+/** The addresses that an open page's read of file.stat has, and their route (internal/preview/pagelinks.go). */
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ConnectError } from "@connectrpc/connect";
-import type { FileAddress } from "../src/pagelib/operations";
 import type { MockFiles } from "./files";
 import { escapeSegment } from "./fsRules";
 import { openFile } from "./pageFiles";
-import { pageReadFailed } from "./pageReadFailed";
 import { httpError, notFound, serveContent } from "./pagesListener";
 
 export const PAGE_FILES = "/page-files/";
@@ -27,17 +25,15 @@ export class PageLinks {
     return () => { if (this.views.get(key) === view) this.views.delete(key); };
   }
 
-  /** file.url for the page that has this view. */
-  url(key: string, args: Record<string, unknown>): FileAddress {
+  /** The address of the file at args for the page that has this view; none for a view that is not held, or a file that cannot be opened (file_stat.go ForPage). */
+  urlOf(key: string, args: Record<string, unknown>): string | undefined {
     const view = this.views.get(key);
-    if (!view) throw pageReadFailed("the page is not open", "unavailable");
-    const f = openFile(this.files, args);
+    if (!view) return undefined;
+    let f: ReturnType<typeof openFile>;
+    try { f = openFile(this.files, args); } catch { return undefined; }
     let id = view.ids.get(f.path);
     if (!id) view.ids.set(f.path, id = randomBytes(16).toString("hex"));
-    return {
-      url: `${this.base}${PAGE_FILES}${id}/${escapeSegment(f.path.slice(f.path.lastIndexOf("/") + 1))}?revision=${f.etag}`,
-      mime: f.mime, size: f.data.length, etag: f.etag,
-    };
+    return `${this.base}${PAGE_FILES}${id}/${escapeSegment(f.path.slice(f.path.lastIndexOf("/") + 1))}?revision=${f.etag}`;
   }
 
   private pathOf(id: string): string | undefined {

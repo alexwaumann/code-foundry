@@ -333,7 +333,7 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
   again in the next process. `Init` may wait for the first update.
 - `pageapi.CodeOf(err)` is the code of the table above.
 - Name the thread (`pageapi.OnThread{ID: …}`): a backend has none of its own. What only an open
-  page can use is refused: "file.url", and "terminal.list" by `key`.
+  page can use is refused, or left out: "terminal.list" by `key`, and the `url` of "file.stat".
 
 Prefer `Watch` to a timer that reads: it is the one way to follow the app. It shares the app's work with every page
 and plugin that wants the same, also where they select other fields. In tests, `testing.md`.

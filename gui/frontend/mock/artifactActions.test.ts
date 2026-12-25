@@ -172,8 +172,8 @@ it("opens an unlinked diff once", async () => {
   const tab = run("diff.open", { ...target, path: ["src/main.go"] });
   expect((await tab.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
   expect(apply).toHaveBeenCalledExactlyOnceWith({
-    op: "open_surface", focus: true, user: false,
-    tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go", seq: expect.any(String) as string } },
+    op: "open_surface", focus: true, user: false, merge: true,
+    tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go", seq: expect.any(String) as string, line: "", endLine: "", side: "" } },
   });
   await tab.return?.();
 });
@@ -272,7 +272,8 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
   for (const [args, more] of [
     [{}, {}],
     [{ base: "merge-base", head: "HEAD" }, { base: "", head: "ref:HEAD" }],
-    [{ base: "empty", head: "staged", path: ["./src/a.go"] }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
+    [{ base: "empty", head: "staged", path: ["./src/a.go"] }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string, line: "", endLine: "", side: "" }],
+    [{ path: ["a.go"], line: 3, endLine: 5, side: "base" }, { path: "a.go", oldPath: "", seq: expect.any(String) as string, line: "3", endLine: "5", side: "base" }],
   ] as const) {
     const open = run("diff.open", { ...at, ...args });
     expect((await open.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
@@ -286,6 +287,12 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
     [{ ...at, head: "a..b" }, 'ref "a..b" cannot be a range', Code.InvalidArgument],
     [{ ...at, path: ["../a.go"] }, 'file "../a.go" must be a path inside the worktree', Code.InvalidArgument],
     [{ ...at, path: ["a.go", "b.go"] }, "path is one file: the tab lists the whole comparison", Code.InvalidArgument],
+    [{ ...at, line: 3 }, "line is a line of one file: give it with path", Code.InvalidArgument],
+    [{ ...at, path: ["a.go"], line: 5, endLine: 4 }, "endLine is the last line of a range that begins at line, so from line on", Code.InvalidArgument],
+    [{ ...at, path: ["a.go"], side: "base" }, "endLine and side go with line", Code.InvalidArgument],
+    [{ ...at, commit: "HEAD", base: "main" }, "commit is both sides, the commit and its parent: not with base or head", Code.InvalidArgument],
+    [{ ...at, commit: "--all" }, 'ref "--all" cannot start with -', Code.InvalidArgument],
+    [{ repo: "o/r", number: 1, commit: "HEAD" }, "a pull request's diff is all of it: base, head and commit are a checkout's", Code.InvalidArgument],
   ] as const) await expect(run("diff.open", args).next(), rawMessage).rejects.toMatchObject({ rawMessage, code });
   expect(apply).not.toHaveBeenCalled();
 });

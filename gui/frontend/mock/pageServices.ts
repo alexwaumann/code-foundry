@@ -148,13 +148,29 @@ function term(world: World, id: string) {
   return t;
 }
 
+/** pageop.MaxTerminalChars: the newest rows that fit, and one longer row keeps its end. */
+const MAX_TERMINAL_CHARS = 4000;
+
 export function terminalText(world: World, a: Args<"terminal.text">): TerminalRows {
   const t = term(world, a.terminal);
   const rows = terminalRows(world.terminalOutput(t), t.cols);
-  const total = Math.max(rows.length, t.rows), end = Math.min(a.before ?? total, total), start = Math.max(end - Math.min(a.rows ?? t.rows, 5000), 0);
-  const shown = rows.slice(start, end);
-  const text = shown.map((r, i) => (a.unwrap && r.wrapped && i > 0 ? "" : i > 0 ? "\n" : "") + (a.unwrap && shown[i + 1]?.wrapped ? r.text : r.text.trimEnd())).join("");
-  return { text: text.replace(/\n+$/, ""), start, end, ...(start > 0 && { before: start }), total };
+  const total = Math.max(rows.length, t.rows), end = Math.min(a.before ?? total, total);
+  const textOf = (start: number) => {
+    const shown = rows.slice(start, end);
+    const text = shown.map((r, i) => (a.unwrap && r.wrapped && i > 0 ? "" : i > 0 ? "\n" : "") + (a.unwrap && shown[i + 1]?.wrapped ? r.text : r.text.trimEnd())).join("");
+    return text.replace(/\n+$/, "");
+  };
+  // The first row from which the text fits, or the last row alone.
+  let start = Math.max(end - Math.min(a.rows ?? t.rows, 5000), 0);
+  for (let hi = Math.max(start, end - 1); start < hi;) {
+    const mid = Math.floor((start + hi) / 2);
+    if (Array.from(textOf(mid)).length > MAX_TERMINAL_CHARS) start = mid + 1;
+    else hi = mid;
+  }
+  let text = textOf(start);
+  const chars = Array.from(text);
+  if (chars.length > MAX_TERMINAL_CHARS) text = "…" + chars.slice(chars.length - MAX_TERMINAL_CHARS + 1).join("");
+  return { text, start, end, ...(start > 0 && { before: start }), total };
 }
 
 /**

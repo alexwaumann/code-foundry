@@ -51,6 +51,8 @@ export interface RowDef {
   ask?: string[];
   /** Row.When: unset, wherever the command is available. */
   when?: (ctx: UiContext | undefined) => boolean;
+  /** Row.DynamicTitle: the title in this context; "" keeps `title`. */
+  dynamicTitle?: (ctx: UiContext | undefined) => string;
 }
 
 export interface CmdDef {
@@ -65,6 +67,8 @@ export interface CmdDef {
   args: ArgDef[];
   /** Command.Rows. A daemon command's are the daemon's, but for what follows state. */
   rows?: RowDef[];
+  /** Command.DynamicTitle: the title in this context; "" keeps `title`. */
+  dynamicTitle?: (ctx: UiContext | undefined) => string;
   /** Command.Ask: what the command itself asks for, of one with rows. A daemon command's is the daemon's. */
   ask?: string[];
   /**
@@ -141,6 +145,7 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
       noKeybinding: decl?.rows?.[r.call]?.noKeybinding,
       keybindingsYield: decl?.rows?.[r.call]?.keybindingsYield,
       when: ownRow.get(r.call)?.when,
+      dynamicTitle: ownRow.get(r.call)?.dynamicTitle,
     })),
     ask: [...d.ask],
     readOnly: d.readOnly,
@@ -188,6 +193,8 @@ export interface CommandEntry {
    */
   declared?: DeclaredCommand;
   when: (ctx: UiContext | undefined) => boolean;
+  /** Command.CallWhen; unset, wherever `when` holds. */
+  callWhen?: (ctx: UiContext | undefined) => boolean;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
   /**
    * Command.Asks: what a sandboxed thread's call, or a page's, asks the user before it runs, and
@@ -197,13 +204,15 @@ export interface CommandEntry {
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
-export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
+export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
   /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */
   when?: CommandEntry["when"];
+  /** Command.CallWhen: whether the call without arguments is offered (a key, the palette) where `when` holds. */
+  callWhen?: CommandEntry["when"];
   /** What a row computes when asked (Row.When, Row.DynamicTitle), by its call. */
-  rows?: Record<string, { when?: CommandEntry["when"]; title?: string }>;
+  rows?: Record<string, { when?: CommandEntry["when"]; title?: string; dynamicTitle?: RowDef["dynamicTitle"] }>;
   run: CommandEntry["run"];
   asks?: CommandEntry["asks"];
 }
@@ -215,9 +224,9 @@ export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm"
  */
 export function verb(name: string, behaviour: VerbBehaviour): CommandEntry {
   if (!daemonCommand(name)) throw new Error(`${name} is not a command the daemon registers (mock/gen/commands.json; make mockgen)`);
-  const { when, run, enums, rows, asks, ...rest } = behaviour;
+  const { when, callWhen, run, enums, rows, asks, ...rest } = behaviour;
   // asDaemonDeclares keeps an own arg only for what the daemon computes: its choices and its miss.
   const args = Object.entries(enums ?? {}).map(([arg, e]) => ({ name: arg, type: 0 as ArgType, required: false, description: "", enumValues: e.values?.(), enumMiss: e.miss }));
-  const ownRows = Object.entries(rows ?? {}).map(([call, r]) => ({ call, args: {}, description: "", category: "", keybindings: [], title: r.title ?? "", when: r.when }));
-  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), run, ...(asks ? { asks } : {}) };
+  const ownRows = Object.entries(rows ?? {}).map(([call, r]) => ({ call, args: {}, description: "", category: "", keybindings: [], title: r.title ?? "", when: r.when, dynamicTitle: r.dynamicTitle }));
+  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), ...(callWhen && { callWhen }), run, ...(asks ? { asks } : {}) };
 }

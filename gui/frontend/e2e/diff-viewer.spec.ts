@@ -337,3 +337,25 @@ for (const [name, w, h, stacked, listed, code] of [
     expect(whole.y + whole.height - (header.y + header.height)).toBeGreaterThanOrEqual(code);
   });
 }
+
+test("a diff opened at a line marks it and scrolls it into view, even in a long file", async ({ page }) => {
+  // An untracked file of 1,000 lines: all of them added, and the diff lays out only what is near the view.
+  const text = Array.from({ length: 1000 }, (_, i) => `l${String(i + 1)}`).join("\n");
+  await mockPost(`fs/write?path=${encodeURIComponent("/Users/dev/src/code-foundry/.pr1853.diff")}&text=${encodeURIComponent(text)}`);
+  const tab = diffTab("s-1");
+  await seedBeside("s-1", [{ ...tab, params: { ...(tab.params as Record<string, string>), path: ".pr1853.diff", line: "900", endLine: "902", seq: "1" } }]);
+  await openShellApp(page);
+  const code = page.getByTestId("diff-code");
+  await expect(code).toHaveAttribute("data-virtual", "");
+  // The library draws in a shadow root: the marked rows are the selected ones there.
+  const marked = () => code.evaluate((box) => {
+    const scroller = box.firstElementChild as HTMLElement;
+    const rows = Array.from(box.querySelector("diffs-container")?.shadowRoot?.querySelectorAll<HTMLElement>("[data-selected-line]") ?? []);
+    const view = scroller.getBoundingClientRect();
+    return rows.map((r) => {
+      const b = r.getBoundingClientRect();
+      return { line: r.dataset.line ?? "", inView: b.top >= view.top && b.bottom <= view.bottom };
+    });
+  });
+  await expect.poll(marked).toEqual(expect.arrayContaining([{ line: "900", inView: true }, { line: "902", inView: true }]));
+});

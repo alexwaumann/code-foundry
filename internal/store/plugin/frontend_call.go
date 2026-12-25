@@ -159,7 +159,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	if req.ReadOnly {
 		asking := ctx
-		if spec.WhileOpen {
+		if spec.ForOpenPage {
 			asking = WithOpenPage(ctx, pg.open())
 		}
 		result := m.readResource(asking, req.Command, g.call(req))

@@ -1164,7 +1164,7 @@ export const PageService: GenService<{
   /**
    * HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
    * an empty message once it is held. A read that names the view may give the page what works
-   * only while it is open (file.url), and that ends with the stream.
+   * only while it is open (file.stat's url), and that ends with the stream.
    *
    * @generated from rpc codefoundry.v1.PageService.HoldArtifact
    */

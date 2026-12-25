@@ -26,6 +26,9 @@ import (
 // the commit and the sides and file All changes goes back to.
 var diffCommitParams = []string{"commit", "backBase", "backHead", "backPath", "backOldPath"}
 
+// diffLineParams are a Diff tab's params for the line it marks in its file.
+var diffLineParams = []string{"line", "endLine", "side"}
+
 // diffSides are a Diff tab's sides params and their defaults (gui/frontend/src/surfaces/diffTarget.ts).
 const (
 	diffBaseDefault = "merge-base"
@@ -138,7 +141,11 @@ func (d ViewDeps) pickIn(ctx context.Context, open *core.Tab, asker string, aske
 	done = true
 	if base != sideParam(asked["base"], diffBaseDefault) || head != sideParam(asked["head"], diffHeadDefault) {
 		done = false
-		row := d.listedIn(ctx, mine["project"], mine["worktree"], base, head, file)
+		// A line is counted in the file of the sides it was asked in, which the user's are not.
+		row := (*v1.CompareFile)(nil)
+		if asked["line"] == "" {
+			row = d.listedIn(ctx, mine["project"], mine["worktree"], base, head, file)
+		}
 		if row == nil {
 			own := maps.Clone(asked)
 			own[core.DiffAskerParam] = asker
@@ -156,6 +163,9 @@ func (d ViewDeps) pickIn(ctx context.Context, open *core.Tab, asker string, aske
 		oldPath = ""
 	}
 	setOrDrop(mine, "oldPath", oldPath)
+	for _, k := range diffLineParams {
+		setOrDrop(mine, k, asked[k])
+	}
 	return mine, done
 }
 

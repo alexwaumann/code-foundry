@@ -1422,7 +1422,8 @@
         "viewable",
         "outsideHome",
         "editable",
-        "unsaved"
+        "unsaved",
+        "url"
       ]
     },
     {
@@ -2897,7 +2898,7 @@
     },
     {
       "name": "terminal.text",
-      "doc": "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.",
+      "doc": "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.",
       "watch": true,
       "args": [
         {
@@ -2909,7 +2910,7 @@
           "name": "rows",
           "type": "number",
           "optional": true,
-          "doc": "The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."
+          "doc": "The newest rows, this many. As many as its screen has if left out, and never more than 5000, nor more than 4,000 characters hold: before reads the rows above them."
         },
         {
           "name": "before",
@@ -3910,7 +3911,6 @@
     "diff.open": "diff.open is not a resource: it does something and returns no data",
     "file.open": "file.open is not a resource: it does something and returns no data",
     "file.open-in": "file.open-in is not a resource: it does something and returns no data",
-    "file.url": "file.url is only for an open page: what it returns stops working when that page closes",
     "file.write": "file.write is not a resource: it does something and returns no data",
     "plugin.menu.run": "plugin.menu.run is not a resource: it does something and returns no data",
     "plugin.open": "plugin.open is not a resource: it does something and returns no data",

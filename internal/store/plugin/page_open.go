@@ -21,7 +21,7 @@ type openPage struct {
 }
 
 // untilClosed is a context that ends at the first of these. It is made, with its goroutine,
-// for the first operation that is WhileOpen.
+// for the first read that is ForOpenPage.
 func untilClosed(done, stop <-chan struct{}) func() context.Context {
 	return sync.OnceValue(func() context.Context {
 		ctx, end := context.WithCancel(context.Background())

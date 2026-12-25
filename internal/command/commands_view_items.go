@@ -121,11 +121,13 @@ func (d ViewDeps) itemCommands() []Command {
 				"any two of the working tree, the index, or a ref, compared file by file, side by side or unified. " +
 				"With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. " +
 				"The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back. " +
-				"With --repo and --number, a pull request's diff instead, at a file with --path.",
+				"With --commit, one commit's changes. With --line, the file of --path at that line, marked. " +
+				"With --repo and --number, a pull request's diff instead, at a file with --path; with no thread, in a tab of no thread.",
 			Category:     "View",
 			NoKeybinding: true,
-			When:         func(c Context) bool { return hasWorktreeThreadContext(c) || cliThread(c) },
-			Args:         append(diffArgs(), notForPages(thread), notForPages(openFocusArg), notForPages(openPaneArg)),
+			// Any caller: a pull request's diff needs no thread, and Run refuses a checkout's
+			// without one.
+			Args: append(diffArgs(), notForPages(thread), notForPages(openFocusArg), notForPages(openPaneArg)),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// What a page's diff.open gives: the message says where the tab is.
 				res, err := d.runDiffOpen(ctx, uctx, a)

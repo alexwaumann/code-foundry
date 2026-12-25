@@ -20,8 +20,9 @@ const denyLabel = "Deny"
 // newTerminalAsk is terminal.new's question, for a call with a command line: --run, --argv, or a
 // shell in place of another one whose own command line is given. The command does not get a
 // shell with the line typed into it, as the user's own does, but a terminal of its own:
-// everything there is that command's, so the thread can have all of it, and nothing else can be
-// typed into it. So --pane and --focus mean nothing to a request, and --replace only says where
+// everything there is that command's, so the thread can have all of it. The thread can also type
+// into it without asking again (typeAsk), since some programs take commands: the card says so.
+// So --pane and --focus mean nothing to a request, and --replace only says where
 // it runs. A shell of no thread (--no-thread) runs it in the home folder. --replace alone starts
 // the old shell's program again: a login shell asks nothing, and any other is a command line.
 func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
@@ -44,7 +45,7 @@ func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*reque
 		case len(argv) == 0 && line == "":
 			return nil, nil // a shell for the user, with nothing in it, or the same shell again
 		case len(argv) > 0 && line != "":
-			return nil, InvalidArg("argv", "pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into")
+			return nil, InvalidArg("argv", "pass --run or --argv, not both: the command that the user allows is the terminal's own program, not a line typed into another one")
 		case line != "":
 			argv = []string{defaultShell()[0], "-lc", line}
 		default:
@@ -105,7 +106,7 @@ func runAsk(argv []string, line string, o owner) (*request.Ask, error) {
 	}
 	return &request.Ask{
 		Title: "Run this command outside the sandbox?", Summary: "Run " + line, Command: line,
-		Note:  "Runs in " + tildePath(o.cwd) + ", in a terminal of its own.",
+		Note:  "Runs in " + tildePath(o.cwd) + ", in a terminal of its own, which the thread can type into.",
 		Allow: "Run once", Deny: denyLabel, InThread: true,
 		Run: &request.Run{Argv: argv, Cwd: o.cwd, Project: o.project, Worktree: o.worktree},
 	}, nil
@@ -134,9 +135,18 @@ func quickRunAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.
 }
 
 // sendAsk is terminal.send's question: the line goes into a shell of the user's, as if they had
-// typed it.
+// typed it. Text and keys can run a command line too, in a shell or in what runs there, so they
+// are asked the same way, unless the terminal is the caller's own command's (terminal.new --run
+// or --argv for its thread): what is typed there goes only to the command that the user allowed.
 func sendAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
-	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
+		in, err := typedInput(a)
+		if err != nil {
+			return nil, err
+		}
+		if in.arg != "" {
+			return typeAsk(ctx, d, c, a, in)
+		}
 		t, text, err := sendLine(ctx, d.Terminal, a)
 		if err != nil {
 			return nil, err
@@ -153,17 +163,58 @@ func sendAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask,
 	}
 }
 
-// terminalPlace names a terminal by what the user knows it by: its thread's quick terminal, or
-// the folder it is in.
+// typeAsk is terminal.send's question for --text and --keys.
+func typeAsk(ctx context.Context, d TerminalDeps, c Context, a Args, in typed) (*request.Ask, error) {
+	t, err := typeTarget(ctx, d.Terminal, a.String("terminal"))
+	if err != nil {
+		return nil, err
+	}
+	if c.CallerThreadID != "" && termlabel.IsCommand(t.GetLabels()) && t.GetLabels()[termlabel.Thread] == c.CallerThreadID {
+		return nil, nil
+	}
+	if err := shown(in.arg, in.shown); err != nil {
+		return nil, err
+	}
+	what := "this text"
+	if in.arg == "keys" {
+		what = "these keys"
+	}
+	return &request.Ask{
+		Title: "Type " + what + " into your terminal?", Summary: "Type " + in.shown + " into a terminal", Command: in.shown,
+		Note:  "It goes to " + terminalPlace(t) + ". What is typed there can run a command, outside the sandbox. The thread does not get its output.",
+		Allow: "Type once", Deny: denyLabel, InThread: true,
+		Call: &request.Call{Command: "terminal.send", Args: map[string]string{"terminal": t.GetId(), in.arg: a.String(in.arg)}},
+	}, nil
+}
+
+// terminalPlace names a terminal by what the user knows it by: its thread's quick terminal or the
+// title its program set, the folder it is in, and what runs there now, which is what gets what
+// is typed: the job in a shell's foreground, or else its own program.
 func terminalPlace(t *v1.Terminal) string {
 	cwd := t.GetLiveCwd()
 	if cwd == "" {
 		cwd = t.GetCwd()
 	}
-	if termlabel.IsQuick(t.GetLabels()) {
-		return "a thread's quick terminal in " + tildePath(cwd)
+	name := "the terminal"
+	switch {
+	case termlabel.IsQuick(t.GetLabels()):
+		name = "a thread's quick terminal"
+	case t.GetTitle() != "":
+		name = "the terminal \u201c" + cardWords(t.GetTitle()) + "\u201d"
 	}
-	return "the terminal in " + tildePath(cwd)
+	running := t.GetForeground()
+	if running == "" {
+		running = quoteArgs(t.GetArgv())
+	}
+	return name + " in " + legible(tildePath(cwd)) + ", where " + cardWords(running) + " runs"
+}
+
+// cardWords is s as a card shows what the call did not give: legible, and cut at 80 characters.
+func cardWords(s string) string {
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:79]) + "\u2026"
+	}
+	return legible(s)
 }
 
 // quoteArgs is argv as a shell would be given it.

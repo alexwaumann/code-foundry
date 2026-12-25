@@ -31,8 +31,7 @@ type DataParams struct {
 // The result has those fields alone, and the others are zero. A path that the result does not
 // have is refused.
 //
-// The error has a code that says what to do next (pageapi.CodeOf). What only an open page can
-// use, such as pageapi.FileURL, is refused.
+// The error has a code that says what to do next (pageapi.CodeOf).
 func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R], args A, paths ...string) (R, error) {
 	var out R
 	op := resource.Declaration()

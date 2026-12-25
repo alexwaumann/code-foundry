@@ -36,7 +36,7 @@ func newPRFixture(t *testing.T, prs *commandtest.PullRequestChecks) prFixture {
 	notes := notificationtest.New(t, notificationtest.Options{})
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: th}, panelDeps{
 		windows: 1, prs: prs, layout: store, notes: notes,
-		projects: &commandtest.Project{Projects: []*v1.Project{{Id: "r1", GithubSlug: "owner/repo"}}},
+		projects: &commandtest.Project{Projects: []*v1.Project{{Id: "r1", GithubSlug: "owner/repo", Worktrees: []*v1.Worktree{{Path: "/repo"}}}}},
 	})
 	return prFixture{openFixture: openFixture{reg: reg, emit: emit, store: store}, prs: prs, notes: notes}
 }

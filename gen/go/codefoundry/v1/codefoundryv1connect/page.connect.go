@@ -75,7 +75,7 @@ type PageServiceClient interface {
 	WatchArtifactResources(context.Context, *connect.Request[v1.WatchArtifactResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchArtifactResourcesResponse], error)
 	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
 	// an empty message once it is held. A read that names the view may give the page what works
-	// only while it is open (file.url), and that ends with the stream.
+	// only while it is open (file.stat's url), and that ends with the stream.
 	HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest]) (*connect.ServerStreamForClient[v1.HoldArtifactResponse], error)
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
@@ -257,7 +257,7 @@ type PageServiceHandler interface {
 	WatchArtifactResources(context.Context, *connect.Request[v1.WatchArtifactResourcesRequest], *connect.ServerStream[v1.WatchArtifactResourcesResponse]) error
 	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
 	// an empty message once it is held. A read that names the view may give the page what works
-	// only while it is open (file.url), and that ends with the stream.
+	// only while it is open (file.stat's url), and that ends with the stream.
 	HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest], *connect.ServerStream[v1.HoldArtifactResponse]) error
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error

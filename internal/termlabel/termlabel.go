@@ -21,7 +21,8 @@
 //   - A command that a thread asked for and the user allowed (internal/store/request) has
 //     Kind = KindCommand, the same owner labels, plus Request (the request's id) and Title
 //     (the command line, the tab's title). No shell the user types in is around it, so all of
-//     its text is that command's output. It stays when it exits, too.
+//     its text is that command's output. The thread that asked for it types into it without
+//     asking again, which the card that the user allowed says. It stays when it exits, too.
 //
 // A free shell (terminal.new --no-thread) has Kind = KindShell and no owner labels at all: no
 // Thread, Project or Worktree. It starts in the home directory and belongs to the window's

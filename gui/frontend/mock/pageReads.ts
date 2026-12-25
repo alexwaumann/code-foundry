@@ -186,13 +186,14 @@ function files({ files }: World) {
 }
 
 const reads: Record<string, Answer> = {
-  "file.stat": ({ world, args }) => fileStat(files(world), args),
+  // A page's read, not a watch, has the address for that page.
+  "file.stat": ({ world, args, view, followed }) => {
+    const info = fileStat(files(world), args);
+    const url = !followed && info.exists && !info.dir ? world.pageLinks?.urlOf(view, args) : undefined;
+    return url ? { ...info, url } : info;
+  },
   // What a thread was sent is in Code Foundry's own data, which file.read reads of nothing else.
   "file.read": ({ world, args }) => attachmentPart(world, args) ?? fileRead(files(world), args),
-  "file.url": ({ world, args, view }) => {
-    if (!world.pageLinks) throw pageReadFailed("this world has no files");
-    return world.pageLinks.url(view, args);
-  },
   "worktree.list": ({ world, args }) => worktreeList(world, args),
   "diff.get": ({ world, args }) => {
     if (!byCheckout(args)) return pullRequestPatch(world, args);

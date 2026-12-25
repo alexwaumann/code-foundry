@@ -528,7 +528,9 @@ func TestFileStatWatch(t *testing.T) {
 	})
 }
 
-func TestFileURL(t *testing.T) {
+// A page's read of file.stat has an address of the file, for that page and until it closes: a
+// read of no open page has none, and neither has what is no file.
+func TestFileStatURL(t *testing.T) {
 	p := newFilePages(t)
 	p.write("shot one.png", "pixels")
 	p.write("notes", "text")
@@ -546,23 +548,22 @@ func TestFileURL(t *testing.T) {
 		name string
 		ctx  context.Context
 		args pageapi.FileTarget
-		mime string
+		url  bool
 		code pageapi.ErrorCode
 	}{
-		{"by its name", open, pageapi.FileTarget{Base: "~", Path: "shot one.png"}, "image/png", ""},
-		{"by its bytes", open, target("~/notes"), "text/plain; charset=utf-8", ""},
-		{"no page", t.Context(), target("~/notes"), "", pageapi.Unavailable},
-		{"a page that closed", plugin.WithOpenPage(t.Context(), closed), target("~/notes"), "", pageapi.Unavailable},
-		{"nothing there", open, target("~/none.png"), "", pageapi.NotFound},
-		{"a folder", open, target("~/.ssh/.."), "", pageapi.Invalid},
-		{"a pipe", open, target("~/fifo"), "", pageapi.Invalid},
-		{"a key", open, target("~/.ssh/id"), "", pageapi.Invalid},
-		{"a link to a key", open, target("~/key.png"), "", pageapi.Invalid},
-		{"outside home", open, target("/etc/hosts"), "", pageapi.Invalid},
-		{"no base", open, target("notes"), "", pageapi.Invalid},
+		{"by its name", open, pageapi.FileTarget{Base: "~", Path: "shot one.png"}, true, ""},
+		{"by its bytes", open, target("~/notes"), true, ""},
+		{"no page", t.Context(), target("~/notes"), false, ""},
+		{"a page that closed", plugin.WithOpenPage(t.Context(), closed), target("~/notes"), false, ""},
+		{"nothing there", open, target("~/none.png"), false, ""},
+		{"a folder", open, target("~/.ssh/.."), false, ""},
+		{"a pipe", open, target("~/fifo"), false, pageapi.Invalid},
+		{"a key", open, target("~/.ssh/id"), false, pageapi.Invalid},
+		{"a link to a key", open, target("~/key.png"), false, pageapi.Invalid},
+		{"outside home", open, target("/etc/hosts"), false, pageapi.Invalid},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := callIn[pageapi.FileAddress](p, tt.ctx, "file.url", tt.args)
+			got, err := callIn[pageapi.FileInfo](p, tt.ctx, "file.stat", tt.args)
 			if tt.code != "" {
 				if err == nil || plugin.ReadErrorCode(err) != tt.code {
 					t.Fatalf("%+v, %v, want %s", got, err, tt.code)
@@ -572,14 +573,18 @@ func TestFileURL(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			path, _ := p.d.Files.Resolve(tt.args.Base, tt.args.Path)
-			info, err := p.stat(target(path))
-			if err != nil {
-				t.Fatal(err)
+			if !tt.url {
+				if got.URL != "" {
+					t.Errorf("an address: %+v", got)
+				}
+				return
 			}
-			if got.MIME != tt.mime || got.MIME != info.MIME || got.Size != info.Size || got.Etag != info.Etag ||
-				!strings.HasPrefix(got.URL, "http://127.0.0.1:1/page-files/") || !strings.HasSuffix(got.URL, "?revision="+info.Etag) {
-				t.Errorf("%+v, and file.stat says %+v", got, info)
+			if !strings.HasPrefix(got.URL, "http://127.0.0.1:1/page-files/") || !strings.HasSuffix(got.URL, "?revision="+got.Etag) {
+				t.Errorf("%+v", got)
+			}
+			// What a page reads is its own: a read of no page that comes after has no address.
+			if again, err := callIn[pageapi.FileInfo](p, t.Context(), "file.stat", tt.args); err != nil || again.URL != "" || again.Etag != got.Etag {
+				t.Errorf("then %+v, %v", again, err)
 			}
 		})
 	}

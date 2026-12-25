@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,14 +17,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// An address from file.url works for either kind of page until that page closes or, for an
+// An address from file.stat works for either kind of page until that page closes or, for an
 // HTML file, until its trust ends.
 func TestFileURLEndsWithThePage(t *testing.T) {
 	p := newOperationPages(t)
 	if err := os.WriteFile(filepath.Join(p.root, "shot.png"), []byte("pixels"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p.mounted.Command, p.file.Resource = "file.url", "file.url"
+	p.mounted.Command, p.file.Resource = "file.stat", "file.stat"
 	served := func(url string) bool {
 		rec := httptest.NewRecorder()
 		p.links.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, url, nil))
@@ -54,7 +55,7 @@ func TestFileURLEndsWithThePage(t *testing.T) {
 		var urls [2]string
 		data, errs := p.read(`{"path":"~/shot.png"}`)
 		for i, err := range errs {
-			var out pageapi.FileAddress
+			var out pageapi.FileInfo
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,8 +67,8 @@ func TestFileURLEndsWithThePage(t *testing.T) {
 		return urls
 	}
 
-	if _, errs := p.read(`{"path":"~/shot.png"}`); errs[0] != nil || failureCode(t, errs[1]) != "unavailable" {
-		t.Fatalf("a file nobody holds: %v", errs)
+	if data, errs := p.read(`{"path":"~/shot.png"}`); errs[0] != nil || errs[1] != nil || strings.Contains(data[1], `"url"`) {
+		t.Fatalf("an HTML file nobody holds: %v, %s", errs, data[1])
 	}
 	p.file.ViewId = "v1"
 	_, closeView := hold("v1")

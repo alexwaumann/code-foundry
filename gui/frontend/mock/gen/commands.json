@@ -6876,7 +6876,7 @@
     {
       "name": "terminal.text",
       "title": "Read Terminal",
-      "description": "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.",
+      "description": "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.",
       "category": "Terminal",
       "args": [
         {
@@ -6890,7 +6890,7 @@
         {
           "name": "rows",
           "type": "ARG_TYPE_INT",
-          "description": "The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."
+          "description": "The newest rows, this many. As many as its screen has if left out, and never more than 5000, nor more than 4,000 characters hold: before reads the rows above them."
         },
         {
           "name": "before",
@@ -6901,6 +6901,11 @@
           "name": "unwrap",
           "type": "ARG_TYPE_BOOL",
           "description": "Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece."
+        },
+        {
+          "name": "to-file",
+          "type": "ARG_TYPE_PATH",
+          "description": "Write all that the terminal keeps to this new file instead, the rows that scrolled off included, at most 1 MiB, the newest: for your own tools to search. Refused where file.write refuses, and if anything is at the path. Not with --rows or --before"
         },
         {
           "name": "reason",
@@ -6926,7 +6931,7 @@
     {
       "name": "terminal.send",
       "title": "Run Last Command Again",
-      "description": "Type a command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
+      "description": "Type into a terminal. A command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself. Or --text or --keys, into any terminal that runs, at once: what a program there reads, such as an answer to its prompt.",
       "category": "Terminal",
       "args": [
         {
@@ -6941,6 +6946,16 @@
           "name": "run",
           "type": "ARG_TYPE_STRING",
           "description": "The command line to run instead of the last command (a restored terminal's, which its new shell never ran)"
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text to type as it is, 4,096 bytes at most; a newline is Return. Not with --run or --keys"
+        },
+        {
+          "name": "keys",
+          "type": "ARG_TYPE_STRING",
+          "description": "Keys to press, by name, separated by spaces: enter, tab, shift-tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown, ctrl-a to ctrl-z. Not with --run or --text"
         },
         {
           "name": "reason",
@@ -9230,13 +9245,13 @@
     {
       "name": "diff.open",
       "title": "Open Diff Tab",
-      "description": "Open a Diff tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: any two of the working tree, the index, or a ref, compared file by file, side by side or unified. With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back. With --repo and --number, a pull request's diff instead, at a file with --path.",
+      "description": "Open a Diff tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: any two of the working tree, the index, or a ref, compared file by file, side by side or unified. With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back. With --commit, one commit's changes. With --line, the file of --path at that line, marked. With --repo and --number, a pull request's diff instead, at a file with --path; with no thread, in a tab of no thread.",
       "category": "View",
       "args": [
         {
           "name": "path",
           "type": "ARG_TYPE_PATH",
-          "description": "A changed file or directory in one of the thread's checkouts: absolute, or relative to --worktree (default: the current directory). One file is selected in the whole list; more than one, or a directory, gets a tab of its own listing only them. The checkout's root, or none: every changed file. One that matches no changed file is named in a warning; if none does, the call is refused. Of a pull request: the file to show, relative to the repository",
+          "description": "A changed file or directory in one of the thread's checkouts: absolute, or relative to --worktree (default: the current directory). One file is selected in the whole list; more than one, or a directory, gets a tab of its own listing only them. The checkout's root, or none: every changed file. One that matches no changed file is named in a warning; if none does, the call is refused. Of a pull request: the file to show, in the thread's checkout of its repository",
           "positional": true,
           "repeatable": true
         },
@@ -9269,6 +9284,31 @@
           "name": "head",
           "type": "ARG_TYPE_STRING",
           "description": "The newer side: working, staged, merge-base, or any branch, tag or sha (default: working, the files on disk)"
+        },
+        {
+          "name": "commit",
+          "type": "ARG_TYPE_STRING",
+          "description": "One commit's changes instead: a sha, branch, tag or HEAD~2, compared with its first parent. Not with --base, --head or --scope"
+        },
+        {
+          "name": "line",
+          "type": "ARG_TYPE_INT",
+          "description": "1-based line of the one file in --path to scroll to and mark, as --side numbers it. One that the diff does not show (unchanged and folded, or outside a pull request's patch) is not marked, and the file opens at its start"
+        },
+        {
+          "name": "end-line",
+          "type": "ARG_TYPE_INT",
+          "description": "The last line of a range that begins at --line"
+        },
+        {
+          "name": "side",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Which version of the file --line counts in: head (the newer one) or base (the older one)",
+          "enumValues": [
+            "head",
+            "base"
+          ],
+          "defaultValue": "head"
         },
         {
           "name": "scope",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, DIFF_KIND, diffOfTab, diffTab, sameSource, sourceOfParam, sourceParam, type DiffTarget } from "./diffTarget";
+import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, DIFF_KIND, diffOfTab, diffTab, leavesMark, sameSource, sourceOfParam, sourceParam, type DiffTarget } from "./diffTarget";
 
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: "/w", base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: false, paths: [], thread: "", heading: "", note: "", hide: [], ...o });
 
@@ -57,6 +57,24 @@ describe("diffTab", () => {
     expect(diffOfTab(diffTab(target({ file: "a.ts", seq: 12 })))).toEqual(target({ file: "a.ts", seq: 12 }));
     expect(diffTab(target()).params).not.toHaveProperty("seq");
     for (const seq of ["0", "-1", "x", ""]) expect(diffOfTab({ params: { project: "web", worktree: "/w", seq } })).not.toHaveProperty("seq");
+  });
+
+  it("keeps the line it was opened at with its file, and nothing that is none", () => {
+    const range = target({ file: "a.ts", seq: 3, mark: { line: 4, endLine: 9, side: "base" } });
+    expect(diffTab(range).params).toMatchObject({ path: "a.ts", line: "4", endLine: "9", side: "base" });
+    expect(diffOfTab(diffTab(range))).toEqual(range);
+    const one = target({ file: "a.ts", mark: { line: 4, side: "head" } });
+    expect(diffTab(one).params).toEqual({ project: "web", worktree: "/w", path: "a.ts", line: "4" });
+    expect(diffOfTab(diffTab(one))).toEqual(one);
+    expect(diffTab(target({ mark: { line: 4, side: "head" } })).params).not.toHaveProperty("line");
+    for (const line of ["0", "-2", "x", "1.5"]) expect(diffOfTab({ params: { project: "web", worktree: "/w", path: "a.ts", line } })).not.toHaveProperty("mark");
+    expect(diffOfTab({ params: { project: "web", worktree: "/w", line: "4" } })).not.toHaveProperty("mark");
+    expect(diffOfTab({ params: { project: "web", worktree: "/w", path: "a.ts", line: "4", endLine: "2" } })?.mark).toEqual({ line: 4, side: "head" });
+  });
+
+  it("leaves the line with another file or other sides, not with a filter", () => {
+    for (const change of [{ file: "b.ts" }, { base: DEFAULT_BASE }, { head: COMMITTED_HEAD }, { commit: undefined }]) expect(leavesMark(change)).toBe(true);
+    for (const change of [{ filter: "x" }, { fold: true }, { file: "b.ts", mark: { line: 1, side: "head" as const } }]) expect(leavesMark(change)).toBe(false);
   });
 
   it("round-trips what a thread sets; a part it cannot hide is dropped", () => {

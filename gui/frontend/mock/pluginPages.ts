@@ -93,9 +93,9 @@ export function placeTarget(scope: string, target: string, threadId: string, dep
   return place(target.slice(cut + 1), threadId, deps);
 }
 
-/** What a page may read or do here: what needs a thread only if it has one, and not what needs the page to be held open. */
+/** What a page may read or do here: what needs a thread only if it has one. */
 export function operationsOf(threadId: string | undefined): { reads: string[]; commands: string[] } {
-  const named = (read: boolean) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && (!op.needs || (op.needs === "thread" && threadId)) && !op.whileOpen ? [name] : []));
+  const named = (read: boolean) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && (!op.needs || (op.needs === "thread" && threadId)) ? [name] : []));
   return { reads: named(true), commands: named(false) };
 }
 

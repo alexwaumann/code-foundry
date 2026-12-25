@@ -85,6 +85,7 @@ It changes while the page and its `instance` stay:
 | `paths` | List only these files and folders: pass them to "diff.get". Not there for all of them. |
 | `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. Not there if you show both. |
 | `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. It stays when the `path` goes. Go to the file when there is a `path` and `seq` is not the one you last followed. |
+| `line`, `endLine`, `side` | The line of the file that the tab was opened at, and the last of its range, counted in the version that `side` has: `head`, the newer one, or `base`. Mark them and scroll to `line` with the file. Not there without one, and gone once you set another file or other sides. |
 
 More values of `hide` and more kinds of side may come. Ignore those that you do not know: the side
 still goes to `useComparison` as it is.
@@ -112,7 +113,7 @@ page with `plugin check <name> <id> --worktree <absolute path> --thread <id> --m
 
 A `pr` surface with `provides: "pr-diff"` draws the Diff tab of a pull request, which
 "diff.open" opens with `repo` and `number`. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
-thread, and `snapshot.location` is `{ path?, seq }`, with the meaning above. A plugin can offer
+thread, and `snapshot.location` is `{ path?, seq, line?, endLine?, side? }`, with the meaning above. A plugin can offer
 this view without `pr`, whose `snapshot.model` has the same three.
 
 One pull request open from two threads is two instances, as a file is. What you keep with

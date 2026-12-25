@@ -19,8 +19,8 @@ import (
 const PageFilesPrefix = "/page-files/"
 
 // PageLinks gives an open page addresses of files on the disk, for what loads by address: an
-// <img>, a <video>, or a script that asks for ranges (the page operation file.url). An address
-// has a random id, is for one path and one page, and ends when that page closes. It is the
+// <img>, a <video>, or a script that asks for ranges (the url of a page's read of file.stat).
+// An address has a random id, is for one path and one page, and ends when that page closes. It is the
 // only credential, as on the media route, since an element sends no header.
 //
 // Every request opens the file by the rules for pages (PageFiles), so an address gives nothing

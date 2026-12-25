@@ -107,7 +107,7 @@ it("reads a value that lasts while its page is open under the view it holds", as
   daemon.read.mockResolvedValue(data({ url: "http://x/" }));
   const { start, posts } = host();
   const h = start(false);
-  h.receive(call("read", "r1", "file.url", { path: "a.png" }));
+  h.receive(call("read", "r1", "file.stat", { path: "a.png" }));
   await vi.waitFor(() => { expect(posts).toHaveLength(1); });
   const [page, view, signal] = daemon.hold.mock.calls[0] as [object, string, AbortSignal];
   expect(page).toEqual({ path: PAGE, artifactId: "", documentId: "" });

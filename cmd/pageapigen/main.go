@@ -273,8 +273,8 @@ export interface PageOperation {
   kind: "read" | "action" | "navigation";
   /** A read that can also be watched. */
   watch: boolean;
-  /** What it returns works only until the page that asked closes. */
-  whileOpen?: true;
+  /** A page's read, not a watch, has more while the page is open, such as file.stat's url: the daemon must know that it is. */
+  forOpenPage?: true;
   /** A page may ask for the value ahead of the read or watch that needs it. */
   prefetch?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
@@ -293,11 +293,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 `)
 	for _, op := range ops {
 		also := ""
-		if op.WhileOpen {
-			also = "whileOpen: true, "
+		if op.ForOpenPage {
+			also = "forOpenPage: true, "
 		}
 		if op.Prefetch() {
-			also = "prefetch: true, "
+			also += "prefetch: true, "
 		}
 		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, also, quote(string(op.Needs)))
 		fields := op.OutsideArgs()
