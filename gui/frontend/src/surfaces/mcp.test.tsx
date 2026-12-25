@@ -8,7 +8,7 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const commands = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult: commands.run }));
 const api = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/api/mcp", async (orig) => ({ ...(await orig<typeof import("@/api/mcp")>()), getMcpStatus: api.get }));
+vi.mock("@/api/mcp", async (orig) => ({ ...(await orig<typeof import("@/api/mcp")>()), askMcpStatus: api.get }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { ShellPanes } = await import("@/test/shellPanes");

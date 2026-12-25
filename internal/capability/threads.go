@@ -38,13 +38,6 @@ var threadProcedures = map[string]bool{
 	// same and is open to threads.
 	v1connect.ProjectServiceCloneProcedure: true,
 
-	// search start, with its progress: search.start, search.list and search.stop, which are open to
-	// threads. StartAgent starts a search and Stop ends one.
-	v1connect.SearchServiceStartAgentProcedure: true,
-	v1connect.SearchServiceWatchProcedure:      true,
-	v1connect.SearchServiceGetProcedure:        true,
-	v1connect.SearchServiceStopProcedure:       true,
-
 	// plugin check, plugin install and plugin logs, for writing a plugin. They only read: a page as
 	// it changes, a picture of one, and what the plugin logs, as plugin.logs prints it.
 	v1connect.PluginServiceWatchSurfaceProcedure: true,

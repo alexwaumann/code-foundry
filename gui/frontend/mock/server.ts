@@ -5,7 +5,7 @@
  *   MOCK_PORT=7799 MOCK_TOKEN=secret bun run mock
  *
  * Serves Health, Terminal, Project, Filesystem, Gh, Command, Ui, Thread,
- * Plugin, Notification, Ember, Dictation, Search, Layout and Event over Connect (HTTP/1.1,
+ * Plugin, Notification, Ember, Dictation, Layout and Event over Connect (HTTP/1.1,
  * like the real daemon's loopback listener for browsers), with bearer auth and
  * permissive CORS, and the streams the GUI tunnels over a WebSocket at /stream/ (mock/tunnel.ts).
  * Non-RPC control endpoints for tests live under /__mock/:
@@ -310,7 +310,7 @@
  *   POST /__mock/dictation/end?reason=silence|stopped|disabled|error   (the open session ends)
  *   POST /__mock/dictation/vocabulary?term=Wails|whales,wales|learned&term=…   (the word list, mock/dictationVocabulary.ts)
  *   GET  /__mock/dictation                        ({ state, enabled, downloaded, session, micDenied, calls })
- *   SearchService and search.* (mock/agentSearch.ts): the history and a scripted agent run over the world's
+ *   search.* (mock/agentSearch.ts): the history and a scripted agent run over the world's
  *        threads (steps, hits, answer, status, stepMs apart).
  *   POST /__mock/search?stepMs=350&fail=1&hits=2&long=1  (the next runs' pace, a FAILED end, a hit cap, a long markdown answer with more hits)
  *   POST /__mock/search/seed                      (a history for Recent searches)
@@ -347,7 +347,6 @@ import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugi
 import { UpdateState } from "../src/gen/codefoundry/v1/update_pb";
 import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
 import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
-import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
 import { LayoutService } from "../src/gen/codefoundry/v1/layout_pb";
 import { OP_KIND_OF } from "./gitops";
 import { setThreadFacts } from "./areas/lifecycleBackend";
@@ -391,16 +390,14 @@ import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setMockIgnored } from "./includeIgnored";
 import { listPublishOwners } from "./create";
 import { eventSnapshots } from "./eventSnapshots";
-import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers } from "./mcp";
 import { listPrompts } from "./prompts";
-import { listItems, searchThreads } from "./search";
+import { listItems } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
-import { builtinSlashCommandsFixture } from "./slashCommands";
 
 type AttachEventInit = MessageInitShape<typeof AttachEventSchema>;
 
@@ -705,7 +702,6 @@ function routes(base: ConnectRouter): void {
   }));
 
   router.service(ThreadService, areaService(ThreadService, world, {
-    list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage(world.retired) }),
     stageAttachment: async (req) => {
       if (req.path && req.data.length > 0) throw new ConnectError("set either data or path, not both", Code.InvalidArgument);
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
@@ -724,17 +720,12 @@ function routes(base: ConnectRouter): void {
       if (req.path === MOCK_ATTACHMENT || world.attachments.has(req.path)) return { data: new Uint8Array(MOCK_ATTACHMENT_PNG), mimeType: "image/png" };
       throw new ConnectError(`thread not found: attachment ${JSON.stringify(req.path)}`, Code.NotFound);
     },
-    checkPlacement: (req) => world.checkPlacement(req.projectIds, req.branch, req.checkoutMode),
     // The conversation's own RPCs (Send, Respond, Wait, ...) are mock/areas/threadConversation.ts's.
-    // A page with a query (thread read, the Find dialog's preview; mock/search.ts).
+    // A page with a query (the Needs card's ask; mock/search.ts).
     listItems: (req) => guard(() => listItems(world, req)),
-    // ThreadService.Search: thread names and messages (mock/search.ts).
-    search: (req) => guard(() => searchThreads(world, req)),
     // ThreadService.ListPrompts: the user's sent prompts (mock/prompts.ts).
     listPrompts: (req) => guard(() => listPrompts(world, req)),
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
-    // Claude Code's own, for a composer whose thread has no list yet (mock/slashCommands.ts).
-    builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
   }));
 
   // Plugins: PluginService is the area's (mock/areas/plugins.ts); WatchSurface stays here, where streams are counted.
@@ -774,15 +765,6 @@ function routes(base: ConnectRouter): void {
     watchVocabulary: (_req, ctx) => tracked("DictationService/WatchVocabulary", world.vocabulary.watch(ctx.signal)),
     learnCorrections: (req) => ({ learned: world.vocabulary.learn(req.corrections) }),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
-  }));
-
-  // Agent search and the history (mock/agentSearch.ts).
-  router.service(SearchService, areaService(SearchService, world, {
-    startAgent: (req) => guard(() => ({ entry: world.searches.startAgent(req.question) })),
-    watch: (req, ctx) => tracked("SearchService/Watch", guardStream(() => world.searches.watch(req.id, ctx.signal))),
-    watchRecent: (_req, ctx) => tracked("SearchService/WatchRecent", world.searches.watchRecent(ctx.signal)),
-    stop: (req) => guard(() => ({ entry: world.searches.stop(req.id) })),
-    get: (req) => guard(() => ({ entry: world.searches.getMsg(req.id) })),
   }));
 
   // The window shell's layout (mock/layout.ts, a port of internal/layout).

@@ -1,24 +1,18 @@
 /**
- * Agent search and the search history (SearchService) mapped to view models for the search
- * dialog. Generated types stay in this file.
+ * Agent search and the search history mapped to view models for the search dialog. The
+ * entries are search.list's, read and followed by name; what the sidebar's row reads comes
+ * with EventService's search source.
  */
-import {
-  AgentSearchStepKind,
-  SearchMode,
-  SearchService,
-  SearchStatus,
-  type AgentSearchHit,
-  type AgentSearchStep,
-  type SearchActivity,
-  type SearchEntry,
-  type SearchWatchEvent,
-} from "@/gen/codefoundry/v1/search_pb";
-import { SearchSpeaker } from "@/gen/codefoundry/v1/thread_search_pb";
+import { SearchStatus, type SearchActivity } from "@/gen/codefoundry/v1/search_pb";
+import type { SearchEntry, SearchHit, SearchState, SearchStep } from "@/pagelib/operations";
+import type { PageFailure } from "@/pagelib/result";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { isNotFound } from "./errors";
+import { FailedRead, failed, pageFailure } from "./pageFailure";
+import { follow, read, WINDOW } from "./reads";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import type { SearchSpeakerView } from "./threadSearch";
-import { ms } from "./timestamp";
 
 export type SearchStatusView = "running" | "done" | "failed" | "stopped";
 export type SearchModeView = "agent" | "find";
@@ -101,13 +95,6 @@ export type SearchWatchEventView =
   | { kind: "answer"; version: number; text: string }
   | { kind: "status"; version: number; status: SearchStatusView; error: string; finishedAtMs: number | null; costUsd: number; durationMs: number; unseen: boolean };
 
-const speakers: Record<SearchSpeaker, SearchSpeakerView> = {
-  [SearchSpeaker.UNSPECIFIED]: "assistant",
-  [SearchSpeaker.USER]: "user",
-  [SearchSpeaker.ASSISTANT]: "assistant",
-  [SearchSpeaker.QUESTION]: "question",
-};
-
 const statuses: Record<SearchStatus, SearchStatusView> = {
   [SearchStatus.UNSPECIFIED]: "done",
   [SearchStatus.RUNNING]: "running",
@@ -116,54 +103,52 @@ const statuses: Record<SearchStatus, SearchStatusView> = {
   [SearchStatus.STOPPED]: "stopped",
 };
 
-const stepKinds: Record<AgentSearchStepKind, AgentStepView["kind"]> = {
-  [AgentSearchStepKind.UNSPECIFIED]: "other",
-  [AgentSearchStepKind.SEARCH]: "search",
-  [AgentSearchStepKind.READ]: "read",
-  [AgentSearchStepKind.OTHER]: "other",
-};
+const states: Record<SearchState, SearchStatusView> = { running: "running", done: "done", failed: "failed", cancelled: "stopped" };
 
-export function toAgentHitView(h: AgentSearchHit): AgentHitView {
+const at = (t: string | undefined): number | null => (t ? Date.parse(t) : null);
+
+export function toAgentHitView(h: SearchHit): AgentHitView {
   return {
     n: h.n,
     threadId: h.threadId,
-    threadName: h.threadName,
+    threadName: h.threadName ?? "",
     archived: h.archived,
     itemId: h.itemId,
-    ordinal: Number(h.ordinal),
-    speaker: speakers[h.speaker],
-    itemAtMs: ms(h.itemCreatedAt),
+    ordinal: h.ordinal,
+    speaker: h.speaker ?? "assistant",
+    itemAtMs: at(h.createdAt),
     quote: h.quote,
     why: h.why,
     opened: h.opened,
   };
 }
 
-export function toAgentStepView(s: AgentSearchStep): AgentStepView {
-  return { index: s.index, kind: stepKinds[s.kind], done: s.done, failed: s.failed, text: s.text, query: s.query, threadName: s.threadName };
+export function toAgentStepView(s: SearchStep): AgentStepView {
+  return { index: s.index, kind: s.kind, done: s.done, failed: s.failed, text: s.text, query: s.query ?? "", threadName: s.threadName ?? "" };
 }
 
-export function toSearchEntryView(e: SearchEntry): SearchEntryView {
+/** search.list's entry as the dialog shows it. version orders a followed entry's values (watchSearch); 0 for one read once. */
+export function toSearchEntryView(e: SearchEntry, version = 0): SearchEntryView {
   return {
     id: e.id,
-    mode: e.mode === SearchMode.FIND ? "find" : "agent",
+    mode: e.mode,
     query: e.query,
-    createdAtMs: ms(e.createdAt) ?? 0,
-    finishedAtMs: ms(e.finishedAt),
-    status: e.mode === SearchMode.FIND ? "done" : statuses[e.status],
-    error: e.error,
-    answer: e.answer,
+    createdAtMs: at(e.createdAt) ?? 0,
+    finishedAtMs: at(e.endedAt),
+    status: e.mode === "find" ? "done" : e.state ? states[e.state] : "done",
+    error: e.error ?? "",
+    answer: e.answer ?? "",
     hits: e.hits.map(toAgentHitView),
     steps: e.steps.map(toAgentStepView),
     searches: e.searches,
     threadsRead: e.threadsRead,
-    model: e.model,
-    costUsd: e.costUsd,
-    durationMs: Number(e.durationMs),
+    model: e.model ?? "",
+    costUsd: e.costUsd ?? 0,
+    durationMs: e.durationMs ?? 0,
     unseen: e.unseen,
-    version: Number(e.version),
-    promotedThreadId: e.promotedThreadId,
-    findHits: e.findHits,
+    version,
+    promotedThreadId: e.promotedThreadId ?? "",
+    findHits: e.findHits ?? 0,
   };
 }
 
@@ -171,78 +156,47 @@ export function toSearchActivityView(a: SearchActivity): SearchActivityView {
   return { runningId: a.runningId, unseenId: a.unseenId, unseenStatus: statuses[a.unseenStatus], unseenHits: a.unseenHits };
 }
 
-/** A Watch event as a view; null for a heartbeat or an event this build does not know. */
-export function toSearchWatchEventView(ev: SearchWatchEvent): SearchWatchEventView | null {
-  const version = Number(ev.version);
-  switch (ev.event.case) {
-    case "snapshot":
-      return { kind: "snapshot", version, entry: toSearchEntryView(ev.event.value) };
-    case "step":
-      return { kind: "step", version, step: toAgentStepView(ev.event.value) };
-    case "hit":
-      return { kind: "hit", version, hit: toAgentHitView(ev.event.value) };
-    case "answer":
-      return { kind: "answer", version, text: ev.event.value.text };
-    case "status": {
-      const s = ev.event.value;
-      return {
-        kind: "status",
-        version,
-        status: statuses[s.status],
-        error: s.error,
-        finishedAtMs: ms(s.finishedAt),
-        costUsd: s.costUsd,
-        durationMs: Number(s.durationMs),
-        unseen: s.unseen,
-      };
-    }
-    default:
-      return null;
-  }
-}
-
-/** Whether an error is the daemon's NOT_FOUND (a forgotten search). */
+/** Whether an error says that the search is gone (forgotten), as a read or as a follow. */
 export function isSearchGone(err: unknown): boolean {
-  return isNotFound(err);
+  return isNotFound(err) || pageFailure(err).code === "not-found";
 }
 
-/** SearchService.StartAgent: the RUNNING entry (search.start waits for the end; the dialog watches instead). */
+/** search.start --wait=false: the RUNNING entry, which the dialog then follows (watchSearch). */
 export async function startAgentSearch(question: string, conn: DaemonConnection = daemon): Promise<SearchEntryView> {
-  const c = await conn.client(SearchService);
-  const res = await c.startAgent({ question });
-  if (!res.entry) throw new Error("the daemon returned no search");
-  return toSearchEntryView(res.entry);
+  const res = await invokeCommand("search.start", WINDOW, { question, wait: "false" }, conn);
+  return toSearchEntryView(JSON.parse(res.resultJson) as SearchEntry);
 }
 
-/** SearchService.Get: one entry (NOT_FOUND once forgotten). */
-export async function getSearch(id: string, conn: DaemonConnection = daemon): Promise<SearchEntryView> {
-  const c = await conn.client(SearchService);
-  const res = await c.get({ id });
-  if (!res.entry) throw new Error("the daemon returned no search");
-  return toSearchEntryView(res.entry);
+/** One entry, read once; it throws not-found once forgotten. */
+export async function getSearch(id: string, conn?: DaemonConnection): Promise<SearchEntryView> {
+  const [e] = (await read("search.list", { search: id }, { conn })).items;
+  if (!e) throw new FailedRead(failed("not-found", `there is no search with the id ${id}`));
+  return toSearchEntryView(e);
 }
 
-/** SearchService.Watch: a snapshot, then the entry's changes, ending after its status (or NOT_FOUND once forgotten). */
-export async function* watchSearch(id: string, signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<SearchWatchEventView | Heartbeat> {
-  const c = await conn.client(SearchService);
-  for await (const ev of c.watch({ id }, { signal })) {
-    if (ev.event.case === "heartbeat") {
-      yield HEARTBEAT;
-      continue;
+/**
+ * search.list --search id followed: the entry whole on each change, as a snapshot whose
+ * version counts the values of this follow. It ends after a value of an ended search, as the
+ * old stream ended after the status, and throws when the search is forgotten.
+ */
+export async function* watchSearch(id: string, signal: AbortSignal, conn?: DaemonConnection): AsyncGenerator<SearchWatchEventView | Heartbeat> {
+  let version = 0;
+  const gone = (f: PageFailure<never>) => {
+    throw new FailedRead(f);
+  };
+  for await (const v of follow("search.list", { search: id }, (h) => h.items[0], signal, { conn, onFailure: gone })) {
+    if (v === HEARTBEAT) {
+      yield v;
+    } else if (v) {
+      version++;
+      const entry = toSearchEntryView(v, version);
+      yield { kind: "snapshot", version, entry };
+      if (entry.status !== "running") return;
     }
-    const v = toSearchWatchEventView(ev);
-    if (v) yield v;
   }
 }
 
-/** SearchService.WatchRecent: the history now and after every change, newest first. */
-export async function* watchRecentSearches(signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<SearchEntryView[] | Heartbeat> {
-  const c = await conn.client(SearchService);
-  for await (const ev of c.watchRecent({}, { signal })) {
-    if (ev.heartbeat) {
-      yield HEARTBEAT;
-      continue;
-    }
-    yield ev.entries.map(toSearchEntryView);
-  }
+/** search.list followed: the history now and after every change, newest first (the last 50). */
+export async function* watchRecentSearches(signal: AbortSignal, conn?: DaemonConnection): AsyncGenerator<SearchEntryView[] | Heartbeat> {
+  yield* follow("search.list", {}, (h) => h.items.map((e) => toSearchEntryView(e)), signal, { conn });
 }

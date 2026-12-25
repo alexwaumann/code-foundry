@@ -1114,285 +1114,6 @@ func (*WatchEmberBoardRequest) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{8}
 }
 
-// A local review receipt is task_id@updated_at_ms. The per-task version
-// number increases on each completion and survives retention of older entries.
-type EmberVersion struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	TaskId      string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	Version     uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	UpdatedAtMs int64                  `protobuf:"varint,3,opt,name=updated_at_ms,json=updatedAtMs,proto3" json:"updated_at_ms,omitempty"`
-	Title       string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Outcome     string                 `protobuf:"bytes,5,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Branch      string                 `protobuf:"bytes,6,opt,name=branch,proto3" json:"branch,omitempty"`
-	// Why files are unavailable, partial or limited to the primary checkout.
-	Warning       string `protobuf:"bytes,7,opt,name=warning,proto3" json:"warning,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EmberVersion) Reset() {
-	*x = EmberVersion{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EmberVersion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EmberVersion) ProtoMessage() {}
-
-func (x *EmberVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EmberVersion.ProtoReflect.Descriptor instead.
-func (*EmberVersion) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *EmberVersion) GetTaskId() string {
-	if x != nil {
-		return x.TaskId
-	}
-	return ""
-}
-
-func (x *EmberVersion) GetVersion() uint32 {
-	if x != nil {
-		return x.Version
-	}
-	return 0
-}
-
-func (x *EmberVersion) GetUpdatedAtMs() int64 {
-	if x != nil {
-		return x.UpdatedAtMs
-	}
-	return 0
-}
-
-func (x *EmberVersion) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *EmberVersion) GetOutcome() string {
-	if x != nil {
-		return x.Outcome
-	}
-	return ""
-}
-
-func (x *EmberVersion) GetBranch() string {
-	if x != nil {
-		return x.Branch
-	}
-	return ""
-}
-
-func (x *EmberVersion) GetWarning() string {
-	if x != nil {
-		return x.Warning
-	}
-	return ""
-}
-
-type ListEmberVersionsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListEmberVersionsRequest) Reset() {
-	*x = ListEmberVersionsRequest{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListEmberVersionsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListEmberVersionsRequest) ProtoMessage() {}
-
-func (x *ListEmberVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListEmberVersionsRequest.ProtoReflect.Descriptor instead.
-func (*ListEmberVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ListEmberVersionsRequest) GetTaskId() string {
-	if x != nil {
-		return x.TaskId
-	}
-	return ""
-}
-
-type ListEmberVersionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Versions      []*EmberVersion        `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListEmberVersionsResponse) Reset() {
-	*x = ListEmberVersionsResponse{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListEmberVersionsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListEmberVersionsResponse) ProtoMessage() {}
-
-func (x *ListEmberVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListEmberVersionsResponse.ProtoReflect.Descriptor instead.
-func (*ListEmberVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *ListEmberVersionsResponse) GetVersions() []*EmberVersion {
-	if x != nil {
-		return x.Versions
-	}
-	return nil
-}
-
-type GetEmberVersionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	Version       uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetEmberVersionRequest) Reset() {
-	*x = GetEmberVersionRequest{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetEmberVersionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetEmberVersionRequest) ProtoMessage() {}
-
-func (x *GetEmberVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetEmberVersionRequest.ProtoReflect.Descriptor instead.
-func (*GetEmberVersionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *GetEmberVersionRequest) GetTaskId() string {
-	if x != nil {
-		return x.TaskId
-	}
-	return ""
-}
-
-func (x *GetEmberVersionRequest) GetVersion() uint32 {
-	if x != nil {
-		return x.Version
-	}
-	return 0
-}
-
-type GetEmberVersionResponse struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Comparison    *CompareWorktreeResponse `protobuf:"bytes,1,opt,name=comparison,proto3" json:"comparison,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetEmberVersionResponse) Reset() {
-	*x = GetEmberVersionResponse{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetEmberVersionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetEmberVersionResponse) ProtoMessage() {}
-
-func (x *GetEmberVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetEmberVersionResponse.ProtoReflect.Descriptor instead.
-func (*GetEmberVersionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *GetEmberVersionResponse) GetComparison() *CompareWorktreeResponse {
-	if x != nil {
-		return x.Comparison
-	}
-	return nil
-}
-
 type GetEmberVersionFileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TaskId        string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
@@ -1404,7 +1125,7 @@ type GetEmberVersionFileRequest struct {
 
 func (x *GetEmberVersionFileRequest) Reset() {
 	*x = GetEmberVersionFileRequest{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1416,7 +1137,7 @@ func (x *GetEmberVersionFileRequest) String() string {
 func (*GetEmberVersionFileRequest) ProtoMessage() {}
 
 func (x *GetEmberVersionFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1429,7 +1150,7 @@ func (x *GetEmberVersionFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEmberVersionFileRequest.ProtoReflect.Descriptor instead.
 func (*GetEmberVersionFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetEmberVersionFileRequest) GetTaskId() string {
@@ -1462,7 +1183,7 @@ type GetEmberVersionFileResponse struct {
 
 func (x *GetEmberVersionFileResponse) Reset() {
 	*x = GetEmberVersionFileResponse{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1195,7 @@ func (x *GetEmberVersionFileResponse) String() string {
 func (*GetEmberVersionFileResponse) ProtoMessage() {}
 
 func (x *GetEmberVersionFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1208,7 @@ func (x *GetEmberVersionFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEmberVersionFileResponse.ProtoReflect.Descriptor instead.
 func (*GetEmberVersionFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetEmberVersionFileResponse) GetSides() *GetWorktreeCompareFileResponse {
@@ -1520,7 +1241,7 @@ type EmberFollowUp struct {
 
 func (x *EmberFollowUp) Reset() {
 	*x = EmberFollowUp{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1532,7 +1253,7 @@ func (x *EmberFollowUp) String() string {
 func (*EmberFollowUp) ProtoMessage() {}
 
 func (x *EmberFollowUp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1545,7 +1266,7 @@ func (x *EmberFollowUp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmberFollowUp.ProtoReflect.Descriptor instead.
 func (*EmberFollowUp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EmberFollowUp) GetId() string {
@@ -1658,7 +1379,7 @@ type EmberFollowUpEvent struct {
 
 func (x *EmberFollowUpEvent) Reset() {
 	*x = EmberFollowUpEvent{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1391,7 @@ func (x *EmberFollowUpEvent) String() string {
 func (*EmberFollowUpEvent) ProtoMessage() {}
 
 func (x *EmberFollowUpEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1404,7 @@ func (x *EmberFollowUpEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmberFollowUpEvent.ProtoReflect.Descriptor instead.
 func (*EmberFollowUpEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EmberFollowUpEvent) GetAt() *timestamppb.Timestamp {
@@ -1727,7 +1448,7 @@ type EmberFollowUpProposal struct {
 
 func (x *EmberFollowUpProposal) Reset() {
 	*x = EmberFollowUpProposal{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1739,7 +1460,7 @@ func (x *EmberFollowUpProposal) String() string {
 func (*EmberFollowUpProposal) ProtoMessage() {}
 
 func (x *EmberFollowUpProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1752,7 +1473,7 @@ func (x *EmberFollowUpProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmberFollowUpProposal.ProtoReflect.Descriptor instead.
 func (*EmberFollowUpProposal) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EmberFollowUpProposal) GetId() string {
@@ -1800,7 +1521,7 @@ type EmberFollowUpChange struct {
 
 func (x *EmberFollowUpChange) Reset() {
 	*x = EmberFollowUpChange{}
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1812,7 +1533,7 @@ func (x *EmberFollowUpChange) String() string {
 func (*EmberFollowUpChange) ProtoMessage() {}
 
 func (x *EmberFollowUpChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ember_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_ember_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1825,7 +1546,7 @@ func (x *EmberFollowUpChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmberFollowUpChange.ProtoReflect.Descriptor instead.
 func (*EmberFollowUpChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_ember_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EmberFollowUpChange) GetAction() string {
@@ -1998,26 +1719,7 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x18\n" +
-	"\x16WatchEmberBoardRequest\"\xc7\x01\n" +
-	"\fEmberVersion\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\rR\aversion\x12\"\n" +
-	"\rupdated_at_ms\x18\x03 \x01(\x03R\vupdatedAtMs\x12\x14\n" +
-	"\x05title\x18\x04 \x01(\tR\x05title\x12\x18\n" +
-	"\aoutcome\x18\x05 \x01(\tR\aoutcome\x12\x16\n" +
-	"\x06branch\x18\x06 \x01(\tR\x06branch\x12\x18\n" +
-	"\awarning\x18\a \x01(\tR\awarning\"3\n" +
-	"\x18ListEmberVersionsRequest\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\tR\x06taskId\"U\n" +
-	"\x19ListEmberVersionsResponse\x128\n" +
-	"\bversions\x18\x01 \x03(\v2\x1c.codefoundry.v1.EmberVersionR\bversions\"K\n" +
-	"\x16GetEmberVersionRequest\x12\x17\n" +
-	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\rR\aversion\"b\n" +
-	"\x17GetEmberVersionResponse\x12G\n" +
-	"\n" +
-	"comparison\x18\x01 \x01(\v2'.codefoundry.v1.CompareWorktreeResponseR\n" +
-	"comparison\"c\n" +
+	"\x16WatchEmberBoardRequest\"c\n" +
 	"\x1aGetEmberVersionFileRequest\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\rR\aversion\x12\x12\n" +
@@ -2072,13 +1774,10 @@ const file_codefoundry_v1_ember_proto_rawDesc = "" +
 	"\x16EMBER_TASK_STATE_DOING\x10\x02\x12\x1c\n" +
 	"\x18EMBER_TASK_STATE_BLOCKED\x10\x03\x12\x19\n" +
 	"\x15EMBER_TASK_STATE_DONE\x10\x04\x12\x1e\n" +
-	"\x1aEMBER_TASK_STATE_CANCELLED\x10\x052\x99\x03\n" +
+	"\x1aEMBER_TASK_STATE_CANCELLED\x10\x052\xd1\x01\n" +
 	"\fEmberService\x12T\n" +
 	"\n" +
-	"WatchBoard\x12&.codefoundry.v1.WatchEmberBoardRequest\x1a\x1a.codefoundry.v1.EmberBoard\"\x000\x01\x12e\n" +
-	"\fListVersions\x12(.codefoundry.v1.ListEmberVersionsRequest\x1a).codefoundry.v1.ListEmberVersionsResponse\"\x00\x12_\n" +
-	"\n" +
-	"GetVersion\x12&.codefoundry.v1.GetEmberVersionRequest\x1a'.codefoundry.v1.GetEmberVersionResponse\"\x00\x12k\n" +
+	"WatchBoard\x12&.codefoundry.v1.WatchEmberBoardRequest\x1a\x1a.codefoundry.v1.EmberBoard\"\x000\x01\x12k\n" +
 	"\x0eGetVersionFile\x12*.codefoundry.v1.GetEmberVersionFileRequest\x1a+.codefoundry.v1.GetEmberVersionFileResponse\"\x00B\xc2\x01\n" +
 	"\x12com.codefoundry.v1B\n" +
 	"EmberProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
@@ -2096,7 +1795,7 @@ func file_codefoundry_v1_ember_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_ember_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_ember_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_codefoundry_v1_ember_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_codefoundry_v1_ember_proto_goTypes = []any{
 	(EmberTaskState)(0),                    // 0: codefoundry.v1.EmberTaskState
 	(*EmberStatus)(nil),                    // 1: codefoundry.v1.EmberStatus
@@ -2108,83 +1807,71 @@ var file_codefoundry_v1_ember_proto_goTypes = []any{
 	(*EmberRequest)(nil),                   // 7: codefoundry.v1.EmberRequest
 	(*EmberTimer)(nil),                     // 8: codefoundry.v1.EmberTimer
 	(*WatchEmberBoardRequest)(nil),         // 9: codefoundry.v1.WatchEmberBoardRequest
-	(*EmberVersion)(nil),                   // 10: codefoundry.v1.EmberVersion
-	(*ListEmberVersionsRequest)(nil),       // 11: codefoundry.v1.ListEmberVersionsRequest
-	(*ListEmberVersionsResponse)(nil),      // 12: codefoundry.v1.ListEmberVersionsResponse
-	(*GetEmberVersionRequest)(nil),         // 13: codefoundry.v1.GetEmberVersionRequest
-	(*GetEmberVersionResponse)(nil),        // 14: codefoundry.v1.GetEmberVersionResponse
-	(*GetEmberVersionFileRequest)(nil),     // 15: codefoundry.v1.GetEmberVersionFileRequest
-	(*GetEmberVersionFileResponse)(nil),    // 16: codefoundry.v1.GetEmberVersionFileResponse
-	(*EmberFollowUp)(nil),                  // 17: codefoundry.v1.EmberFollowUp
-	(*EmberFollowUpEvent)(nil),             // 18: codefoundry.v1.EmberFollowUpEvent
-	(*EmberFollowUpProposal)(nil),          // 19: codefoundry.v1.EmberFollowUpProposal
-	(*EmberFollowUpChange)(nil),            // 20: codefoundry.v1.EmberFollowUpChange
-	(*timestamppb.Timestamp)(nil),          // 21: google.protobuf.Timestamp
-	(ThreadState)(0),                       // 22: codefoundry.v1.ThreadState
-	(ThreadStatus)(0),                      // 23: codefoundry.v1.ThreadStatus
-	(ThreadReportStatus)(0),                // 24: codefoundry.v1.ThreadReportStatus
-	(*ThreadSetup)(nil),                    // 25: codefoundry.v1.ThreadSetup
-	(*StreamHeartbeat)(nil),                // 26: codefoundry.v1.StreamHeartbeat
-	(*CompareWorktreeResponse)(nil),        // 27: codefoundry.v1.CompareWorktreeResponse
-	(*GetWorktreeCompareFileResponse)(nil), // 28: codefoundry.v1.GetWorktreeCompareFileResponse
+	(*GetEmberVersionFileRequest)(nil),     // 10: codefoundry.v1.GetEmberVersionFileRequest
+	(*GetEmberVersionFileResponse)(nil),    // 11: codefoundry.v1.GetEmberVersionFileResponse
+	(*EmberFollowUp)(nil),                  // 12: codefoundry.v1.EmberFollowUp
+	(*EmberFollowUpEvent)(nil),             // 13: codefoundry.v1.EmberFollowUpEvent
+	(*EmberFollowUpProposal)(nil),          // 14: codefoundry.v1.EmberFollowUpProposal
+	(*EmberFollowUpChange)(nil),            // 15: codefoundry.v1.EmberFollowUpChange
+	(*timestamppb.Timestamp)(nil),          // 16: google.protobuf.Timestamp
+	(ThreadState)(0),                       // 17: codefoundry.v1.ThreadState
+	(ThreadStatus)(0),                      // 18: codefoundry.v1.ThreadStatus
+	(ThreadReportStatus)(0),                // 19: codefoundry.v1.ThreadReportStatus
+	(*ThreadSetup)(nil),                    // 20: codefoundry.v1.ThreadSetup
+	(*StreamHeartbeat)(nil),                // 21: codefoundry.v1.StreamHeartbeat
+	(*GetWorktreeCompareFileResponse)(nil), // 22: codefoundry.v1.GetWorktreeCompareFileResponse
 }
 var file_codefoundry_v1_ember_proto_depIdxs = []int32{
-	21, // 0: codefoundry.v1.EmberStatus.epoch_started_at:type_name -> google.protobuf.Timestamp
-	21, // 1: codefoundry.v1.EmberStatus.last_consolidated_at:type_name -> google.protobuf.Timestamp
+	16, // 0: codefoundry.v1.EmberStatus.epoch_started_at:type_name -> google.protobuf.Timestamp
+	16, // 1: codefoundry.v1.EmberStatus.last_consolidated_at:type_name -> google.protobuf.Timestamp
 	2,  // 2: codefoundry.v1.EmberStatus.counts:type_name -> codefoundry.v1.EmberTaskCounts
 	0,  // 3: codefoundry.v1.EmberTask.state:type_name -> codefoundry.v1.EmberTaskState
-	21, // 4: codefoundry.v1.EmberTask.created_at:type_name -> google.protobuf.Timestamp
-	21, // 5: codefoundry.v1.EmberTask.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 6: codefoundry.v1.EmberTask.done_at:type_name -> google.protobuf.Timestamp
+	16, // 4: codefoundry.v1.EmberTask.created_at:type_name -> google.protobuf.Timestamp
+	16, // 5: codefoundry.v1.EmberTask.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 6: codefoundry.v1.EmberTask.done_at:type_name -> google.protobuf.Timestamp
 	4,  // 7: codefoundry.v1.EmberTask.thread:type_name -> codefoundry.v1.EmberTaskThread
-	22, // 8: codefoundry.v1.EmberTaskThread.state:type_name -> codefoundry.v1.ThreadState
-	23, // 9: codefoundry.v1.EmberTaskThread.status:type_name -> codefoundry.v1.ThreadStatus
-	24, // 10: codefoundry.v1.EmberTaskThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	21, // 11: codefoundry.v1.EmberTaskThread.report_at:type_name -> google.protobuf.Timestamp
-	21, // 12: codefoundry.v1.EmberTaskThread.created_at:type_name -> google.protobuf.Timestamp
-	21, // 13: codefoundry.v1.EmberTaskThread.last_activity_at:type_name -> google.protobuf.Timestamp
+	17, // 8: codefoundry.v1.EmberTaskThread.state:type_name -> codefoundry.v1.ThreadState
+	18, // 9: codefoundry.v1.EmberTaskThread.status:type_name -> codefoundry.v1.ThreadStatus
+	19, // 10: codefoundry.v1.EmberTaskThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	16, // 11: codefoundry.v1.EmberTaskThread.report_at:type_name -> google.protobuf.Timestamp
+	16, // 12: codefoundry.v1.EmberTaskThread.created_at:type_name -> google.protobuf.Timestamp
+	16, // 13: codefoundry.v1.EmberTaskThread.last_activity_at:type_name -> google.protobuf.Timestamp
 	5,  // 14: codefoundry.v1.EmberTaskThread.descendants:type_name -> codefoundry.v1.EmberTaskDescendant
-	25, // 15: codefoundry.v1.EmberTaskThread.setup:type_name -> codefoundry.v1.ThreadSetup
-	23, // 16: codefoundry.v1.EmberTaskDescendant.status:type_name -> codefoundry.v1.ThreadStatus
-	24, // 17: codefoundry.v1.EmberTaskDescendant.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	22, // 18: codefoundry.v1.EmberTaskDescendant.state:type_name -> codefoundry.v1.ThreadState
-	21, // 19: codefoundry.v1.EmberTaskDescendant.last_activity_at:type_name -> google.protobuf.Timestamp
+	20, // 15: codefoundry.v1.EmberTaskThread.setup:type_name -> codefoundry.v1.ThreadSetup
+	18, // 16: codefoundry.v1.EmberTaskDescendant.status:type_name -> codefoundry.v1.ThreadStatus
+	19, // 17: codefoundry.v1.EmberTaskDescendant.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	17, // 18: codefoundry.v1.EmberTaskDescendant.state:type_name -> codefoundry.v1.ThreadState
+	16, // 19: codefoundry.v1.EmberTaskDescendant.last_activity_at:type_name -> google.protobuf.Timestamp
 	1,  // 20: codefoundry.v1.EmberBoard.status:type_name -> codefoundry.v1.EmberStatus
 	3,  // 21: codefoundry.v1.EmberBoard.tasks:type_name -> codefoundry.v1.EmberTask
-	26, // 22: codefoundry.v1.EmberBoard.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	21, // 22: codefoundry.v1.EmberBoard.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	8,  // 23: codefoundry.v1.EmberBoard.timers:type_name -> codefoundry.v1.EmberTimer
 	7,  // 24: codefoundry.v1.EmberBoard.requests:type_name -> codefoundry.v1.EmberRequest
-	17, // 25: codefoundry.v1.EmberBoard.follow_ups:type_name -> codefoundry.v1.EmberFollowUp
-	19, // 26: codefoundry.v1.EmberBoard.follow_up_proposals:type_name -> codefoundry.v1.EmberFollowUpProposal
-	21, // 27: codefoundry.v1.EmberRequest.created_at:type_name -> google.protobuf.Timestamp
-	21, // 28: codefoundry.v1.EmberRequest.updated_at:type_name -> google.protobuf.Timestamp
-	21, // 29: codefoundry.v1.EmberTimer.next_at:type_name -> google.protobuf.Timestamp
-	21, // 30: codefoundry.v1.EmberTimer.created_at:type_name -> google.protobuf.Timestamp
-	10, // 31: codefoundry.v1.ListEmberVersionsResponse.versions:type_name -> codefoundry.v1.EmberVersion
-	27, // 32: codefoundry.v1.GetEmberVersionResponse.comparison:type_name -> codefoundry.v1.CompareWorktreeResponse
-	28, // 33: codefoundry.v1.GetEmberVersionFileResponse.sides:type_name -> codefoundry.v1.GetWorktreeCompareFileResponse
-	21, // 34: codefoundry.v1.EmberFollowUp.at:type_name -> google.protobuf.Timestamp
-	21, // 35: codefoundry.v1.EmberFollowUp.created_at:type_name -> google.protobuf.Timestamp
-	21, // 36: codefoundry.v1.EmberFollowUp.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 37: codefoundry.v1.EmberFollowUp.events:type_name -> codefoundry.v1.EmberFollowUpEvent
-	21, // 38: codefoundry.v1.EmberFollowUpEvent.at:type_name -> google.protobuf.Timestamp
-	21, // 39: codefoundry.v1.EmberFollowUpProposal.created_at:type_name -> google.protobuf.Timestamp
-	20, // 40: codefoundry.v1.EmberFollowUpProposal.changes:type_name -> codefoundry.v1.EmberFollowUpChange
-	21, // 41: codefoundry.v1.EmberFollowUpChange.at:type_name -> google.protobuf.Timestamp
-	21, // 42: codefoundry.v1.EmberFollowUpChange.previous_at:type_name -> google.protobuf.Timestamp
-	9,  // 43: codefoundry.v1.EmberService.WatchBoard:input_type -> codefoundry.v1.WatchEmberBoardRequest
-	11, // 44: codefoundry.v1.EmberService.ListVersions:input_type -> codefoundry.v1.ListEmberVersionsRequest
-	13, // 45: codefoundry.v1.EmberService.GetVersion:input_type -> codefoundry.v1.GetEmberVersionRequest
-	15, // 46: codefoundry.v1.EmberService.GetVersionFile:input_type -> codefoundry.v1.GetEmberVersionFileRequest
-	6,  // 47: codefoundry.v1.EmberService.WatchBoard:output_type -> codefoundry.v1.EmberBoard
-	12, // 48: codefoundry.v1.EmberService.ListVersions:output_type -> codefoundry.v1.ListEmberVersionsResponse
-	14, // 49: codefoundry.v1.EmberService.GetVersion:output_type -> codefoundry.v1.GetEmberVersionResponse
-	16, // 50: codefoundry.v1.EmberService.GetVersionFile:output_type -> codefoundry.v1.GetEmberVersionFileResponse
-	47, // [47:51] is the sub-list for method output_type
-	43, // [43:47] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	12, // 25: codefoundry.v1.EmberBoard.follow_ups:type_name -> codefoundry.v1.EmberFollowUp
+	14, // 26: codefoundry.v1.EmberBoard.follow_up_proposals:type_name -> codefoundry.v1.EmberFollowUpProposal
+	16, // 27: codefoundry.v1.EmberRequest.created_at:type_name -> google.protobuf.Timestamp
+	16, // 28: codefoundry.v1.EmberRequest.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 29: codefoundry.v1.EmberTimer.next_at:type_name -> google.protobuf.Timestamp
+	16, // 30: codefoundry.v1.EmberTimer.created_at:type_name -> google.protobuf.Timestamp
+	22, // 31: codefoundry.v1.GetEmberVersionFileResponse.sides:type_name -> codefoundry.v1.GetWorktreeCompareFileResponse
+	16, // 32: codefoundry.v1.EmberFollowUp.at:type_name -> google.protobuf.Timestamp
+	16, // 33: codefoundry.v1.EmberFollowUp.created_at:type_name -> google.protobuf.Timestamp
+	16, // 34: codefoundry.v1.EmberFollowUp.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 35: codefoundry.v1.EmberFollowUp.events:type_name -> codefoundry.v1.EmberFollowUpEvent
+	16, // 36: codefoundry.v1.EmberFollowUpEvent.at:type_name -> google.protobuf.Timestamp
+	16, // 37: codefoundry.v1.EmberFollowUpProposal.created_at:type_name -> google.protobuf.Timestamp
+	15, // 38: codefoundry.v1.EmberFollowUpProposal.changes:type_name -> codefoundry.v1.EmberFollowUpChange
+	16, // 39: codefoundry.v1.EmberFollowUpChange.at:type_name -> google.protobuf.Timestamp
+	16, // 40: codefoundry.v1.EmberFollowUpChange.previous_at:type_name -> google.protobuf.Timestamp
+	9,  // 41: codefoundry.v1.EmberService.WatchBoard:input_type -> codefoundry.v1.WatchEmberBoardRequest
+	10, // 42: codefoundry.v1.EmberService.GetVersionFile:input_type -> codefoundry.v1.GetEmberVersionFileRequest
+	6,  // 43: codefoundry.v1.EmberService.WatchBoard:output_type -> codefoundry.v1.EmberBoard
+	11, // 44: codefoundry.v1.EmberService.GetVersionFile:output_type -> codefoundry.v1.GetEmberVersionFileResponse
+	43, // [43:45] is the sub-list for method output_type
+	41, // [41:43] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_ember_proto_init() }
@@ -2201,7 +1888,7 @@ func file_codefoundry_v1_ember_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_ember_proto_rawDesc), len(file_codefoundry_v1_ember_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

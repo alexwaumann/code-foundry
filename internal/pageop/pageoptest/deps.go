@@ -99,6 +99,22 @@ func (noThreads) ListSubscriptions(context.Context, string) ([]*v1.ThreadSubscri
 	return nil, errors.New("no threads")
 }
 
+func (noThreads) CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
+	return nil, errNone
+}
+
+func (noThreads) Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
+	return nil, errNone
+}
+
+func (noThreads) McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
+	return nil, errNone
+}
+
+func (noThreads) BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
+	return nil, errNone
+}
+
 // ReadAttachment has none, as the thread store says of a path that is no attachment.
 func (noThreads) ReadAttachment(context.Context, *connect.Request[v1.ReadAttachmentRequest]) (*connect.Response[v1.ReadAttachmentResponse], error) {
 	return nil, connect.NewError(connect.CodeNotFound, errors.New("no attachment"))

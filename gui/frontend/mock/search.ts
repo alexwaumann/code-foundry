@@ -1,5 +1,5 @@
 /**
- * ThreadService.Search and ListItems' pages over the world's threads, for the Find dialog.
+ * thread.search and ListItems' pages over the world's threads, for the Find dialog.
  * The daemon's rules without an index: the threads the sidebar can show (no plugin's,
  * archived and snoozed included), their own user messages (wakes left out), Claude's texts
  * and answered questions. Every term must occur; smart case over the whole query; a query
@@ -189,7 +189,7 @@ function ms(it: ItemInit): number {
   return it.createdAt ? timestampDate(it.createdAt as Parameters<typeof timestampDate>[0]).getTime() : 0;
 }
 
-/** ThreadService.Search over the world. */
+/** The daemon's search of threads (thread.search) over the world. */
 export function searchThreads(world: World, req: SearchThreadsRequest): SearchResponseInit {
   const terms = splitTerms(req.query);
   if (terms.length === 0) throw new CommandError("invalid", "invalid argument: a query is required");

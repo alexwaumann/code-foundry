@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 111 | about 33 |
+| RPCs | 99 | about 33 |
 
 ## The rule: one way in
 
@@ -22,7 +22,7 @@ one window or mounted page. An internal name is a normal name that others are re
 | --- | --- |
 | Names | `Command.List`, `Command.Invoke`, `Command.Watch`; a page's watches: `Data.Watch`, `Data.Change`, `Data.Settle` |
 | Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport), `Layout.Apply` |
-| Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard` |
+| Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard`; raw bytes: `Thread.ReadAttachment`, `Ember.GetVersionFile` (a saved screenshot can be larger than a read's answer holds) |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
 | Files and projects | `Filesystem.SearchText`, `Project.Clone` |
 | Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report` |
@@ -58,12 +58,16 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
 
 ## Order
 
-1. **Done (#1429):** who may call what is decided by the credential. A thread's opens 15 RPCs, the ones its CLI needs.
+1. **Done (#1429):** who may call what is decided by the credential. A thread's opens the RPCs its CLI needs, 10 since its
+   searches go by name.
 2. **Being built, by itself:** remove the RPCs that only the daemon calls, and the dead ones. It is mechanical, depends on no open
    decision, and after it a new action needs no RPC.
 3. **With the list of names:** the window's reads move to names, one area at a time. It reads and follows them through one
    helper, `src/api/reads.ts`, typed from the records of `pagelib/operations.ts`. Moved: settings, backdrops, the updater,
-   skills, memory, the actions' card and run dialog, the editor apps and their icons, and the version (130 to 111).
+   skills, memory, the actions' card and run dialog, the editor apps and their icons, and the version (130 to 111); searches,
+   Ember's saved results, and the thread list, search, placement, MCP status, built-in slash commands and the Find dialog's
+   previews (111 to 99). `Thread.ListItems` (a pending ask's whole request on the Needs card) and `Thread.ListPrompts`
+   (whole prompts in one thread's scope) wait for what `thread.read` and `thread.search` lack.
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

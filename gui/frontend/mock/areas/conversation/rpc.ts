@@ -31,15 +31,6 @@ export function rpc<T>(fn: () => T): T {
   }
 }
 
-/** fn's answer, awaited, its errors as the daemon's Connect errors. */
-export async function rpcAsync<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    throw connectError(err);
-  }
-}
-
 /**
  * fn's answer, or, when it finds the thread removed (a NotFound with its RemovedThread),
  * removedError: thread.read's not found, with what is known of it (removedFrom).

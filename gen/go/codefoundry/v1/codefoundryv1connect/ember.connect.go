@@ -35,11 +35,6 @@ const (
 const (
 	// EmberServiceWatchBoardProcedure is the fully-qualified name of the EmberService's WatchBoard RPC.
 	EmberServiceWatchBoardProcedure = "/codefoundry.v1.EmberService/WatchBoard"
-	// EmberServiceListVersionsProcedure is the fully-qualified name of the EmberService's ListVersions
-	// RPC.
-	EmberServiceListVersionsProcedure = "/codefoundry.v1.EmberService/ListVersions"
-	// EmberServiceGetVersionProcedure is the fully-qualified name of the EmberService's GetVersion RPC.
-	EmberServiceGetVersionProcedure = "/codefoundry.v1.EmberService/GetVersion"
 	// EmberServiceGetVersionFileProcedure is the fully-qualified name of the EmberService's
 	// GetVersionFile RPC.
 	EmberServiceGetVersionFileProcedure = "/codefoundry.v1.EmberService/GetVersionFile"
@@ -52,11 +47,9 @@ type EmberServiceClient interface {
 	// status or report), or one of Ember's timers (added, fired, cancelled). A quiet
 	// board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
 	WatchBoard(context.Context, *connect.Request[v1.WatchEmberBoardRequest]) (*connect.ServerStreamForClient[v1.EmberBoard], error)
-	// Saved completions, newest first. A legacy task has none.
-	ListVersions(context.Context, *connect.Request[v1.ListEmberVersionsRequest]) (*connect.Response[v1.ListEmberVersionsResponse], error)
-	// Only the saved comparison, even if the worker or checkout has gone away.
-	GetVersion(context.Context, *connect.Request[v1.GetEmberVersionRequest]) (*connect.Response[v1.GetEmberVersionResponse], error)
-	// The exact listed path is a lookup key, never a filesystem read.
+	// Both sides of one file of a saved result, screenshots whole: ember.task.version.file cuts
+	// bytes at what one answer holds. ember.task.versions and ember.task.version list them. The
+	// exact listed path is a lookup key, never a filesystem read.
 	GetVersionFile(context.Context, *connect.Request[v1.GetEmberVersionFileRequest]) (*connect.Response[v1.GetEmberVersionFileResponse], error)
 }
 
@@ -77,18 +70,6 @@ func NewEmberServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(emberServiceMethods.ByName("WatchBoard")),
 			connect.WithClientOptions(opts...),
 		),
-		listVersions: connect.NewClient[v1.ListEmberVersionsRequest, v1.ListEmberVersionsResponse](
-			httpClient,
-			baseURL+EmberServiceListVersionsProcedure,
-			connect.WithSchema(emberServiceMethods.ByName("ListVersions")),
-			connect.WithClientOptions(opts...),
-		),
-		getVersion: connect.NewClient[v1.GetEmberVersionRequest, v1.GetEmberVersionResponse](
-			httpClient,
-			baseURL+EmberServiceGetVersionProcedure,
-			connect.WithSchema(emberServiceMethods.ByName("GetVersion")),
-			connect.WithClientOptions(opts...),
-		),
 		getVersionFile: connect.NewClient[v1.GetEmberVersionFileRequest, v1.GetEmberVersionFileResponse](
 			httpClient,
 			baseURL+EmberServiceGetVersionFileProcedure,
@@ -101,24 +82,12 @@ func NewEmberServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 // emberServiceClient implements EmberServiceClient.
 type emberServiceClient struct {
 	watchBoard     *connect.Client[v1.WatchEmberBoardRequest, v1.EmberBoard]
-	listVersions   *connect.Client[v1.ListEmberVersionsRequest, v1.ListEmberVersionsResponse]
-	getVersion     *connect.Client[v1.GetEmberVersionRequest, v1.GetEmberVersionResponse]
 	getVersionFile *connect.Client[v1.GetEmberVersionFileRequest, v1.GetEmberVersionFileResponse]
 }
 
 // WatchBoard calls codefoundry.v1.EmberService.WatchBoard.
 func (c *emberServiceClient) WatchBoard(ctx context.Context, req *connect.Request[v1.WatchEmberBoardRequest]) (*connect.ServerStreamForClient[v1.EmberBoard], error) {
 	return c.watchBoard.CallServerStream(ctx, req)
-}
-
-// ListVersions calls codefoundry.v1.EmberService.ListVersions.
-func (c *emberServiceClient) ListVersions(ctx context.Context, req *connect.Request[v1.ListEmberVersionsRequest]) (*connect.Response[v1.ListEmberVersionsResponse], error) {
-	return c.listVersions.CallUnary(ctx, req)
-}
-
-// GetVersion calls codefoundry.v1.EmberService.GetVersion.
-func (c *emberServiceClient) GetVersion(ctx context.Context, req *connect.Request[v1.GetEmberVersionRequest]) (*connect.Response[v1.GetEmberVersionResponse], error) {
-	return c.getVersion.CallUnary(ctx, req)
 }
 
 // GetVersionFile calls codefoundry.v1.EmberService.GetVersionFile.
@@ -133,11 +102,9 @@ type EmberServiceHandler interface {
 	// status or report), or one of Ember's timers (added, fired, cancelled). A quiet
 	// board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
 	WatchBoard(context.Context, *connect.Request[v1.WatchEmberBoardRequest], *connect.ServerStream[v1.EmberBoard]) error
-	// Saved completions, newest first. A legacy task has none.
-	ListVersions(context.Context, *connect.Request[v1.ListEmberVersionsRequest]) (*connect.Response[v1.ListEmberVersionsResponse], error)
-	// Only the saved comparison, even if the worker or checkout has gone away.
-	GetVersion(context.Context, *connect.Request[v1.GetEmberVersionRequest]) (*connect.Response[v1.GetEmberVersionResponse], error)
-	// The exact listed path is a lookup key, never a filesystem read.
+	// Both sides of one file of a saved result, screenshots whole: ember.task.version.file cuts
+	// bytes at what one answer holds. ember.task.versions and ember.task.version list them. The
+	// exact listed path is a lookup key, never a filesystem read.
 	GetVersionFile(context.Context, *connect.Request[v1.GetEmberVersionFileRequest]) (*connect.Response[v1.GetEmberVersionFileResponse], error)
 }
 
@@ -154,18 +121,6 @@ func NewEmberServiceHandler(svc EmberServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(emberServiceMethods.ByName("WatchBoard")),
 		connect.WithHandlerOptions(opts...),
 	)
-	emberServiceListVersionsHandler := connect.NewUnaryHandler(
-		EmberServiceListVersionsProcedure,
-		svc.ListVersions,
-		connect.WithSchema(emberServiceMethods.ByName("ListVersions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	emberServiceGetVersionHandler := connect.NewUnaryHandler(
-		EmberServiceGetVersionProcedure,
-		svc.GetVersion,
-		connect.WithSchema(emberServiceMethods.ByName("GetVersion")),
-		connect.WithHandlerOptions(opts...),
-	)
 	emberServiceGetVersionFileHandler := connect.NewUnaryHandler(
 		EmberServiceGetVersionFileProcedure,
 		svc.GetVersionFile,
@@ -176,10 +131,6 @@ func NewEmberServiceHandler(svc EmberServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case EmberServiceWatchBoardProcedure:
 			emberServiceWatchBoardHandler.ServeHTTP(w, r)
-		case EmberServiceListVersionsProcedure:
-			emberServiceListVersionsHandler.ServeHTTP(w, r)
-		case EmberServiceGetVersionProcedure:
-			emberServiceGetVersionHandler.ServeHTTP(w, r)
 		case EmberServiceGetVersionFileProcedure:
 			emberServiceGetVersionFileHandler.ServeHTTP(w, r)
 		default:
@@ -193,14 +144,6 @@ type UnimplementedEmberServiceHandler struct{}
 
 func (UnimplementedEmberServiceHandler) WatchBoard(context.Context, *connect.Request[v1.WatchEmberBoardRequest], *connect.ServerStream[v1.EmberBoard]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.EmberService.WatchBoard is not implemented"))
-}
-
-func (UnimplementedEmberServiceHandler) ListVersions(context.Context, *connect.Request[v1.ListEmberVersionsRequest]) (*connect.Response[v1.ListEmberVersionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.EmberService.ListVersions is not implemented"))
-}
-
-func (UnimplementedEmberServiceHandler) GetVersion(context.Context, *connect.Request[v1.GetEmberVersionRequest]) (*connect.Response[v1.GetEmberVersionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.EmberService.GetVersion is not implemented"))
 }
 
 func (UnimplementedEmberServiceHandler) GetVersionFile(context.Context, *connect.Request[v1.GetEmberVersionFileRequest]) (*connect.Response[v1.GetEmberVersionFileResponse], error) {

@@ -1139,7 +1139,7 @@ export class World {
       this.gh.settingsChanged();
     },
   );
-  /** Agent search and the search history (mock/agentSearch.ts; SearchService). */
+  /** Agent search and the search history (mock/agentSearch.ts; the search.* names). */
   readonly searches = new MockSearches({
     publishActivity: (v) => this.events.publish({ source: EventSource.SEARCH, event: { event: { case: "search", value: v } } }),
     thread: (id) => {
@@ -1833,7 +1833,7 @@ export class World {
   }
 
   /**
-   * ThreadService.CheckPlacement like the daemon's (thread/placement_check.go), simplified:
+   * thread.placement like the daemon's (thread/placement_check.go), simplified:
    * a branch with a slash is used as is, any other non-empty one too (no naming settings
    * here), "" is named at create; per project an existing worktree on the branch is
    * shared, a main checkout on it or a default path holding another branch refuses, else

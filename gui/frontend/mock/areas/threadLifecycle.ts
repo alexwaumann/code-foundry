@@ -11,7 +11,6 @@
 import { wakePR } from "./wakePR";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { askerOf, dropChat, keepChat, recordFor } from "../emberChatKept";
 import {
@@ -24,7 +23,6 @@ import {
   ThreadStatus,
   type Thread,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import { newThreadAsk } from "../asksThread";
 import { verb, type CommandEntry } from "../command";
 import { panes as layoutPanes } from "../layout";
@@ -34,7 +32,7 @@ import { blankArg, givenArg, callerThread, goQuote, resolveId } from "../invoke"
 import { EFFORTS } from "../thread";
 import { retiredUsage } from "../usage";
 import { SNOOZE_DEFAULTS, TRANSCRIPT_MISSING_MESSAGE, type MockThread, type World } from "../world";
-import type { AreaCommands, AreaService } from "./area";
+import type { AreaCommands } from "./area";
 import * as B from "./lifecycleBackend";
 import { readFor } from "../readRegistry";
 import { snoozeChoices, threadRecord } from "../publicRecords";
@@ -1167,30 +1165,3 @@ async function moveThread(w: World, _c: Ctx, a: Args): Promise<{ t: Thread; mess
   const t = msg(w, r.s);
   return { t, message: r.message || movedMessage(t, r.facts, projectNamer(w)), hints: r.hints };
 }
-
-// ---- ThreadService (internal/api thread_*.go) ---------------------------------------------------------
-
-/** threadError: a store error as its Connect error, a removed thread with its detail. */
-function rpcError(err: unknown): ConnectError {
-  if (err instanceof ConnectError) return err;
-  if (err instanceof CommandError) {
-    const code = { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind];
-    if (err.detail?.removed) return new ConnectError(err.message, code, undefined, [{ desc: RemovedThreadSchema, value: err.detail.removed }]);
-    return new ConnectError(err.message, code);
-  }
-  return ConnectError.from(err);
-}
-
-/** An RPC body under threadError. */
-async function guard<T>(f: () => T | Promise<T>): Promise<T> {
-  try {
-    return await f();
-  } catch (err) {
-    throw rpcError(err);
-  }
-}
-
-export const threadService: AreaService<typeof ThreadService> = (w) => ({
-  list: (req) => guard(() => (req.filter ? listResponse(w, req.filter, "") : { threads: [...w.threads.values()].map((s) => w.threadMsg(s)), retiredUsage: retiredUsage(w.retired) })),
-  checkPlacement: (req) => guard(() => B.checkPlacement(w, req.projectIds, req.branch, req.checkoutMode)),
-});

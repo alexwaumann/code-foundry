@@ -741,12 +741,6 @@ export function toThreadListEventView(ev: ThreadListEvent): ThreadListEventView 
   }
 }
 
-export async function listThreads(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<ThreadView[]> {
-  const c = await conn.client(ThreadService);
-  const res = await c.list({}, { signal });
-  return res.threads.map(toThreadView);
-}
-
 export const PDF_MIME_TYPE = "application/pdf";
 
 /**

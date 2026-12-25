@@ -37,7 +37,7 @@ func TestLoopbackHost(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.host, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/codefoundry.v1.ThreadService/List", nil)
+			req := httptest.NewRequest(http.MethodGet, "/codefoundry.v1.ThreadService/ListItems", nil)
 			req.Host = tc.host
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)

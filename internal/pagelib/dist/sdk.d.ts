@@ -2038,9 +2038,9 @@ declare module "@cf/view" {
               item?: string;
               /** At most this many items, up to 200. 20 if left out. Fewer come when they are long, and before or after then says that there are more. */
               limit?: number;
-              /** before of a page: the items before that page, the last of them. */
+              /** before of a page, or the id of an item: the items before it, the last of them. */
               before?: string;
-              /** after of a page: the items after that page, the first of them. Not with before. */
+              /** after of a page, or the id of an item: the items after it, the first of them. Not with before. */
               after?: string;
               /** The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
               agent?: string;

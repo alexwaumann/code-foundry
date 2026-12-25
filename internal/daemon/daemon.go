@@ -265,7 +265,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	workspaceAPI := api.NewWorkspace(st.workspace)
 	actionAPI := api.NewAction(st.action)
 	dictationAPI := api.NewDictation(st.dictation, events)
-	searchAPI := api.NewSearch(st.search, events)
+	searchAPI := api.NewSearch(st.search)
 	key, err := pagesKey(log, p.PagesKey())
 	if err != nil {
 		return err
@@ -562,7 +562,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		pluginAPI.Route(),
 		api.NewEmber(st.ember, events).Route(),
 		dictationAPI.Route(),
-		searchAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
 		api.NewLayout(st.layout).WithOpened(openedByUser).Route(),

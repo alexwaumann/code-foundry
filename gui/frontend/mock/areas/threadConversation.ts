@@ -6,15 +6,13 @@
  * World.registry replaces it. A service's RPCs are an export named after the service, which
  * replace the server's own methods of that name. The pieces live in mock/areas/conversation/.
  */
-import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
-import type { AreaCommands, AreaService } from "./area";
+import type { AreaCommands } from "./area";
 import { agentCommands } from "./conversation/agents";
-import { mcpCommands, mcpStatusStarted } from "./conversation/mcp";
+import { mcpCommands } from "./conversation/mcp";
 import { messageCommands } from "./conversation/messages";
 import { editCommands } from "./conversation/edit";
 import { metadataCommands } from "./conversation/metadata";
 import { readCommands } from "./conversation/read";
-import { rpcAsync } from "./conversation/rpc";
 import { stageCommands } from "./conversation/stage";
 import { usageCommands } from "./conversation/usage";
 import { subscriptionCommands, subscriptionIds } from "./conversation/subscriptions";
@@ -26,7 +24,3 @@ export const commands: AreaCommands = (world) => {
   return [...messageCommands(world), ...editCommands(world), ...waitCommands(world), ...subscriptionCommands(world), ...stageCommands(world), ...agentCommands(world), ...mcpCommands(world), ...readCommands(world), ...metadataCommands(world), ...usageCommands(world)];
 };
 
-export const threadService: AreaService<typeof ThreadService> = (world) => ({
-  // A thread's MCP servers (internal/store/thread mcp.go).
-  mcpStatus: (req) => rpcAsync(async () => ({ status: await mcpStatusStarted(world, req.threadId, req.refresh) })),
-});

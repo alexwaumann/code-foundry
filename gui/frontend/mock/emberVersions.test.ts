@@ -28,17 +28,20 @@ function fixture() {
   const client = createClient(EmberService, createRouterTransport((router) => router.service(EmberService, emberService(world))));
   const user = create(UiContextSchema, { activeView: "thread", activeThreadId: EMBER_THREAD });
   const invoke = async (verb: string, args: Record<string, string>, ctx = user) => world.invoke("ember.task." + verb, ctx, args, false, true);
-  return { client, world, disk, invoke };
+  // What the window reads by name (ember.task.versions, ember.task.version).
+  const versions = async (taskId: string) => (await world.operationResult("ember.task.versions", { id: taskId })) as { items: { version: number; updatedAt?: string; outcome?: string }[] };
+  const files = async (taskId: string, version: number) => (await world.operationResult("ember.task.version", { id: taskId, version })) as { items: { path: string }[] };
+  return { client, world, disk, invoke, versions, files };
 }
 
 it("serves two saved document and image revisions after the worker and live files change", async () => {
-  const { client, world, disk } = fixture();
+  const { client, world, disk, versions, files } = fixture();
   world.emberVersions.seed();
   const taskId = id;
-  const { versions } = await client.listVersions({ taskId });
-  expect(versions.map((v) => v.version)).toEqual([2, 1]);
-  expect(versions[0]?.updatedAtMs).toBe(BigInt(world.ember.task(id)?.updatedAt.getTime() ?? 0));
-  expect(versions[1]?.updatedAtMs).toBeLessThan(versions[0]?.updatedAtMs ?? 0n);
+  const { items } = await versions(taskId);
+  expect(items.map((v) => v.version)).toEqual([2, 1]);
+  expect(Date.parse(items[0]?.updatedAt ?? "")).toBe(world.ember.task(id)?.updatedAt.getTime());
+  expect(Date.parse(items[1]?.updatedAt ?? "")).toBeLessThan(Date.parse(items[0]?.updatedAt ?? ""));
   world.threads.delete("s-ember-notes");
   disk.reset();
   const image = async (version: number) => (await client.getVersionFile({ taskId, version, path })).sides;
@@ -47,25 +50,24 @@ it("serves two saved document and image revisions after the worker and live file
   expect(first?.old?.contents).toEqual(second?.old?.contents);
   expect(first?.new?.contents).not.toEqual(second?.new?.contents);
   const notes = "docs/release-notes/0.20.md";
-  const list = await client.getVersion({ taskId, version: 2 });
-  expect(list.comparison?.files.map((f) => f.path)).toEqual([notes, path]);
+  expect((await files(taskId, 2)).items.map((f) => f.path)).toEqual([notes, path]);
   const text = async (version: number) => new TextDecoder().decode((await client.getVersionFile({ taskId, version, path: notes })).sides?.new?.contents);
   expect(await text(1)).not.toContain("#241");
   expect(await text(2)).toContain("#241");
   await expect(client.getVersionFile({ taskId, version: 1, path: "../other.png" })).rejects.toMatchObject({ code: Code.NotFound });
   world.reset();
-  expect((await client.listVersions({ taskId })).versions).toEqual([]);
+  expect((await versions(taskId)).items).toEqual([]);
 });
 
 it("keeps late fixtures live only, then saves explicit completions and refuses stale receipts", async () => {
-  const { client, invoke, disk } = fixture();
+  const { invoke, disk, versions } = fixture();
   await invoke("done", { id, outcome: "Legacy" });
   disk.seedComparison(root + "/notes.md", Buffer.from("draft"), Buffer.from("ready"));
-  expect((await client.listVersions({ taskId: id })).versions).toEqual([]);
+  expect((await versions(id)).items).toEqual([]);
   await invoke("done", { id, outcome: "One" });
-  const [v] = (await client.listVersions({ taskId: id })).versions;
+  const [v] = (await versions(id)).items;
   expect(v).toMatchObject({ version: 1, outcome: "One" });
-  const receipt = id + "@" + String(v?.updatedAtMs);
+  const receipt = id + "@" + String(Date.parse(v?.updatedAt ?? ""));
   await invoke("edit", { receipt });
   disk.seedComparison(root + "/notes.md", Buffer.from("draft"), Buffer.from("revised"));
   await invoke("done", { id, outcome: "Two" });
@@ -73,5 +75,5 @@ it("keeps late fixtures live only, then saves explicit completions and refuses s
   for (const ctx of [{ origin: CallOrigin.PAGE }, { origin: CallOrigin.PLUGIN }, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }]) {
     await expect(invoke("versions", { id }, create(UiContextSchema, ctx))).rejects.toThrow("is Ember's own");
   }
-  expect((await client.listVersions({ taskId: id })).versions.map((item) => item.outcome)).toEqual(["Two", "One"]);
+  expect((await versions(id)).items.map((item) => item.outcome)).toEqual(["Two", "One"]);
 });

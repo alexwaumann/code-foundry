@@ -8,7 +8,7 @@
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { getMcpStatus, type McpServerView, type McpStatusView } from "@/api/mcp";
+import { askMcpStatus, type McpServerView, type McpStatusView } from "@/api/mcp";
 import { errorMessage } from "@/api/stream";
 import { useNowSelect } from "@/lib/clock";
 import { bucketCounts, claudeRunning, mcpBucket, mcpStale, type McpBucket, type McpSettlingInput } from "@/lib/mcp";
@@ -159,15 +159,15 @@ export async function refreshMcp(threadId: string): Promise<boolean> {
 }
 
 /**
- * Asks a thread whose servers the Watch has no status for once (ThreadService.McpStatus
- * without refresh: a running Claude is asked, a stopped thread starts nothing); the answer
+ * Asks a thread whose servers the Watch has no status for once (mcp.list read once, without a
+ * refresh: a running Claude is asked, a stopped thread starts nothing); the answer
  * arrives through the Watch. The surface calls it from an effect keyed on the thread and
  * whether a status is there, so it does not repeat.
  */
 export function ensureMcpStatus(threadId: string): void {
   const log = useThreadStore.getState().logs[threadId];
   if (!log || log.mcp !== null) return;
-  getMcpStatus(threadId).catch((err: unknown) => {
+  askMcpStatus(threadId).catch((err: unknown) => {
     console.warn("mcp status", errorMessage(err));
   });
 }

@@ -144,8 +144,8 @@ func TestLoopbackHandlerServesNoPageRoutes(t *testing.T) {
 		name, path, auth string
 		want             int
 	}{
-		{"rpc without token", "/codefoundry.v1.ThreadService/List", "", http.StatusUnauthorized},
-		{"rpc with token", "/codefoundry.v1.ThreadService/List", "Bearer secret", http.StatusOK},
+		{"rpc without token", "/codefoundry.v1.ThreadService/ListItems", "", http.StatusUnauthorized},
+		{"rpc with token", "/codefoundry.v1.ThreadService/ListItems", "Bearer secret", http.StatusOK},
 		// The pages listener's paths are 404 on the API's, token or not.
 		{"preview without token", "/preview/abc/index.html", "", http.StatusNotFound},
 		{"preview with token", "/preview/abc/index.html", "Bearer secret", http.StatusNotFound},
@@ -233,7 +233,7 @@ func TestPagesHandlerServesOnlyPageRoutes(t *testing.T) {
 		{"preview", "/preview/abc/index.html", "", http.StatusTeapot},
 		{"theme", "/cf/v1/theme.css", "", http.StatusAccepted},
 		{"bridge, the more specific route", bridge.Path, "", http.StatusCreated},
-		{"rpc", "/codefoundry.v1.ThreadService/List", "", http.StatusNotFound},
+		{"rpc", "/codefoundry.v1.ThreadService/ListItems", "", http.StatusNotFound},
 		{"rpc with a token", "/codefoundry.v1.CommandService/Invoke", "Bearer secret", http.StatusNotFound},
 		{"root", "/", "", http.StatusNotFound},
 	}

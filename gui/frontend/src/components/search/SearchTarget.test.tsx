@@ -84,11 +84,11 @@ vi.mock("@/api/search", async (orig) => ({
   watchRecentSearches: (signal: AbortSignal) => recent.open(signal),
 }));
 const search = vi.fn<(query: string) => Promise<SearchResultView>>();
-const hitItem = vi.fn<(threadId: string, itemId: string, ordinal: number) => Promise<ThreadItemView | null>>();
+const hitItem = vi.fn<(threadId: string, itemId: string) => Promise<ThreadItemView | null>>();
 vi.mock("@/api/threadSearch", async (orig) => ({
   ...(await orig<typeof import("@/api/threadSearch")>()),
   searchThreads: (q: string) => search(q),
-  readHitItem: (t: string, i: string, o: number) => hitItem(t, i, o),
+  readHitItem: (t: string, i: string) => hitItem(t, i),
   readPromptBefore: () => Promise.resolve(null),
   readLastReply: () => Promise.resolve(null),
 }));
@@ -193,7 +193,7 @@ beforeEach(() => {
   search.mockReset();
   search.mockImplementation((q) => Promise.resolve({ query: q, threads: [], groups: [], caseSensitive: false, namesOnly: false, totalHits: 0, totalThreads: 0, truncated: false }));
   hitItem.mockReset();
-  hitItem.mockImplementation((_t, id, o) => Promise.resolve(textItem(id, o, `Before. The quote of hit ${id.slice(2)} is here. After.`)));
+  hitItem.mockImplementation((_t, id) => Promise.resolve(textItem(id, Number(id.slice(2)) * 2, `Before. The quote of hit ${id.slice(2)} is here. After.`)));
   render(<CommandPalette />);
 });
 

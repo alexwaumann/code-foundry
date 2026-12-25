@@ -16,7 +16,7 @@ import (
 // A wait on a thread being removed does not take its closing snapshot for idle: it
 // answers removed once the thread is gone, as does a wait, a get or a list after.
 func TestThreadRemovedWaitGetList(t *testing.T) {
-	fake, h, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	report := thread.Report{Status: thread.ReportDone, Summary: "c6b0cb6", At: time.Unix(1_800_000_000, 0)}
 	fake.Put(thread.Thread{ID: "s-c", Name: "child", CreatedBy: "s-p", Labels: []string{"e4"}, State: thread.StateConnected,
 		Status: thread.StatusBusy, StatusReason: "working", Report: report})
@@ -84,7 +84,7 @@ func TestThreadRemovedWaitGetList(t *testing.T) {
 		{"include removed, another creator", &v1.ThreadFilter{IncludeRemoved: true, CreatedBy: "s-o"}, 0},
 		{"not asked for", &v1.ThreadFilter{All: true}, 0},
 	} {
-		res, err := c.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: tt.f}))
+		res, err := h.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: tt.f}))
 		if err != nil || len(res.Msg.GetRemoved()) != tt.want {
 			t.Errorf("%s: List = %v, %v; want %d removed", tt.name, res, err, tt.want)
 		}

@@ -6,7 +6,7 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { StreamHeartbeat } from "./heartbeat_pb";
 import { file_codefoundry_v1_heartbeat } from "./heartbeat_pb";
-import type { CompareWorktreeResponse, GetWorktreeCompareFileResponse } from "./project_pb";
+import type { GetWorktreeCompareFileResponse } from "./project_pb";
 import { file_codefoundry_v1_project } from "./project_pb";
 import type { ThreadReportStatus, ThreadSetup, ThreadState, ThreadStatus } from "./thread_lifecycle_pb";
 import { file_codefoundry_v1_thread_lifecycle } from "./thread_lifecycle_pb";
@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/ember.proto.
  */
 export const file_codefoundry_v1_ember: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIpYFCg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cBINCgVuZWVkcxgTIAEoCRIUCgxuZWVkc19hbnN3ZXIYFCABKAgi3QIKE0VtYmVyVGFza0Rlc2NlbmRhbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIsCgZzdGF0dXMYAyABKA4yHC5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0dXMSFQoNc3RhdHVzX3JlYXNvbhgEIAEoCRI5Cg1yZXBvcnRfc3RhdHVzGAUgASgOMiIuY29kZWZvdW5kcnkudjEuVGhyZWFkUmVwb3J0U3RhdHVzEhYKDnJlcG9ydF9zdW1tYXJ5GAYgASgJEioKBXN0YXRlGAcgASgOMhsuY29kZWZvdW5kcnkudjEuVGhyZWFkU3RhdGUSNAoQbGFzdF9hY3Rpdml0eV9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZGVwdGgYCSABKAUSDQoFbmVlZHMYCiABKAkSFAoMbmVlZHNfYW5zd2VyGAsgASgIIpUDCgpFbWJlckJvYXJkEisKBnN0YXR1cxgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkVtYmVyU3RhdHVzEigKBXRhc2tzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuRW1iZXJUYXNrEjIKCWhlYXJ0YmVhdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIqCgZ0aW1lcnMYBCADKAsyGi5jb2RlZm91bmRyeS52MS5FbWJlclRpbWVyEi4KCHJlcXVlc3RzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuRW1iZXJSZXF1ZXN0EjEKCmZvbGxvd191cHMYBiADKAsyHS5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwEkIKE2ZvbGxvd191cF9wcm9wb3NhbHMYByADKAsyJS5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwUHJvcG9zYWwSFwoPZm9sbG93X3VwX2Vycm9yGAggASgJEhAKCHJlc2V0X2lkGAkgASgJItgBCgxFbWJlclJlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHaXRlbV9pZBgDIAEoCRIQCgh0YXNrX2lkcxgEIAMoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmb2xsb3d1cF9pZHMYByADKAkSFAoMZGVjaXNpb25faWRzGAggAygJIpIBCgpFbWJlclRpbWVyEgoKAmlkGAEgASgJEisKB25leHRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWV2ZXJ5GAMgASgJEgwKBG5vdGUYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiGAoWV2F0Y2hFbWJlckJvYXJkUmVxdWVzdCKIAQoMRW1iZXJWZXJzaW9uEg8KB3Rhc2tfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoDRIVCg11cGRhdGVkX2F0X21zGAMgASgDEg0KBXRpdGxlGAQgASgJEg8KB291dGNvbWUYBSABKAkSDgoGYnJhbmNoGAYgASgJEg8KB3dhcm5pbmcYByABKAkiKwoYTGlzdEVtYmVyVmVyc2lvbnNSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAkiSwoZTGlzdEVtYmVyVmVyc2lvbnNSZXNwb25zZRIuCgh2ZXJzaW9ucxgBIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVmVyc2lvbiI6ChZHZXRFbWJlclZlcnNpb25SZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoDSJWChdHZXRFbWJlclZlcnNpb25SZXNwb25zZRI7Cgpjb21wYXJpc29uGAEgASgLMicuY29kZWZvdW5kcnkudjEuQ29tcGFyZVdvcmt0cmVlUmVzcG9uc2UiTAoaR2V0RW1iZXJWZXJzaW9uRmlsZVJlcXVlc3QSDwoHdGFza19pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgNEgwKBHBhdGgYAyABKAkiXAobR2V0RW1iZXJWZXJzaW9uRmlsZVJlc3BvbnNlEj0KBXNpZGVzGAEgASgLMi4uY29kZWZvdW5kcnkudjEuR2V0V29ya3RyZWVDb21wYXJlRmlsZVJlc3BvbnNlIvUCCg1FbWJlckZvbGxvd1VwEgoKAmlkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSDwoHcHJvamVjdBgEIAEoCRITCgtpbnN0cnVjdGlvbhgFIAEoCRImCgJhdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFc3RhdGUYByABKAkSEAoIcmV2aXNpb24YCCABKAUSDwoHb3V0Y29tZRgJIAEoCRIQCghxdWVzdGlvbhgKIAEoCRIPCgdjaG9pY2VzGAsgAygJEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKBmV2ZW50cxgOIAMoCzIiLmNvZGVmb3VuZHJ5LnYxLkVtYmVyRm9sbG93VXBFdmVudCJpChJFbWJlckZvbGxvd1VwRXZlbnQSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGtpbmQYAiABKAkSDAoEdGV4dBgDIAEoCRIPCgdpdGVtX2lkGAQgASgJIpoBChVFbWJlckZvbGxvd1VwUHJvcG9zYWwSCgoCaWQYASABKAkSDwoHaXRlbV9pZBgCIAEoCRIuCgpjcmVhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0CgdjaGFuZ2VzGAQgAygLMiMuY29kZWZvdW5kcnkudjEuRW1iZXJGb2xsb3dVcENoYW5nZSLlAQoTRW1iZXJGb2xsb3dVcENoYW5nZRIOCgZhY3Rpb24YASABKAkSCgoCaWQYAiABKAkSEAoIcmV2aXNpb24YAyABKAUSEgoKcmVxdWVzdF9pZBgEIAEoCRINCgV0aXRsZRgFIAEoCRIPCgdwcm9qZWN0GAYgASgJEhMKC2luc3RydWN0aW9uGAcgASgJEiYKAmF0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtwcmV2aW91c19hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAqwgEKDkVtYmVyVGFza1N0YXRlEiAKHEVNQkVSX1RBU0tfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVFTUJFUl9UQVNLX1NUQVRFX1RPRE8QARIaChZFTUJFUl9UQVNLX1NUQVRFX0RPSU5HEAISHAoYRU1CRVJfVEFTS19TVEFURV9CTE9DS0VEEAMSGQoVRU1CRVJfVEFTS19TVEFURV9ET05FEAQSHgoaRU1CRVJfVEFTS19TVEFURV9DQU5DRUxMRUQQBTKZAwoMRW1iZXJTZXJ2aWNlElQKCldhdGNoQm9hcmQSJi5jb2RlZm91bmRyeS52MS5XYXRjaEVtYmVyQm9hcmRSZXF1ZXN0GhouY29kZWZvdW5kcnkudjEuRW1iZXJCb2FyZCIAMAESZQoMTGlzdFZlcnNpb25zEiguY29kZWZvdW5kcnkudjEuTGlzdEVtYmVyVmVyc2lvbnNSZXF1ZXN0GikuY29kZWZvdW5kcnkudjEuTGlzdEVtYmVyVmVyc2lvbnNSZXNwb25zZSIAEl8KCkdldFZlcnNpb24SJi5jb2RlZm91bmRyeS52MS5HZXRFbWJlclZlcnNpb25SZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuR2V0RW1iZXJWZXJzaW9uUmVzcG9uc2UiABJrCg5HZXRWZXJzaW9uRmlsZRIqLmNvZGVmb3VuZHJ5LnYxLkdldEVtYmVyVmVyc2lvbkZpbGVSZXF1ZXN0GisuY29kZWZvdW5kcnkudjEuR2V0RW1iZXJWZXJzaW9uRmlsZVJlc3BvbnNlIgBCwgEKEmNvbS5jb2RlZm91bmRyeS52MUIKRW1iZXJQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_project, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
+  fileDesc("Chpjb2RlZm91bmRyeS92MS9lbWJlci5wcm90bxIOY29kZWZvdW5kcnkudjEi0AIKC0VtYmVyU3RhdHVzEg8KB2VuYWJsZWQYASABKAgSEQoJdGhyZWFkX2lkGAIgASgJEg0KBWVwb2NoGAMgASgFEjQKEGVwb2NoX3N0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDmNvbnRleHRfdG9rZW5zGAUgASgDEhwKFGVwb2NoX2NvbnRleHRfdG9rZW5zGAYgASgDEhUKDWNvbnNvbGlkYXRpbmcYByABKAgSOAoUbGFzdF9jb25zb2xpZGF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiAKGGxhc3RfY29uc29saWRhdGlvbl9lcnJvchgJIAEoCRIvCgZjb3VudHMYCiABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tDb3VudHMiYAoPRW1iZXJUYXNrQ291bnRzEgwKBHRvZG8YASABKAUSDQoFZG9pbmcYAiABKAUSDwoHYmxvY2tlZBgDIAEoBRIMCgRkb25lGAQgASgFEhEKCWNhbmNlbGxlZBgFIAEoBSL8AgoJRW1iZXJUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgVzdGF0ZRgEIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza1N0YXRlEhEKCXBhcmVudF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSDwoHb3V0Y29tZRgHIAEoCRIQCghwb3NpdGlvbhgIIAEoBRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdkb25lX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgZ0aHJlYWQYDCABKAsyHy5jb2RlZm91bmRyeS52MS5FbWJlclRhc2tUaHJlYWQSDgoGYnJhbmNoGA0gASgJIpYFCg9FbWJlclRhc2tUaHJlYWQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXRlEiwKBnN0YXR1cxgEIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN0YXR1cxIVCg1zdGF0dXNfcmVhc29uGAUgASgJEjkKDXJlcG9ydF9zdGF0dXMYBiABKA4yIi5jb2RlZm91bmRyeS52MS5UaHJlYWRSZXBvcnRTdGF0dXMSFgoOcmVwb3J0X3N1bW1hcnkYByABKAkSLQoJcmVwb3J0X2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI0ChBsYXN0X2FjdGl2aXR5X2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhcmNoaXZlZBgLIAEoCBIPCgdyZW1vdmVkGAwgASgIEhsKE2Rlc2NlbmRhbnRzX3dvcmtpbmcYDSABKAUSGwoTZGVzY2VuZGFudHNfd2FpdGluZxgOIAEoBRIZChFkZXNjZW5kYW50c190b3RhbBgPIAEoBRI4CgtkZXNjZW5kYW50cxgQIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkVtYmVyVGFza0Rlc2NlbmRhbnQSDQoFc2F2ZWQYESABKAgSKgoFc2V0dXAYEiABKAsyGy5jb2RlZm91bmRyeS52MS5UaHJlYWRTZXR1cBINCgVuZWVkcxgTIAEoCRIUCgxuZWVkc19hbnN3ZXIYFCABKAgi3QIKE0VtYmVyVGFza0Rlc2NlbmRhbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIsCgZzdGF0dXMYAyABKA4yHC5jb2RlZm91bmRyeS52MS5UaHJlYWRTdGF0dXMSFQoNc3RhdHVzX3JlYXNvbhgEIAEoCRI5Cg1yZXBvcnRfc3RhdHVzGAUgASgOMiIuY29kZWZvdW5kcnkudjEuVGhyZWFkUmVwb3J0U3RhdHVzEhYKDnJlcG9ydF9zdW1tYXJ5GAYgASgJEioKBXN0YXRlGAcgASgOMhsuY29kZWZvdW5kcnkudjEuVGhyZWFkU3RhdGUSNAoQbGFzdF9hY3Rpdml0eV9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZGVwdGgYCSABKAUSDQoFbmVlZHMYCiABKAkSFAoMbmVlZHNfYW5zd2VyGAsgASgIIpUDCgpFbWJlckJvYXJkEisKBnN0YXR1cxgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkVtYmVyU3RhdHVzEigKBXRhc2tzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuRW1iZXJUYXNrEjIKCWhlYXJ0YmVhdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIqCgZ0aW1lcnMYBCADKAsyGi5jb2RlZm91bmRyeS52MS5FbWJlclRpbWVyEi4KCHJlcXVlc3RzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuRW1iZXJSZXF1ZXN0EjEKCmZvbGxvd191cHMYBiADKAsyHS5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwEkIKE2ZvbGxvd191cF9wcm9wb3NhbHMYByADKAsyJS5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwUHJvcG9zYWwSFwoPZm9sbG93X3VwX2Vycm9yGAggASgJEhAKCHJlc2V0X2lkGAkgASgJItgBCgxFbWJlclJlcXVlc3QSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHaXRlbV9pZBgDIAEoCRIQCgh0YXNrX2lkcxgEIAMoCRIuCgpjcmVhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxmb2xsb3d1cF9pZHMYByADKAkSFAoMZGVjaXNpb25faWRzGAggAygJIpIBCgpFbWJlclRpbWVyEgoKAmlkGAEgASgJEisKB25leHRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWV2ZXJ5GAMgASgJEgwKBG5vdGUYBCABKAkSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiGAoWV2F0Y2hFbWJlckJvYXJkUmVxdWVzdCJMChpHZXRFbWJlclZlcnNpb25GaWxlUmVxdWVzdBIPCgd0YXNrX2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKA0SDAoEcGF0aBgDIAEoCSJcChtHZXRFbWJlclZlcnNpb25GaWxlUmVzcG9uc2USPQoFc2lkZXMYASABKAsyLi5jb2RlZm91bmRyeS52MS5HZXRXb3JrdHJlZUNvbXBhcmVGaWxlUmVzcG9uc2Ui9QIKDUVtYmVyRm9sbG93VXASCgoCaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRIPCgdwcm9qZWN0GAQgASgJEhMKC2luc3RydWN0aW9uGAUgASgJEiYKAmF0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVzdGF0ZRgHIAEoCRIQCghyZXZpc2lvbhgIIAEoBRIPCgdvdXRjb21lGAkgASgJEhAKCHF1ZXN0aW9uGAogASgJEg8KB2Nob2ljZXMYCyADKAkSLgoKY3JlYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoGZXZlbnRzGA4gAygLMiIuY29kZWZvdW5kcnkudjEuRW1iZXJGb2xsb3dVcEV2ZW50ImkKEkVtYmVyRm9sbG93VXBFdmVudBImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEa2luZBgCIAEoCRIMCgR0ZXh0GAMgASgJEg8KB2l0ZW1faWQYBCABKAkimgEKFUVtYmVyRm9sbG93VXBQcm9wb3NhbBIKCgJpZBgBIAEoCRIPCgdpdGVtX2lkGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKB2NoYW5nZXMYBCADKAsyIy5jb2RlZm91bmRyeS52MS5FbWJlckZvbGxvd1VwQ2hhbmdlIuUBChNFbWJlckZvbGxvd1VwQ2hhbmdlEg4KBmFjdGlvbhgBIAEoCRIKCgJpZBgCIAEoCRIQCghyZXZpc2lvbhgDIAEoBRISCgpyZXF1ZXN0X2lkGAQgASgJEg0KBXRpdGxlGAUgASgJEg8KB3Byb2plY3QYBiABKAkSEwoLaW5zdHJ1Y3Rpb24YByABKAkSJgoCYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3ByZXZpb3VzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCrCAQoORW1iZXJUYXNrU3RhdGUSIAocRU1CRVJfVEFTS19TVEFURV9VTlNQRUNJRklFRBAAEhkKFUVNQkVSX1RBU0tfU1RBVEVfVE9ETxABEhoKFkVNQkVSX1RBU0tfU1RBVEVfRE9JTkcQAhIcChhFTUJFUl9UQVNLX1NUQVRFX0JMT0NLRUQQAxIZChVFTUJFUl9UQVNLX1NUQVRFX0RPTkUQBBIeChpFTUJFUl9UQVNLX1NUQVRFX0NBTkNFTExFRBAFMtEBCgxFbWJlclNlcnZpY2USVAoKV2F0Y2hCb2FyZBImLmNvZGVmb3VuZHJ5LnYxLldhdGNoRW1iZXJCb2FyZFJlcXVlc3QaGi5jb2RlZm91bmRyeS52MS5FbWJlckJvYXJkIgAwARJrCg5HZXRWZXJzaW9uRmlsZRIqLmNvZGVmb3VuZHJ5LnYxLkdldEVtYmVyVmVyc2lvbkZpbGVSZXF1ZXN0GisuY29kZWZvdW5kcnkudjEuR2V0RW1iZXJWZXJzaW9uRmlsZVJlc3BvbnNlIgBCwgEKEmNvbS5jb2RlZm91bmRyeS52MUIKRW1iZXJQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_project, file_codefoundry_v1_thread_lifecycle, file_google_protobuf_timestamp]);
 
 /**
  * EmberStatus is Ember's state.
@@ -642,131 +642,6 @@ export const WatchEmberBoardRequestSchema: GenMessage<WatchEmberBoardRequest> = 
   messageDesc(file_codefoundry_v1_ember, 8);
 
 /**
- * A local review receipt is task_id@updated_at_ms. The per-task version
- * number increases on each completion and survives retention of older entries.
- *
- * @generated from message codefoundry.v1.EmberVersion
- */
-export type EmberVersion = Message<"codefoundry.v1.EmberVersion"> & {
-  /**
-   * @generated from field: string task_id = 1;
-   */
-  taskId: string;
-
-  /**
-   * @generated from field: uint32 version = 2;
-   */
-  version: number;
-
-  /**
-   * @generated from field: int64 updated_at_ms = 3;
-   */
-  updatedAtMs: bigint;
-
-  /**
-   * @generated from field: string title = 4;
-   */
-  title: string;
-
-  /**
-   * @generated from field: string outcome = 5;
-   */
-  outcome: string;
-
-  /**
-   * @generated from field: string branch = 6;
-   */
-  branch: string;
-
-  /**
-   * Why files are unavailable, partial or limited to the primary checkout.
-   *
-   * @generated from field: string warning = 7;
-   */
-  warning: string;
-};
-
-/**
- * Describes the message codefoundry.v1.EmberVersion.
- * Use `create(EmberVersionSchema)` to create a new message.
- */
-export const EmberVersionSchema: GenMessage<EmberVersion> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 9);
-
-/**
- * @generated from message codefoundry.v1.ListEmberVersionsRequest
- */
-export type ListEmberVersionsRequest = Message<"codefoundry.v1.ListEmberVersionsRequest"> & {
-  /**
-   * @generated from field: string task_id = 1;
-   */
-  taskId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ListEmberVersionsRequest.
- * Use `create(ListEmberVersionsRequestSchema)` to create a new message.
- */
-export const ListEmberVersionsRequestSchema: GenMessage<ListEmberVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 10);
-
-/**
- * @generated from message codefoundry.v1.ListEmberVersionsResponse
- */
-export type ListEmberVersionsResponse = Message<"codefoundry.v1.ListEmberVersionsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.EmberVersion versions = 1;
-   */
-  versions: EmberVersion[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListEmberVersionsResponse.
- * Use `create(ListEmberVersionsResponseSchema)` to create a new message.
- */
-export const ListEmberVersionsResponseSchema: GenMessage<ListEmberVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 11);
-
-/**
- * @generated from message codefoundry.v1.GetEmberVersionRequest
- */
-export type GetEmberVersionRequest = Message<"codefoundry.v1.GetEmberVersionRequest"> & {
-  /**
-   * @generated from field: string task_id = 1;
-   */
-  taskId: string;
-
-  /**
-   * @generated from field: uint32 version = 2;
-   */
-  version: number;
-};
-
-/**
- * Describes the message codefoundry.v1.GetEmberVersionRequest.
- * Use `create(GetEmberVersionRequestSchema)` to create a new message.
- */
-export const GetEmberVersionRequestSchema: GenMessage<GetEmberVersionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 12);
-
-/**
- * @generated from message codefoundry.v1.GetEmberVersionResponse
- */
-export type GetEmberVersionResponse = Message<"codefoundry.v1.GetEmberVersionResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.CompareWorktreeResponse comparison = 1;
-   */
-  comparison?: CompareWorktreeResponse | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetEmberVersionResponse.
- * Use `create(GetEmberVersionResponseSchema)` to create a new message.
- */
-export const GetEmberVersionResponseSchema: GenMessage<GetEmberVersionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 13);
-
-/**
  * @generated from message codefoundry.v1.GetEmberVersionFileRequest
  */
 export type GetEmberVersionFileRequest = Message<"codefoundry.v1.GetEmberVersionFileRequest"> & {
@@ -791,7 +666,7 @@ export type GetEmberVersionFileRequest = Message<"codefoundry.v1.GetEmberVersion
  * Use `create(GetEmberVersionFileRequestSchema)` to create a new message.
  */
 export const GetEmberVersionFileRequestSchema: GenMessage<GetEmberVersionFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 14);
+  messageDesc(file_codefoundry_v1_ember, 9);
 
 /**
  * @generated from message codefoundry.v1.GetEmberVersionFileResponse
@@ -808,7 +683,7 @@ export type GetEmberVersionFileResponse = Message<"codefoundry.v1.GetEmberVersio
  * Use `create(GetEmberVersionFileResponseSchema)` to create a new message.
  */
 export const GetEmberVersionFileResponseSchema: GenMessage<GetEmberVersionFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 15);
+  messageDesc(file_codefoundry_v1_ember, 10);
 
 /**
  * Revision guards each change so a decision cannot apply to a later attempt.
@@ -892,7 +767,7 @@ export type EmberFollowUp = Message<"codefoundry.v1.EmberFollowUp"> & {
  * Use `create(EmberFollowUpSchema)` to create a new message.
  */
 export const EmberFollowUpSchema: GenMessage<EmberFollowUp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 16);
+  messageDesc(file_codefoundry_v1_ember, 11);
 
 /**
  * @generated from message codefoundry.v1.EmberFollowUpEvent
@@ -924,7 +799,7 @@ export type EmberFollowUpEvent = Message<"codefoundry.v1.EmberFollowUpEvent"> & 
  * Use `create(EmberFollowUpEventSchema)` to create a new message.
  */
 export const EmberFollowUpEventSchema: GenMessage<EmberFollowUpEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 17);
+  messageDesc(file_codefoundry_v1_ember, 12);
 
 /**
  * The daemon binds this id to the exact changes that will be applied together.
@@ -958,7 +833,7 @@ export type EmberFollowUpProposal = Message<"codefoundry.v1.EmberFollowUpProposa
  * Use `create(EmberFollowUpProposalSchema)` to create a new message.
  */
 export const EmberFollowUpProposalSchema: GenMessage<EmberFollowUpProposal> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 18);
+  messageDesc(file_codefoundry_v1_ember, 13);
 
 /**
  * @generated from message codefoundry.v1.EmberFollowUpChange
@@ -1015,7 +890,7 @@ export type EmberFollowUpChange = Message<"codefoundry.v1.EmberFollowUpChange"> 
  * Use `create(EmberFollowUpChangeSchema)` to create a new message.
  */
 export const EmberFollowUpChangeSchema: GenMessage<EmberFollowUpChange> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ember, 19);
+  messageDesc(file_codefoundry_v1_ember, 14);
 
 /**
  * A task's state on the board.
@@ -1087,27 +962,9 @@ export const EmberService: GenService<{
     output: typeof EmberBoardSchema;
   },
   /**
-   * Saved completions, newest first. A legacy task has none.
-   *
-   * @generated from rpc codefoundry.v1.EmberService.ListVersions
-   */
-  listVersions: {
-    methodKind: "unary";
-    input: typeof ListEmberVersionsRequestSchema;
-    output: typeof ListEmberVersionsResponseSchema;
-  },
-  /**
-   * Only the saved comparison, even if the worker or checkout has gone away.
-   *
-   * @generated from rpc codefoundry.v1.EmberService.GetVersion
-   */
-  getVersion: {
-    methodKind: "unary";
-    input: typeof GetEmberVersionRequestSchema;
-    output: typeof GetEmberVersionResponseSchema;
-  },
-  /**
-   * The exact listed path is a lookup key, never a filesystem read.
+   * Both sides of one file of a saved result, screenshots whole: ember.task.version.file cuts
+   * bytes at what one answer holds. ember.task.versions and ember.task.version list them. The
+   * exact listed path is a lookup key, never a filesystem read.
    *
    * @generated from rpc codefoundry.v1.EmberService.GetVersionFile
    */

@@ -108,7 +108,7 @@ function SearchEmpty({ query, searching, dialog }: { query: string; searching: b
 }
 
 /**
- * The Find mode (thread.goto --text): live results as the user types (ThreadService.Search),
+ * The Find mode (thread.goto --text): live results as the user types (thread.search),
  * thread names then messages grouped by thread, on the left; the selected row's message on
  * the right. Arrow keys move through names and hits, Enter opens the selected one: a hit
  * in its thread with the thread's find bar on the same match. Enter before the typed

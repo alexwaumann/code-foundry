@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, isAbort } from "@/api/stream";
 import type { ThreadItemView } from "@/api/thread";
-import { readHitItem, readLastReply, readPromptBefore, searchThreads, type PromptCache, type SearchResultView } from "@/api/threadSearch";
+import { readHitItem, readLastReply, readPromptBefore, searchThreads, type SearchResultView } from "@/api/threadSearch";
 
 /** How long typing pauses before the dialog searches. */
 export const SEARCH_DEBOUNCE_MS = 90;
@@ -63,19 +63,19 @@ export interface PreviewData {
   error: string | null;
 }
 
-/** Where the preview reads from (the daemon's ListItems; tests pass fakes). */
+/** Where the preview reads from (the daemon's thread.read; tests pass fakes). */
 export interface PreviewLoaders {
-  hitItem: (threadId: string, itemId: string, ordinal: number) => Promise<ThreadItemView | null>;
-  promptBefore: (threadId: string, ordinal: number) => Promise<ThreadItemView | null>;
+  hitItem: (threadId: string, itemId: string) => Promise<ThreadItemView | null>;
+  /** The prompt before the item that the hit names. */
+  promptBefore: (threadId: string, itemId: string) => Promise<ThreadItemView | null>;
   lastReply: (threadId: string) => Promise<ThreadItemView | null>;
 }
 
-/** The daemon's reads, with one cache of threads' user messages for as long as the dialog is open. */
+/** The daemon's reads. */
 function daemonLoaders(): PreviewLoaders {
-  const prompts: PromptCache = new Map();
   return {
-    hitItem: (threadId, itemId, ordinal) => readHitItem(threadId, itemId, ordinal),
-    promptBefore: (threadId, ordinal) => readPromptBefore(threadId, ordinal, prompts),
+    hitItem: (threadId, itemId) => readHitItem(threadId, itemId),
+    promptBefore: (threadId, itemId) => readPromptBefore(threadId, itemId),
     lastReply: (threadId) => readLastReply(threadId),
   };
 }
@@ -86,7 +86,7 @@ export function previewKey(t: PreviewTarget): string {
 
 async function loadPreview(t: PreviewTarget, l: PreviewLoaders): Promise<Omit<PreviewData, "key" | "error">> {
   if (t.kind === "thread") return { item: await l.lastReply(t.threadId), prompt: null };
-  const [item, prompt] = await Promise.all([l.hitItem(t.threadId, t.itemId, t.ordinal), t.withPrompt ? l.promptBefore(t.threadId, t.ordinal) : Promise.resolve(null)]);
+  const [item, prompt] = await Promise.all([l.hitItem(t.threadId, t.itemId), t.withPrompt ? l.promptBefore(t.threadId, t.itemId) : Promise.resolve(null)]);
   return { item, prompt };
 }
 

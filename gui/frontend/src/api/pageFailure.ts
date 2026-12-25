@@ -17,7 +17,16 @@ const codes: Partial<Record<Code, PageErrorCode>> = {
   [Code.Canceled]: "cancelled",
 };
 
+/** A followed read's failure, thrown where the follower ends on it (reads.ts follow). */
+export class FailedRead extends Error {
+  constructor(readonly failure: PageFailure<never>) {
+    super(failure.error);
+    this.name = "FailedRead";
+  }
+}
+
 function codeOf(err: unknown): PageErrorCode {
+  if (err instanceof FailedRead) return err.failure.code;
   if (isUnreachable(err) || err instanceof StreamSilentError) return "unavailable";
   if (!(err instanceof ConnectError)) return "failed";
   const said = err.findDetails(PageCallFailureSchema)[0]?.code;

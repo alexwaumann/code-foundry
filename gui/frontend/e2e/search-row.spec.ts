@@ -35,9 +35,8 @@ test("a search left behind the closed dialog: Searching…, then its results; a 
   await expect(navRow(page)).toHaveAttribute("data-state", "running");
   await expect(navRow(page)).toHaveAttribute("data-state", "results");
   await expect(page.getByTestId("nav-search-count")).toHaveText("2");
-  // WatchRecent and Watch went with the dialog; the row rides the event stream.
-  expect((await openStreams())["SearchService/WatchRecent"] ?? 0).toBe(0);
-  expect((await openStreams())["SearchService/Watch"] ?? 0).toBe(0);
+  // The dialog's follows of search.list went with it; the row rides the event stream.
+  expect((await openStreams())["CommandService/Watch"] ?? 0).toBe(before["CommandService/Watch"] ?? 0);
   expect((await openStreams())["EventService/Watch"]).toBe(before["EventService/Watch"]);
 
   await navRow(page).click();

@@ -4649,7 +4649,7 @@ var File_codefoundry_v1_thread_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\n" +
-	"\x1bcodefoundry/v1/thread.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1acodefoundry/v1/theme.proto\x1a%codefoundry/v1/thread_lifecycle.proto\x1a#codefoundry/v1/thread_prompts.proto\x1a\"codefoundry/v1/thread_search.proto\x1a)codefoundry/v1/thread_subscriptions.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\b\n" +
+	"\x1bcodefoundry/v1/thread.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1acodefoundry/v1/theme.proto\x1a%codefoundry/v1/thread_lifecycle.proto\x1a#codefoundry/v1/thread_prompts.proto\x1a)codefoundry/v1/thread_subscriptions.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\b\n" +
 	"\n" +
 	"ThreadItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
@@ -5052,18 +5052,13 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x1bTHREAD_DECISION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15THREAD_DECISION_ALLOW\x10\x01\x12%\n" +
 	"!THREAD_DECISION_ALLOW_FOR_SESSION\x10\x02\x12\x18\n" +
-	"\x14THREAD_DECISION_DENY\x10\x032\xbe\a\n" +
-	"\rThreadService\x12Q\n" +
-	"\x04List\x12\".codefoundry.v1.ListThreadsRequest\x1a#.codefoundry.v1.ListThreadsResponse\"\x00\x12a\n" +
-	"\x0eCheckPlacement\x12%.codefoundry.v1.CheckPlacementRequest\x1a&.codefoundry.v1.CheckPlacementResponse\"\x00\x12d\n" +
+	"\x14THREAD_DECISION_DENY\x10\x032\xe6\x03\n" +
+	"\rThreadService\x12d\n" +
 	"\x0fStageAttachment\x12&.codefoundry.v1.StageAttachmentRequest\x1a'.codefoundry.v1.StageAttachmentResponse\"\x00\x12a\n" +
 	"\x0eReadAttachment\x12%.codefoundry.v1.ReadAttachmentRequest\x1a&.codefoundry.v1.ReadAttachmentResponse\"\x00\x12^\n" +
 	"\tListItems\x12&.codefoundry.v1.ListThreadItemsRequest\x1a'.codefoundry.v1.ListThreadItemsResponse\"\x00\x12X\n" +
-	"\vListPrompts\x12\".codefoundry.v1.ListPromptsRequest\x1a#.codefoundry.v1.ListPromptsResponse\"\x00\x12W\n" +
-	"\x06Search\x12$.codefoundry.v1.SearchThreadsRequest\x1a%.codefoundry.v1.SearchThreadsResponse\"\x00\x12R\n" +
-	"\vWatchThread\x12\".codefoundry.v1.WatchThreadRequest\x1a\x1b.codefoundry.v1.ThreadEvent\"\x000\x01\x12R\n" +
-	"\tMcpStatus\x12 .codefoundry.v1.McpStatusRequest\x1a!.codefoundry.v1.McpStatusResponse\"\x00\x12s\n" +
-	"\x14BuiltinSlashCommands\x12+.codefoundry.v1.BuiltinSlashCommandsRequest\x1a,.codefoundry.v1.BuiltinSlashCommandsResponse\"\x00B\xc3\x01\n" +
+	"\vListPrompts\x12\".codefoundry.v1.ListPromptsRequest\x1a#.codefoundry.v1.ListPromptsResponse\"\x00\x12R\n" +
+	"\vWatchThread\x12\".codefoundry.v1.WatchThreadRequest\x1a\x1b.codefoundry.v1.ThreadEvent\"\x000\x01B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vThreadProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -5141,18 +5136,12 @@ var file_codefoundry_v1_thread_proto_goTypes = []any{
 	(*ThreadSubscription)(nil),           // 57: codefoundry.v1.ThreadSubscription
 	(*StreamHeartbeat)(nil),              // 58: codefoundry.v1.StreamHeartbeat
 	(*ThreadSubscriptionsChange)(nil),    // 59: codefoundry.v1.ThreadSubscriptionsChange
-	(*ListThreadsRequest)(nil),           // 60: codefoundry.v1.ListThreadsRequest
-	(*CheckPlacementRequest)(nil),        // 61: codefoundry.v1.CheckPlacementRequest
-	(*StageAttachmentRequest)(nil),       // 62: codefoundry.v1.StageAttachmentRequest
-	(*ReadAttachmentRequest)(nil),        // 63: codefoundry.v1.ReadAttachmentRequest
-	(*ListPromptsRequest)(nil),           // 64: codefoundry.v1.ListPromptsRequest
-	(*SearchThreadsRequest)(nil),         // 65: codefoundry.v1.SearchThreadsRequest
-	(*ListThreadsResponse)(nil),          // 66: codefoundry.v1.ListThreadsResponse
-	(*CheckPlacementResponse)(nil),       // 67: codefoundry.v1.CheckPlacementResponse
-	(*StageAttachmentResponse)(nil),      // 68: codefoundry.v1.StageAttachmentResponse
-	(*ReadAttachmentResponse)(nil),       // 69: codefoundry.v1.ReadAttachmentResponse
-	(*ListPromptsResponse)(nil),          // 70: codefoundry.v1.ListPromptsResponse
-	(*SearchThreadsResponse)(nil),        // 71: codefoundry.v1.SearchThreadsResponse
+	(*StageAttachmentRequest)(nil),       // 60: codefoundry.v1.StageAttachmentRequest
+	(*ReadAttachmentRequest)(nil),        // 61: codefoundry.v1.ReadAttachmentRequest
+	(*ListPromptsRequest)(nil),           // 62: codefoundry.v1.ListPromptsRequest
+	(*StageAttachmentResponse)(nil),      // 63: codefoundry.v1.StageAttachmentResponse
+	(*ReadAttachmentResponse)(nil),       // 64: codefoundry.v1.ReadAttachmentResponse
+	(*ListPromptsResponse)(nil),          // 65: codefoundry.v1.ListPromptsResponse
 }
 var file_codefoundry_v1_thread_proto_depIdxs = []int32{
 	55, // 0: codefoundry.v1.ThreadItem.created_at:type_name -> google.protobuf.Timestamp
@@ -5227,28 +5216,18 @@ var file_codefoundry_v1_thread_proto_depIdxs = []int32{
 	39, // 69: codefoundry.v1.McpStatusResponse.status:type_name -> codefoundry.v1.ThreadMcpStatus
 	50, // 70: codefoundry.v1.ThreadSlashCommandsChange.commands:type_name -> codefoundry.v1.SlashCommand
 	50, // 71: codefoundry.v1.BuiltinSlashCommandsResponse.commands:type_name -> codefoundry.v1.SlashCommand
-	60, // 72: codefoundry.v1.ThreadService.List:input_type -> codefoundry.v1.ListThreadsRequest
-	61, // 73: codefoundry.v1.ThreadService.CheckPlacement:input_type -> codefoundry.v1.CheckPlacementRequest
-	62, // 74: codefoundry.v1.ThreadService.StageAttachment:input_type -> codefoundry.v1.StageAttachmentRequest
-	63, // 75: codefoundry.v1.ThreadService.ReadAttachment:input_type -> codefoundry.v1.ReadAttachmentRequest
-	43, // 76: codefoundry.v1.ThreadService.ListItems:input_type -> codefoundry.v1.ListThreadItemsRequest
-	64, // 77: codefoundry.v1.ThreadService.ListPrompts:input_type -> codefoundry.v1.ListPromptsRequest
-	65, // 78: codefoundry.v1.ThreadService.Search:input_type -> codefoundry.v1.SearchThreadsRequest
-	47, // 79: codefoundry.v1.ThreadService.WatchThread:input_type -> codefoundry.v1.WatchThreadRequest
-	48, // 80: codefoundry.v1.ThreadService.McpStatus:input_type -> codefoundry.v1.McpStatusRequest
-	52, // 81: codefoundry.v1.ThreadService.BuiltinSlashCommands:input_type -> codefoundry.v1.BuiltinSlashCommandsRequest
-	66, // 82: codefoundry.v1.ThreadService.List:output_type -> codefoundry.v1.ListThreadsResponse
-	67, // 83: codefoundry.v1.ThreadService.CheckPlacement:output_type -> codefoundry.v1.CheckPlacementResponse
-	68, // 84: codefoundry.v1.ThreadService.StageAttachment:output_type -> codefoundry.v1.StageAttachmentResponse
-	69, // 85: codefoundry.v1.ThreadService.ReadAttachment:output_type -> codefoundry.v1.ReadAttachmentResponse
-	44, // 86: codefoundry.v1.ThreadService.ListItems:output_type -> codefoundry.v1.ListThreadItemsResponse
-	70, // 87: codefoundry.v1.ThreadService.ListPrompts:output_type -> codefoundry.v1.ListPromptsResponse
-	71, // 88: codefoundry.v1.ThreadService.Search:output_type -> codefoundry.v1.SearchThreadsResponse
-	36, // 89: codefoundry.v1.ThreadService.WatchThread:output_type -> codefoundry.v1.ThreadEvent
-	49, // 90: codefoundry.v1.ThreadService.McpStatus:output_type -> codefoundry.v1.McpStatusResponse
-	53, // 91: codefoundry.v1.ThreadService.BuiltinSlashCommands:output_type -> codefoundry.v1.BuiltinSlashCommandsResponse
-	82, // [82:92] is the sub-list for method output_type
-	72, // [72:82] is the sub-list for method input_type
+	60, // 72: codefoundry.v1.ThreadService.StageAttachment:input_type -> codefoundry.v1.StageAttachmentRequest
+	61, // 73: codefoundry.v1.ThreadService.ReadAttachment:input_type -> codefoundry.v1.ReadAttachmentRequest
+	43, // 74: codefoundry.v1.ThreadService.ListItems:input_type -> codefoundry.v1.ListThreadItemsRequest
+	62, // 75: codefoundry.v1.ThreadService.ListPrompts:input_type -> codefoundry.v1.ListPromptsRequest
+	47, // 76: codefoundry.v1.ThreadService.WatchThread:input_type -> codefoundry.v1.WatchThreadRequest
+	63, // 77: codefoundry.v1.ThreadService.StageAttachment:output_type -> codefoundry.v1.StageAttachmentResponse
+	64, // 78: codefoundry.v1.ThreadService.ReadAttachment:output_type -> codefoundry.v1.ReadAttachmentResponse
+	44, // 79: codefoundry.v1.ThreadService.ListItems:output_type -> codefoundry.v1.ListThreadItemsResponse
+	65, // 80: codefoundry.v1.ThreadService.ListPrompts:output_type -> codefoundry.v1.ListPromptsResponse
+	36, // 81: codefoundry.v1.ThreadService.WatchThread:output_type -> codefoundry.v1.ThreadEvent
+	77, // [77:82] is the sub-list for method output_type
+	72, // [72:77] is the sub-list for method input_type
 	72, // [72:72] is the sub-list for extension type_name
 	72, // [72:72] is the sub-list for extension extendee
 	0,  // [0:72] is the sub-list for field type_name
@@ -5263,7 +5242,6 @@ func file_codefoundry_v1_thread_proto_init() {
 	file_codefoundry_v1_theme_proto_init()
 	file_codefoundry_v1_thread_lifecycle_proto_init()
 	file_codefoundry_v1_thread_prompts_proto_init()
-	file_codefoundry_v1_thread_search_proto_init()
 	file_codefoundry_v1_thread_subscriptions_proto_init()
 	file_codefoundry_v1_thread_proto_msgTypes[0].OneofWrappers = []any{
 		(*ThreadItem_UserMessage)(nil),

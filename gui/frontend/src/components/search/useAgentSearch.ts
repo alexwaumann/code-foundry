@@ -16,11 +16,11 @@ export interface WatchedSearch {
 }
 
 /**
- * The agent search `id` while the dialog shows it: SearchService.Watch's snapshot and
- * events folded into the entry (lib/agentSearch reduceSearch). `seed` (the entry
- * StartAgent or Recent searches gave) shows until the snapshot. The stream ends after the
- * status; it reconnects only while the search runs (a reconnect starts from a snapshot).
- * One stream while shown: closing the dialog closes it, and the run goes on.
+ * The agent search `id` while the dialog shows it: search.list --search followed, each entry
+ * folded in (lib/agentSearch reduceSearch). `seed` (the entry search.start or Recent searches
+ * gave) shows until the first. The follow ends once the search stops running; it reconnects
+ * only while the search runs. One follow while shown: closing the dialog closes it, and the
+ * run goes on.
  */
 export function useSearchWatch(id: string | null, seed: SearchEntryView | null, watch: WatchSearchFn = watchSearch): WatchedSearch {
   const [state, setState] = useState<{ id: string | null; entry: SearchEntryView | null; gone: boolean }>({ id, entry: seed?.id === id ? seed : null, gone: false });
@@ -60,8 +60,8 @@ export function useSearchWatch(id: string | null, seed: SearchEntryView | null, 
 }
 
 /**
- * The search history while Recent searches shows (SearchService.WatchRecent: the list now
- * and after every change); null until the first list. Not held while `on` is false.
+ * The search history while Recent searches shows (search.list followed: the list now and
+ * after every change); null until the first list. Not held while `on` is false.
  */
 export function useRecentSearches(on: boolean, watch: WatchRecentFn = watchRecentSearches): SearchEntryView[] | null {
   const [list, setList] = useState<SearchEntryView[] | null>(null);

@@ -23,7 +23,7 @@ import (
 )
 
 func TestThreadUnaryAndErrorCodes(t *testing.T) {
-	fake, h, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	ctx := context.Background()
 	res, err := h.Create(ctx, command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/w", Model: "opus", Effort: "high", Name: "n"})
 	if err != nil {
@@ -68,7 +68,7 @@ func TestThreadUnaryAndErrorCodes(t *testing.T) {
 	if _, err := h.Archive(ctx, "nope", true, ""); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Archive unknown: %v", err)
 	}
-	list, err := c.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
+	list, err := h.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
 	if err != nil || len(list.Msg.GetThreads()) != 1 {
 		t.Fatalf("List = %v, %v", list, err)
 	}

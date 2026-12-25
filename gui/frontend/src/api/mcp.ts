@@ -4,8 +4,9 @@
  * ThreadService.WatchThread carries each check (the snapshot's `mcp`, then `mcp` events), so
  * the panel reads them from the thread store.
  */
-import { McpCheckTrigger, McpServerStatus, ThreadService, type McpServer, type ThreadMcpStatus } from "@/gen/codefoundry/v1/thread_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
+import { McpCheckTrigger, McpServerStatus, type McpServer, type ThreadMcpStatus } from "@/gen/codefoundry/v1/thread_pb";
+import type { DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 import { ms } from "./timestamp";
 
 export type McpServerStatusView = "connected" | "failed" | "needs-auth" | "pending" | "disabled" | "unknown";
@@ -90,13 +91,10 @@ export function toMcpStatusView(s: ThreadMcpStatus | undefined): McpStatusView |
 }
 
 /**
- * ThreadService.McpStatus without a refresh: the last check, or (for a connected thread
- * never checked) a first one, which also reaches the Watch as an `mcp` event. A read, not
- * a user action: the refresh button and Reconnect go through mcp.list and
- * mcp.reconnect.
+ * mcp.list, read once: the last check, or (for a connected thread never checked) a first one,
+ * which reaches the Watch as an `mcp` event, where the panel reads it. A read, not a user
+ * action: the refresh button and Reconnect run the mcp.list and mcp.reconnect commands.
  */
-export async function getMcpStatus(threadId: string, conn: DaemonConnection = daemon): Promise<McpStatusView | null> {
-  const c = await conn.client(ThreadService);
-  const res = await c.mcpStatus({ threadId });
-  return toMcpStatusView(res.status);
+export async function askMcpStatus(threadId: string, conn?: DaemonConnection): Promise<void> {
+  await read("mcp.list", { thread: threadId }, { conn });
 }

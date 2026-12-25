@@ -142,7 +142,7 @@ function AskHint() {
 }
 
 /**
- * The Agent search mode: Enter asks the question (SearchService.StartAgent; typing does
+ * The Agent search mode: Enter asks the question (search.start; typing does
  * not search). While it runs, its steps and the verified hits as they arrive; when done,
  * the Answer row, the summary line that opens the steps, and the ranked hits. The
  * preview shows the whole answer (rendered, [n] as markers) for the Answer row and the

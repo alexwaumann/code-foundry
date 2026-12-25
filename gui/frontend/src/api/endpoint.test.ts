@@ -102,8 +102,8 @@ describe("which transport a call takes", () => {
   });
 
   it("is fetch for a unary call of a service with a stream", async () => {
-    const got = await reached(async (conn) => (await conn.client(ThreadService)).list({}));
-    expect(got).toEqual({ socket: [], fetch: ["http://127.0.0.1:1/codefoundry.v1.ThreadService/List"] });
+    const got = await reached(async (conn) => (await conn.client(ThreadService)).listItems({}));
+    expect(got).toEqual({ socket: [], fetch: ["http://127.0.0.1:1/codefoundry.v1.ThreadService/ListItems"] });
   });
 
   it("is fetch for a terminal's input, which never waits on a stream", async () => {

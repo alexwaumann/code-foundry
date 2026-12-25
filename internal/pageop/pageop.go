@@ -133,6 +133,11 @@ type Projects interface {
 // ThreadReads reads what the thread store has of a thread and Threads has not (api.Thread).
 type ThreadReads interface {
 	codefoundryv1connect.ThreadServiceHandler
+	// The thread's reads that are names alone: no RPC of ThreadService routes to them.
+	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
+	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
+	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
+	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
 	command.ThreadGetter
 	command.CheckoutsBackend
 	ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error)

@@ -3,19 +3,16 @@ package api
 import (
 	"context"
 	"errors"
-	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// SearchStore is the search store (*search.Store) as SearchService drives it.
+// SearchStore is the search store (*search.Store) as the search.* commands drive it.
 type SearchStore interface {
 	StartAgent(ctx context.Context, question string) (search.Entry, error)
 	Stop(ctx context.Context, id string) (search.Entry, error)
@@ -33,25 +30,15 @@ type SearchStore interface {
 
 var _ SearchStore = (*search.Store)(nil)
 
-// Search implements codefoundryv1connect.SearchServiceHandler over the search
-// store.
+// Search is what the search.* commands do with the search store; the window and everyone else
+// read the history with search.list.
 type Search struct {
 	store SearchStore
-	bus   *bus.Bus
-	beat  time.Duration // heartbeat interval; zero is HeartbeatInterval
 }
 
-var _ codefoundryv1connect.SearchServiceHandler = (*Search)(nil)
-
-// NewSearch returns a SearchService handler. b must be the bus the store publishes on.
-func NewSearch(store SearchStore, b *bus.Bus) *Search {
-	return &Search{store: store, bus: b}
-}
-
-// Route mounts the service.
-func (h *Search) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewSearchServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
+// NewSearch returns the search commands' backend over store.
+func NewSearch(store SearchStore) *Search {
+	return &Search{store: store}
 }
 
 // Wait blocks until search id has ended and returns it (search.start's Run).
@@ -63,190 +50,22 @@ func (h *Search) Wait(ctx context.Context, id string) (*v1.SearchEntry, error) {
 	return SearchEntryToProto(e), nil
 }
 
-// StartAgent starts an agent search.
-func (h *Search) StartAgent(ctx context.Context, req *connect.Request[v1.StartAgentSearchRequest]) (*connect.Response[v1.StartAgentSearchResponse], error) {
-	e, err := h.store.StartAgent(ctx, req.Msg.GetQuestion())
+// StartAgent starts an agent search and returns its entry, running.
+func (h *Search) StartAgent(ctx context.Context, question string) (*v1.SearchEntry, error) {
+	e, err := h.store.StartAgent(ctx, question)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.StartAgentSearchResponse{Entry: SearchEntryToProto(e)}), nil
-}
-
-// Watch sends the entry, then its changes, until the run ends. The bus may drop an event
-// (a full buffer), the run's last one too: after a drop and at every heartbeat the entry
-// is read again, and a version the stream has not sent comes as a snapshot, which ends
-// the stream when the search has ended (or NOT_FOUND once it is forgotten).
-func (h *Search) Watch(ctx context.Context, req *connect.Request[v1.WatchSearchRequest], stream *connect.ServerStream[v1.SearchWatchEvent]) error {
-	id := req.Msg.GetId()
-	sub := bus.Subscribe[search.Changed](h.bus, watchBuffer)
-	defer sub.Close()
-	e, err := h.store.Get(id)
-	if err != nil {
-		return searchError(err)
-	}
-	sendSnapshot := func(e search.Entry) error {
-		return stream.Send(&v1.SearchWatchEvent{Version: e.Version, Event: &v1.SearchWatchEvent_Snapshot{Snapshot: SearchEntryToProto(e)}})
-	}
-	if err := sendSnapshot(e); err != nil {
-		return err
-	}
-	if e.Mode != search.ModeAgent || e.Status.Ended() {
-		return nil
-	}
-	last := e.Version
-	// resync sends the entry as it is now when its version moved past last; end is true
-	// once the stream is over (the search ended or is gone, or the send failed).
-	resync := func() (sent, end bool, err error) {
-		now, err := h.store.Get(id)
-		if err != nil {
-			if errors.Is(err, search.ErrNotFound) {
-				return false, true, connect.NewError(connect.CodeNotFound, errors.New("the search was forgotten"))
-			}
-			return false, true, searchError(err)
-		}
-		if now.Version == last {
-			return false, now.Status.Ended(), nil
-		}
-		if err := sendSnapshot(now); err != nil {
-			return false, true, err
-		}
-		last = now.Version
-		return true, now.Status.Ended(), nil
-	}
-	var dropped uint64
-	beat := newHeartbeat(h.beat)
-	defer beat.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-beat.C():
-			beat.Reset()
-			sent, end, err := resync()
-			if end || err != nil {
-				return err
-			}
-			if sent {
-				continue
-			}
-			if err := stream.Send(&v1.SearchWatchEvent{Event: &v1.SearchWatchEvent_Heartbeat{Heartbeat: &v1.StreamHeartbeat{}}}); err != nil {
-				return err
-			}
-		case c, ok := <-sub.C():
-			if !ok {
-				return nil
-			}
-			if d := sub.Dropped(); d != dropped {
-				// Something was lost, maybe this search's last event: read it again.
-				dropped = d
-				beat.Reset()
-				if _, end, err := resync(); end || err != nil {
-					return err
-				}
-			}
-			if c.ID != id || (c.Version <= last && c.Kind != search.EventRemoved) {
-				continue
-			}
-			beat.Reset()
-			ev, end := watchEvent(c)
-			if c.Kind == search.EventRemoved {
-				return connect.NewError(connect.CodeNotFound, errors.New("the search was forgotten"))
-			}
-			// A gap (the bus dropped an event) or a change only a snapshot says: the
-			// entry as it is now.
-			if ev == nil || c.Version != last+1 {
-				_, end, err := resync()
-				if end || err != nil {
-					return err
-				}
-				continue
-			}
-			if err := stream.Send(ev); err != nil {
-				return err
-			}
-			last = c.Version
-			if end {
-				return nil
-			}
-		}
-	}
-}
-
-// watchEvent is c as a Watch event (nil for one a snapshot must say), and whether it
-// ends the stream.
-func watchEvent(c search.Changed) (*v1.SearchWatchEvent, bool) {
-	ev := &v1.SearchWatchEvent{Version: c.Version}
-	switch c.Kind {
-	case search.EventStep:
-		ev.Event = &v1.SearchWatchEvent_Step{Step: searchStepToProto(c.Step)}
-	case search.EventHit:
-		ev.Event = &v1.SearchWatchEvent_Hit{Hit: searchHitToProto(c.Hit)}
-	case search.EventAnswer:
-		ev.Event = &v1.SearchWatchEvent_Answer{Answer: &v1.SearchAnswer{Text: c.Answer}}
-	case search.EventStatus:
-		e := c.Entry
-		ev.Event = &v1.SearchWatchEvent_Status{Status: &v1.SearchStatusChange{Status: searchStatuses[e.Status], Error: e.Error,
-			FinishedAt: timestamp(e.FinishedAt), CostUsd: e.CostUSD, DurationMs: e.Duration.Milliseconds(), Unseen: e.Unseen}}
-		return ev, true
-	default:
-		return nil, false
-	}
-	return ev, false
-}
-
-// WatchRecent sends the history now and after every change.
-func (h *Search) WatchRecent(ctx context.Context, _ *connect.Request[v1.WatchRecentSearchesRequest], stream *connect.ServerStream[v1.WatchRecentSearchesEvent]) error {
-	sub := bus.Subscribe[search.Changed](h.bus, watchBuffer)
-	defer sub.Close()
-	send := func() error {
-		return stream.Send(&v1.WatchRecentSearchesEvent{Entries: searchEntriesToProto(h.store.List())})
-	}
-	if err := send(); err != nil {
-		return err
-	}
-	beat := newHeartbeat(h.beat)
-	defer beat.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-beat.C():
-			beat.Reset()
-			if err := stream.Send(&v1.WatchRecentSearchesEvent{Heartbeat: &v1.StreamHeartbeat{}}); err != nil {
-				return err
-			}
-		case _, ok := <-sub.C():
-			if !ok {
-				return nil
-			}
-			// The list says it all: send it once for a burst.
-			for len(sub.C()) > 0 {
-				<-sub.C()
-			}
-			beat.Reset()
-			if err := send(); err != nil {
-				return err
-			}
-		}
-	}
+	return SearchEntryToProto(e), nil
 }
 
 // Stop stops a running search.
-func (h *Search) Stop(ctx context.Context, req *connect.Request[v1.StopSearchRequest]) (*connect.Response[v1.StopSearchResponse], error) {
-	e, err := h.store.Stop(ctx, req.Msg.GetId())
+func (h *Search) Stop(ctx context.Context, id string) (*v1.SearchEntry, error) {
+	e, err := h.store.Stop(ctx, id)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.StopSearchResponse{Entry: SearchEntryToProto(e)}), nil
-}
-
-// Get is one entry.
-func (h *Search) Get(_ context.Context, req *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error) {
-	e, err := h.store.Get(req.Msg.GetId())
-	if err != nil {
-		return nil, searchError(err)
-	}
-	return connect.NewResponse(&v1.GetSearchResponse{Entry: SearchEntryToProto(e)}), nil
+	return SearchEntryToProto(e), nil
 }
 
 // OpenHit marks a hit opened.
@@ -347,14 +166,6 @@ var searchStepKinds = map[search.StepKind]v1.AgentSearchStepKind{
 	search.StepSearch: v1.AgentSearchStepKind_AGENT_SEARCH_STEP_KIND_SEARCH,
 	search.StepRead:   v1.AgentSearchStepKind_AGENT_SEARCH_STEP_KIND_READ,
 	search.StepOther:  v1.AgentSearchStepKind_AGENT_SEARCH_STEP_KIND_OTHER,
-}
-
-func searchEntriesToProto(list []search.Entry) []*v1.SearchEntry {
-	out := make([]*v1.SearchEntry, len(list))
-	for i, e := range list {
-		out[i] = SearchEntryToProto(e)
-	}
-	return out
 }
 
 // SearchEntryToProto is e on the API.

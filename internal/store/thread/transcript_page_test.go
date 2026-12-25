@@ -37,6 +37,9 @@ func TestPageOf(t *testing.T) {
 		{"a subagent's", TranscriptQuery{Agent: "agent"}, []string{"sub-1", "sub-2"}, false, false},
 		{"of a kind", TranscriptQuery{Limit: 1, Want: kinds(KindAssistantText)}, []string{"4"}, true, false},
 		{"of two kinds", TranscriptQuery{Want: kinds(KindUserMessage, KindToolCall)}, []string{"1", "3"}, false, false},
+		// A cursor is any item's id, of a kind the page leaves out too: thread.read says so.
+		{"of a kind before an item of another", TranscriptQuery{Before: "4", Want: kinds(KindUserMessage)}, []string{"1"}, false, true},
+		{"before a subagent's item", TranscriptQuery{Before: "sub-2"}, []string{"1", "2", "3"}, false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := PageOf(items, tt.q)
