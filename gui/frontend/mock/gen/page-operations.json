@@ -813,6 +813,16 @@
           "name": "threadId",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "assets",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "assetsMissing",
+          "type": "number",
+          "optional": true
         }
       ]
     },

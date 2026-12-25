@@ -53,6 +53,12 @@ type Restored struct {
 	Working []string
 	// Left are the files that the version has none of, which stay as they are.
 	Left []string
+	// Beside are the files beside a page that the version kept and that differ now from what it
+	// kept, or are gone (below the page's folder). Going back does not set them: the page may
+	// look different from the version for them.
+	Beside []string
+	// BesideMissing is how many files that the page loads the version could not keep.
+	BesideMissing int
 }
 
 // errStopped is what Restore returns where a test stopped it as a crash would.
@@ -206,6 +212,7 @@ func (s *Store) Restore(ctx context.Context, id string, n int) (Restored, error)
 		return out, err
 	}
 	out.Working = s.working(out.Artifact)
+	out.Beside, out.BesideMissing = s.besideNow(out.Artifact, v), v.AssetsMissing
 	return out, nil
 }
 

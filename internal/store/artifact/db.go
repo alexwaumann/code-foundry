@@ -58,15 +58,18 @@ func load(ctx context.Context, db *sql.DB) (map[string]*Artifact, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = query(ctx, db, `SELECT artifact_id, number, created_at, size, thread_id, files FROM artifact_versions ORDER BY artifact_id, number`, func(rows *sql.Rows) error {
-		var id, files string
+	err = query(ctx, db, `SELECT artifact_id, number, created_at, size, thread_id, files, assets, assets_missing FROM artifact_versions ORDER BY artifact_id, number`, func(rows *sql.Rows) error {
+		var id, files, assets string
 		var v Version
 		var at int64
-		if err := rows.Scan(&id, &v.Number, &at, &v.Size, &v.ThreadID, &files); err != nil {
+		if err := rows.Scan(&id, &v.Number, &at, &v.Size, &v.ThreadID, &files, &assets, &v.AssetsMissing); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(files), &v.Files); err != nil {
 			return fmt.Errorf("version %d of %s: %w", v.Number, id, err)
+		}
+		if err := json.Unmarshal([]byte(assets), &v.Assets); err != nil {
+			return fmt.Errorf("version %d of %s: the files beside it: %w", v.Number, id, err)
 		}
 		v.CreatedAt = time.UnixMilli(at)
 		if a := recs[id]; a != nil {
@@ -142,8 +145,12 @@ func writeOne(ctx context.Context, tx *sql.Tx, id string, a *Artifact) error {
 		if err != nil {
 			return err
 		}
-		if err := exec(`INSERT INTO artifact_versions (artifact_id, number, created_at, size, thread_id, files) VALUES (?, ?, ?, ?, ?, ?)`,
-			id, v.Number, v.CreatedAt.UnixMilli(), v.Size, v.ThreadID, string(files)); err != nil {
+		assets, err := json.Marshal(nonNilAssets(v.Assets))
+		if err != nil {
+			return err
+		}
+		if err := exec(`INSERT INTO artifact_versions (artifact_id, number, created_at, size, thread_id, files, assets, assets_missing) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, v.Number, v.CreatedAt.UnixMilli(), v.Size, v.ThreadID, string(files), string(assets), v.AssetsMissing); err != nil {
 			return err
 		}
 	}
@@ -167,4 +174,12 @@ func writeOne(ctx context.Context, tx *sql.Tx, id string, a *Artifact) error {
 		}
 	}
 	return nil
+}
+
+// nonNilAssets is a, [] for none, as the column has it.
+func nonNilAssets(a []Asset) []Asset {
+	if a == nil {
+		return []Asset{}
+	}
+	return a
 }

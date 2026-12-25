@@ -39,9 +39,29 @@ func versionLines(a pageapi.Artifact) string {
 		if v.ThreadID != "" {
 			by = " by " + v.ThreadID
 		}
-		fmt.Fprintf(&b, "\n%s %d  %s  %s%s", mark, v.Number, v.CreatedAt.Local().Format(time.DateTime), byteSize(v.Size), by)
+		fmt.Fprintf(&b, "\n%s %d  %s  %s%s%s", mark, v.Number, v.CreatedAt.Local().Format(time.DateTime), byteSize(v.Size), by, besideNote(v))
 	}
 	return b.String()
+}
+
+// besideNote says how many files beside a page a version keeps, and how many it could not.
+func besideNote(v pageapi.ArtifactVersion) string {
+	switch {
+	case v.Assets == 0 && v.AssetsMissing == 0:
+		return ""
+	case v.AssetsMissing == 0:
+		return fmt.Sprintf(", %s beside it", plural(v.Assets, "file"))
+	default:
+		return fmt.Sprintf(", %s beside it, %d missing", plural(v.Assets, "file"), v.AssetsMissing)
+	}
+}
+
+// someOf is the first n of names, and how many more there are.
+func someOf(names []string, n int) string {
+	if len(names) <= n {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:n], ", "), len(names)-n)
 }
 
 // restoredLines say what artifact.edit --version did.
@@ -56,6 +76,13 @@ func restoredLines(rec *artifact.Artifact, r artifact.Restored) string {
 	}
 	if len(r.Left) > 0 {
 		lines = append(lines, "left as they are, as that version has none: "+strings.Join(r.Left, ", "))
+	}
+	if len(r.Beside) > 0 {
+		lines = append(lines, fmt.Sprintf("the files beside it are not set back, and these differ now from what version %d kept, so it may look different: %s",
+			rec.Current, someOf(r.Beside, 10)))
+	}
+	if r.BesideMissing > 0 {
+		lines = append(lines, fmt.Sprintf("version %d could not keep %s that the page loads", rec.Current, plural(r.BesideMissing, "file")))
 	}
 	if len(r.Working) > 0 {
 		lines = append(lines, "in a turn now, and may write over it: "+strings.Join(r.Working, ", "))
