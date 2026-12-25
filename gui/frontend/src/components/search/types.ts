@@ -43,7 +43,7 @@ export interface SearchDialogApi {
   selectedRecent: SearchEntryView | null;
   dictation: ComposerDictation;
   inputRef: RefObject<HTMLInputElement | null>;
-  /** Test seam: SearchService.Watch. */
+  /** Test seam: the follow of search.list --search. */
   watchSearch?: WatchSearchFn;
 }
 

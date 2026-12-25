@@ -14,7 +14,7 @@ const ViewSearch = "thread.goto.text"
 
 // threadGotoCommand is thread.goto. The GUI presents it in the window (keys/bindings.ts): a quick
 // switcher over every thread that is not archived, whose Enter opens the thread as a sidebar row
-// does; with text the Find dialog over every thread's names and messages (ThreadService.Search),
+// does; with text the Find dialog over every thread's names and messages (thread.search),
 // whose Enter opens a hit in its thread with the thread's find bar on the same match; with search
 // that dialog on one agent search (the sidebar's search row, which runs it window-local). The
 // CLI's reaches every window through ShowView; agents find threads with thread.list and

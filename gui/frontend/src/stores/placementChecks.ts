@@ -1,5 +1,5 @@
 /**
- * The daemon's placement check (ThreadService.CheckPlacement) for
+ * The daemon's placement check (thread.placement) for
  * branches the composer's Work in picker and the card's Run in menu show: a branch whose
  * worktree moved (or whose main checkout holds it) is greyed with the refusal the Create
  * would give, so the user learns before sending. Only the candidates

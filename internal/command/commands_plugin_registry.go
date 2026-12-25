@@ -155,7 +155,7 @@ type PluginRegistryBackend interface {
 	Uninstall(ctx context.Context, name string, purge bool) (*UninstallPluginResult, error)
 }
 
-// PluginThreadLister is ThreadService.List: plugin.uninstall's confirm counts the
+// PluginThreadLister is api.Thread's List: plugin.uninstall's confirm counts the
 // threads it removes.
 type PluginThreadLister interface {
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)

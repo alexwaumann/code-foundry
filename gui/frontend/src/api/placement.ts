@@ -1,14 +1,14 @@
 /**
- * ThreadService.CheckPlacement: where a new thread with these projects, branch and mode
- * would go, per project, before it is made. The composer's Work in picker and the
- * thread card's Run in menu read it. Generated types stay here.
+ * thread.placement: where a new thread with these projects, branch and mode would go, per
+ * project, before it is made. The composer's Work in picker and the thread card's Run in menu
+ * read it.
  */
-import { PlacementOutcome, type CheckPlacementResponse, type MemberPlacement } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
-import { ThreadService } from "@/gen/codefoundry/v1/thread_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
+import type { PlacedInProject, PlacementOutcome, PlacementReport } from "@/pagelib/operations";
+import type { DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 /** new: a worktree would be made; share: an existing checkout; folder: a plain folder; refused: the create would fail (message). */
-export type PlacementOutcomeView = "new" | "share" | "folder" | "refused" | "unknown";
+export type PlacementOutcomeView = PlacementOutcome;
 
 export interface MemberPlacementView {
   projectId: string;
@@ -30,28 +30,19 @@ export interface PlacementView {
   members: MemberPlacementView[];
 }
 
-const outcomes: Record<PlacementOutcome, PlacementOutcomeView> = {
-  [PlacementOutcome.UNSPECIFIED]: "unknown",
-  [PlacementOutcome.NEW]: "new",
-  [PlacementOutcome.SHARE]: "share",
-  [PlacementOutcome.FOLDER]: "folder",
-  [PlacementOutcome.REFUSED]: "refused",
-};
-
-export function toMemberPlacementView(m: MemberPlacement): MemberPlacementView {
-  return { projectId: m.projectId, projectName: m.projectName, outcome: outcomes[m.outcome], path: m.path, branch: m.branch, message: m.message };
+export function toMemberPlacementView(m: PlacedInProject): MemberPlacementView {
+  return { projectId: m.projectId, projectName: m.projectName, outcome: m.outcome, path: m.path ?? "", branch: m.branch ?? "", message: m.message ?? "" };
 }
 
-export function toPlacementView(r: CheckPlacementResponse): PlacementView {
-  return { branch: r.branch, branchNamedAtCreate: r.branchNamedAtCreate, members: r.members.map(toMemberPlacementView) };
+export function toPlacementView(r: PlacementReport): PlacementView {
+  return { branch: r.branch ?? "", branchNamedAtCreate: r.branchNamedAtCreate ?? false, members: r.projects.map(toMemberPlacementView) };
 }
 
-/** ThreadService.CheckPlacement (a read: nothing is made). */
+/** A read: nothing is made. */
 export async function checkPlacement(
   req: { projectIds: string[]; branch: string; checkoutMode: boolean },
-  conn: DaemonConnection = daemon,
+  conn?: DaemonConnection,
   signal?: AbortSignal,
 ): Promise<PlacementView> {
-  const c = await conn.client(ThreadService);
-  return toPlacementView(await c.checkPlacement(req, { signal }));
+  return toPlacementView(await read("thread.placement", { projects: req.projectIds, branch: req.branch, checkout: req.checkoutMode }, { conn, signal }));
 }

@@ -9,8 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -43,9 +41,8 @@ type ReportSearchHitResult struct {
 
 // SearchServiceBackend is what the search.* commands need of internal/api's Search.
 type SearchServiceBackend interface {
-	StartAgent(context.Context, *connect.Request[v1.StartAgentSearchRequest]) (*connect.Response[v1.StartAgentSearchResponse], error)
-	Stop(context.Context, *connect.Request[v1.StopSearchRequest]) (*connect.Response[v1.StopSearchResponse], error)
-	Get(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
+	StartAgent(ctx context.Context, question string) (*v1.SearchEntry, error)
+	Stop(ctx context.Context, id string) (*v1.SearchEntry, error)
 	OpenHit(ctx context.Context, id string, n int) (*v1.SearchEntry, error)
 	MarkSeen(ctx context.Context, id string) (*v1.SearchEntry, error)
 	RecordFind(ctx context.Context, query string, hits int) (*v1.SearchEntry, error)
@@ -104,11 +101,10 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				{Name: "wait", Type: Bool, Default: "true", Description: "Wait for the answer; false gives the running search at once, which search.list follows"},
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.StartAgent(ctx, connect.NewRequest(&v1.StartAgentSearchRequest{Question: a.String("question")}))
+				e, err := b.StartAgent(ctx, a.String("question"))
 				if err != nil {
 					return Result{}, err
 				}
-				e := res.Msg.GetEntry()
 				if d.Wait == nil || !a.Bool("wait") {
 					return entryResult(ctx, c, e)
 				}
@@ -129,11 +125,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{searchArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Stop(ctx, connect.NewRequest(&v1.StopSearchRequest{Id: a.String("search")}))
+				e, err := b.Stop(ctx, a.String("search"))
 				if err != nil {
 					return Result{}, err
 				}
-				return entryResult(ctx, c, res.Msg.GetEntry())
+				return entryResult(ctx, c, e)
 			},
 		},
 		Command{

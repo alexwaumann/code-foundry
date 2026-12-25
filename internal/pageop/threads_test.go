@@ -102,12 +102,6 @@ func (c *readCounter) PendingItems(ctx context.Context, id string) ([]thread.Ite
 	return c.ThreadStore.PendingItems(ctx, id)
 }
 
-// List is how a read finds a thread by the end of its id.
-func (c *readCounter) List(ctx context.Context, q *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
-	c.n.Add(1)
-	return c.ThreadReads.List(ctx, q)
-}
-
 func (c *readCounter) McpStatus(ctx context.Context, q *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	c.n.Add(1)
 	return c.ThreadReads.McpStatus(ctx, q)

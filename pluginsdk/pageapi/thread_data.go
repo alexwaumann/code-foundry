@@ -107,8 +107,8 @@ type ThreadReadArgs struct {
 	OnThread
 	Item   string               `json:"item,omitempty" doc:"The id of one item: the page has it alone, with nothing cut. Select the field you need of one that is large. Not with before, after, limit or kinds."`
 	Limit  *int32               `json:"limit,omitempty" min:"1" doc:"At most this many items, up to 200. 20 if left out. Fewer come when they are long, and before or after then says that there are more."`
-	Before string               `json:"before,omitempty" doc:"before of a page: the items before that page, the last of them."`
-	After  string               `json:"after,omitempty" doc:"after of a page: the items after that page, the first of them. Not with before."`
+	Before string               `json:"before,omitempty" doc:"before of a page, or the id of an item: the items before it, the last of them."`
+	After  string               `json:"after,omitempty" doc:"after of a page, or the id of an item: the items after it, the first of them. Not with before."`
 	Agent  string               `json:"agent,omitempty" doc:"The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out."`
 	Kinds  []TranscriptItemKind `json:"kinds,omitempty" doc:"Only items of these kinds."`
 	Full   bool                 `json:"full,omitempty" doc:"Long texts and what tools were given and returned whole, so fewer items fit in a page."`

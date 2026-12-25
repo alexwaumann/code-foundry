@@ -6,9 +6,9 @@
  * events), so the composer reads it from the thread store. Empty: the thread is not
  * running.
  */
-import { ThreadService, type SlashCommand } from "@/gen/codefoundry/v1/thread_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
+import type { SlashCommand } from "@/gen/codefoundry/v1/thread_pb";
+import type { DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 export interface SlashCommandView {
   /** What follows "/" ("compact", "anthropic-skills:pdf"); unique in a list. */
@@ -44,17 +44,11 @@ export function shareCommands(prev: readonly SlashCommandView[], next: readonly 
 }
 
 /**
- * Claude Code's own slash commands (ThreadService.BuiltinSlashCommands), for a composer
- * whose thread has no list of its own: a thread Claude never ran in, and the new-thread
- * composer. The daemon reads them from Claude the first time they are asked for; empty
- * when it could not. v0.29.0 does not have the call: OutdatedDaemonError.
+ * Claude Code's own slash commands (thread.commands.builtin), for a composer whose thread has
+ * no list of its own: a thread Claude never ran in, and the new-thread composer. The daemon
+ * reads them from Claude the first time they are asked for; empty when it could not.
  */
-export async function builtinSlashCommands(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<SlashCommandView[]> {
-  const c = await conn.client(ThreadService);
-  try {
-    const res = await c.builtinSlashCommands({}, { signal });
-    return toSlashCommandViews(res.commands);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+export async function builtinSlashCommands(conn?: DaemonConnection, signal?: AbortSignal): Promise<SlashCommandView[]> {
+  const { items } = await read("thread.commands.builtin", {}, { conn, signal });
+  return items.map((c) => ({ name: c.name, description: c.description ?? "", argumentHint: c.argumentHint ?? "", aliases: c.aliases, builtin: c.builtin ?? false }));
 }

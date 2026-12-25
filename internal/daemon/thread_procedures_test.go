@@ -47,7 +47,9 @@ func TestThreadTokenOpensWhatTheCLINeeds(t *testing.T) {
 		return w.Code == http.StatusNoContent, w.Body.String()
 	}
 	all := procedures()
-	if len(all) < 100 {
+	// Fewer than this means the walk over the services broke, not that RPCs were removed: what
+	// the window reads moves to names, and about 30 RPCs stay (docs/PLUGIN-INTERNAL.md).
+	if len(all) < 25 {
 		t.Fatalf("only %d procedures found", len(all))
 	}
 	for _, path := range append(all, "/", "/anything") {

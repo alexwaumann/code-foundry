@@ -149,8 +149,6 @@ export class MockEmberVersions {
 }
 
 export const emberService: AreaService<typeof EmberService> = ({ emberVersions: history }) => ({
-  listVersions: ({ taskId }) => ({ versions: history.list(taskId).map((v) => ({ ...v, updatedAtMs: BigInt(v.updatedAtMs) })) }),
-  getVersion: ({ taskId, version }) => ({ comparison: history.get(taskId, version).comparison }),
   getVersionFile: ({ taskId, version, path }) => {
     if (!path) throw new ConnectError("path is required", Code.InvalidArgument);
     const sides = history.get(taskId, version).files.get(path);

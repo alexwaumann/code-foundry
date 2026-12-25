@@ -42,7 +42,7 @@ export function slashCommandsFixture(): SlashCommandInit[] {
   ];
 }
 
-/** Claude Code's own (ThreadService.BuiltinSlashCommands): the fixture's built-ins, as the daemon reads them from a Claude started for it. */
+/** Claude Code's own (thread.commands.builtin): the fixture's built-ins, as the daemon reads them from a Claude started for it. */
 export function builtinSlashCommandsFixture(): SlashCommandInit[] {
   return slashCommandsFixture().filter((c) => c.builtin === true);
 }

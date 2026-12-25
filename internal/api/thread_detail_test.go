@@ -18,7 +18,7 @@ import (
 func TestThreadReportStale(t *testing.T) {
 	t0 := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	for _, detail := range []bool{true, false} {
-		fake, h, c := newThreadServer(t)
+		fake, h, _ := newThreadServer(t)
 		fake.Put(thread.Thread{ID: "s-1", State: thread.StateConnected, Status: thread.StatusBusy, TurnStartedAt: t0.Add(time.Minute),
 			Report: thread.Report{Status: thread.ReportDone, Summary: "ok", At: t0}})
 		res, err := h.Get(context.Background(), "s-1", detail)
@@ -28,7 +28,7 @@ func TestThreadReportStale(t *testing.T) {
 		if p := res; !p.GetReportStale() || !p.GetTurnStartedAt().AsTime().Equal(t0.Add(time.Minute)) {
 			t.Errorf("with_detail %v: report_stale %v, turn_started_at %v; want true at %v", detail, p.GetReportStale(), p.GetTurnStartedAt(), t0.Add(time.Minute))
 		}
-		list, err := c.List(context.Background(), connect.NewRequest(&v1.ListThreadsRequest{}))
+		list, err := h.List(context.Background(), connect.NewRequest(&v1.ListThreadsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}

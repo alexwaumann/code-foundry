@@ -1,9 +1,7 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { ThreadView } from "@/api/threads";
 import { newlyArchived, newlyRemoved, newlySnoozed, putAwaySelected, startArchiveCleanup } from "./archiveCleanup";
-import { reconcileThreads } from "./events";
 import { fileEditKey, noteDraft, startEdit, useFileEditStore } from "./fileEdit";
 import { makeTab } from "@/shell/host";
 import { useRecentFilesStore } from "./recentFiles";
@@ -24,8 +22,6 @@ vi.mock("@/lib/codeEditor", () => ({
 // The daemon holds the unsaved text; nothing here saves.
 vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), () => Promise.reject(new Error("no writes here"))));
 
-const listThreads = vi.hoisted(() => vi.fn());
-vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), listThreads }));
 
 const thread = (id: string, archivedAtMs: number | null = null, snoozedUntilMs: number | null = null) =>
   ({ id, createdAtMs: 1, archivedAtMs, snoozedUntilMs, linkedPullRequests: [], usage: [], agentRuns: [] }) as unknown as ThreadView;
@@ -141,46 +137,6 @@ describe("startArchiveCleanup", () => {
       await vi.waitFor(() => {
         expect(fakeUnsaved.get("/w/.env")?.text).toBe("draft");
       });
-    });
-  });
-
-  describe("a thread list that failed", () => {
-    const file = makeTab("files", ".env");
-    const key = fileEditKey("thread:a", file.id);
-    const fails = (err: Error) => {
-      listThreads.mockRejectedValue(err);
-      return reconcileThreads(new AbortController().signal);
-    };
-
-    beforeEach(async () => {
-      await startEdit(key, { panelKey: "thread:a", tabId: file.id, base: "/w" }, { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, etag: "e1", notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null } satisfies FileReadView);
-      noteDraft(key, "SECRET=draft\n");
-    });
-    afterEach(() => {
-      useFileEditStore.setState({ sessions: {} });
-    });
-
-    it.each<[string, Error]>([
-      ["NotFound", new ConnectError("no such service", Code.NotFound)],
-      ["Unavailable", new ConnectError("daemon restarting", Code.Unavailable)],
-    ])("%s: the list keeps its threads and says why, and no draft goes", async (_name, err) => {
-      await fails(err);
-      expect(useThreadsStore.getState()).toMatchObject({ order: ["a", "b"], error: (err as ConnectError).rawMessage });
-      expect(useFileEditStore.getState().sessions[key]?.dirty).toBe(true);
-    });
-
-    it("the list coming back clears the error and finds the draft where it was", async () => {
-      await fails(new ConnectError("daemon restarting", Code.Unavailable));
-      listThreads.mockResolvedValue([thread("a"), thread("b")]);
-      await reconcileThreads(new AbortController().signal);
-      expect(useThreadsStore.getState().error).toBeNull();
-      expect(useFileEditStore.getState().sessions[key]?.dirty).toBe(true);
-    });
-
-    it("a list that answers without the thread is its removal", async () => {
-      listThreads.mockResolvedValue([thread("b")]);
-      await reconcileThreads(new AbortController().signal);
-      expect(useFileEditStore.getState().sessions[key]).toBeUndefined();
     });
   });
 

@@ -40,12 +40,11 @@ func TestScopeAllows(t *testing.T) {
 		t.Error("an empty scope allowed thread.search")
 	}
 	for path, want := range map[string]bool{
-		codefoundryv1connect.HealthServicePingProcedure:       true,
-		codefoundryv1connect.CommandServiceListProcedure:      true,
-		codefoundryv1connect.CommandServiceInvokeProcedure:    true,
-		codefoundryv1connect.CommandServiceWatchProcedure:     false, // a read's --watch: no read is the search's
-		codefoundryv1connect.SearchServiceStartAgentProcedure: false,
-		codefoundryv1connect.EventServiceWatchProcedure:       false,
+		codefoundryv1connect.HealthServicePingProcedure:    true,
+		codefoundryv1connect.CommandServiceListProcedure:   true,
+		codefoundryv1connect.CommandServiceInvokeProcedure: true,
+		codefoundryv1connect.CommandServiceWatchProcedure:  false, // a read's --watch: no read is the search's
+		codefoundryv1connect.EventServiceWatchProcedure:    false,
 		"/preview/x/": false, "/codefoundry.v1.CommandService/Invoke/": false,
 	} {
 		if got := s.AllowProcedure(path); got != want {

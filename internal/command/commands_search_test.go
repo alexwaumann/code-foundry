@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -23,9 +21,8 @@ type searchBackend struct {
 	trimmed bool
 }
 
-func (b *searchBackend) StartAgent(_ context.Context, req *connect.Request[v1.StartAgentSearchRequest]) (*connect.Response[v1.StartAgentSearchResponse], error) {
-	return connect.NewResponse(&v1.StartAgentSearchResponse{Entry: &v1.SearchEntry{Id: "q-1", Mode: v1.SearchMode_SEARCH_MODE_AGENT,
-		Query: req.Msg.GetQuestion(), Status: v1.SearchStatus_SEARCH_STATUS_RUNNING}}), nil
+func (b *searchBackend) StartAgent(_ context.Context, question string) (*v1.SearchEntry, error) {
+	return &v1.SearchEntry{Id: "q-1", Mode: v1.SearchMode_SEARCH_MODE_AGENT, Query: question, Status: v1.SearchStatus_SEARCH_STATUS_RUNNING}, nil
 }
 
 func (b *searchBackend) Report(_ context.Context, p command.ReportSearchHitParams) (*command.ReportSearchHitResult, error) {

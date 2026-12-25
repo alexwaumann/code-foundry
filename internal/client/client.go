@@ -45,8 +45,6 @@ type Client struct {
 	// Dictation is for the Wails host, which streams the microphone with
 	// DictationService.Audio while Watch says LISTENING.
 	Dictation codefoundryv1connect.DictationServiceClient
-	// Search is for the CLI's `search start`, which streams a search's progress.
-	Search codefoundryv1connect.SearchServiceClient
 	// Layout reads and changes the window shell's layout (LayoutService).
 	Layout codefoundryv1connect.LayoutServiceClient
 }
@@ -86,7 +84,6 @@ func newClient(hc *http.Client, baseURL string) *Client {
 		Plugin:    codefoundryv1connect.NewPluginServiceClient(hc, baseURL),
 		Page:      codefoundryv1connect.NewPageServiceClient(hc, baseURL),
 		Dictation: codefoundryv1connect.NewDictationServiceClient(hc, baseURL),
-		Search:    codefoundryv1connect.NewSearchServiceClient(hc, baseURL),
 		Layout:    codefoundryv1connect.NewLayoutServiceClient(hc, baseURL),
 	}
 }

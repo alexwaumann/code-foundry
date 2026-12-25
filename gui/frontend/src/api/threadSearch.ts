@@ -1,14 +1,15 @@
 /**
- * Thread search (ThreadService.Search) mapped to view models for the Find dialog.
- * Generated types stay in this file. The daemon's match ranges count code points; the
+ * Thread search (thread.search) mapped to view models for the Find dialog. The daemon's match
+ * ranges count code points; the
  * views count UTF-16 units, as JavaScript strings do, so `text.slice(start, end)` is the
  * match.
  */
 import { ThreadItemRole, ThreadService } from "@/gen/codefoundry/v1/thread_pb";
-import { SearchSpeaker, type SearchHit, type SearchMatchRange, type SearchThreadGroup, type SearchThreadName, type SearchThreadsResponse } from "@/gen/codefoundry/v1/thread_search_pb";
+import type { ThreadHit, ThreadHits, ThreadNameMatch, ThreadSearchResult, TextRange as RecordRange, TranscriptItem, TranscriptItemKind } from "@/pagelib/operations";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
+import { read } from "./reads";
 import { toThreadItemView, type ThreadItemView } from "./thread";
-import { ms } from "./timestamp";
 
 /** A match in a text: [start, end) in UTF-16 units. */
 export interface TextRange {
@@ -95,64 +96,55 @@ export function codePointRanges(text: string, ranges: readonly { start: number; 
   return out;
 }
 
-const speakers: Record<SearchSpeaker, SearchSpeakerView> = {
-  [SearchSpeaker.UNSPECIFIED]: "assistant",
-  [SearchSpeaker.USER]: "user",
-  [SearchSpeaker.ASSISTANT]: "assistant",
-  [SearchSpeaker.QUESTION]: "question",
-};
-
-function rangesOf(text: string, ranges: readonly SearchMatchRange[]): TextRange[] {
-  return codePointRanges(
-    text,
-    ranges.map((r) => ({ start: r.start, end: r.end })),
-  );
+function rangesOf(text: string, ranges: readonly RecordRange[]): TextRange[] {
+  return codePointRanges(text, ranges);
 }
 
-export function toSearchNameView(n: SearchThreadName): SearchNameView {
-  return { threadId: n.threadId, name: n.name, ranges: rangesOf(n.name, n.ranges), archived: n.archived, lastActivityMs: ms(n.lastActivityAt) };
+const msOf = (at: string | undefined) => (at ? Date.parse(at) : null);
+
+export function toSearchNameView(n: ThreadNameMatch): SearchNameView {
+  return { threadId: n.threadId, name: n.name, ranges: rangesOf(n.name, n.ranges), archived: n.archived ?? false, lastActivityMs: msOf(n.lastActivityAt) };
 }
 
-export function toSearchHitView(h: SearchHit): SearchHitView {
+export function toSearchHitView(threadId: string, h: ThreadHit): SearchHitView {
   return {
-    threadId: h.threadId,
+    threadId,
     itemId: h.itemId,
-    ordinal: Number(h.ordinal),
-    speaker: speakers[h.speaker],
-    createdAtMs: ms(h.createdAt),
+    ordinal: h.ordinal,
+    speaker: h.speaker ?? "assistant",
+    createdAtMs: msOf(h.createdAt),
     snippet: h.snippet,
     ranges: rangesOf(h.snippet, h.ranges),
   };
 }
 
-export function toSearchGroupView(g: SearchThreadGroup): SearchGroupView {
-  return { threadId: g.threadId, threadName: g.threadName, archived: g.archived, totalHits: g.totalHits, hits: g.hits.map(toSearchHitView) };
+export function toSearchGroupView(g: ThreadHits): SearchGroupView {
+  return { threadId: g.threadId, threadName: g.threadName ?? "", archived: g.archived ?? false, totalHits: g.total, hits: g.items.map((h) => toSearchHitView(g.threadId, h)) };
 }
 
-export function toSearchResultView(query: string, r: SearchThreadsResponse): SearchResultView {
+export function toSearchResultView(query: string, r: ThreadSearchResult): SearchResultView {
   return {
     query,
-    threads: r.threads.map(toSearchNameView),
-    groups: r.groups.map(toSearchGroupView),
-    caseSensitive: r.caseSensitive,
-    namesOnly: r.namesOnly,
-    totalHits: r.totalHits,
-    totalThreads: r.totalThreads,
-    truncated: r.truncated,
+    threads: r.threads.items.map(toSearchNameView),
+    groups: r.groups.items.map(toSearchGroupView),
+    caseSensitive: r.caseSensitive ?? false,
+    namesOnly: r.namesOnly ?? false,
+    totalHits: r.groups.hitCount,
+    totalThreads: r.groups.total,
+    truncated: r.partial ?? false,
   };
 }
 
 /** How many hits the dialog shows per thread (the rest is "N more"). */
 export const HITS_PER_THREAD = 3;
 
-/** ThreadService.Search over the default scope (what the sidebar can show, archived included). */
-export async function searchThreads(query: string, opts: { limit?: number; perThread?: number; signal?: AbortSignal } = {}, conn: DaemonConnection = daemon): Promise<SearchResultView> {
-  const c = await conn.client(ThreadService);
-  const res = await c.search({ query, limit: opts.limit ?? 0, perThread: opts.perThread ?? HITS_PER_THREAD }, { signal: opts.signal });
+/** thread.search over the default scope (what the sidebar can show, archived included). */
+export async function searchThreads(query: string, opts: { limit?: number; perThread?: number; signal?: AbortSignal } = {}, conn?: DaemonConnection): Promise<SearchResultView> {
+  const res = await read("thread.search", { query, ...(opts.limit ? { limit: opts.limit } : {}), perThread: opts.perThread ?? HITS_PER_THREAD }, { conn, signal: opts.signal });
   return toSearchResultView(query, res);
 }
 
-/** A page of a thread's items (ListItems with a query), as views. */
+/** A page of a thread's items (ListItems with a query), as views: the Needs card's, whose request has what no name gives yet. */
 async function readPage(threadId: string, query: { since?: string; last?: number; role?: ThreadItemRole }, conn: DaemonConnection): Promise<ThreadItemView[]> {
   const c = await conn.client(ThreadService);
   const res = await c.listItems({ threadId, query: { since: query.since ?? "", last: query.last ?? 0, role: query.role ?? ThreadItemRole.UNSPECIFIED } });
@@ -162,56 +154,124 @@ async function readPage(threadId: string, query: { since?: string; last?: number
   });
 }
 
-/** The item a hit names, whole (ListItems since ordinal - 1, last 1); null when it is gone. */
-export async function readHitItem(threadId: string, itemId: string, ordinal: number, conn: DaemonConnection = daemon): Promise<ThreadItemView | null> {
-  const items = await readPage(threadId, { since: String(Math.max(0, ordinal - 1)), last: 1 }, conn);
-  return items.find((it) => it.id === itemId) ?? null;
-}
-
-/** How many items before a hit the preview reads first, looking for the prompt it answers. */
-export const PROMPT_WINDOW = 40;
-
-/** Per thread, its own user messages (role USER), read once for the dialog's life. */
-export type PromptCache = Map<string, Promise<readonly ThreadItemView[]>>;
-
-/** The last of items that is the thread's own user message (not a wake, not a subagent's) before ordinal; null for none. */
-function lastPromptBefore(items: readonly ThreadItemView[], ordinal: number): ThreadItemView | null {
-  let best: ThreadItemView | null = null;
-  for (const it of items) {
-    if (it.kind !== "user" || it.wake || it.parentToolUseId !== "" || it.ordinal >= ordinal) continue;
-    if (!best || it.ordinal > best.ordinal) best = it;
+/**
+ * An item of thread.read as the preview draws it: a message of the user's, Claude's text or a
+ * question with its answers, the kinds a search finds. Any other kind is null, as is a message
+ * the user took back.
+ */
+export function toPreviewItem(it: TranscriptItem): ThreadItemView | null {
+  const base = {
+    id: it.id,
+    ordinal: it.ordinal,
+    parentToolUseId: it.parentToolUseId ?? "",
+    createdAtMs: msOf(it.createdAt),
+    updatedAtMs: msOf(it.updatedAt),
+    streaming: it.streaming ?? false,
+  };
+  switch (it.kind) {
+    case "user-message": {
+      const m = it.message;
+      if (m?.delivery === "cancelled") return null;
+      return {
+        ...base,
+        kind: "user",
+        text: it.text ?? "",
+        attachments: m?.attachments ?? [],
+        composerText: m?.composerText ?? "",
+        ...(m?.origin === "wake" ? { wake: { title: m.wakeTitle ?? "", json: m.wake ?? "" } } : {}),
+      };
+    }
+    case "assistant-text":
+      return { ...base, kind: "text", text: it.text ?? "", ...(it.apiError ? { apiError: true as const } : {}) };
+    case "question": {
+      const r = it.request;
+      if (!r) return null;
+      return {
+        ...base,
+        kind: "question",
+        request: {
+          requestId: r.requestId,
+          toolName: r.tool,
+          displayName: r.displayName ?? "",
+          title: r.title ?? "",
+          description: r.description ?? "",
+          toolUseId: r.toolUseId ?? "",
+          agentId: r.agentId ?? "",
+          blockedPath: r.blockedPath ?? "",
+          decisionReason: r.decisionReason ?? "",
+          inputJson: r.input ?? "",
+          suggestionsJson: "",
+          state: r.state,
+          decision: (r.decision ?? "").replace("-", "_"),
+          message: r.message ?? "",
+          answers: Object.fromEntries(r.answers.map((a) => [a.question, a.answer])),
+        },
+      };
+    }
+    default:
+      return null;
   }
-  return best;
 }
+
+/** A thread's items of these kinds before an item (or its last ones), whole, oldest first; `before` is where the page before them starts. */
+async function readItems(thread: string, args: { before?: string; kinds: TranscriptItemKind[]; limit: number }, conn?: DaemonConnection): Promise<{ items: ThreadItemView[]; before?: string }> {
+  const page = await read("thread.read", { thread, ...args, full: true }, { conn });
+  return { items: page.items.flatMap((it) => toPreviewItem(it) ?? []), before: page.before };
+}
+
+/** The item is no longer in the thread: not-found for the item itself, changed for a page that starts at it. */
+function gone(err: unknown): boolean {
+  const code = pageFailure(err).code;
+  return code === "not-found" || code === "changed";
+}
+
+/** The item a hit names, whole; null when it is gone. */
+export async function readHitItem(threadId: string, itemId: string, conn?: DaemonConnection): Promise<ThreadItemView | null> {
+  try {
+    const page = await read("thread.read", { thread: threadId, item: itemId }, { conn });
+    const it = page.items[0];
+    return it ? toPreviewItem(it) : null;
+  } catch (err) {
+    if (gone(err)) return null;
+    throw err;
+  }
+}
+
+/** How many of the thread's messages each read before a hit takes, looking for the prompt it answers. */
+export const PROMPT_PAGE = 20;
 
 /**
- * The user's message before an item (the prompt Claude's text answers): the thread's own
- * last user message before `ordinal`; null for none. First the PROMPT_WINDOW items just
- * before it (any role: the prompt is usually a few steps back); only when that window has
- * none and does not reach the thread's start, the thread's user messages, read once per
- * thread into `cache` (the API has no "before" query, and a long thread has thousands).
+ * The user's message before an item (the prompt Claude's text answers): the thread's own last
+ * message before it that no wake sent; null for none. Its messages are read back a page at a
+ * time from the hit, and the first page nearly always has it.
  */
-export async function readPromptBefore(threadId: string, ordinal: number, cache: PromptCache = new Map(), conn: DaemonConnection = daemon): Promise<ThreadItemView | null> {
-  const from = ordinal - PROMPT_WINDOW - 1;
-  const near = lastPromptBefore(await readPage(threadId, { since: String(Math.max(0, from)), last: PROMPT_WINDOW }, conn), ordinal);
-  if (near || from <= 0) return near;
-  let users = cache.get(threadId);
-  if (!users) {
-    users = readPage(threadId, { role: ThreadItemRole.USER }, conn);
-    cache.set(threadId, users);
-    // A failed read is not kept: the next row asks again.
-    users.catch(() => cache.delete(threadId));
+export async function readPromptBefore(threadId: string, itemId: string, conn?: DaemonConnection): Promise<ThreadItemView | null> {
+  let before: string | undefined = itemId;
+  while (before) {
+    let page: Awaited<ReturnType<typeof readItems>>;
+    try {
+      page = await readItems(threadId, { before, kinds: ["user-message"], limit: PROMPT_PAGE }, conn);
+    } catch (err) {
+      // The hit left the thread meanwhile: the preview says so, from readHitItem.
+      if (gone(err)) return null;
+      throw err;
+    }
+    for (let i = page.items.length - 1; i >= 0; i--) {
+      const it = page.items[i];
+      if (it?.kind === "user" && !it.wake) return it;
+    }
+    before = page.before;
   }
-  return lastPromptBefore(await users, ordinal);
+  return null;
 }
 
 /**
  * A thread's latest text from Claude, for a name match's preview; null for none. The last
- * few texts (role ASSISTANT), as a subagent's text or an API error may be the very last.
+ * few texts, as an API error may be the very last.
  */
-export async function readLastReply(threadId: string, conn: DaemonConnection = daemon): Promise<ThreadItemView | null> {
-  const items = await readPage(threadId, { role: ThreadItemRole.ASSISTANT, last: 8 }, conn);
-  return items.filter((it) => it.kind === "text" && it.parentToolUseId === "" && !it.apiError).at(-1) ?? null;
+export async function readLastReply(threadId: string, conn?: DaemonConnection): Promise<ThreadItemView | null> {
+  const { items } = await readItems(threadId, { kinds: ["assistant-text"], limit: 8 }, conn);
+  return items.filter((it) => it.kind === "text" && !it.apiError).at(-1) ?? null;
 }
 
 /** How many of a thread's last tool items the Needs-you card reads looking for the ask. */

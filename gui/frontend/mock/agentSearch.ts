@@ -1,11 +1,8 @@
 /**
- * Mock SearchService and the search.* commands: the history (50 entries, Find entries
- * replaced by query) and a scripted agent run over the world's threads. Watch follows the
- * daemon's order: one snapshot (version V), then step/hit/answer/status events with versions
- * V+1…, the stream ending after the status; a finished or Find entry sends its snapshot
- * alone; a change only a snapshot says (opened, seen, promoted) comes as another snapshot; a
- * forgotten entry ends the stream NOT_FOUND. WatchRecent sends the whole list now and after
- * every change. `unseen` turns true when a run ends on its own (not when stopped), false on
+ * Mock searches and the search.* commands: the history (50 entries, Find entries
+ * replaced by query) and a scripted agent run over the world's threads. search.list's watches
+ * hear of every change, a step, a hit, the answer, the end, an opened hit, as the daemon's
+ * do. `unseen` turns true when a run ends on its own (not when stopped), false on
  * MarkSeen or Promote. EventService's search source sends the activity (the sidebar's row)
  * on connect and when it changes; a daemon restart fails what runs.
  *
@@ -27,7 +24,6 @@ import {
   type AgentSearchHitSchema,
   type AgentSearchStepSchema,
   type SearchActivitySchema,
-  type SearchWatchEventSchema,
 } from "../src/gen/codefoundry/v1/search_pb";
 import type { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { SearchSpeaker } from "../src/gen/codefoundry/v1/thread_search_pb";
@@ -48,7 +44,6 @@ type EntryInit = MessageInitShape<typeof SearchEntrySchema>;
 export type ActivityInit = MessageInitShape<typeof SearchActivitySchema>;
 type HitInit = MessageInitShape<typeof AgentSearchHitSchema>;
 type StepInit = MessageInitShape<typeof AgentSearchStepSchema>;
-type WatchEventInit = MessageInitShape<typeof SearchWatchEventSchema>;
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 /** command.ReportSearchHitResult. */
 interface ReportInit {
@@ -118,7 +113,6 @@ interface Entry {
   findHits: number;
   /** The run's pending steps (a stop clears them). */
   timers: ReturnType<typeof setTimeout>[];
-  events: Hub<WatchEventInit | "gone">;
   /** Resolves when the run is no longer running (it ended, or the entry went): the daemon's run.done. */
   ended: Promise<void>;
   end: () => void;
@@ -373,7 +367,6 @@ export class MockSearches {
 
   reset(): void {
     for (const e of this.entries.values()) this.cancel(e);
-    for (const e of this.entries.values()) e.events.publish("gone");
     this.entries.clear();
     this.stepMs = 350;
     this.fail = false;
@@ -410,7 +403,6 @@ export class MockSearches {
       promotedThreadId: "",
       findHits: 0,
       timers: [],
-      events: new Hub(),
     };
   }
 
@@ -494,7 +486,6 @@ export class MockSearches {
   private drop(e: Entry): void {
     this.cancel(e);
     this.entries.delete(e.id);
-    e.events.publish("gone");
     e.end();
   }
 
@@ -503,7 +494,7 @@ export class MockSearches {
     e.timers = [];
   }
 
-  /** The history changed: the list to WatchRecent, and the activity when it moved (the daemon's Activity). */
+  /** The history changed: the list to search.list's watches, and the activity when it moved (the daemon's Activity). */
   private listChanged(): void {
     this.recent.publish(true);
     const a = this.activity();
@@ -527,10 +518,9 @@ export class MockSearches {
     for (const e of this.entries.values()) if (e.status === SearchStatus.RUNNING) this.finish(e, SearchStatus.FAILED, "the daemon stopped while it ran");
   }
 
-  /** A change: version + 1, the event to watchers (a snapshot when none is given), the list to WatchRecent. */
-  private changed(e: Entry, ev?: WatchEventInit["event"]): void {
+  /** A change: version + 1, and the list to search.list's watches. */
+  private changed(e: Entry): void {
     e.version++;
-    e.events.publish({ version: BigInt(e.version), event: ev ?? { case: "snapshot", value: this.entryMsg(e) } });
     this.listChanged();
   }
 
@@ -581,7 +571,7 @@ export class MockSearches {
       const i = e.steps.findIndex((x) => x.index === s.index);
       if (i >= 0) e.steps[i] = { ...s };
       else e.steps.push({ ...s });
-      this.changed(e, { case: "step", value: this.stepMsg(s) });
+      this.changed(e);
     };
     plan.push(() => {
       step(s0);
@@ -611,7 +601,7 @@ export class MockSearches {
         h.n = e.hits.length + 1;
         h.reportedAt = new Date();
         e.hits.push(h);
-        this.changed(e, { case: "hit", value: this.hitMsg(h) });
+        this.changed(e);
       });
     }
     plan.push(() => {
@@ -623,7 +613,7 @@ export class MockSearches {
           : long
             ? longAnswer(refs.length)
             : `The fingerprint now includes the head SHA, so a force-push refreshes the badge ${refs[0] ?? ""}.${refs[1] ? ` You reported the stale badge first ${refs[1]}.` : ""}${refs.length > 2 ? ` Related: ${refs.slice(2).join("")}.` : ""}`;
-      this.changed(e, { case: "answer", value: { text: e.answer } });
+      this.changed(e);
     });
     plan.push(() => {
       this.finish(e, this.fail ? SearchStatus.FAILED : SearchStatus.DONE, this.fail ? "Claude ended the run with an API error" : "");
@@ -643,36 +633,10 @@ export class MockSearches {
     // Unseen only when it ended on its own: the user who stopped it saw it.
     e.unseen = status !== SearchStatus.STOPPED;
     e.end();
-    this.changed(e, {
-      case: "status",
-      value: { status, error, finishedAt: timestampFromDate(e.finishedAt), costUsd: e.costUsd, durationMs: BigInt(e.durationMs), unseen: e.unseen },
-    });
+    this.changed(e);
   }
 
-  /** Watch: the snapshot, then the run's events; the end after its status (NOT_FOUND once forgotten). The heartbeat is the router's (mock/heartbeat.ts). */
-  watch(id: string, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
-    return this.watchEntry(this.get(id), signal);
-  }
-
-  private async *watchEntry(e: Entry, signal: AbortSignal): AsyncGenerator<WatchEventInit> {
-    const snapshot: WatchEventInit = { version: BigInt(e.version), event: { case: "snapshot", value: this.entryMsg(e) } };
-    if (e.status !== SearchStatus.RUNNING) {
-      yield snapshot;
-      return;
-    }
-    // Subscribed before the snapshot goes (a generator starts on its first next()), so no event falls between.
-    const sub = e.events.subscribe(signal);
-    const first = sub.next();
-    yield snapshot;
-    for (let r = await first; !r.done; r = await sub.next()) {
-      const ev = r.value;
-      if (ev === "gone") throw new CommandError("notfound", "the search was forgotten");
-      yield ev;
-      if (ev.event?.case === "status") return;
-    }
-  }
-
-  /** WatchRecent: the history now and after every change. The heartbeat is the router's (mock/heartbeat.ts). */
+  /** The history now and after every change: what search.list's watches go by (pageOwnReads). */
   watchRecent(signal: AbortSignal): AsyncGenerator<{ entries: EntryInit[] }> {
     return this.recentLists(signal);
   }
@@ -786,7 +750,7 @@ export class MockSearches {
     const hit: Hit = { n: e.hits.length + 1, threadId, itemId: q.itemId, ordinal: q.ordinal, speaker: q.speaker, itemAt: q.itemAt, quote: q.quote, why, opened: false, reportedAt: new Date() };
     e.hits.push(hit);
     this.calls.push(`report ${searchId} ${threadId} ${item}`);
-    this.changed(e, { case: "hit", value: this.hitMsg(hit) });
+    this.changed(e);
     return { hit: this.hitMsg(hit), left: MAX_HITS - e.hits.length, quoteTrimmed: q.trimmed };
   }
 

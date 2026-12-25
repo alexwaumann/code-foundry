@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -12,88 +13,76 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // presentAgentSearch starts an agent search for vals["question"] and follows it: steps
 // to stderr (the current one redrawn in place on a terminal), each verified hit to stdout
-// as it is accepted, then the answer. An interrupt (^C) stops the search.
-func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, asJSON bool) error {
+// as it is accepted, then the answer. An interrupt (^C) stops the search. It starts it with
+// search.start --wait=false and follows search.list --search, as the window does.
+func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, asJSON bool) error {
 	const name = "search.start"
-	res, err := c.Search.StartAgent(ctx, connect.NewRequest(&v1.StartAgentSearchRequest{Question: vals["question"]}))
+	res, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Context: uctx,
+		Args: map[string]string{"question": vals["question"], "wait": "false"}}))
 	if err != nil {
 		return cl.invokeFailed(name, err)
 	}
-	id := res.Msg.GetEntry().GetId()
-	stream, err := c.Search.Watch(ctx, connect.NewRequest(&v1.WatchSearchRequest{Id: id}))
-	if err != nil {
-		return cl.invokeFailed(name, err)
+	var e pageapi.SearchEntry
+	if err := json.Unmarshal([]byte(res.Msg.GetResultJson()), &e); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
 	}
-	defer func() { _ = stream.Close() }()
+	id := e.ID
 	out := progressPrinter{w: cl.stderr, live: cl.interactive != nil && cl.interactive()}
 	if !asJSON {
 		out.print("searching… ("+id+")", true)
 	}
-	shownHits := map[int32]bool{}
-	showHit := func(h *v1.AgentSearchHit) {
-		if asJSON || shownHits[h.GetN()] {
+	shownHits := map[int]bool{}
+	showHit := func(h pageapi.SearchHit) {
+		if asJSON || shownHits[h.N] {
 			return
 		}
-		shownHits[h.GetN()] = true
+		shownHits[h.N] = true
 		out.end()
-		fmt.Fprintln(cl.stdout, command.FormatSearchHit(publicrecord.SearchEntry(&v1.SearchEntry{Hits: []*v1.AgentSearchHit{h}}).Hits[0]))
+		fmt.Fprintln(cl.stdout, command.FormatSearchHit(h))
 	}
-	shownSteps := map[int32]bool{}
-	showStep := func(s *v1.AgentSearchStep) {
-		if asJSON || shownSteps[s.GetIndex()] {
+	shownSteps := map[int]bool{}
+	showStep := func(s pageapi.SearchStep) {
+		if asJSON || shownSteps[s.Index] {
 			return
 		}
-		if s.GetDone() {
-			shownSteps[s.GetIndex()] = true
+		if s.Done {
+			shownSteps[s.Index] = true
 		}
-		out.print(s.GetText(), !s.GetDone())
+		out.print(s.Text, !s.Done)
 	}
-	for stream.Receive() {
-		switch ev := stream.Msg().GetEvent().(type) {
-		case *v1.SearchWatchEvent_Snapshot:
-			for _, s := range ev.Snapshot.GetSteps() {
-				showStep(s)
-			}
-			for _, h := range ev.Snapshot.GetHits() {
-				showHit(h)
-			}
-		case *v1.SearchWatchEvent_Step:
-			showStep(ev.Step)
-		case *v1.SearchWatchEvent_Hit:
-			showHit(ev.Hit)
+	e, err = followSearch(ctx, c, uctx, id, func(e pageapi.SearchEntry) {
+		for _, s := range e.Steps {
+			showStep(s)
 		}
-	}
+		for _, h := range e.Hits {
+			showHit(h)
+		}
+	})
 	out.end()
-	if err := stream.Err(); err != nil {
+	if err != nil {
 		if ctx.Err() != nil {
 			// ^C: the search stops with the CLI (the GUI's keeps running without it).
 			stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 			defer cancel()
-			_, _ = c.Search.Stop(stopCtx, connect.NewRequest(&v1.StopSearchRequest{Id: id}))
+			_, _ = c.Command.Invoke(stopCtx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "search.stop", Context: uctx, Args: map[string]string{"search": id}}))
 			fmt.Fprintln(cl.stderr, "stopped "+id)
 			return &failure{code: pageapi.Cancelled, msg: "stopped " + id, said: true}
 		}
 		return cl.invokeFailed(name, err)
 	}
-	got, err := c.Search.Get(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: id}))
-	if err != nil {
-		return cl.invokeFailed(name, err)
-	}
-	e := got.Msg.GetEntry()
-	failed := cmp.Or(e.GetError(), "the search failed")
+	failed := cmp.Or(e.Error, "the search failed")
 	if asJSON {
 		// The search as search.list has it, the record that search.start declares.
-		js, err := command.Result{JSON: publicrecord.SearchEntry(e)}.EncodeJSON()
+		js, err := command.Result{JSON: e}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)
 		}
-		if e.GetStatus() == v1.SearchStatus_SEARCH_STATUS_FAILED {
+		if e.State == "failed" {
 			f := cl.failedWith(name, pageapi.Failed, failed)
 			f.data = json.RawMessage(js)
 			return f
@@ -101,29 +90,66 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 		fmt.Fprintln(cl.stdout, js)
 		return nil
 	}
-	for _, h := range e.GetHits() {
+	for _, h := range e.Hits {
 		showHit(h)
 	}
 	if len(shownHits) > 0 {
 		fmt.Fprintln(cl.stdout)
 	}
-	if a := e.GetAnswer(); a != "" {
-		fmt.Fprintln(cl.stdout, a)
-	} else if len(e.GetHits()) == 0 {
+	if e.Answer != "" {
+		fmt.Fprintln(cl.stdout, e.Answer)
+	} else if len(e.Hits) == 0 {
 		fmt.Fprintln(cl.stdout, "no verified hits")
 	}
 	// The summary line alone: the hits and the answer are printed above, the way to go on below.
-	summary := command.FormatSearchEntry(publicrecord.SearchEntry(e), time.Now())
+	summary := command.FormatSearchEntry(e, time.Now())
 	if i := firstLine(summary); i != "" {
 		fmt.Fprintln(cl.stderr, i)
 	}
-	if e.GetStatus() == v1.SearchStatus_SEARCH_STATUS_FAILED {
+	if e.State == "failed" {
 		return &failure{code: pageapi.Failed, msg: failed, said: true}
 	}
-	if e.GetClaudeSessionId() != "" {
-		fmt.Fprintln(cl.stderr, "Continue it as a thread: code-foundry search promote "+e.GetId())
+	if e.ClaudeSessionID != "" {
+		fmt.Fprintln(cl.stderr, "Continue it as a thread: code-foundry search promote "+e.ID)
 	}
 	return nil
+}
+
+// followSearch follows search id (search.list --search) until it has ended, calling each with
+// it whole on every change, and returns it as it ended.
+func followSearch(ctx context.Context, c *client.Client, uctx *v1.UiContext, id string, each func(pageapi.SearchEntry)) (pageapi.SearchEntry, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	w, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: "search.list", Context: uctx, Args: map[string]string{"search": id}}))
+	if err != nil {
+		return pageapi.SearchEntry{}, err
+	}
+	defer func() { _ = w.Close() }()
+	for w.Receive() {
+		m := w.Msg()
+		if m.GetError() != "" {
+			return pageapi.SearchEntry{}, errors.New(m.GetError())
+		}
+		if m.GetDataJson() == "" {
+			continue // a heartbeat
+		}
+		var h pageapi.SearchHistory
+		if err := json.Unmarshal([]byte(m.GetDataJson()), &h); err != nil {
+			return pageapi.SearchEntry{}, fmt.Errorf("search.list: %w", err)
+		}
+		if len(h.Items) != 1 {
+			continue
+		}
+		e := h.Items[0]
+		each(e)
+		if e.State != "running" {
+			return e, nil
+		}
+	}
+	if err := w.Err(); err != nil {
+		return pageapi.SearchEntry{}, err
+	}
+	return pageapi.SearchEntry{}, errors.New("search.list: the daemon closed the stream")
 }
 
 func firstLine(s string) string {

@@ -115,10 +115,10 @@ func TestSlashRefusalError(t *testing.T) {
 }
 
 func TestThreadBuiltinSlashCommands(t *testing.T) {
-	fake, _, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	got, err := c.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
+	got, err := h.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
 	if err != nil || len(got.Msg.GetCommands()) != 0 || got.Msg.GetClaudeCodeVersion() != "" {
 		t.Fatalf("not read: %v %v", got, err)
 	}
@@ -126,7 +126,7 @@ func TestThreadBuiltinSlashCommands(t *testing.T) {
 		{Name: "compact", Description: "Free up context", ArgumentHint: "<instructions>", Builtin: true},
 		{Name: "usage", Aliases: []string{"cost"}, Builtin: true},
 	}})
-	got, err = c.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
+	got, err = h.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

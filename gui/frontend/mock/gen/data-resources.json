@@ -3555,13 +3555,13 @@
           "name": "before",
           "type": "string",
           "optional": true,
-          "doc": "before of a page: the items before that page, the last of them."
+          "doc": "before of a page, or the id of an item: the items before it, the last of them."
         },
         {
           "name": "after",
           "type": "string",
           "optional": true,
-          "doc": "after of a page: the items after that page, the first of them. Not with before."
+          "doc": "after of a page, or the id of an item: the items after it, the first of them. Not with before."
         },
         {
           "name": "agent",

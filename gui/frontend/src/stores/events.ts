@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { daemon, invalidateOnTransportError } from "@/api/endpoint";
 import { reportClientState, watchEvents, type EventEnvelope, type EventView } from "@/api/events";
-import { listThreads } from "@/api/threads";
-import { errorMessage, HEARTBEAT_MS, isAbort, onPageStateChange, runStream, type StreamStatus } from "@/api/stream";
+import { HEARTBEAT_MS, onPageStateChange, runStream, type StreamStatus } from "@/api/stream";
 import type { TerminalView } from "@/api/terminal";
 import { notify } from "@/lib/notify";
 import { applyActionEvent, useActionsStore } from "./actions";
@@ -23,7 +22,7 @@ import { applyThemeEvent } from "./themes";
 import { onPluginEvent } from "./plugins";
 import { applyProjectEvent, useProjectsStore } from "./projects";
 import { pullRequestsRestarted } from "./pullRequests";
-import { applyRetiredUsage, applyThreadListEvent, replaceThreads, useThreadsStore } from "./threads";
+import { applyRetiredUsage, applyThreadListEvent, useThreadsStore } from "./threads";
 import { applySettingsSnapshot, loadSettingsSchema } from "./settings";
 import { onSkillEpoch } from "./skill";
 import { applyTerminalEvent, useTerminalsStore } from "./terminals";
@@ -156,17 +155,6 @@ class HandlerFailedError extends Error {
   constructor(source: EventView["source"]) {
     super(`a ${source} update failed; reloading state`);
     this.name = "HandlerFailedError";
-  }
-}
-
-/** Lists threads without failing the resync: a failed List keeps the threads it has. */
-export async function reconcileThreads(signal: AbortSignal): Promise<void> {
-  try {
-    const list = await listThreads(daemon, signal);
-    useThreadsStore.setState((s) => ({ ...replaceThreads(s, list), loaded: true, error: null, epoch: s.epoch + 1 }));
-  } catch (err) {
-    if (isAbort(err)) throw err;
-    useThreadsStore.setState({ error: errorMessage(err) });
   }
 }
 

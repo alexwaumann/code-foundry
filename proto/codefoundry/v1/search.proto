@@ -2,12 +2,11 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
-import "codefoundry/v1/heartbeat.proto";
 import "codefoundry/v1/thread_search.proto";
 import "google/protobuf/timestamp.proto";
 
-// SearchService is the search dialog's history and its Agent mode. Keyword search
-// itself is ThreadService.Search.
+// Searches: the search dialog's history and its Agent mode, read and changed with the
+// search.* commands. Keyword search itself is thread.search.
 //
 // Agent search: the user asks a question in their own words; a hidden one-shot Claude
 // run on the utility model (models.utility, low effort) searches their threads with
@@ -19,25 +18,6 @@ import "google/protobuf/timestamp.proto";
 //
 // History: the last 50 searches of both modes (Agent runs and the Find entries the GUI
 // records when the user opens a keyword result), newest first.
-service SearchService {
-  // StartAgent starts an agent search for question and returns its entry (RUNNING).
-  // It keeps running whether or not a client watches. INVALID_ARGUMENT for an empty
-  // question.
-  rpc StartAgent(StartAgentSearchRequest) returns (StartAgentSearchResponse) {}
-  // Watch sends the entry (snapshot) first, then every change to it as an event (step,
-  // hit, answer, status), each with a version greater than the snapshot's, then ends
-  // after the status that finishes the run. A finished entry: the snapshot alone, then
-  // the stream ends. A heartbeat after 5 s of silence. NOT_FOUND for an unknown id.
-  rpc Watch(WatchSearchRequest) returns (stream SearchWatchEvent) {}
-  // WatchRecent sends ListRecent's answer now and again after every change to the
-  // history (an entry added, changed, removed), and a heartbeat after 5 s of silence.
-  rpc WatchRecent(WatchRecentSearchesRequest) returns (stream WatchRecentSearchesEvent) {}
-  // Stop stops a running agent search: the run ends STOPPED with the hits it reported.
-  // A finished one is left as it is (not an error).
-  rpc Stop(StopSearchRequest) returns (StopSearchResponse) {}
-  // Get is one entry. NOT_FOUND for an unknown id.
-  rpc Get(GetSearchRequest) returns (GetSearchResponse) {}
-}
 
 enum SearchMode {
   SEARCH_MODE_UNSPECIFIED = 0;
@@ -170,68 +150,4 @@ message SearchActivity {
   SearchStatus unseen_status = 4;
   // unseen_id's hits, those whose thread still exists.
   int32 unseen_hits = 5;
-}
-
-message StartAgentSearchRequest {
-  string question = 1;
-}
-
-message StartAgentSearchResponse {
-  SearchEntry entry = 1;
-}
-
-message WatchSearchRequest {
-  string id = 1;
-}
-
-// SearchAnswer is the run's answer.
-message SearchAnswer {
-  string text = 1;
-}
-
-// SearchStatusChange is the run's end: the status with the entry's final fields.
-message SearchStatusChange {
-  SearchStatus status = 1;
-  string error = 2;
-  google.protobuf.Timestamp finished_at = 3;
-  double cost_usd = 4;
-  int64 duration_ms = 5;
-  bool unseen = 6;
-}
-
-message SearchWatchEvent {
-  // The entry's version after this event (the snapshot's own; none on a heartbeat).
-  uint64 version = 1;
-  oneof event {
-    SearchEntry snapshot = 2;
-    AgentSearchStep step = 3;
-    AgentSearchHit hit = 4;
-    SearchAnswer answer = 5;
-    SearchStatusChange status = 6;
-    StreamHeartbeat heartbeat = 7;
-  }
-}
-
-message WatchRecentSearchesRequest {}
-
-message WatchRecentSearchesEvent {
-  // The history now; absent on a heartbeat.
-  repeated SearchEntry entries = 1;
-  StreamHeartbeat heartbeat = 2;
-}
-
-message StopSearchRequest {
-  string id = 1;
-}
-
-message StopSearchResponse {
-  SearchEntry entry = 1;
-}
-
-message GetSearchRequest {
-  string id = 1;
-}
-
-message GetSearchResponse {
-  SearchEntry entry = 1;
 }

@@ -33,11 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ThreadServiceListProcedure is the fully-qualified name of the ThreadService's List RPC.
-	ThreadServiceListProcedure = "/codefoundry.v1.ThreadService/List"
-	// ThreadServiceCheckPlacementProcedure is the fully-qualified name of the ThreadService's
-	// CheckPlacement RPC.
-	ThreadServiceCheckPlacementProcedure = "/codefoundry.v1.ThreadService/CheckPlacement"
 	// ThreadServiceStageAttachmentProcedure is the fully-qualified name of the ThreadService's
 	// StageAttachment RPC.
 	ThreadServiceStageAttachmentProcedure = "/codefoundry.v1.ThreadService/StageAttachment"
@@ -49,28 +44,13 @@ const (
 	// ThreadServiceListPromptsProcedure is the fully-qualified name of the ThreadService's ListPrompts
 	// RPC.
 	ThreadServiceListPromptsProcedure = "/codefoundry.v1.ThreadService/ListPrompts"
-	// ThreadServiceSearchProcedure is the fully-qualified name of the ThreadService's Search RPC.
-	ThreadServiceSearchProcedure = "/codefoundry.v1.ThreadService/Search"
 	// ThreadServiceWatchThreadProcedure is the fully-qualified name of the ThreadService's WatchThread
 	// RPC.
 	ThreadServiceWatchThreadProcedure = "/codefoundry.v1.ThreadService/WatchThread"
-	// ThreadServiceMcpStatusProcedure is the fully-qualified name of the ThreadService's McpStatus RPC.
-	ThreadServiceMcpStatusProcedure = "/codefoundry.v1.ThreadService/McpStatus"
-	// ThreadServiceBuiltinSlashCommandsProcedure is the fully-qualified name of the ThreadService's
-	// BuiltinSlashCommands RPC.
-	ThreadServiceBuiltinSlashCommandsProcedure = "/codefoundry.v1.ThreadService/BuiltinSlashCommands"
 )
 
 // ThreadServiceClient is a client for the codefoundry.v1.ThreadService service.
 type ThreadServiceClient interface {
-	// List returns all threads.
-	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
-	// CheckPlacement reports where a new thread with these projects, branch and mode would
-	// go, per project, without making or changing anything: a new worktree at a path, an
-	// existing checkout it would share, a plain folder, or the refusal Create would give
-	// (with its message). It runs Create's own placement checks, so the two agree; like and
-	// creator inheritance are not considered.
-	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
 	// or picked in the GUI). Create and Send append an "Attached image: <path>" or "Attached PDF: <path> (<N>
@@ -94,32 +74,11 @@ type ThreadServiceClient interface {
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
 	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
-	// Search finds threads by name and items by the text that stays visible when a turn
-	// folds (user messages, Claude's text, questions and answers), from the daemon's
-	// full-text index: the user's threads by default (what the sidebar can show, archived
-	// included), wider with include. Read-only. See thread_search.proto.
-	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
 	// WatchThread streams one thread: a snapshot first, then appended/updated items, text
 	// deltas and pending-request changes. While a WatchThread is open the thread counts as
 	// looked at: a finished turn is seen at once. Apply only
 	// events whose seq is greater than the snapshot's.
 	WatchThread(context.Context, *connect.Request[v1.WatchThreadRequest]) (*connect.ServerStreamForClient[v1.ThreadEvent], error)
-	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
-	// (mcp_status) at the start of every turn, again every few seconds while a server is
-	// still connecting, and after McpReconnect; WatchThread carries each new answer (the `mcp`
-	// event). The last answer is kept while the thread is not running, also across daemon
-	// restarts. refresh asks Claude now, starting a stopped thread without a prompt.
-	// Without it a running thread not checked yet is asked once; status is unset when
-	// Claude never reported.
-	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
-	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
-	// skills, minus the ones the app replaces), for a composer whose thread has no list of
-	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
-	// them from a short-lived Claude when it starts and again after a thread reports another
-	// Claude Code version; a call during the first read waits for it briefly. Empty when
-	// they could not be read. Skills and project commands are not in it
-	// (FilesystemService.ListSkills).
-	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the codefoundry.v1.ThreadService service. By
@@ -133,18 +92,6 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	threadServiceMethods := v1.File_codefoundry_v1_thread_proto.Services().ByName("ThreadService").Methods()
 	return &threadServiceClient{
-		list: connect.NewClient[v1.ListThreadsRequest, v1.ListThreadsResponse](
-			httpClient,
-			baseURL+ThreadServiceListProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("List")),
-			connect.WithClientOptions(opts...),
-		),
-		checkPlacement: connect.NewClient[v1.CheckPlacementRequest, v1.CheckPlacementResponse](
-			httpClient,
-			baseURL+ThreadServiceCheckPlacementProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("CheckPlacement")),
-			connect.WithClientOptions(opts...),
-		),
 		stageAttachment: connect.NewClient[v1.StageAttachmentRequest, v1.StageAttachmentResponse](
 			httpClient,
 			baseURL+ThreadServiceStageAttachmentProcedure,
@@ -169,28 +116,10 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("ListPrompts")),
 			connect.WithClientOptions(opts...),
 		),
-		search: connect.NewClient[v1.SearchThreadsRequest, v1.SearchThreadsResponse](
-			httpClient,
-			baseURL+ThreadServiceSearchProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Search")),
-			connect.WithClientOptions(opts...),
-		),
 		watchThread: connect.NewClient[v1.WatchThreadRequest, v1.ThreadEvent](
 			httpClient,
 			baseURL+ThreadServiceWatchThreadProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("WatchThread")),
-			connect.WithClientOptions(opts...),
-		),
-		mcpStatus: connect.NewClient[v1.McpStatusRequest, v1.McpStatusResponse](
-			httpClient,
-			baseURL+ThreadServiceMcpStatusProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("McpStatus")),
-			connect.WithClientOptions(opts...),
-		),
-		builtinSlashCommands: connect.NewClient[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse](
-			httpClient,
-			baseURL+ThreadServiceBuiltinSlashCommandsProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -198,26 +127,11 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // threadServiceClient implements ThreadServiceClient.
 type threadServiceClient struct {
-	list                 *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
-	checkPlacement       *connect.Client[v1.CheckPlacementRequest, v1.CheckPlacementResponse]
-	stageAttachment      *connect.Client[v1.StageAttachmentRequest, v1.StageAttachmentResponse]
-	readAttachment       *connect.Client[v1.ReadAttachmentRequest, v1.ReadAttachmentResponse]
-	listItems            *connect.Client[v1.ListThreadItemsRequest, v1.ListThreadItemsResponse]
-	listPrompts          *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
-	search               *connect.Client[v1.SearchThreadsRequest, v1.SearchThreadsResponse]
-	watchThread          *connect.Client[v1.WatchThreadRequest, v1.ThreadEvent]
-	mcpStatus            *connect.Client[v1.McpStatusRequest, v1.McpStatusResponse]
-	builtinSlashCommands *connect.Client[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse]
-}
-
-// List calls codefoundry.v1.ThreadService.List.
-func (c *threadServiceClient) List(ctx context.Context, req *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
-	return c.list.CallUnary(ctx, req)
-}
-
-// CheckPlacement calls codefoundry.v1.ThreadService.CheckPlacement.
-func (c *threadServiceClient) CheckPlacement(ctx context.Context, req *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
-	return c.checkPlacement.CallUnary(ctx, req)
+	stageAttachment *connect.Client[v1.StageAttachmentRequest, v1.StageAttachmentResponse]
+	readAttachment  *connect.Client[v1.ReadAttachmentRequest, v1.ReadAttachmentResponse]
+	listItems       *connect.Client[v1.ListThreadItemsRequest, v1.ListThreadItemsResponse]
+	listPrompts     *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
+	watchThread     *connect.Client[v1.WatchThreadRequest, v1.ThreadEvent]
 }
 
 // StageAttachment calls codefoundry.v1.ThreadService.StageAttachment.
@@ -240,36 +154,13 @@ func (c *threadServiceClient) ListPrompts(ctx context.Context, req *connect.Requ
 	return c.listPrompts.CallUnary(ctx, req)
 }
 
-// Search calls codefoundry.v1.ThreadService.Search.
-func (c *threadServiceClient) Search(ctx context.Context, req *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
-	return c.search.CallUnary(ctx, req)
-}
-
 // WatchThread calls codefoundry.v1.ThreadService.WatchThread.
 func (c *threadServiceClient) WatchThread(ctx context.Context, req *connect.Request[v1.WatchThreadRequest]) (*connect.ServerStreamForClient[v1.ThreadEvent], error) {
 	return c.watchThread.CallServerStream(ctx, req)
 }
 
-// McpStatus calls codefoundry.v1.ThreadService.McpStatus.
-func (c *threadServiceClient) McpStatus(ctx context.Context, req *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
-	return c.mcpStatus.CallUnary(ctx, req)
-}
-
-// BuiltinSlashCommands calls codefoundry.v1.ThreadService.BuiltinSlashCommands.
-func (c *threadServiceClient) BuiltinSlashCommands(ctx context.Context, req *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
-	return c.builtinSlashCommands.CallUnary(ctx, req)
-}
-
 // ThreadServiceHandler is an implementation of the codefoundry.v1.ThreadService service.
 type ThreadServiceHandler interface {
-	// List returns all threads.
-	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
-	// CheckPlacement reports where a new thread with these projects, branch and mode would
-	// go, per project, without making or changing anything: a new worktree at a path, an
-	// existing checkout it would share, a plain folder, or the refusal Create would give
-	// (with its message). It runs Create's own placement checks, so the two agree; like and
-	// creator inheritance are not considered.
-	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
 	// or picked in the GUI). Create and Send append an "Attached image: <path>" or "Attached PDF: <path> (<N>
@@ -293,32 +184,11 @@ type ThreadServiceHandler interface {
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
 	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
-	// Search finds threads by name and items by the text that stays visible when a turn
-	// folds (user messages, Claude's text, questions and answers), from the daemon's
-	// full-text index: the user's threads by default (what the sidebar can show, archived
-	// included), wider with include. Read-only. See thread_search.proto.
-	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
 	// WatchThread streams one thread: a snapshot first, then appended/updated items, text
 	// deltas and pending-request changes. While a WatchThread is open the thread counts as
 	// looked at: a finished turn is seen at once. Apply only
 	// events whose seq is greater than the snapshot's.
 	WatchThread(context.Context, *connect.Request[v1.WatchThreadRequest], *connect.ServerStream[v1.ThreadEvent]) error
-	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
-	// (mcp_status) at the start of every turn, again every few seconds while a server is
-	// still connecting, and after McpReconnect; WatchThread carries each new answer (the `mcp`
-	// event). The last answer is kept while the thread is not running, also across daemon
-	// restarts. refresh asks Claude now, starting a stopped thread without a prompt.
-	// Without it a running thread not checked yet is asked once; status is unset when
-	// Claude never reported.
-	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
-	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
-	// skills, minus the ones the app replaces), for a composer whose thread has no list of
-	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
-	// them from a short-lived Claude when it starts and again after a thread reports another
-	// Claude Code version; a call during the first read waits for it briefly. Empty when
-	// they could not be read. Skills and project commands are not in it
-	// (FilesystemService.ListSkills).
-	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -328,18 +198,6 @@ type ThreadServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	threadServiceMethods := v1.File_codefoundry_v1_thread_proto.Services().ByName("ThreadService").Methods()
-	threadServiceListHandler := connect.NewUnaryHandler(
-		ThreadServiceListProcedure,
-		svc.List,
-		connect.WithSchema(threadServiceMethods.ByName("List")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCheckPlacementHandler := connect.NewUnaryHandler(
-		ThreadServiceCheckPlacementProcedure,
-		svc.CheckPlacement,
-		connect.WithSchema(threadServiceMethods.ByName("CheckPlacement")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceStageAttachmentHandler := connect.NewUnaryHandler(
 		ThreadServiceStageAttachmentProcedure,
 		svc.StageAttachment,
@@ -364,36 +222,14 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("ListPrompts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceSearchHandler := connect.NewUnaryHandler(
-		ThreadServiceSearchProcedure,
-		svc.Search,
-		connect.WithSchema(threadServiceMethods.ByName("Search")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceWatchThreadHandler := connect.NewServerStreamHandler(
 		ThreadServiceWatchThreadProcedure,
 		svc.WatchThread,
 		connect.WithSchema(threadServiceMethods.ByName("WatchThread")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceMcpStatusHandler := connect.NewUnaryHandler(
-		ThreadServiceMcpStatusProcedure,
-		svc.McpStatus,
-		connect.WithSchema(threadServiceMethods.ByName("McpStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceBuiltinSlashCommandsHandler := connect.NewUnaryHandler(
-		ThreadServiceBuiltinSlashCommandsProcedure,
-		svc.BuiltinSlashCommands,
-		connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ThreadServiceListProcedure:
-			threadServiceListHandler.ServeHTTP(w, r)
-		case ThreadServiceCheckPlacementProcedure:
-			threadServiceCheckPlacementHandler.ServeHTTP(w, r)
 		case ThreadServiceStageAttachmentProcedure:
 			threadServiceStageAttachmentHandler.ServeHTTP(w, r)
 		case ThreadServiceReadAttachmentProcedure:
@@ -402,14 +238,8 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceListItemsHandler.ServeHTTP(w, r)
 		case ThreadServiceListPromptsProcedure:
 			threadServiceListPromptsHandler.ServeHTTP(w, r)
-		case ThreadServiceSearchProcedure:
-			threadServiceSearchHandler.ServeHTTP(w, r)
 		case ThreadServiceWatchThreadProcedure:
 			threadServiceWatchThreadHandler.ServeHTTP(w, r)
-		case ThreadServiceMcpStatusProcedure:
-			threadServiceMcpStatusHandler.ServeHTTP(w, r)
-		case ThreadServiceBuiltinSlashCommandsProcedure:
-			threadServiceBuiltinSlashCommandsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -418,14 +248,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedThreadServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedThreadServiceHandler struct{}
-
-func (UnimplementedThreadServiceHandler) List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.List is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.CheckPlacement is not implemented"))
-}
 
 func (UnimplementedThreadServiceHandler) StageAttachment(context.Context, *connect.Request[v1.StageAttachmentRequest]) (*connect.Response[v1.StageAttachmentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.StageAttachment is not implemented"))
@@ -443,18 +265,6 @@ func (UnimplementedThreadServiceHandler) ListPrompts(context.Context, *connect.R
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ListPrompts is not implemented"))
 }
 
-func (UnimplementedThreadServiceHandler) Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Search is not implemented"))
-}
-
 func (UnimplementedThreadServiceHandler) WatchThread(context.Context, *connect.Request[v1.WatchThreadRequest], *connect.ServerStream[v1.ThreadEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.WatchThread is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.McpStatus is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.BuiltinSlashCommands is not implemented"))
 }

@@ -22,14 +22,14 @@ vi.mock("@tanstack/react-virtual", () => ({
 }));
 
 const search = vi.fn<(query: string) => Promise<SearchResultView>>();
-const hitItem = vi.fn<(threadId: string, itemId: string, ordinal: number) => Promise<ThreadItemView | null>>();
-const promptBefore = vi.fn<(threadId: string, ordinal: number) => Promise<ThreadItemView | null>>();
+const hitItem = vi.fn<(threadId: string, itemId: string) => Promise<ThreadItemView | null>>();
+const promptBefore = vi.fn<(threadId: string, itemId: string) => Promise<ThreadItemView | null>>();
 const lastReply = vi.fn<(threadId: string) => Promise<ThreadItemView | null>>();
 vi.mock("@/api/threadSearch", async (orig) => ({
   ...(await orig<typeof import("@/api/threadSearch")>()),
   searchThreads: (q: string) => search(q),
-  readHitItem: (t: string, i: string, o: number) => hitItem(t, i, o),
-  readPromptBefore: (t: string, o: number) => promptBefore(t, o),
+  readHitItem: (t: string, i: string) => hitItem(t, i),
+  readPromptBefore: (t: string, i: string) => promptBefore(t, i),
   readLastReply: (t: string) => lastReply(t),
 }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
@@ -104,7 +104,10 @@ beforeEach(() => {
   search.mockReset();
   search.mockImplementation((q) => Promise.resolve(answer(q)));
   hitItem.mockReset();
-  hitItem.mockImplementation((_t, id, o) => Promise.resolve(id.startsWith("u") ? userItem(id, o, "Keep the fingerprint check-count based.") : textItem(id, o, "The **fingerprint** now has the head. A fingerprint each push.")));
+  hitItem.mockImplementation((_t, id) => {
+    const o = Number(id.slice(2));
+    return Promise.resolve(id.startsWith("u") ? userItem(id, o, "Keep the fingerprint check-count based.") : textItem(id, o, "The **fingerprint** now has the head. A fingerprint each push."));
+  });
   promptBefore.mockReset();
   promptBefore.mockResolvedValue(userItem("u-1", 1, "Keep the fingerprint check-count based."));
   lastReply.mockReset();
@@ -201,13 +204,13 @@ describe("the Find dialog", () => {
     await type("fingerprint");
     await key("ArrowDown");
     expect(selectedKey()).toBe("hit:u-1");
-    expect(hitItem).toHaveBeenLastCalledWith("s-b", "u-1", 1);
+    expect(hitItem).toHaveBeenLastCalledWith("s-b", "u-1");
     expect(promptBefore).not.toHaveBeenCalled();
     expect(screen.getByTestId("search-preview-speaker").textContent).toBe("You");
     expect(screen.getByTestId("search-preview-caption").textContent).toBe("1 match of “fingerprint” · opening keeps it in the thread's find bar");
     await key("ArrowDown");
     expect(selectedKey()).toBe("hit:t-4");
-    expect(promptBefore).toHaveBeenCalledWith("s-b", 4);
+    expect(promptBefore).toHaveBeenCalledWith("s-b", "t-4");
     expect(screen.getByTestId("search-preview-prompt").textContent).toContain("Keep the fingerprint");
     expect(screen.getByTestId("search-preview-text").textContent).toContain("now has the head");
     expect(screen.getByTestId("search-preview-caption").textContent).toMatch(/^2 matches of “fingerprint”/);

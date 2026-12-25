@@ -2,6 +2,7 @@ package daemontest
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -13,10 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace/marketplacetest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // step is something that a story needs and that is not the action to check.
@@ -622,11 +622,16 @@ func agentSearch(t *testing.T, w *world) {
 	if err := os.Remove(filepath.Join(w.Claude, "token-search")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err) // of the search before it
 	}
-	res, err := w.Search.StartAgent(t.Context(), connect.NewRequest(&v1.StartAgentSearchRequest{Question: "Which?"}))
+	js, err := invoke(t, w.Client, &v1.InvokeCommandRequest{Name: "search.start", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}},
+		map[string]any{"question": "Which?", "wait": false})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.ids["search"] = res.Msg.Entry.Id
+	var e pageapi.SearchEntry
+	if err := json.Unmarshal([]byte(js), &e); err != nil {
+		t.Fatal(err)
+	}
+	w.ids["search"] = e.ID
 }
 
 const myTheme = `{"id":"mine","name":"Mine","scheme":"dark","base":{"canvas":"#04070c","surface":"#0d1117","text":"#e6edf3","accent":"#4493f8",

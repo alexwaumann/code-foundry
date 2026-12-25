@@ -19,11 +19,9 @@ service EmberService {
   // board gets a heartbeat (EmberBoard.heartbeat) every 5 s.
   rpc WatchBoard(WatchEmberBoardRequest) returns (stream EmberBoard) {}
 
-  // Saved completions, newest first. A legacy task has none.
-  rpc ListVersions(ListEmberVersionsRequest) returns (ListEmberVersionsResponse) {}
-  // Only the saved comparison, even if the worker or checkout has gone away.
-  rpc GetVersion(GetEmberVersionRequest) returns (GetEmberVersionResponse) {}
-  // The exact listed path is a lookup key, never a filesystem read.
+  // Both sides of one file of a saved result, screenshots whole: ember.task.version.file cuts
+  // bytes at what one answer holds. ember.task.versions and ember.task.version list them. The
+  // exact listed path is a lookup key, never a filesystem read.
   rpc GetVersionFile(GetEmberVersionFileRequest) returns (GetEmberVersionFileResponse) {}
 }
 
@@ -204,36 +202,6 @@ message EmberTimer {
 }
 
 message WatchEmberBoardRequest {}
-
-// A local review receipt is task_id@updated_at_ms. The per-task version
-// number increases on each completion and survives retention of older entries.
-message EmberVersion {
-  string task_id = 1;
-  uint32 version = 2;
-  int64 updated_at_ms = 3;
-  string title = 4;
-  string outcome = 5;
-  string branch = 6;
-  // Why files are unavailable, partial or limited to the primary checkout.
-  string warning = 7;
-}
-
-message ListEmberVersionsRequest {
-  string task_id = 1;
-}
-
-message ListEmberVersionsResponse {
-  repeated EmberVersion versions = 1;
-}
-
-message GetEmberVersionRequest {
-  string task_id = 1;
-  uint32 version = 2;
-}
-
-message GetEmberVersionResponse {
-  CompareWorktreeResponse comparison = 1;
-}
 
 message GetEmberVersionFileRequest {
   string task_id = 1;
