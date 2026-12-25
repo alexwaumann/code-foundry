@@ -1015,6 +1015,10 @@ export interface CommandTypes {
     create?: boolean;
     /** Let the user pick the place in the Mac's save dialog, in the window in front. The dialog opens in path's folder with its name filled in, and asks the user before it replaces a file, so give no etag and no create. With text or contents only. Refused with no window open, and in a browser, which has no such dialog. */
     saveAs?: boolean;
+    /** The id of a thread's request to edit the file, the one in the tab's location (ask.id): once the save stood, its thread is told that the file was saved, and the request ends. With neither text nor contents. When it had ended, or the thread could not be told, the file is saved all the same and the result's warning says why. */
+    tell?: string;
+    /** With tell: write nothing, since the user saved the file after the request (ask.saved), and tell while the file is still what that save left. Otherwise the error is changed, and nobody is told. */
+    saved?: boolean;
   }, FileWritten | null];
   /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
   "git.branch.delete": [{

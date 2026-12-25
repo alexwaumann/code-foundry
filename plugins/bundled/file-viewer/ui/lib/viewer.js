@@ -36,7 +36,7 @@ function Shown({ model, path, location, file, error, onRetry }) {
     const [sources, setSources] = useSharedPreference("source", none);
     // A line is in the source. The reader can still leave it for the kind's own look.
     const [left, setLeft] = useDraft("leftLine", null);
-    const toLine = !!location && left !== location.seq && !named?.keepsLook;
+    const toLine = !!location?.line && left !== location.seq && !named?.keepsLook;
     const there = file.exists && !file.dir;
     // A file of no kind is read as text. A kind may then take it by what is in it.
     const needs = !there ? null : !named || named.look && (toLine || sources[named.id]) ? "text" : named.read;
@@ -88,7 +88,7 @@ function Shown({ model, path, location, file, error, onRetry }) {
             return _jsx(State, { icon: FileX, title: `Binary file · ${formatSize(file.size)}`, detail: path });
         if (!source)
             return _jsx(kind.Body, { file: file, content: content, wrap: wrap, onDetails: onDetails, onBroken: address.onError, onSource: onSource, onRetry: onRetry, onProblem: setProblem, onCopy: onCopy }, refreshes);
-        return _jsx(Code, { className: "code", onSelect: setSelected, onTop: onTop, name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location && { start: location.line, end: location.endLine ?? location.line }, ...(location && { reveal: location.seq }) });
+        return _jsx(Code, { className: "code", onSelect: setSelected, onTop: onTop, name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location?.line ? { start: location.line, end: location.endLine ?? location.line } : null, ...(location?.line && { reveal: location.seq }) });
     }
     return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: file.media ? icons[file.media] : kind ? FileText : fileName(path).includes(".") ? FileCode : File, name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, copy: whole ? () => !source && copies.current?.() || read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, onEdit: file.editable ? () => void act(open.edit(path, line())) : null, onEditor: () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), children: there && [told || (needs === "address" ? "" : lines), formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ") }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
 }

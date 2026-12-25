@@ -623,7 +623,7 @@ describe("the place of each target", () => {
 
     it("lets the page go to a new location", async () => {
       const { deliver, view, grow, frame } = await waiting();
-      view.subscribe((s) => { if (s.location) window.scrollTo({ top: s.location.line * 20 }); });
+      view.subscribe((s) => { if (s.location?.line) window.scrollTo({ top: s.location.line * 20 }); });
       grow(4700);
       deliver("snapshot", { ...a, instance: "reader/file/file:1:/w/0.md", version: 2, location: { line: 60, seq: 1 } });
       frame();
@@ -648,7 +648,7 @@ describe("the place of each target", () => {
     const { deliver, view, frame, saved, to } = await opened();
     to(300);
     frame();
-    view.subscribe((s) => { if (s.location) window.scrollTo({ top: s.location.line * 20 }); });
+    view.subscribe((s) => { if (s.location?.line) window.scrollTo({ top: s.location.line * 20 }); });
     deliver("snapshot", { ...next, location: { line: 60, seq: 1 }, scroll: { x: 0, y: 2000 } });
     frame();
     frame();

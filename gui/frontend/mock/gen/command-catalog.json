@@ -4595,6 +4595,18 @@
           "type": "bool",
           "description": "Let the user pick the place in the Mac's save dialog, in the app's window in front: the path is where it opens and the name it suggests. Not from a thread",
           "values": []
+        },
+        {
+          "name": "tell",
+          "type": "string",
+          "description": "Without text: the request to edit the file (file.open --edit, its id) whose thread to tell that it was saved, once the save stood; the request then ends",
+          "values": []
+        },
+        {
+          "name": "saved",
+          "type": "bool",
+          "description": "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left",
+          "values": []
         }
       ],
       "result": [

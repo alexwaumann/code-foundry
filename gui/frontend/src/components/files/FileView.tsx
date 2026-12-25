@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EyeOff } from "lucide-react";
 import { lookAtPath } from "@/api/files";
 import { pageFailure } from "@/api/pageFailure";
@@ -8,17 +8,21 @@ import { leaveReaderAt } from "@/components/plugin/pageState";
 import { Button } from "@/components/ui/button";
 import { FileEmptyState } from "@/components/viewer/states";
 import { fileName, resolvePath } from "@/lib/filePath";
-import type { ViewLocation } from "@/pagelib/view";
+import type { LocationChange, ViewLocation } from "@/pagelib/view";
+import { setTabParams } from "@/shell/host";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { fileEditKey, useFileEdit } from "@/stores/fileEdit";
 import { readerPlaceOf } from "@/stores/fileFind";
 import { showFile, useFileShows } from "@/stores/fileShows";
 import { useChosenSurface } from "@/stores/pluginViews";
-import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { useThreadsStore } from "@/stores/threads";
+import { ASK_PARAMS, fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
+import { fileLocation } from "@/surfaces/pageLocation";
 import { FileTab } from "./FileTab";
 import { findMissing } from "./findMissing";
 import { previewKindOf } from "./previews/registry";
+import { useFileHold } from "./useFileHold";
 
 /**
  * A File tab's body: the app's own viewer (FileTab), or the page of the plugin chosen for it in
@@ -42,6 +46,8 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   const editing = session !== undefined;
   const page = previewKindOf(resolvePath(target.base, target.path), null)?.id === "html";
   const builtIn = !chosen || page || editing || !!(target.page || target.edit || target.ask || target.heldFor);
+  // Here, not in the viewer, so that a held tab moves whichever draws it, and the page hears why.
+  const held = useFileHold(target, panelKey);
   // The plugin gave way to the viewer: the user switched to it, or the page cannot be shown.
   // The viewer has one place here, whatever it is drawn for, so an edit that starts or ends
   // while it stands in for the page leaves it as it is.
@@ -59,7 +65,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
       {chosen && (!builtIn || gaveWay) && (
         // What the plugin's side has to say, such as Retry, is not for a file being edited.
         <div className={builtIn ? "hidden" : "contents"}>
-          <PageView key={shows} tabId={shownIn} target={target}>
+          <PageView key={shows} tabId={shownIn} target={target} held={held}>
             <GaveWay tell={setGaveWay} />
           </PageView>
         </div>
@@ -68,7 +74,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
           plugin's page there too, whose viewer must not start when the page goes. */}
       {(builtIn || gaveWay) && (page || !pane?.background) && (
         <Leaving tell={onLeave}>
-          <FileTab target={target} />
+          <FileTab target={target} held={held} />
         </Leaving>
       )}
     </>
@@ -92,15 +98,29 @@ function GaveWay({ tell }: { tell: (gaveWay: boolean) => void }) {
   return null;
 }
 
-function PageView({ tabId, target, children }: { tabId: string; target: FileTarget; children: ReactNode }) {
+function PageView({ tabId, target, held, children }: { tabId: string; target: FileTarget; held: string | null; children: ReactNode }) {
   const hidden = useShellPane()?.background;
+  const panelKey = usePanelKey();
   const path = usePagePath(target);
-  const { line, endLine, seq = 0 } = target;
-  const location = useMemo<ViewLocation | null>(() => (line ? { line, ...(endLine && { endLine }), seq } : null), [line, endLine, seq]);
+  const asker = useThreadsStore((s) => (target.ask ? (s.byId[target.ask.thread]?.name ?? "") : ""));
+  // The same object until something in it changes (Snapshot.location).
+  const json = JSON.stringify(fileLocation(target, asker, held));
+  const location = useMemo(() => JSON.parse(json) as ViewLocation | null, [json]);
+  const asked = target.ask?.id ?? "";
+  const fileTabId = fileTab(target).id;
+  // Dismiss: the request the page was shown ends, and not a newer one that came meanwhile.
+  const keep = useCallback(
+    (change: LocationChange) => {
+      if (change.ask !== null || !asked) return;
+      const end = withoutParams(ASK_PARAMS);
+      setTabParams(panelKey, fileTabId, (now) => (now.askId === asked ? end(now) : now));
+    },
+    [panelKey, fileTabId, asked],
+  );
   if (path === undefined) return hidden ? null : <Opening late />;
   if (path === null) return children;
   return (
-    <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location} notShownView={<NotShown tabId={tabId} path={path} />}>
+    <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location} keep={keep} notShownView={<NotShown tabId={tabId} path={path} />}>
       {children}
     </DefaultView>
   );

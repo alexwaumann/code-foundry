@@ -1171,6 +1171,8 @@ FileWriteArgs.Contents string `json:"contents,omitempty"`
 FileWriteArgs.Create bool `json:"create,omitempty"`
 FileWriteArgs.Etag string `json:"etag,omitempty"`
 FileWriteArgs.SaveAs bool `json:"saveAs,omitempty"`
+FileWriteArgs.Saved bool `json:"saved,omitempty"`
+FileWriteArgs.Tell string `json:"tell,omitempty"`
 FileWriteArgs.Text *string `json:"text,omitempty"`
 type FileWritten struct
 FileWritten.Cancelled bool `json:"cancelled,omitempty"`

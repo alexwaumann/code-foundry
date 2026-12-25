@@ -7,8 +7,9 @@ import type { CompareSource } from "@/api/compare";
 import { viewRoles } from "@/api/viewRoles";
 import { comparedPath, isRepoPath, type CheckedPath } from "@/lib/repoPath";
 import type { DiffSource } from "@/pagelib/operations";
-import type { DiffCommit, DiffLocation, LocationChange, PullRequestDiffLocation } from "@/pagelib/view";
+import type { DiffCommit, DiffLocation, LocationChange, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, sourceOfParam, type DiffTarget } from "./diffTarget";
+import type { FileTarget } from "./fileTarget";
 import type { PrDiffTarget } from "./prDiffTarget";
 
 /** A side of a Diff tab, as the location gives it. */
@@ -78,6 +79,22 @@ export function changeableNow({ path, head }: Readonly<Record<string, string>>):
   return { path: path ?? null, head: sideOf(sourceOfParam(head, DEFAULT_HEAD)) };
 }
 
+/**
+ * A File tab's location: its line, and what the tab is for, which the app's own viewer reads from
+ * the same params. A request lets a missing file be made. `threadName` is the asker's name now, and
+ * `readOnly` why the tab cannot edit (useFileHold). Null for a file opened with nothing more.
+ */
+export function fileLocation(t: FileTarget, threadName: string, readOnly: string | null): ViewLocation | null {
+  const location: ViewLocation = {
+    ...(t.line && { line: t.line, ...(t.endLine && { endLine: t.endLine }) }),
+    seq: (t.line && t.seq) || 0,
+    ...(t.edit && { edit: true as const }),
+    ...(t.ask && { create: true as const, ask: { id: t.ask.id, threadId: t.ask.thread, threadName, note: t.ask.note, ...(t.ask.saved && { saved: t.ask.saved }) } }),
+    ...(readOnly && { readOnlyReason: readOnly }),
+  };
+  return Object.keys(location).length > 1 ? location : null;
+}
+
 export function prDiffLocation(t: PrDiffTarget): PullRequestDiffLocation {
   return { ...(t.file && { path: t.file }), seq: t.seq ?? 0, ...markOf(t) };
 }
@@ -141,6 +158,10 @@ function checkedMembers(kind: string, change: Readonly<Record<string, unknown>>,
       const problem = value === null ? "" : sideProblem(value);
       if (problem) return `${name} ${problem}`;
       out[name] = value as DiffSource | null;
+    } else if (name === "ask") {
+      // The page ends the request when the user dismisses it; a thread makes one, never a page.
+      if (value !== null) return "ask can only be set to null, when the user dismissed the request";
+      out.ask = null;
     }
   }
   return out;

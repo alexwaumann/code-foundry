@@ -34,7 +34,7 @@ var (
 	}
 	internalArgs = []string{
 		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",
-		"file.write --saved", "file.write --tell", "page.export --replaces", "pane.close --next",
+		"page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest", "plugin.update --asked-offers",
 		"skill.install --asked-entry", "skill.setup --asked-setup", "skill.update --asked-offers",

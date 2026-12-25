@@ -8,6 +8,6 @@
 export const viewRoles = {
   "prs": { scopes: ["global"], setting: "plugins.pull_requests_view", reuse: false, keeps: {} },
   "pr": { scopes: ["pr"], setting: "plugins.pull_request_view", reuse: true, keeps: {} },
-  "file": { scopes: ["file"], setting: "plugins.file_view", reuse: true, keeps: {} },
+  "file": { scopes: ["file"], setting: "plugins.file_view", reuse: true, keeps: { "file": ["ask"] } },
   "diff": { scopes: ["worktree", "pr"], setting: "plugins.diff_view", reuse: true, keeps: { "worktree": ["base", "head", "path", "oldPath", "commit"], "pr": ["path"] } },
 } as const;

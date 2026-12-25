@@ -10168,14 +10168,12 @@
         {
           "name": "tell",
           "type": "ARG_TYPE_STRING",
-          "description": "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends",
-          "internal": true
+          "description": "Without text: the request to edit the file (file.open --edit, its id) whose thread to tell that it was saved, once the save stood; the request then ends"
         },
         {
           "name": "saved",
           "type": "ARG_TYPE_BOOL",
-          "description": "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left",
-          "internal": true
+          "description": "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"
         }
       ],
       "keybindings": [
