@@ -616,6 +616,56 @@ func TestComposerOpenText(t *testing.T) {
 	}
 }
 
+// workspaceList is a WorkspaceLister of fixed workspaces.
+type workspaceList []*v1.Workspace
+
+func (w workspaceList) List(context.Context) ([]*v1.Workspace, error) { return w, nil }
+
+// projectList is a ProjectLister of fixed projects.
+type projectList []*v1.Project
+
+func (p projectList) List(context.Context) ([]*v1.Project, error) { return p, nil }
+
+// composer.open names a project and a workspace as other verbs do, by id or name, keeps their
+// ids (the composer reads its params as ids), and refuses one that does not exist.
+func TestComposerOpenNames(t *testing.T) {
+	reg, store := newRegistry(), layouttest.New(nil)
+	ws := workspaceList{{Id: "ws-1", Name: "Login"}}
+	projects := projectList{{Id: "pj-1", Name: "web"}}
+	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: &commandtest.Thread{}, Projects: projects, Workspaces: ws}); err != nil {
+		t.Fatal(err)
+	}
+	// As RegisterProject's: a ref it does not know passes, for the command to report.
+	reg.SetRefResolver(command.ProjectID, func(_ context.Context, _, ref string) (string, error) {
+		if ref == "web" {
+			return "pj-1", nil
+		}
+		return ref, nil
+	})
+	store.Put(seeded())
+	params := func(args map[string]string) map[string]string {
+		t.Helper()
+		res, err := reg.Invoke(context.Background(), fromApp, "composer.open", args)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		_, _, tb := store.Snapshot().State.FindTab(res.LayoutTab)
+		return tb.Params
+	}
+	if p := params(map[string]string{"project": "web"}); p["project"] != "pj-1" {
+		t.Errorf("--project web: params %v", p)
+	}
+	if p := params(map[string]string{"workspace": "login"}); p["workspace"] != "ws-1" {
+		t.Errorf("--workspace login: params %v", p)
+	}
+	if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", map[string]string{"project": "nope"}); !errors.Is(err, command.ErrInvalidArgs) {
+		t.Errorf("--project nope: %v, want an invalid argument", err)
+	}
+	if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", map[string]string{"workspace": "nope"}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("--workspace nope: %v, want not found", err)
+	}
+}
+
 // tab.rename gives a terminal tab a name of its own and --auto (or an empty name) gives it back
 // its automatic one. A thread's tab renames the thread. Other kinds take no name; the two flags
 // together are refused; from inside a thread the tab must be named.

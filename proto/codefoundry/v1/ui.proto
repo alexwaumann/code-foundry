@@ -207,7 +207,8 @@ message UiIntent {
   // ShowThreadItem scrolls a thread's conversation to one of its items, its row at the top
   // (thread.open --item, after the thread's tab). A window whose thread is not on screen, or
   // whose log does not have the item yet, does it once both hold; a later one for the thread
-  // replaces it.
+  // replaces it. The daemon sends none for a thread on screen when the user is not taken there:
+  // what they are reading stays where it is.
   message ShowThreadItem {
     string thread_id = 1;
     // The item's id (ThreadItem.id).
@@ -247,6 +248,10 @@ message UiIntent {
     string thread_id = 1;
     // The run's id (ThreadAgentRun.id, Claude's agent id).
     string run_id = 2;
+    // The user is not taken to the thread (a thread's or a page's open without focus), and no
+    // window shows it: the window selects nothing, and shows the run when the user next
+    // selects the thread there (a later one replaces it).
+    bool when_selected = 3;
   }
 
   // ShowView opens a named GUI view: "help", "settings", "usage". "settings.<page

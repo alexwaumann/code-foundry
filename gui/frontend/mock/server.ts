@@ -94,6 +94,7 @@
  *        /__mock/thread/finish[?total=1.5&turnCost=1.5&model=claude-sonnet-5] (the turn_end's figures) |
  *        /__mock/thread/tool?command=…|name=…&input=<json>[&done=1] (a tool call that starts running now, a live turn's running row;
  *        done=1: one that already finished) |
+ *        /__mock/thread/turn?text=… (a turn that already ran, at once: that message, the scripted reply and the turn's end) |
  *        /__mock/thread/fail-turn[?subtype=error_max_turns] (the next message's turn ends in error
  *        before any text; default error_during_execution);
  *        /__mock/thread/api-error[?text=…] (the next message's turn ends with Claude Code's API-error
@@ -1523,6 +1524,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "POST /__mock/thread/tool":
       // A tool call that starts running now: name (Bash) and its input as JSON, or a Bash command.
       world.logs.runTool(q.get("id") ?? "s-r1", q.get("name") ?? "Bash", q.has("input") ? (JSON.parse(q.get("input") ?? "{}") as object) : { command: q.get("command") ?? "make check" }, q.get("done") === "1");
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/thread/turn":
+      world.logs.pastTurn(q.get("id") ?? "s-r1", q.get("text") ?? "");
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/thread/delta":

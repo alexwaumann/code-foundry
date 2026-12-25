@@ -78,7 +78,7 @@ beforeEach(() => {
   useThreadsStore.setState({ byId: { s1: thread("s1"), s2: thread("s2") }, order: ["s1", "s2"] });
   useThreadStore.setState({ logs: {} });
   setLog("s1", ITEMS, RUNS);
-  useSubagentViewStore.setState({ viewing: null, focusSeq: 0 });
+  useSubagentViewStore.setState({ viewing: null, later: null, focusSeq: 0 });
   useUiStore.setState({ selection: { kind: "thread", id: "s1" }, promptFocusSeq: 0, palette: { ...useUiStore.getState().palette, open: false } });
 });
 
@@ -187,11 +187,30 @@ describe("commands and intents", () => {
 
   it("UiIntent.ShowAgentRun shows the run, ShowView agent.up leaves it", () => {
     useUiStore.setState({ selection: HOME });
-    applyIntent({ kind: "showAgentRun", threadId: "s1", runId: "a2" });
+    applyIntent({ kind: "showAgentRun", threadId: "s1", runId: "a2", whenSelected: false });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s1" });
     expect(getViewing()).toEqual({ threadId: "s1", runId: "a2" });
     applyIntent({ kind: "showView", name: "agent.up" });
     expect(getViewing()).toBeNull();
+  });
+
+  it("a run for when the thread is selected (the user not taken there) selects nothing, and shows on the thread's next selection", () => {
+    applyIntent({ kind: "showAgentRun", threadId: "s2", runId: "x9", whenSelected: true });
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s1" });
+    expect(getViewing()).toBeNull();
+    useUiStore.getState().select({ kind: "view", name: "projects" });
+    expect(getViewing()).toBeNull();
+    useUiStore.getState().select({ kind: "thread", id: "s2" });
+    expect(getViewing()).toEqual({ threadId: "s2", runId: "x9" });
+    // Shown once: leaving and coming back shows the thread.
+    useUiStore.getState().select({ kind: "thread", id: "s1" });
+    useUiStore.getState().select({ kind: "thread", id: "s2" });
+    expect(getViewing()).toBeNull();
+  });
+
+  it("a run for when the thread is selected shows now in a window that has it selected", () => {
+    applyIntent({ kind: "showAgentRun", threadId: "s1", runId: "a2", whenSelected: true });
+    expect(getViewing()).toEqual({ threadId: "s1", runId: "a2" });
   });
 
   it("thread.agent.up is presented in this window", () => {

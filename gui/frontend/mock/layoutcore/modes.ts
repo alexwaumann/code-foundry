@@ -46,6 +46,10 @@ export function singleBeside(): never {
   fail("failed_precondition", SINGLE_BESIDE);
 }
 
+/** errSingleSize's words: under Single an edge replaces the thread shown, in no new pane of a size. */
+export const SINGLE_SIZE =
+  "threads open as single (setting layout.threads_open_as): a space shows one thread at a time, so a thread or a composer replaces the one shown, in no new pane of a size; open it without a size, or set layout.threads_open_as to panes";
+
 /** admits: placement may add tb to p under the mode. */
 export function admits(t: Tx, p: Node | null | undefined, tb: Tab): boolean {
   if (!panesMode(t.opts.mode) || !p) return true;
@@ -72,8 +76,8 @@ export function replaceIn(t: Tx, sp: Space, pIn: Node, tb: Tab, w: number, h: nu
   res.closed = [...(res.closed ?? []), old];
 }
 
-/** newPane: tb in a new pane of sp; fold says it opened folded for want of room. */
-export function newPane(t: Tx, sp: Space, anchor: Node | null, edge: Edge, tb: Tab, first: string, w: number, h: number): { pane: Node; fold: boolean } {
+/** newPane: tb in a new pane of sp, taking frac of the room (0: the kind's size); fold says it opened folded for want of room. */
+export function newPane(t: Tx, sp: Space, anchor: Node | null, edge: Edge, frac: number, tb: Tab, first: string, w: number, h: number): { pane: Node; fold: boolean } {
   if (!sp.root) {
     let id = first;
     if (!id || findPane(t.st, id)) id = t.newID("p-");
@@ -82,8 +86,8 @@ export function newPane(t: Tx, sp: Space, anchor: Node | null, edge: Edge, tb: T
     return { pane: np, fold: false };
   }
   const np: Node = { t: "pane", id: t.newID("p-"), tabs: [tb], active: tb.id };
-  if (anchor) insertBeside(sp, anchor.id, edge, np, 0, t.newID("s-"));
-  else toOuter(t, sp, np, edge, 0, w, h);
+  if (anchor) insertBeside(sp, anchor.id, edge, np, frac, t.newID("s-"));
+  else toOuter(t, sp, np, edge, frac, w, h);
   const fold = !fits(sp.root, w, h);
   if (fold) np.collapsed = true;
   else delete np.collapsed;
@@ -98,8 +102,8 @@ export function refold(t: Tx, id: string): void {
   t.revealed = t.revealed.filter((r) => r !== id);
 }
 
-/** seat: thread-like tb (prepared) into sp under Panes and Single; its pane. */
-export function seat(t: Tx, sp: Space, tb: Tab, intoIn: Node | null, anchor: Node | null, edgeIn: Edge | "", w: number, h: number, res: Result): Node {
+/** seat: thread-like tb (prepared) into sp under Panes and Single; its pane (a new one takes frac of the room). */
+export function seat(t: Tx, sp: Space, tb: Tab, intoIn: Node | null, anchor: Node | null, edgeIn: Edge | "", frac: number, w: number, h: number, res: Result): Node {
   let into = intoIn;
   let edge = edgeIn;
   if (!into && !anchor && !edge) into = threadPane(sp) ?? null;
@@ -116,7 +120,7 @@ export function seat(t: Tx, sp: Space, tb: Tab, intoIn: Node | null, anchor: Nod
   let first = "";
   const ts = t.st.threads?.[tb.thread ?? ""];
   if (tb.kind === "thread" && ts?.remembered) first = ts.remembered.pane ?? "";
-  const { pane, fold } = newPane(t, sp, anchor, edge as Edge, tb, first, w, h);
+  const { pane, fold } = newPane(t, sp, anchor, edge as Edge, frac, tb, first, w, h);
   res.rule = rule;
   if (fold) res.collapsed = true;
   else delete res.collapsed;
@@ -157,6 +161,8 @@ export function openPanes(t: Tx, o: Op, preview: boolean, snoozed: boolean): Res
   const beside = (o.beside as string | undefined) ?? "";
   const edgeArg = (o.edge as Edge | undefined) ?? "";
   const parent = (o.parent as string | undefined) ?? "";
+  const size = (o.size as number | undefined) ?? 0;
+  if (single && size > 0) fail("failed_precondition", SINGLE_SIZE);
   if (beside) {
     if (single) singleBeside();
     anchor = paneFor(t, sp, beside);
@@ -206,7 +212,7 @@ export function openPanes(t: Tx, o: Op, preview: boolean, snoozed: boolean): Res
   t.prepare(sp, tb);
   if (preview) tb.preview = true;
   res.tab = tb.id;
-  seat(t, sp, tb, into, anchor, edge, w, h, res);
+  seat(t, sp, tb, into, anchor, edge, size, w, h, res);
   if (!snoozed && !(preview && o.child === true)) {
     restore(t, sp, thread, w, h, res);
     freshQuick(t, thread, res);
@@ -225,8 +231,9 @@ export function setThreadSpace(t: Tx, thread: string, space: string): void {
   (t.st.threads[thread] ??= { space }).space = space;
 }
 
-/** placeComposer: composer tb (prepared, not open) under Panes and Single; an edge as a thread's open takes one (Single: none). */
-export function placeComposer(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, edgeIn: Edge | "", w: number, h: number): Result {
+/** placeComposer: composer tb (prepared, not open) under Panes and Single; an edge and frac as a thread's open takes them (Single: no edge, and frac refused). */
+export function placeComposer(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, edgeIn: Edge | "", frac: number, w: number, h: number): Result {
+  if (frac > 0 && t.opts.mode === "single") fail("failed_precondition", SINGLE_SIZE);
   let into: Node | null = null;
   let anchor: Node | null = null;
   let edge: Edge | "" = edgeIn;
@@ -238,7 +245,7 @@ export function placeComposer(t: Tx, sp: Space, chosen: Node | null, tb: Tab, fo
     edge = "left";
   }
   const res: Result = { space: sp.id, tab: tb.id };
-  const pane = seat(t, sp, tb, into, anchor, edge, w, h, res);
+  const pane = seat(t, sp, tb, into, anchor, edge, frac, w, h, res);
   t.show(sp, pane, tb.id, focus);
   if (res.collapsed) refold(t, pane.id);
   res.pane = pane.id;
@@ -253,7 +260,7 @@ export function surfacePane(t: Tx, sp: Space, from: Node, tb: Tab, w: number, h:
       return { pane: p, fold: false };
     }
   }
-  return newPane(t, sp, from, "right", tb, "", w, h);
+  return newPane(t, sp, from, "right", 0, tb, "", w, h);
 }
 
 function anyConformed(c: Conformed): boolean {

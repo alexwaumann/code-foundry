@@ -30,20 +30,32 @@ async function openThread(page: Page): Promise<void> {
   await expect(pane(page).locator('[data-testid="thread-text"][data-final]').last()).toBeVisible();
 }
 
+/** How many items the window holds of s-r1's conversation (the rows may not render: the list can be scrolled up). */
+const items = (page: Page) =>
+  page.evaluate(async () => {
+    const m = await (window as unknown as { __cfModule: (p: string) => Promise<{ useThreadStore: { getState: () => { logs: Record<string, { order: string[] }> } } }> }).__cfModule("/src/stores/thread.ts");
+    return m.useThreadStore.getState().logs["s-r1"]?.order.length ?? 0;
+  });
+
 /** Sends a message through the composer and waits for its turn to end. */
 async function send(page: Page, text: string): Promise<void> {
-  const items = () =>
-    page.evaluate(async () => {
-      const m = await (window as unknown as { __cfModule: (p: string) => Promise<{ useThreadStore: { getState: () => { logs: Record<string, { order: string[] }> } } }> }).__cfModule("/src/stores/thread.ts");
-      return m.useThreadStore.getState().logs["s-r1"]?.order.length ?? 0;
-    });
-  const before = await items();
+  const before = await items(page);
   await threadPrompt(page).click();
   await page.keyboard.insertText(text);
   await page.keyboard.press("Enter");
-  // The message, a reply and the turn's end (the rows may not render: the list can be scrolled up).
-  await expect.poll(items).toBeGreaterThanOrEqual(before + 3);
+  // The message, a reply and the turn's end.
+  await expect.poll(() => items(page)).toBeGreaterThanOrEqual(before + 3);
   await expect(page.getByTestId("thread-working")).toHaveCount(0);
+}
+
+/**
+ * A turn that already ran arrives at once: for a test about where the list stays, which
+ * neither the composer nor the scripted reply's second of streaming is part of.
+ */
+async function said(page: Page, text: string): Promise<void> {
+  const before = await items(page);
+  await mockPost(`thread/turn?text=${encodeURIComponent(text)}`);
+  await expect.poll(() => items(page)).toBeGreaterThanOrEqual(before + 3);
 }
 
 /** The fold box of the message holding `text`. */
@@ -148,9 +160,9 @@ test("a pinned list's newest message: Show more keeps its top, stops following t
 
 test("scrolled up: Show more keeps the text's top with the top off screen; Show less keeps the top in view, or the button when the top is off screen", async ({ page }) => {
   await openThread(page);
-  await send(page, longMessage(12));
-  await send(page, "something after it");
-  await send(page, "and more after that");
+  await said(page, longMessage(12));
+  await said(page, "something after it");
+  await said(page, "and more after that");
   const box = fold(page, "the end of it");
   const button = toggle(page, "the end of it");
 
@@ -165,9 +177,9 @@ test("scrolled up: Show more keeps the text's top with the top off screen; Show 
   await expect(box).toBeInViewport();
 
   // A shorter message, all of it on screen: Show less keeps its top.
-  await send(page, longMessage(5, "a medium one"));
-  await send(page, longMessage(12, "long below it"));
-  await send(page, "after them");
+  await said(page, longMessage(5, "a medium one"));
+  await said(page, longMessage(12, "long below it"));
+  await said(page, "after them");
   const medium = fold(page, "a medium one");
   await toggle(page, "a medium one").click();
   await wheelTo(page, medium, 30);

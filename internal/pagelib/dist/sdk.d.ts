@@ -2225,9 +2225,9 @@ declare module "@cf/view" {
       /** Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did. Changes no watch: the result does not wait. */
       "composer.open": [
           {
-              /** The project the thread starts in: its id, as project.list gives it. */
+              /** The project the thread starts in: its id or its name, as project.list gives them. */
               project?: string;
-              /** The workspace the thread starts in: its id, as workspace.list gives it. */
+              /** The workspace the thread starts in: its id or its name, as workspace.list gives them. */
               workspace?: string;
               /** The id of a thread that the new one starts like. */
               like?: string;
@@ -2671,14 +2671,14 @@ declare module "@cf/view" {
           },
           ThreadArtifactLinked | null
       ];
-      /** Opens a thread's tab, or shows the one it has. Changes no watch: the result does not wait. */
+      /** Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above. Changes no watch: the result does not wait. */
       "thread.open": [
           {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
+              /** The thread (or a unique suffix of 4+ characters); a plugin's page in a thread's tab has its id from its view */
               thread: string;
-              /** Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread.read gives them. */
+              /** Then show this message, scrolled to the top of the conversation in each window that shows the thread, or when it next shows there: its id or its ordinal (#12), as thread.read gives them. A thread the user has on screen stays where they are reading unless they are taken there (focus), and the answer says so */
               item?: string;
-              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
               focus?: boolean;
           },
           NavigationResult
@@ -2724,10 +2724,10 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Shows the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread. usage.get has the numbers. Changes no watch: the result does not wait. */
+      /** Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers. Changes no watch: the result does not wait. */
       "usage.open": [
           {
-              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
               focus?: boolean;
           },
           NavigationResult

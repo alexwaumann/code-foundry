@@ -6,7 +6,7 @@ import { runCommandForResult } from "./commands";
 import { getUiContext } from "./context";
 import { notifyLinkAction, showingPage } from "./notifyLinks";
 import { usePluginsStore } from "./plugins";
-import { showAgentRun } from "./subagentView";
+import { showAgentRun, showAgentRunWhenSelected } from "./subagentView";
 import { showThreadItem } from "./itemReveal";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
@@ -121,7 +121,12 @@ export function applyIntent(intent: UiIntentView): void {
       void runCommandForResult(intent.name, intent.args, { ctx: intent.context ?? getUiContext(), caller: callerName(intent.caller) });
       break;
     case "showAgentRun":
-      // thread.open --agent: the thread selected, one of its runs shown read-only.
+      // thread.open --agent: the thread selected, one of its runs shown read-only; or, when the
+      // user is not taken there, the run kept for when they select the thread.
+      if (intent.whenSelected) {
+        showAgentRunWhenSelected(intent.threadId, intent.runId);
+        break;
+      }
       clearPendingFocus();
       showAgentRun(intent.threadId, intent.runId);
       break;

@@ -31,6 +31,13 @@ func layoutThreadArg(required bool) ArgSpec {
 	return s
 }
 
+// threadOpenArg is thread.open's thread, which a page names too.
+func threadOpenArg() ArgSpec {
+	s := layoutThreadArg(true)
+	s.Description += "; a plugin's page in a thread's tab has its id from its view"
+	return s
+}
+
 // threadID is the thread a verb names, checked to exist.
 func (l layout) threadID(ctx context.Context, uctx Context, a Args) (string, error) {
 	id, _, err := l.namedThread(ctx, uctx, a)
@@ -113,35 +120,38 @@ func (l layout) threadCommands() []Command {
 	return []Command{
 		{
 			Name: "thread.open", Title: "Open Thread", Category: layoutCategory,
+			Page: &PageAction{Navigation: true},
 			JSON: reflect.TypeFor[pageapi.NavigationResult](),
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
-				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: " +
-				"that pane, at --index from 0; --beside: a new pane beside a pane, a tab's or a thread's, on --edge (default: right), --size of the room; --outer: a new pane on " +
-				"that edge of the whole pane area), in place of the space's composer when that is all the space shows. An " +
-				"archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open " +
-				"when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the " +
-				"user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, " +
-				"or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until the user keeps it, or a move, a send or its surfaces keep it. " +
-				"The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread " +
-				"replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new " +
-				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
-				"own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). " +
-				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above. " +
-				"--item then scrolls its conversation to that message, its row at the top, in each window that shows the thread, or when the thread next shows there.",
+				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the " +
+				"space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. " +
+				"The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting " +
+				"layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in " +
+				"the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), " +
+				"which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's " +
+				"one thread pane; under tabs (the default) it opens as a tab as above.",
+			// What a page gives (Page): the thread, an item and whether a click takes the user there.
 			Args: []ArgSpec{
-				layoutThreadArg(true),
-				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
+				threadOpenArg(),
+				notForPages(paneIDArg("pane", "The pane its tab opens in, in the thread's space (an archived thread's: in that pane's space); under "+
+					"layout.threads_open_as panes a pane without a thread gets it in a new pane on its left")),
 				{Name: "index", Type: Int, CLIOnly: true, Description: "With --pane: its place in the strip, from 0 (default: after the active tab)"},
 				notForPages(ArgSpec{Name: "beside", Type: String, ID: BesideID, Description: "In a new pane beside this pane, or beside the pane of this tab or of this thread's tab, " +
 					"in the thread's space (default edge: right; refused when layout.threads_open_as is single)" + IDHelp}),
 				notForPages(edgeArg("edge", "With --beside: the side it goes on, of that pane or tab's pane (default: right)")),
 				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space")),
-				notForPages(sizeArg),
-				focusArg,
-				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
-				{Name: "item", Type: String, Description: "Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread read gives them"},
-				notForPages(ArgSpec{Name: "agent", Type: String, Description: "Then show one of the thread's subagent runs read-only, under the thread (prompt, work log, report): " +
-					"its id from thread agents --json, or its start"}),
+				notForPages(ArgSpec{Name: sizeArg.Name, Type: sizeArg.Type, Description: sizeArg.Description + "; refused when layout.threads_open_as is single, " +
+					"where every open replaces the thread shown"}),
+				{Name: "preview", Type: Bool, CLIOnly: true, Description: "The user's own, without a place: an archived or snoozed thread, or a child (a thread " +
+					"another thread created, while that creator exists), opens as the space's preview tab, replacing the last one, until the user keeps it, " +
+					"or a move, a send or its surfaces keep it (otherwise a kept tab)"},
+				{Name: "item", Type: String, Description: "Then show this message, scrolled to the top of the conversation in each window that shows the thread, or " +
+					"when it next shows there: its id or its ordinal (#12), as thread.read gives them. A thread the user has on screen stays where they are " +
+					"reading unless they are taken there (--focus), and the answer says so"},
+				notForPages(ArgSpec{Name: "agent", Type: String, Description: "Then show one of the thread's subagent runs read-only in its place (prompt, work log, " +
+					"report): its id from thread agents --json, or its start. A thread the user has on screen stays as it is unless they are taken " +
+					"there (--focus), and the answer says so; one that is not shows the run when the user next selects it"}),
+				navFocus(focusArg),
 				{Name: "from", Type: String, ID: ThreadID, Internal: ForWindow, Description: "The thread the user opened it from: when that thread created it, under " +
 					"layout.threads_open_as panes it opens beside that thread's pane instead of replacing a thread" + IDHelp},
 			},
@@ -227,6 +237,9 @@ func (l layout) threadCommands() []Command {
 				}
 				focus := wantsFocus(uctx, a)
 				op.Focus = focus
+				// A thread the user has on screen keeps their place in it unless they are taken
+				// there: read before the open, which may put it on screen.
+				reading := !focus && l.onScreen(id)
 				c, err := l.apply(ctx, op, !focus)
 				if err != nil {
 					return Result{}, err
@@ -260,13 +273,28 @@ func (l layout) threadCommands() []Command {
 				}
 				// After the tab's own commit: a window then has the thread's tab when the scroll
 				// comes, and one that does not show it does it once it does.
-				if item != "" && l.emitter != nil {
+				switch {
+				case item == "" || l.emitter == nil:
+				case reading:
+					msg += notMoved("item " + item)
+				default:
 					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowThreadItem_{ShowThreadItem: &v1.UiIntent_ShowThreadItem{ThreadId: id, ItemId: item}}})
 					msg += "; at item " + item
+					if !focus {
+						msg += " once the thread shows"
+					}
 				}
-				if run != nil && l.emitter != nil {
-					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId()}}})
-					msg += "; showing subagent run " + run.GetId()
+				switch {
+				case run == nil || l.emitter == nil:
+				case reading:
+					msg += notMoved("subagent run " + run.GetId())
+				default:
+					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId(), WhenSelected: !focus}}})
+					if focus {
+						msg += "; showing subagent run " + run.GetId()
+					} else {
+						msg += "; subagent run " + run.GetId() + " shows when the user next selects the thread"
+					}
 				}
 				res := layoutResult(uctx, c, msg)
 				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
@@ -333,6 +361,13 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	out, _ := res.JSON.(pageapi.ThreadBatch)
 	res.JSON = SpaceMoveResult{ThreadBatch: out, Revision: int64(last.Rev), Changed: last.Changed}
 	return res, nil
+}
+
+// notMoved is thread.open's word for what it did not show (an item, a subagent run): the user
+// has the thread on screen and the call does not take them there, so their place stays.
+func notMoved(what string) string {
+	return "; " + what + " not shown: the user has the thread on screen and this call does not take them there, so " +
+		"their place in it stays (--focus takes them there: give it when they asked for that)"
 }
 
 // agentRun is the subagent run of thread id that thread.open --agent names: its id, or its start.

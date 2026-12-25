@@ -777,7 +777,7 @@ function newThreadBeside(t: Tx, o: Op, params: Record<string, string> | undefine
     tb = same;
   }
   const [w, h] = viewport(num(o, "w"), num(o, "h"));
-  const { pane: np, fold } = newPane(t, sp, anchor, "right", tb, "", w, h);
+  const { pane: np, fold } = newPane(t, sp, anchor, "right", 0, tb, "", w, h);
   t.show(sp, np, tb.id, focus);
   if (fold) refold(t, np.id);
   const res: Result = { space: sp.id, pane: np.id, tab: tb.id, rule: "edge" };

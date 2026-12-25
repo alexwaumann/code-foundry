@@ -251,7 +251,8 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterSearch(r, command.SearchDeps{Search: d.Search, Wait: d.SearchWait}),
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
 		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
-		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter}),
+		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter,
+			Viewed: d.Presence.Viewed, Projects: d.Project, Workspaces: d.Workspace}),
 		command.RegisterThreadNext(r, command.ThreadNextDeps{Orders: d.Sidebar, Layout: d.Layout, Thread: d.Thread, Emitter: d.Emitter}),
 	)
 	// Last: a read with a command of its own above keeps that one.
