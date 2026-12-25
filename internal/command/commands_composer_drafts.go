@@ -3,28 +3,35 @@ package command
 import (
 	"context"
 	"fmt"
+	"unicode/utf8"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// The composer as a tab and its drafts. composer.new is the shell's New thread: it focuses the
-// space's empty composer or opens one. The draft verbs are the composer's and the sidebar row's:
-// the composer starts, relabels and clears its draft as the user types; the row opens or discards
-// it. So the draft verbs are the window's alone (ForWindow): a draft is the user's, and a model
-// starts threads with thread.new.
+// The composer as a tab and its drafts. composer.open is the shell's New thread: it focuses the
+// space's empty composer or opens one, filled in with --text for the user to send. The draft
+// verbs are the composer's and the sidebar row's: the composer starts, relabels and clears its
+// draft as the user types; the row opens or discards it. So the draft verbs are the window's
+// alone (ForWindow): a draft is the user's, and a model starts threads with thread.new.
 
 func draftArg() ArgSpec {
 	return positional(ArgSpec{Name: "draft", Type: String, ID: DraftID, Required: true, Description: "The draft" + IDHelp})
 }
 
+// AskThemeText is what the Themes page's Ask the model puts in a new No project composer, and
+// the palette's Ask the Model for a Theme: the user goes on with the theme in their words, and
+// the code-foundry skill has how to make one.
+const AskThemeText = "Make a color theme for Code Foundry and apply it: "
+
 func (l layout) composerCommands() []Command {
 	return []Command{
 		{
-			Name: "composer.new", JSON: layoutJSON, Title: "New Thread in a Tab", Category: layoutCategory,
+			Name: "composer.open", JSON: layoutJSON, Title: "New Thread in a Tab", Category: layoutCategory,
 			Description: "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an " +
 				"empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of " +
 				"that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as " +
-				"is single). --project, --workspace or --like say what the thread will start from.",
+				"is single). --project, --workspace, --like or --no-project say what the thread will start from; without them " +
+				"the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
 			Args: []ArgSpec{
 				spaceArg("The space (default: the pane's, else the current one)"),
 				paneIDArg("pane", "The pane it opens in"),
@@ -33,8 +40,15 @@ func (l layout) composerCommands() []Command {
 				{Name: "project", Type: String, Description: "The project the thread starts in"},
 				{Name: "workspace", Type: String, Description: "The workspace the thread starts in"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "A thread the new one starts like" + IDHelp},
+				{Name: "no-project", Type: Bool, Description: "The thread starts in no project, in your home folder"},
+				{Name: "text", Type: String, FileOrStdin: true, Description: "Text in the composer, not sent: a draft the user reads, edits and sends" + FileInput},
 				focusArg,
 			},
+			Rows: []Row{{
+				Args: map[string]string{"no-project": "true", "text": AskThemeText}, Title: "Ask the Model for a Theme…", Category: "Settings",
+				Description: "Open a new thread's composer to describe the color theme you want: the model makes it, saves it and applies it, " +
+					"and the thread shows it as a card with Undo and Edit.",
+			}},
 			NoPalette: true, NoIndex: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				params := map[string]string{}
@@ -43,18 +57,31 @@ func (l layout) composerCommands() []Command {
 						params[k] = v
 					}
 				}
-				if len(params) == 0 {
-					params = nil
+				if a.Bool("no-project") && len(params) > 0 {
+					return Result{}, InvalidArg("no-project", "a thread in no project has no --project, --workspace or --like")
+				}
+				text := a.String("text")
+				if n := utf8.RuneCountInString(text); n > composerStageMost {
+					return Result{}, InvalidArg("text", "is %d characters, more than %d", n, composerStageMost)
 				}
 				if a.String("beside") != "" && a.String("pane") != "" {
 					return Result{}, InvalidArg("beside", "--beside is a place of its own: no --pane")
 				}
-				focus := wantsFocus(uctx, a)
-				c, err := l.apply(ctx, &core.NewThread{Space: a.String("space"), Pane: a.String("pane"), Beside: a.String("beside"), Params: params, Focus: focus}, !focus)
+				op := &core.NewThread{Space: a.String("space"), Pane: a.String("pane"), Beside: a.String("beside"), Params: params, Text: text, Focus: wantsFocus(uctx, a)}
+				switch {
+				case a.Bool("no-project"):
+					op.Params = map[string]string{} // none: the composer of no project
+				case len(params) == 0:
+					op.Params = nil // the composer starts from what it did
+				}
+				c, err := l.apply(ctx, op, !op.Focus)
 				if err != nil {
 					return Result{}, err
 				}
 				msg := fmt.Sprintf("composer tab %s in pane %s of space %s", c.Result.Tab, c.Result.Pane, c.Result.Space)
+				if text != "" {
+					msg += ", filled in"
+				}
 				if c.Result.Collapsed {
 					msg += " (folded: no room for another open pane)"
 				}

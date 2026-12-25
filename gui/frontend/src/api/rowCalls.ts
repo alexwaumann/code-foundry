@@ -25,3 +25,5 @@ export const MOVE_PICK = "thread.move --pick";
 export const NEW_LIKE = "thread.new --like active";
 /** Regenerate Thread Name. */
 export const RENAME_AUTO = "thread.rename --auto";
+/** Ask the Model for a Theme…: the Themes page's Ask the model gives composer.open the same text (themeCards' ASK_THEME_TEXT). */
+export const ASK_THEME = "composer.open --no-project --text 'Make a color theme for Code Foundry and apply it: '";

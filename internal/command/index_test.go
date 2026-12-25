@@ -20,7 +20,7 @@ import (
 //     top bar (space.move).
 //   - The shell window's terminal keys (terminal.quick, terminal.cycle): the user's view; a
 //     model starts shells with terminal.new.
-//   - The shell's composer and its drafts (composer.new, composer.draft.*): a model starts
+//   - The shell's composer and its drafts (composer.open, composer.draft.*): a model starts
 //     threads with thread.new.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
 //     `help notification post`), with no text steering agents to it.
@@ -33,7 +33,7 @@ import (
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
-	"composer.history", "composer.new",
+	"composer.history", "composer.open",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",

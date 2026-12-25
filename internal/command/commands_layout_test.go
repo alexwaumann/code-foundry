@@ -539,13 +539,13 @@ func TestLayoutWithoutAStore(t *testing.T) {
 // text makes it a draft the space lists, and the row's verbs open and discard it.
 func TestLayoutComposerDrafts(t *testing.T) {
 	f := newLayoutFixture(t)
-	res := f.must(t, fromApp, "composer.new", map[string]string{"project": "pj-1"})
+	res := f.must(t, fromApp, "composer.open", map[string]string{"project": "pj-1"})
 	tab := res.JSON.(command.LayoutResult).TabID
 	if f.focus() != "sp-main/p-left/"+tab {
-		t.Fatalf("composer.new: focus %s, tab %s", f.focus(), tab)
+		t.Fatalf("composer.open: focus %s, tab %s", f.focus(), tab)
 	}
-	if again := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult); again.TabID != tab {
-		t.Fatalf("a second composer.new opened %s; want the empty composer %s", again.TabID, tab)
+	if again := f.must(t, fromApp, "composer.open", nil).JSON.(command.LayoutResult); again.TabID != tab {
+		t.Fatalf("a second composer.open opened %s; want the empty composer %s", again.TabID, tab)
 	}
 	res = f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "id": "d-first0001", "label": "Fix"})
 	if res.JSON.(command.LayoutResult).DraftID != "d-first0001" {
@@ -570,6 +570,48 @@ func TestLayoutComposerDrafts(t *testing.T) {
 	}
 	if _, err := f.run(t, fromApp, "composer.draft.clear", map[string]string{"draft": "d-first0001"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("clear a discarded draft: %v", err)
+	}
+}
+
+// composer.open --text fills the empty composer in: the text waits in its params until a window
+// makes it a draft, which keeps the target and drops the text. --no-project is the composer of
+// no project; without a target the composer keeps the one it had.
+func TestComposerOpenText(t *testing.T) {
+	f := newLayoutFixture(t)
+	params := func(tab string) map[string]string {
+		_, _, tb := f.state().FindTab(tab)
+		if tb == nil {
+			t.Fatalf("no tab %s", tab)
+		}
+		return tb.Params
+	}
+	tab := f.must(t, fromApp, "composer.open", map[string]string{"project": "pj-1"}).JSON.(command.LayoutResult).TabID
+	res := f.must(t, fromCLI, "composer.open", map[string]string{"text": "Fix the login"})
+	if got := res.JSON.(command.LayoutResult).TabID; got != tab {
+		t.Fatalf("the text went to %s, not the empty composer %s", got, tab)
+	}
+	if p := params(tab); p["project"] != "pj-1" || p[core.TextParam] != "Fix the login" || !strings.Contains(res.Message, "filled in") {
+		t.Fatalf("params %v, message %q", p, res.Message)
+	}
+	f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "id": "d-text00001", "label": "Fix the login"})
+	if p := params(tab); p[core.TextParam] != "" || p["project"] != "pj-1" {
+		t.Fatalf("a draft keeps no text param: %v", p)
+	}
+	if d := f.state().Space("sp-main").Drafts; len(d) != 1 || d[0].Params[core.TextParam] != "" {
+		t.Fatalf("drafts %+v", d)
+	}
+
+	other := f.must(t, fromApp, "composer.open", map[string]string{"no-project": "true", "text": command.AskThemeText}).JSON.(command.LayoutResult).TabID
+	if p := params(other); len(p) != 1 || p[core.TextParam] != command.AskThemeText {
+		t.Fatalf("no project: %v", p)
+	}
+	for _, args := range []map[string]string{
+		{"no-project": "true", "project": "pj-1"},
+		{"text": strings.Repeat("x", 16385)},
+	} {
+		if _, err := f.run(t, fromApp, "composer.open", args); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("%v: %v", args, err)
+		}
 	}
 }
 

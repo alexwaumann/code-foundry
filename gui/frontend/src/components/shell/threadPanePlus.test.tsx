@@ -133,11 +133,11 @@ describe("a thread pane's + menu", () => {
     expect(entries(openPlus(paneId, true))).toEqual(want);
   });
 
-  it("New thread beside opens a composer beside this pane (composer.new --beside)", async () => {
+  it("New thread beside opens a composer beside this pane (composer.open --beside)", async () => {
     mode("panes");
     fireEvent.click(within(openPlus("p-1", true)).getByText("New thread beside"));
     await settle();
-    expect(runs).toEqual([{ name: "composer.new", args: { beside: "p-1" } }]);
+    expect(runs).toEqual([{ name: "composer.open", args: { beside: "p-1" } }]);
   });
 
   it("a surface at the top level runs as in the submenu: the diff, with the pane the + is in", async () => {

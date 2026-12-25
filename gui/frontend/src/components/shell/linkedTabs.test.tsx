@@ -123,7 +123,7 @@ function openPlus(paneId: string): HTMLElement {
 describe("the pane's + menu", () => {
   it("opens each general item in its pane", async () => {
     for (const [item, verb, more] of [
-      ["new-thread", "composer.new", {}],
+      ["new-thread", "composer.open", {}],
       ["terminal", "terminal.new", { "no-thread": "true" }],
       ["prs", "pr.dashboard.open", {}],
       ["projects", "project.open", {}],

@@ -34,8 +34,7 @@ func (h *Thread) Create(ctx context.Context, p command.CreateThreadParams) (*com
 		CreatedBy: p.CreatedBy, Brief: p.Brief, Labels: p.Labels, BudgetUSD: p.BudgetUSD, Notify: p.Notify || p.NotifyGroup != "", NotifyGroup: p.NotifyGroup,
 		NotifyRepeat:   p.NotifyRepeat,
 		ModelDefaulted: p.ModelDefaulted, EffortDefaulted: p.EffortDefaulted,
-		SystemPromptAppend: p.SystemPromptAppend,
-		ProjectIDs:         p.ProjectIDs, Like: p.LikeThreadID, NewBranch: p.NewBranch, CheckoutMode: p.CheckoutMode,
+		ProjectIDs: p.ProjectIDs, Like: p.LikeThreadID, NewBranch: p.NewBranch, CheckoutMode: p.CheckoutMode,
 		BackgroundSetup: p.BackgroundSetup, DraftJSON: p.DraftJSON,
 	}
 	if nw := p.NewWorktree; nw != nil {

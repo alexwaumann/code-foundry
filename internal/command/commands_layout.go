@@ -317,7 +317,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 }
 
 // RegisterLayout registers the layout commands: layout.get, space.*, pane.*, tab.*,
-// thread.open, thread.space.move, composer.new and composer.draft.*, and the tab, pane, split,
+// thread.open, thread.space.move, composer.open and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
 	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter}

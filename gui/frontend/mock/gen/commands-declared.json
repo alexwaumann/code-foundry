@@ -255,7 +255,7 @@
       }
     },
     "composer.history": {},
-    "composer.new": {
+    "composer.open": {
       "args": {
         "like": {
           "id": "thread"
@@ -2033,14 +2033,6 @@
           "context": "terminal",
           "required": true,
           "id": "terminal"
-        }
-      }
-    },
-    "theme.ask": {
-      "args": {
-        "pair": {
-          "enumFunc": true,
-          "enumMiss": true
         }
       }
     },

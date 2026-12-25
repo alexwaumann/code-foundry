@@ -23,9 +23,11 @@ says so; `settings set appearance.theme light` (or `dark`, `system`) switches th
 open, `theme save` prints the app's contrast check of the file it wrote: each failing pair
 with its ratio and the one it needs (`contrast: ok` when none), and the stale pins (pins whose
 rule the base has moved since they were made); `theme list <id>` prints it again.
-`theme ask "<description>"` (the Themes page's Ask the model) starts a thread with no project
-that makes the theme described; `--pair <id>` asks for the other scheme's pair of one of your
-themes, under an id no theme has.
+The Themes page's Ask the model opens a new thread's composer with no project, filled in to ask
+for a theme (`composer.open --no-project --text …`, the palette's Ask the Model for a Theme): the
+user goes on in their words and sends, and the thread makes the theme (the code-foundry skill's
+`reference/making-a-theme.md`). The editor's "Also make a light pair" opens one asking for the
+pair of the theme just saved.
 
 ## A theme file
 

@@ -1,23 +1,19 @@
 /**
  * The theme commands the daemon computes from its settings and the theme set
- * (internal/command/commands_theme.go, commands_theme_open.go, commands_theme_ask.go):
- * theme.list, theme.open, theme.set and theme.ask. The user-theme files' commands are
+ * (internal/command/commands_theme.go, commands_theme_open.go): theme.list, theme.open and
+ * theme.set. The user-theme files' commands are
  * mock/userThemes.ts's.
  */
 import { themeById, themesFor } from "../../src/themes";
 import { type CommandEntry, verb } from "../command";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
-import { threadRecord } from "../publicRecords";
 import { themeShowing, themeSchemeNote } from "../themeSlots";
 import type { World } from "../world";
 
 type Scheme = "dark" | "light";
 
 const SLOT_KEY: Record<Scheme, string> = { dark: "appearance.theme_dark", light: "appearance.theme_light" };
-
-/** theme.ask's cap on the description, in bytes (MaxThemeAskBytes). */
-const MAX_ASK_BYTES = 4 << 10;
 
 /** A theme of the set (the user's, then the curated ones) by id. */
 function byId(world: World, id: string): { id: string; name: string; scheme: string; user: boolean } | undefined {
@@ -79,7 +75,6 @@ async function themeList(world: World): Promise<{ message: string; resultJson: s
 }
 
 export function commands(world: World): CommandEntry[] {
-  const userIds = () => (world.themes.snapshot().user ?? []).map((t) => t.id ?? "");
   return [
     verb("theme.list", {
       enums: { theme: { values: () => world.settings.themeSet().themes.map((t) => t.id), miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
@@ -123,39 +118,5 @@ export function commands(world: World): CommandEntry[] {
         return setSlot(world, t.scheme as Scheme, t.id);
       },
     }),
-    verb("theme.ask", {
-      enums: { pair: { values: userIds, miss: (v) => pairMiss(world, v) } },
-      run: async (_c, a) => {
-        const ask = (a.description ?? "").trim();
-        let pair: { name: string; scheme: string } | undefined;
-        if (a.pair) {
-          const t = byId(world, a.pair);
-          if (!t) throw new CommandError("invalid", `no theme ${goQuote(a.pair)} among yours (theme list marks them)`);
-          if (!t.user) throw new CommandError("invalid", `${goQuote(a.pair)} is a curated theme; copy it first (theme open ${a.pair} copies it to edit)`);
-          pair = t;
-        }
-        if (ask === "" && !pair) throw new CommandError("invalid", "describe the theme (or give --pair)");
-        const bytes = new TextEncoder().encode(ask).length;
-        if (bytes > MAX_ASK_BYTES) throw new CommandError("invalid", `is ${String(bytes)} bytes; keep it under ${String(MAX_ASK_BYTES)}`);
-        // ThemeAskMessage: the user's words, after the pair's request. The daemon puts the
-        // context (where they asked, the slots, what to do) in the system prompt, which the mock has not.
-        const prompt = pair ? `Make a ${pair.scheme === "dark" ? "light" : "dark"} pair for my theme ${pair.name}.\n\n${ask}`.trim() : ask;
-        const args: Record<string, string> = { prompt, permission: a.permission || "auto", focus: a.focus ?? "true" };
-        if (a.model) args.model = a.model;
-        if (a.effort) args.effort = a.effort;
-        const out = await world.newHomeThread(undefined, args);
-        const id = (JSON.parse(out.resultJson) as { id: string }).id;
-        const th = world.threads.get(id);
-        const label = th?.name ? `${th.name} (${id})` : id;
-        return { message: `started thread ${label} to make the theme (no project)`, resultJson: JSON.stringify(threadRecord(world.threadMsg(world.thread(id)))) };
-      },
-    }),
   ];
-}
-
-/** userThemeMiss: a curated theme says so; anything else is not one of the user's. */
-function pairMiss(world: World, v: string): string {
-  const t = byId(world, v);
-  if (t && !t.user) return `${t.name} (${goQuote(v)}) is a curated theme; theme open ${v} copies it to edit`;
-  return `no theme ${goQuote(v)} among yours (theme list marks them)`;
 }

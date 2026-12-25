@@ -149,15 +149,15 @@ export type PlusItem = "new-thread" | "new-thread-beside" | "terminal" | "prs" |
 
 /**
  * A general item of the "+" menu: it opens in that pane, except New thread beside, a composer
- * in a new pane on the pane's right (composer.new --beside). The terminal is a free one (cmd+t's
+ * in a new pane on the pane's right (composer.open --beside). The terminal is a free one (cmd+t's
  * with no thread: in the home folder, linked to nothing).
  */
 export function plusAction(item: PlusItem, pane: string): LinkedAction {
   switch (item) {
     case "new-thread":
-      return { run: "composer.new", args: { pane } };
+      return { run: "composer.open", args: { pane } };
     case "new-thread-beside":
-      return { run: "composer.new", args: { beside: pane } };
+      return { run: "composer.open", args: { beside: pane } };
     case "terminal":
       return { terminal: "new", thread: "", pane };
     case "prs":

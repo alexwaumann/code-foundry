@@ -7,7 +7,7 @@ import (
 )
 
 // CreateOptions.SystemPromptAppend is the thread's own append from its first spawn on
-// (theme.ask's context): after ThreadPrompt, ReplyPrompt and UserThreadPrompt, kept on the row, and out of the first message.
+// (context that is not the user's words): after ThreadPrompt, ReplyPrompt and UserThreadPrompt, kept on the row, and out of the first message.
 func TestCreateSystemPromptAppend(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

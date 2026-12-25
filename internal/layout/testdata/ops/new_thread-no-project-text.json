@@ -1,0 +1,81 @@
+{
+  "doc": "Empty params given are the composer of no project: they replace what it started from, and the text joins them.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {
+              "id": "t-a",
+              "kind": "thread",
+              "thread": "th-a"
+            },
+            {
+              "id": "t-c",
+              "kind": "compose",
+              "params": {
+                "project": "pj"
+              }
+            }
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "new_thread",
+    "params": {},
+    "text": "Make a theme",
+    "focus": true
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {
+              "id": "t-a",
+              "kind": "thread",
+              "thread": "th-a"
+            },
+            {
+              "id": "t-c",
+              "kind": "compose",
+              "params": {
+                "text": "Make a theme"
+              }
+            }
+          ],
+          "active": "t-c"
+        },
+        "focus": "p-a",
+        "mru": [
+          "t-c"
+        ]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-a",
+    "tab": "t-c",
+    "existing": true,
+    "rule": "1"
+  }
+}

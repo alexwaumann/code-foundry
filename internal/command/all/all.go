@@ -211,7 +211,6 @@ func Register(r *command.Registry, d Deps) error {
 		}),
 		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
 		command.RegisterTheme(r, command.ThemeDeps{Settings: d.Settings, Themes: d.Themes, Cards: d.Thread, Emitter: d.Emitter, Reports: d.ThemeReports, Showing: d.ThemeShowing}),
-		command.RegisterThemeAsk(r, command.ThemeAskDeps{Thread: d.Thread, Settings: d.Settings, Themes: d.Themes, Emitter: d.Emitter}),
 		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
 		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow}),
 		command.RegisterView(r, command.ViewDeps{

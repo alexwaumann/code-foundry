@@ -63,7 +63,7 @@ var to100 = []Step{
 	},
 	{
 		To: "1.0.0", Name: "keys-work",
-		Does: "Keys you changed for the thread commands (snooze, next thread, search, thread info) follow them to their new names",
+		Does: "Keys you changed for the thread commands (snooze, next thread, search, thread info, a new thread in a tab, asking for a theme) follow them to their new names",
 		Run:  renameKeys(keysWork),
 	},
 }
@@ -194,8 +194,11 @@ var keysFiles = map[string]string{
 // key could run, as keysWindow. Those that no key could run are left out: thread.budget,
 // thread.label, thread.workspace, thread.setup.*, thread.stop-waiting, thread.unsnooze,
 // thread.move.open, thread.focus, thread.agent.open, thread.new-like and view.visual had no
-// keybinding, and their calls are none that a key runs.
+// keybinding, and their calls are none that a key runs. theme.ask is the row Ask the Model for a
+// Theme of composer.open.
 var keysWork = map[string]string{
+	"composer.new":           "composer.open",
+	"theme.ask":              "composer.open --no-project --text 'Make a color theme for Code Foundry and apply it: '",
 	"search.open":            "thread.goto --text",
 	"thread.finished.next":   "thread.next done",
 	"thread.needs.next":      "thread.next waiting",

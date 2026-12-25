@@ -592,8 +592,7 @@ type CreateOptions struct {
 	Env     []string
 	AddDirs []string
 	// SystemPromptAppend is Thread.SystemPromptAppend from the start: context for the
-	// model that is not the user's words (theme.ask's), on every spawn. At most 64 KiB, no
-	// NUL.
+	// model that is not the user's words, on every spawn. At most 64 KiB, no NUL.
 	SystemPromptAppend string
 	// BackgroundSetup makes Create return from its fast stage (setup.go): the slow part
 	// runs after it, tracked by the Manager and not bound to ctx, and a failure stays on

@@ -6482,7 +6482,7 @@ export class World {
     const entries = this.declaredRegistry();
     const kb = this.settings.keybindings();
     const defaults: Record<string, string> = this.threadDefaults();
-    const startsThread = new Set(["thread.new", "pr.task", "theme.ask"]);
+    const startsThread = new Set(["thread.new", "pr.task"]);
     // threads.default_snooze: where cmd+shift+s (thread.snooze --snoozed) puts a thread.
     const snooze = this.settings.values()["threads.default_snooze"] ?? "";
     return entries.map((e) => ({

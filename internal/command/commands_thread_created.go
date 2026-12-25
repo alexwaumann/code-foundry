@@ -8,7 +8,7 @@ import (
 )
 
 // createdFocusArg is the focus of a verb that starts a thread (thread.new, thread.fork,
-// the pr.* threads, theme.ask): every window moves to the new thread, unless another
+// the pr.* threads): every window moves to the new thread, unless another
 // thread created it. A page's bridge sends focus=false unless the page passes it, so a
 // page that starts a thread keeps the user's view and its own handler runs.
 var createdFocusArg = ArgSpec{Name: "focus", Type: Bool, Default: "true",

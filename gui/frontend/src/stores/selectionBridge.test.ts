@@ -108,9 +108,9 @@ describe("routing a selection", () => {
     expect(planRoute({ kind: "view", name: "projects", workspaceId: "ws" }, useLayoutStore.getState())).toEqual({ kind: "focus", tab: "t-pj", params: { workspace: "ws" } });
   });
 
-  it("the composer opens with composer.new for what was picked; the empty space's home composer stays", async () => {
+  it("the composer opens with composer.open for what was picked; the empty space's home composer stays", async () => {
     await seedLayout(grid);
-    expect(planRoute({ kind: "compose", projectId: "pj" }, useLayoutStore.getState())).toEqual({ kind: "command", name: "composer.new", args: { project: "pj", focus: "true" }, params: { project: "pj" } });
+    expect(planRoute({ kind: "compose", projectId: "pj" }, useLayoutStore.getState())).toEqual({ kind: "command", name: "composer.open", args: { project: "pj", focus: "true" }, params: { project: "pj" } });
     await seedLayout(layoutOf([space(null, "")], 2));
     expect(planRoute(HOME, useLayoutStore.getState())).toEqual({ kind: "stay" });
     expect(planRoute({ kind: "none" }, useLayoutStore.getState())).toEqual({ kind: "stay" });

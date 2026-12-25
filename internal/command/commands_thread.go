@@ -219,11 +219,6 @@ type CreateThreadParams struct {
 	// always wins.
 	ModelDefaulted  bool
 	EffortDefaulted bool
-	// Appended to Claude's system prompt on every spawn of the thread (Thread's own append,
-	// as a reseed sets it): context the model needs that is not the user's words, so it
-	// stays out of the first message (theme.ask's "the user asked on the Themes page"). At
-	// most 64 KiB, no NUL. Empty: none.
-	SystemPromptAppend string
 	// The project set (id, name when unique, or an absolute path inside one; with
 	// NewWorktree "<project>:<base ref>" gives that member its own base). ProjectID,
 	// when set, is the primary and must be in it; otherwise the first listed is. Every

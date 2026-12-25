@@ -1631,12 +1631,12 @@
       "section": "layout"
     },
     {
-      "key": "keybindings.composer.new",
+      "key": "keybindings.composer.open",
       "title": "New Thread in a Tab",
-      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace or --like say what the thread will start from.",
+      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "composer.new",
+      "placeholder": "composer.open",
       "page": "keybindings",
       "section": "layout"
     },
@@ -2056,12 +2056,12 @@
       "section": "pull-request"
     },
     {
-      "key": "keybindings.theme.ask",
+      "key": "keybindings.composer.open --no-project --text 'Make a color theme for Code Foundry and apply it: '",
       "title": "Ask the Model for a Theme…",
-      "description": "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card with Undo and Edit. Keep refining it there. --pair asks for the other scheme's pair of one of your themes.",
+      "description": "Open a new thread's composer to describe the color theme you want: the model makes it, saves it and applies it, and the thread shows it as a card with Undo and Edit.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.ask",
+      "placeholder": "composer.open --no-project --text 'Make a color theme for Code Foundry and apply it: '",
       "page": "keybindings",
       "section": "settings"
     },
