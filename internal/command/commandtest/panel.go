@@ -81,7 +81,8 @@ type FileDiffs struct {
 	// while the daemon compares).
 	During func(*v1.CompareWorktreeRequest)
 	// Commits, when set, are the commits that refs name: the default response has a ref side's
-	// SHA from it, and an Error for a ref it lacks.
+	// SHA from it, and for a ref it lacks no SHA and an Error, with the other side resolved, as
+	// the project store answers.
 	Commits map[string]string
 }
 
@@ -110,11 +111,15 @@ func (f *FileDiffs) CompareWorktree(_ context.Context, r *connect.Request[v1.Com
 		if f.Commits == nil || side.src.GetKind() != v1.DiffSourceKind_DIFF_SOURCE_KIND_REF {
 			continue
 		}
-		sha, ok := f.Commits[side.src.GetRef()]
-		if !ok {
-			return connect.NewResponse(&v1.CompareWorktreeResponse{Error: side.src.GetRef() + " does not name a commit in this checkout"}), nil
+		side.res.Kind, side.res.Label = side.src.GetKind(), side.src.GetRef()
+		if sha, ok := f.Commits[side.src.GetRef()]; ok {
+			side.res.Sha = sha
+		} else if res.Error == "" {
+			res.Error = side.src.GetRef() + " does not name a commit in this checkout"
 		}
-		side.res.Kind, side.res.Label, side.res.Sha = side.src.GetKind(), side.src.GetRef(), sha
+	}
+	if res.Error != "" {
+		return connect.NewResponse(&v1.CompareWorktreeResponse{Base: res.Base, Head: res.Head, Error: res.Error}), nil
 	}
 	for _, p := range r.Msg.GetPaths() {
 		if f.Unlisted != nil && f.Unlisted(r.Msg.GetBase().GetRef(), p) {

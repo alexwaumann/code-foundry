@@ -226,7 +226,7 @@ saved, and on the user's Save and tell the daemon tells the thread that asked; t
 | --- | --- | --- | --- |
 | `diff.get` ᴿ | worktree or *pr*, base, head, paths, after | The files that differ between two sides, with an etag to watch. A side is `working`, `staged`, `merge-base`, `empty` or a ref (a ref with one of those names takes `~0`). A pull request's is its patch, in parts that `after` goes on with. | `git.compare`, `git.changes`, `pr.diff` |
 | `diff.file` ᴿ | worktree or *pr*, **side**, **path**, etag | One side of one file. | `git.file`, `pr.file` |
-| `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab: of two sides, or of one commit against its parent, at a file, and at a line of either side of it, marked. | `view.open.diff`, `diff.show`, `pr.diff.show` |
+| `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab: of two sides, or of one commit against its parent, at a file, and at a line of either side of it, marked. A line that the diff does not show, in an unchanged part that it folds away or outside a pull request's patch, is not marked, and the file opens at its start. | `view.open.diff`, `diff.show`, `pr.diff.show` |
 
 ### action
 
@@ -494,7 +494,7 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Why | Actions |
 | --- | --- |
-| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send` (`text` and `keys` too, except into a terminal that runs the thread's own command), `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
+| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`, or `replace` of a shell that runs another program), `terminal.quick` (with `run`), `terminal.send` (`text` and `keys` too, except into a terminal that runs the thread's own command, whose card said that the thread can type into it), `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `plugin.update` (a plugin that is on), `skill.install`, `skill.enable`, `skill.setup`, `skill.update`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
 | Reads what the user typed or saw | `terminal.text` (a terminal that was not started for its own command) |
 | Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop` |
 

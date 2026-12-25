@@ -42,3 +42,17 @@ it("names the workspace's folder where a workspace is active without a worktree"
   expect(titles(create(UiContextSchema, { activeView: "thread", activeWorkspaceId: "w-1" }))).toEqual(["Open Workspace in Editor", "Open Workspace in Finder"]);
   expect(titles(create(UiContextSchema, { activeView: "thread", activeWorkspaceId: "w-1", activeWorktreePath: "/wt" }))).toEqual(["Open Worktree in Editor", "Open Worktree in Finder"]);
 });
+
+// asks_terminal.go: a command's card says that the thread can type into its terminal, and the card
+// for keys names what gets them, under the title its program set.
+it("says on the cards what a thread can type into, and what gets what it types", async () => {
+  const world = new World();
+  world.requests.setSandboxed("s-4", true);
+  const thread = create(UiContextSchema, { activeThreadId: "s-4", origin: CallOrigin.CLI });
+  await world.invoke("terminal.new", thread, { run: "npm init", reason: "to set it up" }, false, true);
+  expect(world.requests.list("s-4")[0]?.note).toContain(", in a terminal of its own, which the thread can type into.");
+  const t = world.create(["/bin/zsh", "-l"], `${HOME}/Code/code-foundry`, {}, "shell");
+  Object.assign(t, { title: "\u202enotes", foreground: "vim notes.md" });
+  await world.invoke("terminal.send", thread, { terminal: t.id, keys: "escape", reason: "to leave insert mode" }, false, true);
+  expect(world.requests.list("s-4").at(-1)?.note).toBe("It goes to the terminal \u201c<U+202E>notes\u201d in ~/Code/code-foundry, where vim notes.md runs. What is typed there can run a command, outside the sandbox. The thread does not get its output.");
+});

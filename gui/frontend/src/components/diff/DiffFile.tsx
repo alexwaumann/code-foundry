@@ -17,7 +17,7 @@ import { openFileInPanel } from "@/stores/filePanel";
 import { useCodeViewStore } from "@/stores/codeView";
 import { sourceParam, type DiffMark } from "@/surfaces/diffTarget";
 import { compareFileCache } from "./diffCaches";
-import { modeChange, sameSides, type FileRow } from "./files";
+import { lineShown, modeChange, sameSides, type FileRow } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
 
 /** The sides' diff, its first change and its length. `comparing`: they have one, and it is not ready. */
@@ -66,7 +66,9 @@ export function DiffCode({ input, lines, mark, seq }: { input: CodeDiffInput; li
   const box = useRef<HTMLDivElement>(null);
   const virtual = lines > VIRTUALIZE_LINES;
   useKeepTopLine(box, virtual, "index");
-  const { line = 0, endLine = 0, side = "head" } = mark ?? {};
+  const { endLine = 0, side = "head" } = mark ?? {};
+  // A line that the diff does not show is not marked, and nothing scrolls to it.
+  const line = mark && lineShown(input.fileDiff.hunks, mark.line, side) ? mark.line : 0;
   const marked = useMemo(() => (line ? { range: markRange({ line, endLine, side }) } : undefined), [line, endLine, side]);
   // The marked line lands a third down, as a File tab's.
   useScrollToLine(box, line || undefined, virtual, LINE_AT, "[data-selected-line]", seq);

@@ -13,7 +13,7 @@ import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./invoke";
-import { DENY_LABEL, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
+import { DENY_LABEL, legible, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
 import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 import type { TerminalListResult } from "../src/pagelib/operations";
@@ -395,15 +395,22 @@ function typeAsk(world: World, ctx: UiContext | undefined, a: Record<string, str
   shown(typed.arg, typed.shown);
   return {
     title: `Type ${typed.arg === "keys" ? "these keys" : "this text"} into your terminal?`, summary: `Type ${typed.shown} into a terminal`, command: typed.shown,
-    note: `What is typed into ${terminalPlace(t)} can run a command there, outside the sandbox. The thread does not get its output.`,
+    note: `It goes to ${terminalPlace(t)}. What is typed there can run a command, outside the sandbox. The thread does not get its output.`,
     allow: "Type once", deny: DENY_LABEL, inThread: true, call: { command: "terminal.send", args: { terminal: t.id, [typed.arg]: a[typed.arg] ?? "" } },
   };
 }
 
-/** terminalPlace: a terminal by what the user knows it by. */
-function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd?: string }): string {
+/** terminalPlace: a terminal by what the user knows it by, and what runs there now: what gets what is typed. */
+function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd?: string; title?: string; foreground?: string; argv: string[] }): string {
   const cwd = t.liveCwd || t.cwd;
-  return isQuick(t.labels) ? `a thread's quick terminal in ${tildePath(cwd)}` : `the terminal in ${tildePath(cwd)}`;
+  const name = isQuick(t.labels) ? "a thread's quick terminal" : t.title ? `the terminal \u201c${cardWords(t.title)}\u201d` : "the terminal";
+  return `${name} in ${legible(tildePath(cwd))}, where ${cardWords(t.foreground || quoteArgs(t.argv))} runs`;
+}
+
+/** cardWords: what the call did not give, legible and cut at 80 characters. */
+function cardWords(s: string): string {
+  const chars = Array.from(s);
+  return legible(chars.length > 80 ? `${chars.slice(0, 79).join("")}\u2026` : s);
 }
 
 /**
@@ -419,7 +426,7 @@ function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<stri
   if (argv.length === 0 && line === "" && a.replace) argv = againArgv(world, a.replace);
   let arg = "run";
   if (argv.length === 0 && line === "") return null; // a shell for the user, with nothing in it
-  if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into");
+  if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows is the terminal's own program, not a line typed into another one");
   if (line !== "") argv = [DEFAULT_SHELL[0] ?? "/bin/zsh", "-lc", line];
   else [arg, line] = ["argv", quoteArgs(argv)];
   shown(arg, line);
@@ -448,7 +455,7 @@ function runAsk(argv: string[], line: string, o: { cwd: string; project: string;
   shown("cwd", o.cwd);
   return {
     title: "Run this command outside the sandbox?", summary: `Run ${line}`, command: line,
-    note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
+    note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own, which the thread can type into.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
     run: { argv, cwd: o.cwd, project: o.project, worktree: o.worktree },
   };
 }

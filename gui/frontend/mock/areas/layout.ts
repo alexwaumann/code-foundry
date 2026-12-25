@@ -1444,8 +1444,10 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   if (givenArg(ctx, "scope") && (a.base || a.head)) invalid("says the same as --base and --head: give one or the other");
   const commit = a.commit ?? "";
   if (commit) for (const arg of ["base", "head", "scope"]) if (givenArg(ctx, arg)) invalid(`is both sides, the commit and its parent: not with --${arg}`);
-  let base = diffSource(commit ? `${commit}^` : (a.base ?? ""), DiffSourceKind.MERGE_BASE);
-  let head = diffSource(commit || (a.head ?? ""), DiffSourceKind.WORKING_TREE);
+  // A commit's sides are refs, also for a commit called working or staged.
+  const ref = (r: string) => ({ src: create(DiffSourceSchema, { kind: DiffSourceKind.REF, ref: r }), param: `ref:${r}` });
+  let base = commit ? ref(`${commit}^`) : diffSource(a.base ?? "", DiffSourceKind.MERGE_BASE);
+  let head = commit ? ref(commit) : diffSource(a.head ?? "", DiffSourceKind.WORKING_TREE);
   if (a.scope === "branch") head = diffSource("HEAD", DiffSourceKind.WORKING_TREE);
   const c = resolveDiffPaths(world, thread, a);
   const title = diffText(a, "title", MAX_TITLE);
@@ -1455,17 +1457,12 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   for (const h of hides) if (!DIFF_HIDES.includes(h)) invalid(`want ${DIFF_HIDES.join(" or ")}, got ${goQuote(h)}`);
   const hide = hides.join(",");
   const line = diffLine(ctx, a);
-  let m: CompareWorktreeResponse;
-  try {
-    m = compareWorktree(world, c.project, c.root, base.src, head.src, c.rels);
-  } catch (err) {
-    if (!commit) throw err;
-    m = create(CompareWorktreeResponseSchema, { error: "no parent" });
-  }
-  if (commit && m.error) {
-    // A root commit has no parent: its changes are all of its files.
+  let m = compareWorktree(world, c.project, c.root, base.src, head.src, c.rels);
+  if (commit && m.error && !m.base?.sha && m.head?.sha) {
+    // The commit is there and its parent is not: a root commit, whose changes are all of its files.
     m = compareWorktree(world, c.project, c.root, create(DiffSourceSchema, { kind: DiffSourceKind.REF, ref: EMPTY_TREE }), head.src, c.rels);
   }
+  if (commit && m.error && !m.head?.sha) throw new ConnectError(`cannot compare: ${commit} does not name a commit in this checkout`, Code.FailedPrecondition);
   if (commit) {
     base = { src: base.src, param: `ref:${m.base?.sha ?? ""}` };
     head = { src: head.src, param: `ref:${m.head?.sha ?? ""}` };

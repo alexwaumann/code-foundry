@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -18,7 +19,7 @@ import (
 const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 // commits are the refs that the commit cases name; root has no parent.
-var commits = map[string]string{"HEAD~1": "c1c1", "HEAD~1^": "p1p1", "root": "r0r0", emptyTree: emptyTree, "HEAD": "h0h0", "HEAD^": "c1c1"}
+var commits = map[string]string{"HEAD~1": "c1c1", "HEAD~1^": "p1p1", "root": "r0r0", emptyTree: emptyTree, "HEAD": "h0h0", "HEAD^": "c1c1", "working": "w0w0", "working^": "h0h0"}
 
 func twoCheckouts() *v1.Thread {
 	t := richThread()
@@ -146,6 +147,10 @@ func TestPanelDiff(t *testing.T) {
 			wantBase:   &v1.DiffSource{Kind: ref, Ref: emptyTree}, wantHead: &v1.DiffSource{Kind: ref, Ref: "root"}},
 		{name: "a commit that names nothing", args: map[string]string{"commit": "gone"}, diffs: &commandtest.FileDiffs{Commits: commits},
 			code: connect.CodeFailedPrecondition, msg: "gone does not name a commit"},
+		// A branch can be called working: as a commit it is a ref, never the files on disk.
+		{name: "a commit called like a side", args: map[string]string{"commit": "working"}, diffs: &commandtest.FileDiffs{Commits: commits},
+			wantParams: apart(map[string]string{"commit": "w0w0", "base": "ref:h0h0", "head": "ref:w0w0"}),
+			wantBase:   &v1.DiffSource{Kind: ref, Ref: "working^"}, wantHead: &v1.DiffSource{Kind: ref, Ref: "working"}},
 		{name: "a commit's file at a line", args: map[string]string{"commit": "HEAD~1", "path": "/wt/a.go", "line": "12"}, diffs: &commandtest.FileDiffs{Commits: commits},
 			wantParams: apart(map[string]string{"commit": "c1c1", "base": "ref:p1p1", "head": "ref:c1c1", "path": "a.go", "line": "12"}),
 			wantBase:   &v1.DiffSource{Kind: ref, Ref: "HEAD~1^"}, wantHead: &v1.DiffSource{Kind: ref, Ref: "HEAD~1"}, wantPaths: []string{"a.go"}},
@@ -330,6 +335,25 @@ func TestPRDiffAtLine(t *testing.T) {
 			if !maps.Equal(tabs[0].Params, want) || want["seq"] == "" {
 				t.Errorf("params = %v, want %v with a seq", tabs[0].Params, want)
 			}
+		})
+	}
+}
+
+// Only a commit without a parent is compared against nothing. A comparison that fails another
+// way is the answer, and nothing else is compared.
+func TestCommitWithoutAParentAlone(t *testing.T) {
+	for name, diffs := range map[string]*commandtest.FileDiffs{
+		"a failed Git command": {Err: connect.NewError(connect.CodeUnavailable, errors.New("git died"))},
+		"a missing object": {Res: &v1.CompareWorktreeResponse{Error: "objects are missing",
+			Base: &v1.ResolvedDiffSource{Sha: "p1p1"}, Head: &v1.ResolvedDiffSource{Sha: "c1c1"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, diffs: diffs})
+			_, err := reg.Invoke(t.Context(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "diff.open", map[string]string{"commit": "HEAD~1"})
+			if err == nil || len(diffs.Requests()) != 1 {
+				t.Fatalf("err = %v after %d comparisons", err, len(diffs.Requests()))
+			}
+			openedNothing(t, reg, emit)
 		})
 	}
 }

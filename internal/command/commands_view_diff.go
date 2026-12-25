@@ -49,7 +49,7 @@ func diffArgs() []ArgSpec {
 		{Name: "base", Type: String, Description: "The older side: " + diffSourceHelp + " (default: merge-base, where the branch left its base)"},
 		{Name: "head", Type: String, Description: "The newer side: " + diffSourceHelp + " (default: working, the files on disk)"},
 		{Name: "commit", Type: String, Description: "One commit's changes instead: a sha, branch, tag or HEAD~2, compared with its first parent. Not with --base, --head or --scope"},
-		{Name: "line", Type: Int, Description: "1-based line of the one file in --path to scroll to and mark, as --side numbers it"},
+		{Name: "line", Type: Int, Description: "1-based line of the one file in --path to scroll to and mark, as --side numbers it. One that the diff does not show (unchanged and folded, or outside a pull request's patch) is not marked, and the file opens at its start"},
 		{Name: "end-line", Type: Int, Description: "The last line of a range that begins at --line"},
 		{Name: "side", Type: Enum, Enum: diffSides, Default: "head", Description: "Which version of the file --line counts in: head (the newer one) or base (the older one)"},
 		notForPages(ArgSpec{Name: "scope", Type: Enum, Enum: []string{"working", "branch"}, Default: "working",
@@ -90,9 +90,11 @@ func diffSources(a Args) (base, head *v1.DiffSource, baseParam, headParam string
 				return nil, nil, "", "", InvalidArg("commit", "is both sides, the commit and its parent: not with --%s", arg)
 			}
 		}
-		base, baseParam = diffSource(c+"^", v1.DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE)
-		head, headParam = diffSource(c, v1.DiffSourceKind_DIFF_SOURCE_KIND_WORKING_TREE)
-		return base, head, baseParam, headParam, nil
+		// Always refs, also a commit called working or staged: a commit is never a side's word.
+		ref := func(r string) *v1.DiffSource {
+			return &v1.DiffSource{Kind: v1.DiffSourceKind_DIFF_SOURCE_KIND_REF, Ref: r}
+		}
+		return ref(c + "^"), ref(c), "ref:" + c + "^", "ref:" + c, nil
 	}
 	base, baseParam = diffSource(a.String("base"), v1.DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE)
 	head, headParam = diffSource(a.String("head"), v1.DiffSourceKind_DIFF_SOURCE_KIND_WORKING_TREE)
@@ -435,12 +437,16 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	}
 	m, err := compare(base)
 	commit := a.String("commit") != ""
-	if commit && (err != nil || m.GetError() != "") {
-		// A root commit has no parent: its changes are all of its files.
+	if commit && err == nil && m.GetError() != "" && m.GetBase().GetSha() == "" && m.GetHead().GetSha() != "" {
+		// The commit is there and its parent is not: a root commit, whose changes are all of
+		// its files. Any other failure is the answer, as a failed Git command or a missing object.
 		m, err = compare(&v1.DiffSource{Kind: v1.DiffSourceKind_DIFF_SOURCE_KIND_REF, Ref: project.EmptyTree})
 	}
 	if err != nil {
 		return nil, nil, err
+	}
+	if commit && m.GetError() != "" && m.GetHead().GetSha() == "" {
+		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("cannot compare: %s does not name a commit in this checkout", a.String("commit")))
 	}
 	branch := a.String("scope") == "branch"
 	switch {

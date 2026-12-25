@@ -87,6 +87,7 @@ func newAskingFixture(t *testing.T) askingFixture {
 			{Id: "t-cmd", Argv: []string{shell, "-lc", "npm init"}, Cwd: actFeat, Labels: termlabel.CommandTerminal("s-1", "r1", actFeat, "rq-0", "npm init")},
 			{Id: "t-cmd2", Argv: []string{shell, "-lc", "npm init"}, Cwd: actFeat, Labels: termlabel.CommandTerminal("s-2", "r1", actFeat, "rq-9", "npm init")},
 			{Id: "t-plugin", Argv: []string{"htop"}, Cwd: actFeat, Labels: termlabel.PluginTerminal("top", "Top")},
+			{Id: "t-vim", Argv: []string{shell, "-l"}, Cwd: actFeat, Title: "\u202enotes", Foreground: "vim notes.md", Labels: termlabel.Shell("s-1", "r1", actFeat)},
 			{Id: "t-done", Argv: []string{shell, "-l"}, Cwd: actFeat, State: v1.TerminalState_TERMINAL_STATE_EXITED, Labels: termlabel.Shell("s-1", "r1", actFeat)},
 		}}}
 	projects := &commandtest.Project{Projects: actionProjects}
@@ -227,7 +228,7 @@ func TestWhatIsAsked(t *testing.T) {
 		run           *request.Run
 		call          map[string]string // the arguments of the call, "" for none
 	}{
-		{"a command line", "terminal.new", map[string]string{"run": "make release\n"}, "make release", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, shell, "-lc", "make release"), nil},
+		{"a command line", "terminal.new", map[string]string{"run": "make release\n"}, "make release", "Runs in " + actFeat + ", in a terminal of its own, which the thread can type into.", run(actFeat, shell, "-lc", "make release"), nil},
 		{"a program", "terminal.new", map[string]string{"argv": "git commit -m 'a b'"}, "git commit -m 'a b'", "Runs in", run(actFeat, "git", "commit", "-m", "a b"), nil},
 		{"in another folder", "terminal.new", map[string]string{"run": "make", "cwd": actLib}, "make", "Runs in " + actLib, run(actLib, shell, "-lc", "make"), nil},
 		{"in the home folder", "terminal.new", map[string]string{"no-thread": "true", "run": "brew install jq"}, "brew install jq", "Runs in ~,", run(home, shell, "-lc", "brew install jq"), nil},
@@ -235,15 +236,18 @@ func TestWhatIsAsked(t *testing.T) {
 			map[string]string{"terminal": "t-shell", "run": "make release"}},
 		{"a line for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "run": "ls"}, "ls", "does not get its output", nil,
 			map[string]string{"terminal": "t-shell", "run": "ls"}},
-		{"text for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "text": "rm -rf build\n"}, "rm -rf build\n", "can run a command there", nil,
+		{"text for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "text": "rm -rf build\n"}, "rm -rf build\n", "It goes to the terminal in " + actFeat + ", where " + shell + " -l runs. What is typed there can run a command", nil,
 			map[string]string{"terminal": "t-shell", "text": "rm -rf build\n"}},
 		{"keys for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "keys": "Up Enter"}, "up enter", "outside the sandbox", nil,
 			map[string]string{"terminal": "t-shell", "keys": "Up Enter"}},
-		{"text for another thread's command", "terminal.send", map[string]string{"terminal": "t-cmd2", "text": "y\n"}, "y\n", "can run a command there", nil,
+		{"text for another thread's command", "terminal.send", map[string]string{"terminal": "t-cmd2", "text": "y\n"}, "y\n", "where " + shell + " -lc 'npm init' runs", nil,
 			map[string]string{"terminal": "t-cmd2", "text": "y\n"}},
-		{"keys for a plugin's terminal", "terminal.send", map[string]string{"terminal": "t-plugin", "keys": "ctrl-c"}, "ctrl-c", "can run a command there", nil,
+		{"keys for a plugin's terminal", "terminal.send", map[string]string{"terminal": "t-plugin", "keys": "ctrl-c"}, "ctrl-c", "where htop runs", nil,
 			map[string]string{"terminal": "t-plugin", "keys": "ctrl-c"}},
-		{"a shell's program again", "terminal.new", map[string]string{"replace": "t-dev"}, "make dev", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, "make", "dev"), nil},
+		// What gets the keys is the program that runs in the shell now, under the title it set.
+		{"keys for a program in a shell", "terminal.send", map[string]string{"terminal": "t-vim", "keys": "escape"}, "escape", "the terminal \u201c<U+202E>notes\u201d in " + actFeat + ", where vim notes.md runs", nil,
+			map[string]string{"terminal": "t-vim", "keys": "escape"}},
+		{"a shell's program again", "terminal.new", map[string]string{"replace": "t-dev"}, "make dev", "Runs in " + actFeat + ", in a terminal of its own, which the thread can type into.", run(actFeat, "make", "dev"), nil},
 		{"in the quick terminal", "terminal.quick", map[string]string{"run": "make"}, "make", "Runs in " + actFeat, run(actFeat, shell, "-lc", "make"), nil},
 		{"a new action", "action.add", map[string]string{"name": "ship", "command": "make ship", "on-worktree-create": "true"}, "make ship", "also runs by itself", nil,
 			map[string]string{"name": "ship", "command": "make ship", "icon": "play", "project": "r1", "mode": "terminal", "on-worktree-create": "true"}},

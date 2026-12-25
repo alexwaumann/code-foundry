@@ -1722,7 +1722,7 @@
         {
           "name": "line",
           "type": "int",
-          "description": "1-based line of the one file in --path to scroll to and mark, as --side numbers it",
+          "description": "1-based line of the one file in --path to scroll to and mark, as --side numbers it. One that the diff does not show (unchanged and folded, or outside a pull request's patch) is not marked, and the file opens at its start",
           "values": []
         },
         {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { CompareFileSidesView, CompareFileView, CompareSideView } from "@/api/compare";
-import { buildFileRows, CODE_MIN, diffTitle, fileTotals, filterRows, inProject, narrowedTo, pickRow, sameSides, shortRef, sourceLabel, stepRow, TOP_ROWS, topListFit } from "./files";
+import { buildFileRows, CODE_MIN, diffTitle, fileTotals, filterRows, inProject, lineShown, narrowedTo, pickRow, sameSides, shortRef, sourceLabel, stepRow, TOP_ROWS, topListFit } from "./files";
 import { refChoices, REF_CHOICES_MAX } from "./sources";
 
 const file = (path: string, o: Partial<CompareFileView> = {}): CompareFileView => ({ path, oldPath: "", status: "M", added: 1, deleted: 1, binary: false, submodule: false, ...o });
@@ -182,5 +182,16 @@ describe("sameSides", () => {
     ["an error", sides({ error: "gone" }), false],
   ])("%s", (_name, b, same) => {
     expect(sameSides(sides(), b)).toBe(same);
+  });
+});
+
+describe("lineShown", () => {
+  // Lines 10 to 16 of the base and 10 to 18 of the head, and the head's 40 to 42.
+  const hunks = [{ deletionStart: 10, deletionCount: 7, additionStart: 10, additionCount: 9 }, { deletionStart: 38, deletionCount: 3, additionStart: 40, additionCount: 3 }];
+  it.each([
+    [10, "head", true], [18, "head", true], [19, "head", false], [17, "base", false], [16, "base", true],
+    [41, "head", true], [41, "base", false], [1, "head", false],
+  ] as const)("line %i of the %s side: %s", (line, side, shown) => {
+    expect(lineShown(hunks, line, side)).toBe(shown);
   });
 });
