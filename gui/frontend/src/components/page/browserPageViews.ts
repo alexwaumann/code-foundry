@@ -16,7 +16,8 @@ import type { Port } from "./pagePort";
  *   carries the document's secret, and the relay counts as input only events that the browser made.
  * - It is acted for as by the window: after a press in it, while it has the keyboard and nothing
  *   blocks it, and an action within two seconds of input in it. Its slot gives it the keyboard
- *   only right after Tab in the shell.
+ *   only right after Tab in the shell; the shell gives it too (`return`: the user went to its tab,
+ *   or a find bar over it closed).
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
  */
@@ -170,7 +171,11 @@ export function installBrowserPageViews(): void {
         deliver(doc, { cfHost: "focus", backwards: tab.backwards });
         break;
       case "return":
-        // From the shell's own document, as the window does it: the page's focus is where it was.
+        // From the shell's own document, as the window does it: the page's focus is where it was, and
+        // it is the page the keyboard went to (`entered`), so its chords are the user's. Not while a
+        // layer is over it, or it is not shown, or another page has the keyboard.
+        if (doc.blocked || !doc.shown || [...docs.values()].some((d) => document.activeElement === d.frame)) break;
+        for (const other of docs.values()) other.entered = other === doc;
         doc.frame.focus();
         break;
       case "shell":
