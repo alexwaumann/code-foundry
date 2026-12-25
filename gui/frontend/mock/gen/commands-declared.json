@@ -1047,6 +1047,10 @@
         }
       }
     },
+    "layout.window": {
+      "noKeybinding": true,
+      "internal": "window"
+    },
     "mcp.list": {
       "noKeybinding": true,
       "computed": [
@@ -2366,6 +2370,15 @@
         "theme": {
           "enumFunc": true,
           "enumMiss": true
+        }
+      }
+    },
+    "theme.report": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "reports": {
+          "required": true
         }
       }
     },

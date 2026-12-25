@@ -36,7 +36,7 @@ function fullscreenFrame(pane: string, w: number, h: number): Frame {
 /**
  * The current space's panes, tiling the content area: the layout's tree laid out with pane minimums
  * (shell/geometry), each pane absolutely placed at its rectangle, 12px gutters between them that resize by drag.
- * The area's size goes to the daemon (SetViewport) for placement. A space with no pane shows the composer
+ * The area's size goes to the daemon (SetClientState viewport) for placement. A space with no pane shows the composer
  * (EmptySpace). When the area cannot keep every pane at its minimum, panes fold to rails (shell/geometry/rails:
  * derived per frame, the stored layout unchanged). In full screen only the focused pane is drawn, over the whole
  * area. Approved background documents can stay mounted.

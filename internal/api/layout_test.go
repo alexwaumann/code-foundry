@@ -48,7 +48,7 @@ func applyLayout(ctx context.Context, cl codefoundryv1connect.LayoutServiceClien
 }
 
 func TestLayoutServiceApplyAndGet(t *testing.T) {
-	_, cl, _ := layoutServer(t)
+	f, cl, _ := layoutServer(t)
 	ctx := context.Background()
 
 	res, err := applyLayout(ctx, cl, &v1.LayoutOp{Op: &v1.LayoutOp_AddTab{AddTab: &v1.AddTabOp{
@@ -75,11 +75,8 @@ func TestLayoutServiceApplyAndGet(t *testing.T) {
 		t.Fatalf("add_tab again = %v, %v; want the existing t-n1", res, err)
 	}
 
-	got, err := cl.Get(ctx, connect.NewRequest(&v1.GetLayoutRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	l := got.Msg.GetLayout()
+	// What layout.window gives.
+	l := LayoutMessage(f)()
 	if l.GetRev() != res.GetRev() || l.GetCurrentSpaceId() != "sp-main" || l.GetDefaultSpaceId() != "sp-main" || len(l.GetSpaces()) != 1 {
 		t.Fatalf("layout = %v", l)
 	}
@@ -100,7 +97,7 @@ func TestLayoutServiceApplyAndGet(t *testing.T) {
 }
 
 func TestLayoutServiceErrors(t *testing.T) {
-	f, cl, _ := layoutServer(t)
+	f, cl, ev := layoutServer(t)
 	ctx := context.Background()
 	if _, err := applyLayout(ctx, cl, &v1.LayoutOp{Op: &v1.LayoutOp_AddTab{AddTab: &v1.AddTabOp{Tab: &v1.LayoutTab{Kind: "prs"}}}}); err != nil {
 		t.Fatal(err)
@@ -143,14 +140,23 @@ func TestLayoutServiceErrors(t *testing.T) {
 	}
 	f.Err = nil
 
-	if _, err := cl.SetViewport(ctx, connect.NewRequest(&v1.SetViewportRequest{ClientId: "w", Width: 0, Height: 800})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	_, err := ev.SetClientState(ctx, connect.NewRequest(&v1.SetClientStateRequest{ClientId: "w", Viewport: &v1.LayoutViewport{Width: 0, Height: 800}}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("zero width: %v; want invalid argument", err)
 	}
-	if _, err := cl.SetViewport(ctx, connect.NewRequest(&v1.SetViewportRequest{ClientId: "w", Width: 1600, Height: 900})); err != nil {
+	// Before the window's stream opens, too.
+	if _, err := ev.SetClientState(ctx, connect.NewRequest(&v1.SetClientStateRequest{ClientId: "w", Viewport: &v1.LayoutViewport{Width: 1600, Height: 900}})); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.Viewport(); got != (layout.Viewport{Width: 1600, Height: 900}) {
 		t.Errorf("viewport %+v", got)
+	}
+	// And with no client id: a window sends its size before its first stream.
+	if _, err := ev.SetClientState(ctx, connect.NewRequest(&v1.SetClientStateRequest{Viewport: &v1.LayoutViewport{Width: 1200, Height: 700}})); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Viewport(); got != (layout.Viewport{Width: 1200, Height: 700}) {
+		t.Errorf("viewport with no client id %+v", got)
 	}
 }
 

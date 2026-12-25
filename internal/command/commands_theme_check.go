@@ -13,13 +13,14 @@ import (
 
 // The contrast report on a user theme. The daemon derives no colour, so the GUI resolves
 // each user theme when its file changes and publishes the pairs that fall short and the
-// stale pins (UiService.PublishThemeReport, theme.Reports), keyed by the file's version.
+// stale pins (theme.report, theme.Reports), keyed by the file's version.
 // theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
 // prints the latest, so a thread can read it after an edit.
 
-// ThemeReports is the GUI's contrast reports on the user's themes. *theme.Reports
-// implements it.
+// ThemeReports is the GUI's contrast reports on the user's themes, which theme.report keeps.
+// *theme.Reports implements it.
 type ThemeReports interface {
+	Publish(reps ...theme.Report) error
 	Get(id string) (theme.Report, bool)
 	Wait(ctx context.Context, id, version string) (theme.Report, bool)
 }

@@ -5,11 +5,13 @@
  * layout JSON (internal/layout), so a pane tree passes to the shell's geometry
  * (src/shell/geometry) as it is.
  */
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, fromJsonString, type MessageInitShape } from "@bufbuild/protobuf";
+import { EventService } from "@/gen/codefoundry/v1/events_pb";
 import {
   LayoutDir,
   LayoutEdge,
   LayoutOpSchema,
+  LayoutSchema,
   LayoutService,
   type Layout,
   type LayoutDelta,
@@ -20,8 +22,10 @@ import {
   type LayoutTab,
   type ThreadLayout,
 } from "@/gen/codefoundry/v1/layout_pb";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { currentClientId } from "./events";
+import { WINDOW } from "./reads";
 
 /** One surface in a pane. */
 export interface LayoutTabView {
@@ -441,11 +445,10 @@ export interface LayoutApplyView {
   draftId: string;
 }
 
-/** Reads the whole layout. */
+/** Reads the whole layout (layout.window, the window's own: layout.get leaves out drafts and what the window remembers). */
 export async function getLayout(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<LayoutView> {
-  const c = await conn.client(LayoutService);
-  const res = await c.get({}, { signal });
-  return toLayoutView(res.layout);
+  const res = await invokeCommand("layout.window", WINDOW, {}, conn, { signal });
+  return toLayoutView(fromJsonString(LayoutSchema, res.resultJson, { ignoreUnknownFields: true }));
 }
 
 /** Runs one op as this window (the open event stream's client id), so its commits carry that id. */
@@ -470,8 +473,8 @@ export async function applyLayoutOp(op: LayoutOpView, conn: DaemonConnection = d
   };
 }
 
-/** Reports the pane area's size in layout px. */
+/** Reports the pane area's size in layout px (EventService.SetClientState's viewport). */
 export async function setLayoutViewport(width: number, height: number, conn: DaemonConnection = daemon): Promise<void> {
-  const c = await conn.client(LayoutService);
-  await c.setViewport({ clientId: currentClientId(), width, height });
+  const c = await conn.client(EventService);
+  await c.setClientState({ clientId: currentClientId(), viewport: { width, height } });
 }

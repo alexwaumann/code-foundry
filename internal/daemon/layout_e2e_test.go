@@ -90,24 +90,36 @@ func TestLayoutEndToEnd(t *testing.T) {
 	if d := next(); d.GetRev() != last.GetRev() || d.GetDelta().GetCurrentSpaceId() != main {
 		t.Fatalf("switch delta = %v", d)
 	}
-	before, err := c.Layout.Get(ctx, connect.NewRequest(&v1.GetLayoutRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	before := wholeLayout(t, c)
 	cancel()
 	stop()
 
 	c, stop = start()
 	defer stop()
-	ctx2, cancel2 := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel2()
-	after, err := c.Layout.Get(ctx2, connect.NewRequest(&v1.GetLayoutRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, a := before.Msg.GetLayout(), after.Msg.GetLayout()
+	b, a := before, wholeLayout(t, c)
 	if a.GetRev() != b.GetRev() || a.GetCurrentSpaceId() != main || len(a.GetSpaces()) != 2 ||
 		a.GetSpaces()[1].GetRoot().GetPane().GetTabs()[0].GetKind() != "prs" {
 		t.Errorf("after restart:\n%v\nwant\n%v", a, b)
 	}
+}
+
+// wholeLayout is the layout that a new stream of the layout source starts with.
+func wholeLayout(t *testing.T, c *client.Client) *v1.Layout {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	stream, err := c.Events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{
+		Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_LAYOUT}, ClientKind: v1.ClientKind_CLIENT_KIND_CLI,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	for stream.Receive() {
+		if s := stream.Msg().GetLayout().GetSnapshot(); s != nil {
+			return s
+		}
+	}
+	t.Fatalf("stream ended: %v", stream.Err())
+	return nil
 }

@@ -3240,6 +3240,16 @@
       "noPalette": true
     },
     {
+      "name": "layout.window",
+      "title": "Read the Window's Layout",
+      "description": "The whole layout at its current revision, as the app's window keeps it.",
+      "category": "Layout",
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "space.remove",
       "title": "Remove Space",
       "description": "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
@@ -6574,6 +6584,23 @@
           "required": true,
           "description": "Its name, as backdrop.list gives it",
           "positional": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
+      "name": "theme.report",
+      "title": "Report Theme Contrast",
+      "description": "Keep the window's contrast report on each user theme it names, for theme save and theme list: the pairs of slots that fall short and the pinned slots whose rule now derives another colour. Nothing is kept when any report is refused.",
+      "category": "Settings",
+      "args": [
+        {
+          "name": "reports",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The reports, as JSON: [{\"id\", \"version\", \"issues\": [...], \"stale\": [...]}]"
         }
       ],
       "noPalette": true,

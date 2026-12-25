@@ -9,7 +9,7 @@
  * (theme save run from that thread: the card and, when applied, the toast) and POST
  * /__mock/themes/recolour.
  *
- * The GUI's contrast reports: UiService.PublishThemeReport keeps the last report per
+ * The GUI's contrast reports: theme.report keeps the last report per
  * theme, keyed by the file's version (a hash of its JSON, as the daemon's
  * theme.File.Version); theme save waits up to 1.5 s for the report on the file it wrote
  * and prints it, and theme check prints the latest.
@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ThemeEventSchema, ThemeSnapshotSchema, UserThemeSchema } from "../src/gen/codefoundry/v1/theme_pb";
-import { UiIntent_Notify_Level, type ThemeReport, type UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
+import { UiIntent_Notify_Level, type UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import { themeById, themes as curated, type ThemeBase, type ThemeFile, type ThemeScheme } from "../src/themes";
 import { parseThemeFile } from "../src/themes/slots";
 import { readThemeFile } from "./themeFile";
@@ -26,6 +26,7 @@ import { CommandError } from "./errors";
 import { Hub } from "./hub";
 import { type CommandEntry, verb } from "./command";
 import { goQuote } from "./invoke";
+import { plural } from "./areas/lifecycleWords";
 import type { World } from "./world";
 import { isThemeSlot } from "./theme";
 
@@ -234,6 +235,14 @@ function protoOf(t: MockUserTheme, path: string): UserThemeInit {
   };
 }
 
+/** A report as theme.report takes it (internal/theme Report's JSON). */
+export interface ThemeReport {
+  id: string;
+  version: string;
+  issues: readonly { slot: string; against: string; label: string; ratio: number; required: number }[];
+  stale: readonly { slot: string; pinned: string; basis: string; derived: string }[];
+}
+
 /** Report.Check (internal/theme/report.go): the first problem of a report, thrown as the daemon's InvalidArgument. */
 function reportProblem(r: ThemeReport): void {
   const bad = (msg: string): never => {
@@ -270,7 +279,7 @@ export class MockThemes {
   private user: MockUserTheme[] = seed();
   private issues = [...SEED_ISSUES];
   private version = 1;
-  /** The GUI's contrast reports, by theme id (UiService.PublishThemeReport). */
+  /** The GUI's contrast reports, by theme id (theme.report). */
   private reports = new Map<string, MockReport>();
   private reportWaiters = new Set<() => void>();
   /** Every publish of reports (theme.Reports.Next). */
@@ -338,7 +347,7 @@ export class MockThemes {
     return { snapshot: this.snapshot() };
   }
 
-  /** UiService.PublishThemeReport: keeps each report, waking a save that waits for it. */
+  /** theme.report: keeps each report, waking a save that waits for it. */
   publishReports(reports: readonly ThemeReport[]): void {
     for (const r of reports) reportProblem(r);
     for (const r of reports) {
@@ -593,6 +602,21 @@ export class MockThemes {
           const contrast = await this.contrastOf(c, t);
           const lines = [...this.lines(t, replaced, reportLines(t.id, contrast, false)), ...after];
           return { message: lines.join("\n"), resultJson: await this.savedJson(world, t.id, replaced, applied !== "") };
+        },
+      }),
+      verb("theme.report", {
+        // commands_theme_report.go: JSON's null and missing lists are empty, as Go reads them.
+        run: (_c, a) => {
+          let reps: unknown;
+          try {
+            reps = JSON.parse(a.reports ?? "");
+          } catch {
+            reps = undefined;
+          }
+          if (reps !== null && !Array.isArray(reps)) throw new CommandError("invalid", 'reports: want a JSON list of {"id", "version", "issues", "stale"}');
+          const list = ((reps ?? []) as Partial<ThemeReport>[]).map((r) => ({ id: r.id ?? "", version: r.version ?? "", issues: r.issues ?? [], stale: r.stale ?? [] }));
+          this.publishReports(list);
+          return Promise.resolve({ message: `kept ${plural(list.length, "report")}`, resultJson: "" });
         },
       }),
       verb("theme.restore", {

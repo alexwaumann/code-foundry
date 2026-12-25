@@ -521,7 +521,7 @@ const MAX_VIEWPORTS = 16;
 export class MockLayout {
   private st: State = emptyState();
   private revision = 0;
-  /** Each window's last SetViewport (layout px) and its order (viewport.go Viewports). */
+  /** Each window's last viewport (SetClientState, layout px) and its order (viewport.go Viewports). */
   private reports = new Map<string, { width: number; height: number; seq: number }>();
   private seq = 0;
   /** Every Apply, in order: the op as JSON and the client id. */
@@ -626,7 +626,7 @@ export class MockLayout {
     return { rev, result, changed };
   }
 
-  /** SetViewport: a window's pane area (CheckViewport refuses one out of range). */
+  /** SetClientState viewport: a window's pane area (CheckViewport refuses one out of range). */
   setViewport(clientId: string, width: number, height: number): void {
     const ok = (x: number): boolean => x > 0 && x < 1e6;
     if (!ok(width) || !ok(height)) fail("invalid_argument", `viewport ${goG(width)}x${goG(height)}`);

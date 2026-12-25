@@ -552,7 +552,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.request`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `worktree.cleanable`, `file.infer`, `file.viewable`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
+`thread.placement`, `thread.commands.builtin`, `thread.request`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `worktree.cleanable`, `file.infer`, `file.viewable`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `theme.report`, `layout.window`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
 
 **A process of the app.**
 

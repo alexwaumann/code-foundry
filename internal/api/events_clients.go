@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -14,6 +15,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/presence"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
+	"github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
 // Clients is the registry of GUI clients holding an EventService.Watch stream, with
@@ -200,15 +203,54 @@ func (h *Events) joinClient(ctx context.Context, req *v1.WatchEventsRequest) fun
 	return h.deps.Clients.Join(req.GetClientId(), presence.Client{Visible: req.GetVisible(), Focused: req.GetFocused()})
 }
 
-// SetClientState implements codefoundryv1connect.EventServiceHandler.
-func (h *Events) SetClientState(_ context.Context, req *connect.Request[v1.SetClientStateRequest]) (*connect.Response[v1.SetClientStateResponse], error) {
-	id := req.Msg.GetClientId()
-	if id == "" {
+// SetClientState implements codefoundryv1connect.EventServiceHandler: each part of what a window
+// says of itself that is set, in the order of the fields, up to the first refused.
+func (h *Events) SetClientState(ctx context.Context, req *connect.Request[v1.SetClientStateRequest]) (*connect.Response[v1.SetClientStateResponse], error) {
+	m := req.Msg
+	id := m.GetClientId()
+	if id == "" && (m.Visible != nil || m.Focused != nil || m.GetSidebarOrder() != nil) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("client_id is required"))
 	}
-	state := presence.Client{Visible: req.Msg.GetVisible(), Focused: req.Msg.GetFocused()}
-	if h.deps.Clients == nil || !h.deps.Clients.SetState(id, state) {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("no open Watch stream has this client_id"))
+	if m.Visible != nil || m.Focused != nil {
+		if m.Visible == nil || m.Focused == nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("visible and focused go together"))
+		}
+		if h.deps.Clients == nil || !h.deps.Clients.SetState(id, presence.Client{Visible: m.GetVisible(), Focused: m.GetFocused()}) {
+			return nil, errNoClient
+		}
+	}
+	if vp := m.GetViewport(); vp != nil {
+		if h.deps.Layout == nil {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon keeps no layout"))
+		}
+		// Kept before the stream opens too, with no client id yet, as the window reports its size
+		// as it starts.
+		if err := h.deps.Layout.SetViewport(id, layout.Viewport{Width: vp.GetWidth(), Height: vp.GetHeight()}); err != nil {
+			return nil, layoutError(err)
+		}
+	}
+	if o := m.GetSidebarOrder(); o != nil {
+		// A page, a plugin or a thread has no sidebar to report, and the ids in it are of threads
+		// that they may not be shown.
+		if !capability.CallerFromContext(ctx).Window {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the app's window reports its sidebar"))
+		}
+		if h.deps.Sidebar == nil {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon keeps no sidebar order"))
+		}
+		err := h.deps.Sidebar.Publish(id, sidebar.Report{
+			List: o.GetList(), Folded: o.GetFolded(), Waiting: o.GetWaiting(), Ember: o.GetEmber(), Done: o.GetDone(),
+			Popup: o.GetPopup(), PopupSeq: o.GetPopupSeq(),
+		})
+		if errors.Is(err, sidebar.ErrUnknownWindow) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("sidebar order: %w", err)
+		}
 	}
 	return connect.NewResponse(&v1.SetClientStateResponse{}), nil
 }
+
+// errNoClient answers a report for a window whose stream is not open.
+var errNoClient = connect.NewError(connect.CodeNotFound, errors.New("no open Watch stream has this client_id"))

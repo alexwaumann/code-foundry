@@ -18,6 +18,7 @@ import type { HealthService } from "../../src/gen/codefoundry/v1/health_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
+import { layoutRpcError } from "../layout";
 import { daemonCommands } from "../daemonCommands";
 import { terminalCommands } from "../terminalCommands";
 import type { AreaCommands, AreaService } from "./area";
@@ -31,9 +32,26 @@ export const healthService: AreaService<typeof HealthService> = (world) => ({
 
 /** EventService.SetClientState (internal/api/events_clients.go); Watch is mock/server.ts's (mock/eventStream.ts). */
 export const eventService: AreaService<typeof EventService> = (world) => ({
+  // Each part that is set, in the order of the fields, up to the first refused.
   setClientState: (req) => {
-    if (req.clientId === "") throw new ConnectError("client_id is required", Code.InvalidArgument);
-    if (!world.clients.setState(req.clientId, { visible: req.visible, focused: req.focused })) throw new ConnectError("no open Watch stream has this client_id", Code.NotFound);
+    const state = req.visible !== undefined || req.focused !== undefined;
+    if (req.clientId === "" && (state || req.sidebarOrder)) throw new ConnectError("client_id is required", Code.InvalidArgument);
+    if (state) {
+      if (req.visible === undefined || req.focused === undefined) throw new ConnectError("visible and focused go together", Code.InvalidArgument);
+      if (!world.clients.setState(req.clientId, { visible: req.visible, focused: req.focused })) throw new ConnectError("no open Watch stream has this client_id", Code.NotFound);
+    }
+    if (req.viewport) {
+      try {
+        world.layout.setViewport(req.clientId, req.viewport.width, req.viewport.height);
+      } catch (err) {
+        throw layoutRpcError(err);
+      }
+    }
+    const o = req.sidebarOrder;
+    if (o) {
+      const r = { list: o.list, folded: o.folded, waiting: o.waiting, ember: o.ember, done: o.done, popup: o.popup, popupSeq: Number(o.popupSeq) };
+      if (!world.sidebarOrders.publish(req.clientId, r)) throw new ConnectError("no open stream has this client id", Code.NotFound);
+    }
     return {};
   },
 });

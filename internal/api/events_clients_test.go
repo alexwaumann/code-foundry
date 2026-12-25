@@ -9,9 +9,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/presence"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
 )
 
 // changeLog records a presence tracker's changes as "from>to".
@@ -198,7 +201,7 @@ func TestEventsClientState(t *testing.T) {
 		return e, stop
 	}
 	set := func(id string, visible bool, focused ...bool) error {
-		_, err := f.client.SetClientState(ctx, connect.NewRequest(&v1.SetClientStateRequest{ClientId: id, Visible: visible, Focused: len(focused) > 0 && focused[0]}))
+		_, err := f.client.SetClientState(ctx, connect.NewRequest(&v1.SetClientStateRequest{ClientId: id, Visible: proto.Bool(visible), Focused: proto.Bool(len(focused) > 0 && focused[0])}))
 		return err
 	}
 
@@ -253,7 +256,7 @@ func TestEventsClientState(t *testing.T) {
 // Without a registry nothing is recorded and SetClientState finds no stream.
 func TestEventsClientStateWithoutRegistry(t *testing.T) {
 	h := NewEvents(EventsDeps{})
-	_, err := h.SetClientState(context.Background(), connect.NewRequest(&v1.SetClientStateRequest{ClientId: "a", Visible: true}))
+	_, err := h.SetClientState(context.Background(), connect.NewRequest(&v1.SetClientStateRequest{ClientId: "a", Visible: proto.Bool(true), Focused: proto.Bool(false)}))
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {
 		t.Errorf("err = %v, want NotFound", err)
@@ -279,5 +282,45 @@ func TestClientsFront(t *testing.T) {
 	leaveA()
 	if got := c.Front(); !slices.Equal(got, []string{"c", "b"}) {
 		t.Errorf("after a went: %v", got)
+	}
+}
+
+// A window's sidebar order goes with the window's credential alone, and for a window with a
+// stream; visibility goes with focus; one part leaves the others.
+func TestEventsClientStateParts(t *testing.T) {
+	clients := NewClients(nil)
+	clients.Join("w1", presence.Client{Visible: true, Focused: true})
+	orders := sidebar.New(clients)
+	h := NewEvents(EventsDeps{Clients: clients, Sidebar: orders})
+	window := capability.WithCaller(context.Background(), capability.Caller{Window: true})
+	order := &v1.SidebarOrder{List: []string{"s-1"}}
+	tests := []struct {
+		name string
+		ctx  context.Context
+		req  *v1.SetClientStateRequest
+		want connect.Code // 0: ok
+	}{
+		{"the window's order", window, &v1.SetClientStateRequest{ClientId: "w1", SidebarOrder: order}, 0},
+		{"a window with no stream", window, &v1.SetClientStateRequest{ClientId: "w2", SidebarOrder: order}, connect.CodeNotFound},
+		{"a thread's credential", capability.WithCaller(context.Background(), capability.Caller{Agent: true, Thread: "s-1"}), &v1.SetClientStateRequest{ClientId: "w1", SidebarOrder: order}, connect.CodePermissionDenied},
+		{"no credential: the user's own CLI", context.Background(), &v1.SetClientStateRequest{ClientId: "w1", SidebarOrder: order}, connect.CodePermissionDenied},
+		{"visible without focused", window, &v1.SetClientStateRequest{ClientId: "w1", Visible: proto.Bool(false)}, connect.CodeInvalidArgument},
+		{"no client id", window, &v1.SetClientStateRequest{SidebarOrder: order}, connect.CodeInvalidArgument},
+		{"nothing set", window, &v1.SetClientStateRequest{ClientId: "w1"}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := h.SetClientState(tt.ctx, connect.NewRequest(tt.req))
+			if connect.CodeOf(err) != tt.want && (tt.want != 0 || err != nil) {
+				t.Errorf("code %v (%v), want %v", connect.CodeOf(err), err, tt.want)
+			}
+		})
+	}
+	g, err := orders.Next("", sidebar.List, false, func() (sidebar.Where, error) { return sidebar.Where{}, nil }, func(sidebar.Go) error { return nil })
+	if err != nil || g.Thread != "s-1" {
+		t.Errorf("the report kept: %+v, %v", g, err)
+	}
+	if !clients.Visible("w1") {
+		t.Error("a refused visibility, or an order, changed the window's")
 	}
 }

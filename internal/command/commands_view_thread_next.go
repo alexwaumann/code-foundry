@@ -18,7 +18,7 @@ import (
 
 // ViewNeedsPopup is the ShowView name that opens the Needs you popup of the thread its
 // "thread" param names, or with none closes the one open. Its "seq" param is what the window
-// reports back once it carried it out (UiService.PublishSidebarOrder popup_seq). Its
+// reports back once it carried it out (SetClientState sidebar_order popup_seq). Its
 // "dismissed" param, from the window's own press, is how many popups the user had closed then:
 // a window where the user closed one since opens none (an Escape right after the key).
 const ViewNeedsPopup = "needs.popup"

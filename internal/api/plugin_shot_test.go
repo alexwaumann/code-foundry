@@ -28,7 +28,7 @@ func newShotServer(t *testing.T, b *shot.Broker) (codefoundryv1connect.PluginSer
 	mux := http.NewServeMux()
 	for _, r := range []Route{
 		NewPlugin(plugintest.New(bs)).WithShots(b).Route(),
-		NewUI(bs, theme.NewLive(), theme.NewReports()).WithShots(b).Route(),
+		NewUI(bs, theme.NewLive()).WithShots(b).Route(),
 	} {
 		mux.Handle(r.Path, r.Handler)
 	}
@@ -197,7 +197,7 @@ func TestShotFailureIsLogged(t *testing.T) {
 			}
 			bs, b, s := bus.New(), shot.New(shot.WithTimeout(limit)), plugintest.NewSurfaces()
 			mux := http.NewServeMux()
-			r := NewUI(bs, theme.NewLive(), theme.NewReports()).WithShots(b).Route()
+			r := NewUI(bs, theme.NewLive()).WithShots(b).Route()
 			mux.Handle(r.Path, r.Handler)
 			srv := httptest.NewUnstartedServer(mux)
 			srv.EnableHTTP2 = true

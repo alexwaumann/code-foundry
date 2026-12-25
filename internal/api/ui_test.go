@@ -13,17 +13,14 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/presence"
-	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
 func TestUIWatchIntentsFanOut(t *testing.T) {
 	b := bus.New()
 	mux := http.NewServeMux()
-	r := NewUI(b, theme.NewLive(), theme.NewReports()).Route()
+	r := NewUI(b, theme.NewLive()).Route()
 	mux.Handle(r.Path, r.Handler)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -71,7 +68,7 @@ func TestUIPublishTheme(t *testing.T) {
 	live := theme.NewLive()
 	mux := http.NewServeMux()
 	var heard []string
-	r := NewUI(bus.New(), live, theme.NewReports()).WithThemePublished(func(_ context.Context, f theme.Frame) {
+	r := NewUI(bus.New(), live).WithThemePublished(func(_ context.Context, f theme.Frame) {
 		heard = append(heard, f.ID+" "+f.Vars["--cf-text"])
 	}).Route()
 	mux.Handle(r.Path, r.Handler)
@@ -116,7 +113,7 @@ func TestUIPublishTheme(t *testing.T) {
 func TestUIGetTheme(t *testing.T) {
 	live := theme.NewLive()
 	mux := http.NewServeMux()
-	r := NewUI(bus.New(), live, theme.NewReports()).Route()
+	r := NewUI(bus.New(), live).Route()
 	mux.Handle(r.Path, r.Handler)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -140,80 +137,5 @@ func TestUIGetTheme(t *testing.T) {
 	}
 	if m := res.Msg; !m.GetPublished() || m.GetId() != "nord" || m.GetScheme() != "light" || m.GetVars()["--cf-accent"] != "#88c0d0" {
 		t.Fatalf("after a publish: %+v", m)
-	}
-}
-
-func TestUIPublishThemeReport(t *testing.T) {
-	reports := theme.NewReports()
-	mux := http.NewServeMux()
-	r := NewUI(bus.New(), theme.NewLive(), reports).Route()
-	mux.Handle(r.Path, r.Handler)
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-	c := codefoundryv1connect.NewUiServiceClient(srv.Client(), srv.URL)
-	ctx := context.Background()
-
-	issue := &v1.ThemeContrastIssue{Slot: "--cf-warning-text", Against: "--cf-warning-surface", Label: "--cf-warning-text on --cf-warning-surface over --cf-surface", Ratio: 3.9, Required: 4.5}
-	stale := &v1.ThemeStalePin{Slot: "--cf-sidebar", Pinned: "#0b141c", Basis: "#11111b", Derived: "#181825"}
-	tests := []struct {
-		name     string
-		reports  []*v1.ThemeReport
-		wantCode connect.Code // 0: ok
-	}{
-		{"one", []*v1.ThemeReport{{Id: "ocean-dusk", Version: "ab12", Issues: []*v1.ThemeContrastIssue{issue}, Stale: []*v1.ThemeStalePin{stale}}}, 0},
-		{"several, on connect", []*v1.ThemeReport{{Id: "a", Version: "1"}, {Id: "b", Version: "2"}}, 0},
-		{"a bad slot refuses the batch", []*v1.ThemeReport{{Id: "c", Version: "1"}, {Id: "d", Version: "1", Issues: []*v1.ThemeContrastIssue{{Slot: "--cf-nope", Against: "--cf-surface", Ratio: 2, Required: 3}}}}, connect.CodeInvalidArgument},
-		{"a bad version", []*v1.ThemeReport{{Id: "e", Version: "v1"}}, connect.CodeInvalidArgument},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := c.PublishThemeReport(ctx, connect.NewRequest(&v1.PublishThemeReportRequest{Reports: tt.reports}))
-			if tt.wantCode == 0 && err != nil {
-				t.Fatal(err)
-			}
-			if tt.wantCode != 0 && connect.CodeOf(err) != tt.wantCode {
-				t.Fatalf("code %v, want %v", connect.CodeOf(err), tt.wantCode)
-			}
-		})
-	}
-	got, ok := reports.Get("ocean-dusk")
-	if !ok || got.Version != "ab12" || len(got.Issues) != 1 || got.Issues[0].Ratio != 3.9 || got.Issues[0].Label != issue.Label ||
-		len(got.Stale) != 1 || got.Stale[0].Derived != "#181825" {
-		t.Errorf("kept %+v, %v", got, ok)
-	}
-	if _, ok := reports.Get("c"); ok {
-		t.Error("kept a report of a refused batch")
-	}
-}
-
-// Only the window's credential reports its sidebar, and only for a window with a stream.
-func TestUIPublishSidebarOrder(t *testing.T) {
-	clients := NewClients(nil)
-	clients.Join("w1", presence.Client{Visible: true, Focused: true})
-	orders := sidebar.New(clients)
-	h := NewUI(bus.New(), theme.NewLive(), theme.NewReports()).WithSidebar(orders)
-	window := capability.WithCaller(context.Background(), capability.Caller{Window: true})
-	tests := []struct {
-		name string
-		ctx  context.Context
-		id   string
-		want connect.Code // 0: ok
-	}{
-		{"the window", window, "w1", 0},
-		{"a window with no stream", window, "w2", connect.CodeNotFound},
-		{"a thread's credential", capability.WithCaller(context.Background(), capability.Caller{Agent: true, Thread: "s-1"}), "w1", connect.CodePermissionDenied},
-		{"no credential: the user's own CLI", context.Background(), "w1", connect.CodePermissionDenied},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := h.PublishSidebarOrder(tt.ctx, connect.NewRequest(&v1.PublishSidebarOrderRequest{ClientId: tt.id, List: []string{"s-1"}}))
-			if connect.CodeOf(err) != tt.want && (tt.want != 0 || err != nil) {
-				t.Errorf("code %v (%v), want %v", connect.CodeOf(err), err, tt.want)
-			}
-		})
-	}
-	g, err := orders.Next("", sidebar.List, false, func() (sidebar.Where, error) { return sidebar.Where{}, nil }, func(sidebar.Go) error { return nil })
-	if err != nil || g.Thread != "s-1" {
-		t.Errorf("the report kept: %+v, %v", g, err)
 	}
 }

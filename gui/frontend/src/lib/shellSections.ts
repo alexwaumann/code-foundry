@@ -259,7 +259,7 @@ export function shellThreadOrder(threads: readonly ShellListThread[], opts: Shel
 
 /**
  * The sidebar's order as the window reports it to the daemon, which chooses thread.next by it
- * (UiService.PublishSidebarOrder, internal/sidebar): `list` is shellThreadOrder with no thread
+ * (EventService.SetClientState sidebar_order, internal/sidebar): `list` is shellThreadOrder with no thread
  * open and Snoozed and Archived open, `folded` the ones of it that a collapsed Snoozed or Archived
  * hides unless the thread is the one open (buildSections' openThreadId). The daemon draws the
  * open thread in from its own layout, so the report does not change as the focus moves, and

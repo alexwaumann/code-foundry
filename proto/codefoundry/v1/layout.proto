@@ -8,8 +8,6 @@ package codefoundry.v1;
 // and every change that alters something is one commit with the next rev, published on
 // EventService's layout source. The model and its rules are internal/layout.
 service LayoutService {
-  // Get returns the whole layout.
-  rpc Get(GetLayoutRequest) returns (GetLayoutResponse) {}
   // Apply runs one op. An op that names an id that is gone is NotFound and changes
   // nothing; a bad argument is InvalidArgument; a surface already open where the op
   // would put a second one is AlreadyExists; an op the state does not allow (removing the
@@ -18,20 +16,10 @@ service LayoutService {
   // client) is Unimplemented. An op that changes nothing answers the current rev and
   // publishes nothing.
   rpc Apply(ApplyLayoutRequest) returns (ApplyLayoutResponse) {}
-  // SetViewport reports the size of a window's pane area, in layout pixels (viewport
-  // pixels divided by the page zoom). The daemon lays out with the last size reported
-  // (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
-  // restoring one, a direction verb.
-  rpc SetViewport(SetViewportRequest) returns (SetViewportResponse) {}
 }
 
-message GetLayoutRequest {}
-
-message GetLayoutResponse {
-  Layout layout = 1;
-}
-
-// Layout is the whole layout at one rev.
+// Layout is the whole layout at one rev: EventService's layout source sends it on connect, and
+// the internal command layout.window after a gap in the deltas.
 message Layout {
   // The commit this is: 1, 2, 3, ... for the life of the database (it survives a daemon
   // restart).
@@ -298,20 +286,21 @@ message ApplyLayoutResponse {
   string draft_id = 14;
 }
 
-message SetViewportRequest {
-  string client_id = 1;
+// LayoutViewport is the size of a window's pane area, in layout pixels (viewport pixels
+// divided by the page zoom), as EventService.SetClientState reports it. The daemon lays out
+// with the last size reported (1180 x 820 before any) where a rule needs pixels: placing a
+// linked surface, restoring one, a direction verb.
+message LayoutViewport {
   // Positive, in layout pixels.
-  double width = 2;
-  double height = 3;
+  double width = 1;
+  double height = 2;
 }
-
-message SetViewportResponse {}
 
 // LayoutOp is one operation. Each case names the op of internal/layout it runs (its JSON
 // name). Cases 1 to 9 are the thread ops (placement, opening, closing and restoring a
 // thread, moving it between spaces, archiving and snoozing it, keeping a preview and telling
 // the layout a thread is snoozed or woke). An op that lays panes out
-// measures in the pane area the last window reported (SetViewport), else 1180 x 820.
+// measures in the pane area the last window reported (LayoutViewport), else 1180 x 820.
 message LayoutOp {
   oneof op {
     OpenThreadOp open_thread = 1;

@@ -1,6 +1,6 @@
 /**
  * Each window's sidebar order and what thread.next chooses by it: internal/sidebar. The window
- * reports the order (UiService.PublishSidebarOrder); where the user is comes from the layout, so
+ * reports the order (EventService.SetClientState sidebar_order); where the user is comes from the layout, so
  * quick presses go on from each other; a window that goes takes its report with it.
  */
 

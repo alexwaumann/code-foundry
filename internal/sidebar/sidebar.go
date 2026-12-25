@@ -1,5 +1,5 @@
 // Package sidebar is what the daemon knows of each window's sidebar: the order of the threads it
-// draws, as the window reports it (UiService.PublishSidebarOrder), and what thread.next chooses by
+// draws, as the window reports it (EventService.SetClientState sidebar_order), and what thread.next chooses by
 // it. The window computes the order (gui/frontend/src/lib/shellSections.ts) and the daemon takes
 // it as given, so the two cannot differ. Where the user is comes from the daemon's own layout, and
 // so a second press that comes before the window's next report still goes on from the first.
@@ -15,7 +15,7 @@ import (
 	"sync"
 )
 
-// Report is one window's sidebar, in thread ids (PublishSidebarOrderRequest).
+// Report is one window's sidebar, in thread ids (SidebarOrder).
 type Report struct {
 	// List is the thread rows top to bottom as if Working, Snoozed and Archived were open (on
 	// the collapsed rail only Needs you's and Active's), without those under a collapsed Needs

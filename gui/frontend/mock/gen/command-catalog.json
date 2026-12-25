@@ -5028,6 +5028,16 @@
       ]
     },
     {
+      "name": "layout.window",
+      "title": "Read the Window's Layout",
+      "kind": "read",
+      "category": "Layout",
+      "internal": "window",
+      "description": "The whole layout at its current revision, as the app's window keeps it.",
+      "args": [],
+      "result": []
+    },
+    {
       "name": "mcp.list",
       "title": "Show Thread MCP Servers",
       "kind": "action",
@@ -11538,6 +11548,24 @@
         "theme",
         "copiedFrom"
       ]
+    },
+    {
+      "name": "theme.report",
+      "title": "Report Theme Contrast",
+      "kind": "action",
+      "category": "Settings",
+      "internal": "window",
+      "description": "Keep the window's contrast report on each user theme it names, for theme save and theme list: the pairs of slots that fall short and the pinned slots whose rule now derives another colour. Nothing is kept when any report is refused.",
+      "args": [
+        {
+          "name": "reports",
+          "type": "string",
+          "description": "The reports, as JSON: [{\"id\", \"version\", \"issues\": [...], \"stale\": [...]}]",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
     },
     {
       "name": "theme.restore",

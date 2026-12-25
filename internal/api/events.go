@@ -21,6 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
@@ -84,6 +85,9 @@ type EventsDeps struct {
 	// Clients records the GUI streams and their visibility (events_clients.go). May be
 	// nil: nothing is recorded and SetClientState answers NotFound.
 	Clients *Clients
+	// Sidebar keeps the windows' sidebar orders (SetClientState.sidebar_order) for
+	// thread.next. May be nil: SetClientState answers a sidebar order Unimplemented.
+	Sidebar *sidebar.Orders
 }
 
 // Events implements codefoundryv1connect.EventServiceHandler: one server stream that

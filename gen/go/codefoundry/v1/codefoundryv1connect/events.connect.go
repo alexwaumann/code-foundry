@@ -47,8 +47,12 @@ type EventServiceClient interface {
 	// client can replace its state wholesale on connect.
 	Watch(context.Context, *connect.Request[v1.WatchEventsRequest]) (*connect.ServerStreamForClient[v1.Event], error)
 	// SetClientState updates what a GUI client's open Watch stream reported about itself
-	// (WatchEventsRequest.client_id): a stream request cannot change once open. NotFound
-	// when no open stream has that client_id.
+	// (WatchEventsRequest.client_id), as a stream request cannot change once open, and what
+	// else the window knows of itself: the size of its pane area and its sidebar's order.
+	// Each part that is set replaces what was reported of it; the others stay. The parts are
+	// applied in the order of their fields, up to the first that is refused. NotFound for the
+	// visibility or the sidebar's order when no open stream has that client_id; a viewport is
+	// kept before the stream opens, so that the first layout already has it.
 	SetClientState(context.Context, *connect.Request[v1.SetClientStateRequest]) (*connect.Response[v1.SetClientStateResponse], error)
 }
 
@@ -101,8 +105,12 @@ type EventServiceHandler interface {
 	// client can replace its state wholesale on connect.
 	Watch(context.Context, *connect.Request[v1.WatchEventsRequest], *connect.ServerStream[v1.Event]) error
 	// SetClientState updates what a GUI client's open Watch stream reported about itself
-	// (WatchEventsRequest.client_id): a stream request cannot change once open. NotFound
-	// when no open stream has that client_id.
+	// (WatchEventsRequest.client_id), as a stream request cannot change once open, and what
+	// else the window knows of itself: the size of its pane area and its sidebar's order.
+	// Each part that is set replaces what was reported of it; the others stay. The parts are
+	// applied in the order of their fields, up to the first that is refused. NotFound for the
+	// visibility or the sidebar's order when no open stream has that client_id; a viewport is
+	// kept before the stream opens, so that the first layout already has it.
 	SetClientState(context.Context, *connect.Request[v1.SetClientStateRequest]) (*connect.Response[v1.SetClientStateResponse], error)
 }
 
