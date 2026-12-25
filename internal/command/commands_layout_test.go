@@ -621,19 +621,26 @@ type workspaceList []*v1.Workspace
 
 func (w workspaceList) List(context.Context) ([]*v1.Workspace, error) { return w, nil }
 
-// composer.open names a project and a workspace as other verbs do, by id or name, and keeps
-// their ids: the composer reads its params as ids.
+// projectList is a ProjectLister of fixed projects.
+type projectList []*v1.Project
+
+func (p projectList) List(context.Context) ([]*v1.Project, error) { return p, nil }
+
+// composer.open names a project and a workspace as other verbs do, by id or name, keeps their
+// ids (the composer reads its params as ids), and refuses one that does not exist.
 func TestComposerOpenNames(t *testing.T) {
 	reg, store := newRegistry(), layouttest.New(nil)
 	ws := workspaceList{{Id: "ws-1", Name: "Login"}}
-	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: &commandtest.Thread{}, Workspaces: ws}); err != nil {
+	projects := projectList{{Id: "pj-1", Name: "web"}}
+	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: &commandtest.Thread{}, Projects: projects, Workspaces: ws}); err != nil {
 		t.Fatal(err)
 	}
+	// As RegisterProject's: a ref it does not know passes, for the command to report.
 	reg.SetRefResolver(command.ProjectID, func(_ context.Context, _, ref string) (string, error) {
-		if ref == "web" || ref == "pj-1" {
+		if ref == "web" {
 			return "pj-1", nil
 		}
-		return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no project %s", ref))
+		return ref, nil
 	})
 	store.Put(seeded())
 	params := func(args map[string]string) map[string]string {
@@ -651,10 +658,11 @@ func TestComposerOpenNames(t *testing.T) {
 	if p := params(map[string]string{"workspace": "login"}); p["workspace"] != "ws-1" {
 		t.Errorf("--workspace login: params %v", p)
 	}
-	for _, args := range []map[string]string{{"project": "nope"}, {"workspace": "nope"}} {
-		if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", args); connect.CodeOf(err) != connect.CodeNotFound {
-			t.Errorf("%v: %v, want not found", args, err)
-		}
+	if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", map[string]string{"project": "nope"}); !errors.Is(err, command.ErrInvalidArgs) {
+		t.Errorf("--project nope: %v, want an invalid argument", err)
+	}
+	if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", map[string]string{"workspace": "nope"}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("--workspace nope: %v, want not found", err)
 	}
 }
 

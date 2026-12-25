@@ -50,8 +50,9 @@ type LayoutDeps struct {
 	// Viewed reports whether a window shows a thread now (PresenceDeps.Viewed): thread.open
 	// does not move what the user is reading without --focus. Nil: no thread is on screen.
 	Viewed func(threadID string) bool
-	// Workspaces finds the workspace composer.open --workspace names. Nil: the value is taken
-	// as an id.
+	// Projects and Workspaces find the project and the workspace that composer.open names.
+	// Nil: the value is taken as an id.
+	Projects   ProjectLister
 	Workspaces WorkspaceLister
 }
 
@@ -62,6 +63,7 @@ type layout struct {
 	settings   SettingsBackend
 	emitter    Emitter
 	viewed     func(threadID string) bool
+	projects   ProjectLister
 	workspaces WorkspaceLister
 }
 
@@ -341,7 +343,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 // thread.open, thread.space.move, composer.open and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
-	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter, viewed: d.Viewed, workspaces: d.Workspaces}
+	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter, viewed: d.Viewed, projects: d.Projects, workspaces: d.Workspaces}
 	r.SetIDLister(TabID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
 			for _, tb := range n.Tabs {

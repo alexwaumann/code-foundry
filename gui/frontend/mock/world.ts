@@ -6488,6 +6488,12 @@ export class World {
         agentRun: (id, ref) => findAgentRun(this.logs.agentsOf(id), id, ref).id ?? "",
         threadItem: (id, ref) => listItems(this, create(ListThreadItemsRequestSchema, { threadId: id, query: { item: ref } })).page?.items[0]?.id ?? "",
         viewed: (id) => this.logs.viewed(id),
+        projectId: (ref) => {
+          // resolveProjectRef, strict: what the ProjectID arg passed on unknown is refused.
+          const id = this.projectIdOfRef(ref);
+          if (!this.projects.has(id)) throw new CommandError("invalid", `no project ${goQuote(ref)} (code-foundry project list)`);
+          return id;
+        },
         workspaceId: (ref) => findWorkspace(this, ref).id,
         emit: (intent) => {
           this.emit(intent);

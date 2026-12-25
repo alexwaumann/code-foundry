@@ -41,7 +41,7 @@ func (l layout) composerCommands() []Command {
 				"empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, " +
 				"or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is " +
 				"single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge " +
-				"of the whole pane area; --size is refused under single too). --project, --workspace, --like or --no-project say what the thread will start from; " +
+				"of the whole pane area; under single, where a new composer replaces the thread shown, --size is refused). --project, --workspace, --like or --no-project say what the thread will start from; " +
 				"without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user " +
 				"reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
 			// A page names no space or pane: its composer opens where a thread's tab opens.
@@ -78,8 +78,15 @@ func (l layout) composerCommands() []Command {
 				if a.Bool("no-project") && len(params) > 0 {
 					return Result{}, InvalidArg("no-project", "a thread in no project has no --project, --workspace or --like")
 				}
-				// The composer's params hold ids: a name is the workspace's (project and like
-				// resolve as their IDKind's).
+				// The composer's params hold ids, of what exists: no backend reports one
+				// that does not, as a project's verbs have (like resolves as an IDKind).
+				if p := params["project"]; p != "" && l.projects != nil {
+					id, err := resolveProjectRef(ctx, l.projects, p)
+					if err != nil {
+						return Result{}, err
+					}
+					params["project"] = id
+				}
 				if ws := params["workspace"]; ws != "" && l.workspaces != nil {
 					w, err := findWorkspace(ctx, l.workspaces, ws)
 					if err != nil {

@@ -60,6 +60,8 @@ export interface LayoutVerbsWorld {
   stageAttachments?(files: string, ctx: UiContext | undefined): string[];
   /** Whether a window shows thread id now (PresenceDeps.Viewed): thread.open leaves it where the user reads it without focus. Absent: none is. */
   viewed?(id: string): boolean;
+  /** The id of the project ref names, its id, its name or a path inside it (resolveProjectRef): throws as the daemon does for none. Absent: ref is the id. */
+  projectId?(ref: string): string;
   /** The id of the workspace ref names, its id or its name (findWorkspace): throws as the daemon does for none. Absent: ref is the id. */
   workspaceId?(ref: string): string;
 }
@@ -311,7 +313,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         for (const k of ["project", "workspace", "like"]) if (a[k]) params[k] = a[k];
         const noProject = a["no-project"] === "true";
         if (noProject && Object.keys(params).length > 0) refuse("a thread in no project has no --project, --workspace or --like");
-        // The composer's params hold ids: a name is the workspace's (project and like resolve as id args).
+        // The composer's params hold ids, of what exists (like resolves as an id arg).
+        if (params.project && world.projectId) params.project = world.projectId(params.project);
         if (params.workspace && world.workspaceId) params.workspace = world.workspaceId(params.workspace);
         const text = a.text ?? "";
         const chars = Array.from(text).length; // runes, as the daemon counts them
