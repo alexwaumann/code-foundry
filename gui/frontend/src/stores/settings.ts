@@ -83,8 +83,9 @@ export function applySettingsSnapshot(next: SettingsSnapshotView): void {
     const n = Number(next.values[KEYS.fontSize]);
     if (Number.isFinite(n) && n > 0) useUiStore.getState().setFontSize(n);
   }
-  // Only a changed value moves the zoom, so a zoom still being saved is not undone.
-  if (changed(prev, next, KEYS.zoom)) {
+  // Only a changed value moves the zoom, and none while the window has a zoom of its own to
+  // save (zoomUi): a snapshot that arrives meanwhile, its own last save's included, is older.
+  if (zoomSaved === zoomPressed && changed(prev, next, KEYS.zoom)) {
     const n = Number(next.values[KEYS.zoom]);
     if (Number.isFinite(n) && n > 0) useUiStore.getState().setZoom(n);
   }
@@ -159,6 +160,9 @@ export async function saveSettings(values: Record<string, string>): Promise<Save
 }
 
 let zoomTimer: ReturnType<typeof setTimeout> | undefined;
+/** zoomUi's presses, and the last of them whose zoom the settings file has (or failed to take). */
+let zoomPressed = 0;
+let zoomSaved = 0;
 
 /**
  * cmd+= / cmd+- / cmd+0: steps the page zoom now (the whole window, terminal included,
@@ -169,9 +173,12 @@ export function zoomUi(direction: 1 | -1 | null): void {
   const ui = useUiStore.getState();
   ui.setZoom(direction === null ? ZOOM_DEFAULT : nextZoom(ui.zoom, direction));
   if (!useSettingsStore.getState().snapshot) return;
+  const press = ++zoomPressed;
   clearTimeout(zoomTimer);
   zoomTimer = setTimeout(() => {
     const zoom = useUiStore.getState().zoom;
-    void saveSettings({ [KEYS.zoom]: zoom === ZOOM_DEFAULT ? "" : String(zoom) });
+    void saveSettings({ [KEYS.zoom]: zoom === ZOOM_DEFAULT ? "" : String(zoom) }).then(() => {
+      zoomSaved = Math.max(zoomSaved, press);
+    });
   }, 400);
 }
