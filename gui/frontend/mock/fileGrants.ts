@@ -2,8 +2,11 @@
  * The files that pages may not read and that the user showed to the plugin's view of one File
  * tab (internal/store/filegrant): by opening one from the window, which the layout service sees
  * for a new tab (api.Layout.WithShown), or with file.show. A grant is that tab's, for the view
- * chosen for File tabs and the plugin's release, and it holds while all three are as they were.
- * The daemon ends one at the change; the mock finds it ended when it is asked. Nothing is kept.
+ * that draws File tabs then (drawnBy), and its plugin's release. The view's part holds while the
+ * setting chooses that view and its plugin is on and the same; the built-in of File tabs reads
+ * under any grant of its tab, and what it was shown is its alone. The daemon ends a grant at the
+ * change, and when something else takes the file's name; the mock finds it ended when it is
+ * asked. Nothing is kept.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError } from "./errors";
@@ -14,6 +17,10 @@ export interface FileGrantDeps {
   layout: () => State;
   /** The plugins.file_view setting now: "plugin.<name>.<surface>", or "" for the app's own. */
   view: () => string;
+  /** Snapshot.DrawnBy: the kind of the surface that draws File tabs, chosen being the setting's: "" for the original. */
+  drawnBy: (chosen: string) => string;
+  /** Snapshot.BuiltInOf: the kind of the built-in of File tabs, "" for none. */
+  builtIn: () => string;
   /** A plugin's release as a grant is bound to it (filegrant releaseOf); "" when it is not there or is off. */
   release: (plugin: string) => string;
   /** fsx.RealPath on the mock disk. */
@@ -27,7 +34,8 @@ export interface MockGrant {
   covers: (path: string) => boolean;
 }
 
-interface Grant { kind: string; release: string; file: string; real: string }
+/** A grant: `moved` once its view no longer draws File tabs, when only the built-in reads under it. */
+interface Grant { kind: string; builtIn: boolean; release: string; file: string; real: string; moved: boolean }
 
 /** The plugin of a surface kind ("plugin.<name>.<surface>"), or "". */
 const pluginOf = (kind: string) => (/^plugin\.([^.]+)\.[^.]+$/.exec(kind)?.[1] ?? "");
@@ -60,31 +68,49 @@ export class FileGrants {
     this.showIn(tab);
   }
 
-  /** Store.ShowIn: nothing to grant for a file that pages may read, or while the app's own view draws File tabs. */
+  /** Store.ShowIn: nothing to grant for a file that pages may read, or while the app's original view draws File tabs. */
   showIn(tab: string): void {
     const file = this.fileOf(tab);
     if (file === undefined) throw new CommandError("notfound", `no such File tab: ${tab}`);
-    const kind = this.deps.view(), plugin = pluginOf(kind), real = this.deps.realOf(file);
-    if (!plugin || !pageRefused(real)) return;
-    const release = this.deps.release(plugin);
-    if (!release) return;
+    const kind = this.deps.drawnBy(this.deps.view()), real = this.deps.realOf(file);
+    if (!kind || !pageRefused(real)) return;
     if (!this.showable(file)) throw new ConnectError(`this file is never shown to a plugin's view: ${file}`, Code.PermissionDenied);
-    this.byTab.set(tab, { kind, release, file, real });
+    const g: Grant = { kind, builtIn: kind === this.deps.builtIn(), release: this.deps.release(pluginOf(kind)), file, real, moved: false };
+    const old = this.current(tab);
+    if (old && old.file === g.file && old.real === g.real) {
+      // The same grant keeps what was read under it; the built-in reads under any grant of its tab.
+      if ((!old.moved && old.kind === g.kind && old.release === g.release) || g.builtIn) return;
+    }
+    this.byTab.set(tab, g);
   }
 
   /** Store.Grant: what the page of the surface kind in the tab may read beside what pages may, or undefined. */
   grant(tab: string, kind: string, path: string): MockGrant | undefined {
-    const g = tab ? this.byTab.get(tab) : undefined;
-    if (!g || g.kind !== kind || !this.holds(tab, g)) return undefined;
-    const covers = (p: string) => this.byTab.get(tab) === g && this.holds(tab, g) && this.deps.realOf(p) === g.real;
+    const g = tab && kind ? this.current(tab) : undefined;
+    if (!g) return undefined;
+    const builtIn = kind === this.deps.builtIn();
+    if (!builtIn && kind !== g.kind) return undefined;
+    const covers = (p: string) => this.current(tab) === g && (builtIn || !g.moved) && this.deps.realOf(p) === g.real;
     return covers(path) ? { covers } : undefined;
   }
 
-  /** Whether the tab, the view and the plugin are as the grant was made for: one that is not is over. */
-  private holds(tab: string, g: Grant): boolean {
-    if (this.fileOf(tab) === g.file && this.deps.view() === g.kind && this.deps.release(pluginOf(g.kind)) === g.release) return true;
-    if (this.byTab.get(tab) === g) this.byTab.delete(tab);
-    return false;
+  /** The tab's grant, as things are now: ended once the tab shows another file, and its view's part
+   * once the setting chooses another view or its plugin is off, updated or gone. */
+  private current(tab: string): Grant | undefined {
+    const g = this.byTab.get(tab);
+    if (!g) return undefined;
+    if (this.fileOf(tab) !== g.file) {
+      this.byTab.delete(tab);
+      return undefined;
+    }
+    if (!g.builtIn && !g.moved && (this.deps.view() !== g.kind || this.deps.release(pluginOf(g.kind)) !== g.release)) {
+      if (!this.deps.builtIn()) {
+        this.byTab.delete(tab);
+        return undefined;
+      }
+      g.moved = true;
+    }
+    return g;
   }
 
   reset(): void {

@@ -39,6 +39,7 @@ import {
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { Command } from "../src/pagelib/operations";
+import { viewRoles } from "../src/api/viewRoles";
 import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
@@ -580,6 +581,24 @@ export class MockPlugins {
 
   private link(name: string): string {
     return `${this.dirs().pluginsDir}/${name}`;
+  }
+
+  /** Snapshot.DrawnBy (drawn_by.go): the kind of the surface that draws `view` now, `chosen` being
+   * the setting's kind: it while its plugin is on and runs and its surface provides the view,
+   * else the view's built-in, else "" for the original. */
+  drawnBy(view: string, chosen: string): string {
+    const [, name = "", id = ""] = /^plugin\.([^.]+)\.([^.]+)$/.exec(chosen) ?? [];
+    const p = this.plugins.get(name);
+    const s = p?.manifest.surfaces.find((x) => x.id === id);
+    const role = (viewRoles as Record<string, { scopes: readonly string[] } | undefined>)[view];
+    if (p && s && role && p.enabled && !this.needs(p) && p.state === PluginState.RUNNING && s.provides === view && role.scopes.includes(s.scope || "thread") && !s.when) return chosen;
+    return this.builtInKind(view);
+  }
+
+  /** Snapshot.BuiltInOf: the kind of the surface that draws `view` as the app's own, "" for none. */
+  builtInKind(view: string): string {
+    const b = mockBuiltIns[view];
+    return b && this.plugins.has(b.package) ? `plugin.${b.package}.${b.surface}` : "";
   }
 
   /** filegrant releaseOf: what a grant to a plugin's view is bound to, its folder and its version; "" for a plugin that is not there or is off. */
