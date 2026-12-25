@@ -6,7 +6,7 @@ import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/test/emberBoard
 import { withNeeds } from "@/test/needs";
 
 /**
- * What the window reports of its sidebar (UiService.PublishSidebarOrder): the orders thread.next
+ * What the window reports of its sidebar (EventService.SetClientState sidebar_order): the orders thread.next
  * goes by, which internal/sidebar chooses from (its tests hold the choice: wrapping, a child's
  * row, Ember first, the next unread). These are the orders the window's own keys walked before
  * the daemon chose.

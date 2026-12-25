@@ -12,7 +12,7 @@ import type { GitOpsEvent } from "./gitops_pb";
 import { file_codefoundry_v1_gitops } from "./gitops_pb";
 import type { StreamHeartbeat } from "./heartbeat_pb";
 import { file_codefoundry_v1_heartbeat } from "./heartbeat_pb";
-import type { LayoutEvent } from "./layout_pb";
+import type { LayoutEvent, LayoutViewport } from "./layout_pb";
 import { file_codefoundry_v1_layout } from "./layout_pb";
 import type { MemoryEvent } from "./memory_pb";
 import { file_codefoundry_v1_memory } from "./memory_pb";
@@ -38,7 +38,7 @@ import type { ThreadEvent } from "./thread_pb";
 import { file_codefoundry_v1_thread } from "./thread_pb";
 import type { ThreadListEvent } from "./thread_lifecycle_pb";
 import { file_codefoundry_v1_thread_lifecycle } from "./thread_lifecycle_pb";
-import type { UiIntent } from "./ui_pb";
+import type { SidebarOrder, UiIntent } from "./ui_pb";
 import { file_codefoundry_v1_ui } from "./ui_pb";
 import type { UpdateEvent } from "./update_pb";
 import { file_codefoundry_v1_update } from "./update_pb";
@@ -50,7 +50,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/events.proto.
  */
 export const file_codefoundry_v1_events: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9ldmVudHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxItABChJXYXRjaEV2ZW50c1JlcXVlc3QSLAoHc291cmNlcxgBIAMoDjIbLmNvZGVmb3VuZHJ5LnYxLkV2ZW50U291cmNlEhEKCXNpbmNlX3NlcRgCIAEoBBITCgtzaW5jZV9lcG9jaBgDIAEoCRIvCgtjbGllbnRfa2luZBgEIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkNsaWVudEtpbmQSEQoJY2xpZW50X2lkGAUgASgJEg8KB3Zpc2libGUYBiABKAgSDwoHZm9jdXNlZBgHIAEoCCJMChVTZXRDbGllbnRTdGF0ZVJlcXVlc3QSEQoJY2xpZW50X2lkGAEgASgJEg8KB3Zpc2libGUYAiABKAgSDwoHZm9jdXNlZBgDIAEoCCIYChZTZXRDbGllbnRTdGF0ZVJlc3BvbnNlIvAHCgVFdmVudBIvCgdwcm9qZWN0GAEgASgLMhwuY29kZWZvdW5kcnkudjEuUHJvamVjdEV2ZW50SAASMQoIdGVybWluYWwYAiABKAsyHS5jb2RlZm91bmRyeS52MS5UZXJtaW5hbEV2ZW50SAASNgoLdGhyZWFkX2xpc3QYAyABKAsyHy5jb2RlZm91bmRyeS52MS5UaHJlYWRMaXN0RXZlbnRIABIlCgJnaBgEIAEoCzIXLmNvZGVmb3VuZHJ5LnYxLkdoRXZlbnRIABImCgJ1aRgFIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50SAASLQoGZ2l0b3BzGAYgASgLMhsuY29kZWZvdW5kcnkudjEuR2l0T3BzRXZlbnRIABIxCghzZXR0aW5ncxgHIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdzRXZlbnRIABItCgZ1cGRhdGUYCiABKAsyGy5jb2RlZm91bmRyeS52MS5VcGRhdGVFdmVudEgAEjMKCXdvcmtzcGFjZRgLIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLldvcmtzcGFjZUV2ZW50SAASLQoGdGhyZWFkGAwgASgLMhsuY29kZWZvdW5kcnkudjEuVGhyZWFkRXZlbnRIABI0CgloZWFydGJlYXQYDSABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIABItCgZhY3Rpb24YDiABKAsyGy5jb2RlZm91bmRyeS52MS5BY3Rpb25FdmVudEgAEi0KBnBsdWdpbhgPIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlBsdWdpbkV2ZW50SAASKwoFc2tpbGwYECABKAsyGi5jb2RlZm91bmRyeS52MS5Ta2lsbEV2ZW50SAASLQoGbWVtb3J5GBEgASgLMhsuY29kZWZvdW5kcnkudjEuTWVtb3J5RXZlbnRIABIrCgV0aGVtZRgSIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlRoZW1lRXZlbnRIABIwCgZzZWFyY2gYEyABKAsyHi5jb2RlZm91bmRyeS52MS5TZWFyY2hBY3Rpdml0eUgAEi0KBmxheW91dBgWIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dEV2ZW50SAASOQoMbm90aWZpY2F0aW9uGBcgASgLMiEuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uRXZlbnRIABIpCgRwYWdlGBggASgLMhkuY29kZWZvdW5kcnkudjEuUGFnZUV2ZW50SAASCwoDc2VxGBQgASgEEg0KBWVwb2NoGBUgASgJQgcKBWV2ZW50KlMKCkNsaWVudEtpbmQSGwoXQ0xJRU5UX0tJTkRfVU5TUEVDSUZJRUQQABITCg9DTElFTlRfS0lORF9HVUkQARITCg9DTElFTlRfS0lORF9DTEkQAiqNBAoLRXZlbnRTb3VyY2USHAoYRVZFTlRfU09VUkNFX1VOU1BFQ0lGSUVEEAASGAoURVZFTlRfU09VUkNFX1BST0pFQ1QQARIZChVFVkVOVF9TT1VSQ0VfVEVSTUlOQUwQAhIcChhFVkVOVF9TT1VSQ0VfVEhSRUFEX0xJU1QQAxITCg9FVkVOVF9TT1VSQ0VfR0gQBBITCg9FVkVOVF9TT1VSQ0VfVUkQBRIXChNFVkVOVF9TT1VSQ0VfR0lUT1BTEAYSGQoVRVZFTlRfU09VUkNFX1NFVFRJTkdTEAcSFwoTRVZFTlRfU09VUkNFX1VQREFURRAKEhoKFkVWRU5UX1NPVVJDRV9XT1JLU1BBQ0UQCxIXChNFVkVOVF9TT1VSQ0VfVEhSRUFEEAwSFwoTRVZFTlRfU09VUkNFX0FDVElPThANEhcKE0VWRU5UX1NPVVJDRV9QTFVHSU4QDhIWChJFVkVOVF9TT1VSQ0VfU0tJTEwQDxIXChNFVkVOVF9TT1VSQ0VfTUVNT1JZEBASFgoSRVZFTlRfU09VUkNFX1RIRU1FEBESFwoTRVZFTlRfU09VUkNFX1NFQVJDSBASEhcKE0VWRU5UX1NPVVJDRV9MQVlPVVQQExIdChlFVkVOVF9TT1VSQ0VfTk9USUZJQ0FUSU9OEBQSFQoRRVZFTlRfU09VUkNFX1BBR0UQFTK5AQoMRXZlbnRTZXJ2aWNlEkYKBVdhdGNoEiIuY29kZWZvdW5kcnkudjEuV2F0Y2hFdmVudHNSZXF1ZXN0GhUuY29kZWZvdW5kcnkudjEuRXZlbnQiADABEmEKDlNldENsaWVudFN0YXRlEiUuY29kZWZvdW5kcnkudjEuU2V0Q2xpZW50U3RhdGVSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuU2V0Q2xpZW50U3RhdGVSZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0V2ZW50c1Byb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_action, file_codefoundry_v1_gh, file_codefoundry_v1_gitops, file_codefoundry_v1_heartbeat, file_codefoundry_v1_layout, file_codefoundry_v1_memory, file_codefoundry_v1_notification, file_codefoundry_v1_page, file_codefoundry_v1_theme, file_codefoundry_v1_plugin, file_codefoundry_v1_project, file_codefoundry_v1_search, file_codefoundry_v1_settings, file_codefoundry_v1_skill, file_codefoundry_v1_terminal, file_codefoundry_v1_thread, file_codefoundry_v1_thread_lifecycle, file_codefoundry_v1_ui, file_codefoundry_v1_update, file_codefoundry_v1_workspace]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9ldmVudHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxItABChJXYXRjaEV2ZW50c1JlcXVlc3QSLAoHc291cmNlcxgBIAMoDjIbLmNvZGVmb3VuZHJ5LnYxLkV2ZW50U291cmNlEhEKCXNpbmNlX3NlcRgCIAEoBBITCgtzaW5jZV9lcG9jaBgDIAEoCRIvCgtjbGllbnRfa2luZBgEIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkNsaWVudEtpbmQSEQoJY2xpZW50X2lkGAUgASgJEg8KB3Zpc2libGUYBiABKAgSDwoHZm9jdXNlZBgHIAEoCCLVAQoVU2V0Q2xpZW50U3RhdGVSZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoCRIUCgd2aXNpYmxlGAIgASgISACIAQESFAoHZm9jdXNlZBgDIAEoCEgBiAEBEjAKCHZpZXdwb3J0GAQgASgLMh4uY29kZWZvdW5kcnkudjEuTGF5b3V0Vmlld3BvcnQSMwoNc2lkZWJhcl9vcmRlchgFIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlNpZGViYXJPcmRlckIKCghfdmlzaWJsZUIKCghfZm9jdXNlZCIYChZTZXRDbGllbnRTdGF0ZVJlc3BvbnNlIvAHCgVFdmVudBIvCgdwcm9qZWN0GAEgASgLMhwuY29kZWZvdW5kcnkudjEuUHJvamVjdEV2ZW50SAASMQoIdGVybWluYWwYAiABKAsyHS5jb2RlZm91bmRyeS52MS5UZXJtaW5hbEV2ZW50SAASNgoLdGhyZWFkX2xpc3QYAyABKAsyHy5jb2RlZm91bmRyeS52MS5UaHJlYWRMaXN0RXZlbnRIABIlCgJnaBgEIAEoCzIXLmNvZGVmb3VuZHJ5LnYxLkdoRXZlbnRIABImCgJ1aRgFIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50SAASLQoGZ2l0b3BzGAYgASgLMhsuY29kZWZvdW5kcnkudjEuR2l0T3BzRXZlbnRIABIxCghzZXR0aW5ncxgHIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdzRXZlbnRIABItCgZ1cGRhdGUYCiABKAsyGy5jb2RlZm91bmRyeS52MS5VcGRhdGVFdmVudEgAEjMKCXdvcmtzcGFjZRgLIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLldvcmtzcGFjZUV2ZW50SAASLQoGdGhyZWFkGAwgASgLMhsuY29kZWZvdW5kcnkudjEuVGhyZWFkRXZlbnRIABI0CgloZWFydGJlYXQYDSABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIABItCgZhY3Rpb24YDiABKAsyGy5jb2RlZm91bmRyeS52MS5BY3Rpb25FdmVudEgAEi0KBnBsdWdpbhgPIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlBsdWdpbkV2ZW50SAASKwoFc2tpbGwYECABKAsyGi5jb2RlZm91bmRyeS52MS5Ta2lsbEV2ZW50SAASLQoGbWVtb3J5GBEgASgLMhsuY29kZWZvdW5kcnkudjEuTWVtb3J5RXZlbnRIABIrCgV0aGVtZRgSIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlRoZW1lRXZlbnRIABIwCgZzZWFyY2gYEyABKAsyHi5jb2RlZm91bmRyeS52MS5TZWFyY2hBY3Rpdml0eUgAEi0KBmxheW91dBgWIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dEV2ZW50SAASOQoMbm90aWZpY2F0aW9uGBcgASgLMiEuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uRXZlbnRIABIpCgRwYWdlGBggASgLMhkuY29kZWZvdW5kcnkudjEuUGFnZUV2ZW50SAASCwoDc2VxGBQgASgEEg0KBWVwb2NoGBUgASgJQgcKBWV2ZW50KlMKCkNsaWVudEtpbmQSGwoXQ0xJRU5UX0tJTkRfVU5TUEVDSUZJRUQQABITCg9DTElFTlRfS0lORF9HVUkQARITCg9DTElFTlRfS0lORF9DTEkQAiqNBAoLRXZlbnRTb3VyY2USHAoYRVZFTlRfU09VUkNFX1VOU1BFQ0lGSUVEEAASGAoURVZFTlRfU09VUkNFX1BST0pFQ1QQARIZChVFVkVOVF9TT1VSQ0VfVEVSTUlOQUwQAhIcChhFVkVOVF9TT1VSQ0VfVEhSRUFEX0xJU1QQAxITCg9FVkVOVF9TT1VSQ0VfR0gQBBITCg9FVkVOVF9TT1VSQ0VfVUkQBRIXChNFVkVOVF9TT1VSQ0VfR0lUT1BTEAYSGQoVRVZFTlRfU09VUkNFX1NFVFRJTkdTEAcSFwoTRVZFTlRfU09VUkNFX1VQREFURRAKEhoKFkVWRU5UX1NPVVJDRV9XT1JLU1BBQ0UQCxIXChNFVkVOVF9TT1VSQ0VfVEhSRUFEEAwSFwoTRVZFTlRfU09VUkNFX0FDVElPThANEhcKE0VWRU5UX1NPVVJDRV9QTFVHSU4QDhIWChJFVkVOVF9TT1VSQ0VfU0tJTEwQDxIXChNFVkVOVF9TT1VSQ0VfTUVNT1JZEBASFgoSRVZFTlRfU09VUkNFX1RIRU1FEBESFwoTRVZFTlRfU09VUkNFX1NFQVJDSBASEhcKE0VWRU5UX1NPVVJDRV9MQVlPVVQQExIdChlFVkVOVF9TT1VSQ0VfTk9USUZJQ0FUSU9OEBQSFQoRRVZFTlRfU09VUkNFX1BBR0UQFTK5AQoMRXZlbnRTZXJ2aWNlEkYKBVdhdGNoEiIuY29kZWZvdW5kcnkudjEuV2F0Y2hFdmVudHNSZXF1ZXN0GhUuY29kZWZvdW5kcnkudjEuRXZlbnQiADABEmEKDlNldENsaWVudFN0YXRlEiUuY29kZWZvdW5kcnkudjEuU2V0Q2xpZW50U3RhdGVSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuU2V0Q2xpZW50U3RhdGVSZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0V2ZW50c1Byb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_action, file_codefoundry_v1_gh, file_codefoundry_v1_gitops, file_codefoundry_v1_heartbeat, file_codefoundry_v1_layout, file_codefoundry_v1_memory, file_codefoundry_v1_notification, file_codefoundry_v1_page, file_codefoundry_v1_theme, file_codefoundry_v1_plugin, file_codefoundry_v1_project, file_codefoundry_v1_search, file_codefoundry_v1_settings, file_codefoundry_v1_skill, file_codefoundry_v1_terminal, file_codefoundry_v1_thread, file_codefoundry_v1_thread_lifecycle, file_codefoundry_v1_ui, file_codefoundry_v1_update, file_codefoundry_v1_workspace]);
 
 /**
  * @generated from message codefoundry.v1.WatchEventsRequest
@@ -133,25 +133,41 @@ export const WatchEventsRequestSchema: GenMessage<WatchEventsRequest> = /*@__PUR
  */
 export type SetClientStateRequest = Message<"codefoundry.v1.SetClientStateRequest"> & {
   /**
-   * WatchEventsRequest.client_id of an open stream.
+   * WatchEventsRequest.client_id of an open stream. Required but for a viewport alone, which a
+   * window may send before its first stream (InvalidArgument).
    *
    * @generated from field: string client_id = 1;
    */
   clientId: string;
 
   /**
-   * As WatchEventsRequest.visible.
+   * As WatchEventsRequest.visible. With focused, or neither: InvalidArgument for one alone.
    *
-   * @generated from field: bool visible = 2;
+   * @generated from field: optional bool visible = 2;
    */
-  visible: boolean;
+  visible?: boolean | undefined;
 
   /**
    * As WatchEventsRequest.focused.
    *
-   * @generated from field: bool focused = 3;
+   * @generated from field: optional bool focused = 3;
    */
-  focused: boolean;
+  focused?: boolean | undefined;
+
+  /**
+   * The pane area's size. InvalidArgument when it is not positive.
+   *
+   * @generated from field: codefoundry.v1.LayoutViewport viewport = 4;
+   */
+  viewport?: LayoutViewport | undefined;
+
+  /**
+   * The sidebar's order, sent when the window joins and then once per frame in which it
+   * changed. PermissionDenied for any credential but the window's.
+   *
+   * @generated from field: codefoundry.v1.SidebarOrder sidebar_order = 5;
+   */
+  sidebarOrder?: SidebarOrder | undefined;
 };
 
 /**
@@ -567,8 +583,12 @@ export const EventService: GenService<{
   },
   /**
    * SetClientState updates what a GUI client's open Watch stream reported about itself
-   * (WatchEventsRequest.client_id): a stream request cannot change once open. NotFound
-   * when no open stream has that client_id.
+   * (WatchEventsRequest.client_id), as a stream request cannot change once open, and what
+   * else the window knows of itself: the size of its pane area and its sidebar's order.
+   * Each part that is set replaces what was reported of it; the others stay. The parts are
+   * applied in the order of their fields, up to the first that is refused. NotFound for the
+   * visibility or the sidebar's order when no open stream has that client_id; a viewport is
+   * kept before the stream opens, so that the first layout already has it.
    *
    * @generated from rpc codefoundry.v1.EventService.SetClientState
    */

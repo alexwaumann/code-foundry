@@ -153,6 +153,8 @@ type Deps struct {
 	// Unimplemented. file.open, diff.open, mcp.open, pr.open, pr.dashboard.open, project.open and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
+	// LayoutWhole is the layout as the window models it (layout.window). Nil: Unimplemented.
+	LayoutWhole func() *v1.Layout
 	// Sidebar is the windows' sidebar orders, which thread.next goes by. Nil: it refuses, as
 	// with no window open.
 	Sidebar command.SidebarOrders
@@ -258,7 +260,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
 		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
 		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter,
-			Viewed: d.Presence.Viewed, Projects: d.Project, Workspaces: d.Workspace}),
+			Viewed: d.Presence.Viewed, Projects: d.Project, Workspaces: d.Workspace, Whole: d.LayoutWhole}),
 		command.RegisterThreadNext(r, command.ThreadNextDeps{Orders: d.Sidebar, Layout: d.Layout, Thread: d.Thread, Emitter: d.Emitter}),
 	)
 	// Last: a read with a command of its own above keeps that one.

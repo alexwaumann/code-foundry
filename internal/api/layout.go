@@ -39,9 +39,9 @@ func (h *Layout) Route(opts ...connect.HandlerOption) Route {
 	return Route{Path: path, Handler: handler}
 }
 
-// Get returns the whole layout.
-func (h *Layout) Get(context.Context, *connect.Request[v1.GetLayoutRequest]) (*connect.Response[v1.GetLayoutResponse], error) {
-	return connect.NewResponse(&v1.GetLayoutResponse{Layout: layoutToProto(h.store.Snapshot())}), nil
+// LayoutMessage is the whole of st's layout as the window models it, which layout.window gives.
+func LayoutMessage(st layout.Store) func() *v1.Layout {
+	return func() *v1.Layout { return layoutToProto(st.Snapshot()) }
 }
 
 // Apply runs one op.
@@ -76,15 +76,6 @@ func applyResponse(c layout.Commit) *v1.ApplyLayoutResponse {
 		BackTabIds: r.Back, PlacedTabIds: r.Placed, FreshTabIds: r.Fresh, FreshQuickThreadId: r.FreshQuick, SwappedPaneIds: r.Swapped,
 		DraftId: r.Draft,
 	}
-}
-
-// SetViewport records a window's pane area.
-func (h *Layout) SetViewport(_ context.Context, req *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error) {
-	m := req.Msg
-	if err := h.store.SetViewport(m.GetClientId(), layout.Viewport{Width: m.GetWidth(), Height: m.GetHeight()}); err != nil {
-		return nil, layoutError(err)
-	}
-	return connect.NewResponse(&v1.SetViewportResponse{}), nil
 }
 
 // layoutError maps internal/layout's errors (and the store's) to Connect codes.

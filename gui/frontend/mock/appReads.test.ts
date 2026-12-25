@@ -120,7 +120,7 @@ it("follows a plugin's log and a theme's check", async () => {
   const first = await check<Themes>();
   const version = first.themes[0]?.version ?? "";
   expect(first.themes[0]?.contrast?.checked).toBe(false);
-  world.themes.publishReports([{ $typeName: "codefoundry.v1.ThemeReport", id: "ocean-dusk", version, issues: [], stale: [] }]);
+  world.themes.publishReports([{ id: "ocean-dusk", version, issues: [], stale: [] }]);
   expect(await check<Themes>()).toEqual({ themes: [{ version, contrast: { checked: true } }] });
   stop.abort();
 });

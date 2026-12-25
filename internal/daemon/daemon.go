@@ -389,7 +389,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// and tell the plugins as they come and go (plugin_wakes.go).
 	st.thread.SetPluginWakes(threadPluginWakes{plugins: plugins})
 	st.terminal.SetSpawnExtras(pluginShellExtras(plugins, st.thread))
-	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients,
+	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients, Sidebar: orders,
 		Standing: []api.Standing{command.HeldIntents(st.staged)}})
 	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
@@ -481,6 +481,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			return f.Scheme, ok
 		},
 		Layout:             st.layout,
+		LayoutWhole:        api.LayoutMessage(st.layout),
 		Pages:              pages,
 		Artifacts:          artifacts,
 		Attach:             threadAPI,
@@ -561,7 +562,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	routes := []api.Route{
 		healthAPI.Route(),
 		commandAPI.Route(),
-		api.NewUI(events, liveTheme, themeReports).WithShots(shots).WithSidebar(orders).WithThemePublished(publishTerminalColors(st.terminal)).Route(),
+		api.NewUI(events, liveTheme).WithShots(shots).WithThemePublished(publishTerminalColors(st.terminal)).Route(),
 		terminalAPI.Route(),
 		threadAPI.Route(),
 		projectAPI.Route(),

@@ -59,7 +59,7 @@
  *        one waiting on a shell alone; World.addLiveCount)
  *   POST /__mock/thread/focus?id=s-3     (FocusThread intent, explicit as thread.open --focus)
  *   GET  /__mock/layout                           ({rev, state, viewport, applied, seeds}: the layout as internal/layout's
- *        JSON, the last SetViewport, every Apply as an op and client id; mock/layout.ts)
+ *        JSON, the last viewport reported, every Apply as an op and client id; mock/layout.ts)
  *   POST /__mock/layout?seed=empty|one-thread|thread-and-diff|grid|spaces   (that layout as one commit; or
  *        the body's state, internal/layout's JSON, for any other tree)
  *   POST /__mock/layout/newer?on=1|0          (a newer build wrote the stored layout, or not: sent as a snapshot,
@@ -660,20 +660,6 @@ function routes(base: ConnectRouter): void {
       return {};
     },
     getTheme: () => mockThemeJson(),
-    // The window's sidebar order (internal/api PublishSidebarOrder); NotFound with no stream.
-    publishSidebarOrder: (req) => {
-      const r = { list: req.list, folded: req.folded, waiting: req.waiting, ember: req.ember, done: req.done, popup: req.popup, popupSeq: Number(req.popupSeq) };
-      if (!world.sidebarOrders.publish(req.clientId, r)) throw new ConnectError("no open stream has this client id", Code.NotFound);
-      return {};
-    },
-    publishThemeReport: (req) => {
-      try {
-        world.themes.publishReports(req.reports);
-      } catch (err) {
-        throw new ConnectError(err instanceof Error ? err.message : String(err), Code.InvalidArgument);
-      }
-      return {};
-    },
   }));
 
   router.service(ThreadService, areaService(ThreadService, world, {
@@ -741,7 +727,6 @@ function routes(base: ConnectRouter): void {
 
   // The window shell's layout (mock/layout.ts, a port of internal/layout).
   router.service(LayoutService, areaService(LayoutService, world, {
-    get: () => ({ layout: world.layout.get() }),
     apply: (req) => {
       try {
         const { rev, result: r } = world.layout.apply(opFromProto(req.op), req.clientId);
@@ -766,14 +751,6 @@ function routes(base: ConnectRouter): void {
           swappedPaneIds: r.swapped ?? [],
           draftId: r.draft ?? "",
         };
-      } catch (err) {
-        throw layoutRpcError(err);
-      }
-    },
-    setViewport: (req) => {
-      try {
-        world.layout.setViewport(req.clientId, req.width, req.height);
-        return {};
       } catch (err) {
         throw layoutRpcError(err);
       }

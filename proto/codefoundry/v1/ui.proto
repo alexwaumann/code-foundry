@@ -20,21 +20,6 @@ service UiService {
   // engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
   // Before the first publish it is GitHub Dark with published false.
   rpc GetTheme(GetThemeRequest) returns (GetThemeResponse) {}
-  // PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
-  // derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
-  // that fall short and the stale pins, keyed by the file's version (UserTheme.version).
-  // theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
-  // prints the latest. In memory, the last report per theme id wins. The GUI sends every
-  // report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
-  // version, slot name or value.
-  rpc PublishThemeReport(PublishThemeReportRequest) returns (PublishThemeReportResponse) {}
-  // PublishSidebarOrder records the order of the threads a window's sidebar draws, which
-  // thread.next chooses by (internal/sidebar): the window computes it, and so the daemon cannot
-  // choose by another. Only the window's credential sends one, nothing reads it but thread.next,
-  // and a window that goes takes its own with it. The window sends one when it joins and then
-  // one per frame in which an order changed. NotFound when no open stream has the client_id,
-  // PermissionDenied for any credential but the window's.
-  rpc PublishSidebarOrder(PublishSidebarOrderRequest) returns (PublishSidebarOrderResponse) {}
   // WatchShots is held open by the app's host, the one capturer of screenshots
   // (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
   // answers with PublishShot. One capturer at a time: a new stream replaces the one before
@@ -46,50 +31,12 @@ service UiService {
   rpc PublishShot(PublishShotRequest) returns (PublishShotResponse) {}
 }
 
-// ThemeContrastIssue is one pair of resolved slots that falls short (the GUI's
-// src/themes/contrastPairs.ts).
-message ThemeContrastIssue {
-  // The slot drawn on top ("--cf-warning-text").
-  string slot = 1;
-  // The slot it sits on ("--cf-warning-surface").
-  string against = 2;
-  // The pair in words: "--cf-warning-text on --cf-warning-surface over --cf-surface".
-  string label = 3;
-  // The WCAG ratio it has, and the one it must reach.
-  double ratio = 4;
-  double required = 5;
-}
-
-// ThemeStalePin is a pinned slot whose rule now derives another colour than when it was
-// pinned: the base moved under it (src/themes/contrast.ts staleOverrides).
-message ThemeStalePin {
-  string slot = 1;
-  // The pinned value, what the slot derived when pinned, and what it derives now.
-  string pinned = 2;
-  string basis = 3;
-  string derived = 4;
-}
-
-// ThemeReport is the GUI's report on one version of one user theme.
-message ThemeReport {
-  string id = 1;
-  // UserTheme.version of the file the report was computed on.
-  string version = 2;
-  repeated ThemeContrastIssue issues = 3;
-  repeated ThemeStalePin stale = 4;
-}
-
-message PublishThemeReportRequest {
-  // One per theme; several on connect.
-  repeated ThemeReport reports = 1;
-}
-
-message PublishThemeReportResponse {}
-
-// PublishSidebarOrderRequest is one window's sidebar, as thread ids in the order drawn.
-message PublishSidebarOrderRequest {
-  // The window's stream (WatchEventsRequest.client_id).
-  string client_id = 1;
+// SidebarOrder is the order of the threads a window's sidebar draws, which thread.next
+// chooses by (internal/sidebar): the window computes it, and so the daemon cannot choose by
+// another. EventService.SetClientState reports it; nothing reads it but thread.next, and a
+// window that goes takes its own with it.
+message SidebarOrder {
+  reserved 1;
   // The thread rows top to bottom, as if Working, Snoozed and Archived were open; on the
   // collapsed rail, only those of Needs you and Active. A row under a collapsed Needs you or
   // Active is left out.
@@ -110,8 +57,6 @@ message PublishSidebarOrderRequest {
   // The last ShowView needs.popup the window carried out (its seq param), 0 for none.
   int64 popup_seq = 8;
 }
-
-message PublishSidebarOrderResponse {}
 
 message WatchShotsRequest {}
 

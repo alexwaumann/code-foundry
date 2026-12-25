@@ -10,40 +10,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/layout.proto.
  */
 export const file_codefoundry_v1_layout: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9sYXlvdXQucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIhIKEEdldExheW91dFJlcXVlc3QiOwoRR2V0TGF5b3V0UmVzcG9uc2USJgoGbGF5b3V0GAEgASgLMhYuY29kZWZvdW5kcnkudjEuTGF5b3V0IssBCgZMYXlvdXQSCwoDcmV2GAEgASgEEisKBnNwYWNlcxgCIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dFNwYWNlEhgKEGN1cnJlbnRfc3BhY2VfaWQYAyABKAkSGAoQZGVmYXVsdF9zcGFjZV9pZBgEIAEoCRItCgd0aHJlYWRzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuVGhyZWFkTGF5b3V0Eg0KBW5ld2VyGAcgAygJSgQIBhAHUg9sZWdhY3lfaW1wb3J0ZWQiqgEKC0xheW91dFNwYWNlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSKAoEcm9vdBgDIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dE5vZGUSFQoNZm9jdXNfcGFuZV9pZBgEIAEoCRITCgttcnVfdGFiX2lkcxgFIAMoCRIrCgZkcmFmdHMYBiADKAsyGy5jb2RlZm91bmRyeS52MS5MYXlvdXREcmFmdCKQAQoLTGF5b3V0RHJhZnQSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSNwoGcGFyYW1zGAMgAygLMicuY29kZWZvdW5kcnkudjEuTGF5b3V0RHJhZnQuUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJuCgpMYXlvdXROb2RlEioKBHBhbmUYASABKAsyGi5jb2RlZm91bmRyeS52MS5MYXlvdXRQYW5lSAASLAoFc3BsaXQYAiABKAsyGy5jb2RlZm91bmRyeS52MS5MYXlvdXRTcGxpdEgAQgYKBG5vZGUiawoKTGF5b3V0UGFuZRIKCgJpZBgBIAEoCRInCgR0YWJzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEhUKDWFjdGl2ZV90YWJfaWQYAyABKAkSEQoJY29sbGFwc2VkGAQgASgIIn4KC0xheW91dFNwbGl0EgoKAmlkGAEgASgJEiYKA2RpchgCIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dERpchIsCghjaGlsZHJlbhgDIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dE5vZGUSDQoFc2l6ZXMYBCADKAEi6AEKCUxheW91dFRhYhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEhEKCXRocmVhZF9pZBgDIAEoCRILCgNrZXkYBCABKAkSNQoGcGFyYW1zGAUgAygLMiUuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiLlBhcmFtc0VudHJ5Eg0KBXRpdGxlGAYgASgJEgwKBG5hbWUYByABKAkSDwoHcHJldmlldxgIIAEoCBINCgVzdGF5cxgJIAEoCBotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIswBCgxUaHJlYWRMYXlvdXQSEQoJdGhyZWFkX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEiwKBXF1aWNrGAMgASgLMh0uY29kZWZvdW5kcnkudjEuUXVpY2tUZXJtaW5hbBIxCgpyZW1lbWJlcmVkGAQgAygLMh0uY29kZWZvdW5kcnkudjEuUmVtZW1iZXJlZFRhYhIaChJyZW1lbWJlcmVkX3BhbmVfaWQYBSABKAkSEQoEaW5mbxgGIAEoCEgAiAEBQgcKBV9pbmZvIjoKDVF1aWNrVGVybWluYWwSDAoEb3BlbhgBIAEoCBIOCgZoZWlnaHQYAiABKAESCwoDcmFuGAMgASgJIucBCg1SZW1lbWJlcmVkVGFiEiYKA3RhYhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dFRhYhIPCgdwYW5lX2lkGAIgASgJEg0KBWluZGV4GAMgASgFEg4KBmFjdGl2ZRgEIAEoCBIQCghhZGphY2VudBgFIAEoCBIsCgZiZXNpZGUYBiABKAsyHC5jb2RlZm91bmRyeS52MS5MYXlvdXRCZXNpZGUSLAoFZnJlc2gYByABKAsyHS5jb2RlZm91bmRyeS52MS5GcmVzaFRlcm1pbmFsEhAKCHNwYWNlX2lkGAggASgJImIKDExheW91dEJlc2lkZRIaChJuZWlnaGJvdXJfcGFuZV9pZHMYASADKAkSKAoEZWRnZRgCIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dEVkZ2USDAoEZnJhYxgDIAEoASIqCg1GcmVzaFRlcm1pbmFsEgwKBG5hbWUYASABKAkSCwoDcmFuGAIgASgJIpEBCgtMYXlvdXRFdmVudBILCgNyZXYYASABKAQSKgoIc25hcHNob3QYAiABKAsyFi5jb2RlZm91bmRyeS52MS5MYXlvdXRIABIsCgVkZWx0YRgDIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dERlbHRhSAASEQoJY2xpZW50X2lkGAUgASgJQggKBmNoYW5nZSKAAgoLTGF5b3V0RGVsdGESKwoGc3BhY2VzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuTGF5b3V0U3BhY2USGQoRcmVtb3ZlZF9zcGFjZV9pZHMYAiADKAkSEwoLc3BhY2Vfb3JkZXIYAyADKAkSGAoQY3VycmVudF9zcGFjZV9pZBgEIAEoCRIYChBkZWZhdWx0X3NwYWNlX2lkGAUgASgJEi0KB3RocmVhZHMYBiADKAsyHC5jb2RlZm91bmRyeS52MS5UaHJlYWRMYXlvdXQSGgoScmVtb3ZlZF90aHJlYWRfaWRzGAcgAygJSgQICBAJUg9sZWdhY3lfaW1wb3J0ZWQiTQoSQXBwbHlMYXlvdXRSZXF1ZXN0EiQKAm9wGAEgASgLMhguY29kZWZvdW5kcnkudjEuTGF5b3V0T3ASEQoJY2xpZW50X2lkGAIgASgJIoMDChNBcHBseUxheW91dFJlc3BvbnNlEgsKA3JldhgBIAEoBBIQCghzcGFjZV9pZBgCIAEoCRIPCgdwYW5lX2lkGAMgASgJEg4KBnRhYl9pZBgEIAEoCRIQCghleGlzdGluZxgFIAEoCBIpCgZjbG9zZWQYBiADKAsyGS5jb2RlZm91bmRyeS52MS5MYXlvdXRUYWISDAoEcnVsZRgHIAEoCRInCgRrZXB0GAggAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEigKBWVuZGVkGAkgAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEhQKDGJhY2tfdGFiX2lkcxgKIAMoCRIWCg5wbGFjZWRfdGFiX2lkcxgLIAMoCRIVCg1mcmVzaF90YWJfaWRzGAwgAygJEh0KFWZyZXNoX3F1aWNrX3RocmVhZF9pZBgPIAEoCRIYChBzd2FwcGVkX3BhbmVfaWRzGA0gAygJEhAKCGRyYWZ0X2lkGA4gASgJIkYKElNldFZpZXdwb3J0UmVxdWVzdBIRCgljbGllbnRfaWQYASABKAkSDQoFd2lkdGgYAiABKAESDgoGaGVpZ2h0GAMgASgBIhUKE1NldFZpZXdwb3J0UmVzcG9uc2UimBEKCExheW91dE9wEjMKC29wZW5fdGhyZWFkGAEgASgLMhwuY29kZWZvdW5kcnkudjEuT3BlblRocmVhZE9wSAASNQoMY2xvc2VfdGhyZWFkGAIgASgLMh0uY29kZWZvdW5kcnkudjEuQ2xvc2VUaHJlYWRPcEgAEjUKDG9wZW5fc3VyZmFjZRgDIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLk9wZW5TdXJmYWNlT3BIABIzCgttb3ZlX3RocmVhZBgEIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLk1vdmVUaHJlYWRPcEgAEjkKDmFyY2hpdmVfdGhyZWFkGAUgASgLMh8uY29kZWZvdW5kcnkudjEuQXJjaGl2ZVRocmVhZE9wSAASNwoNc25vb3plX3RocmVhZBgGIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLlNub296ZVRocmVhZE9wSAASLQoIa2VlcF90YWIYByABKAsyGS5jb2RlZm91bmRyeS52MS5LZWVwVGFiT3BIABIzCgtzZXRfc25vb3plZBgIIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlNldFNub296ZWRPcEgAEkcKFnNldF9jbG9zZXNfd2l0aF90aHJlYWQYCSABKAsyJS5jb2RlZm91bmRyeS52MS5TZXRDbG9zZXNXaXRoVGhyZWFkT3BIABIrCgdhZGRfdGFiGAogASgLMhguY29kZWZvdW5kcnkudjEuQWRkVGFiT3BIABIxCgpzcGxpdF9wYW5lGAsgASgLMhsuY29kZWZvdW5kcnkudjEuU3BsaXRQYW5lT3BIABItCghtb3ZlX3RhYhgMIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLk1vdmVUYWJPcEgAEi8KCW1vdmVfcGFuZRgNIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLk1vdmVQYW5lT3BIABIxCgptZXJnZV9wYW5lGA4gASgLMhsuY29kZWZvdW5kcnkudjEuTWVyZ2VQYW5lT3BIABIvCglzd2FwX3BhbmUYDyABKAsyGi5jb2RlZm91bmRyeS52MS5Td2FwUGFuZU9wSAASLwoJY2xvc2VfdGFiGBAgASgLMhouY29kZWZvdW5kcnkudjEuQ2xvc2VUYWJPcEgAEjEKCmNsb3NlX3BhbmUYESABKAsyGy5jb2RlZm91bmRyeS52MS5DbG9zZVBhbmVPcEgAEi8KCXNldF9zaXplcxgSIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlNldFNpemVzT3BIABIvCglmb2N1c190YWIYEyABKAsyGi5jb2RlZm91bmRyeS52MS5Gb2N1c1RhYk9wSAASMQoKZm9jdXNfcGFuZRgUIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkZvY3VzUGFuZU9wSAASOAoOc2V0X3RhYl9wYXJhbXMYFSABKAsyHi5jb2RlZm91bmRyeS52MS5TZXRUYWJQYXJhbXNPcEgAEjEKCnJlbmFtZV90YWIYFiABKAsyGy5jb2RlZm91bmRyeS52MS5SZW5hbWVUYWJPcEgAEjcKDXJlb3Blbl9jbG9zZWQYFyABKAsyHi5jb2RlZm91bmRyeS52MS5SZW9wZW5DbG9zZWRPcEgAEjwKEGNsb3NlX290aGVyX3RhYnMYGCABKAsyIC5jb2RlZm91bmRyeS52MS5DbG9zZU90aGVyVGFic09wSAASLwoJbmV3X3NwYWNlGB4gASgLMhouY29kZWZvdW5kcnkudjEuTmV3U3BhY2VPcEgAEjUKDHJlbmFtZV9zcGFjZRgfIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlJlbmFtZVNwYWNlT3BIABI1CgxyZW1vdmVfc3BhY2UYICABKAsyHS5jb2RlZm91bmRyeS52MS5SZW1vdmVTcGFjZU9wSAASOQoOcmVvcmRlcl9zcGFjZXMYISABKAsyHy5jb2RlZm91bmRyeS52MS5SZW9yZGVyU3BhY2VzT3BIABI1Cgxzd2l0Y2hfc3BhY2UYIiABKAsyHS5jb2RlZm91bmRyeS52MS5Td2l0Y2hTcGFjZU9wSAASMQoKbmV3X3RocmVhZBgoIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLk5ld1RocmVhZE9wSAASMwoLc3RhcnRfZHJhZnQYKSABKAsyHC5jb2RlZm91bmRyeS52MS5TdGFydERyYWZ0T3BIABIzCgtsYWJlbF9kcmFmdBgqIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLkxhYmVsRHJhZnRPcEgAEjMKC2NsZWFyX2RyYWZ0GCsgASgLMhwuY29kZWZvdW5kcnkudjEuQ2xlYXJEcmFmdE9wSAASNwoNZGlzY2FyZF9kcmFmdBgsIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLkRpc2NhcmREcmFmdE9wSAASMQoKb3Blbl9kcmFmdBgtIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLk9wZW5EcmFmdE9wSAASLwoJc2V0X3F1aWNrGDIgASgLMhouY29kZWZvdW5kcnkudjEuU2V0UXVpY2tPcEgAEj0KEHJlcGxhY2VfdGVybWluYWwYMyABKAsyIS5jb2RlZm91bmRyeS52MS5SZXBsYWNlVGVybWluYWxPcEgAEjcKDWRyb3BfdGVybWluYWwYNCABKAsyHi5jb2RlZm91bmRyeS52MS5Ecm9wVGVybWluYWxPcEgAEi0KCHNldF9pbmZvGDwgASgLMhkuY29kZWZvdW5kcnkudjEuU2V0SW5mb09wSAASNwoNc2V0X2NvbGxhcHNlZBhGIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLlNldENvbGxhcHNlZE9wSAASLAoHY29uZm9ybRhQIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkNvbmZvcm1PcEgAQgQKAm9wIqEBCgxPcGVuVGhyZWFkT3ASEQoJdGhyZWFkX2lkGAEgASgJEg8KB3BhbmVfaWQYAiABKAkSDQoFZm9jdXMYAyABKAgSFgoOY29tcG9zZV90YWJfaWQYBCABKAkSEgoFaW5kZXgYBSABKAVIAIgBARIoCgRlZGdlGAYgASgOMhouY29kZWZvdW5kcnkudjEuTGF5b3V0RWRnZUIICgZfaW5kZXgiMgoNQ2xvc2VUaHJlYWRPcBIRCgl0aHJlYWRfaWQYASABKAkSDgoGcmVjb3JkGAIgASgIIoABCg1PcGVuU3VyZmFjZU9wEiYKA3RhYhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dFRhYhIPCgdwYW5lX2lkGAIgASgJEg0KBWZvY3VzGAMgASgIEhAKCHNwYWNlX2lkGAQgASgJEhUKDWJlaGluZF90YWJfaWQYBSABKAkiMwoMTW92ZVRocmVhZE9wEhEKCXRocmVhZF9pZBgBIAEoCRIQCghzcGFjZV9pZBgCIAEoCSIkCg9BcmNoaXZlVGhyZWFkT3ASEQoJdGhyZWFkX2lkGAEgASgJIpgBCg5Tbm9vemVUaHJlYWRPcBIRCgl0aHJlYWRfaWQYASABKAkSNAoDcmFuGAIgAygLMicuY29kZWZvdW5kcnkudjEuU25vb3plVGhyZWFkT3AuUmFuRW50cnkSEQoJcXVpY2tfcmFuGAMgASgJGioKCFJhbkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiLgoJS2VlcFRhYk9wEg4KBnRhYl9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkiMwoVU2V0Q2xvc2VzV2l0aFRocmVhZE9wEg4KBnRhYl9pZBgBIAEoCRIKCgJvbhgCIAEoCCIyCgxTZXRTbm9vemVkT3ASEQoJdGhyZWFkX2lkGAEgASgJEg8KB3Nub296ZWQYAiABKAgiUQoKU2V0UXVpY2tPcBIRCgl0aHJlYWRfaWQYASABKAkSDAoEb3BlbhgCIAEoCBIOCgZoZWlnaHQYAyABKAESEgoKZm9yZ2V0X3JhbhgEIAEoCCIsCglTZXRJbmZvT3ASEQoJdGhyZWFkX2lkGAEgASgJEgwKBG9wZW4YAiABKAgiNAoOU2V0Q29sbGFwc2VkT3ASDwoHcGFuZV9pZBgBIAEoCRIRCgljb2xsYXBzZWQYAiABKAgiCwoJQ29uZm9ybU9wIjMKEVJlcGxhY2VUZXJtaW5hbE9wEg4KBm9sZF9pZBgBIAEoCRIOCgZuZXdfaWQYAiABKAkiJQoORHJvcFRlcm1pbmFsT3ASEwoLdGVybWluYWxfaWQYASABKAkiggEKCEFkZFRhYk9wEhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhbmVfaWQYAiABKAkSJgoDdGFiGAMgASgLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEhIKBWluZGV4GAQgASgFSACIAQESDQoFZm9jdXMYBSABKAhCCAoGX2luZGV4Io0BCgtTcGxpdFBhbmVPcBIPCgdwYW5lX2lkGAEgASgJEigKBGVkZ2UYAiABKA4yGi5jb2RlZm91bmRyeS52MS5MYXlvdXRFZGdlEiYKA3RhYhgDIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dFRhYhIMCgRmcmFjGAQgASgBEg0KBWZvY3VzGAUgASgIIpQBCglNb3ZlVGFiT3ASDgoGdGFiX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEg8KB3BhbmVfaWQYAyABKAkSEgoFaW5kZXgYBCABKAVIAIgBARIoCgRlZGdlGAUgASgOMhouY29kZWZvdW5kcnkudjEuTGF5b3V0RWRnZRIMCgRmcmFjGAYgASgBQggKBl9pbmRleCJ/CgpNb3ZlUGFuZU9wEg8KB3BhbmVfaWQYASABKAkSFgoOdGFyZ2V0X3BhbmVfaWQYAiABKAkSKAoEZWRnZRgDIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dEVkZ2USDAoEZnJhYxgEIAEoARIQCghzcGFjZV9pZBgFIAEoCSJUCgtNZXJnZVBhbmVPcBIPCgdwYW5lX2lkGAEgASgJEhYKDnRhcmdldF9wYW5lX2lkGAIgASgJEhIKBWluZGV4GAMgASgFSACIAQFCCAoGX2luZGV4IjUKClN3YXBQYW5lT3ASDwoHcGFuZV9pZBgBIAEoCRIWCg50YXJnZXRfcGFuZV9pZBgCIAEoCSIsCgpDbG9zZVRhYk9wEg4KBnRhYl9pZBgBIAEoCRIOCgZyZWNvcmQYAiABKAgiLgoLQ2xvc2VQYW5lT3ASDwoHcGFuZV9pZBgBIAEoCRIOCgZyZWNvcmQYAiABKAgiMgoQQ2xvc2VPdGhlclRhYnNPcBIOCgZ0YWJfaWQYASABKAkSDgoGcmVjb3JkGAIgASgIIjgKDlJlb3BlbkNsb3NlZE9wEhAKCHNwYWNlX2lkGAEgASgJEhQKDGdvbmVfdGFiX2lkcxgCIAMoCSItCgpTZXRTaXplc09wEhAKCHNwbGl0X2lkGAEgASgJEg0KBXNpemVzGAIgAygBIhwKCkZvY3VzVGFiT3ASDgoGdGFiX2lkGAEgASgJIh4KC0ZvY3VzUGFuZU9wEg8KB3BhbmVfaWQYASABKAkiqQEKDlNldFRhYlBhcmFtc09wEg4KBnRhYl9pZBgBIAEoCRI6CgZwYXJhbXMYAiADKAsyKi5jb2RlZm91bmRyeS52MS5TZXRUYWJQYXJhbXNPcC5QYXJhbXNFbnRyeRISCgV0aXRsZRgDIAEoCUgAiAEBGi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCAoGX3RpdGxlIisKC1JlbmFtZVRhYk9wEg4KBnRhYl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjAKCk5ld1NwYWNlT3ASDAoEbmFtZRgBIAEoCRIUCgxtYWtlX2N1cnJlbnQYAiABKAgiLwoNUmVuYW1lU3BhY2VPcBIQCghzcGFjZV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJIjYKDVJlbW92ZVNwYWNlT3ASEAoIc3BhY2VfaWQYASABKAkSEwoLdG9fc3BhY2VfaWQYAiABKAkiJAoPUmVvcmRlclNwYWNlc09wEhEKCXNwYWNlX2lkcxgBIAMoCSIhCg1Td2l0Y2hTcGFjZU9wEhAKCHNwYWNlX2lkGAEgASgJIqcBCgtOZXdUaHJlYWRPcBIQCghzcGFjZV9pZBgBIAEoCRIPCgdwYW5lX2lkGAIgASgJEjcKBnBhcmFtcxgDIAMoCzInLmNvZGVmb3VuZHJ5LnYxLk5ld1RocmVhZE9wLlBhcmFtc0VudHJ5Eg0KBWZvY3VzGAQgASgIGi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiPwoMU3RhcnREcmFmdE9wEg4KBnRhYl9pZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRINCgVsYWJlbBgDIAEoCSIvCgxMYWJlbERyYWZ0T3ASEAoIZHJhZnRfaWQYASABKAkSDQoFbGFiZWwYAiABKAkiIAoMQ2xlYXJEcmFmdE9wEhAKCGRyYWZ0X2lkGAEgASgJIiIKDkRpc2NhcmREcmFmdE9wEhAKCGRyYWZ0X2lkGAEgASgJIi4KC09wZW5EcmFmdE9wEhAKCGRyYWZ0X2lkGAEgASgJEg0KBWZvY3VzGAIgASgIKk8KCUxheW91dERpchIaChZMQVlPVVRfRElSX1VOU1BFQ0lGSUVEEAASEgoOTEFZT1VUX0RJUl9ST1cQARISCg5MQVlPVVRfRElSX0NPTBACKoMBCgpMYXlvdXRFZGdlEhsKF0xBWU9VVF9FREdFX1VOU1BFQ0lGSUVEEAASFAoQTEFZT1VUX0VER0VfTEVGVBABEhUKEUxBWU9VVF9FREdFX1JJR0hUEAISEwoPTEFZT1VUX0VER0VfVE9QEAMSFgoSTEFZT1VUX0VER0VfQk9UVE9NEAQyiwIKDUxheW91dFNlcnZpY2USTAoDR2V0EiAuY29kZWZvdW5kcnkudjEuR2V0TGF5b3V0UmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkdldExheW91dFJlc3BvbnNlIgASUgoFQXBwbHkSIi5jb2RlZm91bmRyeS52MS5BcHBseUxheW91dFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5BcHBseUxheW91dFJlc3BvbnNlIgASWAoLU2V0Vmlld3BvcnQSIi5jb2RlZm91bmRyeS52MS5TZXRWaWV3cG9ydFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5TZXRWaWV3cG9ydFJlc3BvbnNlIgBCwwEKEmNvbS5jb2RlZm91bmRyeS52MUILTGF5b3V0UHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw");
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9sYXlvdXQucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIssBCgZMYXlvdXQSCwoDcmV2GAEgASgEEisKBnNwYWNlcxgCIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dFNwYWNlEhgKEGN1cnJlbnRfc3BhY2VfaWQYAyABKAkSGAoQZGVmYXVsdF9zcGFjZV9pZBgEIAEoCRItCgd0aHJlYWRzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuVGhyZWFkTGF5b3V0Eg0KBW5ld2VyGAcgAygJSgQIBhAHUg9sZWdhY3lfaW1wb3J0ZWQiqgEKC0xheW91dFNwYWNlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSKAoEcm9vdBgDIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dE5vZGUSFQoNZm9jdXNfcGFuZV9pZBgEIAEoCRITCgttcnVfdGFiX2lkcxgFIAMoCRIrCgZkcmFmdHMYBiADKAsyGy5jb2RlZm91bmRyeS52MS5MYXlvdXREcmFmdCKQAQoLTGF5b3V0RHJhZnQSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSNwoGcGFyYW1zGAMgAygLMicuY29kZWZvdW5kcnkudjEuTGF5b3V0RHJhZnQuUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJuCgpMYXlvdXROb2RlEioKBHBhbmUYASABKAsyGi5jb2RlZm91bmRyeS52MS5MYXlvdXRQYW5lSAASLAoFc3BsaXQYAiABKAsyGy5jb2RlZm91bmRyeS52MS5MYXlvdXRTcGxpdEgAQgYKBG5vZGUiawoKTGF5b3V0UGFuZRIKCgJpZBgBIAEoCRInCgR0YWJzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEhUKDWFjdGl2ZV90YWJfaWQYAyABKAkSEQoJY29sbGFwc2VkGAQgASgIIn4KC0xheW91dFNwbGl0EgoKAmlkGAEgASgJEiYKA2RpchgCIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dERpchIsCghjaGlsZHJlbhgDIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dE5vZGUSDQoFc2l6ZXMYBCADKAEi6AEKCUxheW91dFRhYhIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEhEKCXRocmVhZF9pZBgDIAEoCRILCgNrZXkYBCABKAkSNQoGcGFyYW1zGAUgAygLMiUuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiLlBhcmFtc0VudHJ5Eg0KBXRpdGxlGAYgASgJEgwKBG5hbWUYByABKAkSDwoHcHJldmlldxgIIAEoCBINCgVzdGF5cxgJIAEoCBotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIswBCgxUaHJlYWRMYXlvdXQSEQoJdGhyZWFkX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJEiwKBXF1aWNrGAMgASgLMh0uY29kZWZvdW5kcnkudjEuUXVpY2tUZXJtaW5hbBIxCgpyZW1lbWJlcmVkGAQgAygLMh0uY29kZWZvdW5kcnkudjEuUmVtZW1iZXJlZFRhYhIaChJyZW1lbWJlcmVkX3BhbmVfaWQYBSABKAkSEQoEaW5mbxgGIAEoCEgAiAEBQgcKBV9pbmZvIjoKDVF1aWNrVGVybWluYWwSDAoEb3BlbhgBIAEoCBIOCgZoZWlnaHQYAiABKAESCwoDcmFuGAMgASgJIucBCg1SZW1lbWJlcmVkVGFiEiYKA3RhYhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkxheW91dFRhYhIPCgdwYW5lX2lkGAIgASgJEg0KBWluZGV4GAMgASgFEg4KBmFjdGl2ZRgEIAEoCBIQCghhZGphY2VudBgFIAEoCBIsCgZiZXNpZGUYBiABKAsyHC5jb2RlZm91bmRyeS52MS5MYXlvdXRCZXNpZGUSLAoFZnJlc2gYByABKAsyHS5jb2RlZm91bmRyeS52MS5GcmVzaFRlcm1pbmFsEhAKCHNwYWNlX2lkGAggASgJImIKDExheW91dEJlc2lkZRIaChJuZWlnaGJvdXJfcGFuZV9pZHMYASADKAkSKAoEZWRnZRgCIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dEVkZ2USDAoEZnJhYxgDIAEoASIqCg1GcmVzaFRlcm1pbmFsEgwKBG5hbWUYASABKAkSCwoDcmFuGAIgASgJIpEBCgtMYXlvdXRFdmVudBILCgNyZXYYASABKAQSKgoIc25hcHNob3QYAiABKAsyFi5jb2RlZm91bmRyeS52MS5MYXlvdXRIABIsCgVkZWx0YRgDIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkxheW91dERlbHRhSAASEQoJY2xpZW50X2lkGAUgASgJQggKBmNoYW5nZSKAAgoLTGF5b3V0RGVsdGESKwoGc3BhY2VzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuTGF5b3V0U3BhY2USGQoRcmVtb3ZlZF9zcGFjZV9pZHMYAiADKAkSEwoLc3BhY2Vfb3JkZXIYAyADKAkSGAoQY3VycmVudF9zcGFjZV9pZBgEIAEoCRIYChBkZWZhdWx0X3NwYWNlX2lkGAUgASgJEi0KB3RocmVhZHMYBiADKAsyHC5jb2RlZm91bmRyeS52MS5UaHJlYWRMYXlvdXQSGgoScmVtb3ZlZF90aHJlYWRfaWRzGAcgAygJSgQICBAJUg9sZWdhY3lfaW1wb3J0ZWQiTQoSQXBwbHlMYXlvdXRSZXF1ZXN0EiQKAm9wGAEgASgLMhguY29kZWZvdW5kcnkudjEuTGF5b3V0T3ASEQoJY2xpZW50X2lkGAIgASgJIoMDChNBcHBseUxheW91dFJlc3BvbnNlEgsKA3JldhgBIAEoBBIQCghzcGFjZV9pZBgCIAEoCRIPCgdwYW5lX2lkGAMgASgJEg4KBnRhYl9pZBgEIAEoCRIQCghleGlzdGluZxgFIAEoCBIpCgZjbG9zZWQYBiADKAsyGS5jb2RlZm91bmRyeS52MS5MYXlvdXRUYWISDAoEcnVsZRgHIAEoCRInCgRrZXB0GAggAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEigKBWVuZGVkGAkgAygLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEhQKDGJhY2tfdGFiX2lkcxgKIAMoCRIWCg5wbGFjZWRfdGFiX2lkcxgLIAMoCRIVCg1mcmVzaF90YWJfaWRzGAwgAygJEh0KFWZyZXNoX3F1aWNrX3RocmVhZF9pZBgPIAEoCRIYChBzd2FwcGVkX3BhbmVfaWRzGA0gAygJEhAKCGRyYWZ0X2lkGA4gASgJIi8KDkxheW91dFZpZXdwb3J0Eg0KBXdpZHRoGAEgASgBEg4KBmhlaWdodBgCIAEoASKYEQoITGF5b3V0T3ASMwoLb3Blbl90aHJlYWQYASABKAsyHC5jb2RlZm91bmRyeS52MS5PcGVuVGhyZWFkT3BIABI1CgxjbG9zZV90aHJlYWQYAiABKAsyHS5jb2RlZm91bmRyeS52MS5DbG9zZVRocmVhZE9wSAASNQoMb3Blbl9zdXJmYWNlGAMgASgLMh0uY29kZWZvdW5kcnkudjEuT3BlblN1cmZhY2VPcEgAEjMKC21vdmVfdGhyZWFkGAQgASgLMhwuY29kZWZvdW5kcnkudjEuTW92ZVRocmVhZE9wSAASOQoOYXJjaGl2ZV90aHJlYWQYBSABKAsyHy5jb2RlZm91bmRyeS52MS5BcmNoaXZlVGhyZWFkT3BIABI3Cg1zbm9vemVfdGhyZWFkGAYgASgLMh4uY29kZWZvdW5kcnkudjEuU25vb3plVGhyZWFkT3BIABItCghrZWVwX3RhYhgHIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLktlZXBUYWJPcEgAEjMKC3NldF9zbm9vemVkGAggASgLMhwuY29kZWZvdW5kcnkudjEuU2V0U25vb3plZE9wSAASRwoWc2V0X2Nsb3Nlc193aXRoX3RocmVhZBgJIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlNldENsb3Nlc1dpdGhUaHJlYWRPcEgAEisKB2FkZF90YWIYCiABKAsyGC5jb2RlZm91bmRyeS52MS5BZGRUYWJPcEgAEjEKCnNwbGl0X3BhbmUYCyABKAsyGy5jb2RlZm91bmRyeS52MS5TcGxpdFBhbmVPcEgAEi0KCG1vdmVfdGFiGAwgASgLMhkuY29kZWZvdW5kcnkudjEuTW92ZVRhYk9wSAASLwoJbW92ZV9wYW5lGA0gASgLMhouY29kZWZvdW5kcnkudjEuTW92ZVBhbmVPcEgAEjEKCm1lcmdlX3BhbmUYDiABKAsyGy5jb2RlZm91bmRyeS52MS5NZXJnZVBhbmVPcEgAEi8KCXN3YXBfcGFuZRgPIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlN3YXBQYW5lT3BIABIvCgljbG9zZV90YWIYECABKAsyGi5jb2RlZm91bmRyeS52MS5DbG9zZVRhYk9wSAASMQoKY2xvc2VfcGFuZRgRIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkNsb3NlUGFuZU9wSAASLwoJc2V0X3NpemVzGBIgASgLMhouY29kZWZvdW5kcnkudjEuU2V0U2l6ZXNPcEgAEi8KCWZvY3VzX3RhYhgTIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLkZvY3VzVGFiT3BIABIxCgpmb2N1c19wYW5lGBQgASgLMhsuY29kZWZvdW5kcnkudjEuRm9jdXNQYW5lT3BIABI4Cg5zZXRfdGFiX3BhcmFtcxgVIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLlNldFRhYlBhcmFtc09wSAASMQoKcmVuYW1lX3RhYhgWIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlJlbmFtZVRhYk9wSAASNwoNcmVvcGVuX2Nsb3NlZBgXIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLlJlb3BlbkNsb3NlZE9wSAASPAoQY2xvc2Vfb3RoZXJfdGFicxgYIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLkNsb3NlT3RoZXJUYWJzT3BIABIvCgluZXdfc3BhY2UYHiABKAsyGi5jb2RlZm91bmRyeS52MS5OZXdTcGFjZU9wSAASNQoMcmVuYW1lX3NwYWNlGB8gASgLMh0uY29kZWZvdW5kcnkudjEuUmVuYW1lU3BhY2VPcEgAEjUKDHJlbW92ZV9zcGFjZRggIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZVNwYWNlT3BIABI5Cg5yZW9yZGVyX3NwYWNlcxghIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlJlb3JkZXJTcGFjZXNPcEgAEjUKDHN3aXRjaF9zcGFjZRgiIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlN3aXRjaFNwYWNlT3BIABIxCgpuZXdfdGhyZWFkGCggASgLMhsuY29kZWZvdW5kcnkudjEuTmV3VGhyZWFkT3BIABIzCgtzdGFydF9kcmFmdBgpIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0RHJhZnRPcEgAEjMKC2xhYmVsX2RyYWZ0GCogASgLMhwuY29kZWZvdW5kcnkudjEuTGFiZWxEcmFmdE9wSAASMwoLY2xlYXJfZHJhZnQYKyABKAsyHC5jb2RlZm91bmRyeS52MS5DbGVhckRyYWZ0T3BIABI3Cg1kaXNjYXJkX2RyYWZ0GCwgASgLMh4uY29kZWZvdW5kcnkudjEuRGlzY2FyZERyYWZ0T3BIABIxCgpvcGVuX2RyYWZ0GC0gASgLMhsuY29kZWZvdW5kcnkudjEuT3BlbkRyYWZ0T3BIABIvCglzZXRfcXVpY2sYMiABKAsyGi5jb2RlZm91bmRyeS52MS5TZXRRdWlja09wSAASPQoQcmVwbGFjZV90ZXJtaW5hbBgzIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLlJlcGxhY2VUZXJtaW5hbE9wSAASNwoNZHJvcF90ZXJtaW5hbBg0IAEoCzIeLmNvZGVmb3VuZHJ5LnYxLkRyb3BUZXJtaW5hbE9wSAASLQoIc2V0X2luZm8YPCABKAsyGS5jb2RlZm91bmRyeS52MS5TZXRJbmZvT3BIABI3Cg1zZXRfY29sbGFwc2VkGEYgASgLMh4uY29kZWZvdW5kcnkudjEuU2V0Q29sbGFwc2VkT3BIABIsCgdjb25mb3JtGFAgASgLMhkuY29kZWZvdW5kcnkudjEuQ29uZm9ybU9wSABCBAoCb3AioQEKDE9wZW5UaHJlYWRPcBIRCgl0aHJlYWRfaWQYASABKAkSDwoHcGFuZV9pZBgCIAEoCRINCgVmb2N1cxgDIAEoCBIWCg5jb21wb3NlX3RhYl9pZBgEIAEoCRISCgVpbmRleBgFIAEoBUgAiAEBEigKBGVkZ2UYBiABKA4yGi5jb2RlZm91bmRyeS52MS5MYXlvdXRFZGdlQggKBl9pbmRleCIyCg1DbG9zZVRocmVhZE9wEhEKCXRocmVhZF9pZBgBIAEoCRIOCgZyZWNvcmQYAiABKAgigAEKDU9wZW5TdXJmYWNlT3ASJgoDdGFiGAEgASgLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEg8KB3BhbmVfaWQYAiABKAkSDQoFZm9jdXMYAyABKAgSEAoIc3BhY2VfaWQYBCABKAkSFQoNYmVoaW5kX3RhYl9pZBgFIAEoCSIzCgxNb3ZlVGhyZWFkT3ASEQoJdGhyZWFkX2lkGAEgASgJEhAKCHNwYWNlX2lkGAIgASgJIiQKD0FyY2hpdmVUaHJlYWRPcBIRCgl0aHJlYWRfaWQYASABKAkimAEKDlNub296ZVRocmVhZE9wEhEKCXRocmVhZF9pZBgBIAEoCRI0CgNyYW4YAiADKAsyJy5jb2RlZm91bmRyeS52MS5Tbm9vemVUaHJlYWRPcC5SYW5FbnRyeRIRCglxdWlja19yYW4YAyABKAkaKgoIUmFuRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIuCglLZWVwVGFiT3ASDgoGdGFiX2lkGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCSIzChVTZXRDbG9zZXNXaXRoVGhyZWFkT3ASDgoGdGFiX2lkGAEgASgJEgoKAm9uGAIgASgIIjIKDFNldFNub296ZWRPcBIRCgl0aHJlYWRfaWQYASABKAkSDwoHc25vb3plZBgCIAEoCCJRCgpTZXRRdWlja09wEhEKCXRocmVhZF9pZBgBIAEoCRIMCgRvcGVuGAIgASgIEg4KBmhlaWdodBgDIAEoARISCgpmb3JnZXRfcmFuGAQgASgIIiwKCVNldEluZm9PcBIRCgl0aHJlYWRfaWQYASABKAkSDAoEb3BlbhgCIAEoCCI0Cg5TZXRDb2xsYXBzZWRPcBIPCgdwYW5lX2lkGAEgASgJEhEKCWNvbGxhcHNlZBgCIAEoCCILCglDb25mb3JtT3AiMwoRUmVwbGFjZVRlcm1pbmFsT3ASDgoGb2xkX2lkGAEgASgJEg4KBm5ld19pZBgCIAEoCSIlCg5Ecm9wVGVybWluYWxPcBITCgt0ZXJtaW5hbF9pZBgBIAEoCSKCAQoIQWRkVGFiT3ASEAoIc3BhY2VfaWQYASABKAkSDwoHcGFuZV9pZBgCIAEoCRImCgN0YWIYAyABKAsyGS5jb2RlZm91bmRyeS52MS5MYXlvdXRUYWISEgoFaW5kZXgYBCABKAVIAIgBARINCgVmb2N1cxgFIAEoCEIICgZfaW5kZXgijQEKC1NwbGl0UGFuZU9wEg8KB3BhbmVfaWQYASABKAkSKAoEZWRnZRgCIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkxheW91dEVkZ2USJgoDdGFiGAMgASgLMhkuY29kZWZvdW5kcnkudjEuTGF5b3V0VGFiEgwKBGZyYWMYBCABKAESDQoFZm9jdXMYBSABKAgilAEKCU1vdmVUYWJPcBIOCgZ0YWJfaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSDwoHcGFuZV9pZBgDIAEoCRISCgVpbmRleBgEIAEoBUgAiAEBEigKBGVkZ2UYBSABKA4yGi5jb2RlZm91bmRyeS52MS5MYXlvdXRFZGdlEgwKBGZyYWMYBiABKAFCCAoGX2luZGV4In8KCk1vdmVQYW5lT3ASDwoHcGFuZV9pZBgBIAEoCRIWCg50YXJnZXRfcGFuZV9pZBgCIAEoCRIoCgRlZGdlGAMgASgOMhouY29kZWZvdW5kcnkudjEuTGF5b3V0RWRnZRIMCgRmcmFjGAQgASgBEhAKCHNwYWNlX2lkGAUgASgJIlQKC01lcmdlUGFuZU9wEg8KB3BhbmVfaWQYASABKAkSFgoOdGFyZ2V0X3BhbmVfaWQYAiABKAkSEgoFaW5kZXgYAyABKAVIAIgBAUIICgZfaW5kZXgiNQoKU3dhcFBhbmVPcBIPCgdwYW5lX2lkGAEgASgJEhYKDnRhcmdldF9wYW5lX2lkGAIgASgJIiwKCkNsb3NlVGFiT3ASDgoGdGFiX2lkGAEgASgJEg4KBnJlY29yZBgCIAEoCCIuCgtDbG9zZVBhbmVPcBIPCgdwYW5lX2lkGAEgASgJEg4KBnJlY29yZBgCIAEoCCIyChBDbG9zZU90aGVyVGFic09wEg4KBnRhYl9pZBgBIAEoCRIOCgZyZWNvcmQYAiABKAgiOAoOUmVvcGVuQ2xvc2VkT3ASEAoIc3BhY2VfaWQYASABKAkSFAoMZ29uZV90YWJfaWRzGAIgAygJIi0KClNldFNpemVzT3ASEAoIc3BsaXRfaWQYASABKAkSDQoFc2l6ZXMYAiADKAEiHAoKRm9jdXNUYWJPcBIOCgZ0YWJfaWQYASABKAkiHgoLRm9jdXNQYW5lT3ASDwoHcGFuZV9pZBgBIAEoCSKpAQoOU2V0VGFiUGFyYW1zT3ASDgoGdGFiX2lkGAEgASgJEjoKBnBhcmFtcxgCIAMoCzIqLmNvZGVmb3VuZHJ5LnYxLlNldFRhYlBhcmFtc09wLlBhcmFtc0VudHJ5EhIKBXRpdGxlGAMgASgJSACIAQEaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUIICgZfdGl0bGUiKwoLUmVuYW1lVGFiT3ASDgoGdGFiX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiMAoKTmV3U3BhY2VPcBIMCgRuYW1lGAEgASgJEhQKDG1ha2VfY3VycmVudBgCIAEoCCIvCg1SZW5hbWVTcGFjZU9wEhAKCHNwYWNlX2lkGAEgASgJEgwKBG5hbWUYAiABKAkiNgoNUmVtb3ZlU3BhY2VPcBIQCghzcGFjZV9pZBgBIAEoCRITCgt0b19zcGFjZV9pZBgCIAEoCSIkCg9SZW9yZGVyU3BhY2VzT3ASEQoJc3BhY2VfaWRzGAEgAygJIiEKDVN3aXRjaFNwYWNlT3ASEAoIc3BhY2VfaWQYASABKAkipwEKC05ld1RocmVhZE9wEhAKCHNwYWNlX2lkGAEgASgJEg8KB3BhbmVfaWQYAiABKAkSNwoGcGFyYW1zGAMgAygLMicuY29kZWZvdW5kcnkudjEuTmV3VGhyZWFkT3AuUGFyYW1zRW50cnkSDQoFZm9jdXMYBCABKAgaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI/CgxTdGFydERyYWZ0T3ASDgoGdGFiX2lkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEg0KBWxhYmVsGAMgASgJIi8KDExhYmVsRHJhZnRPcBIQCghkcmFmdF9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCSIgCgxDbGVhckRyYWZ0T3ASEAoIZHJhZnRfaWQYASABKAkiIgoORGlzY2FyZERyYWZ0T3ASEAoIZHJhZnRfaWQYASABKAkiLgoLT3BlbkRyYWZ0T3ASEAoIZHJhZnRfaWQYASABKAkSDQoFZm9jdXMYAiABKAgqTwoJTGF5b3V0RGlyEhoKFkxBWU9VVF9ESVJfVU5TUEVDSUZJRUQQABISCg5MQVlPVVRfRElSX1JPVxABEhIKDkxBWU9VVF9ESVJfQ09MEAIqgwEKCkxheW91dEVkZ2USGwoXTEFZT1VUX0VER0VfVU5TUEVDSUZJRUQQABIUChBMQVlPVVRfRURHRV9MRUZUEAESFQoRTEFZT1VUX0VER0VfUklHSFQQAhITCg9MQVlPVVRfRURHRV9UT1AQAxIWChJMQVlPVVRfRURHRV9CT1RUT00QBDJjCg1MYXlvdXRTZXJ2aWNlElIKBUFwcGx5EiIuY29kZWZvdW5kcnkudjEuQXBwbHlMYXlvdXRSZXF1ZXN0GiMuY29kZWZvdW5kcnkudjEuQXBwbHlMYXlvdXRSZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0xheW91dFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM");
 
 /**
- * @generated from message codefoundry.v1.GetLayoutRequest
- */
-export type GetLayoutRequest = Message<"codefoundry.v1.GetLayoutRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.GetLayoutRequest.
- * Use `create(GetLayoutRequestSchema)` to create a new message.
- */
-export const GetLayoutRequestSchema: GenMessage<GetLayoutRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 0);
-
-/**
- * @generated from message codefoundry.v1.GetLayoutResponse
- */
-export type GetLayoutResponse = Message<"codefoundry.v1.GetLayoutResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Layout layout = 1;
-   */
-  layout?: Layout | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetLayoutResponse.
- * Use `create(GetLayoutResponseSchema)` to create a new message.
- */
-export const GetLayoutResponseSchema: GenMessage<GetLayoutResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 1);
-
-/**
- * Layout is the whole layout at one rev.
+ * Layout is the whole layout at one rev: EventService's layout source sends it on connect, and
+ * the internal command layout.window after a gap in the deltas.
  *
  * @generated from message codefoundry.v1.Layout
  */
@@ -102,7 +73,7 @@ export type Layout = Message<"codefoundry.v1.Layout"> & {
  * Use `create(LayoutSchema)` to create a new message.
  */
 export const LayoutSchema: GenMessage<Layout> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 2);
+  messageDesc(file_codefoundry_v1_layout, 0);
 
 /**
  * LayoutSpace is a named layout: one tree of panes.
@@ -157,7 +128,7 @@ export type LayoutSpace = Message<"codefoundry.v1.LayoutSpace"> & {
  * Use `create(LayoutSpaceSchema)` to create a new message.
  */
 export const LayoutSpaceSchema: GenMessage<LayoutSpace> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 3);
+  messageDesc(file_codefoundry_v1_layout, 1);
 
 /**
  * LayoutDraft is a composer with something typed in it. Its text is not in the layout.
@@ -193,7 +164,7 @@ export type LayoutDraft = Message<"codefoundry.v1.LayoutDraft"> & {
  * Use `create(LayoutDraftSchema)` to create a new message.
  */
 export const LayoutDraftSchema: GenMessage<LayoutDraft> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 4);
+  messageDesc(file_codefoundry_v1_layout, 2);
 
 /**
  * LayoutNode is a pane or a split.
@@ -224,7 +195,7 @@ export type LayoutNode = Message<"codefoundry.v1.LayoutNode"> & {
  * Use `create(LayoutNodeSchema)` to create a new message.
  */
 export const LayoutNodeSchema: GenMessage<LayoutNode> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 5);
+  messageDesc(file_codefoundry_v1_layout, 3);
 
 /**
  * LayoutPane is one tile with a tab strip. It always has a tab.
@@ -263,7 +234,7 @@ export type LayoutPane = Message<"codefoundry.v1.LayoutPane"> & {
  * Use `create(LayoutPaneSchema)` to create a new message.
  */
 export const LayoutPaneSchema: GenMessage<LayoutPane> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 6);
+  messageDesc(file_codefoundry_v1_layout, 4);
 
 /**
  * LayoutSplit lays out its children in a row or a column.
@@ -303,7 +274,7 @@ export type LayoutSplit = Message<"codefoundry.v1.LayoutSplit"> & {
  * Use `create(LayoutSplitSchema)` to create a new message.
  */
 export const LayoutSplitSchema: GenMessage<LayoutSplit> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 7);
+  messageDesc(file_codefoundry_v1_layout, 5);
 
 /**
  * LayoutTab is one surface in a pane.
@@ -389,7 +360,7 @@ export type LayoutTab = Message<"codefoundry.v1.LayoutTab"> & {
  * Use `create(LayoutTabSchema)` to create a new message.
  */
 export const LayoutTabSchema: GenMessage<LayoutTab> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 8);
+  messageDesc(file_codefoundry_v1_layout, 6);
 
 /**
  * ThreadLayout is what the layout stores for one thread.
@@ -445,7 +416,7 @@ export type ThreadLayout = Message<"codefoundry.v1.ThreadLayout"> & {
  * Use `create(ThreadLayoutSchema)` to create a new message.
  */
 export const ThreadLayoutSchema: GenMessage<ThreadLayout> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 9);
+  messageDesc(file_codefoundry_v1_layout, 7);
 
 /**
  * @generated from message codefoundry.v1.QuickTerminal
@@ -477,7 +448,7 @@ export type QuickTerminal = Message<"codefoundry.v1.QuickTerminal"> & {
  * Use `create(QuickTerminalSchema)` to create a new message.
  */
 export const QuickTerminalSchema: GenMessage<QuickTerminal> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 10);
+  messageDesc(file_codefoundry_v1_layout, 8);
 
 /**
  * RememberedTab is one remembered linked tab and where it was.
@@ -542,7 +513,7 @@ export type RememberedTab = Message<"codefoundry.v1.RememberedTab"> & {
  * Use `create(RememberedTabSchema)` to create a new message.
  */
 export const RememberedTabSchema: GenMessage<RememberedTab> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 11);
+  messageDesc(file_codefoundry_v1_layout, 9);
 
 /**
  * @generated from message codefoundry.v1.LayoutBeside
@@ -569,7 +540,7 @@ export type LayoutBeside = Message<"codefoundry.v1.LayoutBeside"> & {
  * Use `create(LayoutBesideSchema)` to create a new message.
  */
 export const LayoutBesideSchema: GenMessage<LayoutBeside> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 12);
+  messageDesc(file_codefoundry_v1_layout, 10);
 
 /**
  * @generated from message codefoundry.v1.FreshTerminal
@@ -593,7 +564,7 @@ export type FreshTerminal = Message<"codefoundry.v1.FreshTerminal"> & {
  * Use `create(FreshTerminalSchema)` to create a new message.
  */
 export const FreshTerminalSchema: GenMessage<FreshTerminal> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 13);
+  messageDesc(file_codefoundry_v1_layout, 11);
 
 /**
  * LayoutEvent is EventService's layout source. On connect (and when a client missed
@@ -643,7 +614,7 @@ export type LayoutEvent = Message<"codefoundry.v1.LayoutEvent"> & {
  * Use `create(LayoutEventSchema)` to create a new message.
  */
 export const LayoutEventSchema: GenMessage<LayoutEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 14);
+  messageDesc(file_codefoundry_v1_layout, 12);
 
 /**
  * LayoutDelta is everything one commit changed, applied as one step: whole spaces and
@@ -705,7 +676,7 @@ export type LayoutDelta = Message<"codefoundry.v1.LayoutDelta"> & {
  * Use `create(LayoutDeltaSchema)` to create a new message.
  */
 export const LayoutDeltaSchema: GenMessage<LayoutDelta> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 15);
+  messageDesc(file_codefoundry_v1_layout, 13);
 
 /**
  * @generated from message codefoundry.v1.ApplyLayoutRequest
@@ -730,7 +701,7 @@ export type ApplyLayoutRequest = Message<"codefoundry.v1.ApplyLayoutRequest"> & 
  * Use `create(ApplyLayoutRequestSchema)` to create a new message.
  */
 export const ApplyLayoutRequestSchema: GenMessage<ApplyLayoutRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 16);
+  messageDesc(file_codefoundry_v1_layout, 14);
 
 /**
  * @generated from message codefoundry.v1.ApplyLayoutResponse
@@ -848,56 +819,43 @@ export type ApplyLayoutResponse = Message<"codefoundry.v1.ApplyLayoutResponse"> 
  * Use `create(ApplyLayoutResponseSchema)` to create a new message.
  */
 export const ApplyLayoutResponseSchema: GenMessage<ApplyLayoutResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 17);
+  messageDesc(file_codefoundry_v1_layout, 15);
 
 /**
- * @generated from message codefoundry.v1.SetViewportRequest
+ * LayoutViewport is the size of a window's pane area, in layout pixels (viewport pixels
+ * divided by the page zoom), as EventService.SetClientState reports it. The daemon lays out
+ * with the last size reported (1180 x 820 before any) where a rule needs pixels: placing a
+ * linked surface, restoring one, a direction verb.
+ *
+ * @generated from message codefoundry.v1.LayoutViewport
  */
-export type SetViewportRequest = Message<"codefoundry.v1.SetViewportRequest"> & {
-  /**
-   * @generated from field: string client_id = 1;
-   */
-  clientId: string;
-
+export type LayoutViewport = Message<"codefoundry.v1.LayoutViewport"> & {
   /**
    * Positive, in layout pixels.
    *
-   * @generated from field: double width = 2;
+   * @generated from field: double width = 1;
    */
   width: number;
 
   /**
-   * @generated from field: double height = 3;
+   * @generated from field: double height = 2;
    */
   height: number;
 };
 
 /**
- * Describes the message codefoundry.v1.SetViewportRequest.
- * Use `create(SetViewportRequestSchema)` to create a new message.
+ * Describes the message codefoundry.v1.LayoutViewport.
+ * Use `create(LayoutViewportSchema)` to create a new message.
  */
-export const SetViewportRequestSchema: GenMessage<SetViewportRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 18);
-
-/**
- * @generated from message codefoundry.v1.SetViewportResponse
- */
-export type SetViewportResponse = Message<"codefoundry.v1.SetViewportResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.SetViewportResponse.
- * Use `create(SetViewportResponseSchema)` to create a new message.
- */
-export const SetViewportResponseSchema: GenMessage<SetViewportResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 19);
+export const LayoutViewportSchema: GenMessage<LayoutViewport> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_layout, 16);
 
 /**
  * LayoutOp is one operation. Each case names the op of internal/layout it runs (its JSON
  * name). Cases 1 to 9 are the thread ops (placement, opening, closing and restoring a
  * thread, moving it between spaces, archiving and snoozing it, keeping a preview and telling
  * the layout a thread is snoozed or woke). An op that lays panes out
- * measures in the pane area the last window reported (SetViewport), else 1180 x 820.
+ * measures in the pane area the last window reported (LayoutViewport), else 1180 x 820.
  *
  * @generated from message codefoundry.v1.LayoutOp
  */
@@ -1159,7 +1117,7 @@ export type LayoutOp = Message<"codefoundry.v1.LayoutOp"> & {
  * Use `create(LayoutOpSchema)` to create a new message.
  */
 export const LayoutOpSchema: GenMessage<LayoutOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 20);
+  messageDesc(file_codefoundry_v1_layout, 17);
 
 /**
  * OpenThreadOp opens a thread's tab (or focuses it), and restores its linked tabs.
@@ -1214,7 +1172,7 @@ export type OpenThreadOp = Message<"codefoundry.v1.OpenThreadOp"> & {
  * Use `create(OpenThreadOpSchema)` to create a new message.
  */
 export const OpenThreadOpSchema: GenMessage<OpenThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 21);
+  messageDesc(file_codefoundry_v1_layout, 18);
 
 /**
  * CloseThreadOp closes a thread's tab and its linked tabs in its space, remembering them.
@@ -1240,7 +1198,7 @@ export type CloseThreadOp = Message<"codefoundry.v1.CloseThreadOp"> & {
  * Use `create(CloseThreadOpSchema)` to create a new message.
  */
 export const CloseThreadOpSchema: GenMessage<CloseThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 22);
+  messageDesc(file_codefoundry_v1_layout, 19);
 
 /**
  * OpenSurfaceOp opens a surface by the placement rules (a linked one beside its thread).
@@ -1287,7 +1245,7 @@ export type OpenSurfaceOp = Message<"codefoundry.v1.OpenSurfaceOp"> & {
  * Use `create(OpenSurfaceOpSchema)` to create a new message.
  */
 export const OpenSurfaceOpSchema: GenMessage<OpenSurfaceOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 23);
+  messageDesc(file_codefoundry_v1_layout, 20);
 
 /**
  * MoveThreadOp moves a thread to another space with the linked tabs in its space.
@@ -1311,7 +1269,7 @@ export type MoveThreadOp = Message<"codefoundry.v1.MoveThreadOp"> & {
  * Use `create(MoveThreadOpSchema)` to create a new message.
  */
 export const MoveThreadOpSchema: GenMessage<MoveThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 24);
+  messageDesc(file_codefoundry_v1_layout, 21);
 
 /**
  * ArchiveThreadOp closes a thread's tab and its linked tabs in every space and forgets its
@@ -1331,7 +1289,7 @@ export type ArchiveThreadOp = Message<"codefoundry.v1.ArchiveThreadOp"> & {
  * Use `create(ArchiveThreadOpSchema)` to create a new message.
  */
 export const ArchiveThreadOpSchema: GenMessage<ArchiveThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 25);
+  messageDesc(file_codefoundry_v1_layout, 22);
 
 /**
  * SnoozeThreadOp closes a thread's tab and linked tabs as CloseThreadOp does (their
@@ -1366,7 +1324,7 @@ export type SnoozeThreadOp = Message<"codefoundry.v1.SnoozeThreadOp"> & {
  * Use `create(SnoozeThreadOpSchema)` to create a new message.
  */
 export const SnoozeThreadOpSchema: GenMessage<SnoozeThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 26);
+  messageDesc(file_codefoundry_v1_layout, 23);
 
 /**
  * KeepTabOp keeps a preview tab (LayoutTab.preview): tab_id, or thread_id's tab. A tab that
@@ -1391,7 +1349,7 @@ export type KeepTabOp = Message<"codefoundry.v1.KeepTabOp"> & {
  * Use `create(KeepTabOpSchema)` to create a new message.
  */
 export const KeepTabOpSchema: GenMessage<KeepTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 27);
+  messageDesc(file_codefoundry_v1_layout, 24);
 
 /**
  * SetClosesWithThreadOp turns "Closes with thread" on or off for a linked tab
@@ -1416,7 +1374,7 @@ export type SetClosesWithThreadOp = Message<"codefoundry.v1.SetClosesWithThreadO
  * Use `create(SetClosesWithThreadOpSchema)` to create a new message.
  */
 export const SetClosesWithThreadOpSchema: GenMessage<SetClosesWithThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 28);
+  messageDesc(file_codefoundry_v1_layout, 25);
 
 /**
  * SetSnoozedOp tells the layout whether a thread is snoozed (the daemon's own glue sends it).
@@ -1442,7 +1400,7 @@ export type SetSnoozedOp = Message<"codefoundry.v1.SetSnoozedOp"> & {
  * Use `create(SetSnoozedOpSchema)` to create a new message.
  */
 export const SetSnoozedOpSchema: GenMessage<SetSnoozedOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 29);
+  messageDesc(file_codefoundry_v1_layout, 26);
 
 /**
  * SetQuickOp opens or closes a thread's quick terminal (LayoutThread.quick); height above
@@ -1479,7 +1437,7 @@ export type SetQuickOp = Message<"codefoundry.v1.SetQuickOp"> & {
  * Use `create(SetQuickOpSchema)` to create a new message.
  */
 export const SetQuickOpSchema: GenMessage<SetQuickOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 30);
+  messageDesc(file_codefoundry_v1_layout, 27);
 
 /**
  * SetInfoOp shows or hides a thread's info card (ThreadLayout.info), kept with the thread.
@@ -1503,7 +1461,7 @@ export type SetInfoOp = Message<"codefoundry.v1.SetInfoOp"> & {
  * Use `create(SetInfoOpSchema)` to create a new message.
  */
 export const SetInfoOpSchema: GenMessage<SetInfoOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 31);
+  messageDesc(file_codefoundry_v1_layout, 28);
 
 /**
  * SetCollapsedOp collapses a pane to a rail or opens it again (LayoutPane.collapsed). The
@@ -1529,7 +1487,7 @@ export type SetCollapsedOp = Message<"codefoundry.v1.SetCollapsedOp"> & {
  * Use `create(SetCollapsedOpSchema)` to create a new message.
  */
 export const SetCollapsedOpSchema: GenMessage<SetCollapsedOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 32);
+  messageDesc(file_codefoundry_v1_layout, 29);
 
 /**
  * ConformOp changes nothing by itself: under the setting layout.threads_open_as panes or
@@ -1546,7 +1504,7 @@ export type ConformOp = Message<"codefoundry.v1.ConformOp"> & {
  * Use `create(ConformOpSchema)` to create a new message.
  */
 export const ConformOpSchema: GenMessage<ConformOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 33);
+  messageDesc(file_codefoundry_v1_layout, 30);
 
 /**
  * ReplaceTerminalOp points the tabs of terminal old_id (its open tab, and remembered tabs
@@ -1572,7 +1530,7 @@ export type ReplaceTerminalOp = Message<"codefoundry.v1.ReplaceTerminalOp"> & {
  * Use `create(ReplaceTerminalOpSchema)` to create a new message.
  */
 export const ReplaceTerminalOpSchema: GenMessage<ReplaceTerminalOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 34);
+  messageDesc(file_codefoundry_v1_layout, 31);
 
 /**
  * DropTerminalOp is a terminal that went away: its open tab closes, and a remembered tab
@@ -1592,7 +1550,7 @@ export type DropTerminalOp = Message<"codefoundry.v1.DropTerminalOp"> & {
  * Use `create(DropTerminalOpSchema)` to create a new message.
  */
 export const DropTerminalOpSchema: GenMessage<DropTerminalOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 35);
+  messageDesc(file_codefoundry_v1_layout, 32);
 
 /**
  * AddTabOp adds a tab to pane_id, else the focused pane of space_id (empty: the current
@@ -1636,7 +1594,7 @@ export type AddTabOp = Message<"codefoundry.v1.AddTabOp"> & {
  * Use `create(AddTabOpSchema)` to create a new message.
  */
 export const AddTabOpSchema: GenMessage<AddTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 36);
+  messageDesc(file_codefoundry_v1_layout, 33);
 
 /**
  * SplitPaneOp opens a tab in a new pane on an edge of pane_id at frac of its room (0 is
@@ -1676,7 +1634,7 @@ export type SplitPaneOp = Message<"codefoundry.v1.SplitPaneOp"> & {
  * Use `create(SplitPaneOpSchema)` to create a new message.
  */
 export const SplitPaneOpSchema: GenMessage<SplitPaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 37);
+  messageDesc(file_codefoundry_v1_layout, 34);
 
 /**
  * MoveTabOp moves a tab: into a new pane on edge of pane_id; into pane_id's strip at
@@ -1722,7 +1680,7 @@ export type MoveTabOp = Message<"codefoundry.v1.MoveTabOp"> & {
  * Use `create(MoveTabOpSchema)` to create a new message.
  */
 export const MoveTabOpSchema: GenMessage<MoveTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 38);
+  messageDesc(file_codefoundry_v1_layout, 35);
 
 /**
  * MovePaneOp moves a whole pane beside target_pane_id on edge, onto an edge of the pane
@@ -1762,7 +1720,7 @@ export type MovePaneOp = Message<"codefoundry.v1.MovePaneOp"> & {
  * Use `create(MovePaneOpSchema)` to create a new message.
  */
 export const MovePaneOpSchema: GenMessage<MovePaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 39);
+  messageDesc(file_codefoundry_v1_layout, 36);
 
 /**
  * MergePaneOp moves every tab of pane_id into target_pane_id's strip at index (default:
@@ -1792,7 +1750,7 @@ export type MergePaneOp = Message<"codefoundry.v1.MergePaneOp"> & {
  * Use `create(MergePaneOpSchema)` to create a new message.
  */
 export const MergePaneOpSchema: GenMessage<MergePaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 40);
+  messageDesc(file_codefoundry_v1_layout, 37);
 
 /**
  * SwapPaneOp swaps two panes of one space.
@@ -1816,7 +1774,7 @@ export type SwapPaneOp = Message<"codefoundry.v1.SwapPaneOp"> & {
  * Use `create(SwapPaneOpSchema)` to create a new message.
  */
 export const SwapPaneOpSchema: GenMessage<SwapPaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 41);
+  messageDesc(file_codefoundry_v1_layout, 38);
 
 /**
  * CloseTabOp takes a tab out of the layout (the plain close: closing a thread with its
@@ -1843,7 +1801,7 @@ export type CloseTabOp = Message<"codefoundry.v1.CloseTabOp"> & {
  * Use `create(CloseTabOpSchema)` to create a new message.
  */
 export const CloseTabOpSchema: GenMessage<CloseTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 42);
+  messageDesc(file_codefoundry_v1_layout, 39);
 
 /**
  * ClosePaneOp takes a pane and its tabs out of the layout; each thread tab in it closes as
@@ -1870,7 +1828,7 @@ export type ClosePaneOp = Message<"codefoundry.v1.ClosePaneOp"> & {
  * Use `create(ClosePaneOpSchema)` to create a new message.
  */
 export const ClosePaneOpSchema: GenMessage<ClosePaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 43);
+  messageDesc(file_codefoundry_v1_layout, 40);
 
 /**
  * CloseOtherTabsOp closes every tab of a tab's pane but that tab; each thread tab among them
@@ -1900,7 +1858,7 @@ export type CloseOtherTabsOp = Message<"codefoundry.v1.CloseOtherTabsOp"> & {
  * Use `create(CloseOtherTabsOpSchema)` to create a new message.
  */
 export const CloseOtherTabsOpSchema: GenMessage<CloseOtherTabsOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 44);
+  messageDesc(file_codefoundry_v1_layout, 41);
 
 /**
  * ReopenClosedOp reopens the newest entry of a space's reopen history (the tabs and panes the
@@ -1930,7 +1888,7 @@ export type ReopenClosedOp = Message<"codefoundry.v1.ReopenClosedOp"> & {
  * Use `create(ReopenClosedOpSchema)` to create a new message.
  */
 export const ReopenClosedOpSchema: GenMessage<ReopenClosedOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 45);
+  messageDesc(file_codefoundry_v1_layout, 42);
 
 /**
  * SetSizesOp sets a split's shares, one per child, each positive.
@@ -1954,7 +1912,7 @@ export type SetSizesOp = Message<"codefoundry.v1.SetSizesOp"> & {
  * Use `create(SetSizesOpSchema)` to create a new message.
  */
 export const SetSizesOpSchema: GenMessage<SetSizesOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 46);
+  messageDesc(file_codefoundry_v1_layout, 43);
 
 /**
  * FocusTabOp makes a tab active, focuses its pane and switches to its space.
@@ -1973,7 +1931,7 @@ export type FocusTabOp = Message<"codefoundry.v1.FocusTabOp"> & {
  * Use `create(FocusTabOpSchema)` to create a new message.
  */
 export const FocusTabOpSchema: GenMessage<FocusTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 47);
+  messageDesc(file_codefoundry_v1_layout, 44);
 
 /**
  * FocusPaneOp focuses a pane and switches to its space.
@@ -1992,7 +1950,7 @@ export type FocusPaneOp = Message<"codefoundry.v1.FocusPaneOp"> & {
  * Use `create(FocusPaneOpSchema)` to create a new message.
  */
 export const FocusPaneOpSchema: GenMessage<FocusPaneOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 48);
+  messageDesc(file_codefoundry_v1_layout, 45);
 
 /**
  * SetTabParamsOp replaces a tab's params, and its title when set.
@@ -2021,7 +1979,7 @@ export type SetTabParamsOp = Message<"codefoundry.v1.SetTabParamsOp"> & {
  * Use `create(SetTabParamsOpSchema)` to create a new message.
  */
 export const SetTabParamsOpSchema: GenMessage<SetTabParamsOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 49);
+  messageDesc(file_codefoundry_v1_layout, 46);
 
 /**
  * RenameTabOp sets a terminal tab's manual name; empty goes back to the automatic name.
@@ -2045,7 +2003,7 @@ export type RenameTabOp = Message<"codefoundry.v1.RenameTabOp"> & {
  * Use `create(RenameTabOpSchema)` to create a new message.
  */
 export const RenameTabOpSchema: GenMessage<RenameTabOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 50);
+  messageDesc(file_codefoundry_v1_layout, 47);
 
 /**
  * NewSpaceOp adds an empty space after the others ("Space <n>" when name is blank).
@@ -2071,7 +2029,7 @@ export type NewSpaceOp = Message<"codefoundry.v1.NewSpaceOp"> & {
  * Use `create(NewSpaceOpSchema)` to create a new message.
  */
 export const NewSpaceOpSchema: GenMessage<NewSpaceOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 51);
+  messageDesc(file_codefoundry_v1_layout, 48);
 
 /**
  * @generated from message codefoundry.v1.RenameSpaceOp
@@ -2093,7 +2051,7 @@ export type RenameSpaceOp = Message<"codefoundry.v1.RenameSpaceOp"> & {
  * Use `create(RenameSpaceOpSchema)` to create a new message.
  */
 export const RenameSpaceOpSchema: GenMessage<RenameSpaceOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 52);
+  messageDesc(file_codefoundry_v1_layout, 49);
 
 /**
  * RemoveSpaceOp removes a space with its panes and tabs (closed lists them); its threads
@@ -2119,7 +2077,7 @@ export type RemoveSpaceOp = Message<"codefoundry.v1.RemoveSpaceOp"> & {
  * Use `create(RemoveSpaceOpSchema)` to create a new message.
  */
 export const RemoveSpaceOpSchema: GenMessage<RemoveSpaceOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 53);
+  messageDesc(file_codefoundry_v1_layout, 50);
 
 /**
  * ReorderSpacesOp puts the spaces in this order, which names each space once.
@@ -2138,7 +2096,7 @@ export type ReorderSpacesOp = Message<"codefoundry.v1.ReorderSpacesOp"> & {
  * Use `create(ReorderSpacesOpSchema)` to create a new message.
  */
 export const ReorderSpacesOpSchema: GenMessage<ReorderSpacesOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 54);
+  messageDesc(file_codefoundry_v1_layout, 51);
 
 /**
  * @generated from message codefoundry.v1.SwitchSpaceOp
@@ -2155,7 +2113,7 @@ export type SwitchSpaceOp = Message<"codefoundry.v1.SwitchSpaceOp"> & {
  * Use `create(SwitchSpaceOpSchema)` to create a new message.
  */
 export const SwitchSpaceOpSchema: GenMessage<SwitchSpaceOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 55);
+  messageDesc(file_codefoundry_v1_layout, 52);
 
 /**
  * NewThreadOp focuses the space's empty composer (with params when given), or opens one in
@@ -2195,7 +2153,7 @@ export type NewThreadOp = Message<"codefoundry.v1.NewThreadOp"> & {
  * Use `create(NewThreadOpSchema)` to create a new message.
  */
 export const NewThreadOpSchema: GenMessage<NewThreadOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 56);
+  messageDesc(file_codefoundry_v1_layout, 53);
 
 /**
  * StartDraftOp turns the empty composer tab_id into a draft (its first text typed).
@@ -2227,7 +2185,7 @@ export type StartDraftOp = Message<"codefoundry.v1.StartDraftOp"> & {
  * Use `create(StartDraftOpSchema)` to create a new message.
  */
 export const StartDraftOpSchema: GenMessage<StartDraftOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 57);
+  messageDesc(file_codefoundry_v1_layout, 54);
 
 /**
  * LabelDraftOp sets a draft's label.
@@ -2251,7 +2209,7 @@ export type LabelDraftOp = Message<"codefoundry.v1.LabelDraftOp"> & {
  * Use `create(LabelDraftOpSchema)` to create a new message.
  */
 export const LabelDraftOpSchema: GenMessage<LabelDraftOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 58);
+  messageDesc(file_codefoundry_v1_layout, 55);
 
 /**
  * ClearDraftOp ends a draft whose text was all deleted: its tab is the space's empty
@@ -2271,7 +2229,7 @@ export type ClearDraftOp = Message<"codefoundry.v1.ClearDraftOp"> & {
  * Use `create(ClearDraftOpSchema)` to create a new message.
  */
 export const ClearDraftOpSchema: GenMessage<ClearDraftOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 59);
+  messageDesc(file_codefoundry_v1_layout, 56);
 
 /**
  * DiscardDraftOp ends a draft and closes its tab when open.
@@ -2290,7 +2248,7 @@ export type DiscardDraftOp = Message<"codefoundry.v1.DiscardDraftOp"> & {
  * Use `create(DiscardDraftOpSchema)` to create a new message.
  */
 export const DiscardDraftOpSchema: GenMessage<DiscardDraftOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 60);
+  messageDesc(file_codefoundry_v1_layout, 57);
 
 /**
  * OpenDraftOp focuses a draft's tab, or opens it in its space's focused pane.
@@ -2314,7 +2272,7 @@ export type OpenDraftOp = Message<"codefoundry.v1.OpenDraftOp"> & {
  * Use `create(OpenDraftOpSchema)` to create a new message.
  */
 export const OpenDraftOpSchema: GenMessage<OpenDraftOp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_layout, 61);
+  messageDesc(file_codefoundry_v1_layout, 58);
 
 /**
  * @generated from enum codefoundry.v1.LayoutDir
@@ -2395,16 +2353,6 @@ export const LayoutEdgeSchema: GenEnum<LayoutEdge> = /*@__PURE__*/
  */
 export const LayoutService: GenService<{
   /**
-   * Get returns the whole layout.
-   *
-   * @generated from rpc codefoundry.v1.LayoutService.Get
-   */
-  get: {
-    methodKind: "unary";
-    input: typeof GetLayoutRequestSchema;
-    output: typeof GetLayoutResponseSchema;
-  },
-  /**
    * Apply runs one op. An op that names an id that is gone is NotFound and changes
    * nothing; a bad argument is InvalidArgument; a surface already open where the op
    * would put a second one is AlreadyExists; an op the state does not allow (removing the
@@ -2419,19 +2367,6 @@ export const LayoutService: GenService<{
     methodKind: "unary";
     input: typeof ApplyLayoutRequestSchema;
     output: typeof ApplyLayoutResponseSchema;
-  },
-  /**
-   * SetViewport reports the size of a window's pane area, in layout pixels (viewport
-   * pixels divided by the page zoom). The daemon lays out with the last size reported
-   * (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
-   * restoring one, a direction verb.
-   *
-   * @generated from rpc codefoundry.v1.LayoutService.SetViewport
-   */
-  setViewport: {
-    methodKind: "unary";
-    input: typeof SetViewportRequestSchema;
-    output: typeof SetViewportResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_layout, 0);

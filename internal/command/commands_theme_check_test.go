@@ -204,3 +204,43 @@ func TestThemeCheckRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestThemeReport(t *testing.T) {
+	env, reports := newCheckEnv(t, 1)
+	report := func(c command.Context, raw string) error {
+		_, err := env.reg.Invoke(context.Background(), c, "theme.report", map[string]string{"reports": raw})
+		return err
+	}
+	stale := theme.StalePin{Slot: "--cf-sidebar", Pinned: "#0b141c", Basis: "#11111b", Derived: "#181825"}
+	one, _ := json.Marshal([]theme.Report{{ID: "ocean-dusk", Version: "ab12", Issues: []theme.ContrastIssue{warningOnTint}, Stale: []theme.StalePin{stale}}})
+	tests := []struct {
+		name string
+		ctx  command.Context
+		raw  string
+		ok   bool
+	}{
+		{"one", inWindow, string(one), true},
+		{"several, on connect", inWindow, `[{"id":"a","version":"1"},{"id":"b","version":"2"}]`, true},
+		{"a bad slot refuses the batch", inWindow, `[{"id":"c","version":"1"},{"id":"d","version":"1","issues":[{"slot":"--cf-nope","against":"--cf-surface","ratio":2,"required":3}]}]`, false},
+		{"a bad version", inWindow, `[{"id":"e","version":"v1"}]`, false},
+		{"no JSON", inWindow, `ocean`, false},
+		{"the CLI", command.Context{}, `[{"id":"f","version":"1"}]`, false},
+		{"a thread", command.Context{Thread: "s-1", ActiveView: "thread"}, `[{"id":"g","version":"1"}]`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := report(tt.ctx, tt.raw); (err == nil) != tt.ok {
+				t.Fatalf("err %v, want ok %v", err, tt.ok)
+			}
+		})
+	}
+	got, ok := reports.Get("ocean-dusk")
+	if !ok || got.Version != "ab12" || len(got.Issues) != 1 || got.Issues[0] != warningOnTint || len(got.Stale) != 1 || got.Stale[0] != stale {
+		t.Errorf("kept %+v, %v", got, ok)
+	}
+	for _, id := range []string{"c", "f", "g"} {
+		if _, ok := reports.Get(id); ok {
+			t.Errorf("kept %s, of a refused call", id)
+		}
+	}
+}

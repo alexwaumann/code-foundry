@@ -33,8 +33,12 @@ service EventService {
   // client can replace its state wholesale on connect.
   rpc Watch(WatchEventsRequest) returns (stream Event) {}
   // SetClientState updates what a GUI client's open Watch stream reported about itself
-  // (WatchEventsRequest.client_id): a stream request cannot change once open. NotFound
-  // when no open stream has that client_id.
+  // (WatchEventsRequest.client_id), as a stream request cannot change once open, and what
+  // else the window knows of itself: the size of its pane area and its sidebar's order.
+  // Each part that is set replaces what was reported of it; the others stay. The parts are
+  // applied in the order of their fields, up to the first that is refused. NotFound for the
+  // visibility or the sidebar's order when no open stream has that client_id; a viewport is
+  // kept before the stream opens, so that the first layout already has it.
   rpc SetClientState(SetClientStateRequest) returns (SetClientStateResponse) {}
 }
 
@@ -79,12 +83,18 @@ enum ClientKind {
 }
 
 message SetClientStateRequest {
-  // WatchEventsRequest.client_id of an open stream.
+  // WatchEventsRequest.client_id of an open stream. Required but for a viewport alone, which a
+  // window may send before its first stream (InvalidArgument).
   string client_id = 1;
-  // As WatchEventsRequest.visible.
-  bool visible = 2;
+  // As WatchEventsRequest.visible. With focused, or neither: InvalidArgument for one alone.
+  optional bool visible = 2;
   // As WatchEventsRequest.focused.
-  bool focused = 3;
+  optional bool focused = 3;
+  // The pane area's size. InvalidArgument when it is not positive.
+  LayoutViewport viewport = 4;
+  // The sidebar's order, sent when the window joins and then once per frame in which it
+  // changed. PermissionDenied for any credential but the window's.
+  SidebarOrder sidebar_order = 5;
 }
 
 message SetClientStateResponse {}

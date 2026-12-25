@@ -1,6 +1,6 @@
 /**
  * Keeps the daemon's copy of the contrast report on each user theme current
- * (UiService.PublishThemeReport). The daemon derives no colour, so `theme save` waits for
+ * (the window's theme.report). The daemon derives no colour, so `theme save` waits for
  * this report on the file it wrote and prints it, and `theme list <id>` prints the latest.
  * Each user theme the daemon's list carries (with its file version) is resolved and
  * measured once per version; new reports go out after a short debounce (a burst of saves

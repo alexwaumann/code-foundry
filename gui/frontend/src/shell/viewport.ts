@@ -1,5 +1,5 @@
 /**
- * Tells the daemon the size of the pane area (LayoutService.SetViewport), which placement,
+ * Tells the daemon the size of the pane area (EventService.SetClientState viewport), which placement,
  * restore and the direction verbs lay out with. The pane grid reports its box as it resizes; a
  * burst sends one call once the size holds still, in CSS px. The daemon forgets the size when
  * it restarts, so the layout slice sends the last one again on each snapshot.

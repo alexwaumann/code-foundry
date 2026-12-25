@@ -33,19 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// LayoutServiceGetProcedure is the fully-qualified name of the LayoutService's Get RPC.
-	LayoutServiceGetProcedure = "/codefoundry.v1.LayoutService/Get"
 	// LayoutServiceApplyProcedure is the fully-qualified name of the LayoutService's Apply RPC.
 	LayoutServiceApplyProcedure = "/codefoundry.v1.LayoutService/Apply"
-	// LayoutServiceSetViewportProcedure is the fully-qualified name of the LayoutService's SetViewport
-	// RPC.
-	LayoutServiceSetViewportProcedure = "/codefoundry.v1.LayoutService/SetViewport"
 )
 
 // LayoutServiceClient is a client for the codefoundry.v1.LayoutService service.
 type LayoutServiceClient interface {
-	// Get returns the whole layout.
-	Get(context.Context, *connect.Request[v1.GetLayoutRequest]) (*connect.Response[v1.GetLayoutResponse], error)
 	// Apply runs one op. An op that names an id that is gone is NotFound and changes
 	// nothing; a bad argument is InvalidArgument; a surface already open where the op
 	// would put a second one is AlreadyExists; an op the state does not allow (removing the
@@ -54,11 +47,6 @@ type LayoutServiceClient interface {
 	// client) is Unimplemented. An op that changes nothing answers the current rev and
 	// publishes nothing.
 	Apply(context.Context, *connect.Request[v1.ApplyLayoutRequest]) (*connect.Response[v1.ApplyLayoutResponse], error)
-	// SetViewport reports the size of a window's pane area, in layout pixels (viewport
-	// pixels divided by the page zoom). The daemon lays out with the last size reported
-	// (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
-	// restoring one, a direction verb.
-	SetViewport(context.Context, *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error)
 }
 
 // NewLayoutServiceClient constructs a client for the codefoundry.v1.LayoutService service. By
@@ -72,22 +60,10 @@ func NewLayoutServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	layoutServiceMethods := v1.File_codefoundry_v1_layout_proto.Services().ByName("LayoutService").Methods()
 	return &layoutServiceClient{
-		get: connect.NewClient[v1.GetLayoutRequest, v1.GetLayoutResponse](
-			httpClient,
-			baseURL+LayoutServiceGetProcedure,
-			connect.WithSchema(layoutServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
 		apply: connect.NewClient[v1.ApplyLayoutRequest, v1.ApplyLayoutResponse](
 			httpClient,
 			baseURL+LayoutServiceApplyProcedure,
 			connect.WithSchema(layoutServiceMethods.ByName("Apply")),
-			connect.WithClientOptions(opts...),
-		),
-		setViewport: connect.NewClient[v1.SetViewportRequest, v1.SetViewportResponse](
-			httpClient,
-			baseURL+LayoutServiceSetViewportProcedure,
-			connect.WithSchema(layoutServiceMethods.ByName("SetViewport")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -95,14 +71,7 @@ func NewLayoutServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // layoutServiceClient implements LayoutServiceClient.
 type layoutServiceClient struct {
-	get         *connect.Client[v1.GetLayoutRequest, v1.GetLayoutResponse]
-	apply       *connect.Client[v1.ApplyLayoutRequest, v1.ApplyLayoutResponse]
-	setViewport *connect.Client[v1.SetViewportRequest, v1.SetViewportResponse]
-}
-
-// Get calls codefoundry.v1.LayoutService.Get.
-func (c *layoutServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetLayoutRequest]) (*connect.Response[v1.GetLayoutResponse], error) {
-	return c.get.CallUnary(ctx, req)
+	apply *connect.Client[v1.ApplyLayoutRequest, v1.ApplyLayoutResponse]
 }
 
 // Apply calls codefoundry.v1.LayoutService.Apply.
@@ -110,15 +79,8 @@ func (c *layoutServiceClient) Apply(ctx context.Context, req *connect.Request[v1
 	return c.apply.CallUnary(ctx, req)
 }
 
-// SetViewport calls codefoundry.v1.LayoutService.SetViewport.
-func (c *layoutServiceClient) SetViewport(ctx context.Context, req *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error) {
-	return c.setViewport.CallUnary(ctx, req)
-}
-
 // LayoutServiceHandler is an implementation of the codefoundry.v1.LayoutService service.
 type LayoutServiceHandler interface {
-	// Get returns the whole layout.
-	Get(context.Context, *connect.Request[v1.GetLayoutRequest]) (*connect.Response[v1.GetLayoutResponse], error)
 	// Apply runs one op. An op that names an id that is gone is NotFound and changes
 	// nothing; a bad argument is InvalidArgument; a surface already open where the op
 	// would put a second one is AlreadyExists; an op the state does not allow (removing the
@@ -127,11 +89,6 @@ type LayoutServiceHandler interface {
 	// client) is Unimplemented. An op that changes nothing answers the current rev and
 	// publishes nothing.
 	Apply(context.Context, *connect.Request[v1.ApplyLayoutRequest]) (*connect.Response[v1.ApplyLayoutResponse], error)
-	// SetViewport reports the size of a window's pane area, in layout pixels (viewport
-	// pixels divided by the page zoom). The daemon lays out with the last size reported
-	// (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
-	// restoring one, a direction verb.
-	SetViewport(context.Context, *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error)
 }
 
 // NewLayoutServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -141,32 +98,16 @@ type LayoutServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewLayoutServiceHandler(svc LayoutServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	layoutServiceMethods := v1.File_codefoundry_v1_layout_proto.Services().ByName("LayoutService").Methods()
-	layoutServiceGetHandler := connect.NewUnaryHandler(
-		LayoutServiceGetProcedure,
-		svc.Get,
-		connect.WithSchema(layoutServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
 	layoutServiceApplyHandler := connect.NewUnaryHandler(
 		LayoutServiceApplyProcedure,
 		svc.Apply,
 		connect.WithSchema(layoutServiceMethods.ByName("Apply")),
 		connect.WithHandlerOptions(opts...),
 	)
-	layoutServiceSetViewportHandler := connect.NewUnaryHandler(
-		LayoutServiceSetViewportProcedure,
-		svc.SetViewport,
-		connect.WithSchema(layoutServiceMethods.ByName("SetViewport")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.LayoutService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case LayoutServiceGetProcedure:
-			layoutServiceGetHandler.ServeHTTP(w, r)
 		case LayoutServiceApplyProcedure:
 			layoutServiceApplyHandler.ServeHTTP(w, r)
-		case LayoutServiceSetViewportProcedure:
-			layoutServiceSetViewportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -176,14 +117,6 @@ func NewLayoutServiceHandler(svc LayoutServiceHandler, opts ...connect.HandlerOp
 // UnimplementedLayoutServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedLayoutServiceHandler struct{}
 
-func (UnimplementedLayoutServiceHandler) Get(context.Context, *connect.Request[v1.GetLayoutRequest]) (*connect.Response[v1.GetLayoutResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.LayoutService.Get is not implemented"))
-}
-
 func (UnimplementedLayoutServiceHandler) Apply(context.Context, *connect.Request[v1.ApplyLayoutRequest]) (*connect.Response[v1.ApplyLayoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.LayoutService.Apply is not implemented"))
-}
-
-func (UnimplementedLayoutServiceHandler) SetViewport(context.Context, *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.LayoutService.SetViewport is not implemented"))
 }

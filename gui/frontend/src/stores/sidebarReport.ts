@@ -1,5 +1,5 @@
 /**
- * The sidebar's order, reported to the daemon (UiService.PublishSidebarOrder), which chooses
+ * The sidebar's order, reported to the daemon (EventService.SetClientState sidebar_order), which chooses
  * thread.next by it (internal/sidebar): the window computes the order it draws
  * (lib/shellSections.ts sidebarOrderOf) and the daemon takes it as given, so the two cannot
  * differ. Where the user is the daemon reads from its own layout.

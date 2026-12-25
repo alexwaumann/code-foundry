@@ -40,7 +40,7 @@ var noPalette = []string{
 	"search.promote", "search.list", "search.record", "search.remove", "search.start", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.list", "skill.search", "skill.enable", "skill.enable --enabled=false",
 	"skill.install", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",
-	"theme.list", "theme.restore", "theme.save", "thread.artifact.link",
+	"theme.list", "theme.report", "theme.restore", "theme.save", "thread.artifact.link",
 	"thread.agents", "thread.ask", "thread.pass-up",
 	"thread.list",
 	"thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.search", "thread.read", "thread.report",
@@ -50,7 +50,7 @@ var noPalette = []string{
 	"diff.open", "file.open", "url.open", "view.find",
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
 	"file.apps",
-	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
+	"layout.get", "layout.window", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take", "composer.open",
 	"backdrop.import", "backdrop.remove",
 	// The window's answer to the save dialog of file.write --save-as.

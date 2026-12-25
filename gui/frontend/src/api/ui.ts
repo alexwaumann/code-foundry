@@ -1,7 +1,9 @@
 import { UiIntent_Notify_Level, UiService, type UiIntent } from "@/gen/codefoundry/v1/ui_pb";
 import { CallOrigin } from "@/gen/codefoundry/v1/command_pb";
-import type { UiContextView } from "./command";
+import { EventService } from "@/gen/codefoundry/v1/events_pb";
+import { invokeCommand, type UiContextView } from "./command";
 import { daemon, invalidateOnTransportError, type DaemonConnection } from "./endpoint";
+import { WINDOW } from "./reads";
 
 /** The active theme as the GUI publishes it (UiService.PublishTheme) and frames receive it. */
 export interface PublishedTheme {
@@ -41,8 +43,8 @@ export async function getPublishedTheme(conn: DaemonConnection = daemon): Promis
 }
 
 /**
- * The GUI's contrast report on one version of a user theme
- * (UiService.PublishThemeReport): the pairs that fall short and the stale pins.
+ * The GUI's contrast report on one version of a user theme (theme.report): the pairs that fall
+ * short and the stale pins.
  */
 export interface ThemeReportView {
   id: string;
@@ -58,17 +60,15 @@ export interface ThemeReportView {
  */
 export async function publishThemeReports(reports: readonly ThemeReportView[], conn: DaemonConnection = daemon): Promise<void> {
   try {
-    const c = await conn.client(UiService);
-    await c.publishThemeReport({
-      reports: reports.map((r) => ({ id: r.id, version: r.version, issues: r.issues.map((i) => ({ ...i })), stale: r.stale.map((p) => ({ ...p })) })),
-    });
+    const json = reports.map((r) => ({ id: r.id, version: r.version, issues: r.issues.map((i) => ({ ...i })), stale: r.stale.map((p) => ({ ...p })) }));
+    await invokeCommand("theme.report", WINDOW, { reports: JSON.stringify(json) }, conn);
   } catch (err) {
     invalidateOnTransportError(err, conn);
     throw err;
   }
 }
 
-/** A window's sidebar in thread ids (UiService.PublishSidebarOrder), which thread.next goes by. */
+/** A window's sidebar in thread ids (EventService.SetClientState's sidebar_order), which thread.next goes by. */
 export interface SidebarOrderView {
   /** The thread rows as if Snoozed and Archived were open; on the rail only Needs you's and Active's. */
   list: readonly string[];
@@ -89,8 +89,9 @@ export interface SidebarOrderView {
 /** Hands the daemon this window's sidebar order; clientId is its events stream's. */
 export async function publishSidebarOrder(clientId: string, order: SidebarOrderView, conn: DaemonConnection = daemon): Promise<void> {
   try {
-    const c = await conn.client(UiService);
-    await c.publishSidebarOrder({ clientId, ...order, list: [...order.list], folded: [...order.folded], waiting: [...order.waiting], done: [...order.done], popupSeq: BigInt(order.popupSeq) }, { timeoutMs: 5_000 });
+    const c = await conn.client(EventService);
+    const sidebarOrder = { ...order, list: [...order.list], folded: [...order.folded], waiting: [...order.waiting], done: [...order.done], popupSeq: BigInt(order.popupSeq) };
+    await c.setClientState({ clientId, sidebarOrder }, { timeoutMs: 5_000 });
   } catch (err) {
     invalidateOnTransportError(err, conn);
     throw err;

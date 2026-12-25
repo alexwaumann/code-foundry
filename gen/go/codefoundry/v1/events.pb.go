@@ -318,12 +318,18 @@ func (x *WatchEventsRequest) GetFocused() bool {
 
 type SetClientStateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// WatchEventsRequest.client_id of an open stream.
+	// WatchEventsRequest.client_id of an open stream. Required but for a viewport alone, which a
+	// window may send before its first stream (InvalidArgument).
 	ClientId string `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	// As WatchEventsRequest.visible.
-	Visible bool `protobuf:"varint,2,opt,name=visible,proto3" json:"visible,omitempty"`
+	// As WatchEventsRequest.visible. With focused, or neither: InvalidArgument for one alone.
+	Visible *bool `protobuf:"varint,2,opt,name=visible,proto3,oneof" json:"visible,omitempty"`
 	// As WatchEventsRequest.focused.
-	Focused       bool `protobuf:"varint,3,opt,name=focused,proto3" json:"focused,omitempty"`
+	Focused *bool `protobuf:"varint,3,opt,name=focused,proto3,oneof" json:"focused,omitempty"`
+	// The pane area's size. InvalidArgument when it is not positive.
+	Viewport *LayoutViewport `protobuf:"bytes,4,opt,name=viewport,proto3" json:"viewport,omitempty"`
+	// The sidebar's order, sent when the window joins and then once per frame in which it
+	// changed. PermissionDenied for any credential but the window's.
+	SidebarOrder  *SidebarOrder `protobuf:"bytes,5,opt,name=sidebar_order,json=sidebarOrder,proto3" json:"sidebar_order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -366,17 +372,31 @@ func (x *SetClientStateRequest) GetClientId() string {
 }
 
 func (x *SetClientStateRequest) GetVisible() bool {
-	if x != nil {
-		return x.Visible
+	if x != nil && x.Visible != nil {
+		return *x.Visible
 	}
 	return false
 }
 
 func (x *SetClientStateRequest) GetFocused() bool {
-	if x != nil {
-		return x.Focused
+	if x != nil && x.Focused != nil {
+		return *x.Focused
 	}
 	return false
+}
+
+func (x *SetClientStateRequest) GetViewport() *LayoutViewport {
+	if x != nil {
+		return x.Viewport
+	}
+	return nil
+}
+
+func (x *SetClientStateRequest) GetSidebarOrder() *SidebarOrder {
+	if x != nil {
+		return x.SidebarOrder
+	}
+	return nil
 }
 
 type SetClientStateResponse struct {
@@ -839,11 +859,17 @@ const file_codefoundry_v1_events_proto_rawDesc = "" +
 	"clientKind\x12\x1b\n" +
 	"\tclient_id\x18\x05 \x01(\tR\bclientId\x12\x18\n" +
 	"\avisible\x18\x06 \x01(\bR\avisible\x12\x18\n" +
-	"\afocused\x18\a \x01(\bR\afocused\"h\n" +
+	"\afocused\x18\a \x01(\bR\afocused\"\x89\x02\n" +
 	"\x15SetClientStateRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x18\n" +
-	"\avisible\x18\x02 \x01(\bR\avisible\x12\x18\n" +
-	"\afocused\x18\x03 \x01(\bR\afocused\"\x18\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x1d\n" +
+	"\avisible\x18\x02 \x01(\bH\x00R\avisible\x88\x01\x01\x12\x1d\n" +
+	"\afocused\x18\x03 \x01(\bH\x01R\afocused\x88\x01\x01\x12:\n" +
+	"\bviewport\x18\x04 \x01(\v2\x1e.codefoundry.v1.LayoutViewportR\bviewport\x12A\n" +
+	"\rsidebar_order\x18\x05 \x01(\v2\x1c.codefoundry.v1.SidebarOrderR\fsidebarOrderB\n" +
+	"\n" +
+	"\b_visibleB\n" +
+	"\n" +
+	"\b_focused\"\x18\n" +
 	"\x16SetClientStateResponse\"\xa5\t\n" +
 	"\x05Event\x128\n" +
 	"\aproject\x18\x01 \x01(\v2\x1c.codefoundry.v1.ProjectEventH\x00R\aproject\x12;\n" +
@@ -924,59 +950,63 @@ var file_codefoundry_v1_events_proto_goTypes = []any{
 	(*SetClientStateRequest)(nil),  // 3: codefoundry.v1.SetClientStateRequest
 	(*SetClientStateResponse)(nil), // 4: codefoundry.v1.SetClientStateResponse
 	(*Event)(nil),                  // 5: codefoundry.v1.Event
-	(*ProjectEvent)(nil),           // 6: codefoundry.v1.ProjectEvent
-	(*TerminalEvent)(nil),          // 7: codefoundry.v1.TerminalEvent
-	(*ThreadListEvent)(nil),        // 8: codefoundry.v1.ThreadListEvent
-	(*GhEvent)(nil),                // 9: codefoundry.v1.GhEvent
-	(*UiIntent)(nil),               // 10: codefoundry.v1.UiIntent
-	(*GitOpsEvent)(nil),            // 11: codefoundry.v1.GitOpsEvent
-	(*SettingsEvent)(nil),          // 12: codefoundry.v1.SettingsEvent
-	(*UpdateEvent)(nil),            // 13: codefoundry.v1.UpdateEvent
-	(*WorkspaceEvent)(nil),         // 14: codefoundry.v1.WorkspaceEvent
-	(*ThreadEvent)(nil),            // 15: codefoundry.v1.ThreadEvent
-	(*StreamHeartbeat)(nil),        // 16: codefoundry.v1.StreamHeartbeat
-	(*ActionEvent)(nil),            // 17: codefoundry.v1.ActionEvent
-	(*PluginEvent)(nil),            // 18: codefoundry.v1.PluginEvent
-	(*SkillEvent)(nil),             // 19: codefoundry.v1.SkillEvent
-	(*MemoryEvent)(nil),            // 20: codefoundry.v1.MemoryEvent
-	(*ThemeEvent)(nil),             // 21: codefoundry.v1.ThemeEvent
-	(*SearchActivity)(nil),         // 22: codefoundry.v1.SearchActivity
-	(*LayoutEvent)(nil),            // 23: codefoundry.v1.LayoutEvent
-	(*NotificationEvent)(nil),      // 24: codefoundry.v1.NotificationEvent
-	(*PageEvent)(nil),              // 25: codefoundry.v1.PageEvent
+	(*LayoutViewport)(nil),         // 6: codefoundry.v1.LayoutViewport
+	(*SidebarOrder)(nil),           // 7: codefoundry.v1.SidebarOrder
+	(*ProjectEvent)(nil),           // 8: codefoundry.v1.ProjectEvent
+	(*TerminalEvent)(nil),          // 9: codefoundry.v1.TerminalEvent
+	(*ThreadListEvent)(nil),        // 10: codefoundry.v1.ThreadListEvent
+	(*GhEvent)(nil),                // 11: codefoundry.v1.GhEvent
+	(*UiIntent)(nil),               // 12: codefoundry.v1.UiIntent
+	(*GitOpsEvent)(nil),            // 13: codefoundry.v1.GitOpsEvent
+	(*SettingsEvent)(nil),          // 14: codefoundry.v1.SettingsEvent
+	(*UpdateEvent)(nil),            // 15: codefoundry.v1.UpdateEvent
+	(*WorkspaceEvent)(nil),         // 16: codefoundry.v1.WorkspaceEvent
+	(*ThreadEvent)(nil),            // 17: codefoundry.v1.ThreadEvent
+	(*StreamHeartbeat)(nil),        // 18: codefoundry.v1.StreamHeartbeat
+	(*ActionEvent)(nil),            // 19: codefoundry.v1.ActionEvent
+	(*PluginEvent)(nil),            // 20: codefoundry.v1.PluginEvent
+	(*SkillEvent)(nil),             // 21: codefoundry.v1.SkillEvent
+	(*MemoryEvent)(nil),            // 22: codefoundry.v1.MemoryEvent
+	(*ThemeEvent)(nil),             // 23: codefoundry.v1.ThemeEvent
+	(*SearchActivity)(nil),         // 24: codefoundry.v1.SearchActivity
+	(*LayoutEvent)(nil),            // 25: codefoundry.v1.LayoutEvent
+	(*NotificationEvent)(nil),      // 26: codefoundry.v1.NotificationEvent
+	(*PageEvent)(nil),              // 27: codefoundry.v1.PageEvent
 }
 var file_codefoundry_v1_events_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.WatchEventsRequest.sources:type_name -> codefoundry.v1.EventSource
 	0,  // 1: codefoundry.v1.WatchEventsRequest.client_kind:type_name -> codefoundry.v1.ClientKind
-	6,  // 2: codefoundry.v1.Event.project:type_name -> codefoundry.v1.ProjectEvent
-	7,  // 3: codefoundry.v1.Event.terminal:type_name -> codefoundry.v1.TerminalEvent
-	8,  // 4: codefoundry.v1.Event.thread_list:type_name -> codefoundry.v1.ThreadListEvent
-	9,  // 5: codefoundry.v1.Event.gh:type_name -> codefoundry.v1.GhEvent
-	10, // 6: codefoundry.v1.Event.ui:type_name -> codefoundry.v1.UiIntent
-	11, // 7: codefoundry.v1.Event.gitops:type_name -> codefoundry.v1.GitOpsEvent
-	12, // 8: codefoundry.v1.Event.settings:type_name -> codefoundry.v1.SettingsEvent
-	13, // 9: codefoundry.v1.Event.update:type_name -> codefoundry.v1.UpdateEvent
-	14, // 10: codefoundry.v1.Event.workspace:type_name -> codefoundry.v1.WorkspaceEvent
-	15, // 11: codefoundry.v1.Event.thread:type_name -> codefoundry.v1.ThreadEvent
-	16, // 12: codefoundry.v1.Event.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	17, // 13: codefoundry.v1.Event.action:type_name -> codefoundry.v1.ActionEvent
-	18, // 14: codefoundry.v1.Event.plugin:type_name -> codefoundry.v1.PluginEvent
-	19, // 15: codefoundry.v1.Event.skill:type_name -> codefoundry.v1.SkillEvent
-	20, // 16: codefoundry.v1.Event.memory:type_name -> codefoundry.v1.MemoryEvent
-	21, // 17: codefoundry.v1.Event.theme:type_name -> codefoundry.v1.ThemeEvent
-	22, // 18: codefoundry.v1.Event.search:type_name -> codefoundry.v1.SearchActivity
-	23, // 19: codefoundry.v1.Event.layout:type_name -> codefoundry.v1.LayoutEvent
-	24, // 20: codefoundry.v1.Event.notification:type_name -> codefoundry.v1.NotificationEvent
-	25, // 21: codefoundry.v1.Event.page:type_name -> codefoundry.v1.PageEvent
-	2,  // 22: codefoundry.v1.EventService.Watch:input_type -> codefoundry.v1.WatchEventsRequest
-	3,  // 23: codefoundry.v1.EventService.SetClientState:input_type -> codefoundry.v1.SetClientStateRequest
-	5,  // 24: codefoundry.v1.EventService.Watch:output_type -> codefoundry.v1.Event
-	4,  // 25: codefoundry.v1.EventService.SetClientState:output_type -> codefoundry.v1.SetClientStateResponse
-	24, // [24:26] is the sub-list for method output_type
-	22, // [22:24] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	6,  // 2: codefoundry.v1.SetClientStateRequest.viewport:type_name -> codefoundry.v1.LayoutViewport
+	7,  // 3: codefoundry.v1.SetClientStateRequest.sidebar_order:type_name -> codefoundry.v1.SidebarOrder
+	8,  // 4: codefoundry.v1.Event.project:type_name -> codefoundry.v1.ProjectEvent
+	9,  // 5: codefoundry.v1.Event.terminal:type_name -> codefoundry.v1.TerminalEvent
+	10, // 6: codefoundry.v1.Event.thread_list:type_name -> codefoundry.v1.ThreadListEvent
+	11, // 7: codefoundry.v1.Event.gh:type_name -> codefoundry.v1.GhEvent
+	12, // 8: codefoundry.v1.Event.ui:type_name -> codefoundry.v1.UiIntent
+	13, // 9: codefoundry.v1.Event.gitops:type_name -> codefoundry.v1.GitOpsEvent
+	14, // 10: codefoundry.v1.Event.settings:type_name -> codefoundry.v1.SettingsEvent
+	15, // 11: codefoundry.v1.Event.update:type_name -> codefoundry.v1.UpdateEvent
+	16, // 12: codefoundry.v1.Event.workspace:type_name -> codefoundry.v1.WorkspaceEvent
+	17, // 13: codefoundry.v1.Event.thread:type_name -> codefoundry.v1.ThreadEvent
+	18, // 14: codefoundry.v1.Event.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	19, // 15: codefoundry.v1.Event.action:type_name -> codefoundry.v1.ActionEvent
+	20, // 16: codefoundry.v1.Event.plugin:type_name -> codefoundry.v1.PluginEvent
+	21, // 17: codefoundry.v1.Event.skill:type_name -> codefoundry.v1.SkillEvent
+	22, // 18: codefoundry.v1.Event.memory:type_name -> codefoundry.v1.MemoryEvent
+	23, // 19: codefoundry.v1.Event.theme:type_name -> codefoundry.v1.ThemeEvent
+	24, // 20: codefoundry.v1.Event.search:type_name -> codefoundry.v1.SearchActivity
+	25, // 21: codefoundry.v1.Event.layout:type_name -> codefoundry.v1.LayoutEvent
+	26, // 22: codefoundry.v1.Event.notification:type_name -> codefoundry.v1.NotificationEvent
+	27, // 23: codefoundry.v1.Event.page:type_name -> codefoundry.v1.PageEvent
+	2,  // 24: codefoundry.v1.EventService.Watch:input_type -> codefoundry.v1.WatchEventsRequest
+	3,  // 25: codefoundry.v1.EventService.SetClientState:input_type -> codefoundry.v1.SetClientStateRequest
+	5,  // 26: codefoundry.v1.EventService.Watch:output_type -> codefoundry.v1.Event
+	4,  // 27: codefoundry.v1.EventService.SetClientState:output_type -> codefoundry.v1.SetClientStateResponse
+	26, // [26:28] is the sub-list for method output_type
+	24, // [24:26] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_events_proto_init() }
@@ -1004,6 +1034,7 @@ func file_codefoundry_v1_events_proto_init() {
 	file_codefoundry_v1_ui_proto_init()
 	file_codefoundry_v1_update_proto_init()
 	file_codefoundry_v1_workspace_proto_init()
+	file_codefoundry_v1_events_proto_msgTypes[1].OneofWrappers = []any{}
 	file_codefoundry_v1_events_proto_msgTypes[3].OneofWrappers = []any{
 		(*Event_Project)(nil),
 		(*Event_Terminal)(nil),

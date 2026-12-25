@@ -55,6 +55,9 @@ type LayoutDeps struct {
 	// Nil: the value is taken as an id.
 	Projects   ProjectLister
 	Workspaces WorkspaceLister
+	// Whole is the layout as the window models it, for layout.window (api.LayoutMessage). Nil:
+	// layout.window fails with Unimplemented.
+	Whole func() *v1.Layout
 }
 
 // layout is what every layout command runs against.
@@ -333,7 +336,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no space %q (`code-foundry layout get` lists them)", ref))
 }
 
-// RegisterLayout registers the layout commands: layout.get, space.*, pane.*, tab.*,
+// RegisterLayout registers the layout commands: layout.get, layout.window, space.*, pane.*, tab.*,
 // thread.open, thread.space.move, composer.open and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
@@ -384,7 +387,7 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 	}))
 	r.SetRefResolver(SpaceID, l.resolveSpace)
 	var errs []error
-	for _, c := range slices.Concat([]Command{l.getCommand()}, l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand()}) {
+	for _, c := range slices.Concat([]Command{l.getCommand(), l.windowCommand(d.Whole)}, l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand()}) {
 		errs = append(errs, r.Register(c))
 	}
 	return errors.Join(errs...)

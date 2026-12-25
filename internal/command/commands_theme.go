@@ -356,6 +356,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			},
 		},
 		themeDeleteCommand(d, values, set, setSlot),
+		themeReportCommand(d),
 	)
 }
 

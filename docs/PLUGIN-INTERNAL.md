@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 79 | about 41 |
+| RPCs | 75 | about 41 |
 
 ## The rule: one way in
 
@@ -21,7 +21,7 @@ one window or mounted page. An internal name is a normal name that others are re
 | For | RPCs |
 | --- | --- |
 | Names | `Command.List`, `Command.Invoke`, `Command.Watch`; a page's watches: `Data.Watch`, `Data.Change`, `Data.Settle` |
-| Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport), `Layout.Apply` |
+| Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport and the sidebar's order), `Layout.Apply` |
 | Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard`; raw bytes: `Thread.ReadAttachment`, `Ember.GetVersionFile` (a saved screenshot can be larger than a read's answer holds) |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
 | Files and projects | `Filesystem.SearchText`, `Project.Clone`; raw bytes and a page's grant: `Filesystem.ReadFile`, `Filesystem.PreviewFile`, `Filesystem.StreamFile` |
@@ -72,7 +72,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    `file.write` had replaced (97 to 90); adding a project, its folder's scan, the repositories on GitHub, the accounts to publish to, a
    project's branches and the worktrees a clean-up would remove (`worktree.cleanable`) (90 to 83); dictation's word list and
    what corrections teach it (`dictation.learn`), with what the host and the window report in one `Dictation.Report` (84, with
-   `Plugin.PrefetchResource` that stays, to 79).
+   `Plugin.PrefetchResource` that stays, to 79); the pane area's size and the sidebar's order, now parts of
+   `Event.SetClientState`, the window's theme reports (`theme.report`) and its whole layout after a gap in the layout's events
+   (`layout.window`, which has what `layout.get` leaves out) (79 to 75).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

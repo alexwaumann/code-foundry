@@ -21,6 +21,7 @@ import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { LayoutSchema } from "../../src/gen/codefoundry/v1/layout_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
 import { EMPTY_TREE } from "../gitCompare";
 import { verb, type CommandEntry } from "../command";
@@ -491,6 +492,10 @@ function readCommands(world: World): CommandEntry[] {
         const { lines, view } = layoutView(world, ctx, a);
         return out(lines.join("\n"), JSON.stringify(view));
       },
+    }),
+    // commands_layout_window.go: the whole layout as the window models it, as protojson.
+    verb("layout.window", {
+      run: () => out("", toJsonString(LayoutSchema, create(LayoutSchema, world.layout.get()))),
     }),
   ];
 }

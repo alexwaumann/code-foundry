@@ -105,6 +105,7 @@ export interface CommandArgNames {
   "git.push": "force-with-lease" | "worktree";
   "help.open": "focus" | "page";
   "layout.get": "select" | "space" | "thread" | "watch";
+  "layout.window": never;
   "mcp.list": "fresh" | "full" | "select" | "thread" | "watch";
   "mcp.open": "beside" | "edge" | "focus" | "index" | "outer" | "pane" | "size" | "thread";
   "mcp.reconnect": "server" | "thread";
@@ -222,6 +223,7 @@ export interface CommandArgNames {
   "theme.delete": "file" | "theme";
   "theme.list": "select" | "theme" | "watch";
   "theme.open": "copy" | "slot" | "theme";
+  "theme.report": "reports";
   "theme.restore": "theme" | "version";
   "theme.save": "apply" | "data" | "file" | "replace";
   "theme.set": "theme";
