@@ -540,7 +540,8 @@
         "update.error",
         "update.notesUrl",
         "update.progress",
-        "update.failureReason"
+        "update.failureReason",
+        "network"
       ]
     },
     {

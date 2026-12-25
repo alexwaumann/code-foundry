@@ -32,6 +32,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -42,6 +43,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/netpath"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
@@ -218,6 +220,21 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			st.thread.AttendedChanged(to.Attended)
 		}
 	})
+	// Whether the Mac is online, as macOS says (app.status). GitHub's polling, which backs off
+	// while it cannot reach GitHub, starts over at once when the Mac is online again.
+	network := netpath.Start()
+	defer network.Close()
+	var wasOffline atomic.Bool
+	defer network.Changed(func() {
+		switch network.State() {
+		case netpath.Offline:
+			wasOffline.Store(true)
+		case netpath.Online:
+			if wasOffline.Swap(false) {
+				st.gh.NetworkUp()
+			}
+		}
+	})()
 
 	started = time.Now()
 	events := st.bus
@@ -316,6 +333,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		process: &pageop.AppProcess{
 			PID: os.Getpid(), Started: started, Home: p.Home(), Socket: p.Socket(),
 			Presence: pres.Current, Windows: clients.Windows, WindowsChanged: clients.OnChange,
+			Network: network,
 		},
 		plugins:  func() pageop.Plugins { return pluginReads },
 		commands: commands,

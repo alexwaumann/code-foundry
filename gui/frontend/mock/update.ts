@@ -545,7 +545,7 @@ export class MockUpdater {
     return [
       verb("app.status", {
         run: async () => {
-          const st = (await world.operationResult("app.status")) as { daemon: { pid: number; home: string }; window: { state: keyof typeof PRESENCE_WORDS; attended: boolean; windows: number } };
+          const st = (await world.operationResult("app.status")) as { daemon: { pid: number; home: string }; window: { state: keyof typeof PRESENCE_WORDS; attended: boolean; windows: number }; network: string };
           const w = st.window;
           const what = w.attended ? "the user is looking at the app" : PRESENCE_WORDS[w.state];
           const up = Math.round((Date.now() - world.startedAt) / 1000);
@@ -554,7 +554,8 @@ export class MockUpdater {
             message:
               `${version} ${MOCK_BUILD.goVersion}; ${this.summary()}${this.channelSuffix()}\n` +
               `daemon: pid ${String(st.daemon.pid)}, up ${goSeconds(up)}, home ${st.daemon.home}\n` +
-              `window: ${w.attended ? `${w.state}+attended` : w.state} (${what}), ${String(w.windows)} open`,
+              `window: ${w.attended ? `${w.state}+attended` : w.state} (${what}), ${String(w.windows)} open\n` +
+              `network: ${st.network}`,
             resultJson: JSON.stringify(st),
           };
         },

@@ -5,7 +5,7 @@ import "time"
 // The app itself.
 var (
 	// AppStatusRead is app.status.
-	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
+	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front, and whether the Mac is online. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
 )
 
 // AppStatus is app.status's result.
@@ -19,7 +19,13 @@ type AppStatus struct {
 	Daemon      AppDaemon    `json:"daemon"`
 	Window      AppWindow    `json:"window"`
 	Update      UpdateStatus `json:"update"`
+	Network     NetworkState `json:"network,omitempty" doc:"Whether the Mac is online, as macOS says: online when it has a usable network path, offline when it has none or needs a connection made first. Left out before macOS answered. The app sends nothing out to find it."`
 }
+
+// NetworkState is whether the Mac is online.
+type NetworkState string
+
+func (NetworkState) Values() []string { return []string{"online", "offline"} }
 
 // AppDaemon is the daemon's process.
 type AppDaemon struct {

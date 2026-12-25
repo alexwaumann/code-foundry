@@ -16,6 +16,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/netpath"
+	"github.com/alexwaumann/code-foundry/internal/netpath/netpathtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
@@ -352,6 +354,23 @@ func TestAppStatusFollowsTheWindows(t *testing.T) {
 		equal(t, "one in front", next(), `{"daemon":{"pid":7},"window":{"state":"foreground","attended":true,"windows":1}}`)
 		change(presence.State{Kind: presence.Foreground, Attended: true}, 2)
 		equal(t, "a second", next(), `{"daemon":{"pid":7},"window":{"state":"foreground","attended":true,"windows":2}}`)
+	})
+}
+
+// app.status says whether the Mac is online, nothing before macOS answered, and its watch
+// follows the Mac going offline and back.
+func TestAppStatusFollowsTheNetwork(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := filledDeps(&filled{})
+		net := netpathtest.New(netpath.Unknown)
+		d.App = &pageop.AppProcess{PID: 7, Network: net}
+		m := manager(t, d)
+		next := following(t, m, "app.status", `{}`, "daemon.pid", "network")
+		equal(t, "before macOS answered", next(), `{"daemon":{"pid":7}}`)
+		net.Set(netpath.Online)
+		equal(t, "online", next(), `{"daemon":{"pid":7},"network":"online"}`)
+		net.Set(netpath.Offline)
+		equal(t, "offline", next(), `{"daemon":{"pid":7},"network":"offline"}`)
 	})
 }
 

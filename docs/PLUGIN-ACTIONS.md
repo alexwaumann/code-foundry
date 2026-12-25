@@ -463,7 +463,7 @@ The app itself.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `app.status` ᴿ | – | Whether the app runs, its version and update, and whether the user is looking. Whether the Mac is online comes once the daemon knows it. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
+| `app.status` ᴿ | – | Whether the app runs, its version and update, whether the user is looking, and whether the Mac is online. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
 | `app.open` | – | Open the window, or bring it to the front. | **new** |
 | `app.restart` ⚿ | window | Restart the app. With `window`, only the window: threads go on. | `app.relaunch`, `daemon.restart` |
 | `app.update` | – | Look for a newer version and download it. `app.restart` installs it. | `app.update.check`, `update.download` |
@@ -550,9 +550,8 @@ refused, and a yes carries out only what the card named. How it works is in [PLU
 | A composer opens at a place in a pane's strip, beside a pane on any edge, or on an outer edge, as `thread.open` does: `composer.open` takes the whole *place* | small | |
 | Every public action can be called from a plugin's view | medium | the projects view |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal | large | plugins, sandboxed threads |
-| The daemon knows whether the Mac is online | medium | |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
-| Theme contrast is checked by the daemon | small | |
+| Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
 | `thread.open` opens a thread at a message (`item`) | small | |
 | The daemon knows the sidebar's order, so that it chooses for `thread.next` and can say where it went | medium | |
 | The Usage page is a tab, so that `usage.open` takes a *place* | medium | |
