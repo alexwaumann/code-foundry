@@ -45,9 +45,18 @@ async function staged(): Promise<{ path: string; name: string }[]> {
   return (await res.json()) as { path: string; name: string }[];
 }
 
-/** The window's stored drafts (shell/composerDrafts.ts) name the file: it was staged and kept. */
+/**
+ * The window's stored drafts (shell/composerDrafts.ts) list the file in a draft's record: it was
+ * staged and kept. Not its name in the text: the chip has it before the stage answers, and a
+ * reload then cuts the stage off.
+ */
 async function kept(page: Page, name: string): Promise<void> {
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("code-foundry.shellDrafts") ?? "")).toContain(name);
+  const listed = () =>
+    page.evaluate((n) => {
+      const doc = JSON.parse(localStorage.getItem("code-foundry.shellDrafts") ?? "{}") as { records?: { texts?: Record<string, { attachments?: { name: string }[] }> } };
+      return Object.values(doc.records?.texts ?? {}).some((r) => r.attachments?.some((a) => a.name === n) === true);
+    }, name);
+  await expect.poll(listed).toBe(true);
 }
 
 test.beforeEach(async () => {
