@@ -129,7 +129,7 @@ func (d ViewDeps) prParams(ctx context.Context, a Args) (map[string]string, erro
 func (d ViewDeps) prDashboardCommand() Command {
 	return Command{
 		Name: "pr.dashboard.open",
-		Page: &PageAction{Navigation: true},
+		Page: &PageAction{Changes: []string{"layout.get"}, Navigation: true},
 		// What a page's pr.dashboard.open gives; the message says where the tab is.
 		JSON:        reflect.TypeFor[pageapi.NavigationResult](),
 		Title:       "Show Pull Requests",

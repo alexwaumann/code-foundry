@@ -91,6 +91,20 @@ func InNewTab[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, htm
 	return byCommand(op, normalize, nil, true, htmlOnly...)
 }
 
+// MovesFocus is ByCommand for an action whose command can move the user's focus, as its focus
+// argument says: they are taken there if they clicked in the page, as by a navigation, and not
+// when the page says false. A command that does nothing but move the focus then refuses.
+func MovesFocus[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error) Provider {
+	return byCommand(op, normalize, nil, true)
+}
+
+// AfterClick is ByCommand for an action whose command shows the user something in the app's
+// window, such as a switcher, and has no focus argument to leave them where they are: only the
+// window's call, just after a click in the page, does it.
+func AfterClick[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error) Provider {
+	return byCommand(op, normalize, nil, false).windowOnly()
+}
+
 // goesThere is whether the user is taken to the tab that a command opens: when they clicked,
 // unless the page says to leave them where they are.
 func goesThere(given map[string]string, by actionCaller) string {

@@ -280,6 +280,38 @@ To open a tab directly use
 link the new tab. Use `--focus` only if the user asks to see it. The target
 flags also work for inspection, design checks and actions.
 
+## Change the window
+
+A page can arrange the app's spaces, panes and tabs as the CLI does. Read where everything is
+with "layout.get": its `spaces`, each with its panes as a tree in `root` and their `tabs`, and
+the `threads` with the space each lives in. `{ space }` or `{ thread }` narrows it. To watch: a
+change of the layout wakes it, the window's size alone does not.
+
+```js
+const { data: layout } = await cfView.read("layout.get")
+const space = layout.spaces.find((s) => s.id === layout.currentSpaceId)
+side.onclick = () => cfView.invoke("tab.move", { tab: tabId, beside: space.focusedPaneId, edge: "right" })
+```
+
+| Action | Does | Resolves with |
+| --- | --- | --- |
+| "space.new", "space.rename", "space.move", "space.focus", "space.remove" | Make, name, order, show or remove a space. A space in the arguments is its id, a unique end of it, or its name. | The change |
+| "pane.focus", "pane.move", "pane.resize", "pane.collapse", "pane.close" | Focus a pane or its neighbour, move it, give it a share of its split, fold it to a rail, close it with its tabs. | The change |
+| "tab.focus", "tab.move", "tab.rename", "tab.close", "tab.reopen" | The same for one tab; "tab.reopen" brings back what the user closed last in a space. | The change |
+| "pane.fullscreen", "help.open" | One pane over the whole pane area; the guide or the keyboard shortcuts. | `{ windows }` |
+| "thread.goto", "pr.goto", "file.goto" | Open the app's own switcher; "thread.goto" and "file.goto" start it with a `query`. The user picks. | `{ windows }` |
+| "thread.next" | Go to the next thread of the sidebar, or with `among` the next waiting on the user or the last to finish. | `{ thread, popup, revision }` |
+
+The change is `{ revision, changed, spaceId, paneId, tabId, ... }`: `changed` is false when it
+was so already, and "layout.get" has the change from `revision` on. `{ windows }` counts the
+windows that showed it: 0 when none was open, and then nothing happened.
+
+These move the user only just after a click in the page, as the other actions with `focus` do.
+`focus: false` makes the change and leaves the user where they are. An action that does nothing
+but move the user ("pane.focus", "space.focus") refuses it, and so does one that takes over the
+window ("help.open", the three switchers) when nobody clicked. A page that belongs to a thread
+names the space, pane or tab, as that thread does with the CLI.
+
 ## Saying yes up front
 
 The app asks in its own dialog before a merge, a close, a revert or an archive that

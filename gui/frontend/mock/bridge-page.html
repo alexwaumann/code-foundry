@@ -110,7 +110,7 @@ $("export").addEventListener("click", () =>
 );
 $("missing").addEventListener("click", () => show($("error-out"), cf.run("no.such.verb")));
 $("invalid").addEventListener("click", () => show($("error-out"), cf.run("notification.post", {})));
-$("misspelt").addEventListener("click", () => show($("error-out"), cf.run("layout.get", { archivd: "true" })));
+$("misspelt").addEventListener("click", () => show($("error-out"), cf.run("thread.wait", { archivd: "true" })));
 // A page starts a thread: no project; created by the page's thread, so out of the sidebar.
 let started = 0;
 $("start").addEventListener("click", () =>

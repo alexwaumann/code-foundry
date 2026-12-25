@@ -16,6 +16,7 @@ const ViewPullRequestGoto = "pr.goto"
 func (d ViewDeps) prGotoCommand() Command {
 	return Command{
 		Name:        "pr.goto",
+		Page:        &PageAction{AfterClick: true},
 		JSON:        emitJSON,
 		Title:       "Go to Pull Request",
 		Description: "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",

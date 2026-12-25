@@ -23,13 +23,13 @@ import (
 func (l layout) reopenCommand() Command {
 	return Command{
 		Name: "tab.reopen", Title: "Reopen Closed Tab", Category: layoutCategory,
-		JSON: layoutJSON,
+		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list"}},
 		Description: "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it " +
 			"(the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its " +
 			"pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered " +
 			"tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread " +
 			"archived, a file gone) is skipped and dropped; what is open again is focused.",
-		Args:        []ArgSpec{spaceArg("The space (default: the current one; from inside a thread, required)"), focusArg},
+		Args:        []ArgSpec{spaceArg("The space (default: the current one; from inside a thread, required)"), windowFocusArg},
 		Keybindings: []string{"cmd+shift+t"},
 		NoIndex:     true,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

@@ -120,7 +120,7 @@ func (l layout) threadCommands() []Command {
 	return []Command{
 		{
 			Name: "thread.open", Title: "Open Thread", Category: layoutCategory,
-			Page: &PageAction{Navigation: true},
+			Page: &PageAction{Changes: []string{"layout.get"}, Navigation: true},
 			JSON: reflect.TypeFor[pageapi.NavigationResult](),
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
 				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the " +
@@ -303,7 +303,7 @@ func (l layout) threadCommands() []Command {
 		},
 		{
 			Name: "thread.space.move", Title: "Move Thread to Space", Category: layoutCategory,
-			Page: &PageAction{Changes: []string{"thread.list"}},
+			Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
 			JSON: reflect.TypeFor[pageapi.SpaceMoveResult](),
 			Description: "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that " +
 				"space's focused pane; nothing switches spaces.",

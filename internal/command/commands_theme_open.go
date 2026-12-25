@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ViewThemes is the ShowView name of the Themes page: the theme list for one scheme's
@@ -78,7 +79,7 @@ func RegisterThemeOpen(r *Registry, e Emitter, themes ThemeBackend) error {
 				// Like the view commands: in the app the page opening is the feedback; the
 				// CLI says how many windows it went to.
 				out := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{Name: name}}}).CLIResult(uctx)
-				out.JSON = ThemeOpened{Windows: out.JSON.(EmitResult).Windows}
+				out.JSON = ThemeOpened{Windows: out.JSON.(pageapi.ShownInWindows).Windows}
 				return out, nil
 			}
 			if a.Has("slot") {

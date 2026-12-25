@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 type fixture struct {
@@ -86,7 +87,6 @@ func TestAvailability(t *testing.T) {
 		{"view.find terminal previous", command.Context{Window: true, ActiveView: "projects"}, false},
 		{"view.find file", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, true},
 		{"view.find file next", command.Context{Window: true, ActiveView: "projects", ActiveTerminalID: "t1"}, false},
-		{"page.find", command.Context{}, true},
 		{"page.find", command.Context{Window: true, ActiveView: "prs"}, true}, // a page is in any view: the window knows
 		{"project.add", command.Context{}, true},
 		{"project.remove", command.Context{}, false},
@@ -273,7 +273,7 @@ func TestEncodeJSON(t *testing.T) {
 		want string
 	}{
 		{"nil", nil, ""},
-		{"struct", command.EmitResult{Windows: 1, Receivers: 2}, `{"windows":1,"receivers":2}`},
+		{"struct", pageapi.ShownInWindows{Windows: 1}, `{"windows":1}`},
 		{"proto uses protojson names", &v1.Terminal{Id: "t1", ExitCode: 3}, `{"id":"t1","exitCode":3}`},
 	}
 	for _, tt := range tests {

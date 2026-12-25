@@ -535,6 +535,8 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 `search.report`.
 
+`view.find` is `page.find` and `thread.find` today, each with `.next` and `.previous`, and `view.back` has `view.forward`: they are internal under those names until they become one name each.
+
 `view.sidebar`, `view.zoom`, `view.built-in` and `thread.jump` are new here: ⌘B, ⌘+ and ⌘1 to ⌘9 are in no list today, so nobody can change those keys, and "Switch to Built-in" needs one. ⌃⌘1 to ⌃⌘9, a space by its place in the top bar, stay the window's own: they are no command, and so have no row.
 
 ## Gone
@@ -555,7 +557,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions, pull requests and threads can; the window (with `thread.goto` and `thread.next`) and the rest follow | medium | the projects view |
+| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions, pull requests, threads and the window can; the rest follow | medium | the projects view |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |

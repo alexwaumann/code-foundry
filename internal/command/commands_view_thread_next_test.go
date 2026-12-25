@@ -13,6 +13,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // openWindows is the windows sidebar.Orders chooses among, the first in front.
@@ -37,13 +38,13 @@ func newNextFixture(t *testing.T, th *commandtest.Thread) nextFixture {
 	return f
 }
 
-func (f nextFixture) next(t *testing.T, uctx command.Context, args map[string]string) (command.ThreadNextResult, error) {
+func (f nextFixture) next(t *testing.T, uctx command.Context, args map[string]string) (pageapi.NextThread, error) {
 	t.Helper()
 	res, err := f.reg.Invoke(context.Background(), uctx, "thread.next", args)
 	if err != nil {
-		return command.ThreadNextResult{}, err
+		return pageapi.NextThread{}, err
 	}
-	var out command.ThreadNextResult
+	var out pageapi.NextThread
 	b, _ := json.Marshal(res.JSON)
 	_ = json.Unmarshal(b, &out)
 	return out, nil

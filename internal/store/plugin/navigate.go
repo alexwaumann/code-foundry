@@ -124,8 +124,9 @@ func navigation[A, R, D any](op pageapi.NavigationOp[A, R], n Navigator[A, D], a
 	}}
 }
 
-// windowOnly is p for a navigation that nobody but the app's window can end. Any other page,
-// as one that the CLI calls for, is told so before anything is read for it.
+// windowOnly is p for a navigation that nobody but the app's window can end, or an action that
+// shows the user something there (AfterClick). Any other caller, as a plugin's backend or a page
+// that the CLI calls for, is told so before anything is read for it.
 func (p Provider) windowOnly() Provider {
 	act := p.act
 	p.act = func(m *Manager, call pageCall) (*PageAction, error) {

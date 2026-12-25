@@ -148,7 +148,8 @@ func TestLayoutRefusesImplicitIDsFromAThread(t *testing.T) {
 	}
 }
 
-// A verb that only moves the focus is refused from a thread without --focus, and runs with it.
+// A verb that only moves the focus is refused from a thread or a page without --focus, and runs
+// with it.
 func TestLayoutFocusOnlyVerbsFromAThread(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -164,6 +165,11 @@ func TestLayoutFocusOnlyVerbsFromAThread(t *testing.T) {
 			_, err := f.run(t, fromThread, tt.name, tt.args)
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "--focus") {
 				t.Fatalf("err = %v; want a refusal naming --focus", err)
+			}
+			// A page has focus only just after a click in it, and says so.
+			_, err = f.run(t, fromPage, tt.name, tt.args)
+			if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "after a click") {
+				t.Fatalf("page: err = %v; want a refusal naming the click", err)
 			}
 			args := map[string]string{"focus": "true"}
 			for k, v := range tt.args {
@@ -498,7 +504,7 @@ func TestLayoutShowAndIDs(t *testing.T) {
 			t.Errorf("layout.get lacks %q:\n%s", want, res.Message)
 		}
 	}
-	if v, ok := res.JSON.(command.LayoutView); !ok || len(v.Spaces) != 2 || v.Width != 1180 {
+	if v, ok := res.JSON.(pageapi.Layout); !ok || len(v.Spaces) != 2 || v.Width != 1180 {
 		t.Errorf("JSON %#v", res.JSON)
 	}
 	if res := f.must(t, fromCLI, "layout.get", map[string]string{"space": "two"}); strings.Contains(res.Message, "sp-main") {
@@ -549,7 +555,7 @@ func TestLayoutComposerDrafts(t *testing.T) {
 		t.Fatalf("a second composer.open opened %s (%+v); want the empty composer %s", again.LayoutTab, again.JSON, tab)
 	}
 	res = f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "id": "d-first0001", "label": "Fix"})
-	if res.JSON.(command.LayoutResult).DraftID != "d-first0001" {
+	if res.JSON.(pageapi.LayoutChange).DraftID != "d-first0001" {
 		t.Fatalf("start: %#v", res.JSON)
 	}
 	// A suffix names the draft.

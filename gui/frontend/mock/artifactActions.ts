@@ -140,11 +140,12 @@ function launch(world: World, name: string, args: Args): Run {
 // The command of the action's name does it (internal/store/plugin ByCommand).
 function byCommand(world: World, name: string, args: Args, by: By, said: boolean): Run {
   const given = commandArgs(args);
-  // InNewTab: a click takes the user to the tab, and no plugin's page types into the shell.
-  if (name === "terminal.new") {
-    if (args.run !== undefined && by.origin === CallOrigin.PLUGIN) throw pageReadRefused("run of terminal.new is for HTML pages: a plugin's page types nothing into a shell");
-    given.focus = String(args.focus !== false);
+  // InNewTab and MovesFocus: a click, which every call here comes after, takes the user there
+  // unless the page says false. No plugin's page types into the shell.
+  if (name === "terminal.new" && args.run !== undefined && by.origin === CallOrigin.PLUGIN) {
+    throw pageReadRefused("run of terminal.new is for HTML pages: a plugin's page types nothing into a shell");
   }
+  if (pageOperations.get(name)?.args.focus) given.focus = String(args.focus !== false);
   return async (yes, signal) => {
     try {
       const result = await world.invoke(name, contextOf(by), given, yes || (said && "yes"), true, signal);

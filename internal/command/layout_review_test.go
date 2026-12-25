@@ -117,7 +117,7 @@ func TestDraftsAreTheUsers(t *testing.T) {
 			f := newLayoutFixture(t)
 			draft := func() string {
 				tab := f.must(t, fromApp, "composer.open", nil).LayoutTab
-				return f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "label": "Fix the login"}).JSON.(command.LayoutResult).DraftID
+				return f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "label": "Fix the login"}).JSON.(pageapi.LayoutChange).DraftID
 			}
 			drafts := func() int { return len(f.state().Space("sp-main").Drafts) }
 			d := draft()

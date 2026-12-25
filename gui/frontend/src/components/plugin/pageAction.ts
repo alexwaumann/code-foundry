@@ -48,10 +48,12 @@ async function pickThread(question: PageQuestion, signal: AbortSignal, agree: ()
   return { timeout: unanswered, declined, cancelled, failed: failed("unavailable", "the app could not ask which thread this is for") }[outcome];
 }
 
-/** Actions that show the tab of what they made. */
-const showTheirTab: ReadonlySet<string> = new Set(["terminal.new"]);
-/** The tab that an operation opens often covers its page, which then still hears how it went. */
-export const opensTab = (command: string) => pageOperations.get(command)?.kind === "navigation" || showTheirTab.has(command);
+/** The tab that an operation opens, or where it takes the user (an action with focus, which a
+ * click gives), often covers its page, which then still hears how it went. */
+export const opensTab = (command: string) => {
+  const op = pageOperations.get(command);
+  return op?.kind === "navigation" || op?.args.focus !== undefined;
+};
 
 /** A signal that aborts with the first of the two. */
 function either(a: AbortSignal, b: AbortSignal): AbortSignal {

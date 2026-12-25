@@ -9,9 +9,9 @@ var (
 	// TerminalText is terminal.text.
 	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
 	// TerminalNew is terminal.new.
-	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("terminal.list", "terminal.text"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
+	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
 	// TerminalOpen is terminal.open.
-	TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage, changes(), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
+	TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage, changes("layout.get"), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
 
 // TerminalListArgs narrow terminal.list.

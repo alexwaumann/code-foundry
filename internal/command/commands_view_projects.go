@@ -28,7 +28,7 @@ const (
 func (d ViewDeps) projectsCommand() Command {
 	return Command{
 		Name: "project.open",
-		Page: &PageAction{Navigation: true},
+		Page: &PageAction{Changes: []string{"layout.get"}, Navigation: true},
 		// What a page's project.open gives; the message says where the tab is.
 		JSON:  reflect.TypeFor[pageapi.NavigationResult](),
 		Title: "Show Projects",

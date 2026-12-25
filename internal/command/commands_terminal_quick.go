@@ -189,9 +189,10 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 			},
 		},
 		{
-			Name:  "terminal.cycle",
-			JSON:  layoutJSON,
-			Title: "Cycle Thread Terminals",
+			Name:     "terminal.cycle",
+			Internal: ForWindow,
+			JSON:     layoutJSON,
+			Title:    "Cycle Thread Terminals",
 			Description: "Focus the next step of a thread's ring: its tab, then each of its terminal tabs in layout order, " +
 				"then its tab again. From another surface of the thread it goes to the first terminal. Acts on the focused tab " +
 				"(--tab: that one); it only moves the user's focus.",

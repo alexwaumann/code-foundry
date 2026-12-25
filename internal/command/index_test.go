@@ -12,13 +12,13 @@ import (
 // for. Adding a verb here is a decision: the default is to be listed.
 //
 //   - The thread info card and its menus: thread.shell.stop, file.apps.
-//   - GUI pickers, where agents call the verb behind them: composer.history,
+//   - GUI pickers, where agents call the verb behind them:
 //     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
 //     listing it put the guide over its budget).
 //   - The user's own moves around the window: full screen (pane.fullscreen: window state),
 //     focusing a pane (pane.focus: a model never takes the focus unasked) and reordering the
 //     top bar (space.move).
-//   - The shell window's terminal keys (terminal.quick, terminal.cycle): the user's view; a
+//   - The shell window's terminal key (terminal.quick): the user's view; a
 //     model starts shells with terminal.new.
 //   - The shell's composer and its drafts (composer.open, composer.draft.*): a model starts
 //     threads with thread.new.
@@ -33,16 +33,16 @@ import (
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
-	"composer.history", "composer.open",
+	"composer.open",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 	"ember.task.versions",
 	"file.apps", "file.discard", "file.edit", "file.write",
 	"notification.dismiss", "notification.list", "notification.post",
-	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
+	"notification.snooze", "notification.withdraw", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
-	"terminal.cycle", "terminal.quick", "thread.message.cancel",
+	"terminal.quick", "thread.message.cancel",
 	"thread.shell.stop", "thread.unread"}
 
 func TestNoIndexCommandsAreTheList(t *testing.T) {

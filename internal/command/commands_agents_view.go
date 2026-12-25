@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -63,7 +62,7 @@ func agentViewCommands(b AgentsBackend, e Emitter) []Command {
 		{
 			Name:        "thread.agent.up",
 			Internal:    ForWindow,
-			JSON:        reflect.TypeFor[EmitResult](),
+			JSON:        emitJSON,
 			Title:       "Back to Parent Thread",
 			Description: "Leave the subagent view for the thread that ran the subagent.",
 			Category:    "Thread",

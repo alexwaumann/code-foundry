@@ -117,6 +117,9 @@
     "file.edit": {
       "result": "FileEdited"
     },
+    "file.goto": {
+      "result": "ShownInWindows"
+    },
     "file.ignored": {
       "result": "IgnoredFiles"
     },
@@ -165,6 +168,12 @@
     "git.push": {
       "result": "GitOp"
     },
+    "help.open": {
+      "result": "ShownInWindows"
+    },
+    "layout.get": {
+      "result": "Layout"
+    },
     "mcp.list": {
       "result": "ThreadMCPStatus"
     },
@@ -173,6 +182,24 @@
     },
     "notification.list": {
       "result": "Notifications"
+    },
+    "pane.close": {
+      "result": "LayoutChange"
+    },
+    "pane.collapse": {
+      "result": "LayoutChange"
+    },
+    "pane.focus": {
+      "result": "LayoutChange"
+    },
+    "pane.fullscreen": {
+      "result": "ShownInWindows"
+    },
+    "pane.move": {
+      "result": "LayoutChange"
+    },
+    "pane.resize": {
+      "result": "LayoutChange"
     },
     "plugin.list": {
       "result": "Plugins"
@@ -194,6 +221,9 @@
     },
     "pr.get": {
       "result": "PullRequestDetail"
+    },
+    "pr.goto": {
+      "result": "ShownInWindows"
     },
     "pr.image": {
       "result": "PullRequestImage"
@@ -264,6 +294,36 @@
     "skill.search": {
       "result": "SkillSearchResult"
     },
+    "space.focus": {
+      "result": "LayoutChange"
+    },
+    "space.move": {
+      "result": "LayoutChange"
+    },
+    "space.new": {
+      "result": "LayoutChange"
+    },
+    "space.remove": {
+      "result": "LayoutChange"
+    },
+    "space.rename": {
+      "result": "LayoutChange"
+    },
+    "tab.close": {
+      "result": "LayoutChange"
+    },
+    "tab.focus": {
+      "result": "LayoutChange"
+    },
+    "tab.move": {
+      "result": "LayoutChange"
+    },
+    "tab.rename": {
+      "result": "LayoutChange"
+    },
+    "tab.reopen": {
+      "result": "LayoutChange"
+    },
     "terminal.list": {
       "result": "TerminalListResult"
     },
@@ -303,6 +363,9 @@
     "thread.fork": {
       "result": "ThreadSummary"
     },
+    "thread.goto": {
+      "result": "ShownInWindows"
+    },
     "thread.interrupt": {
       "result": "ThreadInterrupted"
     },
@@ -317,6 +380,9 @@
     },
     "thread.new": {
       "result": "ThreadCreated"
+    },
+    "thread.next": {
+      "result": "NextThread"
     },
     "thread.open": {
       "result": "NavigationResult"
@@ -3874,6 +3940,241 @@
         "missing"
       ]
     },
+    "Layout": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "type": "number"
+        },
+        {
+          "name": "currentSpaceId",
+          "type": "string"
+        },
+        {
+          "name": "defaultSpaceId",
+          "type": "string"
+        },
+        {
+          "name": "spaces",
+          "type": "LayoutSpace[]"
+        },
+        {
+          "name": "threads",
+          "type": "LayoutThread[]"
+        }
+      ]
+    },
+    "LayoutChange": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "changed",
+          "type": "boolean"
+        },
+        {
+          "name": "spaceId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "paneId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "tabId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "existing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "collapsed",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "draftId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "nextThreadId",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "LayoutDraft": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "LayoutNode": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "LayoutNodeKind"
+        },
+        {
+          "name": "direction",
+          "type": "SplitDirection",
+          "optional": true
+        },
+        {
+          "name": "sizes",
+          "type": "number[]"
+        },
+        {
+          "name": "children",
+          "type": "LayoutNode[]"
+        },
+        {
+          "name": "tabs",
+          "type": "LayoutTab[]"
+        },
+        {
+          "name": "collapsed",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "LayoutNodeKind": {
+      "values": [
+        "pane",
+        "split"
+      ]
+    },
+    "LayoutSpace": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "root",
+          "type": "LayoutNode",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "focusedPaneId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "drafts",
+          "type": "LayoutDraft[]"
+        }
+      ]
+    },
+    "LayoutTab": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "spaceId",
+          "type": "string"
+        },
+        {
+          "name": "paneId",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "terminalId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "draftId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "active",
+          "type": "boolean"
+        },
+        {
+          "name": "preview",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "LayoutThread": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "spaceId",
+          "type": "string"
+        },
+        {
+          "name": "quickOpen",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "snoozed",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
     "LinkedPullRequest": {
       "fields": [
         {
@@ -4268,6 +4569,25 @@
       "values": [
         "online",
         "offline"
+      ]
+    },
+    "NextThread": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "popup",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "revision",
+          "type": "number",
+          "optional": true
+        }
       ]
     },
     "Notification": {
@@ -7283,6 +7603,14 @@
         }
       ]
     },
+    "ShownInWindows": {
+      "fields": [
+        {
+          "name": "windows",
+          "type": "number"
+        }
+      ]
+    },
     "SkillEntry": {
       "fields": [
         {
@@ -7510,6 +7838,12 @@
           "name": "changed",
           "type": "boolean"
         }
+      ]
+    },
+    "SplitDirection": {
+      "values": [
+        "row",
+        "column"
       ]
     },
     "Subscribed": {

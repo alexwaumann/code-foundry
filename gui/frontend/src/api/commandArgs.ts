@@ -101,7 +101,7 @@ export interface CommandArgNames {
   "git.pull": "rebase" | "worktree";
   "git.push": "force-with-lease" | "worktree";
   "help.open": "focus" | "page";
-  "layout.get": "space" | "thread";
+  "layout.get": "select" | "space" | "thread" | "watch";
   "mcp.list": "fresh" | "full" | "select" | "thread" | "watch";
   "mcp.open": "beside" | "edge" | "focus" | "index" | "outer" | "pane" | "size" | "thread";
   "mcp.reconnect": "server" | "thread";

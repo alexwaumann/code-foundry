@@ -116,7 +116,8 @@ The app's own actions do it, by the names and arguments of its command line, in 
 
 ```js
 const wt = await cfView.invoke("worktree.new", { project, branch: "fix-login" })
-openRow(wt.path)
+if (wt.ok) openRow(wt.data.path)
+else showError(wt.error)
 ```
 
 A fetch, pull or push resolves when it has ended. Watch "worktree.list" of the checkout with

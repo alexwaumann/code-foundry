@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
@@ -204,8 +205,19 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode) *comma
 	}}}
 	// A second space, Two, to move a thread to.
 	spaces := layouttest.New(nil)
-	if _, err := spaces.Apply(t.Context(), &core.NewSpace{Name: "Two"}, layout.ApplyOptions{}); err != nil {
-		t.Fatal(err)
+	// In Main, s-1's tab t-n1 with its terminal t-1 (t-n2) beside it in p-n1, and s-2's (t-n4) in a
+	// pane p-n2 on the right. The user closed a tab of another terminal, which tab.reopen brings back.
+	for _, op := range []core.Op{
+		&core.NewSpace{Name: "Two"},
+		&core.OpenThread{Thread: "s-1"},
+		&core.AddTab{Tab: &core.Tab{Kind: "terminal", Thread: "s-1", Params: map[string]string{core.TerminalParam: "t-1"}}},
+		&core.AddTab{Tab: &core.Tab{Kind: "terminal", Thread: "s-1", Params: map[string]string{core.TerminalParam: "t-2"}}},
+		&core.CloseTab{Tab: "t-n3", Record: true},
+		&core.OpenThread{Thread: "s-2", Edge: core.Right},
+	} {
+		if _, err := spaces.Apply(t.Context(), op, layout.ApplyOptions{}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	app := proto.CloneOf(actionProjects[0])
 	app.GithubSlug = "o/r"
@@ -229,7 +241,7 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode) *comma
 			return "o/r"
 		}},
 		Gh: &commandtest.Gh{}, PullRequests: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{Number: 1}}},
-		Layout: spaces,
+		Layout: spaces, Sidebar: pageSidebar{},
 		NewProjects: command.NewProjectDeps{Backend: &commandtest.NewProjects{},
 			Deletable: func(c command.Context) bool { return c.ActiveProjectID == "r2" }},
 		Workspace:  &pageWorkspaces{},
@@ -245,6 +257,14 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode) *comma
 	}
 	reg.SetUserQueue(q)
 	return reg
+}
+
+// pageSidebar goes to s-2, as a window's sidebar would after s-1.
+type pageSidebar struct{}
+
+func (pageSidebar) Next(_ string, _ sidebar.Among, _ bool, _ func() (sidebar.Where, error), move func(sidebar.Go) error) (sidebar.Go, error) {
+	g := sidebar.Go{Thread: "s-2"}
+	return g, move(g)
 }
 
 // pageNotes is project r3's folder, which is not a git repository.
@@ -344,6 +364,7 @@ var pageCalls = map[string]map[string]string{
 	"diff.open":             {"worktree": actFeat},
 	"file.open":             {"path": actFeat + "/a.txt"},
 	"file.open-in":          {"path": actFeat + "/a.txt", "base": actFeat},
+	"file.goto":             {"query": "a.txt"},
 	"file.write":            {"path": actFeat + "/a.txt", "text": "one"},
 	"git.branch.delete":     {"project": "r1", "branch": "old", "force": "true"},
 	"git.fetch":             {"project": "r1"},
@@ -358,6 +379,14 @@ var pageCalls = map[string]map[string]string{
 	"pr.dashboard.open":     {},
 	"pr.draft":              {"repo": "o/r", "number": "1"},
 	"pr.merge":              {"repo": "o/r", "number": "1", "method": "squash", "head": "0123456789abcdef0123456789abcdef01234567"},
+	"help.open":             {"page": "shortcuts", "focus": "true"},
+	"pane.close":            {"pane": "p-n2"},
+	"pane.collapse":         {"pane": "p-n2", "on": "true"},
+	"pane.focus":            {"pane": "p-n2", "focus": "true"},
+	"pane.fullscreen":       {"pane": "p-n2", "on": "true", "focus": "true"},
+	"pane.move":             {"pane": "p-n2", "direction": "left"},
+	"pane.resize":           {"pane": "p-n1", "size": "0.6"},
+	"pr.goto":               {},
 	"pr.open":               {"repo": "o/r", "number": "1"},
 	"pr.request-review":     {"repo": "o/r", "number": "1", "login": "someone"},
 	"pr.revert":             {"repo": "o/r", "number": "1"},
@@ -371,6 +400,16 @@ var pageCalls = map[string]map[string]string{
 	"project.publish":       {"project": "r2", "owner": "o", "name": "lib", "visibility": "private"},
 	"project.remove":        {"project": "r2"},
 	"project.rename":        {"project": "r1", "name": "App"},
+	"space.focus":           {"space": "Two", "focus": "true"},
+	"space.move":            {"space": "Two", "index": "1"},
+	"space.new":             {"name": "Three"},
+	"space.remove":          {"space": "Two"},
+	"space.rename":          {"space": "Two", "name": "Second"},
+	"tab.close":             {"tab": "t-n2"},
+	"tab.focus":             {"tab": "t-n2", "focus": "true"},
+	"tab.move":              {"tab": "t-n2", "pane": "p-n2"},
+	"tab.rename":            {"tab": "t-n2", "name": "Logs"},
+	"tab.reopen":            {"space": "sp-main"},
 	"terminal.new":          {"cwd": actFeat, "run": "make release"},
 	"terminal.open":         {"terminal": "t-1"},
 	"thread.archive":        {"thread": "s-2"},
@@ -384,10 +423,12 @@ var pageCalls = map[string]map[string]string{
 	"thread.compact":        {"thread": "s-2"},
 	"thread.edit":           {"thread": "s-2", "permission": "auto"},
 	"thread.fork":           {"thread": "s-2", "name": "Fork"},
+	"thread.goto":           {"query": "two"},
 	"thread.interrupt":      {"thread": "s-2"},
 	"thread.message.cancel": {"thread": "s-2", "message": "m-1"},
 	"thread.move":           {"thread": "s-2", "project": "r2"},
 	"thread.new":            {"project": "r1", "prompt": "Hello", "permission": "auto"},
+	"thread.next":           {"focus": "true"},
 	"thread.pass-up":        {"thread": "s-2"},
 	"thread.project.add":    {"thread": "s-2", "project": "r2"},
 	"thread.project.remove": {"thread": "s-2", "project": "r2"},

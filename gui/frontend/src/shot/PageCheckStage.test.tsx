@@ -11,7 +11,7 @@ const grant = vi.hoisted(() => ({ page: null as unknown }));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand: calls.invoke,
-  listCommands: () => Promise.resolve([{ name: "layout.get", readOnly: true, args: [] }, ...WRITES.map((name) => ({ name, args: [] }))]),
+  listCommands: () => Promise.resolve([{ name: "page.check", readOnly: true, args: [] }, ...WRITES.map((name) => ({ name, args: [] }))]),
 }));
 vi.mock("@/api/page", async (orig) => ({
   ...(await orig<typeof import("@/api/page")>()),
@@ -71,14 +71,14 @@ async function checked(page: Partial<PageAccessView>) {
 // says: these commands ask no question that would hold them back.
 it("runs a page's reads and none of its writes", async () => {
   const { send, problem } = await checked({});
-  send({ type: "cf:run", id: "read", verb: "layout.get", args: {} });
+  send({ type: "cf:run", id: "read", verb: "page.check", args: {} });
   await vi.waitFor(() => { expect(calls.invoke).toHaveBeenCalled(); });
   for (const verb of WRITES) send({ type: "cf:run", id: verb, verb, args: {} });
   await vi.waitFor(() => { expect(problem).toHaveBeenCalledTimes(WRITES.length); });
   for (const verb of WRITES) expect(problem).toHaveBeenCalledWith(expect.objectContaining({ kind: "bridge", call: verb, code: "gesture" }));
   send({ type: "cf:store", id: "s", key: "k", value: "v" });
   send({ type: "cf:open", url: "https://example.org" });
-  expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["layout.get"]);
+  expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["page.check"]);
   expect(calls.store).not.toHaveBeenCalled();
   expect(calls.open).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();

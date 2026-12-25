@@ -115,6 +115,11 @@ var pageFocusArg = ArgSpec{Name: "focus", Type: Bool,
 // app's own palette and keys, and the CLI outside a thread, are unchanged. With no window
 // open there is nothing to take over: it says so.
 func (d ViewDeps) showPage(uctx Context, a Args, name string, params map[string]string) (Result, error) {
+	if (uctx.Origin == OriginPage || uctx.Origin == OriginPlugin) && !a.Bool("focus") {
+		// It takes over every window, so a page gives it only just after a click in it
+		// (plugin.MovesFocus).
+		return Result{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("it takes over every window: a page shows it only just after a click in it"))
+	}
 	if err := d.refusePage(uctx, a); err != nil {
 		return Result{}, err
 	}
@@ -183,7 +188,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	cmds := []Command{
 		{
 			Name:  "usage.open",
-			Page:  &PageAction{Navigation: true},
+			Page:  &PageAction{Changes: []string{"layout.get"}, Navigation: true},
 			JSON:  reflect.TypeFor[pageapi.NavigationResult](),
 			Title: "Usage",
 			Description: "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over " +
@@ -203,13 +208,14 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		{
 			Name:        "help.open",
 			JSON:        emitJSON,
+			Page:        &PageAction{},
 			Title:       "Keyboard Shortcuts and Help",
 			Description: "Show how the app works, or its keyboard shortcuts, in every app window.",
 			Category:    "View",
 			Keybindings: []string{"cmd+/"},
 			Args: []ArgSpec{
 				{Name: "page", Type: Enum, Enum: []string{"guide", "shortcuts"}, Positional: true, Description: "The page to open it on (default: the guide)"},
-				pageFocusArg,
+				navFocus(pageFocusArg),
 			},
 			Rows: []Row{{
 				// The command itself is the palette's row.
@@ -226,6 +232,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "view.back",
+			Internal:    ForWindow,
 			JSON:        emitJSON,
 			Title:       "Back",
 			Description: "Go back to what was focused before: a tab, a pane, a space.",
@@ -235,6 +242,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 		{
 			Name:        "view.forward",
+			Internal:    ForWindow,
 			JSON:        emitJSON,
 			Title:       "Forward",
 			Description: "Go forward again to what was focused before going back.",

@@ -126,6 +126,8 @@ var covered = map[string][]string{
 	"topic skill.Event":                 {"skill.list", "skill.search"},
 	"topic update.Event":                {"app.status"},
 	"topic usertheme.Changed":           {"theme.list"},
+	"topic layout.Event":                {"layout.get"},
+	"rpc Layout.Get":                    {"layout.get"},
 
 	"verb request.list":           {"request.list"},
 	"verb command.list":           {"command.list"},
@@ -141,6 +143,7 @@ var covered = map[string][]string{
 	"verb search.list":            {"search.list"},
 	"verb settings.get":           {"settings.get"},
 	"verb terminal.list":          {"terminal.list"},
+	"verb layout.get":             {"layout.get"},
 	"verb workspace.list":         {"workspace.list"},
 	"verb action.list":            {"action.list", "action.runs"},
 	"verb action.runs":            {"action.list", "action.runs"},
@@ -463,15 +466,12 @@ var private = map[reason]map[string]string{
 		"rpc Dictation.LearnCorrections": "it answers the window with what a dictated text taught, from what the user said",
 	},
 	windowState: {
-		"rpc Layout.Get":                 "the windows' spaces, panes and tabs",
 		"rpc Ui.GetTheme":                "the colors a window shows. A page has them from its theme",
 		"rpc Ui.WatchIntents":            "what the windows are to do",
 		"rpc Ui.WatchShots":              "the pictures the app is to take",
 		"topic command.IntentEvent":      "what the windows are to do",
-		"topic layout.Event":             "as Layout.Get",
 		"topic update.RelaunchRequested": "tells the windows to open again",
 		"topic update.RestartRequested":  "tells the windows that the daemon restarts",
-		"verb layout.get":                "as Layout.Get",
 	},
 	noView: {
 		"topic search.Activity":      "the row of the sidebar, summed up from the searches that search.list has",

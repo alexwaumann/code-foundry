@@ -19,11 +19,11 @@ var (
 	// ThreadPin is thread.pin.
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("pr.get", "terminal.list", "thread.list", "thread.read"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("layout.get", "pr.get", "terminal.list", "thread.list", "thread.read"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ComposerOpen is composer.open. It is declared here, not from its command (Command.Page):
 	// a page's text has a most that the command checks, and noProject is a bool.
-	ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage, changes(), "Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did.")
+	ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage, changes("layout.get"), "Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did.")
 
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text, a quote of a file's lines or files in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. A thread that is not on screen gets it when it is next shown, an archived one too. A thread that is gone is an error, and so is Ember's chat.")

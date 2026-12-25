@@ -150,7 +150,7 @@ func TestWatches(t *testing.T) {
 		"action.list": true, "action.runs": true, "action.output": true,
 		"terminal.list": true, "terminal.text": true,
 		"plugin.logs": true, "command.list": true,
-		"artifact.list": true,
+		"artifact.list": true, "layout.get": true,
 	}
 	for _, tc := range threadWatches {
 		tested[tc.op] = true

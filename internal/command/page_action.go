@@ -17,4 +17,9 @@ type PageAction struct {
 	// pageapi.NavigationResult. It goes there when the user clicked in the page
 	// (plugin.ToOwnTab), so its focus is no argument a page gives.
 	Navigation bool
+	// AfterClick: the command shows the user something in the app's window, such as a
+	// switcher, and has no focus argument that leaves them where they are. Only a page's call
+	// just after a click in it does it (plugin.AfterClick). A command with a focus argument
+	// needs no mark: a page gives it as the click and its own focus say (plugin.MovesFocus).
+	AfterClick bool
 }

@@ -56,13 +56,8 @@ const (
 	// Rule 8: what decides trust or guards a secret is the user's alone. The command refuses
 	// every caller but the window's own controls and a terminal that no thread runs.
 	usersAlone = "the user's alone (rule 8): the command refuses any page"
-	// The keys that docs/PLUGIN-ACTIONS.md calls internal ("Internal"): they act on what the
-	// window has in focus, which a page does not see.
-	windowKey = "a key of the window: becomes internal with the window's actions"
-	// What the next pull requests of this work bring, in this order. thread.goto and
-	// thread.next are the window's: they take the user to a thread they pick or to the next.
-	withWindow = "comes with the window actions"
-	withRest   = "comes with the rest of the actions"
+	// What the next pull request of this work brings.
+	withRest = "comes with the rest of the actions"
 )
 
 // notForViews are the public actions that no page can call, each with its reason. Those with
@@ -73,28 +68,12 @@ var notForViews = map[string]string{
 	"page.trust":            usersAlone,
 	"plugin.secrets.delete": usersAlone,
 	"request.answer":        usersAlone,
-
-	"page.find":            windowKey,
-	"page.find.next":       windowKey,
-	"page.find.previous":   windowKey,
-	"thread.find":          windowKey,
-	"thread.find.next":     windowKey,
-	"thread.find.previous": windowKey,
-	"view.back":            windowKey,
-	"view.forward":         windowKey,
-	"terminal.cycle":       windowKey,
-	"composer.history":     windowKey,
 }
 
 func init() {
-	for _, n := range strings.Fields(`pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
-		space.focus space.move space.new space.remove space.rename tab.close tab.focus tab.move tab.rename tab.reopen
-		help.open pr.goto thread.goto thread.next`) {
-		notForViews[n] = withWindow
-	}
 	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop
 		dictation.model.download dictation.model.remove dictation.vocabulary.add dictation.vocabulary.remove
-		ember.open file.goto mcp.open mcp.reconnect memory.add memory.remove
+		ember.open mcp.open mcp.reconnect memory.add memory.remove
 		notification.dismiss notification.post notification.snooze notification.withdraw page.export page.open
 		plugin.act plugin.enable plugin.install plugin.new plugin.restart plugin.uninstall plugin.update
 		search.promote search.remove search.start search.stop settings.open settings.reset settings.set

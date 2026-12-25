@@ -307,7 +307,9 @@
         }
       }
     },
-    "composer.history": {},
+    "composer.history": {
+      "internal": "window"
+    },
     "composer.open": {
       "args": {
         "like": {
@@ -1190,9 +1192,15 @@
         }
       }
     },
-    "page.find": {},
-    "page.find.next": {},
-    "page.find.previous": {},
+    "page.find": {
+      "internal": "window"
+    },
+    "page.find.next": {
+      "internal": "window"
+    },
+    "page.find.previous": {
+      "internal": "window"
+    },
     "page.get": {
       "noKeybinding": true,
       "args": {
@@ -2191,6 +2199,7 @@
       }
     },
     "terminal.cycle": {
+      "internal": "window",
       "args": {
         "tab": {
           "id": "tab"
@@ -2470,18 +2479,21 @@
       }
     },
     "thread.find": {
+      "internal": "window",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "thread.find.next": {
+      "internal": "window",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "thread.find.previous": {
+      "internal": "window",
       "computed": [
         "when",
         "whyUnavailable"
@@ -3086,7 +3098,9 @@
         }
       }
     },
-    "view.back": {},
+    "view.back": {
+      "internal": "window"
+    },
     "view.find": {
       "noKeybinding": true,
       "internal": "window",
@@ -3128,7 +3142,9 @@
         }
       }
     },
-    "view.forward": {},
+    "view.forward": {
+      "internal": "window"
+    },
     "workspace.edit": {
       "confirm": "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
       "confirmLabel": "Remove",

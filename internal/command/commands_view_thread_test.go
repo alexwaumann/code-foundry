@@ -486,3 +486,31 @@ func checkItemErr(t *testing.T, err error, code connect.Code, arg string) bool {
 	}
 	return false
 }
+
+// A page shows settings or the help only with focus, which it has only just after a click in
+// it: they take over every window.
+func TestAPageShowsASheetOnlyAfterAClick(t *testing.T) {
+	page := command.Context{Origin: command.OriginPage, CallerThreadID: "s-aaaaaaaaaaa1"}
+	for _, verb := range []string{"settings.open", "help.open"} {
+		for _, focus := range []string{"", "false", "true"} {
+			t.Run(verb+"/"+focus, func(t *testing.T) {
+				reg, emit := panelRegistryWith(t, &commandtest.Thread{}, panelDeps{windows: 1, viewed: map[string]bool{}})
+				args := map[string]string{}
+				if focus != "" {
+					args["focus"] = focus
+				}
+				_, err := reg.Invoke(context.Background(), page, verb, args)
+				if focus == "true" {
+					if err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "only just after a click") {
+					t.Errorf("err = %v, want the refusal", err)
+				}
+				openedNothing(t, reg, emit)
+			})
+		}
+	}
+}

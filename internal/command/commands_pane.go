@@ -58,13 +58,13 @@ func (l layout) paneCommands() []Command {
 	return []Command{
 		{
 			Name: "pane.focus", Title: "Focus Pane", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get"}},
 			Description: "Give a pane the focus (its active tab takes the keyboard): the pane, or with a direction its neighbour " +
 				"there (of several, the one focused last).",
 			Args: []ArgSpec{
 				positional(paneIDArg("pane", "The pane; with a direction, the one to look from (default: the focused one; from inside a thread, required)")),
 				directionArg("Its neighbour on this side"),
-				neighbourArg, focusArg,
+				neighbourArg, windowFocusArg,
 			},
 			NoPalette: true, NoKeybinding: true, NoIndex: true,
 			Rows: directionRows("Focus Pane", "cmd+ctrl+", func(words string) string {
@@ -74,7 +74,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.move", Title: "Move Pane", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
 			Description: "Move a whole pane: trade places with its neighbour in a direction, beside another pane (--beside with " +
 				"--edge), into another pane's strip (--into, its tabs join at --index), onto an edge of the whole pane area " +
 				"(--outer), or to another space (--space). A pane moved to another space goes whole: each thread whose tab it " +
@@ -89,7 +89,7 @@ func (l layout) paneCommands() []Command {
 				{Name: "index", Type: Int, Description: "With --into: where its tabs join the strip, from 0 (default: the end)"},
 				edgeArg("outer", "Put it on this edge of the whole pane area"),
 				spaceArg("Move it to this space"),
-				sizeArg, focusArg,
+				sizeArg, windowFocusArg,
 			},
 			NoPalette: true, NoKeybinding: true,
 			Rows: directionRows("Move Pane", "cmd+ctrl+shift+", func(words string) string {
@@ -99,7 +99,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.close", Title: "Close Pane", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list"}},
 			Description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes " +
 				"it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its " +
 				"space's reopen history (tab.reopen).",
@@ -124,7 +124,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.resize", Title: "Resize Pane", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get"}},
 			Description: "Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share " +
 				"the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` " +
 				"(layout.get has the ids and the shares).",

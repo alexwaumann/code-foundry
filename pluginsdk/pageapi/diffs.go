@@ -11,7 +11,7 @@ var (
 	// DiffFile is diff.file.
 	DiffFile = watch[DiffFileArgs, GitFileVersion]("diff.file", AnyPage, "One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. Of a checkout, a watch is woken whenever the side could have changed; give no etag then. A pull request's file is at a commit, which never changes.")
 	// DiffOpen is diff.open.
-	DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage, changes(), "Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
+	DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage, changes("layout.get"), "Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
 
 // DiffTarget names what differs: a checkout, or a pull request.

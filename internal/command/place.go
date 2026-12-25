@@ -25,6 +25,18 @@ func placeArgs() []ArgSpec {
 	}
 }
 
+// windowPlaceArgs are placeArgs for a window verb that a page calls with all of them: its
+// --focus takes the user there only after a click in the page.
+func windowPlaceArgs() []ArgSpec {
+	out := placeArgs()
+	for i := range out {
+		if out[i].Name == focusArg.Name {
+			out[i] = windowFocusArg
+		}
+	}
+	return out
+}
+
 // placeArgsNotForPages are placeArgs for a verb that a page calls without them: a page names
 // no pane, and takes no focus.
 func placeArgsNotForPages() []ArgSpec {
