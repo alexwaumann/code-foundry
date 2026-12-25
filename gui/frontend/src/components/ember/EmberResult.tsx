@@ -2,7 +2,7 @@ import { memo, useCallback, useContext, useId, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ArrowUpRight, CheckCircle2, ChevronRight, Circle, CircleHelp, CircleMinus, CirclePause, GitBranch, SquareKanban, Workflow } from "lucide-react";
 import { getEmberVersion, getEmberVersionFile, listEmberVersions } from "@/api/emberVersions";
-import { buildFileRows } from "@/components/diff/files";
+import { buildFileRows } from "@/lib/changes";
 import { useBlobSrc } from "@/components/files/useBlobSrc";
 import { createTabReadCache, useTabRead } from "@/components/files/useTabRead";
 import { StatusCircle } from "@/components/status/StatusCircle";

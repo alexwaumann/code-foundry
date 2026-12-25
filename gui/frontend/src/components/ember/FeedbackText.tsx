@@ -3,7 +3,7 @@ import type { SelectedLineRange } from "@pierre/diffs";
 import { MessageSquarePlus } from "lucide-react";
 import type { CompareFileSidesView } from "@/api/compare";
 import type { EmberVersionView } from "@/api/emberVersions";
-import type { FileRow } from "@/components/diff/files";
+import type { FileRow } from "@/lib/changes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

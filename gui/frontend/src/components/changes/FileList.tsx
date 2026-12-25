@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useNav, type NavItem } from "@/lib/nav";
 import { NavProvider, NavRow } from "@/lib/NavRow";
 import { cn } from "@/lib/utils";
-import { filterRows, stepRow, statusColor, TOP_ROWS, topListFit, type FileRow } from "./files";
+import { filterRows, stepRow, statusColor, TOP_ROWS, topListFit, type FileRow } from "@/lib/changes";
 
 const ROW_H = 30;
 /** More files than this and the list offers a filter: as many as fit without scrolling. */
