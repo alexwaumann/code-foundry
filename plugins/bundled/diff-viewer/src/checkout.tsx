@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, FileText, FolderOpen, GitCompare, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
-import { useComparison, useDraft, usePreference, useResource, view, type CheckoutComparison, type CheckoutCommit, type ComparisonFile, type DiffFile, type DiffLocation, type DiffSource, type LocationChange, type ViewContext } from "@cf/view";
+import { useComparison, usePreference, useResource, view, type CheckoutComparison, type CheckoutCommit, type ComparisonFile, type DiffFile, type DiffLocation, type DiffSource, type LocationChange, type ViewContext } from "@cf/view";
 import { CopyButton, IconButton } from "./buttons.js";
 import { CommitBand, CommitList, commitsHeight, useCommits } from "./commits.js";
 import { CompareBar } from "./compareBar.js";
@@ -38,7 +38,8 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const height = useHeight();
   const look = useLook();
   const { act, problem, setProblem } = useAct();
-  const [query, setQuery] = useDraft("filter", "");
+  // Kept with the tab, as the app's own Diff tab did.
+  const [query, setQuery] = usePreference("filter", "");
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
   const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
 
@@ -97,7 +98,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
       const full = `${worktree}/${path}`;
       const there = !!file && file.status !== "deleted";
       return <FileView key={`${compared}\n${path}`} file={file} path={path} fullPath={file?.oldPath ? `${full}\nrenamed from ${file.oldPath}` : full} compared={compared} look={look}
-        gone={`${path} is no longer in this comparison.`} same={same} quotes={!!model.threadId} {...(file && !found && { notice: "Not in this comparison's file list" })}
+        gone={`${path} is no longer in this comparison.`} same={same} quotes={!!model.threadId} at={location} {...(file && !found && { notice: "Not in this comparison's file list" })}
         actions={(line) => <>
           {there && !file.submodule && <IconButton icon={FileText} label="Open file" onClick={() => { const to = line(); void act(view.invoke("file.open", { path, base: worktree, ...(to && { line: to }) })); }} />}
           <CopyButton icon={Copy} label="Copy path" text={full} />

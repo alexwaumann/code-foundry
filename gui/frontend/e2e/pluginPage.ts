@@ -25,18 +25,18 @@ export interface FileTarget { path: string; line?: number; endLine?: number }
 export interface Served {
   model: object;
   location: object;
-  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "diff.file a.ts 2". A name that is not here is refused. For an action: why it is refused, as text. */
+  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "diff.file a.ts 2". A name that is not here is refused. For an action: why it is refused, as text. "dialogs.open": what the user wrote in the dialog, which is otherwise declined. */
   answers: Record<string, unknown>;
 }
 
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -48,7 +48,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let file: { model: object; location: object | null } | null = null;
     let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
     const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};
@@ -113,7 +113,14 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       if (data.type === "cf:view:invoke") {
         self.invoked.push([command, args]);
         const refused = served?.answers[command];
-        port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { shown: !self.offScreen, threadId: "s-1" } : null } });
+        const answer = () => { port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { shown: !self.offScreen, threadId: "s-1" } : null } }); };
+        // A command that `holdInvokes` named answers once the test lets it.
+        if (self.held.includes(command)) self.release = answer;
+        else answer();
+      }
+      if (data.type === "cf:view:dialog") {
+        const wrote = served?.answers["dialogs.open"];
+        port.postMessage({ type: "cf:view:response", id, result: wrote ? { ...ok, data: wrote } : { ok: false, error: "The user closed the dialog", code: "declined" } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {
@@ -189,6 +196,16 @@ export async function serve(page: Page, next: Partial<Served>): Promise<void> {
 /** composer.stage answers that no window shows the thread: the app keeps what was staged for it. */
 export async function threadOffScreen(page: Page): Promise<void> {
   await page.evaluate(() => { (window as unknown as HostWindow).pluginHost.offScreen = true; });
+}
+
+/** The page's calls of `command` get no answer until `releaseInvoke`: what the page shows while one runs. */
+export async function holdInvokes(page: Page, command: string): Promise<void> {
+  await page.evaluate((name) => { (window as unknown as HostWindow).pluginHost.held.push(name); }, command);
+}
+
+/** Answers the call that `holdInvokes` held. */
+export async function releaseInvoke(page: Page): Promise<void> {
+  await page.evaluate(() => { (window as unknown as HostWindow).pluginHost.release?.(); });
 }
 
 /** What the page asked the app to do, in order. All of it succeeds, but for what `serve` refuses, and none of it happens. */

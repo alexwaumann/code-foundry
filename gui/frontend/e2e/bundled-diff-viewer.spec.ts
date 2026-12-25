@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { changedFile, numbered, ready, textOf } from "./diffPage";
-import { invoked, openPluginPage, serve, type Served } from "./pluginPage";
+import { holdInvokes, invoked, openPluginPage, releaseInvoke, serve, setPluginTheme, type Served } from "./pluginPage";
 
 /**
  * The bundled diff viewer (plugins/bundled/diff-viewer) in a browser: where the list is at each
  * width, how much of a long one is drawn, one document from file to file, the lines that go to
- * the message, and a pull request's file with more of it around a change. What it makes of sides,
+ * the message, the line that a tab is opened at, the list through a change, and a pull request's
+ * file with more of it around a change and its review. What it makes of sides,
  * paths and lines is in its own tests, and how the files are read in the page SDK's.
  */
 const code = numbered(300);
@@ -34,6 +35,8 @@ const list = (page: Page) => page.getByRole("listbox", { name: "Changed files" }
 const title = (page: Page) => page.locator(".shown header .name");
 /** A row of the new side of the one file that is shown, by its number. */
 const line = (page: Page, number: number) => page.locator(`[data-content] [data-line="${String(number)}"]:not([data-line-type="change-deletion"])`);
+/** What the page sent the app of one type. */
+const sentOf = (page: Page, type: string) => page.evaluate((of) => (window as unknown as { pluginHost: { sent: { type: string }[] } }).pluginHost.sent.filter((one) => one.type === of), type);
 const box = async (page: Page, selector: string) => {
   const found = await page.locator(selector).first().boundingBox();
   if (!found) throw new Error(`${selector} is not on the page`);
@@ -152,7 +155,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
   ].join("\n");
   await page.setViewportSize({ width: 450, height: 640 });
   await serve(page, {
-    model: { repo: "o/r", number: 7, threadId: "s-1" }, location: { path: "src/a.ts", seq: 1 },
+    model: { repo: "o/r", number: 7, threadId: "s-1" }, location: { path: "src/a.ts", seq: 1, line: 40 },
     answers: {
       // Pushed to since: the diff is still of the commit that the detail has.
       "pr.get": {
@@ -170,12 +173,14 @@ test("a pull request opens at a file, shows more of it around a change, and list
   });
   await expect(title(page)).toHaveText("a.ts");
   await expect(line(page, 40)).toHaveText("changed();");
+  await expect(line(page, 40)).toHaveAttribute("data-selected-line", /./);
   await ready(page);
   await expect(line(page, 38)).toHaveCount(0);
   // Beside its icon, whose inside Playwright takes for something in front.
   await page.locator("diffs-container").locator("[data-expand-button]").first().click({ position: { x: 3, y: 3 } });
   await expect(line(page, 38)).toHaveText(code[37] ?? "");
   const number = page.locator("diffs-container").locator('[data-column-number="40"]').last();
+  // The line that the tab was opened at, which a click makes the reader's.
   await number.click();
   await page.getByRole("button", { name: "Add to message" }).click();
   await expect(page.getByRole("status")).toHaveText("Added to the message");
@@ -190,4 +195,113 @@ test("a pull request opens at a file, shows more of it around a change, and list
   await expect(list(page)).toHaveCount(0);
   await page.setViewportSize({ width: 1000, height: 640 });
   await expect(list(page)).toBeVisible();
+  // The app names the tab, "Diff #7", whatever file is shown.
+  expect(await sentOf(page, "cf:view:title")).toEqual([]);
 });
+
+test("a tab opened at lines marks them, also where the diff folds them away, and goes to them again each time it is opened there", async ({ page }) => {
+  const at = { ...sides, path: "src/a.ts", line: 200, endLine: 201, seq: 1 };
+  await serve(page, { model: checkout, location: at, answers: answers([changedFile("src/a.ts", code, [10, 40, 70, 100, 140, 170, 200, 230, 260, 290])]) });
+  await expect(line(page, 200)).toBeInViewport();
+  // A third down, as the app has it, also in a page that opens there and so has no box yet.
+  const down = async () => {
+    const [row, diff] = [await line(page, 200).boundingBox(), await page.locator(".diff").boundingBox()];
+    return row && diff ? Math.round(((row.y - diff.y) / diff.height) * 100) : null;
+  };
+  await expect.poll(down).toBeGreaterThan(30);
+  expect(await down()).toBeLessThan(37);
+  await expect(line(page, 200)).toHaveAttribute("data-selected-line", /./);
+  await expect(line(page, 201)).toHaveAttribute("data-selected-line", /./);
+  await page.locator(".diff").hover();
+  await page.mouse.wheel(0, -10_000);
+  await expect(line(page, 10)).toBeInViewport();
+  await expect(line(page, 200)).not.toBeInViewport();
+  // Opened there again: another seq.
+  await serve(page, { location: { ...at, seq: 2 } });
+  await expect(line(page, 200)).toBeInViewport();
+  // One that the diff leaves out among the lines that did not change.
+  await serve(page, { location: { ...at, line: 120, endLine: undefined, seq: 3 } });
+  await expect(line(page, 120)).toBeInViewport();
+  await expect(line(page, 120)).toHaveAttribute("data-selected-line", /./);
+});
+
+test("the filter of the list is kept with the tab", async ({ page }) => {
+  const many = Array.from({ length: 30 }, (_, i) => changedFile(`src/file${String(i).padStart(2, "0")}.ts`, ["one"], [1]));
+  await serve(page, { model: checkout, location: sides, answers: answers(many) });
+  await page.getByRole("textbox", { name: "Filter files" }).fill("file1");
+  await expect(page.getByRole("option")).toHaveCount(10);
+  // With the tab's state, which a restart keeps, and not its draft, which only a hidden tab does.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pluginHost: { state: unknown } }).pluginHost.state)).toMatchObject({ filter: "file1" });
+});
+
+test("a change to the list keeps the file that is open and the rows that are on screen", async ({ page }) => {
+  const named = (n: number, prefix = "src/file") => Array.from({ length: n }, (_, i) => changedFile(`${prefix}${String(i).padStart(3, "0")}.ts`, ["one"], [1]));
+  const many = named(120);
+  await serve(page, { model: checkout, location: { ...sides, path: "src/file070.ts" }, answers: answers(many) });
+  await expect(title(page)).toHaveText("file070.ts");
+  const rows = list(page).locator("[data-virtual]");
+  await rows.evaluate((e) => { e.scrollTop = 1800; });
+  const topRow = () => rows.evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    return [...e.querySelectorAll("[data-nav-key]")].find((r) => r.getBoundingClientRect().top >= box.top - 1)?.getAttribute("data-nav-key");
+  });
+  await expect.poll(topRow).toBe("src/file060.ts");
+  // Ten files come in above them.
+  await serve(page, { answers: answers([...named(10, "src/a"), ...many], 3) });
+  await expect(option(page, "a000.ts")).toHaveCount(0);
+  await expect(page.locator(".totals")).toContainText("130 files");
+  expect(await topRow()).toBe("src/file060.ts");
+  expect(await rows.evaluate((e) => e.scrollTop)).toBe(2100);
+  await expect(page.locator('[aria-selected="true"]')).toHaveAttribute("data-nav-key", "src/file070.ts");
+  await expect(title(page)).toHaveText("file070.ts");
+});
+
+test("a review is of the head that the diff shows, and the button says what it is doing until GitHub has it", async ({ page }) => {
+  const head = "c".repeat(40);
+  const patch = ["diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -1 +1 @@", "-one", "+two", ""].join("\n");
+  await serve(page, {
+    model: { repo: "o/r", number: 7 }, location: { seq: 0 },
+    answers: {
+      "pr.get": {
+        commit: { sha: head, baseSha: "b".repeat(40), current: true },
+        pullRequest: { number: 7, title: "Seven", head: { sha: head, branch: "seven" }, base: { branch: "main" }, state: "open", author: { login: "someone" }, url: "https://github.com/o/r/pull/7" },
+        reviewers: { items: [{ login: "me", kind: "user", requested: true }], more: false }, viewer: { canUpdate: true, canClose: false, canReopen: false },
+      },
+      "pr.list": { account: { login: "me" }, items: [], more: false },
+      "diff.get": {
+        base: { kind: "ref", commit: "b".repeat(40) }, head: { kind: "ref", ref: head, commit: head }, items: [], more: false,
+        totals: { files: 0, added: 0, deleted: 0 }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: "1",
+        patch: { text: patch, size: patch.length, offset: 0, truncated: false, mime: "text/x-diff" },
+      },
+      "diff.file": { exists: true, text: "two\n", truncated: false, binary: false },
+      "dialogs.open": { text: "Looks right", choice: "request-changes" },
+    },
+  });
+  await holdInvokes(page, "pr.review");
+  const review = page.getByRole("button", { name: "Review" });
+  await review.click();
+  const busy = page.getByRole("button", { name: "Requesting changes…" });
+  await expect(busy).toBeDisabled();
+  expect((await invoked(page)).at(-1)).toEqual(["pr.review", { repo: "o/r", number: 7, verdict: "request-changes", body: "Looks right", head }]);
+  await releaseInvoke(page);
+  await expect(review).toBeEnabled();
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`diff viewer shots (${scheme})`, () => {
+    test.use({ deviceScaleFactor: 2 });
+    test.skip(!process.env.SHOTS, "SHOTS=<dir>");
+    const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
+    test("opened at a line, which a click quotes", async ({ page }) => {
+      await serve(page, { model: checkout, location: { ...sides, path: "src/a.ts", line: 200, seq: 1 }, answers: answers([changedFile("src/a.ts", code, [10, 40, 70, 100, 140, 170, 200, 230, 260, 290])]) });
+      // After serve, whose snapshot carries the theme the page opened with.
+      if (scheme === "light") await setPluginTheme(page, "github-light");
+      await ready(page);
+      await page.waitForTimeout(300);
+      await shot(page, "opened-at-line");
+      await page.locator("diffs-container").locator('[data-column-number="200"]').last().click();
+      await page.waitForTimeout(300);
+      await shot(page, "marked-line-clicked");
+    });
+  });
+}

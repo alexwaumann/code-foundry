@@ -120,8 +120,13 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   }, [keeper, wraps]);
 
   const selectable = onSelect !== undefined;
+  // The library takes a selected line away when it is clicked again. A click on the marked lines,
+  // which are the page's and not the reader's, selects them instead.
+  const markNow = useRef(shown.marked);
+  useLayoutEffect(() => { markNow.current = shown.marked; });
   const pick = useCallback((range: SelectedLineRange | null) => {
-    setPicked(range && { lines: { start: Math.min(range.start, range.end), end: Math.max(range.start, range.end) }, text: false });
+    if (range) setPicked({ lines: { start: Math.min(range.start, range.end), end: Math.max(range.start, range.end) }, text: false });
+    else setPicked((now) => (!now && markNow.current ? { lines: markNow.current, text: false } : null));
   }, []);
   useEffect(() => {
     if (!selectable) return;

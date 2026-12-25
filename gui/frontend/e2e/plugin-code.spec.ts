@@ -97,6 +97,13 @@ test("a link to lines marks them and scrolls there, the second time too", async 
   await expect(row(page, 15_000)).toHaveAttribute("data-selected-line", /.*/);
   // Marked by the page, so not something the reader selected.
   await expect(page.getByRole("button", { name: "Copy file" })).toBeVisible();
+  // A click on its number makes it the reader's, and another takes that away.
+  const number = page.locator('[data-column-number="15000"]');
+  await number.click();
+  await expect(page.getByRole("status")).toHaveText(/^Line 15,?000$/);
+  await number.click();
+  await expect(page.getByRole("button", { name: "Copy file" })).toBeVisible();
+  await expect(row(page, 15_000)).toHaveAttribute("data-selected-line", /.*/);
   await box(page).hover();
   await page.mouse.wheel(0, 4000);
   await expect(row(page, 15_000)).not.toBeInViewport();
