@@ -130,3 +130,17 @@ it("keeps a saved artifact that only Ember links, as Ember's, when another threa
   expect(typeof r === "string" ? r : r.message).toBe(`took artifact ${artifact.id} out of the library: it is not listed for you any more`);
   expect(world.artifacts.get(artifact.id).links.map((l) => l.threadId)).toEqual([EMBER_THREAD]);
 });
+
+// internal/store/thread TestArtifactTagLinks, TestEmbersArtifactsStayEmbers.
+it("links what a message tags to the thread, but not one of Ember's", async () => {
+  const { world, file, run, listed, worker, lead } = setup();
+  const { artifact } = await run<{ artifact: Artifact }>(worker, "artifact.attach", { path: file("plan.md", "# The plan\n"), thread: worker });
+  await run(lead, "thread.artifact.link", { artifact: artifact.id, linked: "false", thread: lead });
+  await world.invoke("settings.set", undefined, { key: "ember.enabled", value: "true" });
+  const path = `${PAGES_ROOT}/${EMBER_THREAD}/talk.md`;
+  world.files?.write(path, "# What we said\n");
+  const embers = (await run<{ artifact: Artifact }>(EMBER_THREAD, "artifact.attach", { path, thread: EMBER_THREAD })).artifact;
+  const tag = (a: Artifact) => `[${a.title}](cf-artifact://${a.id})`;
+  await world.invoke("thread.send", create(UiContextSchema, { activeView: "thread" }), { thread: lead, text: "see", "composer-text": `see ${tag(artifact)} and ${tag(embers)}` });
+  expect(await listed(lead)).toEqual([artifact.id]);
+});

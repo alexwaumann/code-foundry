@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
 import { knownPullRequests, type KnownPr, type LinkedPrRef } from "./knownPrs";
 import type { CompletionGroup } from "./completion";
-import { mentionGroups, PR_ROWS, prCandidates, prEnterPicks, prItems, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate, type ThreadRow } from "./tagCandidates";
+import type { ArtifactView } from "@/api/artifacts";
+import { artifactCandidates, artifactKeptFrom, mentionGroups, PR_ROWS, prCandidates, prEnterPicks, prItems, prScore, THREAD_ROWS, threadCandidates, threadItems, threadScore, type ThreadCandidate, type ThreadRow } from "./tagCandidates";
 
 const thread = (id: string, name: string, o: Partial<ThreadCandidate> = {}): ThreadCandidate => ({
   id,
@@ -103,6 +104,38 @@ describe("mentionGroups", () => {
     const gs = mentionGroups(rows, query, files);
     expect(order(gs)).toEqual(want);
     expect(first(gs)).toBe(top);
+  });
+});
+
+describe("artifacts under @", () => {
+  const art = (id: string, title: string, o: Partial<ArtifactView> = {}): ArtifactView => ({ id, kind: "page", title, files: [`/a/${id}.html`], threadIds: ["s-1"], saved: false, updatedAtMs: 0, ...o });
+  const residents = new Set(["s-ember"]);
+
+  it("leaves out for another thread what only Ember's thread links, unless it is saved", () => {
+    const embers = art("a-1", "Talk", { threadIds: ["s-ember"] });
+    expect(artifactKeptFrom(embers, "s-1", residents)).toBe(true);
+    expect(artifactKeptFrom(embers, "", residents)).toBe(true);
+    expect(artifactKeptFrom(embers, "s-ember", residents)).toBe(false);
+    expect(artifactKeptFrom({ ...embers, saved: true }, "s-1", residents)).toBe(false);
+    expect(artifactKeptFrom({ ...embers, threadIds: ["s-ember", "s-2"] }, "s-1", residents)).toBe(false);
+    expect(artifactKeptFrom({ ...embers, threadIds: [] }, "s-1", residents)).toBe(false); // saved, else not listed
+  });
+
+  it("matches by title, the best and then the latest first, at most three", () => {
+    const all = [
+      art("a-1", "Usage dashboard", { updatedAtMs: 1 }), art("a-2", "Q3 usage", { updatedAtMs: 3 }), art("a-3", "Plan"),
+      art("a-4", "Usage", { updatedAtMs: 0 }), art("a-5", "Usage notes", { updatedAtMs: 2, threadIds: ["s-ember"] }),
+    ];
+    expect(artifactCandidates(all, "usage", "s-1", residents).map((a) => a.id)).toEqual(["a-4", "a-1", "a-2"]);
+    expect(artifactCandidates(all, "usage", "s-ember", residents).map((a) => a.id)).toEqual(["a-4", "a-5", "a-1"]);
+  });
+
+  it("are a group of their own after the threads and the files", () => {
+    const files: CompletionGroup[] = [{ key: "r", heading: null, items: [{ key: "r/u.md", label: "u.md", detail: "u.md", tag: { tagKind: "file", projectId: "r", path: "u.md" } }] }];
+    const gs = mentionGroups([{ id: "s-2", name: "Usage", detail: "" }], "usage", files, [art("a-4", "Usage")]);
+    expect(gs.map((g) => (g.heading?.kind === "label" ? g.heading.text : null))).toEqual(["Threads", "Files", "Artifacts"]);
+    expect(gs[2]?.items[0]).toMatchObject({ label: "Usage", detail: "Page", tag: { tagKind: "artifact", id: "a-4", name: "Usage" } });
+    expect(mentionGroups([], "usage", [], [art("a-4", "Usage")]).map((g) => g.key)).toEqual(["\u0002artifacts"]);
   });
 });
 

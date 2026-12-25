@@ -11,6 +11,7 @@
  * from the link wherever it is, a message without composer text included. Pure.
  */
 import { citeLink, splitCiteLinks, type CitationBody } from "./citation";
+import { isNamedTag, namedTagLabel, type NamedTagKind } from "./namedTags";
 import { kindFromName, parsePrompt, type PromptPiece, type PromptTag, tagToken } from "./prompt";
 
 export type MessagePiece =
@@ -21,6 +22,8 @@ export type MessagePiece =
   /** name: the thread's name when the tag was inserted (the bubble shows the current one when known). */
   | { kind: "thread"; id: string; name: string }
   | { kind: "pr"; slug: string; number: number }
+  /** A named tag (lib/namedTags.ts: an artifact); name: its label when it was inserted. */
+  | { kind: "named"; tagKind: NamedTagKind; id: string; name: string }
   /** Text quoted from one of Claude's answers, with the user's comment. */
   | { kind: "cite"; cite: CitationBody }
   /** path "" when the chip lost its attachment before sending. */
@@ -54,6 +57,7 @@ export function sentComposerText(text: string, indexOf: (id: string) => number |
 }
 
 function tagPiece(tag: PromptTag, attachments: readonly string[]): MessagePiece {
+  if (isNamedTag(tag)) return { kind: "named", tagKind: tag.tagKind, id: tag.id, name: tag.name };
   switch (tag.tagKind) {
     case "skill":
       return { kind: "skill", name: tag.name };
@@ -134,6 +138,8 @@ function plainPiece(p: Exclude<MessagePiece, { kind: "text" | "cite" }>): string
       return `@${p.path}${p.line !== undefined && !p.path.endsWith("/") ? `#L${String(p.line)}` : ""}`;
     case "thread":
       return p.name.trim() || p.id;
+    case "named":
+      return namedTagLabel(p.name, p.id);
     case "pr":
       return `${p.slug}#${String(p.number)}`;
     case "image":

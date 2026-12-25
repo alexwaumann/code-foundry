@@ -24,6 +24,13 @@ type Artifacts interface {
 	ThreadRemoved(threadID string)
 	// TurnEnded: Claude ended a turn of the thread. It may read files for a while.
 	TurnEnded(threadID string)
+	// Get is the record with that id (artifactrefs.go).
+	Get(id string) (*artifact.Artifact, error)
+	// Link links the artifact to the thread, or with linked false takes it off.
+	Link(ctx context.Context, id, threadID string, why artifact.Source, linked bool) (*artifact.Artifact, bool, error)
+	// KeptFrom and Shown are the rule of Ember's artifacts (artifact.Private).
+	KeptFrom(a *artifact.Artifact, who artifact.Who) bool
+	Shown(a *artifact.Artifact, who artifact.Who) *artifact.Artifact
 }
 
 var _ Artifacts = (*artifact.Store)(nil)

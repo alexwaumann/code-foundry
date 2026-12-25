@@ -183,8 +183,9 @@ func (l launch) argv(claude string, a spawnArgs) []string {
 // exist yet. buildPrompt leaves them alone; Create and Send rewrite them to absolute
 // paths with rewriteFileRefs once the thread's worktrees exist, before claude gets them. See
 // filerefs.go for the token format. Thread references ("[Thread "<name>" (id <id>)]")
-// are completed with the thread's transcript the same way (threadrefs.go), in Create and
-// Send.
+// are completed with the thread's transcript the same way (threadrefs.go), and artifact
+// references with the artifact's file and version (artifactrefs.go), in Create and Send
+// (refs.go).
 func buildPrompt(text string, attachments []attachment) string {
 	text = strings.TrimSpace(text)
 	if len(attachments) == 0 {

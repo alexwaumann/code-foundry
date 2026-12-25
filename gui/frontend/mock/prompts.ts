@@ -53,9 +53,9 @@ interface Candidate {
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 500;
 
-// Composer tokens (src/lib/prompt.ts TOKEN): image | label, skill|file, slot, rest | thread label, id | pr number.
+// Composer tokens (src/lib/prompt.ts TOKEN): image | label, skill|file, slot, rest | thread label, id | pr number | artifact label, id.
 const TAG =
-  /!\[[^[\]\n]*\]\(cf-attachment:\/\/[A-Za-z0-9_-]+\)|\[[^[\]\n]*\]\(cf-(skill|file):\/\/[A-Za-z0-9_.~-]+\/([^\s()]+)\)|\[([^[\]\n]*)\]\(cf-thread:\/\/([A-Za-z0-9_-]{1,64})\)|\[[^[\]\n]*\]\(cf-pr:\/\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/([1-9][0-9]{0,9})\)/g;
+  /!\[[^[\]\n]*\]\(cf-attachment:\/\/[A-Za-z0-9_-]+\)|\[[^[\]\n]*\]\(cf-(skill|file):\/\/[A-Za-z0-9_.~-]+\/([^\s()]+)\)|\[([^[\]\n]*)\]\(cf-thread:\/\/([A-Za-z0-9_-]{1,64})\)|\[[^[\]\n]*\]\(cf-pr:\/\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/([1-9][0-9]{0,9})\)|\[([^[\]\n]*)\]\(cf-artifact:\/\/([A-Za-z0-9_-]{1,64})\)/g;
 const IMAGE = /!\[[^[\]\n]*\]\(cf-attachment:\/\/[A-Za-z0-9_-]+\) ?/g;
 
 function decode(s: string): string {
@@ -69,12 +69,14 @@ function decode(s: string): string {
 /** A prompt's display text and its composer text without image chips (the daemon's promptText, simplified). */
 export function promptText(text: string, composerText: string, name: (id: string) => string | undefined): { text: string; composerText: string } {
   if (!composerText.trim()) return { text: text.replace(/@cf-file:\/\/[^/\s]+\/(\S+)/g, (_m, p: string) => `@${decode(p)}`).trim(), composerText: "" };
-  const shown = composerText.replace(TAG, (m, kind?: string, rest?: string, label?: string, id?: string, pr?: string) => {
+  const shown = composerText.replace(TAG, (m, kind?: string, rest?: string, label?: string, id?: string, pr?: string, artifactLabel?: string, artifact?: string) => {
     if (m.startsWith("!")) return "";
     if (kind === "skill") return `/${decode(rest ?? "")}`;
     if (kind === "file") return decode(rest ?? "");
     if (id) return name(id) || label || id;
     if (pr) return `#${pr}`;
+    // As the label the tag was inserted with (artifactrefs.go labelOr).
+    if (artifact) return artifactLabel?.trim() || artifact;
     return m;
   });
   return { text: shown.replace(/ {2,}/g, " ").trim(), composerText: composerText.replace(IMAGE, "").trim() };

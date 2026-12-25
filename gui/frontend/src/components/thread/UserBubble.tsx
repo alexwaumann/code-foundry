@@ -3,11 +3,14 @@ import { FileText, ImageIcon } from "lucide-react";
 import type { DeliveryView } from "@/api/thread";
 import { AttachmentLightbox } from "@/components/compose/AttachmentLightbox";
 import { ChipFace, PdfTile } from "@/components/compose/attachmentFaces";
-import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
+import { useNamedTagInfo } from "@/components/compose/namedTagInfo";
+import "@/components/compose/namedTagKinds";
+import { NAMED_ACCENT, TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { usePrTagInfo, useThreadTagInfo } from "@/components/compose/useTagInfo";
 import { Tip } from "@/components/ui/tooltip";
 import { ATTACHMENT_GONE, attachmentChipTip, pageCount, previewLabel } from "@/lib/compose";
 import { sentTime } from "@/lib/format";
+import type { NamedTagKind } from "@/lib/namedTags";
 import { formatAttachmentSize, kindFromName, middleTruncate, stagedPdfPages, tagLabel } from "@/lib/prompt";
 import { inlineAttachmentPaths, parseUserMessage, promptCopyText } from "@/lib/userMessage";
 import { useCopied } from "@/lib/useCopied";
@@ -162,6 +165,17 @@ function ThreadChip({ id, name }: { id: string; name: string }) {
   );
 }
 
+/** A named tag (an artifact), as the composer's: what its kind's hook says of it. */
+function NamedChip({ kind, id, name }: { kind: NamedTagKind; id: string; name: string }) {
+  const info = useNamedTagInfo(kind, id, name);
+  const chip = (
+    <span data-testid="thread-tag" data-tag-kind={kind} data-id={id} aria-label={info.ariaLabel} className={tagClass(false, NAMED_ACCENT)}>
+      <span className="truncate">{info.name}</span>
+    </span>
+  );
+  return info.tip ? <Tip label={info.detail ? `${info.tip}\n${info.detail}` : info.tip}>{chip}</Tip> : chip;
+}
+
 /** A pull request, as the composer's tag: #N in its state's colour; the tooltip is its title. */
 function PrChip({ slug, number }: { slug: string; number: number }) {
   const info = usePrTagInfo(slug, number);
@@ -253,6 +267,8 @@ export const UserBubble = memo(function UserBubble({
             return <ThreadChip key={i} id={p.id} name={p.name} />;
           case "pr":
             return <PrChip key={i} slug={p.slug} number={p.number} />;
+          case "named":
+            return <NamedChip key={i} kind={p.tagKind} id={p.id} name={p.name} />;
           case "cite":
             return <CiteChip key={i} cite={p.cite} />;
           case "image":

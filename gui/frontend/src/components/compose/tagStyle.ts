@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import type { NamedTagKind } from "@/lib/namedTags";
 import type { TagKind } from "@/lib/prompt";
 import type { PrStateTone } from "@/components/prs/prState";
 
@@ -9,14 +10,18 @@ import type { PrStateTone } from "@/components/prs/prState";
  * so the thread tag mixes in some `--cf-success` to tell the two apart. A pull request takes
  * its state's colour, as the PR rows show it (PR_ACCENT); this is the open one. A
  * citation is amber (`--cf-warning`), the tint its quote is painted in when re-highlighted.
+ * A named tag (lib/namedTags.ts: an artifact) looks like a thread's (NAMED_ACCENT).
  */
-export const TAG_ACCENT: Record<Exclude<TagKind, "image">, string> = {
+export const TAG_ACCENT: Record<Exclude<TagKind, "image" | NamedTagKind>, string> = {
   skill: "[--chip-accent:var(--cf-highlight)]",
   file: "[--chip-accent:var(--cf-info)]",
   thread: "[--chip-accent:color-mix(in_oklab,var(--cf-info)_60%,var(--cf-success))]",
   pr: "[--chip-accent:var(--cf-success)]",
   cite: "[--chip-accent:var(--cf-warning)]",
 };
+
+/** The accent of a named tag: a thread's, since it too names a record by its id. */
+export const NAMED_ACCENT = TAG_ACCENT.thread;
 
 /** A pull request tag's accent per state tone (components/prs/prState.ts): open, merged, closed, draft or unknown. */
 export const PR_ACCENT: Record<PrStateTone, string> = {

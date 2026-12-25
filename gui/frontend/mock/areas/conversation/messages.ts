@@ -27,6 +27,7 @@ import { transcriptItem } from "../../publicRecords";
 import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
 import { trimSpace } from "../../goStrings";
+import { linkArtifactTags } from "../../artifactTags";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -91,6 +92,7 @@ export function sendMessage(world: World, req: { threadId: string; text: string;
   const by = trimSpace(req.byThreadId);
   const answers = by !== "" && by !== id && answersAsk(world, id, by);
   const item = world.logs.send(id, req.text, req.attachments, req.composerText, { by: req.byThreadId, reply });
+  linkArtifactTags(world, id, req.composerText);
   const u = item.payload?.case === "userMessage" ? item.payload.value : undefined;
   if (!by || by === id || !u || !world.threads.has(by)) return item;
   const ordinal = Number(item.ordinal ?? 0n);
