@@ -65,6 +65,16 @@ export function PlaySound(volume: number): $CancellablePromise<void> {
 }
 
 /**
+ * SaveFile shows the Mac's save dialog for file.write --save-as, as a sheet of the window that
+ * asks (the daemon named it), opened in folder with name filled in. It asks the user before it
+ * replaces a file, as macOS does. It returns the place the user picked, or "" when they cancel.
+ * The daemon writes there: the window never has what is written.
+ */
+export function SaveFile(folder: string, name: string): $CancellablePromise<string> {
+    return $Call.ByID(2004492009, folder, name);
+}
+
+/**
  * SetBadge shows count on the Dock icon: no badge for 0, "99+" above 99. The frontend
  * calls it with the number of threads that need attention whenever that changes
  * (stores/dockAlerts.ts). Before the app has finished launching the badge is held and

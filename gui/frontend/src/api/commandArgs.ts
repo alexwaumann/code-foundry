@@ -88,11 +88,12 @@ export interface CommandArgNames {
   "file.match": "checkouts" | "files-only" | "limit" | "query" | "select";
   "file.open": "base" | "edit" | "end-line" | "focus" | "images" | "line" | "note" | "pane" | "path" | "thread" | "title";
   "file.open-in": "app" | "base" | "line" | "path" | "settings" | "workspace";
+  "file.picked": "answer" | "dialog" | "path" | "window";
   "file.read": "after" | "base" | "etag" | "length" | "offset" | "path" | "select" | "tail";
   "file.search": "checkouts" | "limit" | "match-case" | "query" | "regex" | "select" | "whole-word";
   "file.stat": "base" | "path" | "select" | "watch";
   "file.unsaved": "base" | "path";
-  "file.write": "base" | "contents" | "create" | "etag" | "path" | "saved" | "tell" | "text";
+  "file.write": "base" | "contents" | "create" | "etag" | "path" | "save-as" | "saved" | "tell" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.branch.list": "after" | "branch" | "limit" | "project" | "query" | "select" | "watch";
   "git.fetch": "project" | "worktree";

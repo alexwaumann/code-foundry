@@ -3466,6 +3466,11 @@
         {
           "name": "unsaved",
           "type": "boolean"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

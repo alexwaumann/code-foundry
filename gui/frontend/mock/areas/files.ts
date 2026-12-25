@@ -23,7 +23,8 @@ import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
+import { askingThread, blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
+import { SaveDialogEnded, type SaveDialogAnswer } from "../saveDialogs";
 import { tildePath } from "../requests";
 import { probe } from "../pageFiles";
 import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
@@ -289,10 +290,95 @@ function tellSaved(world: World, files: MockFiles, path: string, real: string, t
   return answerAsks(world, res, asks, tell, etag);
 }
 
+/** ViewSaveAs: the ShowView that has the window in front show the save dialog of file.write --save-as. */
+const VIEW_SAVE_AS = "file.save-as";
+
+/** saveAs: file.write --save-as. The window in front shows the Mac's save dialog, and what the caller passed is written where the user picked (commands_file_save_as.go). */
+async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string, string>) {
+  if (askingThread(ctx)) {
+    throw new ConnectError("save-as puts the Mac's save dialog in front of the user, which a thread does not do: write to a path that you name, or ask the user in your reply where it should go", Code.PermissionDenied);
+  }
+  if (givenArg(ctx, "etag") || a.create === "true") throw new CommandError("invalid", "the user decides in the save dialog whether a file that is there is replaced: pass no etag and no create with it");
+  if (!givenArg(ctx, "text") && !blankArg(ctx, "text") && !givenArg(ctx, "contents") && !blankArg(ctx, "contents")) throw new CommandError("invalid", "save-as writes what you pass: --text, or --contents in base64 for bytes");
+  const contents = writeContents(ctx, a);
+  const suggested = a.path ?? "";
+  const cut = suggested.lastIndexOf("/");
+  const params = { folder: cut > 0 ? suggested.slice(0, cut) : "/", name: suggested.slice(cut + 1) };
+  const notShown = (why: string) => new CommandError("unavailable", why, true, { why: "unavailable" });
+  let ans: SaveDialogAnswer;
+  try {
+    ans = await world.saveDialogs.ask((id, window) => {
+      world.emit({ intent: { case: "showView", value: { name: VIEW_SAVE_AS, params: { ...params, id, window } } } });
+    }, callSignal(ctx));
+  } catch (err) {
+    if (!(err instanceof SaveDialogEnded)) throw err;
+    switch (err.why) {
+      case "no-window":
+        throw notShown("no app window is open to show the save dialog, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
+      case "busy":
+        throw new CommandError("unavailable", "the window in front shows a save dialog already, which the user answers first: nothing was written", true, { why: "too-many" });
+      case "gone":
+        throw notShown("the window closed before a place was picked: nothing was written");
+      case "timeout":
+        throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
+      case "cancelled":
+        throw new ConnectError("context canceled", Code.Canceled);
+    }
+  }
+  if ("noDialog" in ans) throw notShown("the window in front is a browser, which has no save dialog of the Mac's, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
+  if ("failed" in ans) throw new CommandError("unavailable", "the app's window could not show the save dialog, so nothing was written", true);
+  if ("cancelled" in ans) return { message: "the user cancelled the save dialog: nothing was written", resultJson: JSON.stringify({ path: "", etag: "", size: 0, created: false, unsaved: false, cancelled: true }) };
+  const files = disk(world);
+  const created = files.kindAt(ans.path) !== "file";
+  let out: ReturnType<MockFiles["writeFile"]>;
+  try {
+    // The dialog asked the user before it replaced: whatever is there is replaced.
+    out = files.writeFile({ baseDir: "", path: ans.path, contents, size: 0n, modifiedAt: 0n, force: true, create: false, etag: "", anywhere: true });
+  } catch (err) {
+    throw exportError(err);
+  }
+  const at = out.resolvedPath ?? ans.path;
+  if (out.conflict) throw new CommandError("unavailable", `${at} changed while it was written, so nothing was written`, true, { why: "changed" });
+  const size = Number(out.size ?? 0n);
+  const held = files.unsaved.has(files.realOf(at));
+  return {
+    message: `saved ${at} (${byteSize(size)}), where the user picked${held ? "; the user has unsaved text of it in the app, which they now see as changed on disk" : ""}`,
+    resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created, unsaved: held }),
+  };
+}
+
+/** file.picked: the window's answer to the save dialog that file.write --save-as had it show. */
+function pickedCommand(world: World): CommandEntry {
+  return verb("file.picked", {
+    run: (_ctx, a) => {
+      let ans: SaveDialogAnswer;
+      switch (a.answer) {
+        case "picked":
+          if (!a.path) throw new CommandError("invalid", "picked needs the place that the user picked");
+          ans = { path: a.path };
+          break;
+        case "cancelled":
+          ans = { cancelled: true };
+          break;
+        case "no-dialog":
+          ans = { noDialog: true };
+          break;
+        default:
+          ans = { failed: true };
+      }
+      if (!world.saveDialogs.answered(a.dialog ?? "", a.window ?? "", ans)) {
+        throw new CommandError("unavailable", "no save dialog waits for that answer: it ended, so nothing is written there");
+      }
+      return Promise.resolve({ message: "", resultJson: "{}" });
+    },
+  });
+}
+
 /** file.write: anywhere but Code Foundry's own data, a file that is there only by its etag; asks nobody. */
 function writeCommand(world: World): CommandEntry {
   return verb("file.write", {
     run: (ctx, a) => {
+      if (a["save-as"] === "true") return saveAs(world, ctx, a);
       if (!givenArg(ctx, "text") && !blankArg(ctx, "text") && !givenArg(ctx, "contents") && !blankArg(ctx, "contents")) return saveUnsaved(world, ctx, a);
       const contents = writeContents(ctx, a);
       const path = a.path ?? "", etag = (a.etag ?? "").trim(), create = a.create === "true";
@@ -508,6 +594,7 @@ export const commands: AreaCommands = (world) => [
   }),
   ...["page.find", "page.find.next", "page.find.previous"].map((name) => verb(name, { run: (ctx) => showView(world, ctx, name) })),
   writeCommand(world),
+  pickedCommand(world),
   ...unsavedCommands(world),
   pageExportCommand(world),
   ...pageCommands(world),

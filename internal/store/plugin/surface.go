@@ -36,6 +36,8 @@ const (
 	DefaultCoalesce         = 100 * time.Millisecond
 	DefaultActTimeout       = 10 * time.Second
 	DefaultFloodQuiet       = time.Minute
+	// DefaultCallTime is how long a page's call may take (Options.CallTime).
+	DefaultCallTime = 15 * time.Second
 )
 
 const (

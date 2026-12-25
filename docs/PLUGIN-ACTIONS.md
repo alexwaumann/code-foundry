@@ -224,8 +224,18 @@ nothing, and the one refused reads the other's with `file.unsaved`. A view's han
 view that is unloaded or crashes, or whose plugin is turned off or no longer trusted, loses nothing: the tab's dot,
 the questions before a close, a restart or a stop count it, and the app's own viewer shows it. A write by a thread
 goes ahead, and the tab then says the file changed. A save marks the file's requests to edit (`file.open --edit`) as
-saved, and on the user's Save and tell the daemon tells the thread that asked; the window and the view do that. Still
-to come: `save-as`.
+saved, and on the user's Save and tell the daemon tells the thread that asked; the window and the view do that. A
+view's text survives a restart of the daemon in its page only: the new daemon holds nothing until the view hands it in
+again, which needs the user's input, so the skill's example hands in before each save.
+
+`save-as` lets the user pick the place in the Mac's save dialog: for a page or a view that has something to save and
+lets the user choose where. The window in front shows it, as a sheet, opened in the folder of `path` with its name
+filled in: a page's call follows a click in it, so that is the page's window, and from the CLI it is where the user is.
+The dialog asks before it replaces a file, so `save-as` takes no etag and no create, and writes over what is there.
+The call waits for the user, up to 10 minutes. Cancelling is a result that says so, not an error. Refused with no
+window open, in a browser (`make drive`, the mock), which has no such dialog, and to a thread, which names its own
+paths. The daemon names the window in a ShowView that carries the folder and the name, and nothing of what is written,
+and the window answers with `file.picked`, which counts only from that window, for that dialog, while the call waits.
 
 ### diff
 
@@ -511,7 +521,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 ## Internal
 
-68 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
+69 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
 
 **Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
 
@@ -529,7 +539,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
+`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
 
 **A process of the app.**
 

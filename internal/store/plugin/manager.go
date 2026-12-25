@@ -131,6 +131,9 @@ type Options struct {
 	// FloodQuiet is how long a throttled surface stays under the flood rate before its
 	// throttle lifts; zero takes DefaultFloodQuiet.
 	FloodQuiet time.Duration
+	// CallTime is how long a page's call may take, its action's run too, unless the operation
+	// says it takes longer (Manager.callLimit); zero takes DefaultCallTime.
+	CallTime time.Duration
 
 	// Registry reads the plugin registries for install, update and browse (install.go,
 	// updates.go); nil refuses installing from a registry or a release.
@@ -184,6 +187,7 @@ func (o *Options) defaults() {
 	d(&o.CoalesceInterval, DefaultCoalesce)
 	d(&o.ActTimeout, DefaultActTimeout)
 	d(&o.FloodQuiet, DefaultFloodQuiet)
+	d(&o.CallTime, DefaultCallTime)
 	d(&o.DevWatchInterval, DefaultDevWatchInterval)
 	d(&o.DevBuildTimeout, DefaultDevBuildTimeout)
 	if o.CrashLimit <= 0 {

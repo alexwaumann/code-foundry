@@ -49,6 +49,7 @@ import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
 import { SidebarOrders } from "./sidebarOrders";
+import { MockSaveDialogs } from "./saveDialogs";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -1505,6 +1506,8 @@ export class World {
   });
   /** Each window's sidebar order, which thread.next goes by (internal/sidebar); one of a window that went is dropped at its next use. */
   readonly sidebarOrders = new SidebarOrders(() => this.clients.front());
+  /** The save dialogs of file.write --save-as, in the window in front (internal/savedialog). */
+  readonly saveDialogs = new MockSaveDialogs(this.clients);
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */

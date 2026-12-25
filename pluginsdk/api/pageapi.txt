@@ -1118,8 +1118,10 @@ FileWriteArgs embeds FileTarget
 FileWriteArgs.Contents string `json:"contents,omitempty"`
 FileWriteArgs.Create bool `json:"create,omitempty"`
 FileWriteArgs.Etag string `json:"etag,omitempty"`
+FileWriteArgs.SaveAs bool `json:"saveAs,omitempty"`
 FileWriteArgs.Text *string `json:"text,omitempty"`
 type FileWritten struct
+FileWritten.Cancelled bool `json:"cancelled,omitempty"`
 FileWritten.Created bool `json:"created"`
 FileWritten.Etag string `json:"etag"`
 FileWritten.Path string `json:"path"`
@@ -4007,4 +4009,5 @@ Resources
 SentArgs
 SharedArgs
 ThreadOf
+UserWait
 Values

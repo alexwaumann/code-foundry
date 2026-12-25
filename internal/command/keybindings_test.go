@@ -40,6 +40,8 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take",
 		"backdrop.import", "backdrop.remove",
+		// The window's answer to the save dialog of file.write --save-as.
+		"file.picked",
 		// The reads that RegisterReads gives a command of their names, the window's own too.
 		"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer",
 		"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement",

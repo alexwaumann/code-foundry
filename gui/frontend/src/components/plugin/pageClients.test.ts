@@ -213,8 +213,8 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     vi.useFakeTimers();
     const { cf } = open();
     const calls = Promise.all([cf.read("pr.get"), cf.invoke("pr.close"), cf.fetch("https://a.test/", { timeout: 1000 })]);
-    await vi.advanceTimersByTimeAsync(130_000);
-    await expect(calls).resolves.toEqual(["pr.get did not answer in 16 s", "pr.close did not answer in 125 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
+    await vi.advanceTimersByTimeAsync(730_000);
+    await expect(calls).resolves.toEqual(["pr.get did not answer in 16 s", "pr.close did not answer in 725 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
   });
 
   it("gives a watch each value, the last one beside a failure until it is cleared, and needs a function", async () => {
