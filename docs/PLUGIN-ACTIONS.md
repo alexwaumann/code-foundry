@@ -543,8 +543,6 @@ rest, and only the window and the user's own terminal answer for the user. How i
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| Keys and palette rows carry arguments. Keys the user has changed are translated once | medium | most of the merges |
-| The daemon holds unsaved text: `file.edit`, `file.discard`, `file.write` | large | the file view |
 | `diff.get` and `diff.file` read a checkout and a pull request alike, and can be followed | large | the diff view |
 | `pr.get` and `pr.list` say what a pull request needs, whether it can merge, and where its work would go | medium | the pull request views |
 | `composer.stage` takes quotes and images, and works for a thread that is not on screen. `composer.open` takes attachments | large | pointing at things |
@@ -552,7 +550,6 @@ rest, and only the window and the user's own terminal answer for the user. How i
 | Every public action can be called from a plugin's view | medium | the projects view |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal | large | plugins, sandboxed threads |
 | The daemon knows whether the Mac is online | medium | |
-| `artifact.*`, `page.export`, a page in the browser | medium | |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon | small | |
 | `thread.open` opens a thread at a message (`item`) | small | |
