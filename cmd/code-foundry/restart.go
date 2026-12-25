@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,9 +23,10 @@ var (
 
 // waitForStop returns once the daemon that answered a restart or a stop no longer does (it
 // stops a moment after its answer), or another one has its place: the next command would get
-// the old one. app.restart --window stops no daemon.
-func waitForStop(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, _ *v1.InvokeCommandResponse, _ io.Writer) error {
-	if vals["window"] == "true" {
+// the old one. app.restart --window stops no daemon, and neither does a thread's call that waits
+// for the user's yes.
+func waitForStop(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, _ io.Writer) error {
+	if vals["window"] == "true" || waitsForYes(res) {
 		return nil
 	}
 	ctx, cancel := context.WithTimeoutCause(ctx, stopWait, errStillThere)
@@ -52,6 +54,15 @@ func waitForStop(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext
 }
 
 var errStillThere = errors.New("the old daemon has not stopped")
+
+// waitsForYes reports a call that waits for the user's yes (command.AskedResult names its
+// request): nothing stops until they give it.
+func waitsForYes(res *v1.InvokeCommandResponse) bool {
+	var asked struct {
+		RequestID string `json:"requestId"`
+	}
+	return json.Unmarshal([]byte(res.GetResultJson()), &asked) == nil && asked.RequestID != ""
+}
 
 // pingOnce asks with a limit of its own: a daemon that is stopping may take the call and
 // never answer it.

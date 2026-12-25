@@ -24,6 +24,8 @@ type stopping struct {
 	codefoundryv1connect.UnimplementedHealthServiceHandler
 	gone, pings int
 	next        int32
+	// asked: the call waits for the user's yes, as a thread's does.
+	asked bool
 }
 
 func (*stopping) List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
@@ -33,7 +35,10 @@ func (*stopping) List(context.Context, *connect.Request[v1.ListCommandsRequest])
 	}}), nil
 }
 
-func (*stopping) Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
+func (s *stopping) Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
+	if s.asked {
+		return connect.NewResponse(&v1.InvokeCommandResponse{Message: "asked", ResultJson: `{"requestId":"rq-1","state":"pending"}`}), nil
+	}
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: "restarting", ResultJson: "{}"}), nil
 }
 
@@ -69,6 +74,8 @@ func TestRestartWaitsForTheOldDaemon(t *testing.T) {
 			"warning: the old daemon has not stopped after 20ms\n"},
 		// The window alone: the daemon goes on, and nothing waits for it.
 		{"only the window", []string{"app", "restart", "--window"}, stopping{gone: 1 << 30}, time.Minute, 0, "restarting\n", ""},
+		// A thread's call waits for the user's yes: nothing stops yet, and nothing waits for it.
+		{"waits for the user's yes", []string{"app", "restart"}, stopping{gone: 1 << 30, asked: true}, 20 * time.Millisecond, 0, "asked\n", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			stopWait = tt.wait
