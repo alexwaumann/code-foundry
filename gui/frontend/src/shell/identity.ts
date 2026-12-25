@@ -105,6 +105,7 @@ export const IDENTITY_KINDS: Readonly<Record<string, IdentityKind>> = {
   },
   prs: { link: "none", scope: "space", key: () => "prs" },
   projects: { link: "none", scope: "space", key: () => "projects" },
+  usage: { link: "none", scope: "space", key: () => "usage" },
   "ember.board": { link: "required", scope: "space", key: () => "ember.board" },
   // One empty composer per space ("compose"); a draft is keyed by its id, so a space holds several.
   compose: { link: "none", scope: "space", keyParams: ["draft"], key: (t) => (t.params.draft ? `compose:draft:${t.params.draft}` : "compose") },

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAddProjectStore } from "./addProject";
 import { useUiStore } from "./ui";
-import { closeUsage, setSettingsPage, showView, startViewSync, toggleView, useViewsStore } from "./views";
+import { setSettingsPage, showView, startViewSync, toggleView, useViewsStore } from "./views";
 import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
 
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
@@ -26,9 +26,9 @@ describe("showView", () => {
   });
 
   it("\"settings.<page>\" opens settings on that page, and moves an open one there (settings.open --page)", () => {
-    useViewsStore.setState({ settingsOpen: false, usageOpen: true, themesOpen: false, helpOpen: false });
+    useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
     expect(showView("settings.memory")).toBe(true);
-    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "memory", usageOpen: false });
+    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "memory" });
     expect(showView("settings.skills")).toBe(true);
     expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "skills" });
   });
@@ -38,7 +38,7 @@ describe("showView", () => {
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
     const scrolled = vi.fn();
     try {
-      useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+      useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
       expect(showView("settings.layout", { setting: "layout.threads_open_as" })).toBe(true);
       expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "layout" });
       // The page has not drawn the row yet: it tries again on the next frame.
@@ -69,22 +69,21 @@ describe("showView", () => {
   });
 });
 
-describe("the usage page", () => {
+describe("the settings sheet", () => {
   beforeEach(() => {
-    useViewsStore.setState({ settingsOpen: false, usageOpen: false, helpOpen: false });
+    useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
     useUiStore.setState({ selection: { kind: "thread", id: "a" }, promptFocusSeq: 0, palette: closedPalette });
   });
   const views = () => {
-    const { settingsOpen, usageOpen, helpOpen } = useViewsStore.getState();
-    return { settingsOpen, usageOpen, helpOpen };
+    const { settingsOpen, helpOpen } = useViewsStore.getState();
+    return { settingsOpen, helpOpen };
   };
 
-  it.each(["usage", "settings"] as const)("a ShowView of %s only shows: the page stays open when it is open already", (name) => {
-    const key = name === "usage" ? "usageOpen" : "settingsOpen";
-    expect(showView(name)).toBe(true);
-    expect(views()[key]).toBe(true);
-    expect(showView(name)).toBe(true);
-    expect(views()[key]).toBe(true);
+  it("a ShowView of settings only shows: the page stays open when it is open already", () => {
+    expect(showView("settings")).toBe(true);
+    expect(views().settingsOpen).toBe(true);
+    expect(showView("settings")).toBe(true);
+    expect(views().settingsOpen).toBe(true);
     expect(useUiStore.getState().promptFocusSeq).toBe(0);
   });
 
@@ -95,50 +94,35 @@ describe("the usage page", () => {
     expect(useViewsStore.getState().settingsPage).toBe("appearance");
   });
 
-  it.each(["usage", "settings"] as const)("the window's own %s key toggles: opens, then closes and hands focus back to the terminal", (name) => {
-    const key = name === "usage" ? "usageOpen" : "settingsOpen";
-    expect(toggleView(name)).toBe(true);
-    expect(views()).toEqual({ settingsOpen: name === "settings", usageOpen: name === "usage", helpOpen: false });
+  it("the window's own settings key toggles: opens, then closes and hands focus back to the terminal", () => {
+    expect(toggleView("settings")).toBe(true);
+    expect(views()).toEqual({ settingsOpen: true, helpOpen: false });
     expect(useUiStore.getState().promptFocusSeq).toBe(0);
-    expect(toggleView(name)).toBe(true);
-    expect(views()[key]).toBe(false);
+    expect(toggleView("settings")).toBe(true);
+    expect(views().settingsOpen).toBe(false);
     expect(useUiStore.getState().promptFocusSeq).toBe(1);
   });
 
-  it.each([
-    ["settings over help", { helpOpen: true }, "settings", { settingsOpen: true, usageOpen: false, helpOpen: false }],
-    ["usage over settings", { settingsOpen: true, helpOpen: true }, "usage", { settingsOpen: false, usageOpen: true, helpOpen: false }],
-    ["settings over usage", { usageOpen: true }, "settings", { settingsOpen: true, usageOpen: false, helpOpen: false }],
-  ])("%s", (_name, before, view, want) => {
-    useViewsStore.setState(before);
-    showView(view);
-    expect(views()).toEqual(want);
+  it("settings over help", () => {
+    useViewsStore.setState({ helpOpen: true });
+    showView("settings");
+    expect(views()).toEqual({ settingsOpen: true, helpOpen: false });
   });
 
-  it("themes (theme.open, the Themes body of the settings sheet) over usage", () => {
-    useViewsStore.setState({ usageOpen: true, themesOpen: false });
-    showView("themes");
-    expect(useViewsStore.getState()).toMatchObject({ themesOpen: true, settingsOpen: false, usageOpen: false });
-    useViewsStore.setState({ themesOpen: false });
+  // usage.open opens a tab of the layout and sends no ShowView: "usage" is no view.
+  it("\"usage\" is no view: ignored, and the sheet stays", () => {
+    useViewsStore.setState({ settingsOpen: true });
+    expect(showView("usage")).toBe(false);
+    expect(views().settingsOpen).toBe(true);
   });
 
-  it("closeUsage closes it and refocuses the selection's terminal", () => {
-    useViewsStore.setState({ usageOpen: true });
-    closeUsage();
-    expect(views().usageOpen).toBe(false);
-    expect(useUiStore.getState().promptFocusSeq).toBe(1);
-  });
-
-  it("a terminal this window started under it asks for the keyboard: it closes, as the settings sheet; any other pane request leaves it", () => {
+  it("a terminal this window started under it asks for the keyboard: it closes; any other pane request leaves it", () => {
     const stop = startViewSync();
     try {
-      useViewsStore.setState({ usageOpen: true });
+      useViewsStore.setState({ settingsOpen: true });
       // A late request (a clicked row's tab drawn after the sheet opened) leaves it.
       requestPaneFocus("p-2");
-      expect(views().usageOpen).toBe(true);
-      requestPaneFocusOverSheets("p-2");
-      expect(views().usageOpen).toBe(false);
-      useViewsStore.setState({ settingsOpen: true });
+      expect(views().settingsOpen).toBe(true);
       requestPaneFocusOverSheets("p-2");
       expect(views().settingsOpen).toBe(false);
     } finally {
@@ -149,22 +133,21 @@ describe("the usage page", () => {
   it("a selection change closes it", () => {
     const stop = startViewSync();
     try {
-      useViewsStore.setState({ usageOpen: true });
+      useViewsStore.setState({ settingsOpen: true });
       useUiStore.getState().select({ kind: "thread", id: "a" }); // same selection: stays open
-      expect(views().usageOpen).toBe(true);
+      expect(views().settingsOpen).toBe(true);
       useUiStore.getState().select({ kind: "thread", id: "b" });
-      expect(views().usageOpen).toBe(false);
+      expect(views().settingsOpen).toBe(false);
     } finally {
       stop();
     }
   });
 
   it("the classic panels' verbs are gone: their names are no view, and it stays up", () => {
-    useViewsStore.setState({ usageOpen: true });
+    useViewsStore.setState({ settingsOpen: true });
     const before = useUiStore.getState().selection;
     for (const name of ["panel.toggle", "panel.expand", "panel.new-tab", "panel.split", "bottom.toggle"]) expect(showView(name)).toBe(false);
-    expect(views().usageOpen).toBe(true);
+    expect(views().settingsOpen).toBe(true);
     expect(useUiStore.getState().selection).toBe(before);
   });
 });
-

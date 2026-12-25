@@ -1799,7 +1799,14 @@ function viewCommands(world: World): CommandEntry[] {
   };
   const findInThread = (ctx: Ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId));
   return [
-    verb("usage.open", { run: (ctx, a) => showPage(ctx, a, "usage") }),
+    verb("usage.open", {
+      run: async (ctx, a) => {
+        const res = await showPageTab(ctx, a, "usage", {});
+        // The page operation's result (pageapi.UsageOpen), as thread.open's.
+        const { existing = false } = JSON.parse(res.resultJson) as { existing?: boolean };
+        return { ...res, resultJson: JSON.stringify({ existing, focused: wantsFocus(ctx, a) }) };
+      },
+    }),
     verb("help.open", { run: (ctx, a) => showPage(ctx, a, "help", a.page ? { page: a.page } : undefined) }),
     verb("settings.open", {
       run: (ctx, a) => {

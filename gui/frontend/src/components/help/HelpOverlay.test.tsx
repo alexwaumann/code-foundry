@@ -13,7 +13,7 @@ beforeEach(() => {
   listCommands.mockResolvedValue([
     { name: "thread.new", title: "New Thread", description: "", category: "Thread", args: [], keybindings: ["cmd+n"], available: true },
   ]);
-  useViewsStore.setState({ settingsOpen: false, usageOpen: false, helpOpen: false, helpTab: "guide" });
+  useViewsStore.setState({ settingsOpen: false, helpOpen: false, helpTab: "guide" });
 });
 
 afterEach(() => {

@@ -123,6 +123,7 @@ var kinds = map[string]*Kind{
 	},
 	"prs":         {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("prs")},
 	"projects":    {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("projects")},
+	"usage":       {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("usage")},
 	"ember.board": {Link: LinkRequired, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("ember.board")},
 	// A space has at most one empty composer, keyed "compose"; a draft (param "draft",
 	// drafts.go) is keyed by its id, so a space holds several. The other params (project,

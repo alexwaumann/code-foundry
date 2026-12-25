@@ -129,7 +129,7 @@ const defaultDeps: SkillMarketplaceDeps = {
   run: (name, args, opts) => runCommandForResult(name, args, opts),
   context: () => getUiContext(),
   reveal: (id) => {
-    useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+    useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
     void showTerminal(id);
   },
   reloadDelayMs: 100,

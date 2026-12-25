@@ -1,16 +1,13 @@
 import { useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { ChartColumn } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import type { UsageBucketView } from "@/api/threads";
-import { Button } from "@/components/ui/button";
-import { DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Tip } from "@/components/ui/tooltip";
-import { SheetHeader } from "@/components/window/SheetHeader";
+import { PaneHeader } from "@/components/window/PaneHeader";
 import { fmtShare, fmtTok, fmtUsd, type ModelUsage, type SwatchVars, type UsageTotals } from "@/lib/usage";
 import { useThreadsStore } from "@/stores/threads";
 import { USAGE_RANGES, useUiStore, type UsageRange } from "@/stores/ui";
-import { closeUsage } from "@/stores/views";
 import { Swatch, UsageChart, type ChartMode } from "./UsageChart";
 import { seriesColor, seriesOf, usagePageData, utcDays } from "./usageData";
 
@@ -36,8 +33,8 @@ function plural(n: number, one: string, many: string): string {
 
 /**
  * The Usage page (usage.open, the sidebar's chart button): spend and tokens over every
- * Code Foundry thread, live and removed, for a range of UTC days. Shown in the Usage
- * sheet (UsageSheet), which handles its Escape and focus. docs/sketches/session-usage/DESIGN.md "Views".
+ * Code Foundry thread, live and removed, for a range of UTC days. A tab, one per space, as
+ * the Pull Requests page is (shell/surfaces/pages.tsx). docs/sketches/session-usage/DESIGN.md "Views".
  */
 export function UsagePage() {
   const range = useUiStore((s) => s.usageRange);
@@ -54,10 +51,13 @@ export function UsagePage() {
   const empty = totals.requests === 0 && totals.tokens === 0;
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col outline-none" aria-label="Usage" data-testid="usage-page" data-sheet-focus tabIndex={-1}>
-      <SheetHeader className="gap-3 px-4">
-        <DialogTitle>Usage</DialogTitle>
-        <span className="ml-auto truncate text-caption">Code Foundry threads only</span>
+    <section className="flex min-h-0 flex-1 flex-col" data-region="content" aria-label="Usage" data-testid="usage-page">
+      <PaneHeader className="gap-3 px-5">
+        <ChartColumn className="size-4 text-cf-text-muted" aria-hidden />
+        <h1 className="text-heading">Usage</h1>
+        <Tip label="Code Foundry threads only" whenTruncated>
+          <span className="ml-auto truncate text-caption">Code Foundry threads only</span>
+        </Tip>
         <RadioGroup
           variant="segmented"
           size="sm"
@@ -75,12 +75,7 @@ export function UsagePage() {
             </RadioGroupChoice>
           ))}
         </RadioGroup>
-        <Tip label="Close">
-          <Button variant="ghost" size="icon-xs" aria-label="Close usage" onClick={closeUsage} data-testid="usage-page-close">
-            <X />
-          </Button>
-        </Tip>
-      </SheetHeader>
+      </PaneHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[1040px] px-8 pt-7 pb-10">
           <div className="text-display proportional-nums" data-testid="usage-page-total">

@@ -31,6 +31,7 @@ export const KIND_SIZES: Readonly<Record<string, { frac: number; floor?: number 
   pullrequest: { frac: 0.45, floor: 480 },
   terminal: { frac: 0.3 },
   thread: { frac: 0.5 },
+  usage: { frac: 0.5 },
 };
 
 /** A kind's size: an exact name, or "plugin.<plugin>.<surface>" (identity.go KindOf). */

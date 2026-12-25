@@ -2926,7 +2926,16 @@
         }
       }
     },
-    "usage.open": {},
+    "usage.open": {
+      "args": {
+        "beside": {
+          "id": "beside"
+        },
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
     "view.back": {},
     "view.find": {
       "noKeybinding": true,

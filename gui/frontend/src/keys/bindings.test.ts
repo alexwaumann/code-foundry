@@ -739,7 +739,7 @@ describe("handleKeyDown precedence", () => {
 
   it("settings.open's cmd+, leaves a text field: the sheet's toggle closes it from its own search", () => {
     useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "settings.open", keybindings: ["cmd+,"] })] }));
-    useViewsStore.setState({ settingsOpen: true, themesOpen: false, usageOpen: false });
+    useViewsStore.setState({ settingsOpen: true, themesOpen: false });
     const e = press(input, { key: ",", code: "Comma", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
     expect(useViewsStore.getState().settingsOpen).toBe(false);

@@ -55,5 +55,5 @@ export function openEmber(threadId: string): void {
 
 /** Opens the settings page on Ember's page. */
 export function openEmberSettings(): void {
-  useViewsStore.setState({ settingsOpen: true, settingsPage: "ember", usageOpen: false, themesOpen: false, helpOpen: false });
+  useViewsStore.setState({ settingsOpen: true, settingsPage: "ember", themesOpen: false, helpOpen: false });
 }

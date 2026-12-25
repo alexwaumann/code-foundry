@@ -414,12 +414,12 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
 /**
  * Commands whose chords also run over a page modal (pageModal): the window's own pages and
  * Find, so cmd+, closes Settings, cmd+/ closes Help, cmd+[ steps back out of a sheet and
- * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
- * keyboard and closes the sheet over it.
+ * cmd+shift+n steps through the Needs you popups; and cmd+t and usage.open, whose new tab takes
+ * the keyboard and closes the sheet over it.
  */
 const modalPage: ReadonlySet<string> = new Set(["settings.open", "usage.open", "help.open", "help.open shortcuts", "view.back", SEARCH_TEXT, NEXT_WAITING, "terminal.new"]);
 
-/** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
+/** A modal that is one of the window's pages (a sheet: Settings, Themes, a Needs you popup; or Help): cmd+k opens the palette over it. */
 export function pageModal(modal: Element): boolean {
   return modal.matches('[data-size="sheet"], [data-testid="help-overlay"]');
 }
@@ -542,8 +542,6 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // Window-local: only this window opens, without a round trip (the CLI and palette
   // reach every window through UiIntent.ShowView instead).
   "settings.open": () => toggleView("settings"),
-  // The Usage page: window-local like settings.open, and like it a toggle here (toggleView).
-  "usage.open": () => toggleView("usage"),
   // The Themes page, window-local like settings.open, on the slot given or the one in use (its
   // slot chips switch; the palette's prompts are skipped). The CLI's theme open [--slot] reaches
   // every window through ShowView "themes[.slot]". With a theme the daemon runs it: it may

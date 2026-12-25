@@ -552,7 +552,6 @@ refused, a yes carries out only what the card named, and the card names all that
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
 | `thread.open` opens a thread at a message (`item`) | small | |
-| The Usage page is a tab, so that `usage.open` takes a *place* | medium | |
 
 ## Still to try
 

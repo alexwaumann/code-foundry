@@ -57,7 +57,7 @@ export async function resetPrStores(selection: Selection = PR_PAGE, seed?: FakeL
   await resetFakeLayout(seed ?? (selection.kind === "thread" ? threadSeed(selection.id) : "empty"));
   useConfirmStore.setState({ pending: null });
   useCommandsStore.setState({ commands: PR_COMMANDS });
-  useViewsStore.setState({ settingsOpen: false, usageOpen: false });
+  useViewsStore.setState({ settingsOpen: false });
   useUiStore.setState({ selection, sidebarExpanded: true, sidebarWidth: 260 });
 }
 

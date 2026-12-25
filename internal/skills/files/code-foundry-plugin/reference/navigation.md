@@ -128,6 +128,9 @@ no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thre
 a command in the composer. "terminal.open" with a `terminal` shows one that there is. With `focus: false` each of the three opens the tab and
 leaves the user where they are.
 
+"usage.open" shows the Usage page's tab, one in each space: what the threads' tokens cost, per day
+and per model. It takes `focus` alone. For the numbers themselves read "usage.get".
+
 ### Files and web addresses
 
 To open a file in a tab, in the user's editor or in Finder, see

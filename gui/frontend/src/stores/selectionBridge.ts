@@ -7,7 +7,7 @@
  *
  * The selection of each tab kind:
  * - a thread's tab: the thread; a tab linked to a thread (a diff, a file, the board): that thread;
- * - Pull Requests: the `pullrequests` page; Projects: the Projects page its params name;
+ * - Pull Requests: the `pullrequests` page; Usage: the `usage` page; Projects: the Projects page its params name;
  * - the composer: the compose selection its params say (project, workspace, like; none: home);
  * - an unlinked tab of another kind: none;
  * - a space with no pane: home (the empty space shows the composer).
@@ -61,6 +61,7 @@ export function selectionOfTab(tab: TabEntry | null, look: (tab: TabEntry) => Co
   if (tab.kind === "thread") return { kind: "thread", id: tab.thread };
   if (tab.thread) return { kind: "thread", id: tab.thread };
   if (tab.kind === "prs") return { kind: "view", name: "pullrequests" };
+  if (tab.kind === "usage") return { kind: "view", name: "usage" };
   if (tab.kind === "projects") return projectsSelectionOf(tab.params);
   if (tab.kind === "compose") return composeSelectionOf(tab.params, look(tab));
   return { kind: "none" };
@@ -128,10 +129,11 @@ export function planRoute(sel: Selection, s: LayoutState, opts: SelectOptions = 
       };
     case "view": {
       if (sel.name === EMBER_VIEW) return emberThread ? planRoute({ kind: "thread", id: emberThread }, s, opts) : { kind: "none" };
-      if (sel.name === "pullrequests") {
-        if (focused?.kind === "prs") return { kind: "stay" };
-        const open = tabOfKind(s, "prs");
-        return open ? { kind: "focus", tab: open.id } : { kind: "open", tabKind: "prs", params: {} };
+      if (sel.name === "pullrequests" || sel.name === "usage") {
+        const kind = sel.name === "usage" ? "usage" : "prs";
+        if (focused?.kind === kind) return { kind: "stay" };
+        const open = tabOfKind(s, kind);
+        return open ? { kind: "focus", tab: open.id } : { kind: "open", tabKind: kind, params: {} };
       }
       if (sel.name === "projects") {
         const params: Record<string, string> = sel.projectId ? { project: sel.projectId } : sel.workspaceId ? { workspace: sel.workspaceId } : {};

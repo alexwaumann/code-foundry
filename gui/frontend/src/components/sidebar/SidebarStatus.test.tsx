@@ -14,10 +14,10 @@ const { tooltipText } = await import("@/test/tooltip");
 
 /**
  * The sidebar's status row: the palette, Usage, Help and Settings buttons, started like the
- * palette starts their commands, and the two sheet toggles' pressed state. Settings and Usage
- * toggle their sheets (pressed while they show, one at a time), Help opens the help overlay,
- * the palette button opens the palette here without a round trip. A click on a button under
- * an open sheet's backdrop is e2e (settings-sheet.spec.ts, usage-page.spec.ts).
+ * palette starts their commands, and their pressed state. Settings toggles its sheet (pressed
+ * while it or Themes shows), Usage asks the daemon for its tab (pressed while that tab is the
+ * selection), Help opens the help overlay, the palette button opens the palette here without a
+ * round trip. A click on a button under an open sheet's backdrop is e2e (settings-sheet.spec.ts).
  */
 
 const cmd = (name: string, title: string, keybindings: string[] = []): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings, available: true });
@@ -25,7 +25,7 @@ const cmd = (name: string, title: string, keybindings: string[] = []): CommandVi
 beforeEach(() => {
   resetDaemon();
   useCommandsStore.setState({ commands: [cmd("palette.open", "Command Palette"), cmd("usage.open", "Usage"), cmd("help.open", "Help", ["cmd+/"]), cmd("settings.open", "Settings", ["cmd+,"])] });
-  useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+  useViewsStore.setState({ settingsOpen: false, themesOpen: false, helpOpen: false });
   useUiStore.setState({ selection: { kind: "thread", id: "a" } });
   act(() => {
     useUiStore.getState().closePalette();
@@ -58,31 +58,29 @@ describe("SidebarStatus", () => {
     expect(pressed("status-settings")).toBe("false");
   });
 
-  it("Usage toggles the usage sheet and shows pressed while it is open", () => {
+  it("Usage runs usage.open through the daemon and shows pressed while its tab is the selection", async () => {
     show();
     expect(pressed("status-usage")).toBe("false");
     fireEvent.click(screen.getByTestId("status-usage"));
-    expect(useViewsStore.getState().usageOpen).toBe(true);
+    await vi.waitFor(() => {
+      expect(invocationsOf("usage.open")).toHaveLength(1);
+    });
+    act(() => {
+      useUiStore.setState({ selection: { kind: "view", name: "usage" } });
+    });
     expect(pressed("status-usage")).toBe("true");
-    fireEvent.click(screen.getByTestId("status-usage"));
-    expect(useViewsStore.getState().usageOpen).toBe(false);
+    act(() => {
+      useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
+    });
     expect(pressed("status-usage")).toBe("false");
   });
 
-  it("Settings and Usage are exclusive: one pressed at a time, and Themes in the sheet presses Settings", () => {
+  it("Themes in the Settings sheet presses Settings", () => {
     show();
-    fireEvent.click(screen.getByTestId("status-usage"));
-    fireEvent.click(screen.getByTestId("status-settings"));
-    expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, usageOpen: false });
-    expect([pressed("status-settings"), pressed("status-usage")]).toEqual(["true", "false"]);
     act(() => {
-      useViewsStore.setState({ settingsOpen: false, usageOpen: true });
+      useViewsStore.setState({ themesOpen: true });
     });
-    expect([pressed("status-settings"), pressed("status-usage")]).toEqual(["false", "true"]);
-    act(() => {
-      useViewsStore.setState({ usageOpen: false, themesOpen: true });
-    });
-    expect([pressed("status-settings"), pressed("status-usage")]).toEqual(["true", "false"]);
+    expect(pressed("status-settings")).toBe("true");
   });
 
   it("Help opens the help overlay; the palette button opens the palette without asking the daemon", async () => {

@@ -9838,9 +9838,53 @@
     {
       "name": "usage.open",
       "title": "Usage",
-      "description": "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
+      "description": "Show the Usage page, its tab in the current space: token usage and its cost per day and per model over every thread (--pane with --index, --beside a tab, a pane or a thread with --edge, or --outer).",
       "category": "View",
       "args": [
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
+        },
+        {
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
