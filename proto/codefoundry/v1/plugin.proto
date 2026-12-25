@@ -147,6 +147,9 @@ message PluginSurface {
   bool unknown = 11;
   // Optional UI 2 view offered to the user as a default. No implicit access.
   string provides = 12;
+  // The view (one of provides') that it is the built-in of: what draws that view when the user
+  // chose no other, or the chosen one cannot draw it. Only the app makes a surface built-in.
+  string built_in_for = 13;
 }
 
 message Plugin {
@@ -212,6 +215,10 @@ message Plugin {
   PluginUpdateNeed needs_update = 38;
   // The skills its package teaches every thread while it is enabled, by name.
   repeated PluginSkill skills = 39;
+  // It comes with the app and draws one of its views (a surface's built_in_for): always on,
+  // with no consent asked, and it cannot be turned off or removed. A copy of it is an ordinary
+  // plugin.
+  bool built_in = 40;
 }
 
 // PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin.

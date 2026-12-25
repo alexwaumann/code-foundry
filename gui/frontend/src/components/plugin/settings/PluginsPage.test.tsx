@@ -233,6 +233,17 @@ describe("Settings → Plugins: the default list", () => {
     expect(within(installed("hello")).getByTestId("plugin-dev-pill").textContent).toBe("dev");
   });
 
+  it("a view's built-in is always on: no switch, and no Uninstall in its menu", async () => {
+    setPlugins([...PLUGINS, plugin({ name: "views", displayName: "Views", builtIn: true, install: { kind: "bundled", source: "Code Foundry", version: "1.0.0", sha256: "", installedAtMs: null } })]);
+    show();
+    expect(within(installed("views")).queryByTestId("plugin-switch")).toBeNull();
+    expect(within(installed("hello")).getByTestId("plugin-switch")).toBeTruthy();
+    await pick("views", "plugin-menu-copy");
+    fireEvent.pointerDown(within(installed("views")).getByTestId("plugin-row-menu"), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    await screen.findByTestId("plugin-menu-logs");
+    expect(screen.queryByTestId("plugin-menu-uninstall")).toBeNull();
+  });
+
   it("the details keep the process, source, environment and problems", async () => {
     show();
     const hello = details("hello");

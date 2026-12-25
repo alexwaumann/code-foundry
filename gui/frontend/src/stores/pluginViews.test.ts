@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import type { PluginView } from "@/api/plugin";
+import { applyPluginEvent, type PluginsState } from "./plugins";
+import { builtInSurface, providersForView, viewChoice } from "./pluginViews";
+
+/** A view chooses between a replacement and its built-in by what the plugins say; the built-in
+ * is whatever surface the daemon marks as one (the app's map). */
+const surface = (plugin: string, id: string, provides: string, builtInFor = "") => ({
+  id, title: id, icon: "", scope: provides === "prs" ? "global" : "pr", when: "", provides, builtInFor: builtInFor || undefined,
+  showCommand: `plugin.${plugin}.show.${id}`, kind: `plugin.${plugin}.${id}`,
+});
+const plugin = (name: string, o: Partial<PluginView>): PluginView => ({
+  name, displayName: name, enabled: true, state: "running", needsConsent: false, surfaces: [], ...o,
+}) as PluginView;
+const views = plugin("views", { builtIn: true, surfaces: [surface("views", "queue", "prs", "prs"), surface("views", "detail", "pr", "pr")] });
+const hello = plugin("hello", { surfaces: [surface("hello", "review", "pr")] });
+const state = (...plugins: PluginView[]): PluginsState =>
+  applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins });
+
+describe("a view's choice", () => {
+  it("is the original's while the view has no built-in, as before", () => {
+    expect(viewChoice(state(hello), "pr", "")).toEqual({ chosen: null, builtIn: null, standIn: "" });
+    expect(viewChoice(state({ ...hello, enabled: false }), "pr", "plugin.hello.review")).toEqual({ chosen: null, builtIn: null, standIn: "" });
+    expect(viewChoice(state(hello), "pr", "plugin.hello.review").chosen?.kind).toBe("plugin.hello.review");
+  });
+
+  it("is the built-in for no choice, or the built-in itself", () => {
+    for (const kind of ["", undefined, "plugin.views.detail"]) {
+      const c = viewChoice(state(views, hello), "pr", kind);
+      expect([c.chosen, c.builtIn?.kind, c.standIn]).toEqual([null, "plugin.views.detail", ""]);
+    }
+    expect(builtInSurface(state(views), "prs")?.kind).toBe("plugin.views.queue");
+    expect(builtInSurface(state(views), "file")).toBeNull();
+  });
+
+  it("is a replacement while it can draw, and the built-in standing in for it when it cannot", () => {
+    expect(viewChoice(state(views, hello), "pr", "plugin.hello.review")).toMatchObject({ chosen: { kind: "plugin.hello.review" }, standIn: "" });
+    for (const down of [{ enabled: false }, { needsConsent: true }, { state: "failed" as const }, { state: "incompatible" as const }]) {
+      expect(viewChoice(state(views, { ...hello, ...down }), "pr", "plugin.hello.review")).toMatchObject({ chosen: null, builtIn: { kind: "plugin.views.detail" }, standIn: "plugin.hello.review" });
+    }
+    expect(viewChoice(state(views), "pr", "plugin.gone.review").standIn).toBe("plugin.gone.review");
+  });
+
+  it("only a plugin the daemon says is built in has a built-in surface, and it is no replacement", () => {
+    expect(builtInSurface(state({ ...views, builtIn: false }), "pr")).toBeNull();
+    expect(providersForView(state(views, hello), "pr").map((p) => p.name)).toEqual(["hello"]);
+  });
+});

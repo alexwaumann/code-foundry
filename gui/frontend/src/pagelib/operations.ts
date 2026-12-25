@@ -4117,6 +4117,8 @@ export interface PluginDetails {
   backgroundTabs?: boolean;
   /** What it adds to the environment of new threads. Left out when it adds nothing. */
   environment?: PluginEnvironment;
+  /** It comes with the app and draws one of its views: always on, and it cannot be turned off or removed. A copy of it is an ordinary plugin. */
+  builtIn?: boolean;
 }
 
 /** PluginState is how a plugin runs. */
@@ -4159,6 +4161,8 @@ export interface PluginSurface {
   kind: string;
   /** The app's view that it can stand in for. */
   provides?: string;
+  /** The app's view that it draws unless the user chose another, as the app's own. */
+  builtInFor?: string;
 }
 
 /** PluginScope is what one tab or page of a plugin is about. */

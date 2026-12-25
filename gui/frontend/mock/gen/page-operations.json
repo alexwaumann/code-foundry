@@ -5663,6 +5663,11 @@
           "type": "PluginEnvironment",
           "optional": true,
           "empty": true
+        },
+        {
+          "name": "builtIn",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },
@@ -6082,6 +6087,11 @@
         },
         {
           "name": "provides",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "builtInFor",
           "type": "string",
           "optional": true
         }

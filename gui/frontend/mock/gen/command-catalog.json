@@ -6636,6 +6636,7 @@
         "surfaces.showCommand",
         "surfaces.kind",
         "surfaces.provides",
+        "surfaces.builtInFor",
         "wakes",
         "wakes.name",
         "wakes.title",
@@ -6681,7 +6682,8 @@
         "environment.scope.projects",
         "environment.scope.noProject",
         "environment.issues",
-        "environment.updatedAt"
+        "environment.updatedAt",
+        "builtIn"
       ]
     },
     {
@@ -6786,6 +6788,7 @@
         "plugin.surfaces.showCommand",
         "plugin.surfaces.kind",
         "plugin.surfaces.provides",
+        "plugin.surfaces.builtInFor",
         "plugin.wakes",
         "plugin.wakes.name",
         "plugin.wakes.title",
@@ -6832,6 +6835,7 @@
         "plugin.environment.scope.noProject",
         "plugin.environment.issues",
         "plugin.environment.updatedAt",
+        "plugin.builtIn",
         "previousVersion",
         "changed",
         "warnings",
@@ -6908,6 +6912,7 @@
         "items.surfaces.showCommand",
         "items.surfaces.kind",
         "items.surfaces.provides",
+        "items.surfaces.builtInFor",
         "items.wakes",
         "items.wakes.name",
         "items.wakes.title",
@@ -6954,6 +6959,7 @@
         "items.environment.scope.noProject",
         "items.environment.issues",
         "items.environment.updatedAt",
+        "items.builtIn",
         "pluginsDir",
         "dataDir"
       ]
@@ -7233,6 +7239,7 @@
         "surfaces.showCommand",
         "surfaces.kind",
         "surfaces.provides",
+        "surfaces.builtInFor",
         "wakes",
         "wakes.name",
         "wakes.title",
@@ -7278,7 +7285,8 @@
         "environment.scope.projects",
         "environment.scope.noProject",
         "environment.issues",
-        "environment.updatedAt"
+        "environment.updatedAt",
+        "builtIn"
       ]
     },
     {

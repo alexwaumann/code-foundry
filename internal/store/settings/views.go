@@ -35,7 +35,7 @@ var pluginViewPattern = regexp.MustCompile(`^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*
 
 func checkPluginView(v string) error {
 	if v != "" && !pluginViewPattern.MatchString(v) {
-		return errors.New("choose plugin.<name>.<surface> or leave empty for the original view")
+		return errors.New("choose plugin.<name>.<surface> or leave empty for Code Foundry's own view")
 	}
 	return nil
 }

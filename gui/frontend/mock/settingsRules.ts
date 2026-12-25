@@ -208,7 +208,7 @@ const NAMED_CHECKS: Record<string, (v: string) => void> = {
   executable: checkExecutable,
   backdropFile: checkBackdropFile,
   pluginView: (v) => {
-    if (v && !/^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(v)) throw new Error("choose plugin.<name>.<surface> or leave empty for the original view");
+    if (v && !/^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(v)) throw new Error("choose plugin.<name>.<surface> or leave empty for Code Foundry's own view");
   },
 };
 

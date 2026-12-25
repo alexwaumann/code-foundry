@@ -127,7 +127,7 @@ export const NOT_AVAILABLE = "Not available for what is selected";
  * folder, so a dev link needs no Reload.
  */
 export function pluginMenu(
-  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install" | "state">,
+  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install" | "state" | "builtIn">,
   o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onCopy: () => void; onUninstall: () => void },
 ): OverflowItem[] {
   const items: OverflowItem[] = [];
@@ -150,7 +150,8 @@ export function pluginMenu(
   if (p.install?.kind === "bundled") items.push({ label: "Create editable copy…", onSelect: o.onCopy, testId: "plugin-menu-copy", disabled: o.busy });
   items.push({ label: "Logs", onSelect: o.onLogs, testId: "plugin-menu-logs" });
   items.push({ label: "Secrets", onSelect: o.onSecrets, testId: "plugin-menu-secrets" });
-  items.push("separator", { label: "Uninstall", onSelect: o.onUninstall, destructive: true, disabled: o.busy, testId: "plugin-menu-uninstall" });
+  // A view's built-in stays: the daemon refuses its removal, and its copy is what a user changes.
+  if (!p.builtIn) items.push("separator", { label: "Uninstall", onSelect: o.onUninstall, destructive: true, disabled: o.busy, testId: "plugin-menu-uninstall" });
   return items;
 }
 

@@ -792,6 +792,9 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 	if !registry.InstalledName(name) {
 		return UninstallResult{}, fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
 	}
+	if err := m.refuseBuiltIn(name, "uninstalled"); err != nil {
+		return UninstallResult{}, err
+	}
 	e, ok := m.entry(name)
 	rows, err := loadRows(ctx, m.opts.DB)
 	if err != nil {

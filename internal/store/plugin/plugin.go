@@ -134,7 +134,11 @@ type Plugin struct {
 	// with its skills.
 	Issues []string
 	// Skills are the package's skills with the user's switches (skills.go).
-	Skills  []Skill
+	Skills []Skill
+	// BuiltIn is the kind of view that each of its surfaces is the built-in of, by the surface's
+	// id (builtin.go): such a plugin is always on, needs no consent and cannot be removed. Empty
+	// for every other plugin.
+	BuiltIn map[string]string
 	Enabled bool
 	// ConsentedAt is when the user agreed to add it; zero when never.
 	ConsentedAt time.Time

@@ -80,6 +80,8 @@ export interface PluginCommandView {
 export interface PluginSurfaceView {
   /** Optional host view this surface can provide. */
   provides?: string;
+  /** The view it is the built-in of: what draws it when no other is chosen or can (the app's map). */
+  builtInFor?: string;
   id: string;
   title: string;
   /** A kebab lucide name. */
@@ -96,6 +98,9 @@ export interface PluginSurfaceView {
 export interface PluginView {
   /** Its open tabs keep their subscriptions while hidden (an enabled page-only plugin with background: true in plugin.json). */
   backgroundTabs?: boolean;
+  /** It comes with the app and draws one of its views (a surface's builtInFor): always on, never
+   * asked about, and it cannot be turned off or removed. */
+  builtIn?: boolean;
   name: string;
   displayName: string;
   version: string;
@@ -175,6 +180,7 @@ function toHostNeed(n: PluginHostNeed | undefined): HostNeedView | null {
 export function toPluginView(p: Plugin): PluginView {
   return {
     backgroundTabs: p.backgroundTabs,
+    builtIn: p.builtIn,
     name: p.name,
     displayName: p.displayName || p.name,
     version: p.version,
@@ -195,7 +201,7 @@ export function toPluginView(p: Plugin): PluginView {
     nextRestartAtMs: ms(p.nextRestartAt),
     restarts: p.restarts,
     commands: p.commands.map((c) => ({ name: c.name, title: c.title, description: c.description })),
-    surfaces: p.surfaces.map((s) => ({ id: s.id, provides: s.provides, title: s.title, icon: s.icon, scope: s.scope, when: s.when, showCommand: s.showCommand, kind: s.kind })),
+    surfaces: p.surfaces.map((s) => ({ id: s.id, provides: s.provides, builtInFor: s.builtInFor || undefined, title: s.title, icon: s.icon, scope: s.scope, when: s.when, showCommand: s.showCommand, kind: s.kind })),
     logPath: p.logPath,
     install: p.install
       ? { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, installedAtMs: ms(p.install.installedAt) }

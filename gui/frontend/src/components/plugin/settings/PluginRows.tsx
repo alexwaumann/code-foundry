@@ -278,7 +278,8 @@ export function PluginRow({
         </>
       }
       toggle={
-        <RowSwitch
+        // A view's built-in is always on: there is nothing to switch.
+        !p.builtIn && <RowSwitch
           checked={busy === "enable" ? true : busy === "disable" ? false : p.enabled}
           busy={flipping}
           disabled={busy !== null}

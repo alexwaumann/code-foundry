@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePluginsStore } from "@/stores/plugins";
-import { canProvide, providersForView, readyProvider, viewForSetting } from "@/stores/pluginViews";
+import { builtInSurface, canProvide, providersForView, readyProvider, viewForSetting } from "@/stores/pluginViews";
 import type { EditorProps } from "./editor";
 
 const ORIGINAL = "original";
@@ -9,22 +9,26 @@ const ORIGINAL = "original";
 export function PluginViewEditor({ field, value, pending, invalid, commit }: EditorProps) {
   const view = viewForSetting(field.key);
   const providers = usePluginsStore(useShallow((state) => providersForView(state, view)));
+  // "" is the view's built-in where it has one, which is then not offered a second time by name.
+  const builtIn = usePluginsStore((state) => (view ? builtInSurface(state, view)?.kind : undefined));
+  const own = builtIn ? "Built-in" : "Code Foundry";
   const panels = providers.flatMap((plugin) => plugin.surfaces
-    .filter((s) => view && canProvide(view, s))
+    .filter((s) => view && canProvide(view, s) && s.builtInFor !== view)
     .map((surface) => ({ surface, plugin })));
-  const choice = panels.find(({ surface }) => surface.kind === value);
-  const unavailable = value && !readyProvider(choice?.plugin);
+  const chosen = value === builtIn ? "" : value;
+  const choice = panels.find(({ surface }) => surface.kind === chosen);
+  const unavailable = chosen && !readyProvider(choice?.plugin);
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <Select value={value || ORIGINAL} onValueChange={(kind) => {
+      <Select value={chosen || ORIGINAL} onValueChange={(kind) => {
         if (!pending) commit(kind === ORIGINAL ? "" : kind);
       }}>
         <SelectTrigger className="w-full" aria-label={field.title} aria-invalid={invalid || undefined} data-value={value} data-testid={view && `plugin-view-${view}`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
-          <SelectItem value={ORIGINAL}>Code Foundry</SelectItem>
-          {value && !choice && <SelectItem value={value} disabled>{value} (unavailable)</SelectItem>}
+          <SelectItem value={ORIGINAL}>{own}</SelectItem>
+          {chosen && !choice && <SelectItem value={chosen} disabled>{chosen} (unavailable)</SelectItem>}
           {panels.map(({ surface: s, plugin }) => {
             const active = readyProvider(plugin);
             const label = s.title === plugin.displayName ? s.title : `${plugin.displayName} · ${s.title}`;
@@ -36,7 +40,7 @@ export function PluginViewEditor({ field, value, pending, invalid, commit }: Edi
           })}
         </SelectContent>
       </Select>
-      {unavailable && <p className="text-caption-sm text-cf-text-muted" role="status">Using Code Foundry until this view is available.</p>}
+      {unavailable && <p className="text-caption-sm text-cf-text-muted" role="status">Using {builtIn ? "the built-in" : "Code Foundry"} until this view is available.</p>}
     </div>
   );
 }

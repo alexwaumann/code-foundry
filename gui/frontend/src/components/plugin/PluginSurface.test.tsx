@@ -456,6 +456,121 @@ describe("custom plugin pages", () => {
     useSettingsStore.setState({ snapshot: null });
   });
 
+  describe("a view's built-in", () => {
+    // The app's map of built-ins is the daemon's: a plugin it says is one, with the surface it
+    // says draws the view. Views is the built-in of "pr" here, Hello a replacement.
+    const detail = { id: "detail", title: "Detail", kind: "plugin.views.detail", provides: "pr", builtInFor: "pr", scope: "pr", when: "", icon: "", showCommand: "plugin.views.show.detail" };
+    const views: PluginView = { ...hello, name: "views", displayName: "Views", builtIn: true, enabled: true, state: "running", needsConsent: false, lastError: "", surfaces: [detail] };
+    const review = { id: "review", title: "Review", kind: "plugin.hello.review", provides: "pr", scope: "pr", when: "", icon: "", showCommand: "plugin.hello.show.review" };
+    const replacement: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, lastError: "", surfaces: [review] };
+    const builtInLive: SurfaceUpdateView = { kind: "state", instance: "views/detail/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
+    const replacementLive: SurfaceUpdateView = { kind: "state", instance: "hello/review/pr:owner/repo#42", phase: "live", message: "", pluginState: "running" };
+    const original = "Original contents";
+    function setPlugins(plugins: PluginView[]) {
+      act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins })); });
+    }
+    function choose(kind: string) {
+      act(() => { useSettingsStore.setState({ snapshot: { values: { "plugins.pull_request_view": kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } }); });
+    }
+    const open = () => render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
+    const watching = () => surfaces.streams.map((st) => st.ref.surface).sort();
+    afterEach(() => { choose(""); });
+
+    it("draws the built-in for no choice, and for a choice of the built-in itself", async () => {
+      enable();
+      setPlugins([views, replacement]);
+      choose("");
+      const view = open();
+      await tick();
+      expect(screen.queryByText(original)).toBeNull();
+      expect(watching()).toEqual(["detail"]);
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      expect(surface().dataset.builtIn).toBe("");
+      expect(screen.queryByTestId("plugin-header")).toBeNull();
+      mount();
+      choose(detail.kind);
+      await tick();
+      expect(watching()).toEqual(["detail"]);
+      view.unmount();
+    });
+
+    it("stands in for a replacement that is off, broken, made for another app or gone, saying why above it", async () => {
+      setPlugins([views, replacement]);
+      choose(review.kind);
+      const view = open();
+      await tick();
+      expect(watching()).toEqual(["review"]);
+      for (const [plugin, notice] of [
+        [{ ...replacement, enabled: false, state: "disabled" }, "plugin-off"],
+        [{ ...replacement, state: "failed", lastError: "exec format error" }, "plugin-broken"],
+        [{ ...replacement, state: "incompatible", needsUpdate: "plugin" }, "plugin-needs-update"],
+        [null, "plugin-missing"],
+      ] as const) {
+        setPlugins(plugin ? [views, plugin] : [views]);
+        await tick();
+        expect(watching()).toEqual(["detail"]);
+        expect(screen.getByTestId(notice)).toBeTruthy();
+        expect(screen.queryByText(original)).toBeNull();
+      }
+      setPlugins([views, replacement]);
+      await tick();
+      expect(watching()).toEqual(["review"]);
+      expect(screen.queryByTestId("plugin-missing")).toBeNull();
+      view.unmount();
+    });
+
+    it("is what a replacement falls back to, by its name, in the switch, the tab menu and when it goes down", async () => {
+      enable();
+      setPlugins([views, replacement]);
+      choose(review.kind);
+      const view = open();
+      await tick();
+      await send({ ...replacementLive }, { ...update(1), instance: replacementLive.instance });
+      const first = mount();
+      chooseTabItem("host-pr", "Switch to Built-in");
+      expect(messages).toContainEqual({ type: "close", id: first });
+      expect(watching()).toEqual(["detail", "review"]);
+      chooseTabItem("host-pr", "Show Hello");
+      receive(mount(), { type: "cf:view:failed" });
+      expect(screen.getByRole("button", { name: "Retry Hello" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Built-in" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Retry Hello" }));
+      await send({ ...replacementLive, phase: "plugin-down", pluginState: "crashed" });
+      expect(screen.getByTestId("plugin-down").textContent).toContain("Hello crashed");
+      expect(watching()).toEqual(["detail", "review"]);
+      view.unmount();
+    });
+
+    it("says in a card of the app's when it fails itself: one line, Retry and where else it opens", async () => {
+      enable();
+      daemon.commands = [...daemon.commands, command("plugin.restart", "Restart Plugin"), command("url.open", "Open URL")];
+      setPlugins([views]);
+      choose("");
+      const view = open();
+      await tick();
+      await send({ ...builtInLive, phase: "failed", message: "the page's entry is missing" });
+      const card = screen.getByTestId("builtin-failed");
+      expect(card.textContent).toContain("Detail could not open");
+      expect(within(card).getByTestId("builtin-reason").textContent).toBe("the page's entry is missing");
+      fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
+      fireEvent.click(within(card).getByRole("button", { name: "Open on GitHub" }));
+      await waitFor(() => {
+        expect(invocationsOf("plugin.restart").map((i) => i.args)).toEqual([{ plugin: "views" }]);
+        expect(invocationsOf("url.open").map((i) => i.args)).toEqual([{ url: "https://github.com/owner/repo/pull/42" }]);
+      });
+      await send(builtInLive, { ...update(2), instance: builtInLive.instance });
+      receive(mount(), { type: "cf:view:failed", message: "TypeError: Load failed" });
+      expect(screen.getByTestId("builtin-failed").textContent).toContain("The view could not load");
+      expect(screen.getByTestId("builtin-reason").textContent).toBe("TypeError: Load failed");
+      expect(screen.queryByRole("button", { name: "Built-in" })).toBeNull();
+      const before = messages.filter((m) => m.type === "mount").length;
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(screen.queryByTestId("builtin-failed")).toBeNull();
+      expect(messages.filter((m) => m.type === "mount").length).toBe(before + 1);
+      view.unmount();
+    });
+  });
+
   it("keeps the running package identity in the native mount and out of plugin data", async () => {
     enable();
     await openDemo();

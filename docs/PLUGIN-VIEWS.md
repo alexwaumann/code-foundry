@@ -200,7 +200,10 @@ is not yet: any thread can read it with `thread.read` and finds it with `thread.
 - Always on, cannot be removed, need no consent, and run no programs.
 - Always the fallback. If the built-in itself fails, the app draws a plain card with Retry and a way to open the thing
   elsewhere.
-- One that is not on screen has no page loaded.
+- One that is not on screen is kept as any plugin's page is: the window keeps up to three hidden pages warm for three
+  minutes, so that a switch back is instant, and stops their subscriptions after 15 seconds (`src/shell/pageCache.ts`).
+- Which package is the built-in of a view is the app's to say, in one map (`internal/store/plugin/builtin.go`), never a
+  manifest's, so that no other package can claim it. A view with no entry there keeps its original.
 - To change one, copy it and choose the copy in Settings. "Switch to Built-in" is in the tab menu of a replacement.
 
 ## 6. Deleting the originals (settled)

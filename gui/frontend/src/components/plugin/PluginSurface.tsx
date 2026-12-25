@@ -1,5 +1,5 @@
 import { createElement, useEffect, useMemo, useState, type ReactNode } from "react";
-import { CircleAlert, Puzzle, RotateCcw, TriangleAlert } from "lucide-react";
+import { Puzzle } from "lucide-react";
 import type { PluginStateView } from "@/api/plugin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,42 +18,13 @@ import { useShowState } from "@/surfaces/plugin";
 import { ViewContext, type ViewCtx } from "./context";
 import { iconByName } from "./icons";
 import type { LocationWrite } from "./locationWrites";
-import { PluginPageBody, type PageLocation } from "./PluginPageBody";
+import { PluginPageBody, type BuiltInPage, type PageLocation } from "./PluginPageBody";
+import { BuiltInFailure, RestartButton, StateNotice } from "./StateNotice";
 
 /** The plugin and surface ids a kind names (plugin.<plugin>.<surface>). */
 function parseKind(kind: string): { plugin: string; surface: string } {
   const m = /^plugin\.([^.]+)\.(.+)$/.exec(kind);
   return { plugin: m?.[1] ?? "", surface: m?.[2] ?? "" };
-}
-
-/** A host-made state in place of the page: the MCP card box with a tone border. */
-function StateNotice({ tone, heading, children, action, testId }: { tone: "attention" | "error" | "neutral"; heading: string; children?: ReactNode; action?: ReactNode; testId: string }) {
-  const Icon = tone === "error" ? CircleAlert : TriangleAlert;
-  return (
-    <div
-      className={cn("mx-4 mt-3 flex min-w-0 flex-col gap-1 rounded-lg border px-3 pt-2.5 pb-2 @max-[340px]:mx-3", tone === "error" ? "border-cf-error/35" : tone === "attention" ? "border-cf-warning/35" : "border-cf-border")}
-      role="status"
-      data-testid={testId}
-    >
-      <div className="flex min-w-0 items-start gap-2">
-        <Icon className={cn("mt-0.5 size-3.5 shrink-0", tone === "error" ? "text-cf-error-text" : tone === "attention" ? "text-cf-warning-text" : "text-cf-text-muted")} aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className={cn("text-body-sm font-semibold", tone === "error" ? "text-cf-error-text" : tone === "attention" ? "text-cf-warning-text" : "")}>{heading}</p>
-          {children && <div className="text-caption-sm break-words">{children}</div>}
-        </div>
-      </div>
-      {action && <div className="pl-5.5">{action}</div>}
-    </div>
-  );
-}
-
-function RestartButton({ plugin, label }: { plugin: string; label: string }) {
-  return (
-    <Button variant="ghost" size="xs" className="text-cf-text-muted hover:text-cf-text" onClick={() => void runCommand("plugin.restart", { plugin }, undefined, { inView: true })} data-testid="plugin-restart">
-      <RotateCcw aria-hidden />
-      Restart {label}
-    </Button>
-  );
 }
 
 /** Turns a disabled plugin on (plugin.enable, with its consent dialog the first time). */
@@ -117,6 +88,54 @@ export function Opening({ late = false }: { late?: boolean }) {
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-5/6" />
     </div>
+  );
+}
+
+function OffNotice({ plugin, name, surface }: { plugin: string; name: string; surface: string }) {
+  return (
+    <StateNotice tone="neutral" heading={`${name} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
+      Turn it on to use {surface}.
+    </StateNotice>
+  );
+}
+
+function BrokenNotice({ plugin, name, lastError }: { plugin: string; name: string; lastError: string }) {
+  return (
+    <StateNotice tone="error" heading={`${name} cannot run`} testId="plugin-broken" action={<RestartButton plugin={plugin} label={name} />}>
+      {lastError}
+    </StateNotice>
+  );
+}
+
+/**
+ * Above a view's built-in while the plugin chosen for the view cannot draw it: why, as that
+ * plugin's own tab says it (turned off, made for another Code Foundry, cannot run, not running,
+ * gone), with what brings it back.
+ */
+export function StandInNotice({ kind }: { kind: string }) {
+  const { plugin, surface } = parseKind(kind);
+  const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
+  const p = usePluginsStore((s) => s.byName[plugin]);
+  if (!p || !title) {
+    return (
+      <StateNotice tone="neutral" heading="The chosen view is gone" testId="plugin-missing">
+        The plugin {plugin} is not installed, or no longer offers {surface}.
+      </StateNotice>
+    );
+  }
+  const name = p.displayName;
+  if (p.state === "incompatible") return <NeedsUpdateNotice plugin={plugin} />;
+  if (!p.enabled || p.needsConsent) return <OffNotice plugin={plugin} name={name} surface={title} />;
+  if (p.state === "failed") return <BrokenNotice plugin={plugin} name={name} lastError={p.lastError} />;
+  return (
+    <StateNotice
+      tone="attention"
+      heading={`${name} ${downWords[p.state] ?? "is not running"}`}
+      testId="plugin-down"
+      action={p.state === "crashed" ? <RestartButton plugin={plugin} label={name} /> : undefined}
+    >
+      Its page opens again once it runs.
+    </StateNotice>
   );
 }
 
@@ -215,8 +234,12 @@ export function PluginSurface({ tab }: { tab: Tab }) {
 
 export interface PluginSurfaceBodyProps {
   tabId?: string;
-  /** For a user-selected provider, the original body of this host tab. */
+  /** For a user-selected provider, the app's own body of this host tab: the original, or the
+   * view's built-in (`originalIsBuiltIn`), which is drawn with what is wrong above it. */
   originalView?: ReactNode;
+  originalIsBuiltIn?: boolean;
+  /** This is a view's built-in: no header of its own, and the app's card when it fails. */
+  builtIn?: BuiltInPage | undefined;
   /** What the app says above that provider's page, or what comes before it. */
   above?: ReactNode;
   /** What part of its target that tab shows (Snapshot.location), and how the page changes it. */
@@ -259,7 +282,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -283,17 +306,9 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
   if (incompatible || pluginState === "incompatible") {
     banner = <NeedsUpdateNotice plugin={plugin} />;
   } else if (off) {
-    banner = (
-      <StateNotice tone="neutral" heading={`${pluginName} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
-        Turn it on to use {title}.
-      </StateNotice>
-    );
+    banner = <OffNotice plugin={plugin} name={pluginName} surface={title} />;
   } else if (broken) {
-    banner = (
-      <StateNotice tone="error" heading={`${pluginName} cannot run`} testId="plugin-broken" action={<RestartButton plugin={plugin} label={pluginName} />}>
-        {lastError}
-      </StateNotice>
-    );
+    banner = <BrokenNotice plugin={plugin} name={pluginName} lastError={lastError} />;
   } else if (unavailable) {
     banner = (
       <StateNotice tone="neutral" heading="Not available here" testId="plugin-unavailable">
@@ -347,11 +362,39 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, ab
   // A failed provider must not strand a host tab. Keep its watch while
   // showing the original so recovery does not require changing settings.
   if (originalView !== undefined) {
+    if (banner && originalIsBuiltIn) return <>{banner}{originalView}</>;
     if (banner || (phase === "live" && version > 0 && !page)) return originalView;
     if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
+        <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} ownName={originalIsBuiltIn ? "Built-in" : "Original"} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
+      </ViewContext.Provider>
+    );
+  }
+
+  if (builtIn) {
+    // What a plugin tab says of a plugin that is down, as one line in the app's card; a plugin
+    // that is on its way (starting) keeps the opening bars.
+    const failure = broken ? { heading: `${pluginName} cannot run`, reason: lastError }
+      : error !== null && !down ? { heading: `Cannot reach ${title}`, reason: error }
+      : phase === "plugin-down" && (pluginState === "failed" || pluginState === "crashed") ? { heading: `${pluginName} ${downWords[pluginState] ?? "is not running"}`, reason: message || lastError }
+      : phase === "not-responding" ? { heading: `${pluginName} is not responding`, reason: message || "It has not sent a page." }
+      : phase === "failed" ? { heading: `${title} could not open`, reason: message }
+      : null;
+    return (
+      <ViewContext.Provider value={ctx}>
+        <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="plugin-surface" data-kind={kind} data-phase={phase} data-version={version || undefined} data-built-in="">
+          {pageDocument && !failure
+            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable} />
+            : (
+              <>
+                {above}
+                {failure
+                  ? <BuiltInFailure {...failure} retry={() => void runCommand("plugin.restart", { plugin }, undefined, { inView: true })} elsewhere={builtIn.elsewhere} />
+                  : <Opening late />}
+              </>
+            )}
+        </div>
       </ViewContext.Provider>
     );
   }
