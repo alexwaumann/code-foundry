@@ -571,12 +571,14 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
   });
 
   it("stores a PDF's pages and thumbnail; over 10 pages adds the page-by-page notice", async () => {
-    summary.mockResolvedValueOnce({ pages: 2, thumb: "data:image/png;base64,AA" }).mockResolvedValueOnce({ pages: 30, thumb: null });
+    summary.mockResolvedValueOnce({ pages: 2, thumb: Promise.resolve("data:image/png;base64,AA") }).mockResolvedValueOnce({ pages: 30, thumb: Promise.resolve(null) });
     addAttachments(KEY, [sized("short.pdf", "application/pdf", 10), sized("book.pdf", "application/pdf", 10), sized("notes.txt", "text/plain", 1)]);
     await vi.waitFor(() => {
       expect(getDraft(KEY).attachments.map((a) => a.pages)).toEqual([2, 30]);
     });
-    expect(getDraft(KEY).attachments[0]?.thumb).toBe("data:image/png;base64,AA");
+    await vi.waitFor(() => {
+      expect(getDraft(KEY).attachments[0]?.thumb).toBe("data:image/png;base64,AA");
+    });
     expect(getDraft(KEY).notice).toBe("notes.txt: not a PNG, JPEG, GIF, WebP or PDF file · book.pdf has 30 pages; Claude reads it page by page");
   });
 
@@ -585,9 +587,9 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
     const [a, b, long] = addAttachments(KEY, [sized("a.pdf", "application/pdf", 9 * MB), sized("b.pdf", "application/pdf", 9 * MB), sized("long.pdf", "application/pdf", 19 * MB)]);
     if (!img || !a || !b || !long) throw new Error("not added");
     updateDraft(KEY, { text: `see ![b.pdf](cf-attachment://${b.id}) now` });
-    settlePdf(long.id, { pages: 40, thumb: null });
-    settlePdf(a.id, { pages: 3, thumb: null });
-    settlePdf(b.id, { pages: 3, thumb: null });
+    settlePdf(long.id, 40);
+    settlePdf(a.id, 3);
+    settlePdf(b.id, 3);
     const d = getDraft(KEY);
     // 9 (image) + 9 (a) = 18 MB inline; b would make it 27. long.pdf goes as a path.
     expect(d.attachments.map((x) => x.name)).toEqual(["big.png", "a.pdf", "long.pdf"]);
@@ -600,7 +602,7 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
     const [pdf] = addAttachments(KEY, [sized("a.pdf", "application/pdf", 15 * MB)]);
     expect(addAttachments(KEY, [sized("b.png", "image/png", 10 * MB)])).toHaveLength(1);
     if (!pdf) throw new Error("not added");
-    settlePdf(pdf.id, { pages: 2, thumb: null });
+    settlePdf(pdf.id, 2);
     // 15 + 10 already: a PDF counted after the image is the one that goes.
     expect(getDraft(KEY).attachments.map((x) => x.name)).toEqual(["b.png"]);
     expect(addAttachments(KEY, [sized("c.png", "image/png", 9 * MB)])).toHaveLength(1);
@@ -613,7 +615,7 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
     if (!img || !pdf) throw new Error("not added");
     // The send staged both and failed; the count arrives with the draft idle again.
     updateDraft(KEY, { phase: "idle", attachments: getDraft(KEY).attachments.map((x) => ({ ...x, stagedPath: `/att/${x.name}` })) });
-    settlePdf(pdf.id, { pages: 2, thumb: null });
+    settlePdf(pdf.id, 2);
     expect(getDraft(KEY).attachments.map((x) => [x.name, x.pages])).toEqual([
       ["big.png", null],
       ["a.pdf", 2],
@@ -627,10 +629,10 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
       const { [KEY]: moved, ...rest } = s.drafts;
       return { drafts: moved ? { ...rest, "repo-gp": moved } : rest };
     });
-    settlePdf(pdf.id, { pages: 4, thumb: null });
+    settlePdf(pdf.id, 4);
     expect(getDraft("repo-gp").attachments[0]?.pages).toBe(4);
     clearDraft("repo-gp");
-    settlePdf(pdf.id, { pages: 5, thumb: null });
+    settlePdf(pdf.id, 5);
     expect(getDraft("repo-gp").attachments).toEqual([]);
   });
 });

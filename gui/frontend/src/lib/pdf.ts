@@ -77,20 +77,21 @@ export async function loadPdf(data: Blob | ArrayBuffer): Promise<PdfDocument> {
 }
 
 /**
- * A PDF's page count and its first page as a PNG data URL `width` px wide (null when
- * the page did not render). Rejects when the file is not a PDF pdf.js can read.
+ * A PDF's page count, as soon as pdf.js has read the file, and its first page as a PNG data
+ * URL `width` px wide to come (null when the page did not render). Drawing the page waits for
+ * its fonts, a system font among them, which can take seconds to load: what needs only the
+ * count does not wait for it. Rejects when the file is not a PDF pdf.js can read.
  */
-export async function pdfSummary(data: Blob | ArrayBuffer, width = 128): Promise<{ pages: number; thumb: string | null }> {
+export async function pdfSummary(data: Blob | ArrayBuffer, width = 128): Promise<{ pages: number; thumb: Promise<string | null> }> {
   const doc = await loadPdf(data);
-  try {
-    let thumb: string | null = null;
-    try {
-      thumb = (await doc.renderPage(1, width)).toDataURL("image/png");
-    } catch {
-      thumb = null;
-    }
-    return { pages: doc.pages, thumb };
-  } finally {
-    doc.destroy();
-  }
+  const thumb = doc
+    .renderPage(1, width)
+    .then(
+      (canvas) => canvas.toDataURL("image/png"),
+      () => null,
+    )
+    .finally(() => {
+      doc.destroy();
+    });
+  return { pages: doc.pages, thumb };
 }

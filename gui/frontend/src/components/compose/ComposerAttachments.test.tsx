@@ -130,7 +130,7 @@ describe("attachments (compose.spec.ts)", () => {
 
 describe("PDFs (compose.spec.ts)", () => {
   it("a first-page tile with its pages, the preview's size line, sent staged with its pages as [PDF: …]", async () => {
-    vi.mocked(pdfSummary).mockImplementation((file) => Promise.resolve({ pages: (file as File).name === "notes.pdf" ? 1 : 2, thumb: THUMB }));
+    vi.mocked(pdfSummary).mockImplementation((file) => Promise.resolve({ pages: (file as File).name === "notes.pdf" ? 1 : 2, thumb: Promise.resolve(THUMB) }));
     render(<SelectedComposer />);
     await settle();
     expect(screen.getByTestId("composer-attach").getAttribute("aria-label")).toBe("Attach images or PDFs");
@@ -175,8 +175,25 @@ describe("PDFs (compose.spec.ts)", () => {
     expect(args?.attachments).toBe(`${up1?.path ?? ""}\n${up2?.path ?? ""}`);
   });
 
+  it("the pages show while the first page is still drawing, and its picture once it is drawn", async () => {
+    // Drawing waits for the page's fonts, a system font among them, which can take seconds.
+    let drawn: (url: string | null) => void = () => undefined;
+    vi.mocked(pdfSummary).mockResolvedValue({ pages: 30, thumb: new Promise((resolve) => (drawn = resolve)) });
+    render(<SelectedComposer />);
+    await settle();
+    await pick(pdf("book.pdf", 40_000));
+    expect(tiles()[0]?.getAttribute("data-pages")).toBe("30");
+    expect(tiles()[0]?.querySelector("img")).toBeNull();
+    expect(notice()).toBe("book.pdf has 30 pages; Claude reads it page by page");
+    await act(async () => {
+      drawn(THUMB);
+      await Promise.resolve();
+    });
+    expect(tiles()[0]?.querySelector("img")?.getAttribute("src")).toBe(THUMB);
+  });
+
   it("over 20 MB is rejected; over 10 pages goes as a path and says so", async () => {
-    vi.mocked(pdfSummary).mockResolvedValue({ pages: 30, thumb: null });
+    vi.mocked(pdfSummary).mockResolvedValue({ pages: 30, thumb: Promise.resolve(null) });
     render(<SelectedComposer />);
     await settle();
     await pick(pdf("huge.pdf", 21 * 1024 * 1024));

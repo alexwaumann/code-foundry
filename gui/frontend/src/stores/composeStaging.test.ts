@@ -96,8 +96,8 @@ describe("staging as attached", () => {
     expect(getDraft(HOME).attachments[0]?.stagedPath).toBe("/att/1.png");
   });
 
-  it("a PDF is staged once counted, with its count", async () => {
-    pdfSummary.mockResolvedValue({ pages: 3, thumb: null });
+  it("a PDF is staged once counted, with its count, while its first page is still drawing", async () => {
+    pdfSummary.mockResolvedValue({ pages: 3, thumb: new Promise(() => undefined) });
     addAttachments(HOME, [pdf("spec.pdf")]);
     expect(net.stages).toHaveLength(0);
     await flush();
