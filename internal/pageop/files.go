@@ -1,6 +1,7 @@
 package pageop
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -20,10 +21,15 @@ func (d Deps) fileTarget(a *pageapi.FileTarget) error {
 	return nil
 }
 
-// openFile opens the file at path, which fileTarget made absolute. The caller closes it. An
-// error has its code.
-func (d Deps) openFile(path string) (*os.File, fsx.FileContents, error) {
-	f, c, err := d.Files.Open(path)
+// files is Deps.Files for a read made with ctx: it also reads the file that the user showed to
+// the view whose read it is (fsx.GrantOf), which only file.stat and file.read are given
+// (internal/store/plugin grantedReads).
+func (d Deps) files(ctx context.Context) *fsx.Reader { return d.Files.Granting(fsx.GrantOf(ctx)) }
+
+// openFile opens the file at path, which fileTarget made absolute, as a read with ctx may
+// (files). The caller closes it. An error has its code.
+func (d Deps) openFile(ctx context.Context, path string) (*os.File, fsx.FileContents, error) {
+	f, c, err := d.files(ctx).Open(path)
 	switch {
 	case err != nil:
 		return nil, c, fileError(err)

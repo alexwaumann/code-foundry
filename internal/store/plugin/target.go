@@ -31,8 +31,9 @@ type targetScope struct {
 	// While it is watched, the id is made again at each change of the threads and the projects.
 	// When that is another one the watchers go on to the instance it names (surfaceHub.recheck).
 	place func(m *Manager, value string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext)
-	// open checks a placed context and completes it. It may read the disk.
-	open func(m *Manager, model *pluginsdk.UiContext) error
+	// open checks a placed context and completes it, for the tab it is opened in. It may read
+	// the disk.
+	open func(m *Manager, model *pluginsdk.UiContext, at tabView) error
 }
 
 // targetScopes are the scopes that take a target, by name. To give another one a target, add
@@ -65,7 +66,7 @@ func targetKinds(spec pluginsdk.SurfaceSpec) []pageapi.PluginScope {
 }
 
 // target is a surface's target, resolved with uctx: the instance's scope id and its context.
-func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command.Context) (string, pluginsdk.UiContext, error) {
+func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command.Context, at tabView) (string, pluginsdk.UiContext, error) {
 	word, value, ok := strings.Cut(target, ":")
 	kind := pageapi.PluginScope(word)
 	if !ok || !slices.Contains(targetKinds(spec), kind) {
@@ -84,7 +85,7 @@ func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command
 		id, model = t.place(m, value, model, m.tabThread(spec, uctx))
 	}
 	if t.open != nil {
-		err = t.open(m, &model)
+		err = t.open(m, &model, at)
 	}
 	return id, model, err
 }

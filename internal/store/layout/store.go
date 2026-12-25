@@ -176,6 +176,9 @@ func (m *Manager) Apply(ctx context.Context, op core.Op, opts ApplyOptions) (Com
 		m.stopTimer()
 	}
 	m.state, m.rev = next, rev
+	if opts.Committed != nil {
+		opts.Committed(next, rev, res)
+	}
 	m.snap.Store(m.snapshot())
 	m.publish(prev, opts.ClientID, op.OpName(), res)
 	return Commit{Rev: rev, Changed: true, Result: res}, nil

@@ -219,6 +219,38 @@ func TestOneEventPerCommit(t *testing.T) {
 	}
 }
 
+// Committed has the layout of a commit before anybody can hear of it or read it, and nothing
+// for an op that changes nothing.
+func TestCommittedRunsBeforeThePublish(t *testing.T) {
+	b := bus.New()
+	sub := bus.Subscribe[Event](b, 16)
+	defer sub.Close()
+	m := open(t, dbtest.Open(t), b, nil)
+	var told []string
+	opts := ApplyOptions{Committed: func(next *core.State, rev uint64, res core.Result) {
+		_, _, tab := next.FindTab(res.Tab)
+		select {
+		case ev := <-sub.C():
+			t.Errorf("rev %d was published first", ev.Rev)
+		default:
+		}
+		told = append(told, strconv.FormatUint(rev, 10)+" "+tab.Params["path"])
+	}}
+	c, err := m.Apply(t.Context(), &core.OpenSurface{Tab: file("/a.go")}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev := <-sub.C(); ev.Rev != c.Rev || m.Snapshot().Rev != c.Rev {
+		t.Fatalf("published %d, read %d, committed %d", ev.Rev, m.Snapshot().Rev, c.Rev)
+	}
+	if again, err := m.Apply(t.Context(), &core.OpenSurface{Tab: file("/a.go")}, opts); err != nil || again.Changed {
+		t.Fatalf("opened again: %+v, %v", again, err)
+	}
+	if want := []string{"1 /a.go"}; !reflect.DeepEqual(told, want) {
+		t.Errorf("told %q, want %q", told, want)
+	}
+}
+
 // Every delta applied in order to the first snapshot gives the last snapshot: what a
 // client holds after the layout source's snapshot and its live events.
 func TestDeltasRebuildTheSnapshot(t *testing.T) {

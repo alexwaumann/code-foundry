@@ -24,7 +24,8 @@ const PageFilesPrefix = "/page-files/"
 // only credential, as on the media route, since an element sends no header.
 //
 // Every request opens the file by the rules for pages (PageFiles), so an address gives nothing
-// that file.read does not, and what the path leads to by then is checked again.
+// that file.read does not, and what the path leads to by then is checked again. The address of a
+// file that the user showed to the page (fsx.GrantOf) serves it while that grant holds.
 //
 // Unlike the media route (media.go) it sends CORS headers, or a page could show a PDF's
 // address and not read it. Any origin may use them: a plugin's page has the origin "null",
@@ -41,10 +42,12 @@ type PageLinks struct {
 	byKey map[pageLink]string
 }
 
-// pageLink is one address: the path, absolute and cleaned, and the page's life.
+// pageLink is one address: the path, absolute and cleaned, the page's life, and the grant it
+// was given under, if any.
 type pageLink struct {
-	page context.Context
-	path string
+	page  context.Context
+	path  string
+	grant fsx.Grant
 }
 
 // NewPageLinks makes the addresses of files under base, the listener's own address, such as
@@ -61,7 +64,7 @@ func (l *PageLinks) URL(page context.Context, path, revision string) (string, er
 	if err := page.Err(); err != nil {
 		return "", err
 	}
-	link := pageLink{page: page, path: path}
+	link := pageLink{page: fsx.Ungranted(page), path: path, grant: fsx.GrantOf(page)}
 	l.mu.Lock()
 	id, ok := l.byKey[link]
 	if !ok {
@@ -121,7 +124,7 @@ func (l *PageLinks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	f, c, err := l.files.Open(link.path)
+	f, c, err := l.files.Granting(link.grant).Open(link.path)
 	if err != nil || f == nil {
 		if err != nil {
 			l.log.Debug("page file refused", "path", link.path, "err", err)

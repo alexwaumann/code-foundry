@@ -904,6 +904,18 @@
         }
       }
     },
+    "file.show": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "path": {
+          "required": true
+        },
+        "tab": {
+          "required": true
+        }
+      }
+    },
     "file.stat": {
       "noKeybinding": true,
       "args": {

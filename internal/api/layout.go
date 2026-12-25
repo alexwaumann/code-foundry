@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 )
@@ -19,6 +20,7 @@ import (
 type Layout struct {
 	store  layout.Store
 	opened func(ctx context.Context, threadID, path string)
+	shown  func(st *core.State, rev uint64, tab string)
 }
 
 var _ codefoundryv1connect.LayoutServiceHandler = (*Layout)(nil)
@@ -30,6 +32,14 @@ func NewLayout(store layout.Store) *Layout { return &Layout{store: store} }
 // clicked opens no command.
 func (h *Layout) WithOpened(f func(ctx context.Context, threadID, path string)) *Layout {
 	h.opened = f
+	return h
+}
+
+// WithShown tells f of each File tab that the window opens, in the layout that has it, before the
+// window can hear of it: the user opened its file, and so showed it to the tab's view
+// (internal/store/filegrant). Only the window's own credential opens one so.
+func (h *Layout) WithShown(f func(st *core.State, rev uint64, tab string)) *Layout {
+	h.shown = f
 	return h
 }
 
@@ -50,9 +60,20 @@ func (h *Layout) Apply(ctx context.Context, req *connect.Request[v1.ApplyLayoutR
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.store.Apply(ctx, op, layout.ApplyOptions{ClientID: req.Msg.GetClientId()})
+	opts := layout.ApplyOptions{ClientID: req.Msg.GetClientId()}
+	o, _ := op.(*core.OpenSurface)
+	shown := o != nil && o.Tab != nil && o.Tab.Kind == "file" && h.shown != nil && capability.CallerFromContext(ctx).Window
+	if shown {
+		opts.Committed = func(next *core.State, rev uint64, res core.Result) { h.shown(next, rev, res.Tab) }
+	}
+	c, err := h.store.Apply(ctx, op, opts)
 	if err != nil {
 		return nil, layoutError(err)
+	}
+	if shown && !c.Changed {
+		// The tab was open and in front already.
+		snap := h.store.Snapshot()
+		h.shown(snap.State, snap.Rev, c.Result.Tab)
 	}
 	if o, ok := op.(*core.OpenSurface); ok && h.opened != nil && o.Tab.Kind == "file" && o.Tab.Thread != "" {
 		h.opened(ctx, o.Tab.Thread, o.Tab.Params["path"])

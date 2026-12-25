@@ -262,6 +262,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	tempRoots := fsx.TempRoots(st.home)
 	// What pages read, and what a page or a thread attaches by path.
 	pageFiles := preview.PageFiles(st.home, p, tempRoots)
+	// What of those the user showed to a plugin's view of one File tab all the same.
+	shown := openFileGrants(ctx, st.home, p, tempRoots, pageFiles, st.layout, st.settings, events, log.With("store", "filegrant"))
 	threadAPI := api.NewThread(st.thread, events).WithFiles(pageFiles)
 	gitopsAPI := api.NewGitOps(st.gitops, st.prs, st.desktop)
 	ghAPI := api.NewGh(st.gh)
@@ -355,7 +357,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(), Children: children,
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version,
-		Providers: pageReads, FileRefused: pageFiles.Refused, WriteRefused: grants.KeptFromThreads,
+		Providers: pageReads, FileRefused: pageFiles.Refused, FileGrants: shown, WriteRefused: grants.KeptFromThreads,
 		Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
@@ -374,6 +376,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	defer func() { _ = plugins.Close() }()
+	shown.plugins.Store(plugins)
 	// A command of a plugin that does not run says what the plugin needs (plugin/absent.go).
 	commands.SetAbsences(plugins)
 	dataAPI := api.NewData(plugins)
@@ -451,6 +454,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Files:           filesystemAPI,
 		FileEdits:       filesystemAPI,
 		FileWrites:      filesystemAPI,
+		FileShows:       shower{shown.Store},
 		Unsaved:         st.unsaved,
 		Composer:        st.staged,
 		FileExports:     filesystemAPI,
@@ -572,7 +576,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		dictationAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
-		api.NewLayout(st.layout).WithOpened(openedByUser).Route(),
+		api.NewLayout(st.layout).WithOpened(openedByUser).WithShown(shown.opened).Route(),
 		eventsAPI.Route(),
 	}
 	mux := http.NewServeMux()

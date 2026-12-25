@@ -134,7 +134,7 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command,
 		ArgsJSON: msg.ArgsJson, Select: msg.Select, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
 		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved, Yes: msg.Yes, Prefetch: msg.Prefetch,
-		Window: capability.CallerFromContext(ctx).Window,
+		Window: capability.CallerFromContext(ctx).Window, Tab: windowTab(ctx, msg.TabId),
 	})
 	if err != nil {
 		return nil, pageCallError(err)

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
@@ -207,6 +209,43 @@ func TestLayoutTellsOfOpenedFiles(t *testing.T) {
 	open("diff", "s-1")
 	if !slices.Equal(got, []string{"s-1 /w/plan.md"}) {
 		t.Errorf("told of %q, want only the file that a thread opened", got)
+	}
+}
+
+// A File tab that the window opens is shown to its view, from the layout that has it before
+// anybody hears of it. Not one that somebody else opens, nor a tab of another kind.
+func TestLayoutShowsWhatTheWindowOpens(t *testing.T) {
+	f := layouttest.New(bus.New())
+	var got []string
+	h := NewLayout(f).WithShown(func(st *core.State, rev uint64, tab string) {
+		if _, _, found := st.FindTab(tab); found == nil {
+			t.Errorf("told of %s, which its layout lacks", tab)
+		}
+		got = append(got, fmt.Sprint(tab, " ", rev))
+	})
+	window := capability.WithCaller(t.Context(), capability.Caller{Window: true})
+	open := func(ctx context.Context, kind, path string) string {
+		t.Helper()
+		op := &v1.LayoutOp{Op: &v1.LayoutOp_OpenSurface{OpenSurface: &v1.OpenSurfaceOp{
+			Tab: &v1.LayoutTab{Kind: kind, Params: map[string]string{"path": path, "project": "p-1", "worktree": "/w"}},
+		}}}
+		res, err := h.Apply(ctx, connect.NewRequest(&v1.ApplyLayoutRequest{Op: op}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetTabId()
+	}
+	first := open(window, "file", "/h/.npmrc")
+	want := []string{fmt.Sprint(first, " ", f.Snapshot().Rev)}
+	open(capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}), "file", "/h/.netrc")
+	open(t.Context(), "file", "/h/.pypirc")
+	open(window, "diff", "/w/a.go")
+	// Opened again where it is in front, it is shown again.
+	open(window, "file", "/h/.pypirc")
+	again := open(window, "file", "/h/.pypirc")
+	want = append(want, fmt.Sprint(again, " ", f.Snapshot().Rev), fmt.Sprint(again, " ", f.Snapshot().Rev))
+	if !slices.Equal(got, want) {
+		t.Errorf("shown %q, want %q", got, want)
 	}
 }
 

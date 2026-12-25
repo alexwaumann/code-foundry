@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
@@ -25,7 +26,8 @@ func (h *Plugin) WatchFrontendResources(ctx context.Context, req *connect.Reques
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	q := req.Msg
-	w, err := h.surfaces.WatchFrontendResources(ctx, plugin.FrontendCall{Instance: q.Instance, Version: q.Version, Binding: q.Binding}, q.Session)
+	w, err := h.surfaces.WatchFrontendResources(ctx, plugin.FrontendCall{Instance: q.Instance, Version: q.Version, Binding: q.Binding,
+		Window: capability.CallerFromContext(ctx).Window, Tab: windowTab(ctx, q.TabId)}, q.Session)
 	if err != nil {
 		return pageCallError(err)
 	}

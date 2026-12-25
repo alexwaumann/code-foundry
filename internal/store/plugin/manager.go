@@ -119,8 +119,12 @@ type Options struct {
 	Facts   FactSource
 	Emitter command.Emitter
 	// FileRefused reports whether pages may not read the file at path, following symlinks.
-	// No file surface opens for one, so the app shows it with its own view. Nil refuses none.
+	// No file surface opens for one, so the app shows it with its own view, unless the user
+	// showed it in the File tab (FileGrants). Nil refuses none.
 	FileRefused func(path string) bool
+	// FileGrants are the files that pages may not read and that the user showed to the view of
+	// a File tab (internal/store/filegrant). Nil: none was.
+	FileGrants FileGrants
 	// WriteRefused reports a folder that plugin copy writes nothing in, however it is
 	// spelled: Code Foundry's own (preview.Floor.KeptFromThreads). Nil refuses none.
 	WriteRefused func(dir string) bool

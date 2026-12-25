@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -251,6 +252,10 @@ type pageCall struct {
 	// file is that of the File tab that a plugin's view draws, where its links lead, for an
 	// operation on it (pageapi.OwnFile, FileGuard); "" for anybody else.
 	file string
+	// grant is the file of that tab that the user showed to its view, which pages may not read,
+	// for the reads that take it (grantedReads); nil for none. A read under it is read for that
+	// page alone.
+	grant fsx.Grant
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -302,9 +307,12 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		if drop != nil {
 			key.args += " kept" + dropKey
 		}
+		if call.grant != nil {
+			key.args += fmt.Sprintf("\x00grant %p", call.grant) // what is read under it is that page's alone
+		}
 		if b, ok := r.(PageBound[A, V]); ok && call.page != nil {
 			key.args += fmt.Sprintf("\x00page %p", call.page) // what is for one page is not another's
-			all, page := read, call.page
+			all, page := read, fsx.WithGrant(call.page, call.grant)
 			read = func(ctx context.Context, a A) (V, error) {
 				v, err := all(ctx, a)
 				if err != nil {
@@ -325,7 +333,7 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 			key:     key,
 			unnamed: ok && !n.Names(args),
 			read: func(ctx context.Context) (json.RawMessage, error) {
-				v, err := read(ctx, args)
+				v, err := read(fsx.WithGrant(ctx, call.grant), args)
 				if err != nil {
 					return nil, err
 				}

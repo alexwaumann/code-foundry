@@ -31,7 +31,8 @@ func (p fileStat) Normalize(a *pageapi.FileTarget) error {
 }
 
 func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileInfo, error) {
-	c, err := p.Files.Stat(a.Path)
+	files := p.files(ctx)
+	c, err := files.Stat(a.Path)
 	if err != nil {
 		return pageapi.FileInfo{}, fileError(err)
 	}
@@ -48,7 +49,7 @@ func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileI
 	out.Exists, out.RealPath, out.Dir, out.ModifiedAt, out.Etag = true, c.RealPath, c.IsDir, c.ModifiedAt, c.Revision
 	if !c.IsDir {
 		out.Size, out.MIME, out.Media = int(c.Size), c.MIMEType, mediaKind(c.MIMEType)
-		out.Viewable, _ = p.Files.Roots.Probe("", c.Path)
+		out.Viewable, _ = files.Roots.Probe("", c.Path)
 		// The page may read this file, so it may know as much. No watch reads it: it is asked
 		// again only when its state on the disk is another one.
 		_, err := p.CheckEdit(ctx, "", c.Path)
@@ -64,12 +65,13 @@ type FileLinks interface {
 }
 
 // ForPage gives a page's read the address of the file for that page. Opened and not only
-// looked at: an address of a file that cannot be read is of no use.
+// looked at: an address of a file that cannot be read is of no use. One that the user showed to
+// the page (fsx.GrantOf) is served under the same grant.
 func (p fileStat) ForPage(page context.Context, _ pageapi.FileTarget, v pageapi.FileInfo) (pageapi.FileInfo, error) {
 	if !v.Exists || v.Dir || p.Links == nil {
 		return v, nil
 	}
-	f, c, err := p.openFile(v.Path)
+	f, c, err := p.openFile(page, v.Path)
 	if err != nil {
 		return v, nil
 	}

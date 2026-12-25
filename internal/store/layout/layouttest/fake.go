@@ -87,6 +87,9 @@ func (f *Fake) Apply(_ context.Context, op core.Op, opts layout.ApplyOptions) (l
 	if layout.Unchanged(f.snap.State, next) {
 		return layout.Commit{Rev: f.snap.Rev, Result: res}, nil
 	}
+	if opts.Committed != nil {
+		opts.Committed(next, f.snap.Rev+1, res)
+	}
 	return layout.Commit{Rev: f.commit(next, opts.ClientID, op.OpName(), res), Changed: true, Result: res}, nil
 }
 

@@ -389,6 +389,10 @@ message SurfaceRef {
   // tab shows, file:/absolute/path, with its thread in context.
   // The host validates it against the manifest on every open and restore.
   string target = 5;
+  // The layout tab that the window opens it in. Only the window's own credential is heard: a
+  // File tab's file that pages may not read opens only in the tab that the user showed it in
+  // (file.show), and is refused with FileNotShown in any other.
+  string tab_id = 6;
 }
 
 enum SurfacePhase {
@@ -530,6 +534,8 @@ message CallFrontendRequest {
   // takes it whole. None is the whole value, and a path that is not declared is refused. A
   // prefetch needs none: the daemon keeps the whole value, whatever the next read selects.
   repeated string select = 12;
+  // The layout tab that the page is in, as SurfaceRef.tab_id.
+  string tab_id = 13;
 }
 
 message PrefetchResourceRequest {
@@ -583,6 +589,8 @@ message WatchFrontendResourcesRequest {
   string binding = 3;
   // Made by the window, another one for every stream it opens.
   string session = 4;
+  // The layout tab that the page is in, as SurfaceRef.tab_id.
+  string tab_id = 5;
 }
 
 message ChangePageWatchesRequest {
@@ -653,6 +661,11 @@ message PageWatchValue {
   // has from the last stream.
   bool cleared = 6;
 }
+
+// FileNotShown is the error detail of WatchSurface for a File tab whose file pages may not read,
+// such as ~/.npmrc, and the user has not shown in that tab: the window shows a Show button in
+// place of the view, which calls file.show.
+message FileNotShown {}
 
 // PageCallFailure is the error detail of a page's call that was refused or failed.
 message PageCallFailure {
