@@ -141,8 +141,7 @@ export async function getPageKeys(identity: ArtifactIdentity, ctx: UiContextView
   return { revision: page.etag, keys: (page.credentials ?? []).map((c) => ({ key: c.key, service: c.service ?? "" })) };
 }
 
-/** Ask for the entry the host verified, never the contents of a navigable
- * preview URL. v0.29.0 does not send it, and can only serve ordinary previews. */
+/** Ask for the entry the host verified, never the contents of a navigable preview URL. */
 export async function getArtifactDocument(
   identity: ArtifactDocument,
   signal: AbortSignal,

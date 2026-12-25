@@ -1683,8 +1683,6 @@ describe("custom plugin pages", () => {
     await send(update(2));
     const first = mount();
     receive(first, { type: "cf:view:ready" });
-    receive(first, { type: "cf:view:remember", state: [7, 1] });
-    receive(first, { type: "cf:view:remember", state: "x".repeat(8193) });
     chooseTabItem(tab.id, "Plugin details");
     expect(messages).toContainEqual({ type: "close", id: first });
     expect(screen.getByRole("heading", { name: "Compare" })).toBeTruthy();
@@ -1696,7 +1694,7 @@ describe("custom plugin pages", () => {
     expect(next).not.toBe(first);
     receive(first, { type: "cf:view:failed" });
     receive(next, { type: "cf:view:ready" });
-    expect(lastPost()).toMatchObject({ type: "post", id: next, data: { state: [7, 1] } });
+    expect(lastPost()).toMatchObject({ type: "post", id: next, data: { type: "cf:view:snapshot", state: null } });
     await send(update(3, "<p>Different document</p>"));
     expect(mount()).not.toBe(next);
     await send(update(4, html));

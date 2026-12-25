@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentHitView, SearchEntryView, SearchWatchEventView } from "@/api/search";
+import type { AgentHitView, SearchEntryView } from "@/api/search";
 import type { ThreadItemView } from "@/api/thread";
 import type { SearchResultView } from "@/api/threadSearch";
 import { HEARTBEAT, type Heartbeat } from "@/api/stream";
@@ -66,11 +66,11 @@ class Feed<T> {
   }
 }
 
-const watches = new Map<string, Feed<SearchWatchEventView>>();
+const watches = new Map<string, Feed<SearchEntryView>>();
 const watchOf = (id: string) => {
   let f = watches.get(id);
   if (!f) {
-    f = new Feed<SearchWatchEventView>();
+    f = new Feed<SearchEntryView>();
     watches.set(id, f);
   }
   return f;
@@ -177,7 +177,7 @@ async function startShown(e: SearchEntryView = entry()): Promise<void> {
   await type(e.query);
   key("Enter");
   await settle(20);
-  watchOf(e.id).push({ kind: "snapshot", version: e.version, entry: e });
+  watchOf(e.id).push(e);
   await settle(20);
 }
 
@@ -219,7 +219,7 @@ describe("opened on a search (the sidebar's row)", () => {
     await openOn(e);
     expect(dialog().dataset.mode).toBe("agent");
     expect(input().value).toBe("which threads fixed the badge?");
-    watchOf("q-7").push({ kind: "snapshot", version: e.version, entry: e });
+    watchOf("q-7").push(e);
     await settle(20);
     expect(hitRows()).toHaveLength(2);
     expect(answerSelected()).toBe(true);
@@ -231,7 +231,7 @@ describe("opened on a search (the sidebar's row)", () => {
   it("with no answer it opens on the first hit", async () => {
     const e = done({ id: "q-7", answer: "", hits: [hit(1), hit(2)] });
     await openOn(e);
-    watchOf("q-7").push({ kind: "snapshot", version: e.version, entry: e });
+    watchOf("q-7").push(e);
     await settle(20);
     expect(selectedHit()).toBe("1");
   });
@@ -262,7 +262,7 @@ describe("opened on a search (the sidebar's row)", () => {
     await close();
     now.mockReturnValue(t0 + 60_000);
     await openOn({ ...e, unseen: true });
-    watchOf(e.id).push({ kind: "snapshot", version: e.version + 1, entry: e });
+    watchOf(e.id).push(e);
     await settle(20);
     expect(selectedHit()).toBe("2");
   });
@@ -272,12 +272,12 @@ describe("opened on a search (the sidebar's row)", () => {
     await openOn(e);
     expect(input().value).toBe("still going?");
     expect(startAgentSearch).not.toHaveBeenCalled();
-    watchOf("q-r").push({ kind: "snapshot", version: e.version, entry: e });
+    watchOf("q-r").push(e);
     await settle(20);
     expect(invocationsOf("search.seen")).toHaveLength(0);
     expect(selectedHit()).toBe("1");
     const end = done({ id: "q-r", query: "still going?", unseen: true, version: e.version + 1 });
-    watchOf("q-r").push({ kind: "snapshot", version: end.version, entry: end });
+    watchOf("q-r").push(end);
     await settle(20);
     expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-r" }]);
     // Its first hit was no choice: the end still selects the Answer row.

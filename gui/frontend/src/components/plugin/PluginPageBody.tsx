@@ -213,7 +213,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, gesture]);
   const shared = useSharedPreferences(instance);
   const [sharedSeq, setSharedSeq] = useState(0);
-  const saved = useRef<unknown>(tabState(identity)?.state ?? null);
+  const saved = useRef<unknown>(null);
   const [loaded, setLoaded] = useState(!id);
   // Read once for the target, in parallel with WebKit startup. A model
   // refresh or a new run of the plugin must never replace the page's latest edits with an old read.
@@ -417,10 +417,10 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       rememberTab(tabId, identity, { draft: msg.state });
       return kept;
     }
+    // Every page the daemon sends has a binding, and only it keeps preferences.
+    if (!id) return failed("unavailable", "this page has nowhere to keep its preferences");
     if (of === instance) saved.current = msg.state;
-    if (id) return savePreferences(of, id, json);
-    rememberTab(tabId, identity, { state: msg.state });
-    return kept;
+    return savePreferences(of, id, json);
   }
 
   // Behind the effects that give the page its target, which it must have first.

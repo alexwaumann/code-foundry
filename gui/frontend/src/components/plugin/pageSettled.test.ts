@@ -76,14 +76,6 @@ it("costs a page nothing that watches nothing, or has no value yet and no stream
   expect(asked()).toBe(0);
 });
 
-it("does not wait for a daemon without the call (v0.29.0), which an update leaves running", async () => {
-  await open(1);
-  watchDaemon.settle = () => Promise.reject(new ConnectError("HTTP 404", Code.Unimplemented));
-  act();
-  await pass();
-  expect(heard).toEqual(["done"]);
-});
-
 it("has the daemon know of every watch before it asks", async () => {
   await open(1);
   let known!: () => void;

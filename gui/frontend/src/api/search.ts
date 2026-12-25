@@ -87,14 +87,6 @@ export interface SearchActivityView {
   unseenHits: number;
 }
 
-/** A Watch event: the entry whole, or a change to it. Versions grow by one per change. */
-export type SearchWatchEventView =
-  | { kind: "snapshot"; version: number; entry: SearchEntryView }
-  | { kind: "step"; version: number; step: AgentStepView }
-  | { kind: "hit"; version: number; hit: AgentHitView }
-  | { kind: "answer"; version: number; text: string }
-  | { kind: "status"; version: number; status: SearchStatusView; error: string; finishedAtMs: number | null; costUsd: number; durationMs: number; unseen: boolean };
-
 const statuses: Record<SearchStatus, SearchStatusView> = {
   [SearchStatus.UNSPECIFIED]: "done",
   [SearchStatus.RUNNING]: "running",
@@ -175,11 +167,11 @@ export async function getSearch(id: string, conn?: DaemonConnection): Promise<Se
 }
 
 /**
- * search.list --search id followed: the entry whole on each change, as a snapshot whose
- * version counts the values of this follow. It ends after a value of an ended search, as the
- * old stream ended after the status, and throws when the search is forgotten.
+ * search.list --search id followed: the entry whole on each change, its version counting the
+ * values of this follow. It ends after a value of an ended search, and throws when the search
+ * is forgotten.
  */
-export async function* watchSearch(id: string, signal: AbortSignal, conn?: DaemonConnection): AsyncGenerator<SearchWatchEventView | Heartbeat> {
+export async function* watchSearch(id: string, signal: AbortSignal, conn?: DaemonConnection): AsyncGenerator<SearchEntryView | Heartbeat> {
   let version = 0;
   const gone = (f: PageFailure<never>) => {
     throw new FailedRead(f);
@@ -190,7 +182,7 @@ export async function* watchSearch(id: string, signal: AbortSignal, conn?: Daemo
     } else if (v) {
       version++;
       const entry = toSearchEntryView(v, version);
-      yield { kind: "snapshot", version, entry };
+      yield entry;
       if (entry.status !== "running") return;
     }
   }

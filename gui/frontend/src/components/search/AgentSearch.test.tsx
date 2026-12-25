@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AgentHitView, SearchEntryView, SearchWatchEventView } from "@/api/search";
+import type { AgentHitView, SearchEntryView } from "@/api/search";
 import type { ThreadItemView } from "@/api/thread";
 import type { SearchResultView } from "@/api/threadSearch";
 import { HEARTBEAT, type Heartbeat } from "@/api/stream";
@@ -66,11 +66,11 @@ class Feed<T> {
   }
 }
 
-const watches = new Map<string, Feed<SearchWatchEventView>>();
+const watches = new Map<string, Feed<SearchEntryView>>();
 const watchOf = (id: string) => {
   let f = watches.get(id);
   if (!f) {
-    f = new Feed<SearchWatchEventView>();
+    f = new Feed<SearchEntryView>();
     watches.set(id, f);
   }
   return f;
@@ -192,7 +192,7 @@ async function startShown(e: SearchEntryView = entry()): Promise<void> {
   await type(e.query);
   key("Enter");
   await settle(20);
-  watchOf(e.id).push({ kind: "snapshot", version: e.version, entry: e });
+  watchOf(e.id).push(e);
   await settle(20);
 }
 
@@ -309,11 +309,15 @@ describe("Agent search", () => {
     expect(screen.getByTestId("agent-results").dataset.status).toBe("running");
     const w = watchOf("q-1");
     w.push(
-      { kind: "step", version: 2, step: { index: 0, kind: "search", done: false, failed: false, text: "Searching rerun refetch…", query: "rerun refetch", threadName: "" } },
-      { kind: "step", version: 3, step: { index: 0, kind: "search", done: true, failed: false, text: "Searched rerun refetch · 6 hits", query: "rerun refetch", threadName: "" } },
-      { kind: "step", version: 4, step: { index: 1, kind: "read", done: false, failed: false, text: "Reading gh granular events…", query: "", threadName: "gh granular events" } },
-      { kind: "step", version: 5, step: { index: 2, kind: "search", done: true, failed: true, text: "Searched x · failed", query: "x", threadName: "" } },
-      { kind: "hit", version: 6, hit: hit(1) },
+      entry({
+        version: 2,
+        steps: [
+          { index: 0, kind: "search", done: true, failed: false, text: "Searched rerun refetch · 6 hits", query: "rerun refetch", threadName: "" },
+          { index: 1, kind: "read", done: false, failed: false, text: "Reading gh granular events…", query: "", threadName: "gh granular events" },
+          { index: 2, kind: "search", done: true, failed: true, text: "Searched x · failed", query: "x", threadName: "" },
+        ],
+        hits: [hit(1)],
+      }),
     );
     await settle(20);
     expect(screen.getAllByTestId("agent-step").map((s) => [s.dataset.state, s.textContent])).toEqual([
@@ -386,12 +390,12 @@ describe("Agent search", () => {
   it("a run's end selects the Answer row; hits arriving before it behave as they did", async () => {
     await open();
     await startShown();
-    watchOf("q-1").push({ kind: "hit", version: 2, hit: hit(1) }, { kind: "hit", version: 3, hit: hit(2) }, { kind: "answer", version: 4, text: "It did [1]." });
+    watchOf("q-1").push(entry({ version: 2, hits: [hit(1)] }), entry({ version: 3, hits: [hit(1), hit(2)] }), entry({ version: 4, hits: [hit(1), hit(2)], answer: "It did [1]." }));
     await settle(20);
     // The answer has come but the run goes on: no row yet.
     expect(answerRow()).toBeNull();
     expect(selectedHit()).toBe("1");
-    watchOf("q-1").push({ kind: "status", version: 5, status: "done", error: "", finishedAtMs: 1, costUsd: 0, durationMs: 1000, unseen: false });
+    watchOf("q-1").push(entry({ version: 5, hits: [hit(1), hit(2)], answer: "It did [1].", status: "done", finishedAtMs: 1, durationMs: 1000 }));
     await settle(20);
     expect(answerSelected()).toBe(true);
     expect(selectedHit()).toBeUndefined();
@@ -400,11 +404,11 @@ describe("Agent search", () => {
   it("a hit the user picked while it ran stays selected when it ends", async () => {
     await open();
     await startShown();
-    watchOf("q-1").push({ kind: "hit", version: 2, hit: hit(1) }, { kind: "hit", version: 3, hit: hit(2) });
+    watchOf("q-1").push(entry({ version: 2, hits: [hit(1)] }), entry({ version: 3, hits: [hit(1), hit(2)] }));
     await settle(20);
     key("ArrowDown");
     expect(selectedHit()).toBe("2");
-    watchOf("q-1").push({ kind: "answer", version: 4, text: "It did [1]." }, { kind: "status", version: 5, status: "done", error: "", finishedAtMs: 1, costUsd: 0, durationMs: 1000, unseen: false });
+    watchOf("q-1").push(entry({ version: 4, hits: [hit(1), hit(2)], answer: "It did [1]." }), entry({ version: 5, hits: [hit(1), hit(2)], answer: "It did [1].", status: "done", finishedAtMs: 1, durationMs: 1000 }));
     await settle(20);
     expect(answerRow()).toBeTruthy();
     expect(selectedHit()).toBe("2");
@@ -620,7 +624,7 @@ describe("restore and Recent searches", () => {
 
     await open();
     expect(input().value).toBe("where did we decide it?");
-    watchOf("q-1").push({ kind: "snapshot", version: 9, entry: done() });
+    watchOf("q-1").push(done());
     await settle(20);
     expect(hitRows()).toHaveLength(3);
     expect(answerSelected()).toBe(true);
@@ -646,7 +650,7 @@ describe("restore and Recent searches", () => {
     await settle(10);
     expect(startAgentSearch).toHaveBeenCalledTimes(1);
     await answer(entry());
-    watchOf("q-1").push({ kind: "snapshot", version: 1, entry: entry() });
+    watchOf("q-1").push(entry());
     await settle(20);
     expect(screen.getByTestId("agent-results").dataset.status).toBe("running");
     await close();
@@ -674,7 +678,7 @@ describe("restore and Recent searches", () => {
     fireEvent.click(cue);
     await settle(10);
     expect(input().value).toBe("what did we pin?");
-    watchOf("q-9").push({ kind: "snapshot", version: 9, entry: done({ id: "q-9", query: "what did we pin?", unseen: true, hits: [hit(1)] }) });
+    watchOf("q-9").push(done({ id: "q-9", query: "what did we pin?", unseen: true, hits: [hit(1)] }));
     await settle(20);
     expect(hitRows()).toHaveLength(1);
     expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-9" }]);
@@ -701,7 +705,7 @@ describe("restore and Recent searches", () => {
     expect(dialog().dataset.mode).toBe("agent");
     expect(input().value).toBe("where did we decide it?");
     expect([input().selectionStart, input().selectionEnd]).toEqual([0, input().value.length]);
-    watchOf("q-1").push({ kind: "snapshot", version: 10, entry: done({ version: 10, hits: [hit(1, { opened: true }), hit(2), hit(3)] }) });
+    watchOf("q-1").push(done({ version: 10, hits: [hit(1, { opened: true }), hit(2), hit(3)] }));
     await settle(20);
     expect(selectedHit()).toBe("2");
     await close();
@@ -722,7 +726,7 @@ describe("restore and Recent searches", () => {
     await close();
     expect(useSearchDialogStore.getState().session?.selectedN).toBe(ANSWER_ROW);
     await open();
-    watchOf("q-1").push({ kind: "snapshot", version: 9, entry: done() });
+    watchOf("q-1").push(done());
     await settle(20);
     expect(answerSelected()).toBe(true);
     expect(screen.getByTestId("agent-answer-pane")).toBeTruthy();
@@ -736,10 +740,10 @@ describe("restore and Recent searches", () => {
     await close();
     expect(useSearchDialogStore.getState().session?.selectedN).toBe(2);
     await open();
-    watchOf("q-1").push({ kind: "snapshot", version: 9, entry: done() });
+    watchOf("q-1").push(done());
     await settle(20);
     expect(selectedHit()).toBe("2");
-    watchOf("q-1").push({ kind: "snapshot", version: 10, entry: done({ version: 10, unseen: false }) });
+    watchOf("q-1").push(done({ version: 10, unseen: false }));
     await settle(20);
     expect(selectedHit()).toBe("2");
   });
@@ -747,13 +751,13 @@ describe("restore and Recent searches", () => {
   it("closed while it ran on the first hit, reopened after it ended: the Answer row", async () => {
     await open();
     await startShown();
-    watchOf("q-1").push({ kind: "hit", version: 2, hit: hit(1) });
+    watchOf("q-1").push(entry({ version: 2, hits: [hit(1)] }));
     await settle(20);
     expect(selectedHit()).toBe("1");
     await close();
     expect(useSearchDialogStore.getState().session?.selectedN).toBeNull();
     await open();
-    watchOf("q-1").push({ kind: "snapshot", version: 9, entry: done() });
+    watchOf("q-1").push(done());
     await settle(20);
     expect(answerSelected()).toBe(true);
   });
@@ -765,7 +769,7 @@ describe("restore and Recent searches", () => {
     await settle(20);
     expect(input().value).toBe("what did we pin?");
     expect(dialog().dataset.mode).toBe("agent");
-    watchOf("q-9").push({ kind: "snapshot", version: 9, entry: done({ id: "q-9", query: "what did we pin?", unseen: true }) });
+    watchOf("q-9").push(done({ id: "q-9", query: "what did we pin?", unseen: true }));
     await settle(20);
     expect(hitRows()).toHaveLength(3);
     expect(answerSelected()).toBe(true);
@@ -824,7 +828,7 @@ describe("restore and Recent searches", () => {
     await settle(10);
     expect(dialog().dataset.mode).toBe("agent");
     expect(input().value).toBe("where did we decide it?");
-    watchOf("q-1").push({ kind: "snapshot", version: 9, entry: done() });
+    watchOf("q-1").push(done());
     await settle(20);
     expect(hitRows()).toHaveLength(3);
     expect(startAgentSearch).not.toHaveBeenCalled();
