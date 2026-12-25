@@ -78,6 +78,7 @@ func newAskingFixture(t *testing.T) askingFixture {
 	f := askingFixture{reg: newRegistry(), queue: &userQueue{}, act: &commandtest.Action{Actions: []*v1.Action{{Id: "a1", ProjectId: "r1", Name: "test", Command: "make test"}}},
 		term: &commandtest.Terminal{Terminals: []*v1.Terminal{
 			{Id: "t-shell", Argv: []string{shell, "-l"}, Cwd: actFeat, LastCommand: "make release", Labels: termlabel.Shell("s-1", "r1", actFeat)},
+			{Id: "t-dev", Argv: []string{"make", "dev"}, Cwd: actFeat, Labels: termlabel.Shell("s-1", "r1", actFeat)},
 		}}}
 	projects := &commandtest.Project{Projects: actionProjects}
 	threads := &commandtest.Thread{Current: &v1.Thread{ProjectId: "r1", WorktreePath: actFeat}}
@@ -104,11 +105,12 @@ func (f askingFixture) ran() int {
 }
 
 // The commands that ask the user before they run for a thread, and those that ask in every
-// thread. Taking one off lets a sandboxed thread past its sandbox, or speak for the user;
+// thread (and, of the first, plugin.enable and plugin.install when it is the user's consent). Taking one off lets a sandboxed thread past its sandbox, or speak for the user;
 // adding one has the user asked more often. Both are the user's decision
 // (docs/PLUGIN-ACTIONS.md "What asks first").
 var (
-	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.enable", "plugin.install", "settings.reset", "settings.set", "skill.install", "terminal.new", "terminal.quick", "terminal.send", "thread.edit", "thread.new"}
+	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.enable", "plugin.install", "plugin.update", "settings.reset", "settings.set",
+		"skill.enable", "skill.install", "skill.setup", "skill.update", "terminal.new", "terminal.quick", "terminal.send", "thread.edit", "thread.new"}
 	asksAnyThread = []string{"app.restart", "daemon.stop", "plugin.uninstall", "project.delete", "project.remove", "thread.remove", "workspace.edit", "workspace.remove"}
 )
 
@@ -224,6 +226,7 @@ func TestWhatIsAsked(t *testing.T) {
 			map[string]string{"terminal": "t-shell", "run": "make release"}},
 		{"a line for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "run": "ls"}, "ls", "does not get its output", nil,
 			map[string]string{"terminal": "t-shell", "run": "ls"}},
+		{"a shell's program again", "terminal.new", map[string]string{"replace": "t-dev"}, "make dev", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, "make", "dev"), nil},
 		{"in the quick terminal", "terminal.quick", map[string]string{"run": "make"}, "make", "Runs in " + actFeat, run(actFeat, shell, "-lc", "make"), nil},
 		{"a new action", "action.add", map[string]string{"name": "ship", "command": "make ship", "on-worktree-create": "true"}, "make ship", "also runs by itself", nil,
 			map[string]string{"name": "ship", "command": "make ship", "icon": "play", "project": "r1", "mode": "terminal", "on-worktree-create": "true"}},

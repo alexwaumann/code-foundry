@@ -354,11 +354,13 @@ function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd
  * newTerminalAsk (asks_terminal.go): terminal.new's question for a call with a command line. The
  * command gets a terminal of its own rather than a shell with the line typed in, so that all of
  * its text is that command's. --replace only says where it runs, and --no-thread runs it in the
- * home folder.
+ * home folder. --replace alone starts the old shell's program again: a login shell asks nothing,
+ * and any other is a command line.
  */
 function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>): MockAsk | null {
   let argv = words(a, "argv");
   let line = runInput(a.run ?? "");
+  if (argv.length === 0 && line === "" && a.replace) argv = againArgv(world, a.replace);
   let arg = "run";
   if (argv.length === 0 && line === "") return null; // a shell for the user, with nothing in it
   if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into");
@@ -366,6 +368,13 @@ function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<stri
   else [arg, line] = ["argv", quoteArgs(argv)];
   shown(arg, line);
   return runAsk(argv, line, askOwner(world, ctx, a));
+}
+
+/** againArgv: what terminal.new --replace starts again of shell id; none for a login shell, or for a shell that is not there (the call refuses it). */
+function againArgv(world: World, id: string): string[] {
+  const t = world.terms.get(id);
+  if (!t || !isShell(t.labels) || resetDetail(t) === "") return [];
+  return [...t.argv];
 }
 
 /** askOwner: where terminal.new would start the shell. */

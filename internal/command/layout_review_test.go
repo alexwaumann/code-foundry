@@ -137,20 +137,21 @@ func TestDraftsAreTheUsers(t *testing.T) {
 	}
 }
 
-// terminal.new --replace starts the old terminal's argv again, so an unnamed caller's question shows a
-// command line that is not the plain shell's. Nobody else is asked.
+// terminal.new --replace starts the old terminal's argv again, so an unnamed caller's question, and
+// a page's in a sandboxed thread, shows a command line that is not the plain shell's. The user is
+// not asked.
 func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 	t.Setenv("SHELL", "/bin/zsh")
 	for _, tt := range []struct {
-		name string
-		argv []string
-		uctx command.Context
-		asks bool
+		name  string
+		argv  []string
+		uctx  command.Context
+		shows string // in the question, "" for none
 	}{
-		{"a page resets a custom command line", []string{"node", "server.js"}, fromPage, false},
-		{"an unnamed caller resets a custom command line", []string{"node", "server.js", "--port", "3000"}, command.Context{Origin: command.OriginUnknown}, true},
-		{"the window resets a custom command line", []string{"node", "server.js"}, fromApp, false},
-		{"a thread resets a custom command line", []string{"node", "server.js"}, fromThread, false},
+		{"a page resets a custom command line", []string{"node", "server.js"}, fromPage, "node server.js"},
+		{"an unnamed caller resets a custom command line", []string{"node", "server.js", "--port", "3000"}, command.Context{Origin: command.OriginUnknown}, `"node" "server.js" "--port" "3000"`},
+		{"the window resets a custom command line", []string{"node", "server.js"}, fromApp, ""},
+		{"the user's terminal resets a custom command line", []string{"node", "server.js"}, fromThread, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t-old", Argv: tt.argv, Cwd: "/w",
@@ -161,16 +162,16 @@ func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 			}
 			_, err := reg.Invoke(context.Background(), tt.uctx, "terminal.new", map[string]string{"replace": "t-old"})
 			var ce *command.ConfirmError
-			if asked := errors.As(err, &ce); asked != tt.asks {
-				t.Fatalf("asked %v (%v); want %v", asked, err, tt.asks)
+			if asked := errors.As(err, &ce); asked != (tt.shows != "") {
+				t.Fatalf("asked %v (%v); want %v", asked, err, tt.shows != "")
 			}
-			if !tt.asks {
+			if tt.shows == "" {
 				if err != nil {
 					t.Fatal(err)
 				}
 				return
 			}
-			if !strings.Contains(ce.Message, `"node" "server.js" "--port" "3000"`) {
+			if !strings.Contains(ce.Message, tt.shows) {
 				t.Errorf("the question does not show the command line:\n%s", ce.Message)
 			}
 			if len(creates(term.Requests())) != 0 {

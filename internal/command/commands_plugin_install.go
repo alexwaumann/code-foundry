@@ -83,7 +83,7 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 			Description: "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable."}},
 		Args: []ArgSpec{
 			{Name: "ref", Type: String, Required: true, Positional: true, Description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"},
-			{Name: "enable", Type: Bool, Description: "Enable it afterwards (asks; --yes confirms)"},
+			{Name: "enable", Type: Bool, Description: "Enable it afterwards (asks; --yes confirms in your own terminal, and a thread's call asks you)"},
 			{Name: "watch", Type: Bool, Description: "With a folder: enable it, build it now and watch it for source and page changes " +
 				"(kept across daemon restarts; --watch=false stops; not given: as it was)"},
 			{Name: "build", Type: String, Description: "With a folder: the build command the watch runs there with your login shell (default: make build for executables, no build for frontend pages)"},

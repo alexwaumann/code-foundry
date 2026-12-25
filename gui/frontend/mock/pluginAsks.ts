@@ -1,5 +1,5 @@
 /**
- * What a sandboxed thread's install, enable or link of a plugin asks the user first
+ * What a sandboxed thread's install, enable, link or update of a plugin asks the user first
  * (internal/command asks_plugin.go): what it is, where it comes from and what it can do then,
  * and the call that a yes makes, pinned to what was shown. skill.install's is mock/skills.ts's.
  */
@@ -86,6 +86,33 @@ export function enablePluginAsk(world: World, a: Record<string, string>): MockAs
     Object.assign(ask, { command: build, title: `Enable the plugin ${pluginTitle(p)} and run its build outside the sandbox?`, allow: "Enable and build", note: `${note} ${buildNote(p.devPath ?? "")}` });
   }
   return ask;
+}
+
+/**
+ * updatePluginAsk: plugin.update's question, when a plugin that is on has a newer version on offer: the new code runs at
+ * once. One that is off runs nothing until it is enabled, which asks.
+ */
+export function updatePluginAsk(world: World, a: Record<string, string>): MockAsk | null {
+  if (yes(a, "check")) return null;
+  const name = a.plugin ?? "";
+  const on = world.plugins.offered(name).filter((u) => !u.hostVersion && !u.installedFrom && !u.error && world.plugins.pluginMsg(u.name)?.enabled !== false);
+  if (on.length === 0) return null;
+  for (const u of on) shown("plugin", `${u.name}${u.version}${u.registry}`);
+  const version = (u: (typeof on)[number]) => `${u.currentVersion.replace(/^v/, "")} to ${u.version.replace(/^v/, "")}, from the registry ${u.registry}`;
+  const [first] = on;
+  if (name && first) {
+    return {
+      title: `Update the plugin ${name}?`, summary: `Update the plugin ${name}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
+      note: `From ${version(first)}. The new version starts at once, and it can read your files and run programs as you.`,
+      call: { command: "plugin.update", args: { plugin: name } },
+    };
+  }
+  const offers = on.map((u) => `${u.name} ${version(u)}`).join("; ");
+  return {
+    title: "Update the plugins that are on?", summary: `Update ${on.map((u) => u.name).join(", ")}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
+    note: `On offer now: ${offers}. The new versions start at once, and they can read your files and run programs as you. What is on offer when you allow it is what updates.`,
+    call: { command: "plugin.update", args: {} },
+  };
 }
 
 /**

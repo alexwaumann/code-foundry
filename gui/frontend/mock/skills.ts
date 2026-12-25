@@ -244,6 +244,13 @@ function goTime(t: Date, utc = false): string {
 /** skill.Installed.ID: a plugin's name@marketplace, a skill's name. */
 const installedId = (i: { kind: Kind; name: string; registry: string }) => (i.kind === "plugin" && i.registry ? `${i.name}@${i.registry}` : i.name);
 
+/** asks_skill.go skillWhat: what a card calls an installed one. */
+const askWhat = (i: { kind: Kind; name: string }) => (i.kind === "plugin" ? `Claude Code plugin ${i.name}` : `skill ${i.name}`);
+
+/** asks_skill.go skillLoads: what Claude Code does with one of kind once it is there. */
+const loads = (kind: Kind, it: string) =>
+  ` Claude Code loads ${it} in every new session, in Code Foundry and outside it${kind === "plugin" ? ", and its hooks and MCP servers run programs as you there" : ""}.`;
+
 /** SkillEntryView: a marketplace entry with what is installed of it. */
 interface EntryView {
   kind: Kind;
@@ -589,6 +596,83 @@ export class MockSkills {
     };
   }
 
+  /** asks_skill.go skillFrom: where an installed one comes from, as a card says it. */
+  private fromLine(i: Inst): string {
+    const e = this.entries.find((x) => x.kind === i.kind && x.name === i.name);
+    return `It comes from the marketplace ${i.registry}${e?.tier ? ` (${e.tier})` : ""}${e?.by ? `, by ${e.by}` : ""}.`;
+  }
+
+  /** asks_skill.go installedOne: the installed one that a call names, when exactly one is and it is no local skill. */
+  private installedOne(name: string, kind: string): Inst | null {
+    try {
+      const i = this.inst(name, kind);
+      return i.registry ? i : null;
+    } catch {
+      return null; // the call says it
+    }
+  }
+
+  /** asks_skill.go setupSkillAsk: skill.setup's question; the script runs in a terminal of the thread's. */
+  private setupAsk(a: Record<string, string>): MockAsk | null {
+    let plan: { i: Inst; script: string };
+    try {
+      plan = this.setupPlan(a.skill ?? "");
+    } catch {
+      return null; // the call says it
+    }
+    const line = `/bin/sh ${plan.script}`, dir = this.dirOf(plan.i);
+    shown("skill", plan.i.name);
+    shown("run", line);
+    shown("cwd", dir);
+    return {
+      title: `Run the setup script of the skill ${plan.i.name} outside the sandbox?`, summary: `Set up the skill ${plan.i.name}`, command: line,
+      note: `It runs in ${tildePath(dir)}, in a terminal of its own, and does what the script there says then.`, allow: "Run setup", deny: DENY_LABEL, inThread: false,
+      call: { command: "skill.setup", args: { skill: plan.i.name } },
+    };
+  }
+
+  /** asks_skill.go enableSkillAsk: skill.enable's question, for turning on a marketplace's plugin or skill that is off. */
+  private enableAsk(a: Record<string, string>): MockAsk | null {
+    if (a.enabled === "false" || a.plugin) return null;
+    const i = this.installedOne(a.skill ?? "", a.kind ?? "");
+    if (!i || i.enabled) return null;
+    shown("skill", i.name);
+    return {
+      title: `Enable the ${askWhat(i)}?`, summary: `Enable the ${askWhat(i)}`, command: "", note: this.fromLine(i) + loads(i.kind, "it"), allow: "Enable", deny: DENY_LABEL, inThread: false,
+      call: { command: "skill.enable", args: { skill: installedId(i), kind: i.kind, enabled: "true" } },
+    };
+  }
+
+  /**
+   * asks_skill.go updateSkillAsk: skill.update's question, for one or for every one with an update on offer. Claude Code
+   * decides whether a plugin has one, so a plugin named asks always, and a skill only when its marketplace has a newer one.
+   */
+  private updateAsk(a: Record<string, string>): MockAsk | null {
+    if (a.check === "true") return null;
+    if (a.skill) {
+      const i = this.installedOne(a.skill, a.kind ?? "");
+      const to = i ? this.offer(i) : "";
+      if (!i || i.kind === "skill" && !to) return null;
+      shown("skill", i.name);
+      const from = to && i.version ? ` It goes from ${i.version} to ${to}.` : "";
+      return {
+        title: `Update the ${askWhat(i)}?`, summary: `Update the ${askWhat(i)}`, command: "", note: this.fromLine(i) + from + loads(i.kind, "the new version"), allow: "Update", deny: DENY_LABEL, inThread: false,
+        call: { command: "skill.update", args: { skill: installedId(i), kind: i.kind } },
+      };
+    }
+    const ups = [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
+    if (ups.length === 0) return null;
+    for (const i of ups) shown("skill", i.name);
+    const names = ups.map((i) => `${i.name} ${this.offer(i)}`).join(", ");
+    const plugins = ups.some((i) => i.kind === "plugin");
+    const load = ` Claude Code loads the new versions in every new session, in Code Foundry and outside it${plugins ? ", and a plugin's hooks and MCP servers run programs as you there" : ""}.`;
+    return {
+      title: "Update the plugins and skills that have an update?", summary: `Update ${names}`, command: "", allow: "Update", deny: DENY_LABEL, inThread: false,
+      note: `On offer now: ${names}.${load} What is on offer when you allow it is what updates.`,
+      call: { command: "skill.update", args: a.kind ? { kind: a.kind } : {} },
+    };
+  }
+
   /** What is installed under a command's name (installed things are found on disk, the catalogue aside). */
   private inst(nameArg: string, kind: string): Inst {
     const [name = ""] = nameArg.split("@");
@@ -733,12 +817,14 @@ export class MockSkills {
         },
       }),
       verb("skill.enable", {
+        asks: (_c, a) => this.enableAsk(a),
         confirmIf: (_c, a) => a.enabled === "false" && !a.plugin,
         run: async (_c, a) => (a.plugin ? this.pluginSkill(world, a) : this.toggle("skill.enable", a, a.enabled !== "false")),
       }),
       verb("skill.update", {
+        asks: (_c, a) => this.updateAsk(a),
         run: async (_c, a) => {
-          this.record("skill.update", a, ["skill", "kind", "check"]);
+          this.record("skill.update", a, ["skill", "kind", "check", "reason"]);
           if (a.check === "true") {
             const sorted = [...this.installed.values()].sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()) || x.kind.localeCompare(y.kind));
             const views = sorted
@@ -791,13 +877,14 @@ export class MockSkills {
         },
       }),
       verb("skill.setup", {
+        asks: (_c, a) => this.setupAsk(a),
         // Store.Setup's plan, which an unnamed caller's question shows before anything else is checked.
         callDetail: (_ctx, a) => {
           const { i, script } = this.setupPlan(a.skill ?? "");
           return `It runs ${JSON.stringify(`/bin/sh ${script}`)} in ${JSON.stringify(this.dirOf(i))}`;
         },
         run: async (ctx, a) => {
-          this.record("skill.setup", a, ["skill"]);
+          this.record("skill.setup", a, ["skill", "reason"]);
           if (!ctx?.activeThreadId && !ctx?.activeWorktreePath && !ctx?.activeProjectId) throw new CommandError("invalid", "select a thread or project first");
           const { i, script } = this.setupPlan(a.skill ?? "");
           await this.step("skill.setup", 1);
@@ -811,7 +898,7 @@ export class MockSkills {
 
   /** skill.enable --plugin: one of a Code Foundry plugin's skills on or off for every thread. */
   private pluginSkill(world: World, a: Record<string, string>): InvokeOut {
-    this.record("skill.enable", a, ["skill", "plugin", "enabled", "kind"]);
+    this.record("skill.enable", a, ["skill", "plugin", "enabled", "kind", "reason"]);
     if (a.kind !== undefined) throw new CommandError("invalid", "a Code Foundry plugin's skill is a skill: --kind is for one of a marketplace");
     const on = a.enabled !== "false", plugin = a.plugin ?? "", name = a.skill ?? "";
     world.plugins.setSkill(plugin, name, on);
@@ -819,7 +906,7 @@ export class MockSkills {
   }
 
   private async toggle(name: string, a: Record<string, string>, enable: boolean): Promise<InvokeOut> {
-    this.record(name, a, ["skill", "enabled", "plugin", "kind"]);
+    this.record(name, a, ["skill", "enabled", "plugin", "kind", "reason"]);
     const i = this.inst(a.skill ?? "", a.kind ?? "");
     this.local(i, enable ? "enabled" : "disabled");
     const op = enable ? "enable" : "disable";

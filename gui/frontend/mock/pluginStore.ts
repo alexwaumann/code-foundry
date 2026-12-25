@@ -1633,6 +1633,11 @@ export class MockPlugins {
     return out;
   }
 
+  /** The offers of plugin.update --check, of one plugin or all, as they are now. */
+  offered(name: string): UpdateInit[] {
+    return this.offers().filter((u) => !name || u.name === name);
+  }
+
   /** plugin.update: install the offers (of one plugin, or all); check only lists them. */
   async update(name: string, check: boolean): Promise<UpdateInit[]> {
     if (name) {

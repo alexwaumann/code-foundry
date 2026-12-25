@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
@@ -166,5 +168,50 @@ func TestPluginPageWithYes(t *testing.T) {
 			map[string]string{"plugin": "demo", "view": "main", "thread": "s-1", "invoke": "pr.merge", "args": "{}"}, command.Confirmed(yes)); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// Only the window's credential answers for the user: the window asked them, or it is their own
+// terminal. A thread's confirmed, which its --yes sends, answers an ordinary question as a page's
+// yes does, and leaves the user's consent asked.
+func TestOnlyTheWindowConfirms(t *testing.T) {
+	var ran atomic.Int32
+	reg := command.NewRegistry()
+	run := func(context.Context, command.Context, command.Args) (command.Result, error) {
+		ran.Add(1)
+		return command.Result{}, nil
+	}
+	for _, c := range []command.Command{
+		{Name: "test.drop", Title: "Drop", Category: "Test", JSON: command.NoJSON, Confirm: "Drop it?", Run: run},
+		{Name: "test.enable", Title: "Enable", Category: "Test", JSON: command.NoJSON, Confirm: "Run their code?", Consent: true, Run: run},
+	} {
+		if err := reg.Register(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		by      capability.Caller
+		command string
+		runs    bool
+	}{
+		{capability.Caller{Window: true}, "test.drop", true},
+		{capability.Caller{Window: true}, "test.enable", true},
+		{capability.Caller{Agent: true, Thread: "s-1"}, "test.drop", true},
+		{capability.Caller{Agent: true, Thread: "s-1"}, "test.enable", false},
+		{capability.Caller{Agent: true}, "test.enable", false},
+	} {
+		t.Run(fmt.Sprintf("%+v %s", tt.by, tt.command), func(t *testing.T) {
+			ran.Store(0)
+			srv := asIf(t, tt.by, NewCommand(reg).Route())
+			c := codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)
+			_, err := c.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: tt.command,
+				Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Confirmed: true}))
+			if tt.runs != (err == nil) || tt.runs != (ran.Load() == 1) {
+				t.Errorf("err = %v, ran %d, want it to run = %v", err, ran.Load(), tt.runs)
+			}
+			if !tt.runs && connect.CodeOf(err) != connect.CodeFailedPrecondition {
+				t.Errorf("err = %v, want the question", err)
+			}
+		})
 	}
 }

@@ -138,7 +138,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			NoPalette: true,
 			Title:     "Enable Plugin",
 			Description: "Enable a plugin: start it and register its commands. The first time it says where the " +
-				"plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. " +
+				"plugin comes from and whether it runs programs as you, and asks for consent (--yes consents in your own terminal; a thread's call asks you). Updates never ask again. " +
 				"--enabled=false stops it and removes its commands; its secrets and the consent given stay.",
 			Category: "Plugin",
 			Args:     []ArgSpec{pluginArg, withDefault(ArgSpec{Name: "enabled", Type: Bool, Description: "false turns it off"}, "true"), consentArg},

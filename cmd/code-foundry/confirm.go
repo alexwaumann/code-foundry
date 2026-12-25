@@ -92,6 +92,11 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 		if escalates && yes {
 			return cl.notAnsweredByYes(name, cr)
 		}
+		if yes {
+			// The daemon takes a thread's --yes for an ordinary "are you sure" only: this one is
+			// the user's to answer.
+			return nil, cl.unanswered(name, cr, "--yes does not answer this here: only the user can, in the app or in their own terminal.")
+		}
 		if cl.interactive == nil || !cl.interactive() || cl.stdin == nil {
 			if escalates {
 				return cl.notAnsweredByYes(name, cr)

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -21,7 +22,8 @@ const denyLabel = "Deny"
 // shell with the line typed into it, as the user's own does, but a terminal of its own:
 // everything there is that command's, so the thread can have all of it, and nothing else can be
 // typed into it. So --pane and --focus mean nothing to a request, and --replace only says where
-// it runs. A shell of no thread (--no-thread) runs it in the home folder.
+// it runs. A shell of no thread (--no-thread) runs it in the home folder. --replace alone starts
+// the old shell's program again: a login shell asks nothing, and any other is a command line.
 func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
 		argv, err := a.Words("argv")
@@ -31,6 +33,9 @@ func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*reque
 		line, err := runInput(a.String("run"))
 		if err != nil {
 			return nil, err
+		}
+		if len(argv) == 0 && line == "" && a.String("replace") != "" {
+			argv = againArgv(ctx, d.Terminal, a.String("replace"))
 		}
 		arg := "run"
 		switch {
@@ -52,6 +57,16 @@ func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*reque
 		}
 		return runAsk(argv, line, o)
 	}
+}
+
+// againArgv is what terminal.new --replace starts again of shell id: nil for a login shell, which
+// runs no command line of its own. A shell that is not there is left to the call to refuse.
+func againArgv(ctx context.Context, terms TerminalBackend, id string) []string {
+	prev, err := findShell(ctx, terms, id, "new --replace")
+	if err != nil || slices.Equal(prev.GetArgv(), defaultShell()) {
+		return nil
+	}
+	return prev.GetArgv()
 }
 
 // askOwner is who a command line that a thread asks to run belongs to, and where it runs: where

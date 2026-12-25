@@ -16,10 +16,11 @@ import (
 
 // A plugin runs as the user, outside any sandbox, once it is enabled; so does the build
 // command of a dev plugin that is watched. A sandboxed thread that installs one, enables
-// one or links one asks, and the card says what it is, where it comes from and what it can
-// do then (docs/PLUGIN-ACTIONS.md "What asks first"). Updates do not ask: the user agreed to
-// the source. What a yes carries out is pinned where it can be: a registry's version, and the
-// consent text by its digest, so that a plugin that changed in between is refused.
+// one, links one or updates one that is on asks, and the card says what it is, where it comes
+// from and what it can do then (docs/PLUGIN-ACTIONS.md "What asks first"). The user's own
+// updates do not ask again: they agreed to the source. What a yes carries out is pinned where it
+// can be: a registry's version, and the consent text by its digest, so that a plugin that
+// changed in between is refused.
 
 // installPluginAsk is plugin.install's question.
 func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Args) (*request.Ask, error) {
@@ -43,6 +44,61 @@ func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Ar
 			Title: "Install the plugin " + src.what + "?", Summary: "Install the plugin " + src.ref,
 			Note: note, Allow: "Install", Deny: denyLabel,
 			Call: &request.Call{Command: "plugin.install", Args: args},
+		}, nil
+	}
+}
+
+// updatePluginAsk is plugin.update's question, when a plugin that is on has a newer version on
+// offer: the new code runs at once. One that is off runs nothing until it is enabled, which asks.
+// plugins (may be nil: every plugin counts as on) says which are on.
+func updatePluginAsk(b PluginRegistryBackend, plugins PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		if a.Bool("check") {
+			return nil, nil
+		}
+		ups, err := b.Update(ctx, a.String("plugin"), true, false)
+		if err != nil {
+			return nil, nil // the call says it
+		}
+		var on []PluginUpdate
+		for _, u := range ups {
+			if u.HostVersion != "" || u.InstalledFrom != "" || u.Error != "" {
+				continue // not offered: the call says why
+			}
+			if plugins != nil {
+				if p, ok := pluginByName(ctx, plugins, u.Name); ok && !p.GetEnabled() {
+					continue
+				}
+			}
+			if err := shown("plugin", u.Name+u.Version+u.Registry); err != nil {
+				return nil, err
+			}
+			on = append(on, u)
+		}
+		version := func(u PluginUpdate) string {
+			return strings.TrimPrefix(u.CurrentVersion, "v") + " to " + strings.TrimPrefix(u.Version, "v") + ", from the registry " + u.Registry
+		}
+		switch name := a.String("plugin"); {
+		case len(on) == 0:
+			return nil, nil
+		case name != "":
+			return &request.Ask{
+				Title: "Update the plugin " + name + "?", Summary: "Update the plugin " + name,
+				Note:  "From " + version(on[0]) + ". The new version starts at once, and it can read your files and run programs as you.",
+				Allow: "Update", Deny: denyLabel,
+				Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": name}},
+			}, nil
+		}
+		names, offers := make([]string, len(on)), make([]string, len(on))
+		for i, u := range on {
+			names[i], offers[i] = u.Name, u.Name+" "+version(u)
+		}
+		return &request.Ask{
+			Title: "Update the plugins that are on?", Summary: "Update " + strings.Join(names, ", "),
+			Note: "On offer now: " + strings.Join(offers, "; ") + ". The new versions start at once, and they can read your files and run programs as you. " +
+				"What is on offer when you allow it is what updates.",
+			Allow: "Update", Deny: denyLabel,
+			Call: &request.Call{Command: "plugin.update", Args: map[string]string{}},
 		}, nil
 	}
 }
@@ -237,21 +293,14 @@ func installSkillAsk(skills SkillBackend) func(context.Context, Context, Args) (
 		if err != nil {
 			return nil, nil // the call says it
 		}
-		from := "It comes from the marketplace " + e.Registry
-		if e.Tier != "" {
-			from += " (" + string(e.Tier) + ")"
-		}
-		if e.By != "" {
-			from += ", by " + e.By
-		}
 		args := map[string]string{"skill": e.Name, "kind": string(e.Kind)}
-		what, note := "skill", from+". Claude Code loads it in every new session, in Code Foundry and outside it."
+		what, note := "skill", skillFrom(e.Registry, e.Tier, e.By)+skillLoads(e.Kind, "it")
 		if e.SetupScript != "" {
 			note += " It has a setup script, which runs outside the sandbox when it is set up."
 		}
 		if e.Kind == marketplace.KindPlugin {
 			args["skill"] = e.Name + "@" + e.Registry
-			what, note = "Claude Code plugin", from+". Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there."
+			what = "Claude Code plugin"
 		}
 		if err := shown("skill", e.Name+e.By); err != nil {
 			return nil, err

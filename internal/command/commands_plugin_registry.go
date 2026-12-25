@@ -213,6 +213,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
 				freshArg,
 			},
+			Asks: updatePluginAsk(b, dev),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				ups, err := b.Update(ctx, a.String("plugin"), a.Bool("check"), a.Bool("fresh"))
 				if err != nil {

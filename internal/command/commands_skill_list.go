@@ -118,6 +118,7 @@ func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 		},
 		// The row keeps the title that turning a skill off had before 1.0.0.
 		Rows:         []Row{{Args: map[string]string{"enabled": "false"}, Title: "Disable Skill", NoPalette: true}},
+		Asks:         enableSkillAsk(d.Skills),
 		Confirm:      "Disable {skill}? " + RestartWarning,
 		ConfirmLabel: "Disable",
 		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
