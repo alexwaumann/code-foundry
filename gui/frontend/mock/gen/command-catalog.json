@@ -692,7 +692,9 @@
         "versions.number",
         "versions.createdAt",
         "versions.size",
-        "versions.threadId"
+        "versions.threadId",
+        "versions.assets",
+        "versions.assetsMissing"
       ]
     },
     {
@@ -780,6 +782,8 @@
         "items.versions.createdAt",
         "items.versions.size",
         "items.versions.threadId",
+        "items.versions.assets",
+        "items.versions.assetsMissing",
         "more",
         "next"
       ]
@@ -919,7 +923,9 @@
         "versions.number",
         "versions.createdAt",
         "versions.size",
-        "versions.threadId"
+        "versions.threadId",
+        "versions.assets",
+        "versions.assetsMissing"
       ]
     },
     {
@@ -9647,7 +9653,9 @@
         "artifact.versions.number",
         "artifact.versions.createdAt",
         "artifact.versions.size",
-        "artifact.versions.threadId"
+        "artifact.versions.threadId",
+        "artifact.versions.assets",
+        "artifact.versions.assetsMissing"
       ]
     },
     {

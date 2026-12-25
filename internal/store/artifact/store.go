@@ -83,6 +83,9 @@ type Store struct {
 	// failAt, set by tests, gives the error that a step of Restore for one file fails with, as a
 	// disk would: "swap 0", "swap back 1".
 	failAt func(step string) error
+	// checked, set by tests, is told of a file beside a page once it is checked and before it is
+	// opened, for a test of what is swapped in between (assets.go).
+	checked func(rel string)
 }
 
 // New loads the records. Those that went with their last thread while nobody looked are

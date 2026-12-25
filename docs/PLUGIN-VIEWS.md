@@ -291,6 +291,11 @@ artifact's record, found by its id:
 - **What makes two attachments one artifact:** the same file, or for images the id that the first `artifact.attach` returned.
 - **Versions are kept from the first save on.** Before that there is only the file. The last 10 are kept, and always the
   current one. What a page stored is not part of a version.
+- **A page's version keeps what it loads.** The files in its folder that it loads as it opens (styles, scripts, fonts, images,
+  media) are copied beside it, at most 200 files and 64 MiB, so that it opens as it looked; the version says how many it could
+  not keep. Its URLs are read as a browser reads them, from its `<base>` if it has one. Only what a page could be served is copied, never a protected file, a name that starts with a dot, or what a link
+  leads to. A version is still made by a change of the page's own file: a change of only a stylesheet makes none. Going back
+  sets the page's file alone, and says which files beside it differ now.
 - **How long it lives:** one that is saved stays until the user deletes it. One that is not goes with the last thread that links it.
   An archived thread still links it. A saved file in a checkout is copied by the daemon, so it outlives the checkout.
 - **Ember's are Ember's.** One that only Ember's thread links, and that the user has not saved, is for Ember, the window and the
@@ -418,7 +423,7 @@ Ember is then on for everybody.
 | Unused RPCs | 264 to 129 (#1433, #1439, #1442) | The rest of [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md), to about 33, as the window's calls move to the names |
 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437). Every area on its 1.0.0 names: window (#1443), pull requests (#1448), Ember, search and memory (#1450), app (#1456, #1457), artifacts and plugins (#1461), projects (#1463), files (#1465, #1469), threads (#1455, #1470, #1471). Each read a command of its own (#1475), and `command.list` in place of `plugin.menu`, `data.*` and `daemon.capabilities` (#1481) | – |
 | Requests | Command lines and actions (#1444). Terminal reads and output files (#1447). Plugin and skill installs, and Code Foundry's own folder (#1451). Private files, and a socket call taken for the process that makes it (#1460). What speaks for the user, the settings that name a program, and permission modes (#1476). Updates, setup scripts, and whose yes counts (#1478). The threads that a sandboxed thread starts (#1479) | Cards that show all that a yes carries out, and a question put again when its answer would lose newer unsaved text |
-| Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser (#1446). The move of the pages (#1453) | The tag in the composer: designed in a comment on #1438. Files beside a page in an earlier version. Then the UI |
+| Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser (#1446). The move of the pages (#1453). Ember's artifacts kept to Ember and the user (#1490). The tag in the composer (#1492). Files beside a page in an earlier version (#1493) | The UI |
 | Dialogs | | On hold |
 
 **The keys that a user has changed are translated by one upgrade step for each area.** A step runs once on a home, so a single step

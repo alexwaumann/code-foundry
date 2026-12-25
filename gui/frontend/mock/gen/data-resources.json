@@ -224,6 +224,8 @@
         "items.versions.createdAt",
         "items.versions.size",
         "items.versions.threadId",
+        "items.versions.assets",
+        "items.versions.assetsMissing",
         "more",
         "next"
       ]

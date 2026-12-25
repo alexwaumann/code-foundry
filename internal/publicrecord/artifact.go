@@ -15,7 +15,8 @@ func Artifact(a *artifact.Artifact) pageapi.Artifact {
 		Saved: a.Saved, Current: int32(a.Current), Versions: []pageapi.ArtifactVersion{},
 	}
 	for _, v := range a.Versions {
-		out.Versions = append(out.Versions, pageapi.ArtifactVersion{Number: int32(v.Number), CreatedAt: v.CreatedAt, Size: int(v.Size), ThreadID: v.ThreadID})
+		out.Versions = append(out.Versions, pageapi.ArtifactVersion{Number: int32(v.Number), CreatedAt: v.CreatedAt, Size: int(v.Size), ThreadID: v.ThreadID,
+			Assets: len(v.Assets), AssetsMissing: v.AssetsMissing})
 	}
 	for _, l := range a.Threads() {
 		out.Threads = append(out.Threads, pageapi.ArtifactThread{

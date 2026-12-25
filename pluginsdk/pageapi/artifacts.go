@@ -69,12 +69,16 @@ type Artifact struct {
 }
 
 // ArtifactVersion is a copy of an artifact's files at the end of a turn that changed them, or when
-// it was saved. A page's version is its HTML file alone, not what it loads or stored.
+// it was saved. A page's version also keeps the files in its folder that it loads as it opens
+// (styles, scripts, fonts, images, media), so that it opens as it looked; not what it fetches as
+// it runs, nor what it stored. A change of only one of those files makes no version.
 type ArtifactVersion struct {
-	Number    int32     `json:"number" doc:"Never given twice for one artifact."`
-	CreatedAt time.Time `json:"createdAt,omitzero"`
-	Size      int       `json:"size" doc:"In bytes, all of its files."`
-	ThreadID  string    `json:"threadId,omitempty" doc:"The thread whose turn made it. For a save, one in whose turn the files were edited, else the last that attached or edited it. Left out when none can be told, such as for a change made outside any turn."`
+	Number        int32     `json:"number" doc:"Never given twice for one artifact."`
+	CreatedAt     time.Time `json:"createdAt,omitzero"`
+	Size          int       `json:"size" doc:"In bytes, all of its files, not those beside a page."`
+	ThreadID      string    `json:"threadId,omitempty" doc:"The thread whose turn made it. For a save, one in whose turn the files were edited, else the last that attached or edited it. Left out when none can be told, such as for a change made outside any turn."`
+	Assets        int       `json:"assets,omitempty" doc:"For a page: how many files beside it, in its folder, that it loads the version keeps."`
+	AssetsMissing int       `json:"assetsMissing,omitempty" doc:"For a page: how many files that it loads the version could not keep, which do not load when it is open: past 200 files or 64 MiB, above its folder or by an absolute path, protected, behind a link, or failed. Versions from before Code Foundry kept them have neither."`
 }
 
 // ArtifactLinkSource is why a thread links an artifact.

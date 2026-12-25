@@ -38,13 +38,18 @@ type Version struct {
 	// Number is never given twice for one artifact.
 	Number    int
 	CreatedAt time.Time
-	// Size is the bytes of all its files.
+	// Size is the bytes of all its files, not those beside a page (Assets).
 	Size int64
 	// ThreadID is the thread whose turn made it, "" for none: a change outside any turn, or the
 	// file as it was when it was saved.
 	ThreadID string
 	// Files are one for each of the artifact's files, in the same order.
 	Files []VersionFile
+	// Assets are the files beside a page that it keeps, which the page loads (assets.go).
+	Assets []Asset
+	// AssetsMissing is how many files that the page loads it could not keep: past a cap, above
+	// the page's folder, refused, or failed.
+	AssetsMissing int
 }
 
 // VersionFile is one file of a version.
@@ -102,9 +107,15 @@ func (s *Store) KeptFile(id string, n, i int) (string, error) {
 	if i < 0 || i >= len(v.Files) || v.Files[i].Missing() {
 		return "", fmt.Errorf("%w: version %d of artifact %s has no file %d", ErrNotFound, n, id, i)
 	}
-	// A copy that something changed is no version to show.
+	// A copy that something changed is no version to show, nor one beside which is a file it did
+	// not keep: the version's tab serves the folder.
 	if err := s.checkKeptFile(id, v, i); err != nil {
 		return "", err
+	}
+	if i == 0 {
+		if err := s.checkBeside(id, v); err != nil {
+			return "", err
+		}
 	}
 	return filepath.Join(s.versionDir(id, n), strconv.Itoa(i), v.Files[i].Name), nil
 }
@@ -162,6 +173,9 @@ type copied struct {
 	size  int64
 	// newest is the latest time that one of the files was written.
 	newest time.Time
+	// assets and assetsMissing are the files beside a page that were kept with it (keepAssets).
+	assets        []Asset
+	assetsMissing int
 }
 
 // newPrefix starts the name of a copy's folder until it is a version.
@@ -263,19 +277,8 @@ func (s *Store) copyOne(src, dst string) (VersionFile, statSig, time.Time, error
 
 // copyTo writes what f holds into a new file at dst, and syncs it.
 func copyTo(f *os.File, dst string) error {
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, io.NewSectionReader(f, 0, 1<<62)); err != nil {
-		_ = out.Close()
-		return err
-	}
-	if err := out.Sync(); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
+	_, err := copyNew(f, dst)
+	return err
 }
 
 // digest is the hex SHA-256 of the file at path and its size.
@@ -432,6 +435,7 @@ func (s *Store) see(id string, c *copied) {
 // putting in: then it is kept beside the current one, and going stays too (prune). also, if set,
 // changes the record in the same step. It returns the number given.
 func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string, going int, also func(*Artifact)) (int, error) {
+	s.keepAssets(s.Snapshot().Get(id), c)
 	var n int
 	var gone []int
 	committed := false
@@ -446,7 +450,8 @@ func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string,
 		}
 		committed = true
 		a.lastVersion = n
-		a.Versions = append(a.Versions, Version{Number: n, CreatedAt: d.now, Size: c.size, ThreadID: by, Files: c.files})
+		a.Versions = append(a.Versions, Version{Number: n, CreatedAt: d.now, Size: c.size, ThreadID: by, Files: c.files,
+			Assets: c.assets, AssetsMissing: c.assetsMissing})
 		if going == 0 || a.Current == 0 {
 			a.Current = n
 		}
