@@ -1,6 +1,7 @@
 /**
  * DictationService as the GUI sees it: the snapshot (Watch), one session's events
- * (Session), and Start and Stop. Download, cancel and remove are user actions, so they
+ * (Session), Start and Stop, and where a hold in this window goes (Report); and the word list
+ * and what corrections teach it, by name. Download, cancel and remove are user actions, so they
  * run as the dictation.* commands, not here.
  */
 import {
@@ -9,10 +10,12 @@ import {
   DictationState,
   type DictationSessionEvent,
   type DictationSnapshot,
-  type DictationTerm,
 } from "@/gen/codefoundry/v1/dictation_pb";
 import type { DictationCorrection } from "@/lib/dictatedText";
+import type { DictationTerm } from "@/pagelib/operations";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { follow, WINDOW } from "./reads";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { ms } from "./timestamp";
 
@@ -202,13 +205,12 @@ export interface DictationTermView {
 }
 
 export function toDictationTermView(t: DictationTerm): DictationTermView {
-  return { spelling: t.spelling, misheard: t.misheard, learned: t.learned };
+  return { spelling: t.term, misheard: [...t.misheard], learned: t.learned ?? false };
 }
 
-/** DictationService.WatchVocabulary: the word list, the newest term first, now and on every change. It is changed by the dictation.vocabulary.* commands. */
-export async function* watchDictationVocabulary(signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<DictationTermView[] | Heartbeat> {
-  const c = await conn.client(DictationService);
-  for await (const v of c.watchVocabulary({}, { signal })) yield v.heartbeat ? HEARTBEAT : v.terms.map(toDictationTermView);
+/** dictation.vocabulary.list followed: the word list, the newest term first, now and on every change. It is changed by the dictation.vocabulary.* commands. */
+export function watchDictationVocabulary(signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<DictationTermView[] | Heartbeat> {
+  return follow("dictation.vocabulary.list", {}, (v) => v.items.map(toDictationTermView).reverse(), signal, { conn });
 }
 
 /** What a correction added to the word list, or changed in it. */
@@ -218,17 +220,17 @@ export interface LearnedTermView {
   before: { spelling: string; misheard: string[] } | null;
 }
 
-/** DictationService.LearnCorrections: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
+/** dictation.learn: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
 export async function learnDictationCorrections(corrections: readonly DictationCorrection[], conn: DaemonConnection = daemon): Promise<LearnedTermView[]> {
-  const c = await conn.client(DictationService);
-  const { learned } = await c.learnCorrections({ corrections: [...corrections] });
-  return learned.map((l) => ({ spelling: l.spelling, before: l.before ? { spelling: l.before.spelling, misheard: [...l.before.misheard] } : null }));
+  const res = await invokeCommand("dictation.learn", WINDOW, { corrections: JSON.stringify(corrections.map(({ written, edited }) => ({ written, edited }))) }, conn);
+  const { items = [] } = JSON.parse(res.resultJson || "{}") as { items?: { term: string; before?: DictationTerm }[] };
+  return items.map((l) => ({ spelling: l.term, before: l.before ? { spelling: l.before.term, misheard: [...l.before.misheard] } : null }));
 }
 
 /** Tells the daemon where a hold in this window goes, for the host's hold key: a composer (available), the text field that has the keyboard (field), or neither. */
 export async function reportComposerTarget(available: boolean, field: boolean, conn: DaemonConnection = daemon): Promise<void> {
   const c = await conn.client(DictationService);
-  await c.composerTarget({ available, field });
+  await c.report({ composerTarget: { available, field } });
 }
 
 /** Ends a session; with flush its last phrase arrives on Session first (bounded by the daemon: 1.5 s). */

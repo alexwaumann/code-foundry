@@ -38,6 +38,7 @@ export interface CommandArgNames {
   "daemon.stop": "asked-unsaved" | "reason";
   "dictation.allow": never;
   "dictation.hold-key": "paused" | "phase";
+  "dictation.learn": "corrections";
   "dictation.model.download": never;
   "dictation.model.remove": never;
   "dictation.paste-last": never;

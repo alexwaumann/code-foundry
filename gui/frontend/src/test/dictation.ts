@@ -134,9 +134,9 @@ interface FakeDictation {
   readonly fieldReports: readonly boolean[];
   /** Sends a snapshot to every open Watch; one opened later starts with it. */
   publish(s: DictationView): void;
-  /** The word list, sent to every open WatchVocabulary; one opened later starts with it. */
+  /** The word list, sent to every open dictation.vocabulary.list watch; one opened later starts with it. */
   publishTerms(t: DictationTermView[]): void;
-  /** Whether a WatchVocabulary is open. */
+  /** Whether a dictation.vocabulary.list watch is open. */
   readonly termsWatched: boolean;
   /** The phrase Stop with flush sends before the session ends. */
   setFlushPhrase(text: string): void;

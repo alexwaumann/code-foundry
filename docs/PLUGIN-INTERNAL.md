@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 83 | about 33 |
+| RPCs | 79 | about 41 |
 
 ## The rule: one way in
 
@@ -25,9 +25,9 @@ one window or mounted page. An internal name is a normal name that others are re
 | Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard`; raw bytes: `Thread.ReadAttachment`, `Ember.GetVersionFile` (a saved screenshot can be larger than a read's answer holds) |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
 | Files and projects | `Filesystem.SearchText`, `Project.Clone`; raw bytes and a page's grant: `Filesystem.ReadFile`, `Filesystem.PreviewFile`, `Filesystem.StreamFile` |
-| Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report` |
-| Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`, `Report` |
-| Mac host | `Ui.PublishTheme`, `Ui.GetTheme`; `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
+| Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report`, `Plugin.PrefetchResource` (a read ahead for a page in a tab about to open) |
+| Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`; `Report`, for what the host and the window know of the microphone, the hold key, the inputs and where a hold goes |
+| Mac host | `Ui.PublishTheme`, `Ui.GetTheme`, `Ui.WatchIntents` (what only the host can do, such as a window to open); `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
 
 What goes: about 132 that only the daemon itself calls, which become plain Go methods; 3 that nobody calls
 (`Project.Watch`, `Terminal.Get`, `Search.ListRecent`); and about 95 that do what a name does.
@@ -70,7 +70,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    card's ask, on `thread.request`, the window's own read for the lines of a terminal that a thread asks to read (99 to 97); the composer's skills and files, folder completion, the include suggestions and the paths a text
    names, whose chips ask once for a batch (`file.infer` with `paths`, and the internal `file.viewable`), and the write that
    `file.write` had replaced (97 to 90); adding a project, its folder's scan, the repositories on GitHub, the accounts to publish to, a
-   project's branches and the worktrees a clean-up would remove (`worktree.cleanable`) (90 to 83).
+   project's branches and the worktrees a clean-up would remove (`worktree.cleanable`) (90 to 83); dictation's word list and
+   what corrections teach it (`dictation.learn`), with what the host and the window report in one `Dictation.Report` (84, with
+   `Plugin.PrefetchResource` that stays, to 79).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 
@@ -78,5 +80,5 @@ Measured (2026-12-25): a list of records is cheaper as JSON than as protobuf, mo
 several times faster (300 threads: 2 ms against 45 ms). Large text is the other way round: a 5 MiB file takes about 49 ms to
 decode as JSON and 4 ms as protobuf, so a file's contents and a pull request's patch keep their RPCs.
 
-Settled: agents may read and edit the dictation vocabulary, so that one can go through the user's messages and correct it.
-Today's code keeps the list from them, but every name in it is in the threads that they can read.
+Settled: agents may read and edit the dictation vocabulary, so that one can go through the user's messages and correct it:
+every name in it is in the threads that they can read.

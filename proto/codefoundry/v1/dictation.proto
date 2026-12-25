@@ -43,30 +43,10 @@ service DictationService {
   // Frames for another session are dropped. The rms of each frame is republished as
   // level on Session.
   rpc Audio(stream DictationAudioFrame) returns (DictationAudioResponse) {}
-  // MicDenied is the host reporting whether macOS denied the microphone; it shows as
-  // mic_denied on Watch.
-  rpc MicDenied(DictationMicDeniedRequest) returns (DictationMicDeniedResponse) {}
-  // Accessibility is the host reporting what macOS allows the hold key; it shows as
-  // accessibility on Watch. Nothing is stored: a restarted daemon has none until the host
-  // reports again.
-  rpc Accessibility(DictationAccessibilityRequest) returns (DictationAccessibilityResponse) {}
-  // Inputs is the host reporting the Mac's input devices; it shows as inputs on Watch. Nothing
-  // is stored: a restarted daemon has none until the host reports again.
-  rpc Inputs(DictationInputsRequest) returns (DictationInputsResponse) {}
-  // ComposerTarget is the window saying whether a composer can take dictation now (the
-  // choice dictation.toggle makes); it shows as composer_target on Watch, so the host can
-  // route a press of the hold key without asking the window.
-  rpc ComposerTarget(DictationComposerTargetRequest) returns (DictationComposerTargetResponse) {}
-  // WatchVocabulary sends the user's word list now, then again on every change, and a
-  // heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-  // but the app's window: the list is in no snapshot, public read or log.
-  rpc WatchVocabulary(WatchDictationVocabularyRequest) returns (stream DictationVocabulary) {}
-  // LearnCorrections adds the spellings the user gave words that dictation got wrong in a
-  // composer. It learns nothing, and says so with an empty answer, from an edit that is no such
-  // correction, for a term the list cannot take, and with dictation.learn_corrections off. The
-  // texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
-  // window.
-  rpc LearnCorrections(LearnDictationCorrectionsRequest) returns (LearnDictationCorrectionsResponse) {}
+  // Report is what the daemon cannot see for itself, as the host and the window tell it. Each
+  // field that is set replaces what was reported of it and shows on Watch; the others stay.
+  // Nothing is stored: a restarted daemon has none until they report again.
+  rpc Report(DictationReportRequest) returns (DictationReportResponse) {}
 }
 
 // DictationState is dictation's state as the settings page and composers show it.
@@ -119,7 +99,7 @@ message DictationSnapshot {
   bool sounds = 11;
   // notifications.sound_volume: the sounds' volume, percent of the Mac's output volume.
   int32 sound_volume = 12;
-  // The window has a composer dictation can target (ComposerTarget).
+  // The window has a composer dictation can target (Report's composer_target).
   bool composer_target = 13;
   // What the host last reported; unset until it has (no host, or dictation off so far).
   DictationAccessibility accessibility = 14;
@@ -132,9 +112,9 @@ message DictationSnapshot {
   bool avoid_bluetooth = 17;
   // What the host last reported; unset until it has (no host, or dictation off so far).
   DictationInputs inputs = 18;
-  // A text field of the window outside every composer has the keyboard (ComposerTarget's
-  // field): the host pastes a hold's words into it. With this and composer_target both
-  // unset, a hold in the window goes nowhere.
+  // A text field of the window outside every composer has the keyboard (Report's
+  // composer_target.field): the host pastes a hold's words into it. With this and
+  // composer_target both unset, a hold in the window goes nowhere.
   bool field_target = 20;
   // dictation.hands_free: a double tap of the hold key dictates with nothing held.
   bool hands_free = 21;
@@ -315,32 +295,33 @@ message DictationAudioFrame {
 
 message DictationAudioResponse {}
 
-message DictationMicDeniedRequest {
+message DictationReportRequest {
+  // The host: whether macOS denied the microphone (mic_denied on Watch).
+  DictationMicrophone microphone = 1;
+  // The host: what macOS allows the hold key (accessibility on Watch).
+  DictationAccessibility accessibility = 2;
+  // The host: the Mac's input devices (inputs on Watch).
+  DictationInputs inputs = 3;
+  // The window: where a hold in it goes (composer_target and field_target on Watch).
+  DictationComposerTarget composer_target = 4;
+}
+
+// DictationMicrophone is what the host knows of the microphone.
+message DictationMicrophone {
   bool denied = 1;
 }
 
-message DictationMicDeniedResponse {}
-
-message DictationAccessibilityRequest {
-  DictationAccessibility accessibility = 1;
-}
-
-message DictationAccessibilityResponse {}
-
-message DictationInputsRequest {
-  DictationInputs inputs = 1;
-}
-
-message DictationInputsResponse {}
-
-message DictationComposerTargetRequest {
+// DictationComposerTarget is where a hold of the key in the window goes, the choice
+// dictation.toggle makes, so that the host can route a press without asking the window.
+message DictationComposerTarget {
+  // A composer can take dictation now.
   bool available = 1;
   // A text field outside every composer has the keyboard (a note's, a setting's): no
   // composer takes a hold, and the host pastes into that field. Never set with available.
   bool field = 2;
 }
 
-message DictationComposerTargetResponse {}
+message DictationReportResponse {}
 
 // DictationTerm is an entry of the user's word list.
 message DictationTerm {
@@ -349,40 +330,8 @@ message DictationTerm {
   // What is written as spelling wherever it stands as whole words, whatever its case. A space in
   // it is also a hyphen. 16 at most.
   repeated string misheard = 2;
-  // It came from a correction (LearnCorrections). What is added or edited by hand is not learned,
+  // It came from a correction (dictation.learn). What is added or edited by hand is not learned,
   // so AddTerm and EditTerm ignore it.
   bool learned = 3;
 }
 
-message WatchDictationVocabularyRequest {}
-
-// DictationVocabulary is the whole word list.
-message DictationVocabulary {
-  // The newest first. 500 at most.
-  repeated DictationTerm terms = 1;
-  // Set on a heartbeat, which carries nothing else.
-  StreamHeartbeat heartbeat = 2;
-}
-
-// DictationCorrection is one dictated text as dictation wrote it and as the user left it.
-message DictationCorrection {
-  string written = 1;
-  // U+FFFC stands for what neither dictation nor the user's keys wrote (a tag, a completion).
-  string edited = 2;
-}
-
-message LearnDictationCorrectionsRequest {
-  // 50 are read at most.
-  repeated DictationCorrection corrections = 1;
-}
-
-// LearnedDictationTerm is one entry that LearnCorrections added or changed.
-message LearnedDictationTerm {
-  string spelling = 1;
-  // The entry as it was, to put back. Unset for a new one.
-  DictationTerm before = 2;
-}
-
-message LearnDictationCorrectionsResponse {
-  repeated LearnedDictationTerm learned = 1;
-}

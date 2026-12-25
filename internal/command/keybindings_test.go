@@ -17,7 +17,7 @@ import (
 func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
-		"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "notification.dismiss --all", "palette.open",
+		"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.learn", "dictation.vocabulary.list", "notification.dismiss --all", "palette.open",
 		"action.list", "action.output", "action.runs", "action.stop",
 		"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 		"dictation.status", "dictation.vocabulary.remove",

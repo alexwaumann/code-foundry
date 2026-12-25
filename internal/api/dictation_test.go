@@ -7,8 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,9 +20,11 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation/dictationtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // newDictationServer serves DictationService over the real store, driving a fake
@@ -202,35 +204,40 @@ func TestDictationService(t *testing.T) {
 		t.Errorf("unknown session: %v", err)
 	}
 
-	if _, err := c.MicDenied(ctx, connect.NewRequest(&v1.DictationMicDeniedRequest{Denied: true})); err != nil {
-		t.Fatal(err)
+	report := func(m *v1.DictationReportRequest) {
+		t.Helper()
+		if _, err := c.Report(ctx, connect.NewRequest(m)); err != nil {
+			t.Fatal(err)
+		}
 	}
+	report(&v1.DictationReportRequest{Microphone: &v1.DictationMicrophone{Denied: true}})
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool { return m.GetMicDenied() })
 
-	if _, err := c.Accessibility(ctx, connect.NewRequest(&v1.DictationAccessibilityRequest{Accessibility: &v1.DictationAccessibility{
+	report(&v1.DictationReportRequest{Accessibility: &v1.DictationAccessibility{
 		Granted: true, TapSilent: true, Paused: true, ListName: "Accessibility", Executable: "/x",
-	}})); err != nil {
-		t.Fatal(err)
-	}
+	}})
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
 		a := m.GetAccessibility()
 		return a.GetGranted() && a.GetTapSilent() && a.GetPaused() && a.GetListName() == "Accessibility" && a.GetExecutable() == "/x"
 	})
-	if _, err := c.Inputs(ctx, connect.NewRequest(&v1.DictationInputsRequest{Inputs: &v1.DictationInputs{
+	report(&v1.DictationReportRequest{Inputs: &v1.DictationInputs{
 		DefaultUid: "pods", MicrophoneName: "Shure MV7",
 		Devices: []*v1.DictationInput{{Uid: "pods", Name: "AirPods Pro", Transport: "bluetooth"}, {Uid: "mac", Name: "MacBook Pro Microphone", Transport: "built_in"}},
-	}})); err != nil {
-		t.Fatal(err)
-	}
+	}})
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
 		in := m.GetInputs()
 		return len(in.GetDevices()) == 2 && in.GetDefaultUid() == "pods" && in.GetMicrophoneName() == "Shure MV7" && in.GetDevices()[1].GetTransport() == "built_in" &&
 			m.GetMicrophonePick().GetState() == "plain" // the harness's settings leave avoid off
 	})
-	if _, err := c.ComposerTarget(ctx, connect.NewRequest(&v1.DictationComposerTargetRequest{Available: true})); err != nil {
-		t.Fatal(err)
-	}
-	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool { return m.GetComposerTarget() })
+	report(&v1.DictationReportRequest{ComposerTarget: &v1.DictationComposerTarget{Available: true}})
+	// A report of one part leaves what the others said.
+	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
+		return m.GetComposerTarget() && m.GetMicDenied() && m.GetAccessibility().GetGranted() && len(m.GetInputs().GetDevices()) == 2
+	})
+	report(&v1.DictationReportRequest{ComposerTarget: &v1.DictationComposerTarget{Field: true}, Microphone: &v1.DictationMicrophone{}})
+	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
+		return !m.GetComposerTarget() && m.GetFieldTarget() && !m.GetMicDenied() && m.GetAccessibility().GetGranted()
+	})
 
 	if _, err := h.Download(ctx); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("Download with the model there: %v", err)
@@ -292,40 +299,26 @@ func TestDictationAudioLostEndsTheSession(t *testing.T) {
 }
 
 func TestDictationVocabulary(t *testing.T) {
-	_, h, c := newDictationServer(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	agent := connect.NewRequest(&v1.WatchDictationVocabularyRequest{})
-	agent.Header().Set(asThread, "s-1")
-	if stream, err := c.WatchVocabulary(ctx, agent); err != nil || stream.Receive() || connect.CodeOf(stream.Err()) != connect.CodePermissionDenied {
-		t.Fatalf("a thread's process got the list: %v %v", err, stream.Err())
-	}
-	stream, err := c.WatchVocabulary(ctx, connect.NewRequest(&v1.WatchDictationVocabularyRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	next := func(want ...*v1.DictationTerm) {
+	_, h, _ := newDictationServer(t)
+	ctx := t.Context()
+	// next checks the list, in the order the terms were added.
+	next := func(want ...dictate.Term) {
 		t.Helper()
-		if !stream.Receive() {
-			t.Fatalf("the stream ended: %v", stream.Err())
-		}
-		if got := stream.Msg(); !proto.Equal(got, &v1.DictationVocabulary{Terms: want}) {
-			t.Fatalf("got %v, want %v", got.GetTerms(), want)
+		got := h.store.Vocabulary()
+		if !slices.EqualFunc(got, want, func(a, b dictate.Term) bool {
+			return a.Spell == b.Spell && slices.Equal(a.Misheard, b.Misheard) && a.Learned == b.Learned
+		}) {
+			t.Fatalf("got %v, want %v", got, want)
 		}
 	}
 	add := func(term *v1.DictationTerm) error { return h.AddTerm(ctx, term) }
-	wails := &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"whales"}}
-	tmux := &v1.DictationTerm{Spelling: "tmux"}
 	next()
-	for _, term := range []*v1.DictationTerm{wails, tmux} {
+	for _, term := range []*v1.DictationTerm{{Spelling: "Wails", Misheard: []string{"whales"}}, {Spelling: "tmux"}} {
 		if err := add(term); err != nil {
 			t.Fatal(err)
 		}
-		if term == wails {
-			next(wails)
-		}
 	}
-	next(tmux, wails) // the newest first
+	next(dictate.Term{Spell: "Wails", Misheard: []string{"whales"}}, dictate.Term{Spell: "tmux"})
 	for _, tt := range []struct {
 		term *v1.DictationTerm
 		want connect.Code
@@ -340,51 +333,36 @@ func TestDictationVocabulary(t *testing.T) {
 	if err := h.EditTerm(ctx, "wails", &v1.DictationTerm{Spelling: "Wails 3"}, true); err != nil {
 		t.Fatal(err)
 	}
-	next(tmux, &v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
+	next(dictate.Term{Spell: "Wails 3", Misheard: []string{"whales"}}, dictate.Term{Spell: "tmux"}) // in its place
 	remove := func() error { return h.RemoveTerm(ctx, "TMUX") }
 	if err := remove(); err != nil {
 		t.Fatal(err)
 	}
-	next(&v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
+	next(dictate.Term{Spell: "Wails 3", Misheard: []string{"whales"}})
 	if err := remove(); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("remove again: %v", err)
 	}
 }
 
-func TestDictationLearnCorrections(t *testing.T) {
-	_, _, c := newDictationServer(t)
-	learn := func(as string, texts ...string) ([]*v1.LearnedDictationTerm, error) {
-		req := connect.NewRequest(&v1.LearnDictationCorrectionsRequest{})
+func TestDictationLearn(t *testing.T) {
+	_, h, _ := newDictationServer(t)
+	learn := func(texts ...string) []command.LearnedDictationTerm {
+		var in []command.DictationCorrection
 		for i := 0; i < len(texts); i += 2 {
-			req.Msg.Corrections = append(req.Msg.Corrections, &v1.DictationCorrection{Written: texts[i], Edited: texts[i+1]})
+			in = append(in, command.DictationCorrection{Written: texts[i], Edited: texts[i+1]})
 		}
-		if as != "" {
-			req.Header().Set(asThread, as)
-		}
-		res, err := c.LearnCorrections(context.Background(), req)
-		if err != nil {
-			return nil, err
-		}
-		return res.Msg.GetLearned(), nil
+		return h.Learn(t.Context(), in)
 	}
-	heard := []string{"Ask koval chick.", "Ask Kowalczyk.", "See her.", "See him.", "Ask koval check.", "Ask Kowalczyk."}
-	if _, err := learn("s-1", heard...); connect.CodeOf(err) != connect.CodePermissionDenied || strings.Contains(err.Error(), "Koval") {
-		t.Errorf("a thread's process: %v", err)
+	if got := learn("See her.", "See him.", "", "", "\ufffc", "x"); len(got) > 0 {
+		t.Errorf("ordinary edits: %v", got)
 	}
-	if got, err := learn("", "See her.", "See him.", "", "", "\ufffc", "x"); err != nil || len(got) > 0 {
-		t.Errorf("ordinary edits: %v %v", got, err)
+	got := learn("Ask koval chick.", "Ask Kowalczyk.", "See her.", "See him.", "Ask koval check.", "Ask Kowalczyk.")
+	want := []command.LearnedDictationTerm{
+		{Term: "Kowalczyk"},
+		{Term: "Kowalczyk", Before: &pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}},
 	}
-	got, err := learn("", heard...)
-	want := []*v1.LearnedDictationTerm{
-		{Spelling: "Kowalczyk"},
-		{Spelling: "Kowalczyk", Before: &v1.DictationTerm{Spelling: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}},
-	}
-	if err != nil || !slices.EqualFunc(got, want, func(a, b *v1.LearnedDictationTerm) bool { return proto.Equal(a, b) }) {
-		t.Errorf("got %v %v, want %v", got, err, want)
-	}
-	many := slices.Repeat([]string{"See her.", "See him."}, maxCorrections)
-	if got, err := learn("", append(many, "Run cube cuttle.", "Run kubectl.")...); err != nil || len(got) > 0 {
-		t.Errorf("past the bound: %v %v", got, err)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 

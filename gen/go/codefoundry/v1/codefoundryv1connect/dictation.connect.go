@@ -44,23 +44,8 @@ const (
 	DictationServiceSessionProcedure = "/codefoundry.v1.DictationService/Session"
 	// DictationServiceAudioProcedure is the fully-qualified name of the DictationService's Audio RPC.
 	DictationServiceAudioProcedure = "/codefoundry.v1.DictationService/Audio"
-	// DictationServiceMicDeniedProcedure is the fully-qualified name of the DictationService's
-	// MicDenied RPC.
-	DictationServiceMicDeniedProcedure = "/codefoundry.v1.DictationService/MicDenied"
-	// DictationServiceAccessibilityProcedure is the fully-qualified name of the DictationService's
-	// Accessibility RPC.
-	DictationServiceAccessibilityProcedure = "/codefoundry.v1.DictationService/Accessibility"
-	// DictationServiceInputsProcedure is the fully-qualified name of the DictationService's Inputs RPC.
-	DictationServiceInputsProcedure = "/codefoundry.v1.DictationService/Inputs"
-	// DictationServiceComposerTargetProcedure is the fully-qualified name of the DictationService's
-	// ComposerTarget RPC.
-	DictationServiceComposerTargetProcedure = "/codefoundry.v1.DictationService/ComposerTarget"
-	// DictationServiceWatchVocabularyProcedure is the fully-qualified name of the DictationService's
-	// WatchVocabulary RPC.
-	DictationServiceWatchVocabularyProcedure = "/codefoundry.v1.DictationService/WatchVocabulary"
-	// DictationServiceLearnCorrectionsProcedure is the fully-qualified name of the DictationService's
-	// LearnCorrections RPC.
-	DictationServiceLearnCorrectionsProcedure = "/codefoundry.v1.DictationService/LearnCorrections"
+	// DictationServiceReportProcedure is the fully-qualified name of the DictationService's Report RPC.
+	DictationServiceReportProcedure = "/codefoundry.v1.DictationService/Report"
 )
 
 // DictationServiceClient is a client for the codefoundry.v1.DictationService service.
@@ -89,30 +74,10 @@ type DictationServiceClient interface {
 	// Frames for another session are dropped. The rms of each frame is republished as
 	// level on Session.
 	Audio(context.Context) *connect.ClientStreamForClient[v1.DictationAudioFrame, v1.DictationAudioResponse]
-	// MicDenied is the host reporting whether macOS denied the microphone; it shows as
-	// mic_denied on Watch.
-	MicDenied(context.Context, *connect.Request[v1.DictationMicDeniedRequest]) (*connect.Response[v1.DictationMicDeniedResponse], error)
-	// Accessibility is the host reporting what macOS allows the hold key; it shows as
-	// accessibility on Watch. Nothing is stored: a restarted daemon has none until the host
-	// reports again.
-	Accessibility(context.Context, *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error)
-	// Inputs is the host reporting the Mac's input devices; it shows as inputs on Watch. Nothing
-	// is stored: a restarted daemon has none until the host reports again.
-	Inputs(context.Context, *connect.Request[v1.DictationInputsRequest]) (*connect.Response[v1.DictationInputsResponse], error)
-	// ComposerTarget is the window saying whether a composer can take dictation now (the
-	// choice dictation.toggle makes); it shows as composer_target on Watch, so the host can
-	// route a press of the hold key without asking the window.
-	ComposerTarget(context.Context, *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error)
-	// WatchVocabulary sends the user's word list now, then again on every change, and a
-	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-	// but the app's window: the list is in no snapshot, public read or log.
-	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest]) (*connect.ServerStreamForClient[v1.DictationVocabulary], error)
-	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
-	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
-	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
-	// texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
-	// window.
-	LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error)
+	// Report is what the daemon cannot see for itself, as the host and the window tell it. Each
+	// field that is set replaces what was reported of it and shows on Watch; the others stay.
+	// Nothing is stored: a restarted daemon has none until they report again.
+	Report(context.Context, *connect.Request[v1.DictationReportRequest]) (*connect.Response[v1.DictationReportResponse], error)
 }
 
 // NewDictationServiceClient constructs a client for the codefoundry.v1.DictationService service. By
@@ -156,40 +121,10 @@ func NewDictationServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dictationServiceMethods.ByName("Audio")),
 			connect.WithClientOptions(opts...),
 		),
-		micDenied: connect.NewClient[v1.DictationMicDeniedRequest, v1.DictationMicDeniedResponse](
+		report: connect.NewClient[v1.DictationReportRequest, v1.DictationReportResponse](
 			httpClient,
-			baseURL+DictationServiceMicDeniedProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("MicDenied")),
-			connect.WithClientOptions(opts...),
-		),
-		accessibility: connect.NewClient[v1.DictationAccessibilityRequest, v1.DictationAccessibilityResponse](
-			httpClient,
-			baseURL+DictationServiceAccessibilityProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("Accessibility")),
-			connect.WithClientOptions(opts...),
-		),
-		inputs: connect.NewClient[v1.DictationInputsRequest, v1.DictationInputsResponse](
-			httpClient,
-			baseURL+DictationServiceInputsProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("Inputs")),
-			connect.WithClientOptions(opts...),
-		),
-		composerTarget: connect.NewClient[v1.DictationComposerTargetRequest, v1.DictationComposerTargetResponse](
-			httpClient,
-			baseURL+DictationServiceComposerTargetProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("ComposerTarget")),
-			connect.WithClientOptions(opts...),
-		),
-		watchVocabulary: connect.NewClient[v1.WatchDictationVocabularyRequest, v1.DictationVocabulary](
-			httpClient,
-			baseURL+DictationServiceWatchVocabularyProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("WatchVocabulary")),
-			connect.WithClientOptions(opts...),
-		),
-		learnCorrections: connect.NewClient[v1.LearnDictationCorrectionsRequest, v1.LearnDictationCorrectionsResponse](
-			httpClient,
-			baseURL+DictationServiceLearnCorrectionsProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("LearnCorrections")),
+			baseURL+DictationServiceReportProcedure,
+			connect.WithSchema(dictationServiceMethods.ByName("Report")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -197,17 +132,12 @@ func NewDictationServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // dictationServiceClient implements DictationServiceClient.
 type dictationServiceClient struct {
-	watch            *connect.Client[v1.WatchDictationRequest, v1.DictationSnapshot]
-	start            *connect.Client[v1.StartDictationRequest, v1.StartDictationResponse]
-	stop             *connect.Client[v1.StopDictationRequest, v1.StopDictationResponse]
-	session          *connect.Client[v1.DictationSessionRequest, v1.DictationSessionEvent]
-	audio            *connect.Client[v1.DictationAudioFrame, v1.DictationAudioResponse]
-	micDenied        *connect.Client[v1.DictationMicDeniedRequest, v1.DictationMicDeniedResponse]
-	accessibility    *connect.Client[v1.DictationAccessibilityRequest, v1.DictationAccessibilityResponse]
-	inputs           *connect.Client[v1.DictationInputsRequest, v1.DictationInputsResponse]
-	composerTarget   *connect.Client[v1.DictationComposerTargetRequest, v1.DictationComposerTargetResponse]
-	watchVocabulary  *connect.Client[v1.WatchDictationVocabularyRequest, v1.DictationVocabulary]
-	learnCorrections *connect.Client[v1.LearnDictationCorrectionsRequest, v1.LearnDictationCorrectionsResponse]
+	watch   *connect.Client[v1.WatchDictationRequest, v1.DictationSnapshot]
+	start   *connect.Client[v1.StartDictationRequest, v1.StartDictationResponse]
+	stop    *connect.Client[v1.StopDictationRequest, v1.StopDictationResponse]
+	session *connect.Client[v1.DictationSessionRequest, v1.DictationSessionEvent]
+	audio   *connect.Client[v1.DictationAudioFrame, v1.DictationAudioResponse]
+	report  *connect.Client[v1.DictationReportRequest, v1.DictationReportResponse]
 }
 
 // Watch calls codefoundry.v1.DictationService.Watch.
@@ -235,34 +165,9 @@ func (c *dictationServiceClient) Audio(ctx context.Context) *connect.ClientStrea
 	return c.audio.CallClientStream(ctx)
 }
 
-// MicDenied calls codefoundry.v1.DictationService.MicDenied.
-func (c *dictationServiceClient) MicDenied(ctx context.Context, req *connect.Request[v1.DictationMicDeniedRequest]) (*connect.Response[v1.DictationMicDeniedResponse], error) {
-	return c.micDenied.CallUnary(ctx, req)
-}
-
-// Accessibility calls codefoundry.v1.DictationService.Accessibility.
-func (c *dictationServiceClient) Accessibility(ctx context.Context, req *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error) {
-	return c.accessibility.CallUnary(ctx, req)
-}
-
-// Inputs calls codefoundry.v1.DictationService.Inputs.
-func (c *dictationServiceClient) Inputs(ctx context.Context, req *connect.Request[v1.DictationInputsRequest]) (*connect.Response[v1.DictationInputsResponse], error) {
-	return c.inputs.CallUnary(ctx, req)
-}
-
-// ComposerTarget calls codefoundry.v1.DictationService.ComposerTarget.
-func (c *dictationServiceClient) ComposerTarget(ctx context.Context, req *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error) {
-	return c.composerTarget.CallUnary(ctx, req)
-}
-
-// WatchVocabulary calls codefoundry.v1.DictationService.WatchVocabulary.
-func (c *dictationServiceClient) WatchVocabulary(ctx context.Context, req *connect.Request[v1.WatchDictationVocabularyRequest]) (*connect.ServerStreamForClient[v1.DictationVocabulary], error) {
-	return c.watchVocabulary.CallServerStream(ctx, req)
-}
-
-// LearnCorrections calls codefoundry.v1.DictationService.LearnCorrections.
-func (c *dictationServiceClient) LearnCorrections(ctx context.Context, req *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error) {
-	return c.learnCorrections.CallUnary(ctx, req)
+// Report calls codefoundry.v1.DictationService.Report.
+func (c *dictationServiceClient) Report(ctx context.Context, req *connect.Request[v1.DictationReportRequest]) (*connect.Response[v1.DictationReportResponse], error) {
+	return c.report.CallUnary(ctx, req)
 }
 
 // DictationServiceHandler is an implementation of the codefoundry.v1.DictationService service.
@@ -291,30 +196,10 @@ type DictationServiceHandler interface {
 	// Frames for another session are dropped. The rms of each frame is republished as
 	// level on Session.
 	Audio(context.Context, *connect.ClientStream[v1.DictationAudioFrame]) (*connect.Response[v1.DictationAudioResponse], error)
-	// MicDenied is the host reporting whether macOS denied the microphone; it shows as
-	// mic_denied on Watch.
-	MicDenied(context.Context, *connect.Request[v1.DictationMicDeniedRequest]) (*connect.Response[v1.DictationMicDeniedResponse], error)
-	// Accessibility is the host reporting what macOS allows the hold key; it shows as
-	// accessibility on Watch. Nothing is stored: a restarted daemon has none until the host
-	// reports again.
-	Accessibility(context.Context, *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error)
-	// Inputs is the host reporting the Mac's input devices; it shows as inputs on Watch. Nothing
-	// is stored: a restarted daemon has none until the host reports again.
-	Inputs(context.Context, *connect.Request[v1.DictationInputsRequest]) (*connect.Response[v1.DictationInputsResponse], error)
-	// ComposerTarget is the window saying whether a composer can take dictation now (the
-	// choice dictation.toggle makes); it shows as composer_target on Watch, so the host can
-	// route a press of the hold key without asking the window.
-	ComposerTarget(context.Context, *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error)
-	// WatchVocabulary sends the user's word list now, then again on every change, and a
-	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-	// but the app's window: the list is in no snapshot, public read or log.
-	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest], *connect.ServerStream[v1.DictationVocabulary]) error
-	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
-	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
-	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
-	// texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
-	// window.
-	LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error)
+	// Report is what the daemon cannot see for itself, as the host and the window tell it. Each
+	// field that is set replaces what was reported of it and shows on Watch; the others stay.
+	// Nothing is stored: a restarted daemon has none until they report again.
+	Report(context.Context, *connect.Request[v1.DictationReportRequest]) (*connect.Response[v1.DictationReportResponse], error)
 }
 
 // NewDictationServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -354,40 +239,10 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 		connect.WithSchema(dictationServiceMethods.ByName("Audio")),
 		connect.WithHandlerOptions(opts...),
 	)
-	dictationServiceMicDeniedHandler := connect.NewUnaryHandler(
-		DictationServiceMicDeniedProcedure,
-		svc.MicDenied,
-		connect.WithSchema(dictationServiceMethods.ByName("MicDenied")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceAccessibilityHandler := connect.NewUnaryHandler(
-		DictationServiceAccessibilityProcedure,
-		svc.Accessibility,
-		connect.WithSchema(dictationServiceMethods.ByName("Accessibility")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceInputsHandler := connect.NewUnaryHandler(
-		DictationServiceInputsProcedure,
-		svc.Inputs,
-		connect.WithSchema(dictationServiceMethods.ByName("Inputs")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceComposerTargetHandler := connect.NewUnaryHandler(
-		DictationServiceComposerTargetProcedure,
-		svc.ComposerTarget,
-		connect.WithSchema(dictationServiceMethods.ByName("ComposerTarget")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceWatchVocabularyHandler := connect.NewServerStreamHandler(
-		DictationServiceWatchVocabularyProcedure,
-		svc.WatchVocabulary,
-		connect.WithSchema(dictationServiceMethods.ByName("WatchVocabulary")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceLearnCorrectionsHandler := connect.NewUnaryHandler(
-		DictationServiceLearnCorrectionsProcedure,
-		svc.LearnCorrections,
-		connect.WithSchema(dictationServiceMethods.ByName("LearnCorrections")),
+	dictationServiceReportHandler := connect.NewUnaryHandler(
+		DictationServiceReportProcedure,
+		svc.Report,
+		connect.WithSchema(dictationServiceMethods.ByName("Report")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/codefoundry.v1.DictationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -402,18 +257,8 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 			dictationServiceSessionHandler.ServeHTTP(w, r)
 		case DictationServiceAudioProcedure:
 			dictationServiceAudioHandler.ServeHTTP(w, r)
-		case DictationServiceMicDeniedProcedure:
-			dictationServiceMicDeniedHandler.ServeHTTP(w, r)
-		case DictationServiceAccessibilityProcedure:
-			dictationServiceAccessibilityHandler.ServeHTTP(w, r)
-		case DictationServiceInputsProcedure:
-			dictationServiceInputsHandler.ServeHTTP(w, r)
-		case DictationServiceComposerTargetProcedure:
-			dictationServiceComposerTargetHandler.ServeHTTP(w, r)
-		case DictationServiceWatchVocabularyProcedure:
-			dictationServiceWatchVocabularyHandler.ServeHTTP(w, r)
-		case DictationServiceLearnCorrectionsProcedure:
-			dictationServiceLearnCorrectionsHandler.ServeHTTP(w, r)
+		case DictationServiceReportProcedure:
+			dictationServiceReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -443,26 +288,6 @@ func (UnimplementedDictationServiceHandler) Audio(context.Context, *connect.Clie
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Audio is not implemented"))
 }
 
-func (UnimplementedDictationServiceHandler) MicDenied(context.Context, *connect.Request[v1.DictationMicDeniedRequest]) (*connect.Response[v1.DictationMicDeniedResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.MicDenied is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) Accessibility(context.Context, *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Accessibility is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) Inputs(context.Context, *connect.Request[v1.DictationInputsRequest]) (*connect.Response[v1.DictationInputsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Inputs is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) ComposerTarget(context.Context, *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.ComposerTarget is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest], *connect.ServerStream[v1.DictationVocabulary]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.WatchVocabulary is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.LearnCorrections is not implemented"))
+func (UnimplementedDictationServiceHandler) Report(context.Context, *connect.Request[v1.DictationReportRequest]) (*connect.Response[v1.DictationReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Report is not implemented"))
 }

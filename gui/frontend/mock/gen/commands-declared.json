@@ -387,6 +387,15 @@
         }
       }
     },
+    "dictation.learn": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "corrections": {
+          "required": true
+        }
+      }
+    },
     "dictation.model.download": {
       "computed": [
         "when",
