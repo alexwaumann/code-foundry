@@ -123,6 +123,10 @@ type Options struct {
 	// Tabs opens a surface for a thread as a tab of the window shell's layout (the show
 	// commands of thread and pull request surfaces); nil sends their show intent instead.
 	Tabs TabOpener
+	// CaughtUp returns once the stores that follow others, as the layout follows the threads, show
+	// what changed until the call, or once the context is over. A page's result waits for it
+	// (SettlePageWatches). Nil: none follows another.
+	CaughtUp func(context.Context)
 	// Companions manages task links on ordinary shell tabs.
 	Companions CompanionHost
 	// Surface timing; zero values take DefaultSurfaceGrace, DefaultFirstViewTimeout,

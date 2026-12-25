@@ -241,6 +241,20 @@ func TestPagesSettleAlone(t *testing.T) {
 	})
 }
 
+// What a store does because of the action's change, a while after it, is the action's too.
+func TestPageSettlesAfterWhatFollows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := stocked(t, map[string]*shelf{"a": {things: "a", looks: ms}, "b": {things: "b", looks: 5 * ms}})
+		p := s.page(t.Context(), "a", "b")
+		p.during(time.Second, func() {})
+		s.follows = func() { time.Sleep(10 * ms); s.count("b") }
+		p.count("a")
+		if after, told := p.settle(); after != 15*ms || told != "a: a1, b: b1" {
+			t.Errorf("the page goes on after %v with %q, want 15ms with both", after, told)
+		}
+	})
+}
+
 // A page that ends while it waits is not held up, nor is one whose window has given up, and one
 // that ends a watch hears no more of it, though a message was promised.
 func TestPageEndsWhileItSettles(t *testing.T) {

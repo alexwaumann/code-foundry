@@ -39,12 +39,22 @@ type settling struct {
 // A watch whose last change came before began is none of the action's either: a slow read of
 // it, under way since before, does not hold up the result. A zero began is the start of time.
 //
+// What a store does because another one changed, as the layout closes the tabs of a snoozed thread,
+// is the action's too, though it may come after the reply: it is waited for first
+// (Options.CaughtUp).
+//
 // Nobody waits for a read that waits for the network, nor for longer than settleWait, and what
 // changes during the wait does not prolong it. A read that waits for the network but began before
 // the change cannot show it, and does not excuse its feed: the next read begins at once in its
 // place (resourceFeed.overtake), and is waited for unless it waits for the network too.
 func (m *Manager) SettlePageWatches(ctx context.Context, session string, began time.Time, action string) (number uint64, err error) {
 	p := &m.resources
+	of := m.changedBy(action)
+	ctx, cancel := context.WithTimeout(ctx, settleWait)
+	defer cancel()
+	if m.opts.CaughtUp != nil && (of == nil || len(of) > 0) {
+		m.opts.CaughtUp(ctx)
+	}
 	p.hear()
 	p.mu.Lock()
 	w := p.open(session)
@@ -52,11 +62,9 @@ func (m *Manager) SettlePageWatches(ctx context.Context, session string, began t
 		p.mu.Unlock()
 		return 0, fmt.Errorf("%w: the page's watches are over", ErrNotFound)
 	}
-	s := w.settle(time.Now(), began, m.changedBy(action))
+	s := w.settle(time.Now(), began, of)
 	p.mu.Unlock()
 	if s != nil {
-		ctx, cancel := context.WithTimeout(ctx, settleWait)
-		defer cancel()
 		select {
 		case <-s.done:
 		case <-ctx.Done():
