@@ -306,7 +306,7 @@ func TestRules(t *testing.T) {
 			verbOf("thing.make", reflect.TypeFor[result]()), verbOf("thing.show", reflect.TypeFor[person]()),
 		}, want: []string{
 			`part.get reads main.result, and so does thing.get; give the two one name, or make one of them an argument of the other (read-twin)`,
-			`person.show only reads; name it person.get, since what shows takes somebody somewhere (read-show)`,
+			`person.show only reads; name it person.list, with the thing for one of them, since what shows takes somebody somewhere (read-show)`,
 			`thing.view reads main.result, and so does thing.get; give the two one name, or make one of them an argument of the other (read-twin)`,
 		}},
 		"a command's JSON": {declare: []func(*loader){

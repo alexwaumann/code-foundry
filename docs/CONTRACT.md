@@ -153,8 +153,12 @@ after it needs the next major version.
   call gives it too.
 * **One read has one name.** What a page reads as `settings.get` the CLI reads as `settings get`, and no two
   reads give the same record (`read-twin`): the threads of a plugin are `thread.list` with its name,
-  not a verb of their own. A read of one thing is `<thing>.get` and one of many `<thing>.list`;
-  `show` takes somebody somewhere (`diff.show`, `pr.diff.show`), so nothing that only reads is called that
+  not a verb of their own. A read of many things is `<thing>.list`, and a read of one of them is
+  the same list with that thing as its argument (`plugin.list {"plugin": …}`,
+  `theme.list {"theme": …}`), so that the two give the same record; one that is not there is an
+  error, not an empty list. A `<thing>.get` stands beside a list only where it tells more about one
+  than the list does (`pr.get`), or reads a thing that has no list (`settings.get`). `show` takes
+  somebody somewhere (`diff.show`, `pr.diff.show`), so nothing that only reads is called that
   (`read-show`). A name that is a part of another's family is under it (`thread.snooze.events`, beside
   `thread.snooze`). Two reads of the same subject with different records are two things and keep two
   names: `thread.transcript` is what a page draws, `thread.read` a log that an agent reads.
