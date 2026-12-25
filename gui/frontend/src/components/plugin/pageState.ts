@@ -15,8 +15,6 @@ interface TabState {
   draft?: unknown;
   dialogs?: Map<string, DialogDraft>;
   scroll?: { x: number; y: number };
-  // For v0.29.0, which has no preference storage (PageService.PagePreferences).
-  state?: unknown;
 }
 
 const tabs = new Map<string, TabState>();

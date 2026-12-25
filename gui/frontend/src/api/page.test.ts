@@ -55,7 +55,7 @@ describe("loading the verified HTML entry", () => {
   });
 
   it.each([
-    ["a daemon that sends no document (v0.29.0)", { page: identity }],
+    ["a reply with no document", { page: identity }],
     ["missing metadata", { artifactHtml: Uint8Array.of(1) }],
     ["path", { page: { ...identity, path: "/h/b.html" }, artifactHtml: Uint8Array.of(1) }],
     ["artifact", { page: { ...identity, artifactId: "b" }, artifactHtml: Uint8Array.of(1) }],

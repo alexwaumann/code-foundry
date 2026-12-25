@@ -1,4 +1,3 @@
-import { isOutdatedDaemon } from "@/api/errors";
 import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchMessage, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
 import { failed, pageFailure } from "@/api/pageFailure";
 import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
@@ -141,9 +140,8 @@ export class PageWatches {
       // The next stream begins with what is true then, so only a page that shows something
       // already has to wait for it.
       if (!live && !this.shown.size) return;
-      // v0.29.0 does not have this call, so it has no number to wait for.
       const number = live && !this.changing
-        ? await settlePageWatches(live.session, live.signal, began, action).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
+        ? await settlePageWatches(live.session, live.signal, began, action).catch(() => undefined)
         : undefined;
       if (live && number !== undefined) {
         while (this.live === live && inTime() && (live.number < number || this.restart)) await this.another();
