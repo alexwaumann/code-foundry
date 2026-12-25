@@ -230,7 +230,7 @@ export interface CommandArgNames {
   "thread.move": "base" | "branch" | "new-worktree" | "pick" | "project" | "thread" | "workspace" | "worktree";
   "thread.new": "attachments" | "background-setup" | "base" | "base-from-origin" | "branch" | "brief" | "budget" | "compose" | "composer-prompt" | "created-by" | "draft-json" | "effort" | "focus" | "key" | "labels" | "like" | "model" | "name" | "new-branch" | "new-worktree" | "no-project" | "notify" | "notify-group" | "notify-repeat" | "permission" | "project" | "projects" | "prompt" | "reason" | "workspace" | "worktree";
   "thread.next": "among" | "back" | "dismissed" | "focus" | "window";
-  "thread.open": "agent" | "beside" | "edge" | "focus" | "from" | "index" | "outer" | "pane" | "preview" | "size" | "thread";
+  "thread.open": "agent" | "beside" | "edge" | "focus" | "from" | "index" | "item" | "outer" | "pane" | "preview" | "size" | "thread";
   "thread.pass-up": "request" | "thread";
   "thread.pin": "pinned" | "thread";
   "thread.pr.link": "linked" | "number" | "pick" | "repo" | "thread";

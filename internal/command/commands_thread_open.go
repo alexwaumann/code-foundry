@@ -126,7 +126,8 @@ func (l layout) threadCommands() []Command {
 				"replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new " +
 				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
 				"own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). " +
-				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
+				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above. " +
+				"--item then scrolls its conversation to that message, its row at the top, in each window that shows the thread, or when the thread next shows there.",
 			Args: []ArgSpec{
 				layoutThreadArg(true),
 				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
@@ -138,6 +139,7 @@ func (l layout) threadCommands() []Command {
 				notForPages(sizeArg),
 				focusArg,
 				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
+				{Name: "item", Type: String, Description: "Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread read gives them"},
 				notForPages(ArgSpec{Name: "agent", Type: String, Description: "Then show one of the thread's subagent runs read-only, under the thread (prompt, work log, report): " +
 					"its id from thread agents --json, or its start"}),
 				{Name: "from", Type: String, ID: ThreadID, Internal: ForWindow, Description: "The thread the user opened it from: when that thread created it, under " +
@@ -148,6 +150,15 @@ func (l layout) threadCommands() []Command {
 				id, th, err := l.namedThread(ctx, uctx, a)
 				if err != nil {
 					return Result{}, err
+				}
+				if a.String("item") != "" && a.String("agent") != "" {
+					return Result{}, InvalidArg("item", "--item is a message of the thread and --agent one of its subagent runs: give one")
+				}
+				var item string
+				if ref := a.String("item"); ref != "" {
+					if item, err = l.threadItem(ctx, id, ref); err != nil {
+						return Result{}, err
+					}
 				}
 				var run *v1.ThreadAgentRun
 				if a.String("agent") != "" {
@@ -247,6 +258,12 @@ func (l layout) threadCommands() []Command {
 				if a.Given("focus") && focus && !uctx.FromWindow() && l.emitter != nil {
 					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_FocusThread_{FocusThread: &v1.UiIntent_FocusThread{ThreadId: id, Explicit: true}}})
 				}
+				// After the tab's own commit: a window then has the thread's tab when the scroll
+				// comes, and one that does not show it does it once it does.
+				if item != "" && l.emitter != nil {
+					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowThreadItem_{ShowThreadItem: &v1.UiIntent_ShowThreadItem{ThreadId: id, ItemId: item}}})
+					msg += "; at item " + item
+				}
 				if run != nil && l.emitter != nil {
 					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId()}}})
 					msg += "; showing subagent run " + run.GetId()
@@ -328,4 +345,21 @@ func (l layout) agentRun(ctx context.Context, id, ref string) (*v1.ThreadAgentRu
 		return nil, err
 	}
 	return findAgentRun(res.Msg.GetSnapshot().GetAgents(), id, ref)
+}
+
+// threadItem is the id of thread id's item that thread.open --item names: its id, or its
+// ordinal (#12), as thread.read reads it. NotFound for one the thread does not have.
+func (l layout) threadItem(ctx context.Context, id, ref string) (string, error) {
+	if l.thread == nil {
+		return "", connect.NewError(connect.CodeUnimplemented, fmt.Errorf("this daemon shows no conversations"))
+	}
+	res, err := l.thread.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id, Query: &v1.ThreadItemsQuery{Item: ref}}))
+	if err != nil {
+		return "", err
+	}
+	items := res.Msg.GetPage().GetItems()
+	if len(items) == 0 {
+		return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("the thread has no item %s", ref))
+	}
+	return items[0].GetId(), nil
 }

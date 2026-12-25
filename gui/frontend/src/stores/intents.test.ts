@@ -26,6 +26,7 @@ const { useTerminalsStore } = await import("./terminals");
 const { HOME, useUiStore } = await import("./ui");
 const { getDraft, updateDraft } = await import("./compose");
 const { threadDraftKey } = await import("./threadActions");
+const { useItemRevealStore } = await import("./itemReveal");
 const { resetLayout } = await import("./layout");
 const { resetShellView, useShellViewStore } = await import("./shellView");
 const { registerQuickHost, resetQuickHosts } = await import("@/shell/quickTerminal");
@@ -156,6 +157,16 @@ describe("the focusThread intent (child threads)", () => {
     vi.advanceTimersByTime(PENDING_FOCUS_MS + 1);
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, latest: made("latest", {}) }, order: [...s.order, "latest"] }));
     expect(selected()).toEqual(HOME);
+  });
+});
+
+describe("the showThreadItem intent (thread.open --item)", () => {
+  it("leaves the selection and keeps the item for the thread's pane to show", () => {
+    useUiStore.setState({ selection: HOME });
+    applyIntent({ kind: "showThreadItem", threadId: "s1", itemId: "i1" });
+    expect(useItemRevealStore.getState().byThread).toEqual({ s1: "i1" });
+    expect(useUiStore.getState().selection).toEqual(HOME);
+    useItemRevealStore.setState({ byThread: {} });
   });
 });
 

@@ -12,6 +12,7 @@ import { startThreadWatch, useSetupShown } from "@/stores/thread";
 import { holdThreadPane, useThreadFindOpen } from "@/stores/threadFind";
 import { useShownRun } from "@/stores/subagentView";
 import { useThreadInfoOpen } from "@/stores/threadInfoOverlay";
+import { useItemReveal } from "@/stores/itemReveal";
 import { setupRowPhase } from "@/lib/threadSetup";
 import { useElementHeight, useThreadActivity } from "./activity";
 import { CiteLayer } from "./cite/CiteLayer";
@@ -107,6 +108,8 @@ function ThreadBody({ threadId }: { threadId: string }) {
   // The pane's header (ThreadHeader): the tab above is the title. None outside a pane (tests), nor
   // in a pane whose one row is the thread's (Threads open as Panes or Single: ThreadPaneHeader).
   const shellPane = useShellPane();
+  // thread.open --item: the conversation at that item, once this tab is on screen.
+  useItemReveal(threadId, shellPane?.background !== true);
   // A shell pane too short for the full ask draws it as one line above the composer (shell/askStrip.ts).
   const askKey = open.map((p) => p.requestId).join(" ");
   const askStrip = useAskStrip(shellPane !== null && open.length > 0, bodyRef, dockEl, askKey);

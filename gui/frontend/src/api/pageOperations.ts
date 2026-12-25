@@ -955,6 +955,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.open", {
     kind: "navigation", watch: false, needs: "", args: {
       thread: { type: "string", required: true },
+      item: { type: "string", required: false },
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,

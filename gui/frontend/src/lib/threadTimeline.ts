@@ -763,6 +763,43 @@ export function rowTurns(rows: readonly TimelineRow[]): string[] {
   return out;
 }
 
+/** Whether a work node is the item or holds it: a group's or merged thinking's member, a tool's permission request or a subagent's work under its call, a strip's run. */
+function nodeHolds(n: WorkNode, itemId: string): boolean {
+  switch (n.type) {
+    case "group":
+    case "thinking":
+      return n.ids.includes(itemId);
+    case "tool":
+      return n.id === itemId || n.permissionId === itemId || n.children.some((c) => nodeHolds(c, itemId));
+    case "strip":
+      return n.nodes.some((c) => nodeHolds(c, itemId));
+    default:
+      return n.id === itemId;
+  }
+}
+
+/**
+ * The row that shows an item: its own, else the one it is drawn in (nodeHolds), and a turn's
+ * header for its turn_end. Undefined when no row does (its turn is folded, or it shows in no
+ * row). thread.open --item scrolls to it (stores/itemReveal).
+ */
+export function rowHolding(rows: readonly TimelineRow[], itemId: string): TimelineRow | undefined {
+  return rows.find((r) => {
+    switch (r.type) {
+      case "user":
+      case "header":
+        return r.id === itemId;
+      case "setup":
+      case "gutter":
+      case "workers":
+      case "peer":
+        return false;
+      default:
+        return nodeHolds(r, itemId);
+    }
+  });
+}
+
 /** A page's row (WorkNode "html"). */
 export type HtmlNode = Extract<WorkNode, { type: "html" }>;
 

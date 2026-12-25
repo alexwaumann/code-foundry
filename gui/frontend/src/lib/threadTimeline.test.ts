@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, groupLabel, rowTurns, timelineKey, turnCostLabel, type TimelineItem, type TimelineRow, type WorkNode } from "./threadTimeline";
+import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, groupLabel, rowHolding, rowTurns, timelineKey, turnCostLabel, type TimelineItem, type TimelineRow, type WorkNode } from "./threadTimeline";
 
 let n = 0;
 function item(kind: TimelineItem["kind"], over: Partial<TimelineItem> = {}): TimelineItem {
@@ -673,6 +673,53 @@ describe("foldingTurn", () => {
     expect(foldingTurn(turns, "t4")).toBe("");
     expect(foldingTurn(turns, "u2")).toBe("");
     expect(foldingTurn(turns, "nope")).toBe("");
+  });
+});
+
+describe("rowHolding", () => {
+  // thread.open --item: the row to scroll to for any item of the log.
+  const items = [
+    user("u1"),
+    item("thinking", { id: "th1" }),
+    tool("Read", { id: "r1" }),
+    tool("Grep", { id: "r2" }),
+    tool("Bash", { id: "b1", toolUseId: "tu-b" }),
+    item("permission", { id: "p1", toolUseId: "tu-b", name: "Bash", requestState: "allowed" }),
+    tool("Agent", { id: "ag", toolUseId: "tu-ag" }),
+    tool("Bash", { id: "sub", parentToolUseId: "tu-ag" }),
+    text("t1"),
+    text("t2"),
+    end("e1"),
+  ];
+  const keyOf = (rows: readonly TimelineRow[], id: string) => rowHolding(rows, id)?.key;
+
+  it("finds an item's own row, or the row it is drawn in", () => {
+    const rows = buildRows(buildTurns(items), expanded);
+    expect(keyOf(rows, "u1")).toBe("u1");
+    expect(keyOf(rows, "t2")).toBe("t2");
+    // Explore calls in their group, with the thinking between; a permission in its tool's row; a subagent's call under its Agent.
+    expect(keyOf(rows, "r2")).toBe("g:r1");
+    expect(keyOf(rows, "p1")).toBe("b1");
+    expect(keyOf(rows, "sub")).toBe("ag");
+    // A turn's end is its header's, not its gutter's.
+    expect(keyOf(rows, "e1")).toBe("h:u1");
+    expect(keyOf(rows, "nope")).toBeUndefined();
+  });
+
+  it("finds none for what a folded turn hides, and its reply still", () => {
+    const rows = buildRows(buildTurns(items), { fold: () => true, working: false });
+    expect(keyOf(rows, "b1")).toBeUndefined();
+    expect(keyOf(rows, "sub")).toBeUndefined();
+    expect(keyOf(rows, "t1")).toBe("t1");
+    expect(keyOf(rows, "t2")).toBe("t2");
+  });
+
+  it("finds an item in a live turn's strip", () => {
+    const live = [user("u1"), tool("Bash", { id: "x1" }), tool("Edit", { id: "x2" })];
+    const rows = buildRows(buildTurns(live), { fold: () => undefined, working: true, strips: true });
+    const strip = rows.find((r) => r.type === "strip");
+    expect(strip).toBeDefined();
+    expect(keyOf(rows, "x2")).toBe(strip?.key);
   });
 });
 
