@@ -77,6 +77,19 @@ func insertRequest(ctx context.Context, db *sql.DB, r Request) error {
 	return nil
 }
 
+// updateRequestAsk saves r's question and state, which an answer that came too late changed
+// (Store.reask).
+func updateRequestAsk(ctx context.Context, db *sql.DB, r Request) error {
+	ask, err := json.Marshal(r.Ask)
+	if err != nil {
+		return fmt.Errorf("request: save %s: %w", r.ID, err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE requests SET ask = ?, state = ? WHERE id = ?`, string(ask), r.State, r.ID); err != nil {
+		return fmt.Errorf("request: save %s: %w", r.ID, err)
+	}
+	return nil
+}
+
 func updateRequest(ctx context.Context, db *sql.DB, x *rec) error {
 	over := ""
 	if x.outcome != nil {

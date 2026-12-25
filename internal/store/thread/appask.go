@@ -77,6 +77,9 @@ type AppAsk struct {
 	Title        string
 	// Command is the command line in the box, "" when it is about something else.
 	Command string
+	// Text is what the box shows when it is no command line: a thread's first message, the values
+	// of settings. "" for none.
+	Text string
 	// Reason is what the thread says it is for.
 	Reason string
 	App    AppRequest
@@ -111,8 +114,12 @@ func (m *Manager) SetAppAsks(h AppAskHooks) {
 func (a AppAsk) request(id string) *Request {
 	app := a.App
 	r := &Request{RequestID: id, ToolName: appTool, DisplayName: "Code Foundry", Title: a.Title, Description: a.Reason, State: RequestPending, App: &app}
-	if a.Command != "" {
+	switch {
+	case a.Command != "":
 		b, _ := json.Marshal(map[string]string{"command": a.Command}) // strings always encode
+		r.InputJSON = string(b)
+	case a.Text != "":
+		b, _ := json.Marshal(map[string]string{"text": a.Text})
 		r.InputJSON = string(b)
 	}
 	return r
@@ -156,6 +163,60 @@ func (m *Manager) OpenAppAsk(ctx context.Context, a AppAsk) error {
 		return fmt.Errorf("%w: thread %s is archived or being removed", ErrFailedPrecondition, a.ThreadID)
 	}
 	return err
+}
+
+// ReaskAppAsk puts a before the user again, with its new words: the user's yes came after what
+// it was about had changed (request.AskAgain). Its items are pending again, in their place.
+func (m *Manager) ReaskAppAsk(ctx context.Context, a AppAsk) error {
+	m.mu.Lock()
+	rec, err := m.record(a.ThreadID)
+	if err == nil && (rec.s.Removing || rec.archiving || !rec.s.ArchivedAt.IsZero()) {
+		err = fmt.Errorf("%w: thread %s is archived or being removed", ErrFailedPrecondition, a.ThreadID)
+	}
+	if err != nil {
+		m.mu.Unlock()
+		return err
+	}
+	if m.asks == nil {
+		m.asks = map[string]*appAsk{}
+	}
+	ask := &appAsk{AppAsk: a, host: m.askHostLocked(a.ThreadID), shown: true}
+	m.asks[a.ID] = ask
+	host := ask.host
+	m.mu.Unlock()
+	reopen := func(on, requestID string) bool {
+		log, err := m.thread(context.WithoutCancel(ctx), on)
+		if err != nil {
+			return false
+		}
+		it, ok := log.requestItem(requestID)
+		if !ok {
+			return false
+		}
+		w := itemWriter{log: log, save: func(it Item) { m.saveItem(on, it) }}
+		_, ok = w.change(it.ID, func(it *Item) {
+			fresh := a.request(requestID)
+			fresh.PassedUp = it.Request.PassedUp
+			it.Request = fresh
+		})
+		return ok
+	}
+	if !reopen(a.ThreadID, a.ID) {
+		m.mu.Lock()
+		delete(m.asks, a.ID)
+		m.mu.Unlock()
+		return fmt.Errorf("%w: request %s is not on thread %s", ErrNotFound, a.ID, a.ThreadID)
+	}
+	if host != a.ThreadID && !reopen(host, a.ID+hostedSuffix) {
+		// The thread that showed it is another now: it stands there afresh.
+		if err := m.writeAppAsk(ctx, a, host); err != nil {
+			m.log.Warn("show a request again on the thread above", "request", a.ID, "host", host, "err", err)
+		}
+	}
+	m.mu.Lock()
+	m.recommitLocked(a.ThreadID, host)
+	m.mu.Unlock()
+	return nil
 }
 
 // askGoneWhy is on the item of a request that went with its thread.

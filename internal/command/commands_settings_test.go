@@ -428,7 +428,8 @@ func TestSettingsThatAsk(t *testing.T) {
 			if !maps.Equal(store.Snapshot().Values, before) {
 				t.Error("changed before the user's yes")
 			}
-			if a.Title != tt.title || a.Command != tt.shows || !strings.Contains(a.Note, tt.note) || a.InThread || a.Danger {
+			// A value is no command line: it is shown as it is.
+			if a.Title != tt.title || a.Text != tt.shows || a.Command != "" || !strings.Contains(a.Note, tt.note) || a.InThread || a.Danger {
 				t.Errorf("asked %+v", a)
 			}
 			want := map[string]string{"key": tt.call[0]}

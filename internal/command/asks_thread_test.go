@@ -74,7 +74,7 @@ func TestLooserModeAsks(t *testing.T) {
 			title: "Start a thread in Accept Edits?", note: "In Accept Edits, edits run without asking.",
 			call: map[string]string{"prompt": "p", "permission": "accept-edits", "worktree": "/w"}},
 		{name: "a thread loosens its own mode", by: "s-sup", command: "thread.edit", args: map[string]string{"thread": "s-sup", "permission": "auto", "effort": "high"},
-			title: "Put this thread in Auto?", note: "The same call also changes its effort.",
+			title: "Put this thread in Auto?", note: "The same call also sets its reasoning to High.",
 			call: map[string]string{"thread": "s-sup", "permission": "auto", "effort": "high"}},
 		{name: "or another's", by: "s-edits", command: "thread.edit", args: map[string]string{"thread": "s-sup", "permission": "auto"},
 			title: "Put the thread plan in Auto?", call: map[string]string{"thread": "s-sup", "permission": "auto"}},
@@ -146,4 +146,69 @@ func TestLooserModeOfAPage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// All that a yes to thread.new starts can be read on its card: the first message as it is, in
+// the box; where it runs, the model and reasoning that the call names, the files it attaches and
+// the rest that it gives, in the note. A message with a character the user would not see is
+// refused before it is asked. thread.edit names the values of what else the call changes.
+func TestLooserModeCardShowsAll(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args map[string]string
+		text string   // the box
+		note []string // in the note
+	}{
+		{"where this thread runs", map[string]string{"prompt": "Fix the build.\n\nThen run the tests."},
+			"Fix the build.\n\nThen run the tests.", []string{"It runs where this thread runs, in /w."}},
+		{"a worktree, model and files", map[string]string{"prompt": "go", "worktree": "/w2", "model": "claude-sonnet-5-5[1m]", "effort": "high",
+			"attachments": "/tmp/a.png\n/tmp/b.pdf", "name": "builder", "labels": "ci,fix", "budget": "5", "notify": "true"},
+			"go", []string{"It runs in /w2.", "It runs with the model Sonnet 5.5 and reasoning High.", "Attached: /tmp/a.png, /tmp/b.pdf.",
+				"Its name: builder.", "Labels: ci, fix.", "Budget: $5.", "It wakes the thread that starts it when it settles."}},
+		{"a new worktree of a project", map[string]string{"prompt": "go", "project": "r1", "new-worktree": "true", "branch": "fix/x", "base": "main"},
+			"go", []string{"It runs in r1, in a new worktree on the branch fix/x from main."}},
+		{"no project", map[string]string{"prompt": "go", "no-project": "true"}, "go", []string{"It runs in your home folder, with no project."}},
+		{"like another thread", map[string]string{"prompt": "go", "like": "s-auto", "new-branch": "true"},
+			"go", []string{"It runs where the thread try runs, in /w with its projects, in a new worktree on a new branch."}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newModeFixture(t)
+			args := maps.Clone(tt.args)
+			args["permission"], args["reason"] = "auto", "a worker"
+			if _, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.new", args); err != nil {
+				t.Fatal(err)
+			}
+			a := f.queue.take()
+			if a == nil {
+				t.Fatal("nothing asked")
+			}
+			if a.Text != tt.text || a.Command != "" {
+				t.Errorf("the box: %q, command %q", a.Text, a.Command)
+			}
+			for _, n := range tt.note {
+				if !strings.Contains(a.Note, n) {
+					t.Errorf("the note does not say %q:\n%s", n, a.Note)
+				}
+			}
+		})
+	}
+	t.Run("a hidden character", func(t *testing.T) {
+		f := newModeFixture(t)
+		_, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.new", map[string]string{"prompt": "fix it\u202e", "permission": "auto", "worktree": "/w"})
+		var ae *command.ArgError
+		if !errors.As(err, &ae) || ae.Arg != "prompt" || f.queue.take() != nil {
+			t.Errorf("err = %v", err)
+		}
+	})
+	t.Run("thread.edit's values", func(t *testing.T) {
+		f := newModeFixture(t)
+		args := map[string]string{"thread": "s-sup", "permission": "auto", "model": "claude-sonnet-5-5[1m]", "budget": "0", "add-label": "ci", "remove-label": "wip", "workspace": "none"}
+		if _, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.edit", args); err != nil {
+			t.Fatal(err)
+		}
+		want := "The same call also sets its model to Sonnet 5.5, removes its budget, removes the labels wip, adds the labels ci and takes it out of its workspace."
+		if a := f.queue.take(); a == nil || !strings.HasSuffix(a.Note, want) {
+			t.Errorf("asked %+v, want the note to end %q", a, want)
+		}
+	})
 }

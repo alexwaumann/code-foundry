@@ -163,8 +163,8 @@ func askError(err error) error {
 // up again is bound to what the dialog shows.
 func pageQuestion(c Command, a *request.Ask) error {
 	msg := a.Note
-	if a.Command != "" {
-		msg = strings.TrimSpace(a.Command + "\n\n" + a.Note)
+	if box := cmp.Or(a.Command, a.Text); box != "" {
+		msg = strings.TrimSpace(box + "\n\n" + a.Note)
 	}
 	ce := &ConfirmError{Command: c.Name, Title: a.Title, Message: msg, Label: a.Allow}
 	if a.Call != nil {
@@ -264,4 +264,25 @@ func heldOffers(ctx context.Context, a Args) (map[string]string, error) {
 func offersArg(offers map[string]string) string {
 	b, _ := json.Marshal(offers) // a map of strings always encodes
 	return string(b)
+}
+
+// andList is "a", "a and b", "a, b and c"; "" for none.
+func andList(parts []string) string {
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+// shownArgs is the first of names whose value the user could not read all of (shown).
+func shownArgs(a Args, names ...string) error {
+	for _, name := range names {
+		if err := shown(name, a.String(name)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -166,7 +166,23 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			// The GUI names the project by its id: the prompt says its name, and the workspace's.
 			DynamicConfirm: func(ctx context.Context, c Context, a Args) string {
 				w, _ := ws(c, a)
-				return removeProjectConfirm(ctx, b, r.projectNamer(ctx)(a.String("remove-project")), w)
+				name := r.projectNamer(ctx)
+				q := removeProjectConfirm(ctx, b, name(a.String("remove-project")), w)
+				// The rest of the call waits with it, and a yes carries it out.
+				var also []string
+				if p := a.String("add-project"); p != "" {
+					also = append(also, "adds the project "+name(p))
+				}
+				if p := a.String("primary"); p != "" {
+					also = append(also, "sets where new threads start to "+name(p))
+				}
+				if root := a.Path("root"); root != "" {
+					also = append(also, "points its root at "+tildePath(root))
+				}
+				if q != "" && len(also) > 0 {
+					q += " The same call also " + andList(also) + "."
+				}
+				return q
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {

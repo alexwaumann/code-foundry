@@ -286,6 +286,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 		return r.selected(ctx, c, eff, args)
 	}
 	res, err := c.Run(ctx, eff, args)
+	if errors.Is(err, errAskedAgain) {
+		return Result{}, r.askAgain(ctx, c, eff, args, o)
+	}
 	if err == nil {
 		err = r.checkJSON(c, res)
 	}

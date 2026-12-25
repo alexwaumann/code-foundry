@@ -63,6 +63,9 @@ type Ask struct {
 	Summary string `json:"summary"`
 	// Command is the command line that the user is shown, "" when it is about something else.
 	Command string `json:"command,omitempty"`
+	// Text is what the user reads that is not a command line, drawn as it is (no prompt sign, no
+	// shell colours): a thread's first message, the values of settings. "" for none.
+	Text string `json:"text,omitempty"`
 	// Reason is what the thread says it is for, and Note what comes of a yes.
 	Reason string `json:"reason,omitempty"`
 	Note   string `json:"note,omitempty"`
@@ -138,12 +141,23 @@ type Request struct {
 	CreatedAt time.Time
 }
 
+// AskAgain is what carrying out an allowed request answers when what the user was asked about
+// changed before their yes, so that the yes does not cover it: Ask is the question with its new
+// words. Nothing was done, and the request waits for the user again; its thread is not told.
+type AskAgain struct{ Ask Ask }
+
+func (e *AskAgain) Error() string {
+	return "what the user was asked about changed before their yes, so they are asked again"
+}
+
 // Changed is published when a request came, went or changed.
 type Changed struct{ Thread string }
 
 // Threads is the thread store as the queue uses it.
 type Threads interface {
 	OpenAppAsk(ctx context.Context, a thread.AppAsk) error
+	// ReaskAppAsk puts a, which was answered, before the user again with its new words.
+	ReaskAppAsk(ctx context.Context, a thread.AppAsk) error
 	SettleAppAsk(ctx context.Context, id string, d thread.Decision)
 	TellAppAsk(id string, w thread.AppWake, sent func(context.Context)) error
 	AppRunStarted(id, requestID string)
@@ -478,7 +492,7 @@ func (s *Store) forget(id string) {
 
 // appAsk is r for the thread store to show.
 func (r Request) appAsk() thread.AppAsk {
-	out := thread.AppAsk{ID: r.ID, ThreadID: r.Thread, At: r.CreatedAt, Title: r.Title, Command: r.Command, Reason: r.Reason,
+	out := thread.AppAsk{ID: r.ID, ThreadID: r.Thread, At: r.CreatedAt, Title: r.Title, Command: r.Command, Text: r.Text, Reason: r.Reason,
 		App: thread.AppRequest{Action: r.Action, Summary: r.Summary, Note: r.Note, Allow: r.Allow, Deny: r.Deny, Danger: r.Danger, InThread: r.InThread}}
 	if t := r.Terminal; t != nil {
 		out.App.Terminal = &thread.AppTerminal{Name: t.Name, Folder: t.Folder, Command: t.Command, Tail: slices.Clone(t.Tail)}

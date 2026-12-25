@@ -28,6 +28,7 @@ type threads struct {
 	settled map[string]thread.Decision
 	told    []thread.AppWake
 	runs    int
+	reasked int
 	// hold keeps what is told from reaching Claude, as when the daemon stops first.
 	hold bool
 	// gone: the thread was archived meanwhile.
@@ -41,6 +42,17 @@ func (f *threads) OpenAppAsk(_ context.Context, a thread.AppAsk) error {
 		return thread.ErrFailedPrecondition
 	}
 	f.open[a.ID] = a
+	return nil
+}
+
+func (f *threads) ReaskAppAsk(_ context.Context, a thread.AppAsk) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.gone {
+		return thread.ErrFailedPrecondition
+	}
+	f.open[a.ID] = a
+	f.reasked++
 	return nil
 }
 
@@ -303,6 +315,51 @@ func TestOnceOnly(t *testing.T) {
 	e.callErr = errors.New("no project p")
 	e.answer(e.ask(a).ID, thread.Decision{Allow: true})
 	has(t, "the wake", e.told(2).Title+e.told(2).Body, "failed", "no project p")
+}
+
+// A yes that came after what it was about had changed puts the question again with its new
+// words: the request waits for the user again, kept so over a restart, and its thread is told
+// nothing until a yes carries it out.
+func TestAskedAgain(t *testing.T) {
+	e := newEnv(t)
+	a := Ask{Thread: "s-1", Action: "app.restart", Title: "Restart Code Foundry?", Summary: "Restart Code Foundry", Note: "The unsaved text of ~/a.go is lost.",
+		Allow: "Restart", Deny: "Deny", Call: &Call{Command: "app.restart", Args: map[string]string{"asked-unsaved": `["/a.go"]`}}}
+	r := e.ask(a)
+	fresh := a
+	fresh.Note = "The unsaved text of 2 files (~/a.go, ~/b.go) is lost."
+	fresh.Call = &Call{Command: "app.restart", Args: map[string]string{"asked-unsaved": `["/a.go","/b.go"]`}}
+	e.callErr = &AskAgain{Ask: fresh}
+	e.answer(r.ID, thread.Decision{Allow: true})
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if q := e.List("s-1"); len(q) == 1 && q[0].State == Pending {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not asked again: %+v", e.List("s-1"))
+		}
+	}
+	e.threads.mu.Lock()
+	shown, reasked := e.threads.open[r.ID], e.threads.reasked
+	e.threads.mu.Unlock()
+	if reasked != 1 || shown.App.Note != fresh.Note {
+		t.Errorf("asked again %d times, showing %q", reasked, shown.App.Note)
+	}
+	if w := e.threads.wakes(); len(w) != 0 {
+		t.Errorf("the thread was told %+v", w)
+	}
+
+	e.Close()
+	e.start()
+	e.Restore(t.Context())
+	if q := e.List("s-1"); len(q) != 1 || q[0].Note != fresh.Note || q[0].Call.Args["asked-unsaved"] != `["/a.go","/b.go"]` {
+		t.Fatalf("after a restart: %+v", q)
+	}
+	e.callErr = nil
+	e.answer(r.ID, thread.Decision{Allow: true})
+	has(t, "the wake", e.told(1).Title+e.told(1).Body, "Done: Restart Code Foundry")
+	if got := e.calls[len(e.calls)-1].Args["asked-unsaved"]; got != `["/a.go","/b.go"]` {
+		t.Errorf("the second yes carried out %q", got)
+	}
 }
 
 // A daemon that stops in between goes on where it was, and runs nothing twice.
