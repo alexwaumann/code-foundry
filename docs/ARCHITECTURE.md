@@ -188,8 +188,11 @@ checks itself against them.
   calling it fails with the call to make instead. Threads, scripts and skills that have the old
   name find the new one that way. `cmd/namelint` keeps it out of this repository.
 - **A page operation** (`pluginsdk/pageapi`) is a read, an action or a navigation for pages,
-  plugins and scripts, with typed arguments and results. A read can also be watched. The frontend's
-  types, the SDK, the mock daemon and `code-foundry data` come from the declaration.
+  plugins and scripts, with typed arguments and results. A read can also be watched. Each public read
+  is a command of its own name too (`RegisterReads`), whose `--json` is the read and whose `--watch`
+  follows it, with the guards of the read: what a page may not read, its command refuses in the same
+  words. The frontend's types, the SDK and the mock daemon come from the declaration.
+  `command.list` names every action and read, one in full, and what a menu offers.
 
 What both have in common:
 

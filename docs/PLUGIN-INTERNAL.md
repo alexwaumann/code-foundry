@@ -12,7 +12,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 
 ## The rule: one way in
 
-The window, the CLI, pages and plugins all call names, over one RPC (`Command.Invoke`, and `Data.Watch` to follow a read). An
+The window, the CLI, pages and plugins all call names, over one RPC (`Command.Invoke`, and `Command.Watch` to follow a read). An
 RPC of its own is only for what a name cannot carry: a stream of small changes, raw bytes, or something that belongs to this
 one window or mounted page. An internal name is a normal name that others are refused.
 
@@ -20,7 +20,7 @@ one window or mounted page. An internal name is a normal name that others are re
 
 | For | RPCs |
 | --- | --- |
-| Names | `Command.List`, `Command.Invoke`, `Data.Watch`, `Data.Change`, `Data.Settle` |
+| Names | `Command.List`, `Command.Invoke`, `Command.Watch`; a page's watches: `Data.Watch`, `Data.Change`, `Data.Settle` |
 | Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport), `Layout.Apply` |
 | Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard` |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |

@@ -398,13 +398,13 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 Names come first because every later step adds or uses some. Ember's side chats come before 1.0.0, since they change Ember's API and
 Ember is then on for everybody.
 
-### Where it stands (2026-12-24)
+### Where it stands (2026-12-25)
 
 | Step | Done | Left |
 | --- | --- | --- |
 | One-time code | #1430, #1432, #1434. Steps have their place: `internal/upgrade` (#1436) | `olderTrust`, with the move of the pages |
-| Unused RPCs | 264 to 179 (#1433, #1439) | The threads' 50: branch `refactor/thread-commands-without-rpcs`, written, with `scripts/wip-compare/README.md` on what is left |
-| Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437) | Window: branch `refactor/window-names`, with what is left in its commit message. Then Work, Code, GitHub, Artifacts and plugins, App |
+| Unused RPCs | 264 to 129 (#1433, #1439, #1442) | The rest of [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md), to about 33 |
+| Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437). Every area on its 1.0.0 names: window (#1443), pull requests (#1448), Ember, search and memory (#1450), app (#1456, #1457), artifacts and plugins (#1461), projects (#1463), files (#1465, #1469), threads (#1455, #1470, #1471). Each read a command of its own (#1475), and `command.list` in place of `plugin.menu`, `data.*` and `daemon.capabilities` (#1481) | – |
 | Requests | Command lines and actions (#1444). Terminal reads and output files (#1447) | Plugin and skill installs, and Code Foundry's own folder: #1451. Then the settings that name a program, the permission modes, and what speaks for the user. The daemon's socket takes a caller without a token for the user, also from inside a thread |
 | Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser: branch `feat/artifact-versions` | The move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
 | Dialogs | | On hold |
