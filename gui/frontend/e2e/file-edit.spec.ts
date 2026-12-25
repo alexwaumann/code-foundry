@@ -39,6 +39,13 @@ async function writeDisk(path: string, text: string): Promise<void> {
   await mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
 }
 
+/** The unsaved text the daemon holds of a file, as the window reads it back. */
+async function daemonText(page: Page, path: string): Promise<string | null> {
+  return page.evaluate(`Promise.all([__cfModule("/src/api/unsaved.ts"), __cfModule("/src/stores/context.ts")])
+    .then(([u, c]) => u.readText(c.getUiContext(), ${JSON.stringify(path)}))
+    .then((t) => t?.text ?? null)`);
+}
+
 /** Opens a thread's tab, its diff and a file linked to it (beside the thread, with the diff), ready to edit. */
 async function openFile(page: Page, path: string): Promise<void> {
   await openApp(page);
@@ -80,6 +87,30 @@ test("typing goes into the document and cmd+S saves it from inside the shadow ro
   await page.keyboard.press("Meta+s");
   await expect.poll(() => disk(env)).toBe("A=10\r\nC=3\r\nB=2\r\n");
   await expect(editor(page)).toBeVisible();
+});
+
+// The daemon holds the draft: each way one ends is src/stores/fileEditDaemon.test.ts's. What a browser
+// adds is a real reload of the window and a real reconnect to a daemon that started again.
+test("a draft outlives a reload of the window, and a daemon that restarts under it gets it again", async ({ page }) => {
+  const env = `${CF}/.env`;
+  await writeDisk(env, "A=1\nB=2\n");
+  await openFile(page, ".env");
+  await startEditing(page);
+  await line(page, 1).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("0");
+  await expect.poll(() => daemonText(page, env)).toBe("A=10\nB=2\n");
+  await page.reload();
+  await expect(status(page)).toHaveText("Unsaved");
+  await expect(line(page, 1)).toHaveText("A=10");
+  await mockPost("daemon/restart");
+  await expect.poll(() => daemonText(page, env)).toBe("A=10\nB=2\n");
+  await expect(status(page)).toHaveText("Unsaved");
+  await line(page, 1).click();
+  await page.keyboard.press("Meta+s");
+  await expect(status(page)).toHaveText("Editing");
+  await expect.poll(() => disk(env)).toBe("A=10\nB=2\n");
+  expect(await daemonText(page, env)).toBeNull();
 });
 
 test("with the caret in the editor, its chords are its own and typing fires no shortcut", async ({ page }) => {
