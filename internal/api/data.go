@@ -86,7 +86,14 @@ func (h *Data) Watch(ctx context.Context, req *connect.Request[v1.WatchDataReque
 	if err != nil {
 		return dataFailure(err)
 	}
-	if err := stream.Send(&v1.WatchDataResponse{Heartbeat: &v1.StreamHeartbeat{}}); err != nil {
+	return sendWatch(ctx, ch, stream.Send)
+}
+
+// sendWatch sends what ch has until it closes or the caller goes, with a heartbeat first and
+// whenever nothing else was sent for a while. A watch costs nothing once it returns: ctx, which
+// the caller's going ends, ends what fills ch.
+func sendWatch(ctx context.Context, ch <-chan plugin.ResourceSnapshot, send func(*v1.WatchDataResponse) error) error {
+	if err := send(&v1.WatchDataResponse{Heartbeat: &v1.StreamHeartbeat{}}); err != nil {
 		return err
 	}
 	beat := newHeartbeat(0)
@@ -108,7 +115,7 @@ func (h *Data) Watch(ctx context.Context, req *connect.Request[v1.WatchDataReque
 			}
 		}
 		beat.Reset()
-		if err := stream.Send(msg); err != nil {
+		if err := send(msg); err != nil {
 			return err
 		}
 	}

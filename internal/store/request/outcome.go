@@ -98,7 +98,7 @@ func readText(r Request, out textend.End, file string, forThread bool) *outcome 
 	then := "That was once: to read it again, ask again."
 	if forThread {
 		body = fmt.Sprintf("The user let you read terminal %s for the rest of this thread (request %s).", r.Read.Terminal, r.ID)
-		then = "You can read it again, and watch it, without asking: `code-foundry data read terminal.text` and `code-foundry data watch terminal.text`."
+		then = fmt.Sprintf("You can read it again, and watch it, without asking: `code-foundry terminal text %s` and `code-foundry terminal text %s --watch`.", r.Read.Terminal, r.Read.Terminal)
 	}
 	switch {
 	case out.Lines == 0:

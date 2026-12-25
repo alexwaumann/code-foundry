@@ -110,7 +110,7 @@ func (f askingFixture) ran() int {
 // (docs/PLUGIN-ACTIONS.md "What asks first").
 var (
 	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.enable", "plugin.install", "plugin.update", "settings.reset", "settings.set",
-		"skill.enable", "skill.install", "skill.setup", "skill.update", "terminal.new", "terminal.quick", "terminal.send", "thread.edit", "thread.new"}
+		"skill.enable", "skill.install", "skill.setup", "skill.update", "terminal.new", "terminal.quick", "terminal.send", "terminal.text", "thread.edit", "thread.new"}
 	asksAnyThread = []string{"app.restart", "daemon.stop", "plugin.uninstall", "project.delete", "project.remove", "thread.remove", "workspace.edit", "workspace.remove"}
 )
 

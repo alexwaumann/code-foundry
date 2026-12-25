@@ -3,6 +3,8 @@ package daemontest
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +25,12 @@ func TestAThreadsCredential(t *testing.T) {
 	d.command(t, true, "settings.set", map[string]any{"key": "ember.enabled", "value": true})
 	ember := at(t, d.command(t, true, "data.read", map[string]any{"resource": "ember.status"}), "threadId")
 	d.command(t, true, "thread.send", map[string]any{"thread": ember, "text": "Hello"}) // its Claude starts with a message
+	note := d.Root + "/note.gif"
+	if err := os.WriteFile(note, []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.command(t, true, "thread.send", map[string]any{"thread": ember, "text": "See this", "attachments": note})
+	attachment := emberAttachment(t, d, ember)
 	d.command(t, true, "ember.memory.add", map[string]any{"text": "Likes tables", "kind": "personal"})
 	start := func(name string) string {
 		return at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": name}), "thread.id")
@@ -63,6 +71,14 @@ func TestAThreadsCredential(t *testing.T) {
 				{"thread.fork", "is Ember's chat", map[string]any{"thread": ember}},
 				{"thread.agents", "is Ember's chat", map[string]any{"thread": ember}},
 				{"data.read", "is Ember's chat", map[string]any{"resource": "request.list", "args": `{"thread":"` + ember + `"}`}},
+				// The reads' own commands, which read as data.read does.
+				{"ember.request.list", "is Ember's own", nil},
+				{"ember.archive.list", "is the user's alone", nil},
+				{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},
+				{"data.read", "only the user can", map[string]any{"resource": "ember.archive.list"}},
+				{"file.read", "is in Ember's chat", map[string]any{"path": attachment}},
+				{"data.read", "is in Ember's chat", map[string]any{"resource": "file.read", "args": `{"path":"` + attachment + `"}`}},
+				{"request.list", "is Ember's chat", map[string]any{"thread": ember}},
 			} {
 				if res, err := run(t, as, claim, refused.name, refused.args); err == nil || !strings.Contains(err.Error(), refused.why) {
 					t.Errorf("%s: %q, %v, want it refused: %s", refused.name, res, err, refused.why)
@@ -132,6 +148,34 @@ func TestAThreadsCredential(t *testing.T) {
 		}
 	})
 
+	t.Run("and a command's --watch", func(t *testing.T) {
+		watch := func(c *client.Client, name string, claim *v1.UiContext) string {
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			stream, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: name, Context: claim}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for stream.Receive() {
+				if m := stream.Msg(); m.Code != "" || m.DataJson != "" {
+					return m.Code
+				}
+			}
+			return connect.CodeOf(stream.Err()).String()
+		}
+		for name, claim := range claims {
+			if code := watch(as, "ember.request.list", claim); code == "" {
+				t.Errorf("the worker's, as %s: want it refused", name)
+			}
+			if code := watch(as, "thread.list", claim); code != "" {
+				t.Errorf("the list of threads, as %s: %q", name, code)
+			}
+		}
+		if code := watch(d.as(t, ember), "ember.request.list", &v1.UiContext{Origin: cli, ActiveThreadId: ember}); code != "" {
+			t.Errorf("Ember's: %q", code)
+		}
+	})
+
 	t.Run("Ember is Ember", func(t *testing.T) {
 		for _, claim := range []*v1.UiContext{{Origin: cli, ActiveThreadId: ember}, {Origin: cli}} {
 			if res, err := run(t, d.as(t, ember), claim, "ember.memory.list", nil); err != nil || !strings.Contains(res, "Likes tables") {
@@ -142,6 +186,10 @@ func TestAThreadsCredential(t *testing.T) {
 			}
 			if res, err := run(t, d.as(t, ember), claim, "thread.read", map[string]any{"thread": ember}); err != nil || !strings.Contains(res, "Hello") {
 				t.Errorf("thread.read of its chat: %q, %v", res, err)
+			}
+			// What was said before a reset was to be forgotten: the user reads it, Ember does not.
+			if _, err := run(t, d.as(t, ember), claim, "ember.archive.list", nil); err == nil || !strings.Contains(err.Error(), "is the user's alone") {
+				t.Errorf("ember.archive.list: %v, want it refused", err)
 			}
 		}
 	})
@@ -168,10 +216,38 @@ func TestAThreadsCredential(t *testing.T) {
 		}
 	})
 
+	t.Run("the user reads Ember's old chats in a terminal", func(t *testing.T) {
+		if _, err := run(t, d.Client, &v1.UiContext{Origin: cli}, "ember.archive.list", nil); err != nil {
+			t.Errorf("ember.archive.list: %v", err)
+		}
+	})
+
 	t.Run("a procedure that the CLI does not need", func(t *testing.T) {
 		_, err := as.Plugin.ListSecrets(t.Context(), connect.NewRequest(&v1.ListPluginSecretsRequest{Name: "any"}))
 		if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "code-foundry commands") {
 			t.Errorf("Plugin.ListSecrets: %v", err)
 		}
 	})
+}
+
+// emberAttachment is the path of the file that the user's last message to Ember has.
+func emberAttachment(t *testing.T, d *Daemon, ember string) string {
+	t.Helper()
+	var got struct {
+		Items []struct {
+			Message struct {
+				Attachments []string `json:"attachments"`
+			} `json:"message"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(d.command(t, true, "thread.read", map[string]any{"thread": ember})), &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range slices.Backward(got.Items) {
+		if len(it.Message.Attachments) > 0 {
+			return it.Message.Attachments[0]
+		}
+	}
+	t.Fatal("Ember's chat has no attachment")
+	return ""
 }

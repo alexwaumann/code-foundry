@@ -39,6 +39,8 @@ const (
 	CommandServiceInvokeProcedure = "/codefoundry.v1.CommandService/Invoke"
 	// CommandServiceMissingProcedure is the fully-qualified name of the CommandService's Missing RPC.
 	CommandServiceMissingProcedure = "/codefoundry.v1.CommandService/Missing"
+	// CommandServiceWatchProcedure is the fully-qualified name of the CommandService's Watch RPC.
+	CommandServiceWatchProcedure = "/codefoundry.v1.CommandService/Watch"
 )
 
 // CommandServiceClient is a client for the codefoundry.v1.CommandService service.
@@ -56,6 +58,11 @@ type CommandServiceClient interface {
 	// it before they call a name unknown. Invoke answers such a name with the same words. It
 	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
+	// Watch follows the read of a command's name, with the command's own arguments, as its --json
+	// reads it once: the value now and each later one, as DataService.Watch sends them, until the
+	// caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
+	// command, and a flag that only changes what the command prints.
+	Watch(context.Context, *connect.Request[v1.WatchCommandRequest]) (*connect.ServerStreamForClient[v1.WatchCommandResponse], error)
 }
 
 // NewCommandServiceClient constructs a client for the codefoundry.v1.CommandService service. By
@@ -87,6 +94,12 @@ func NewCommandServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(commandServiceMethods.ByName("Missing")),
 			connect.WithClientOptions(opts...),
 		),
+		watch: connect.NewClient[v1.WatchCommandRequest, v1.WatchCommandResponse](
+			httpClient,
+			baseURL+CommandServiceWatchProcedure,
+			connect.WithSchema(commandServiceMethods.ByName("Watch")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -95,6 +108,7 @@ type commandServiceClient struct {
 	list    *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
 	invoke  *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
 	missing *connect.Client[v1.MissingCommandRequest, v1.MissingCommandResponse]
+	watch   *connect.Client[v1.WatchCommandRequest, v1.WatchCommandResponse]
 }
 
 // List calls codefoundry.v1.CommandService.List.
@@ -112,6 +126,11 @@ func (c *commandServiceClient) Missing(ctx context.Context, req *connect.Request
 	return c.missing.CallUnary(ctx, req)
 }
 
+// Watch calls codefoundry.v1.CommandService.Watch.
+func (c *commandServiceClient) Watch(ctx context.Context, req *connect.Request[v1.WatchCommandRequest]) (*connect.ServerStreamForClient[v1.WatchCommandResponse], error) {
+	return c.watch.CallServerStream(ctx, req)
+}
+
 // CommandServiceHandler is an implementation of the codefoundry.v1.CommandService service.
 type CommandServiceHandler interface {
 	// List returns commands available in the given context (all commands when
@@ -127,6 +146,11 @@ type CommandServiceHandler interface {
 	// it before they call a name unknown. Invoke answers such a name with the same words. It
 	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
+	// Watch follows the read of a command's name, with the command's own arguments, as its --json
+	// reads it once: the value now and each later one, as DataService.Watch sends them, until the
+	// caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
+	// command, and a flag that only changes what the command prints.
+	Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error
 }
 
 // NewCommandServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -154,6 +178,12 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 		connect.WithSchema(commandServiceMethods.ByName("Missing")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commandServiceWatchHandler := connect.NewServerStreamHandler(
+		CommandServiceWatchProcedure,
+		svc.Watch,
+		connect.WithSchema(commandServiceMethods.ByName("Watch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.CommandService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommandServiceListProcedure:
@@ -162,6 +192,8 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 			commandServiceInvokeHandler.ServeHTTP(w, r)
 		case CommandServiceMissingProcedure:
 			commandServiceMissingHandler.ServeHTTP(w, r)
+		case CommandServiceWatchProcedure:
+			commandServiceWatchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -181,4 +213,8 @@ func (UnimplementedCommandServiceHandler) Invoke(context.Context, *connect.Reque
 
 func (UnimplementedCommandServiceHandler) Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Missing is not implemented"))
+}
+
+func (UnimplementedCommandServiceHandler) Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Watch is not implemented"))
 }

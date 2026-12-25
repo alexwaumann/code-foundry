@@ -35,6 +35,8 @@ import (
 var readOnly = []string{
 	"action.list", "action.output", "action.runs", "app.status", "dictation.vocabulary.list",
 	"artifact.list",
+	// The reads that RegisterReads gives a command of their names.
+	"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 	"daemon.capabilities", "data.list", "data.read", "data.watch",
 	"dictation.status",
 	"ember.archive.list", "ember.archive.read", "ember.reset.prepare",

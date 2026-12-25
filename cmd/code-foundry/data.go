@@ -39,8 +39,13 @@ func readFailure(ce *connect.Error) string {
 // stderr as well: pages and scripts name it.
 func (cl *cli) dataFailed(name string, code pageapi.ErrorCode, msg string) error {
 	fmt.Fprintf(cl.stderr, "code-foundry %s: %s: %s\n", name, code, msg)
-	if code == pageapi.Invalid {
+	switch {
+	case code != pageapi.Invalid:
+	case name == "data.read" || name == "data.watch":
 		fmt.Fprintln(cl.stderr, "Run `code-foundry data list <resource> --paths` for its arguments and fields.")
+	default:
+		// The read's own command, whose flags are its arguments.
+		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
 	}
 	return &failure{code: code, msg: msg, said: true}
 }
@@ -48,17 +53,47 @@ func (cl *cli) dataFailed(name string, code pageapi.ErrorCode, msg string) error
 // dataReconnect is how long data watch looks for the daemon after losing it.
 var dataReconnect = time.Minute
 
-// presentDataWatch prints a resource's value and each later one, a line each, until it is
-// interrupted, its stdin closes or nobody reads it any more. The daemon going away does not
-// end it: it watches again in the next one, and prints only what is different there. It ends
-// when the watch itself is refused.
+// presentDataWatch prints a resource's value and each later one, a line each (followWatch).
 func presentDataWatch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, asJSON bool) error {
-	const name = "data.watch"
+	req := &v1.WatchDataRequest{
+		Resource: vals["resource"], ArgsJson: vals["args"], Select: command.SelectPaths(vals["select"]), ThreadId: uctx.GetActiveThreadId(),
+	}
+	return cl.followWatch(ctx, c, &dataWatch{cl: cl, name: "data.watch", asJSON: asJSON, open: func(ctx context.Context, c *client.Client) (watchStream, error) {
+		s, err := c.Data.Watch(ctx, connect.NewRequest(req))
+		if err != nil {
+			return watchStream{}, err
+		}
+		return watchStream{s.Receive, func() watchMsg { return s.Msg() }, s.Err, s.Close}, nil
+	}})
+}
+
+// presentCommandWatch is a command's --watch: the read of its name with its own flags, a line
+// each time it changes (followWatch).
+func presentCommandWatch(ctx context.Context, cl *cli, c *client.Client, name string, uctx *v1.UiContext, vals map[string]string, asJSON bool) error {
+	args := make(map[string]string, len(vals))
+	for k, v := range vals {
+		if k != "watch" {
+			args[k] = v
+		}
+	}
+	req := &v1.WatchCommandRequest{Name: name, Context: uctx, Args: args}
+	return cl.followWatch(ctx, c, &dataWatch{cl: cl, name: name, asJSON: asJSON, open: func(ctx context.Context, c *client.Client) (watchStream, error) {
+		s, err := c.Command.Watch(ctx, connect.NewRequest(req))
+		if err != nil {
+			return watchStream{}, err
+		}
+		return watchStream{s.Receive, func() watchMsg { return s.Msg() }, s.Err, s.Close}, nil
+	}})
+}
+
+// followWatch prints a value and each later one, a line each, until it is interrupted, its
+// stdin closes or nobody reads it any more. The daemon going away does not end it: it watches
+// again in the next one, and prints only what is different there. It ends when the watch itself
+// is refused.
+func (cl *cli) followWatch(ctx context.Context, c *client.Client, w *dataWatch) error {
+	name := w.name
 	ctx, cancel := cl.untilStdinCloses(ctx)
 	defer cancel()
-	w := &dataWatch{cl: cl, name: name, asJSON: asJSON, req: &v1.WatchDataRequest{
-		Resource: vals["resource"], ArgsJson: vals["args"], Select: command.SelectPaths(vals["select"]), ThreadId: uctx.GetActiveThreadId(),
-	}}
 	var lost time.Time // since when no daemon has answered, zero while one does
 	for {
 		err := w.follow(ctx, c, func() { lost = time.Time{} })
@@ -92,6 +127,23 @@ func presentDataWatch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 	}
 }
 
+// watchMsg is a message of a watch: DataService's or CommandService's.
+type watchMsg interface {
+	GetDataJson() string
+	GetError() string
+	GetCode() string
+	GetHeartbeat() *v1.StreamHeartbeat
+	GetCleared() bool
+}
+
+// watchStream is a watch that one daemon answers.
+type watchStream struct {
+	receive func() bool
+	msg     func() watchMsg
+	err     func() error
+	close   func() error
+}
+
 // startingUp: the watch is refused only for now.
 func startingUp(err error) bool {
 	var ce *connect.Error
@@ -101,11 +153,11 @@ func startingUp(err error) bool {
 // errNobodyReads: stdout is closed, as after `| head`.
 var errNobodyReads = errors.New("stdout closed")
 
-// dataWatch is one data watch over the daemons that answer it.
+// dataWatch is one watch over the daemons that answer it.
 type dataWatch struct {
 	cl     *cli
 	name   string
-	req    *v1.WatchDataRequest
+	open   func(ctx context.Context, c *client.Client) (watchStream, error)
 	asJSON bool
 	last   string // what was printed last
 	value  string // the last value, "" once there is none to have
@@ -114,15 +166,15 @@ type dataWatch struct {
 
 // follow prints what one daemon sends until it ends. there is called once the watch is.
 func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) error {
-	stream, err := c.Data.Watch(ctx, connect.NewRequest(w.req))
+	stream, err := w.open(ctx, c)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = stream.Close() }()
+	defer func() { _ = stream.close() }()
 	first := true
-	for stream.Receive() {
+	for stream.receive() {
 		there()
-		m := stream.Msg()
+		m := stream.msg()
 		if m.GetHeartbeat() != nil {
 			continue
 		}
@@ -138,7 +190,7 @@ func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) 
 		}
 		first = false
 	}
-	return stream.Err()
+	return stream.err()
 }
 
 func (w *dataWatch) print(v dataLine, first bool) error {

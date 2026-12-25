@@ -11,9 +11,11 @@ import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
-import { daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
+import { DATA, daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
 import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
+import { readCommands } from "./areas/data";
+import { declaredSelection } from "./pageResults";
 import { threadTotal } from "./threadReads";
 // The user's own reads, for the commands that print them.
 import "./pageOwnReads";
@@ -6479,6 +6481,8 @@ export class World {
   private declaredRegistry(): CommandEntry[] {
     const byName = new Map<string, CommandEntry>();
     for (const e of [...this.registry(), ...areaCommands(this)]) byName.set(e.cmd.name, { ...e, cmd: asDaemonDeclares(e.cmd) });
+    // RegisterReads runs last, for the reads that no command above has the name of.
+    for (const e of readCommands(this, (name) => byName.has(name))) byName.set(e.cmd.name, { ...e, cmd: asDaemonDeclares(e.cmd) });
     return [...byName.values()];
   }
 
@@ -6622,6 +6626,7 @@ export class World {
       throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
     checkRequired(name, cmd.args, decl, args);
+    if (daemonCommand(name)?.watch && args.values.watch === "true") throw new CommandError("invalid", "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own");
     const isUnnamed = fromRpc && unnamed(ctx);
     const caller = ctx?.activeThreadId ?? "";
     // A yes up front does not count for consent, nor from a caller that does not say who it is.
@@ -6676,6 +6681,17 @@ export class World {
       const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
       return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
     };
+    if (values.select !== undefined && DATA.resources.some((r) => r.name === name)) {
+      // read_flags.go: --select prints only those fields of what --json is.
+      const pick = declaredSelection(name, values.select.split(/[,\n]/).map((p) => p.trim()).filter(Boolean));
+      return (async () => {
+        const out = await entry.run(call, values);
+        const resultJson = JSON.stringify(pick(JSON.parse(typeof out === "string" ? "null" : out.resultJson || "null")));
+        return { message: JSON.stringify(JSON.parse(resultJson), null, 2), resultJson };
+      })().catch((err: unknown) => {
+        throw hinted(err);
+      });
+    }
     try {
       const out = entry.run(call, values);
       return typeof out === "string"

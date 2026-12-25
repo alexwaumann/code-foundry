@@ -159,7 +159,16 @@ type Command struct {
 	// ConfirmDigest(message). It sees the message asked, so it can bind what that message
 	// names (thread.unsubscribe --all --shells: the ids of the shells it names).
 	ConfirmBind func(ctx context.Context, uctx Context, args Args, message string) string
+
+	// selects and watches are set by Register for a command with the name of a read, and of
+	// one that can be watched: --select prints some of its fields, and --watch follows it on
+	// the command line (read_flags.go).
+	selects, watches bool
 }
+
+// Watches reports that --watch follows the read of the command's name: a line of JSON now and
+// on each change, until the caller goes (Registry.WatchRequest).
+func (c Command) Watches() bool { return c.watches }
 
 // NoJSON is the Command.JSON of a command without a structured result.
 var NoJSON = reflect.TypeFor[pageapi.None]()

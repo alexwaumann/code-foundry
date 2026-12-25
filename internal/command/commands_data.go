@@ -73,8 +73,6 @@ func SelectPaths(v string) []string {
 	return out
 }
 
-const selectDescription = `Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole`
-
 func dataArgs() []ArgSpec {
 	return []ArgSpec{
 		{Name: "resource", Type: String, Required: true, Positional: true, Description: "Its name (code-foundry data list)"},

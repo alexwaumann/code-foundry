@@ -399,6 +399,28 @@
         }
       }
     },
+    "diff.file": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        },
+        "project": {
+          "id": "project"
+        },
+        "side": {
+          "required": true
+        }
+      }
+    },
+    "diff.get": {
+      "noKeybinding": true,
+      "args": {
+        "project": {
+          "id": "project"
+        }
+      }
+    },
     "diff.open": {
       "noKeybinding": true,
       "computed": [
@@ -416,11 +438,11 @@
     },
     "ember.archive.list": {
       "noKeybinding": true,
-      "internal": "window"
+      "internal": "user"
     },
     "ember.archive.read": {
       "noKeybinding": true,
-      "internal": "window",
+      "internal": "user",
       "args": {
         "id": {
           "required": true
@@ -693,6 +715,14 @@
         "whyUnavailable"
       ]
     },
+    "file.match": {
+      "noKeybinding": true,
+      "args": {
+        "checkouts": {
+          "required": true
+        }
+      }
+    },
     "file.open": {
       "noKeybinding": true,
       "computed": [
@@ -724,6 +754,33 @@
           "computed": [
             "title"
           ]
+        }
+      }
+    },
+    "file.read": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "file.search": {
+      "noKeybinding": true,
+      "args": {
+        "checkouts": {
+          "required": true
+        },
+        "query": {
+          "required": true
+        }
+      }
+    },
+    "file.stat": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
         }
       }
     },
@@ -769,6 +826,15 @@
         }
       }
     },
+    "git.branch.list": {
+      "noKeybinding": true,
+      "args": {
+        "project": {
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "git.fetch": {
       "computed": [
         "when",
@@ -794,6 +860,17 @@
           "context": "project",
           "required": true,
           "id": "project"
+        }
+      }
+    },
+    "git.log": {
+      "noKeybinding": true,
+      "args": {
+        "project": {
+          "id": "project"
+        },
+        "worktree": {
+          "required": true
         }
       }
     },
@@ -1428,6 +1505,20 @@
       }
     },
     "pr.goto": {},
+    "pr.image": {
+      "noKeybinding": true,
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo": {
+          "required": true
+        },
+        "url": {
+          "required": true
+        }
+      }
+    },
     "pr.list": {
       "noKeybinding": true
     },
@@ -1513,6 +1604,17 @@
           "required": true
         },
         "verdict": {
+          "required": true
+        }
+      }
+    },
+    "pr.reviewers": {
+      "noKeybinding": true,
+      "args": {
+        "number": {
+          "required": true
+        },
+        "repo": {
           "required": true
         }
       }
@@ -2044,6 +2146,15 @@
       "args": {
         "terminal": {
           "context": "terminal",
+          "required": true,
+          "id": "terminal"
+        }
+      }
+    },
+    "terminal.text": {
+      "noKeybinding": true,
+      "args": {
+        "terminal": {
           "required": true,
           "id": "terminal"
         }

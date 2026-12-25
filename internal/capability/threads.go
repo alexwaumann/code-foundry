@@ -27,6 +27,9 @@ var threadProcedures = map[string]bool{
 	v1connect.CommandServiceListProcedure:    true,
 	v1connect.CommandServiceMissingProcedure: true,
 	v1connect.CommandServiceInvokeProcedure:  true,
+	// A command's --watch: the read of its name, refused what Invoke refuses the command, and
+	// what the read keeps from the thread of the token.
+	v1connect.CommandServiceWatchProcedure: true,
 
 	// data watch. What threads are kept from goes by the token's thread (plugin.ThreadGuard), as
 	// for data.read.

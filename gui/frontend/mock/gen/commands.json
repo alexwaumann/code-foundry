@@ -29,6 +29,12 @@
           "name": "watch",
           "type": "ARG_TYPE_BOOL",
           "description": "Follow the run: wait for its end, print its output, and exit with its exit code"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -204,10 +210,22 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only this run; one that is not there is an error (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "action.list",
@@ -224,10 +242,22 @@
           "name": "action",
           "type": "ARG_TYPE_STRING",
           "description": "Only this action, by its id; one that is not there is an error"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "action.remove",
@@ -339,8 +369,22 @@
       "title": "App Status",
       "description": "Show which version runs and whether there is a newer one, the daemon's process, and whether the user has the window in front.",
       "category": "App",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "app.update",
@@ -531,10 +575,22 @@
           "name": "after",
           "type": "ARG_TYPE_STRING",
           "description": "next of the page before"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "artifact.open",
@@ -657,10 +713,22 @@
             "memory",
             "presence"
           ]
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "daemon.start",
@@ -855,16 +923,44 @@
       "title": "Dictation Status",
       "description": "Show dictation's state: on or off, the model and its download, the open session.",
       "category": "Dictation",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "dictation.vocabulary.list",
       "title": "Dictation Vocabulary",
       "description": "List the words dictation knows, and what each is misheard as.",
       "category": "Dictation",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "dictation.model.download",
@@ -1143,12 +1239,24 @@
           "type": "ARG_TYPE_INT",
           "description": "At most this many matches, up to 200",
           "defaultValue": "20"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.request.messages",
@@ -1182,12 +1290,24 @@
           "name": "after",
           "type": "ARG_TYPE_STRING",
           "description": "Go on after a page of the same search: the item id of its last message"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.memory.remove",
@@ -1310,31 +1430,71 @@
           "name": "move-to",
           "type": "ARG_TYPE_STRING",
           "description": "Preview moving matching scheduled follow-ups to YYYY-MM-DD at their original wall times. Pass the reviewed JSON changes to propose"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.archive.list",
       "title": "Ember: List Previous Chats",
       "description": "List read-only chats saved before previous resets.",
       "category": "Ember",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
       "noPalette": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.memory.list",
       "title": "Ember: List Private Memory",
       "description": "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
       "category": "Ember",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.task.versions",
@@ -1349,12 +1509,24 @@
           "description": "Task id (t-…; a unique suffix of 4+ characters)",
           "positional": true,
           "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "watch": true
     },
     {
       "name": "ember.task.list",
@@ -1407,10 +1579,22 @@
           "type": "ARG_TYPE_INT",
           "description": "At most this many closed tasks, those closed last, up to 200",
           "defaultValue": "50"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "ember.followup.propose",
@@ -1452,6 +1636,12 @@
           "name": "after",
           "type": "ARG_TYPE_STRING",
           "description": "Go on after a page: its next"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -1495,6 +1685,12 @@
           "name": "after",
           "type": "ARG_TYPE_STRING",
           "description": "Go on after a page of the same search: its next (the --json has it)"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -1683,8 +1879,22 @@
       "title": "Ember: Status",
       "description": "Whether Ember is on, its thread, its epoch (fresh sessions so far), the context size against the epoch limit, the epoch's age and its open tasks.",
       "category": "Ember",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "ember.task.done",
@@ -1905,6 +2115,228 @@
           "description": "Overwrite the remote branch if it is where we last saw it"
         }
       ]
+    },
+    {
+      "name": "git.branch.list",
+      "title": "List Branches",
+      "description": "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.",
+      "category": "Git",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The project's id, as project.list gives it.",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the branches whose names have this in them, whatever the case."
+        },
+        {
+          "name": "branch",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this branch, local and of the remotes (origin/<branch>): whether it is there."
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "next of the page before. If the branches are others by now, the error is changed: start again without it."
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many branches on a page, up to 2000, the default."
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
+    },
+    {
+      "name": "diff.get",
+      "title": "List Changed Files",
+      "description": "The files that differ between two sides of a checkout, with their counts, or the patch of a pull request at one head commit. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. A pull request's commits never change. The contents come from diff.file.",
+      "category": "Git",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "The project's id of the checkout, as project.list gives it.",
+          "id": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "The checkout's path, as worktree.list gives it, with project. Or a pull request:"
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "owner/name, with number, of a pull request."
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT"
+        },
+        {
+          "name": "base",
+          "type": "ARG_TYPE_STRING",
+          "description": "The old side: working (the files on disk, with the untracked ones), staged (the index), merge-base (where the checkout's branch left the base branch, worktree.list's status.base; HEAD if no base branch is known), empty (no files at all, for the first commit of a repository), or anything else Git names a commit by: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. merge-base if left out. Of a pull request: the full SHA of its base commit, commit.baseSha of pr.get, for the patch of exactly those two commits."
+        },
+        {
+          "name": "head",
+          "type": "ARG_TYPE_STRING",
+          "description": "The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit, which it needs."
+        },
+        {
+          "name": "paths",
+          "type": "ARG_TYPE_STRING",
+          "description": "Of a checkout: only these files and folders, relative to it. They are names, not patterns. One that file.read refuses is invalid.",
+          "repeatable": true
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "next of the page before, with the same other arguments. If the result is another one by now, the error is changed: start again without it."
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
+    },
+    {
+      "name": "git.log",
+      "title": "List Commits",
+      "description": "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a diff.get they are the commits of that comparison. With commit, that one commit with its whole message: a commit never changes, so ask once.",
+      "category": "Git",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "The checkout's project, by its id. Left out, the one that has the checkout.",
+          "id": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The checkout's path, as worktree.list gives it.",
+          "positional": true
+        },
+        {
+          "name": "base",
+          "type": "ARG_TYPE_STRING",
+          "description": "The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head."
+        },
+        {
+          "name": "head",
+          "type": "ARG_TYPE_STRING",
+          "description": "The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed."
+        },
+        {
+          "name": "commit",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this commit, by its full SHA as git.log, diff.get or worktree.list gives it, with its whole message (body). Not with base, head, after or limit."
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it."
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many commits on a page, up to 500, the default."
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "diff.file",
+      "title": "Read a Side of a Changed File",
+      "description": "One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.",
+      "category": "Git",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "The project's id of the checkout, as project.list gives it.",
+          "id": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "The checkout's path, as worktree.list gives it, with project. Or a pull request:"
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "owner/name, with number, of a pull request."
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT"
+        },
+        {
+          "name": "side",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The side to read, as diff.get takes base and head: for a comparison that is its base or head. To pin a commit, give its SHA. Of a pull request only its head commit, by its full SHA.",
+          "positional": true
+        },
+        {
+          "name": "path",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Relative to the checkout or the repository. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side.",
+          "positional": true
+        },
+        {
+          "name": "etag",
+          "type": "ARG_TYPE_STRING",
+          "description": "Of a checkout: only read the side as it was at this etag, baseEtag or headEtag of diff.get. If the side has another one by now, the error is changed: compare again."
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
     },
     {
       "name": "composer.draft.clear",
@@ -2978,9 +3410,21 @@
           "name": "full",
           "type": "ARG_TYPE_BOOL",
           "description": "List each server's tools with their hints"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "notification.dismiss",
@@ -3044,11 +3488,23 @@
           "name": "all",
           "type": "ARG_TYPE_BOOL",
           "description": "Every one the daemon keeps, dismissed, withdrawn and resolved ones too, all pages"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "watch": true
     },
     {
       "name": "notification.seen",
@@ -3804,10 +4260,22 @@
           "name": "number",
           "type": "ARG_TYPE_INT",
           "description": "The number of that pull request"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "plugin.secrets.list",
@@ -3838,10 +4306,22 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only this plugin, with its wake sources and environment",
           "positional": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "plugin.new",
@@ -4001,9 +4481,21 @@
           "name": "fresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "plugin.logs",
@@ -4038,10 +4530,22 @@
           "name": "follow",
           "type": "ARG_TYPE_BOOL",
           "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "plugin.uninstall",
@@ -4256,10 +4760,22 @@
           "description": "Only this project: Project id, name, or a path inside it",
           "positional": true,
           "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "project.new",
@@ -4745,6 +5261,44 @@
       ]
     },
     {
+      "name": "pr.reviewers",
+      "title": "List Possible Reviewers",
+      "description": "Who can be asked to review a pull request, narrowed by a search.",
+      "category": "Pull Request",
+      "args": [
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "owner/name",
+          "positional": true
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "required": true
+        },
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
+    },
+    {
       "name": "pr.list",
       "title": "List Pull Requests",
       "description": "List the pull requests the app knows: the user's own, those that ask them for a review, those they reviewed and those merged in the last 7 days (--relation for one of these lists, or project for those of the user's projects), or those of one branch (--repo with --branch). From the app's copy, which the GitHub poll keeps current; --fresh polls now.",
@@ -4798,10 +5352,22 @@
           "name": "limit",
           "type": "ARG_TYPE_INT",
           "description": "At most this many"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "pr.merge",
@@ -4909,6 +5475,40 @@
           "category": "Pull Request"
         }
       ]
+    },
+    {
+      "name": "pr.image",
+      "title": "Read Pull Request Image",
+      "description": "A GitHub-hosted raster image from the current pull request.",
+      "category": "Pull Request",
+      "args": [
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "owner/name",
+          "positional": true
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "required": true
+        },
+        {
+          "name": "url",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "positional": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
     },
     {
       "name": "pr.request-review",
@@ -5096,6 +5696,17 @@
           "name": "fresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Ask GitHub now rather than give the app's copy"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
@@ -5112,7 +5723,8 @@
           "available": true,
           "noPalette": true
         }
-      ]
+      ],
+      "watch": true
     },
     {
       "name": "request.answer",
@@ -5161,11 +5773,23 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only what this thread asked for (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "watch": true
     },
     {
       "name": "search.start",
@@ -5283,10 +5907,22 @@
           "type": "ARG_TYPE_INT",
           "description": "At most this many, up to 50",
           "defaultValue": "50"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "search.record",
@@ -5535,10 +6171,22 @@
             "solarized-light"
           ],
           "positional": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "memory.remove",
@@ -5602,8 +6250,22 @@
       "title": "Memory: Show Preferences",
       "description": "List the user's standing preferences about Code Foundry and how the model behaves in it, numbered. Every thread's system prompt carries them from its start.",
       "category": "Settings",
+      "args": [
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "settings.reset",
@@ -5750,10 +6412,22 @@
           "type": "ARG_TYPE_STRING",
           "description": "A setting's key, such as appearance.theme; repeat it for more (default: all)",
           "repeatable": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "skill.enable",
@@ -5862,10 +6536,22 @@
           "name": "user",
           "type": "ARG_TYPE_BOOL",
           "description": "The user's own .claude folder, in place of what is installed"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "skill.setup",
@@ -5933,6 +6619,17 @@
           "name": "fresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Update the marketplaces first (claude plugin marketplace update; network)"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "noPalette": true,
@@ -5947,7 +6644,8 @@
           "category": "Skill",
           "available": true
         }
-      ]
+      ],
+      "watch": true
     },
     {
       "name": "skill.uninstall",
@@ -6093,10 +6791,22 @@
           "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "description": "Only the terminals this plugin owns"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "terminal.new",
@@ -6217,6 +6927,56 @@
         }
       ],
       "noPalette": true
+    },
+    {
+      "name": "terminal.text",
+      "title": "Read Terminal",
+      "description": "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.",
+      "category": "Terminal",
+      "args": [
+        {
+          "name": "terminal",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The terminal's id, as terminal.list gives it.",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "rows",
+          "type": "ARG_TYPE_INT",
+          "description": "The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."
+        },
+        {
+          "name": "before",
+          "type": "ARG_TYPE_INT",
+          "description": "before of a part: the rows before it. Without it you get the newest."
+        },
+        {
+          "name": "unwrap",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece."
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "terminal.send",
@@ -6800,10 +7560,22 @@
           "name": "all",
           "type": "ARG_TYPE_BOOL",
           "description": "Every thread's subscriptions"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "thread.list",
@@ -6939,10 +7711,22 @@
           "type": "ARG_TYPE_INT",
           "description": "At most this many threads, the most recently active",
           "defaultValue": "50"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "thread.unread",
@@ -7360,10 +8144,22 @@
           "name": "full",
           "type": "ARG_TYPE_BOOL",
           "description": "Whole texts, tool inputs and outputs, not one line each"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "thread.project.remove",
@@ -7584,6 +8380,12 @@
           "type": "ARG_TYPE_INT",
           "description": "Most hits per thread, up to 500",
           "defaultValue": "5"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -7664,10 +8466,22 @@
           "positional": true,
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "thread.snooze",
@@ -8897,10 +9711,22 @@
           "name": "to",
           "type": "ARG_TYPE_STRING",
           "description": "Only what was used on this day and earlier (YYYY-MM-DD, UTC)"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "pane.fullscreen",
@@ -9083,10 +9909,22 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only this workspace (id or name)",
           "positional": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "workspace.new",
@@ -9162,6 +10000,45 @@
       ]
     },
     {
+      "name": "file.match",
+      "title": "Find Files by Name",
+      "description": "The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The paths of the checkouts to look in, as worktree.list gives them, of any projects: 1 to 16. Between equal matches the earlier one is first.",
+          "repeatable": true
+        },
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name."
+        },
+        {
+          "name": "files-only",
+          "type": "ARG_TYPE_BOOL",
+          "description": "No folders."
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many, up to 200. 50 if left out.",
+          "defaultValue": "50"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
       "name": "file.apps",
       "title": "List Editor Apps",
       "description": "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `file open-in --app` opens with, and Finder, with their icons.",
@@ -9171,6 +10048,12 @@
           "name": "refresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Look for installed apps again instead of using the list found earlier"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -9210,10 +10093,22 @@
           "type": "ARG_TYPE_PATH",
           "description": "A path in one of them, marked current",
           "defaultToCwd": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "file.open-in",
@@ -9281,6 +10176,144 @@
           "available": true
         }
       ]
+    },
+    {
+      "name": "file.read",
+      "title": "Read File",
+      "description": "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.",
+          "positional": true
+        },
+        {
+          "name": "base",
+          "type": "ARG_TYPE_PATH",
+          "description": "The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.",
+          "defaultToCwd": true
+        },
+        {
+          "name": "offset",
+          "type": "ARG_TYPE_INT",
+          "description": "The byte to begin at. One past the end gives an empty part at the end."
+        },
+        {
+          "name": "length",
+          "type": "ARG_TYPE_INT",
+          "description": "The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next."
+        },
+        {
+          "name": "tail",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Read the last length bytes in place of an offset, for text from the first line that begins in them."
+        },
+        {
+          "name": "etag",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only read the file as it was at this etag, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no etag to follow a file that grows."
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "file.search",
+      "title": "Search Files for Text",
+      "description": "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "As for file.match. The files of the first one come first.",
+          "repeatable": true
+        },
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter.",
+          "positional": true
+        },
+        {
+          "name": "match-case",
+          "type": "ARG_TYPE_BOOL"
+        },
+        {
+          "name": "whole-word",
+          "type": "ARG_TYPE_BOOL"
+        },
+        {
+          "name": "regex",
+          "type": "ARG_TYPE_BOOL",
+          "description": "query is a regular expression in the syntax of ripgrep, without look-around and back-references."
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many lines, up to 2000. 500 if left out.",
+          "defaultValue": "500"
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "file.stat",
+      "title": "Show What Is at a Path",
+      "description": "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.",
+          "positional": true
+        },
+        {
+          "name": "base",
+          "type": "ARG_TYPE_PATH",
+          "description": "The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.",
+          "defaultToCwd": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "watch": true
     }
   ]
 }

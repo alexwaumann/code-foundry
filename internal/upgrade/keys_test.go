@@ -180,7 +180,9 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 		}
 	}
 	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
-	kept := map[string]bool{"pr.open": true}
+	// file.search was the find bar's and is now the name of the read that searches files for
+	// text, which no key runs: a key bound to it still meant the find bar (keysFiles).
+	kept := map[string]bool{"pr.open": true, "file.search": true}
 	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins, "keys-projects": keysProjects, "keys-files": keysFiles, "keys-work": keysWork, "keys-file-save": keysFileSave} {
 		for from, to := range table {
 			// A command that became the window's own (view.thread-info -> thread.info) is gone for

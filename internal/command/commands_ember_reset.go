@@ -56,7 +56,8 @@ type EmberResetDone struct {
 }
 
 // Keep old chats out of the resident's tools, including any CLI invocation
-// carrying a view override. Only Settings can commit a reviewed reset.
+// carrying a view override. Only Settings can commit a reviewed reset. The old chats are the
+// user's alone: the window shows them, and a terminal of theirs reads them.
 func registerEmberReset(r *Registry, store EmberBackend) error {
 	// settings: from the Settings page alone, where the review is on screen.
 	window := func(settings bool, run func(context.Context, Context, Args) (Result, error)) func(context.Context, Context, Args) (Result, error) {
@@ -106,7 +107,7 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			}),
 		},
 		Command{
-			Internal: ForWindow,
+			Internal: ForUser,
 			Name:     "ember.archive.list", Title: "Ember: List Previous Chats", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchiveListResult](),
 			Description: "List read-only chats saved before previous resets.",
 			NoPalette:   true, NoKeybinding: true, ReadOnly: true,
@@ -115,7 +116,7 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 			}),
 		},
 		Command{
-			Internal: ForWindow,
+			Internal: ForUser,
 			Name:     "ember.archive.read", Title: "Ember: Read Previous Chat", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchivePage](),
 			Description: "Read one page of a previous chat in Ember.",
 			NoPalette:   true, NoKeybinding: true, ReadOnly: true,

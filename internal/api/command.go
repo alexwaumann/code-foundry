@@ -21,6 +21,7 @@ type Command struct {
 	reg   *command.Registry
 	pages PageStore
 	home  string
+	data  DataSource
 }
 
 var _ codefoundryv1connect.CommandServiceHandler = (*Command)(nil)
@@ -32,6 +33,12 @@ func NewCommand(reg *command.Registry) *Command { return &Command{reg: reg} }
 // allowed (UiContext.page_path; checkPage). home expands a "~/" path.
 func (h *Command) WithPages(pages PageStore, home string) *Command {
 	h.pages, h.home = pages, home
+	return h
+}
+
+// WithData is what Watch follows the reads of commands in (*plugin.Manager).
+func (h *Command) WithData(data DataSource) *Command {
+	h.data = data
 	return h
 }
 
@@ -92,6 +99,37 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision}), nil
+}
+
+// Watch follows the read of a command's name with the command's arguments (command --watch).
+// It is refused what Invoke refuses: a scoped token's command, an untrusted page, an internal
+// command, arguments that do not hold. What the read keeps from the caller is the read's to say.
+func (h *Command) Watch(ctx context.Context, req *connect.Request[v1.WatchCommandRequest], stream *connect.ServerStream[v1.WatchCommandResponse]) error {
+	if s, ok := capability.FromContext(ctx); ok {
+		if err := s.AllowCommand(req.Msg.GetName(), req.Msg.GetArgs()); err != nil {
+			return connect.NewError(connect.CodePermissionDenied, err)
+		}
+	}
+	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
+		return err
+	}
+	if h.data == nil {
+		return connect.NewError(connect.CodeUnavailable, errors.New("this host has no data to watch"))
+	}
+	uctx := identified(ctx, callerContext(req.Msg.GetContext()))
+	q, err := h.reg.WatchRequest(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs())
+	if err != nil {
+		return commandError(req.Msg.GetName(), err)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	ch, err := h.data.WatchData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJSON, Select: q.Select, Thread: q.ThreadID, By: q.By})
+	if err != nil {
+		return dataFailure(err)
+	}
+	return sendWatch(ctx, ch, func(m *v1.WatchDataResponse) error {
+		return stream.Send(&v1.WatchCommandResponse{DataJson: m.DataJson, Error: m.Error, Code: m.Code, Heartbeat: m.Heartbeat, Cleared: m.Cleared})
+	})
 }
 
 // checkPage refuses a call from the page at path (UiContext.page_path) unless the page is
@@ -308,6 +346,8 @@ var argTypes = map[command.ArgType]v1.ArgType{
 	command.Int:    v1.ArgType_ARG_TYPE_INT,
 	command.Enum:   v1.ArgType_ARG_TYPE_ENUM,
 	command.Path:   v1.ArgType_ARG_TYPE_PATH,
+	// The command line writes a JSON value as text; the daemon checks that it is JSON.
+	command.Object: v1.ArgType_ARG_TYPE_STRING,
 }
 
 // commandToProto maps a listed command. A required arg that can default from the
@@ -366,5 +406,6 @@ func commandToProto(c command.Listed) *v1.Command {
 		Internal:             c.Internal != command.Public,
 		Rows:                 rows,
 		Ask:                  ask,
+		Watch:                c.Watches(),
 	}
 }

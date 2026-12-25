@@ -43,6 +43,7 @@ func TestScopeAllows(t *testing.T) {
 		codefoundryv1connect.HealthServicePingProcedure:       true,
 		codefoundryv1connect.CommandServiceListProcedure:      true,
 		codefoundryv1connect.CommandServiceInvokeProcedure:    true,
+		codefoundryv1connect.CommandServiceWatchProcedure:     false, // a read's --watch: no read is the search's
 		codefoundryv1connect.SearchServiceStartAgentProcedure: false,
 		codefoundryv1connect.HealthServiceVersionProcedure:    false,
 		codefoundryv1connect.EventServiceWatchProcedure:       false,
