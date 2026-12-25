@@ -75,6 +75,48 @@ func TestDiscard(t *testing.T) {
 	}
 }
 
+// A text typed back to the file's holds nothing: Over gives the version it is typed over, to
+// compare with, and Unchanged lets go of what the caller held, but never another tab's text.
+func TestUnchanged(t *testing.T) {
+	b := bus.New()
+	sub := bus.Subscribe[Changed](b, 16)
+	defer sub.Close()
+	s := New(b)
+	if base, err := s.Over("/r/a", "10.abc.1"); base != "10.abc.1" || err != nil {
+		t.Fatalf("Over a file's etag = %q, %v", base, err)
+	}
+	if err := s.Unchanged("/r/a", "10.abc.1"); err != nil || s.Has("/r/a") {
+		t.Fatalf("Unchanged with nothing held = %v, held %v", err, s.Has("/r/a"))
+	}
+	a, _ := s.Edit("/r/a", "/a", "typed", "10.abc.1")
+	if base, err := s.Over("/r/a", a.Etag); base != "10.abc.1" || err != nil {
+		t.Fatalf("Over the text held = %q, %v; want its base", base, err)
+	}
+	// Another tab's text is newer than what this one names: it stays.
+	for _, behind := range []string{"10.abc.1", "10.abc.1~old1"} {
+		if _, err := s.Over("/r/a", behind); !errors.Is(err, ErrBehind) {
+			t.Errorf("Over %q = %v, want ErrBehind", behind, err)
+		}
+		if err := s.Unchanged("/r/a", behind); !errors.Is(err, ErrBehind) || !s.Has("/r/a") {
+			t.Errorf("Unchanged %q = %v, want ErrBehind and the text kept", behind, err)
+		}
+	}
+	if err := s.Unchanged("/r/a", a.Etag); err != nil || s.Has("/r/a") || s.Total() != 0 {
+		t.Fatalf("Unchanged of the text held = %v, held %v, total %d", err, s.Has("/r/a"), s.Total())
+	}
+	// After a restart the text's etag still names the version it began on.
+	if base, err := New(nil).Over("/r/a", a.Etag); base != "10.abc.1" || err != nil {
+		t.Fatalf("Over a text's etag of another daemon = %q, %v", base, err)
+	}
+	var got []Changed
+	for len(sub.C()) > 0 {
+		got = append(got, <-sub.C())
+	}
+	if want := []Changed{{"/r/a", true}, {"/r/a", false}}; len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("events %+v, want %+v", got, want)
+	}
+}
+
 func TestSaved(t *testing.T) {
 	s := New(nil)
 	a, _ := s.Edit("/r/a", "/a", "one", "e1")

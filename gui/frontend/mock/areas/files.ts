@@ -413,6 +413,13 @@ function notTheirs(ctx: UiContext | undefined, what: string, path: string): Erro
   return new ConnectError(`${what} ${whose}: only the app's window and a plugin's view of the file's own File tab do`, Code.PermissionDenied);
 }
 
+/** sameText: the file at `real` is the version `base` and holds `text`. */
+function sameText(files: MockFiles, real: string, base: string, text: string): boolean {
+  if (files.kindAt(real) !== "file") return false;
+  const data = files.bytesAt(real), want = new TextEncoder().encode(text);
+  return files.readFile("", real, 0n).etag === base && data?.length === want.length && data.every((b, i) => b === want[i]);
+}
+
 /** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window and a plugin's view of the file's own File tab hand in, read, save and drop. */
 function unsavedCommands(world: World): CommandEntry[] {
   return [
@@ -421,8 +428,15 @@ function unsavedCommands(world: World): CommandEntry[] {
         const files = disk(world);
         const path = a.path ?? "", text = a.text ?? "", real = files.realOf(path);
         if (!mayHoldText(ctx, real)) throw notTheirs(ctx, "file.edit holds", path);
-        const t = files.unsaved.edit(real, path, text, (a.etag ?? "").trim());
-        if (t === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
+        const etag = (a.etag ?? "").trim(), behind = () => new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
+        // The text of the version it was typed over, which the file still is, holds nothing (sameText).
+        const over = files.unsaved.over(real, etag);
+        if (over !== "behind" && over.base !== "" && sameText(files, real, over.base, text)) {
+          if (files.unsaved.unchanged(real, etag) === "behind") throw behind();
+          return Promise.resolve({ message: `${path} has no unsaved text: this text is the file's`, resultJson: JSON.stringify({ path: real, etag: over.base }) });
+        }
+        const t = files.unsaved.edit(real, path, text, etag);
+        if (t === "behind") throw behind();
         if (t === "large") throw new CommandError("invalid", `is ${byteSize(Buffer.byteLength(text))}, more than the ${byteSize(MAX_TEXT)} the editor takes`);
         if (t === "full") throw new ConnectError(`unsaved text already takes ${byteSize(MAX_TOTAL)}, the most Code Foundry keeps: save or discard another file's to make room`, Code.ResourceExhausted);
         return Promise.resolve({ message: `holding the unsaved text of ${path}`, resultJson: JSON.stringify({ path: t.path, etag: t.etag }) });

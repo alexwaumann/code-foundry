@@ -3769,7 +3769,7 @@
       "title": "Hand In Unsaved Text",
       "kind": "action",
       "category": "View",
-      "description": "The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: anybody else is refused, and file.stat tells only that a file has unsaved text.",
+      "description": "The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: anybody else is refused, and file.stat tells only that a file has unsaved text. A text that is the file's, as it was in the version it was typed over, holds nothing, and drops what was held.",
       "args": [
         {
           "name": "path",

@@ -228,6 +228,62 @@ func TestTwoTabsOfOneFile(t *testing.T) {
 	}
 }
 
+// A text that is the file's, as it was in the version it was typed over, is no unsaved text: a
+// view that hands in by itself marks no file as unsaved, and one typed back to the file lets go of
+// what it held. Only that version counts: the text over a file that changed meanwhile stays, also
+// when it is what the file is now, since the user's text is never lost.
+func TestTextOfTheFileHoldsNothing(t *testing.T) {
+	ctx := context.Background()
+	h := newWriteHome(t)
+	rows := filepath.Join(h.checkout, "rows.csv")
+	view := command.Context{Origin: command.OriginPlugin, ViewFile: rows}
+	edit := func(text, etag string) (pageapi.FileEdited, error) {
+		t.Helper()
+		res, err := h.reg.Invoke(ctx, view, "file.edit", map[string]string{"path": rows, "text": text, "etag": etag})
+		if err != nil {
+			return pageapi.FileEdited{}, err
+		}
+		return res.JSON.(pageapi.FileEdited), nil
+	}
+	disk, was := h.etag(t, rows), h.read(t, rows)
+	got, err := edit(was, disk)
+	if err != nil || got.Etag != disk || h.unsaved.Has(rows) {
+		t.Fatalf("hand-in of the file's text = %+v, %v; held %v: want nothing held and the file's etag", got, err, h.unsaved.Has(rows))
+	}
+	typed, err := edit("typed\n", got.Etag)
+	if err != nil || !h.unsaved.Has(rows) {
+		t.Fatalf("hand-in of typed text = %+v, %v", typed, err)
+	}
+	// Typed back: what it held goes.
+	if got, err = edit(was, typed.Etag); err != nil || got.Etag != disk || h.unsaved.Has(rows) {
+		t.Fatalf("hand-in typed back = %+v, %v; held %v", got, err, h.unsaved.Has(rows))
+	}
+	// Another tab's text stays: this one is behind, as with any other text.
+	other := h.edit(t, rows, "other tab\n", disk)
+	_, err = edit(was, disk)
+	wantChanged(t, err, "newer unsaved text")
+	if held, _ := h.unsaved.Get(rows); held.Text != "other tab\n" {
+		t.Fatalf("held %q, want the other tab's", held.Text)
+	}
+	// The file changes on disk under the text: the version it was typed over is no longer there,
+	// so the text stays, whether it is that version's or the file's now.
+	if err := os.WriteFile(rows, []byte("meanwhile\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{was, "meanwhile\n"} {
+		got, err := edit(text, other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if held, _ := h.unsaved.Get(rows); held.Text != text || held.Base != disk {
+			t.Fatalf("hand-in of %q over a changed file: held %+v, want it over %s", text, held, disk)
+		}
+		other = got.Etag
+	}
+	_, err = h.reg.Invoke(ctx, view, "file.write", map[string]string{"path": rows})
+	wantChanged(t, err, "changed since")
+}
+
 // A thread writes a file that has unsaved text: it is written, the thread is told, and the text
 // stays, typed over the file as it was. The window shows "Changed on disk".
 func TestAThreadWritesOverUnsavedText(t *testing.T) {
@@ -293,10 +349,10 @@ func TestHandInAgainAfterARestart(t *testing.T) {
 	wantChanged(t, err, "changed since")
 }
 
-// A plugin's view keeps its text in its page while the daemon restarts, and cannot hand it in
-// again by itself: a call needs the user's input. Its save after the restart finds nothing held,
-// which is `changed` and writes nothing. The save of the plugin skill's example (files.md, Editing
-// in a File tab) hands in first, with the etag of its last hand-in, and so saves what the user sees.
+// A plugin's view keeps its text in its page while the daemon restarts. Its save after the restart
+// finds nothing held, which is `changed` and writes nothing. The plugin skill's example (files.md,
+// Editing in a File tab) hands in again when the file has no unsaved text any more, and before each
+// save, with the etag of its last hand-in, and so saves what the user sees.
 func TestAViewSavesAfterARestart(t *testing.T) {
 	h := newWriteHome(t)
 	rows := filepath.Join(h.checkout, "rows.csv")

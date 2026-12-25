@@ -40,14 +40,30 @@ export class MockUnsaved {
     this.run = newRun();
   }
 
+  /** Store.Over: the base of a hand-in over `etag`, the etag of the file its text is typed over; "behind" when another text is held. */
+  over(real: string, etag: string): { base: string } | "behind" {
+    const held = this.texts.get(real);
+    if (held && etag === held.etag) return { base: held.base };
+    if (held) return "behind";
+    return { base: etag.includes(MARK) ? etag.slice(0, etag.indexOf(MARK)) : etag };
+  }
+
+  /** Store.Unchanged: a hand-in of the text of the version it is typed over holds nothing, and the text `etag` names goes. */
+  unchanged(real: string, etag: string): "behind" | undefined {
+    const held = this.texts.get(real);
+    if (!held) return undefined;
+    if (etag !== held.etag) return "behind";
+    this.drop(real, held);
+    return undefined;
+  }
+
   /** Store.Edit: typed over `etag`, the held text's, or with none held the file's (or a stale text's, whose base it carries). */
   edit(real: string, asked: string, text: string, etag: string): UnsavedText | Refused {
     if (bytes(text) > MAX_TEXT) return "large";
     const held = this.texts.get(real);
-    let base: string;
-    if (held && etag === held.etag) base = held.base;
-    else if (held) return "behind";
-    else base = etag.includes(MARK) ? etag.slice(0, etag.indexOf(MARK)) : etag;
+    const over = this.over(real, etag);
+    if (over === "behind") return "behind";
+    const { base } = over;
     const was = held ? bytes(held.text) : 0;
     if (this.total - was + bytes(text) > MAX_TOTAL) return "full";
     this.seq += 1;
