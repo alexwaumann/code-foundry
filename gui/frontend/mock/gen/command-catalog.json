@@ -4405,12 +4405,37 @@
       ]
     },
     {
+      "name": "file.show",
+      "title": "Show File in Its View",
+      "kind": "action",
+      "category": "View",
+      "internal": "window",
+      "description": "The window's Show button on a File tab whose file pages may not read, such as ~/.npmrc: the plugin's view chosen for File tabs may read that file in that tab, and in no other, until the tab closes or goes to another file, another view is chosen, or the plugin is turned off or updated. Of Code Foundry's own data only the files that the app opens for the user, such as its settings, are ever shown.",
+      "args": [
+        {
+          "name": "tab",
+          "type": "string",
+          "description": "The File tab: its id in the layout",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "path",
+          "type": "path",
+          "description": "The file that the tab showed the user, absolute: refused when the tab shows another one now",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "file.stat",
       "title": "Show What Is at a Path",
       "kind": "read",
       "category": "Worktree",
       "watch": true,
-      "description": "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.",
+      "description": "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data, but for the file that the user showed the view of its File tab.",
       "args": [
         {
           "name": "path",

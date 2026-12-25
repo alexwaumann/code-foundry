@@ -92,6 +92,7 @@ export interface CommandArgNames {
   "file.picked": "answer" | "dialog" | "path" | "window";
   "file.read": "after" | "base" | "etag" | "length" | "offset" | "path" | "select" | "tail";
   "file.search": "checkouts" | "limit" | "match-case" | "query" | "regex" | "select" | "whole-word";
+  "file.show": "path" | "tab";
   "file.stat": "base" | "path" | "select" | "watch";
   "file.unsaved": "base" | "path";
   "file.viewable": "paths" | "select";

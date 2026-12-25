@@ -420,7 +420,7 @@ export interface ReadTypes {
     /** At most this many lines, up to 2000. 500 if left out. */
     limit?: number;
   }, TextMatches];
-  /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
+  /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data, but for the file that the user showed the view of its File tab. */
   "file.stat": [FileTarget, FileInfo];
   /** What the user typed in the view's file and has not saved, which the app holds: the view's own hand-ins (file.edit), or another tab's or window's, also from before the view was opened. Not-found when there is none. Only a plugin's view of a File tab reads it, and only for that tab's file: everybody else learns from file.stat that there is some, and nothing more. */
   "file.unsaved": [FileTarget, UnsavedText];

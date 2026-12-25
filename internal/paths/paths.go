@@ -321,6 +321,21 @@ func (p Paths) ThreadKept() []string {
 	}
 }
 
+// Shown are the files of the home that the app itself opens for the user to read or edit: the
+// settings (Open Settings File), a workspace's instructions in its managed dir (Edit
+// instructions) and the file of a skill they turned off (Settings, Skills). They are the only
+// files of the home that the user may show to a plugin's view of a File tab
+// (preview.Floor.Showable), as patterns of filepath.Match. The token, the ports, the keys and
+// the database are never among them.
+func (p Paths) Shown() []string {
+	return []string{
+		filepath.Join(p.home, "settings.toml"), // internal/store/settings FileName
+		filepath.Join(p.Workspaces(), "*", "CLAUDE.md"),
+		filepath.Join(p.Workspaces(), "*", "AGENTS.md"),
+		filepath.Join(p.DisabledSkills(), "*", "SKILL.md"),
+	}
+}
+
 // Ensure creates the home and logs directories with 0700 permissions and checks that
 // the socket path fits in sun_path.
 func (p Paths) Ensure() error {

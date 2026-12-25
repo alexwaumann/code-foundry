@@ -462,13 +462,14 @@ func TestCallFrontendConfirmation(t *testing.T) {
 // (FrontendCall.Window).
 func TestCallFrontendKnowsTheWindow(t *testing.T) {
 	h, surfaces, _ := newSurfaceServer(t)
-	var window []bool
+	var window []string
 	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
-		window = append(window, r.Window)
+		window = append(window, fmt.Sprint(r.Window, " ", r.Tab))
 		return plugin.FrontendResult{}, nil
 	}
+	// The tab that the call names is heard from the window alone.
 	req := connect.NewRequest(&v1.CallFrontendRequest{Instance: "viewer/file/file:/a", Binding: "bound", Version: 1,
-		Command: "file.unsaved", ArgsJson: `{"path":"/a"}`, ReadOnly: true})
+		Command: "file.unsaved", ArgsJson: `{"path":"/a"}`, ReadOnly: true, TabId: "t-1"})
 	for _, by := range []context.Context{
 		capability.WithCaller(t.Context(), capability.Caller{Window: true}),
 		capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}),
@@ -478,7 +479,7 @@ func TestCallFrontendKnowsTheWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []bool{true, false, false}; !slices.Equal(window, want) {
+	if want := []string{"true t-1", "false ", "false "}; !slices.Equal(window, want) {
 		t.Errorf("the calls were the window's: %v, want %v", window, want)
 	}
 }
@@ -506,6 +507,71 @@ func TestPrefetchResourceIsTheWindows(t *testing.T) {
 	}
 	if want := []plugin.DataCall{{Resource: "pr.get", Args: `{"repo":"o/r","number":7}`, Thread: "s-1"}}; !reflect.DeepEqual(asked, want) {
 		t.Errorf("prefetched %+v, want %+v", asked, want)
+	}
+}
+
+// The window's watch of a view names its tab, which nobody else's does, and the refusal of a
+// file that the user has not shown there says so, for the window to offer it.
+func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
+	surfaces := plugintest.NewSurfaces()
+	route := NewPlugin(plugintest.New(bus.New())).WithSurfaces(surfaces).Route()
+	mux := http.NewServeMux()
+	mux.Handle(route.Path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Test-Window") != "" {
+			r = r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: true}))
+		}
+		route.Handler.ServeHTTP(w, r)
+	}))
+	srv := httptest.NewUnstartedServer(mux)
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	c := codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
+
+	var tabs []string
+	surfaces.Refuse = func(ref plugin.SurfaceRef) error {
+		tabs = append(tabs, ref.Tab)
+		if ref.Target == "file:/h/.npmrc" {
+			return plugin.ErrNotShown
+		}
+		return fmt.Errorf("%w: pages may not read this file", plugin.ErrFailedPrecondition)
+	}
+	watch := func(target string, window bool) error {
+		t.Helper()
+		req := connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Plugin: "viewer", Surface: "file", Target: target, TabId: "t-1"}})
+		if window {
+			req.Header().Set("X-Test-Window", "1")
+		}
+		stream, err := c.WatchSurface(t.Context(), req)
+		if err != nil {
+			return err
+		}
+		for stream.Receive() {
+		}
+		return stream.Err()
+	}
+	shown := func(err error) bool {
+		var ce *connect.Error
+		if !errors.As(err, &ce) || ce.Code() != connect.CodeFailedPrecondition {
+			t.Fatalf("not a refusal: %v", err)
+		}
+		return slices.ContainsFunc(ce.Details(), func(d *connect.ErrorDetail) bool {
+			v, err := d.Value()
+			_, is := v.(*v1.FileNotShown)
+			return err == nil && is
+		})
+	}
+	if err := watch("file:/h/.npmrc", true); !shown(err) {
+		t.Errorf("a file not shown: %v", err)
+	}
+	if err := watch("file:/h/.ssh/id_ed25519", true); shown(err) {
+		t.Errorf("a file that is never shown: %v", err)
+	}
+	if err := watch("file:/h/.npmrc", false); !shown(err) {
+		t.Errorf("a file not shown, for a thread: %v", err)
+	}
+	if want := []string{"t-1", "t-1", ""}; !slices.Equal(tabs, want) {
+		t.Errorf("the tabs: %q, want %q", tabs, want)
 	}
 }
 

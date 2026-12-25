@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
@@ -123,12 +123,7 @@ func below(gs []guard, real string) bool {
 }
 
 // links is fi's hard link count; 1 when the platform does not say.
-func links(fi fs.FileInfo) uint64 {
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return uint64(st.Nlink)
-	}
-	return 1
-}
+func links(fi fs.FileInfo) uint64 { return fsx.LinkCount(fi) }
 
 // Bounds of the hard-link scan: how deep under each guarded root, and how many entries in
 // all, so a huge ~/.config cannot stall a request.

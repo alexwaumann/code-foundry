@@ -71,11 +71,14 @@ func (m *Manager) WatchFrontendResources(ctx context.Context, req FrontendCall, 
 	if err := m.countPageCall(g); err != nil {
 		return nil, err
 	}
+	if req.Window {
+		g.grant = m.fileGrant(req.Tab, g.in, g.uctx.Path)
+	}
 	return m.resources.page(ctx, session, resourceOwner{page: g.page}, func(w PageWatch) (pageRead, error) {
 		if _, err := m.pageOperation(g, w.Resource, true); err != nil {
 			return pageRead{}, err
 		}
-		return m.watchable(w.Resource, g.call(FrontendCall{ArgsJSON: w.ArgsJSON, Select: w.Select}))
+		return m.watchable(w.Resource, g.call(FrontendCall{Command: w.Resource, ArgsJSON: w.ArgsJSON, Select: w.Select}))
 	})
 }
 

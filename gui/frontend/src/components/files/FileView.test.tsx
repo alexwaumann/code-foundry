@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { FileNotShownSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
@@ -20,6 +21,8 @@ import { findMissing } from "./findMissing";
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
 vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
+const runCommandForResult = vi.hoisted(() => vi.fn());
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 const viewers = vi.hoisted(() => ({ mounted: 0, gone: 0 }));
 vi.mock("./FileTab", () => ({
   FileTab: function FileTab({ target }: { target: FileTarget }) {
@@ -358,6 +361,33 @@ describe("the plugin's page", () => {
     expect(screen.getByTestId("viewer").textContent).toBe(".env:");
     expect(screen.queryByText(/may not read/)).toBeNull();
     expect(mounts()).toHaveLength(0);
+  });
+
+  it("offers Show for a file that the user may show it, and opens the page in this tab once shown", async () => {
+    surfaces.refusal = new ConnectError("this file is shown to a plugin's view only when the user asks for it in its tab", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
+    runCommandForResult.mockReset().mockResolvedValue({ message: "shown" });
+    render(view({ project: "", base: "/h", path: ".npmrc" }));
+    await tick();
+    expect(screen.getByTestId("file-not-shown").textContent).toContain(".npmrc");
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    surfaces.refusal = null;
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await tick();
+    // For the layout's tab, which the page's calls name too.
+    expect(runCommandForResult).toHaveBeenCalledWith("file.show", { tab: "t-1", path: "/h/.npmrc" }, expect.anything());
+    expect(screen.queryByTestId("file-not-shown")).toBeNull();
+    expect(surfaces.streams.map((s) => [s.ref.target, s.ref.tabId])).toEqual([["file:/h/.npmrc", "t-1"]]);
+  });
+
+  it("keeps the card when Show is refused", async () => {
+    surfaces.refusal = new ConnectError("not shown", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
+    runCommandForResult.mockReset().mockResolvedValue(null);
+    render(view({ project: "", base: "/h", path: ".npmrc" }));
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await tick();
+    expect(screen.getByTestId("file-not-shown")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Show" })).toHaveProperty("disabled", false);
   });
 
   it("is another target when the file is in another checkout now", async () => {

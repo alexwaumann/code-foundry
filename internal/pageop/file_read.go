@@ -32,7 +32,7 @@ func (p fileRead) Normalize(a *pageapi.FileReadArgs) error {
 }
 
 func (p fileRead) Read(ctx context.Context, a pageapi.FileReadArgs) (pageapi.FilePart, error) {
-	f, c, err := p.openFile(a.Path)
+	f, c, err := p.openFile(ctx, a.Path)
 	if errors.Is(err, fsx.ErrInvalidArgument) {
 		// What a thread was sent is in Code Foundry's own data, which no page reads otherwise,
 		// and which can be outside the home folder.

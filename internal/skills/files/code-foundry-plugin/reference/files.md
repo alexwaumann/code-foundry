@@ -62,6 +62,8 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
   as `invalid`, also through a symlink: Code Foundry's own data, except its checkouts and
   pages; `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`, `~/.kube`; and the files where tools keep
   tokens, such as `~/.netrc`, `~/.npmrc`, `~/.claude.json` and `~/.config/gh/hosts.yml`.
+  The one exception is [a file viewer](views.md#a-file-viewer) in a File tab whose user showed
+  it such a file: that tab's page reads that file.
 
 ## Finding files
 
@@ -174,7 +176,8 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
   makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since
   only the user sees it. It succeeds whether there is anything at that path or not. The other
-  two refuse such a file.
+  two refuse such a file. If a plugin's view is chosen for File tabs, the tab shows the
+  file's name and a Show button until the user clicks it.
 
 ## Writing a file
 

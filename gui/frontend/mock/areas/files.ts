@@ -371,6 +371,16 @@ function pickedCommand(world: World): CommandEntry {
   });
 }
 
+/** file.show: the window's Show on a File tab whose file pages may not read (commands_file_show.go). */
+function showCommand(world: World): CommandEntry {
+  return verb("file.show", {
+    run: (_ctx, a) => {
+      world.fileGrants.show(a.tab ?? "", a.path ?? "");
+      return Promise.resolve({ message: "shown", resultJson: "{}" });
+    },
+  });
+}
+
 /** file.write: anywhere but Code Foundry's own data, a file that is there only by its etag; asks nobody. */
 function writeCommand(world: World): CommandEntry {
   return verb("file.write", {
@@ -606,6 +616,7 @@ export const commands: AreaCommands = (world) => [
   ...["page.find", "page.find.next", "page.find.previous"].map((name) => verb(name, { run: (ctx) => showView(world, ctx, name) })),
   writeCommand(world),
   pickedCommand(world),
+  showCommand(world),
   ...unsavedCommands(world),
   pageExportCommand(world),
   ...pageCommands(world),

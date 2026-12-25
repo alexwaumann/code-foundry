@@ -58,6 +58,10 @@ type ApplyOptions struct {
 	// KeepFocus runs the op without moving the user's focus (core.Options.KeepFocus): a
 	// call from inside a thread.
 	KeepFocus bool
+	// Committed runs once a commit that changed the layout is made and before anyone hears of it
+	// or reads it, with the layout it made, its rev and the op's result: for what has to be in
+	// place by then. It runs under the store's lock, so it must not call the store.
+	Committed func(next *core.State, rev uint64, res core.Result)
 }
 
 // Commit is what an Apply did.

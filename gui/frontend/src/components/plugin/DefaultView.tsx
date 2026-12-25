@@ -25,6 +25,9 @@ interface ViewProps {
   keep?: (change: LocationChange) => void;
   /** What the app says above a plugin's page, and not while its own view shows. */
   above?: ReactNode;
+  /** In place of the plugin's page while the daemon refuses it the tab's file, which the user has
+   * not shown it (PluginSurfaceBody). Without it the app's own view shows then. */
+  notShownView?: ReactNode;
   /** The app's own view. */
   children: ReactNode;
 }
@@ -57,10 +60,10 @@ function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: Pr
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 
-function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location, keep, above, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
+function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location, keep, above, notShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
-  useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, ...(target && { target }) }), [watchKey, plugin, surface, context, target]);
+  useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, tabId, ...(target && { target }) }), [watchKey, plugin, surface, context, tabId, target]);
   const setLocation = useMemo(() => locationWrites(view, target, tabId, keep), [view, target, tabId, keep]);
   return (
     <PluginSurfaceBody
@@ -68,6 +71,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location
       originalView={builtIn ? undefined : children}
       originalIsBuiltIn={originalIsBuiltIn}
       builtIn={builtIn}
+      notShownView={notShownView}
       above={above}
       tabId={tabId}
       plugin={plugin}

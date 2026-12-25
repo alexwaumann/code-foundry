@@ -36,8 +36,17 @@ operations on [the linked thread](pages.md#reading-and-changing-application-data
 A path that a thread got slightly wrong is put right before your page hears of it. The file can
 still be missing: "file.stat" then says `exists: false`, and tells when it appears. Read it with
 "file.read" ([files](files.md)). These stay with the built-in view: folders, files
-that cannot be read or that [pages may not read](files.md#reading-the-users-disk), HTML shown
-as a page, editing, and a tab in which a thread waits for the user.
+that cannot be read, HTML shown as a page, editing, and a tab in which a thread waits for the
+user.
+
+A file that [pages may not read](files.md#reading-the-users-disk), such as `~/.npmrc`, comes to
+your page only when the user asks for it: they opened it from the app's own controls, or
+clicked Show on the card that the tab draws in place of your page until then. Your page in that
+tab may then stat, read, edit and save that file by its `path`, and nothing beside it: not its
+folder, not a search, not the same file in another tab. It lasts until the tab closes or shows
+another file, or your plugin is updated or turned off; after a restart of the app the card is
+there again. Code Foundry's own data stays with the built-in view, but for the files that the
+app opens for the user to edit, such as its settings.
 
 For an Edit button, when "file.stat" says `editable`, call "file.open" with the same `path` and
 `edit: true`. The tab shows the

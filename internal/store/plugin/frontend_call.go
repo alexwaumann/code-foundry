@@ -31,6 +31,9 @@ type FrontendCall struct {
 	// call a page's operations for whoever runs them, a thread too, and so the tab's file is
 	// none of theirs.
 	Window bool
+	// Tab is the layout tab that the window shows the page in, for a call it relays (Window): a
+	// file that the user showed in that tab is its view's to read (FileGrants).
+	Tab string
 }
 
 // FrontendResult distinguishes an operation that ran from a pending confirmation, which is
@@ -52,6 +55,9 @@ type pageCaller struct {
 	// file is that of the File tab that the page draws, where its links lead, for an action and a
 	// read on it (pageapi.OwnFile): viewFile.
 	file string
+	// grant is the file of that tab that the user showed to the page, which pages may not read
+	// (FileGrants); nil for none.
+	grant fsx.Grant
 }
 
 // authorizePage checks that the document is the one mounted and that a page may run
@@ -67,8 +73,11 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	}
 	// An action has it too: file.write without text saves the tab's file, and file.write is any
 	// page's. Only for the window's own pages: a call made for somebody else gets none.
-	if req.Window && (g.op.Needs == pageapi.OwnFile || g.op.Kind != pageapi.Read) {
-		g.file = m.viewFile(g.uctx.Path)
+	if req.Window {
+		g.grant = m.fileGrant(req.Tab, g.in, g.uctx.Path)
+		if g.op.Needs == pageapi.OwnFile || g.op.Kind != pageapi.Read {
+			g.file = m.viewFile(g.uctx.Path, g.grant)
+		}
 	}
 	// The window limits prefetches, and they take nothing from the calls the page needs.
 	if !req.Prefetch {
@@ -120,21 +129,41 @@ func (m *Manager) countPageCall(g pageCaller) error {
 // viewFile is the file of the File tab that a view of path draws (the instance's, from the target
 // that the window gave for the tab), where its links lead now: what the view's operations on it
 // may touch (pageapi.OwnFile). "" for a view of no file, and for one that pages may not read now,
-// as when a link was moved to a key since the tab opened.
-func (m *Manager) viewFile(path string) string {
+// as when a link was moved to a key since the tab opened, unless the user showed it in the tab
+// (grant).
+func (m *Manager) viewFile(path string, grant fsx.Grant) string {
 	if path == "" {
 		return ""
 	}
 	real := fsx.RealPath(path)
-	if m.opts.FileRefused != nil && m.opts.FileRefused(real) {
+	if m.opts.FileRefused != nil && m.opts.FileRefused(real) && (grant == nil || !grant.Covers(real)) {
 		return ""
 	}
 	return real
 }
 
+// fileGrant is what the user showed of the file at path to in's page in the File tab called tab,
+// or nil.
+func (m *Manager) fileGrant(tab string, in *instance, path string) fsx.Grant {
+	if m.opts.FileGrants == nil || tab == "" || path == "" {
+		return nil
+	}
+	return m.opts.FileGrants.Grant(tab, SurfaceKind(in.plugin, in.surfaceID), path)
+}
+
+// grantedReads are the reads that have the file that the user showed in a tab, beside what a
+// page reads (pageCall.grant): what it is, and its contents, as text or by address. file.edit,
+// file.unsaved, file.write and file.discard have it as the tab's file (viewFile). Nothing else
+// does: not its folder, nor a search, nor another file.
+var grantedReads = map[string]bool{pageapi.FileStat.Name: true, pageapi.FileRead.Name: true}
+
 // call is req as its provider gets it.
 func (g pageCaller) call(req FrontendCall) pageCall {
-	return pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID, file: g.file}
+	call := pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID, file: g.file}
+	if grantedReads[req.Command] {
+		call.grant = g.grant
+	}
+	return call
 }
 
 // callLimit is how long a page's call of op may take, the relay's and the run of its action

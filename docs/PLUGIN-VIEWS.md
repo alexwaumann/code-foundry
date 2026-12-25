@@ -101,10 +101,16 @@ questions. A save marks every request to edit that file
 (`file.open --edit`) as saved, in any window, and on the user's Save and tell the daemon tells the thread that asked,
 with no contents: so the band works whichever window saved.
 
-**Settled:** a view may read a protected file (`~/.npmrc`, `~/.ssh/config`) that the user opened in it, and no other. "The
+**Built:** a view may read a protected file (`~/.npmrc`, `~/.ssh/config`) that the user opened in it, and no other. "The
 user opened it" means that the call came from the window's own controls, with the window's own credential: a click on a
-file, or a choice in the picker. The daemon then lets that one tab read that one file until it closes. If a thread or a
-page opens such a file, the tab shows its name and a Show button, and the click on that is the user's.
+file, or a choice in the picker. If a thread, a page or the CLI opens such a file, the tab shows its name and a Show
+button, and the click on that is the user's. The daemon then lets that tab's page, and no other page, stat, read, edit and
+save that one file: not its folder, not a search, not another tab of the same view (`internal/store/filegrant`). It ends
+when the tab closes or goes to another file, when another view takes the tab, and when the view's plugin is updated or
+turned off. It is not kept on disk, so after a restart of the daemon the tab offers Show again. It follows the file and
+not its name: a link put at the path later gets nothing. Of Code Foundry's own folder only what the app opens for the user
+to edit is ever shown (`paths.Shown`: settings, a workspace's instructions, a turned-off skill); its tokens, ports and
+database never are. While the app's own viewer is the one chosen for File tabs, these files show in it as they always did.
 
 **Settled:** the editor stays what it is today, with no new features. It is for a quick fix or a secret. Work on code goes to the agent.
 

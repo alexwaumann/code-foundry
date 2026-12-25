@@ -240,6 +240,9 @@ export interface PluginSurfaceBodyProps {
   originalIsBuiltIn?: boolean;
   /** This is a view's built-in: no header of its own, and the app's card when it fails. */
   builtIn?: BuiltInPage | undefined;
+  /** In place of the provider's page while the daemon refuses it a file that the user has not
+   * shown it in this tab (SurfaceEntry.notShown): what offers Show. */
+  notShownView?: ReactNode;
   /** What the app says above that provider's page, or what comes before it. */
   above?: ReactNode;
   /** What part of its target that tab shows (Snapshot.location), and how the page changes it. */
@@ -282,7 +285,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, notShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -296,6 +299,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   const version = useSurfaceEntry(watchKey, (e) => e?.version ?? 0);
   const instance = useSurfaceEntry(watchKey, (e) => e?.instance ?? "");
   const error = useSurfaceEntry(watchKey, (e) => e?.error ?? null);
+  const notShown = useSurfaceEntry(watchKey, (e) => e?.notShown ?? false);
   const away = useSurfaceEntry(watchKey, (e) => e?.away ?? false);
   const opened = useSurfaceEntry(watchKey, (e) => e?.opened);
 
@@ -362,6 +366,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   // A failed provider must not strand a host tab. Keep its watch while
   // showing the original so recovery does not require changing settings.
   if (originalView !== undefined) {
+    if (notShown && notShownView !== undefined) return notShownView;
     if (banner && originalIsBuiltIn) return <>{banner}{originalView}</>;
     if (banner || (phase === "live" && version > 0 && !page)) return originalView;
     if (!pageDocument) return <>{above}<Opening late /></>;

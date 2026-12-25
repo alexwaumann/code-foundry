@@ -50,7 +50,7 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		}
 	}
 	if target != "" {
-		scope, model, err := m.target(spec, target, ref.Context)
+		scope, model, err := m.target(spec, target, ref.Context, tabView{tab: ref.Tab, kind: SurfaceKind(ref.Plugin, ref.Surface)})
 		if err != nil {
 			return l, err
 		}

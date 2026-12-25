@@ -9,9 +9,10 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { FileNotShownSchema, type SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { viewRoles } from "../src/api/viewRoles";
+import type { FileGrants } from "./fileGrants";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
 
@@ -48,11 +49,19 @@ const scopeId = (scope: string, path: string, ...more: string[]) => `${scope}:${
 export interface TargetDeps {
   /** The registered checkout that holds a path (pluginFacts.Checkout). */
   checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
+  /** The files that the user showed to a File tab's view (plugin.FileGrants, mock/fileGrants.ts). */
+  fileGrants?: () => Pick<FileGrants, "showable" | "grant">;
 }
+
+/** The layout tab that a surface is opened for, and its kind ("plugin.<name>.<surface>"): a File tab's view, for the file that the user showed there. */
+export interface TabView { tab: string; kind: string }
+
+/** plugin.ErrNotShown: the window draws Show in its place (the FileNotShown detail). */
+const notShown = () => new ConnectError("failed precondition: this file is shown to a plugin's view only when the user asks for it in its tab", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
 interface Placed { scope: string; context: PageContext }
 
 /** targetScopes (target.go): the scopes that take a target, by name. */
-const targetScopes: Readonly<Record<string, (value: string, threadId: string, deps: TargetDeps) => Placed>> = {
+const targetScopes: Readonly<Record<string, (value: string, threadId: string, deps: TargetDeps, at?: TabView) => Placed>> = {
   item(item) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item)) throw invalid("expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit");
     return { scope: `item:${item}`, context: { item } };
@@ -65,9 +74,14 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
     const name = `${repo}#${number}`;
     return { scope: threadId ? scopeId("pr", name, threadId) : `pr:${name}`, context: { repo, number: Number(number), ...(threadId && { threadId }) } };
   },
-  file(path, threadId, deps) {
+  file(path, threadId, deps, shownIn) {
     if (!isCleanPath(path)) throw invalid("expected the absolute path of a file, without . or .. or a slash at its end");
-    if (pageRefused(path)) throw new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition);
+    // openFile (file_grants.go): one that pages may not read opens in the tab where the user showed it.
+    if (pageRefused(path)) {
+      const grants = deps.fileGrants?.();
+      if (!grants?.showable(path)) throw new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition);
+      if (!shownIn?.tab || !grants.grant(shownIn.tab, shownIn.kind, path)) throw notShown();
+    }
     const at = deps.checkout(path);
     const context = { path, ...(threadId && { threadId }), ...(at && { projectId: at.projectId, worktreePath: at.worktreePath, pathInWorktree: posix.relative(at.worktreePath, path) }) };
     return { scope: scopeId("file", path, threadId, at?.projectId ?? "", at?.worktreePath ?? ""), context };
@@ -93,12 +107,12 @@ export function targetKinds({ scope, provides }: { scope: string; provides?: str
 
 /** Manager.target: the scope id of a surface with a target, and what its page is told. `kinds`: the
  * scopes of the targets it takes (targetKinds), its own and those of the view it draws. */
-export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps): Placed {
+export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps, at?: TabView): Placed {
   const cut = target.indexOf(":");
   if (cut < 0 || !kinds.includes(target.slice(0, cut))) throw invalid(`target does not match ${scope} surface`);
   const place = targetScopes[target.slice(0, cut)];
   if (!place) throw invalid(`a ${scope} surface takes no target`);
-  return place(target.slice(cut + 1), threadId, deps);
+  return place(target.slice(cut + 1), threadId, deps, at);
 }
 
 /** What a page may read or do here (page_open.go offers): what needs a thread only if it has one, and what is about the file of a File tab only in one. */

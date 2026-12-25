@@ -63,6 +63,8 @@ var elsewhere = []covered{
 		"theme.list", "internal/command.TestThemeReport internal/pageop.TestThemeContrast"},
 	{"file.edit file.discard", "the app's window or a plugin's view of a File tab, the only callers they take",
 		"file.stat", "internal/pageop.TestFileStatSaysUnsaved internal/command.TestOthersCannotTouchUnsavedText internal/store/plugin.TestAViewHoldsTheTextOfItsFile"},
+	{"file.show", "the app's window, the only caller it takes, and a plugin's view of a File tab whose file pages may not read",
+		"file.stat", "internal/store/plugin.TestAShownFileIsItsTabsAlone internal/store/filegrant.TestShowGrantsThatTabAlone internal/command.TestFileShowIsTheWindows"},
 	{"file.picked", "the app's window, which shows the Mac's save dialog: what the user picks there is where file.write --save-as writes",
 		"file.stat", "internal/command.TestSaveAsWritesWhereTheUserPicked internal/command.TestOnlyTheWindowAnswers"},
 	{"plugin.search plugin.update", "a plugin registry",

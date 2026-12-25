@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
@@ -36,6 +37,28 @@ func (h *Plugin) fillAvailability(ps []*v1.Plugin, uctx command.Context) {
 
 func surfaceRefFromProto(r *v1.SurfaceRef) plugin.SurfaceRef {
 	return plugin.SurfaceRef{Plugin: r.GetPlugin(), Surface: r.GetSurface(), Context: contextFromProto(r.GetContext()), Instance: r.GetInstance(), Target: r.GetTarget()}
+}
+
+// windowTab is the layout tab that the window says a page is in, heard only with its own
+// credential: a file that the user showed in a tab is that tab's view's alone (plugin.FileGrants).
+func windowTab(ctx context.Context, tab string) string {
+	if !capability.CallerFromContext(ctx).Window {
+		return ""
+	}
+	return tab
+}
+
+// notShown is ce with the FileNotShown detail when err refuses a view of a File tab whose file
+// the user has not shown there: the window then draws its Show button.
+func notShown(err error, ce error) error {
+	var out *connect.Error
+	if !errors.Is(err, plugin.ErrNotShown) || !errors.As(ce, &out) {
+		return ce
+	}
+	if d, derr := connect.NewErrorDetail(&v1.FileNotShown{}); derr == nil {
+		out.AddDetail(d)
+	}
+	return out
 }
 
 var surfacePhases = map[plugin.SurfacePhase]v1.SurfacePhase{
@@ -87,9 +110,11 @@ func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.Watch
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // releases the watcher if Send fails
-	_, ch, err := h.surfaces.WatchSurface(ctx, surfaceRefFromProto(req.Msg.GetRef()))
+	ref := surfaceRefFromProto(req.Msg.GetRef())
+	ref.Tab = windowTab(ctx, req.Msg.GetRef().GetTabId())
+	_, ch, err := h.surfaces.WatchSurface(ctx, ref)
 	if err != nil {
-		return pluginError(err)
+		return notShown(err, pluginError(err))
 	}
 	// Flush the headers now: the first update may wait on the plugin.
 	if err := stream.Send(nil); err != nil {

@@ -98,6 +98,9 @@ type SurfaceRef struct {
 	Target          string // optional tab scope, validated again when the tab is restored
 	Context         command.Context
 	Instance        string
+	// Tab is the layout tab that the window opens it for, which only the window says: a File
+	// tab's file that the user showed there opens in it (FileGrants).
+	Tab string
 }
 
 // SurfaceState is an instance's state.

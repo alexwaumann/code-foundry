@@ -21,7 +21,9 @@ type Surfaces struct {
 	Available map[string]bool
 	Why       string
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
-	Unknown     map[string]bool
+	Unknown map[string]bool
+	// Refuse, when set, is WatchSurface's error for a ref that it is given, nil for none.
+	Refuse      func(plugin.SurfaceRef) error
 	Backend     func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Prefetch    func(context.Context, plugin.DataCall) error
@@ -65,6 +67,12 @@ func (s *Surfaces) OpenPluginTab(context.Context, plugin.SurfaceRef, plugin.Plac
 // <plugin>/<surface>/thread:<thread id>; updates come from Push.
 func (s *Surfaces) WatchSurface(ctx context.Context, ref plugin.SurfaceRef) (string, <-chan plugin.SurfaceUpdate, error) {
 	s.mu.Lock()
+	if s.Refuse != nil {
+		if err := s.Refuse(ref); err != nil {
+			s.mu.Unlock()
+			return "", nil, err
+		}
+	}
 	if !s.Available[ref.Plugin+"/"+ref.Surface] && ref.Instance == "" {
 		s.mu.Unlock()
 		return "", nil, fmt.Errorf("%w: %s", plugin.ErrFailedPrecondition, s.Why)

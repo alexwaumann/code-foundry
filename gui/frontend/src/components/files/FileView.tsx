@@ -1,15 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { EyeOff } from "lucide-react";
 import { lookAtPath } from "@/api/files";
 import { pageFailure } from "@/api/pageFailure";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { Opening } from "@/components/plugin/PluginSurface";
 import { leaveReaderAt } from "@/components/plugin/pageState";
-import { resolvePath } from "@/lib/filePath";
+import { Button } from "@/components/ui/button";
+import { FileEmptyState } from "@/components/viewer/states";
+import { fileName, resolvePath } from "@/lib/filePath";
 import type { ViewLocation } from "@/pagelib/view";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { fileEditKey, useFileEdit } from "@/stores/fileEdit";
 import { readerPlaceOf } from "@/stores/fileFind";
+import { showFile, useFileShows } from "@/stores/fileShows";
 import { useChosenSurface } from "@/stores/pluginViews";
 import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { FileTab } from "./FileTab";
@@ -23,8 +27,11 @@ import { previewKindOf } from "./previews/registry";
  *
  * Some files stay with the viewer whatever is chosen: one a thread asked the user to edit, one
  * that waits for its thread's checkout, an HTML page, which runs as itself, and one being
- * edited. So do a folder and a file the daemon cannot read, and one that pages may not (the
- * daemon refuses the surface, and DefaultView shows its children).
+ * edited. So do a folder and a file the daemon cannot read, and one that no page may ever read
+ * (the daemon refuses the surface, and DefaultView shows its children). A file that pages may not
+ * read but the user may show, such as ~/.npmrc, goes to the plugin's page in the tab where the
+ * user opened it from the window or pressed Show, which the tab offers in its place until then
+ * (internal/store/filegrant).
  */
 export function FileView({ tabId, target }: { tabId: string; target: FileTarget }) {
   const pane = useShellPane();
@@ -40,6 +47,8 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   // while it stands in for the page leaves it as it is.
   const [gaveWay, setGaveWay] = useState(false);
   const shownIn = pane?.tabId ?? tabId;
+  // The page opens anew once the user has shown it the file.
+  const shows = useFileShows(shownIn);
   // The page goes on where the editor was, which knows its own lines only.
   const onLeave = () => {
     const at = chosen && session?.view ? readerPlaceOf(editKey) : null;
@@ -50,7 +59,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
       {chosen && (!builtIn || gaveWay) && (
         // What the plugin's side has to say, such as Retry, is not for a file being edited.
         <div className={builtIn ? "hidden" : "contents"}>
-          <PageView tabId={shownIn} target={target}>
+          <PageView key={shows} tabId={shownIn} target={target}>
             <GaveWay tell={setGaveWay} />
           </PageView>
         </div>
@@ -91,9 +100,23 @@ function PageView({ tabId, target, children }: { tabId: string; target: FileTarg
   if (path === undefined) return hidden ? null : <Opening late />;
   if (path === null) return children;
   return (
-    <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location}>
+    <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location} notShownView={<NotShown tabId={tabId} path={path} />}>
       {children}
     </DefaultView>
+  );
+}
+
+/** In place of the plugin's page of a file that pages may not read, until the user shows it the file in this tab. */
+function NotShown({ tabId, path }: { tabId: string; path: string }) {
+  const [asking, setAsking] = useState(false);
+  const show = () => {
+    setAsking(true);
+    void showFile(tabId, path).finally(() => { setAsking(false); });
+  };
+  return (
+    <FileEmptyState icon={EyeOff} heading={fileName(path)} detail={<span className="break-normal">It may hold keys or tokens, so plugins see it only when you show it.</span>} testId="file-not-shown">
+      <Button size="sm" disabled={asking} onClick={show}>Show</Button>
+    </FileEmptyState>
   );
 }
 

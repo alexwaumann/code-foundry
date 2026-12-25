@@ -51,7 +51,7 @@ func (m *Manager) placeWorktree(value string, model pluginsdk.UiContext, thread 
 	return scopeID(pluginsdk.ScopeWorktree, path, model.ThreadID, model.ProjectID, frame), model
 }
 
-func openWorktree(_ *Manager, model *pluginsdk.UiContext) error {
+func openWorktree(_ *Manager, model *pluginsdk.UiContext, _ tabView) error {
 	if model.ProjectID == "" {
 		return fmt.Errorf("%w: no project has a checkout at %s", ErrFailedPrecondition, model.WorktreePath)
 	}

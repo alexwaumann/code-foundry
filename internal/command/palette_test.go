@@ -55,6 +55,8 @@ var noPalette = []string{
 	"backdrop.import", "backdrop.remove",
 	// The window's answer to the save dialog of file.write --save-as.
 	"file.picked",
+	// The Show button in a File tab whose view may not read its file: of that tab alone.
+	"file.show",
 	// The reads that RegisterReads gives a command of their names, the window's own too.
 	"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer", "file.viewable",
 	"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable", "worktree.detail",

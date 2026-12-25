@@ -31,16 +31,6 @@ func (m *Manager) placeFile(path string, model pluginsdk.UiContext, thread strin
 	return scopeID(pluginsdk.ScopeFile, path, model.ThreadID, model.ProjectID, model.WorktreePath), model
 }
 
-func (m *Manager) openFile(model *pluginsdk.UiContext) error {
-	if m.opts.FileRefused != nil && m.opts.FileRefused(model.Path) {
-		return fmt.Errorf("%w: pages may not read this file", ErrFailedPrecondition)
-	}
-	if model.PathInWorktree != "" {
-		model.PathInWorktree = gitSpelling(model.WorktreePath, model.PathInWorktree)
-	}
-	return nil
-}
-
 // gitSpelling is file, a path in the checkout at dir, as Git lists it: the case that is on
 // disk, and NFC, which Git on a Mac takes names for (core.precomposeunicode).
 func gitSpelling(dir, file string) string {

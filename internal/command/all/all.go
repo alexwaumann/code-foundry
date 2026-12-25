@@ -138,6 +138,9 @@ type Deps struct {
 	// FileWrites writes file.write's files (Filesystem.WriteAnywhere). Nil makes it fail with
 	// Unimplemented.
 	FileWrites command.FileWriter
+	// FileShows lets a File tab's view read a file that pages may not, for file.show
+	// (filegrant.Store). Nil makes it fail with Unimplemented.
+	FileShows command.FileShower
 	// Unsaved holds the user's unsaved text (file.edit, file.discard, file.unsaved, and file.write
 	// without text), which app.restart and daemon.stop ask about. Nil holds none.
 	Unsaved command.UnsavedTexts
@@ -241,6 +244,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
 		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved, Layout: d.Layout, Thread: d.Thread, Dialogs: d.SaveDialogs, Emitter: d.Emitter}),
+		command.RegisterFileShow(r, d.FileShows),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),
