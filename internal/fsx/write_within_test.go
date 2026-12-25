@@ -55,6 +55,30 @@ func TestWriteWithin(t *testing.T) {
 	}
 }
 
+// Within and the file are compared as the system spells their folders, so a folder given in
+// other letter case, on a volume that does not tell case apart, still holds its file.
+func TestWriteWithinOtherCase(t *testing.T) {
+	h := newWriteHome(t)
+	other := h.at("PROJ")
+	if _, err := os.Stat(other); err != nil {
+		t.Skip("this volume tells case apart")
+	}
+	for _, req := range []WriteRequest{
+		{BaseDir: other, Path: "a.csv", Within: other},
+		{BaseDir: h.at("proj"), Path: "b.csv", Within: other},
+		{BaseDir: other, Path: "c.csv", Within: h.at("proj")},
+	} {
+		req.Contents, req.Create = []byte("a,b\n"), true
+		if res, err := h.w.Write(req); err != nil || res.Conflict {
+			t.Errorf("%s in %s: %+v, %v", req.Path, req.Within, res, err)
+		}
+	}
+	entries, err := os.ReadDir(h.at("proj"))
+	if err != nil || len(entries) != 3 {
+		t.Errorf("the folder holds %v, %v", entries, err)
+	}
+}
+
 // Lookup's baseline replaces the file it saw, and nothing else.
 func TestLookupBaseline(t *testing.T) {
 	h := newWriteHome(t)
