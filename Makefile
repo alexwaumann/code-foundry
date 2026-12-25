@@ -180,6 +180,7 @@ endif
 
 check-unlocked:
 	@scripts/check-commits.sh
+	@scripts/check-oldest-daemon.sh
 	@scripts/attest.sh start
 	@$(MAKE) --no-print-directory go-lint mockgen-check
 	@if scripts/check-scope.sh frontend; then \
@@ -200,6 +201,7 @@ starve:
 ## does not run on a pull request.
 attest:
 	@scripts/check-commits.sh
+	@scripts/check-oldest-daemon.sh
 	@scripts/attest.sh post
 
 ## guide-eval: run the agent guide and skill eval on a scratch home and write a scored report

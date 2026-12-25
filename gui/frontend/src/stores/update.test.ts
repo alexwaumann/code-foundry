@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { UpdateStatusView } from "@/api/update";
+import { OLDEST_DAEMON } from "@/lib/update";
 
 const invokeCommand = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "ok", resultJson: "" })));
 const listCommands = vi.hoisted(() => vi.fn(() => Promise.resolve([])));
@@ -190,7 +191,7 @@ describe("a daemon that is too old for the window", () => {
     expect(useUpdateStore.getState().dialogOpen).toBe(false);
   });
 
-  it.each(["v0.30.0-tip.451", "v0.30.0", "dev", "mock"])("leaves %s alone", async (version) => {
+  it.each([OLDEST_DAEMON, "v0.30.0", "dev", "mock"])("leaves %s alone", async (version) => {
     seen(version);
     await Promise.resolve();
     expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: false, dialogOpen: false });
