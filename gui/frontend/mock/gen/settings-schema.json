@@ -927,7 +927,7 @@
       "placeholder": "auto-detect",
       "page": "source",
       "section": "projects",
-      "userOnly": true
+      "asks": "Open in Editor runs it, outside the sandbox."
     },
     {
       "key": "plugins.pull_requests_view",
@@ -1012,7 +1012,7 @@
       "placeholder": "https://github.com/<owner>/<repo>",
       "page": "plugins",
       "section": "registries",
-      "userOnly": true
+      "asks": "Browse all lists the plugins that they offer, and an install by name takes the plugin from there."
     },
     {
       "key": "ember.enabled",
@@ -1215,7 +1215,7 @@
       "placeholder": "claude (from PATH)",
       "page": "advanced",
       "section": "executables",
-      "userOnly": true
+      "asks": "Every thread runs it as Claude, outside any sandbox."
     },
     {
       "key": "advanced.gh_path",
@@ -1227,7 +1227,7 @@
       "placeholder": "gh (from PATH)",
       "page": "advanced",
       "section": "executables",
-      "userOnly": true
+      "asks": "Code Foundry runs it for all that it does on GitHub, outside the sandbox."
     },
     {
       "key": "threads.cache_ttl_seconds",

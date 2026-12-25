@@ -196,6 +196,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			},
 			// Also where New thread on this branch is offered: a thread in its workspace's folder.
 			When: func(c Context) bool { return canStartThread(c) || canNewLike(c) },
+			Asks: newThreadAsk(b),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				ws, projects := a.String("workspace"), projectRefs(a.String("projects"))
 				project, worktree := a.String("project"), a.Path("worktree")
@@ -388,6 +389,9 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				return err == nil && notSelf(c, a, "removing") == nil
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return removeConfirm(ctx, b, o.deletedWith, a) },
+			SpeaksForUser:  true,
+			// A thread that started it, or started one above it, cleans up after its own work.
+			CallersOwn: startedByCaller(b),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				if err := notSelf(c, a, "removing"); err != nil {
 					return Result{}, err

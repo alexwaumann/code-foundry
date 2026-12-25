@@ -224,7 +224,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 			Title:     "Change Setting",
 			Description: "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is " +
 				"checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused " +
-				"from a page, a plugin or a thread. Switching layout.threads_open_as asks first when it would close or move tabs.",
+				"from a page, a plugin or a thread. " + asksSettingsHelp + " Switching layout.threads_open_as asks first when it would close or move tabs.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{
@@ -236,6 +236,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 			// The palette's Set Color Scheme, where it was.
 			Rows: []Row{{Args: map[string]string{"key": keyThemeScheme}, Title: "Set Color Scheme",
 				Description: "Choose whether the app is dark, light, or follows the Mac (system). Each scheme shows its own theme.", Ask: []string{"value"}}},
+			Asks:         setSettingsAsk(b, field),
 			Confirm:      "Switch how threads open?",
 			ConfirmLabel: "Switch",
 			ConfirmTone:  ConfirmToneNeutral,
@@ -303,7 +304,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 			JSON:         settingJSON,
 			NoPalette:    true,
 			Title:        "Reset Setting",
-			Description:  "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
+			Description:  "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread. " + asksSettingsHelp,
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{keyArg},
@@ -312,6 +313,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 				{Args: map[string]string{"key": keyThemeDark}, Title: "Reset Dark Theme to Default", Description: "Make the dark slot use the built-in default theme again. Your own themes are kept."},
 				{Args: map[string]string{"key": keyThemeLight}, Title: "Reset Light Theme to Default", Description: "Make the light slot use the built-in default theme again. Your own themes are kept."},
 			},
+			Asks: resetSettingAsk(b, field),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				f, schema, err := field(ctx, a.String("key"))
 				if err != nil {

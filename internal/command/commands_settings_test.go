@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -254,11 +255,15 @@ func TestSettingsWarnings(t *testing.T) {
 }
 
 // Who may change what. A user-only setting is the user's alone; anyone who says who it is
-// changes an ordinary one.
+// changes an ordinary one. One that names a program or where plugins come from asks a page
+// first (a thread's call is TestSettingsThatAsk's).
 func TestSettingChangeCallers(t *testing.T) {
-	exe := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
+	dir := t.TempDir()
+	exe, other := filepath.Join(dir, "claude"), filepath.Join(dir, "claude-2")
+	for _, p := range []string{exe, other} {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	const (
 		ok = iota
@@ -269,40 +274,41 @@ func TestSettingChangeCallers(t *testing.T) {
 		name string
 		ctx  command.Context
 		yes  bool // the Invoke is confirmed
-		// What happens to an ordinary and to a user-only setting.
-		ordinary, userOnly int
+		// What happens to an ordinary setting, to one that asks and to a user-only one.
+		ordinary, asking, userOnly int
 	}{
-		{name: "the app", ctx: command.Context{Window: true, ActiveView: "settings"}, ordinary: ok, userOnly: ok},
-		{name: "the app, a thread selected", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-1"}, ordinary: ok, userOnly: ok},
-		{name: "a plain CLI", ctx: command.Context{}, ordinary: ok, userOnly: ok},
-		{name: "a thread's CLI", ctx: command.Context{ActiveThreadID: "s-1"}, ordinary: ok, userOnly: refused},
-		{name: "a thread's CLI with --yes", ctx: command.Context{ActiveThreadID: "s-1"}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "a page", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, ordinary: ok, userOnly: refused},
-		{name: "a page, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "a page with a view", ctx: command.Context{ActiveView: "settings", Origin: command.OriginPage}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "an unknown caller", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, ordinary: asks, userOnly: asks},
-		{name: "an unknown caller, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "a thread's CLI, naming itself", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}, ordinary: ok, userOnly: refused},
-		{name: "a plain CLI, naming itself", ctx: command.Context{Origin: command.OriginCLI}, ordinary: ok, userOnly: ok},
-		{name: "a plugin", ctx: command.Context{Origin: command.OriginPlugin}, ordinary: ok, userOnly: refused},
-		{name: "a plugin with a view", ctx: command.Context{ActiveView: "settings", Origin: command.OriginPlugin}, ordinary: ok, userOnly: refused},
+		{name: "the app", ctx: command.Context{Window: true, ActiveView: "settings"}, ordinary: ok, asking: ok, userOnly: ok},
+		{name: "the app, a thread selected", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-1"}, ordinary: ok, asking: ok, userOnly: ok},
+		{name: "a plain CLI", ctx: command.Context{}, ordinary: ok, asking: ok, userOnly: ok},
+		{name: "a thread's CLI", ctx: command.Context{ActiveThreadID: "s-1"}, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a thread's CLI with --yes", ctx: command.Context{ActiveThreadID: "s-1"}, yes: true, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a page", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, ordinary: ok, asking: asks, userOnly: refused},
+		{name: "a page, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, yes: true, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a page with a view", ctx: command.Context{ActiveView: "settings", Origin: command.OriginPage}, yes: true, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "an unknown caller", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, ordinary: asks, asking: asks, userOnly: asks},
+		{name: "an unknown caller, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, yes: true, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a thread's CLI, naming itself", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a plain CLI, naming itself", ctx: command.Context{Origin: command.OriginCLI}, ordinary: ok, asking: ok, userOnly: ok},
+		{name: "a plugin", ctx: command.Context{Origin: command.OriginPlugin}, ordinary: ok, asking: ok, userOnly: refused},
+		{name: "a plugin with a view", ctx: command.Context{ActiveView: "settings", Origin: command.OriginPlugin}, ordinary: ok, asking: ok, userOnly: refused},
 	}
 	settings := []struct {
 		name     string
 		cmd      string
 		key      string
 		value    string // set's; reset's is the default
+		asking   bool
 		userOnly bool
 		place    string // where a user-only setting's refusal sends the reader
 	}{
 		{name: "set", cmd: "settings.set", key: "appearance.font_size", value: "15"},
 		{name: "reset", cmd: "settings.reset", key: "appearance.font_size"},
-		{name: "set the claude path", cmd: "settings.set", key: "advanced.claude_path", value: exe, userOnly: true, place: "Settings → Advanced → claude executable"},
-		{name: "reset the claude path", cmd: "settings.reset", key: "advanced.claude_path", userOnly: true, place: "Settings → Advanced → claude executable"},
-		{name: "set the gh path", cmd: "settings.set", key: "advanced.gh_path", value: exe, userOnly: true, place: "Settings → Advanced → gh executable"},
-		{name: "set the editor", cmd: "settings.set", key: "gitops.editor_command", value: "other {path}", userOnly: true, place: "Settings → Source control → Editor command"},
-		{name: "reset the editor", cmd: "settings.reset", key: "gitops.editor_command", userOnly: true, place: "Settings → Source control → Editor command"},
-		{name: "set the registries", cmd: "settings.set", key: "plugins.registries", value: "https://github.com/o/r", userOnly: true, place: "Settings → Plugins → Plugin registries"},
+		{name: "set the claude path", cmd: "settings.set", key: "advanced.claude_path", value: other, asking: true},
+		{name: "reset the claude path", cmd: "settings.reset", key: "advanced.claude_path", asking: true},
+		{name: "set the gh path", cmd: "settings.set", key: "advanced.gh_path", value: exe, asking: true},
+		{name: "set the editor", cmd: "settings.set", key: "gitops.editor_command", value: "other {path}", asking: true},
+		{name: "reset the editor", cmd: "settings.reset", key: "gitops.editor_command", asking: true},
+		{name: "set the registries", cmd: "settings.set", key: "plugins.registries", value: "https://github.com/o/r", asking: true},
 		{name: "set the channel", cmd: "settings.set", key: "update.channel", value: "tip", userOnly: true, place: "Settings → General → Channel"},
 	}
 	for _, c := range callers {
@@ -323,8 +329,11 @@ func TestSettingChangeCallers(t *testing.T) {
 				after := store.Snapshot().Values[s.key]
 
 				want := c.ordinary
-				if s.userOnly {
+				switch {
+				case s.userOnly:
 					want = c.userOnly
+				case s.asking:
+					want = c.asking
 				}
 				var ce *command.ConfirmError
 				switch want {
@@ -365,11 +374,82 @@ func TestSettingChangeCallers(t *testing.T) {
 	}
 }
 
+// What a thread's change of a setting that names a program asks: one card for the whole call,
+// which a yes carries out whole. A thread out of a sandbox could write the file itself, and a
+// change to what the setting is already changes nothing: neither asks.
+func TestSettingsThatAsk(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "claude")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, cmd, by string
+		args          map[string]string
+		title, shows  string
+		note          string   // in the note
+		call          []string // key, value of the call it holds; nil when nothing is asked
+	}{
+		{name: "the claude executable", cmd: "settings.set", by: "s-1", args: map[string]string{"key": "advanced.claude_path", "value": exe},
+			title: "Change the claude executable?", shows: exe, note: "Every thread runs it as Claude, outside any sandbox. It applies after a daemon restart.",
+			call: []string{"advanced.claude_path", exe}},
+		{name: "several, of which one asks", cmd: "settings.set", by: "s-1", args: map[string]string{"key": "appearance.font_size\nplugins.registries", "value": "15\nhttps://github.com/o/r"},
+			title: "Change these settings?", shows: "appearance.font_size = 15\nplugins.registries = https://github.com/o/r", note: "Plugin registries: Browse all lists",
+			call: []string{"appearance.font_size\nplugins.registries", "15\nhttps://github.com/o/r"}},
+		{name: "the editor back to its default", cmd: "settings.reset", by: "s-1", args: map[string]string{"key": "gitops.editor_command"},
+			title: "Reset the editor command?", note: "It goes back to its default, auto-detect. Open in Editor runs it", call: []string{"gitops.editor_command"}},
+		{name: "a thread out of a sandbox", cmd: "settings.set", by: "s-free", args: map[string]string{"key": "advanced.claude_path", "value": exe}},
+		{name: "the value it has", cmd: "settings.set", by: "s-1", args: map[string]string{"key": "gitops.editor_command", "value": "code"}},
+		{name: "an ordinary setting", cmd: "settings.set", by: "s-1", args: map[string]string{"key": "appearance.font_size", "value": "15"}},
+		{name: "a setting that has its default", cmd: "settings.reset", by: "s-1", args: map[string]string{"key": "advanced.gh_path"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, _, store, _ := newSettingsRegistry(t)
+			q := &userQueue{}
+			reg.SetUserQueue(q)
+			if _, err := store.Update(context.Background(), map[string]string{"gitops.editor_command": "code"}); err != nil {
+				t.Fatal(err)
+			}
+			before := maps.Clone(store.Snapshot().Values)
+			if _, err := reg.Invoke(context.Background(), byThread(tt.by), tt.cmd, tt.args); err != nil {
+				t.Fatal(err)
+			}
+			a := q.take()
+			if tt.call == nil {
+				if a != nil {
+					t.Errorf("asked %+v", a)
+				}
+				return
+			}
+			if a == nil {
+				t.Fatal("nothing asked")
+			}
+			if !maps.Equal(store.Snapshot().Values, before) {
+				t.Error("changed before the user's yes")
+			}
+			if a.Title != tt.title || a.Command != tt.shows || !strings.Contains(a.Note, tt.note) || a.InThread || a.Danger {
+				t.Errorf("asked %+v", a)
+			}
+			want := map[string]string{"key": tt.call[0]}
+			if len(tt.call) > 1 {
+				want["value"] = tt.call[1]
+			}
+			if a.Call == nil || a.Call.Command != tt.cmd || !maps.Equal(a.Call.Args, want) {
+				t.Fatalf("calls %+v, want %v", a.Call, want)
+			}
+			if _, err := reg.CarryOut(context.Background(), "s-1", *a.Call); err != nil || maps.Equal(store.Snapshot().Values, before) || q.take() != nil {
+				t.Errorf("the yes: %v", err)
+			}
+		})
+	}
+}
+
 // A thread reads a user-only setting without --yes (settings.get says which are the
 // user's), and changing one never asks: it is refused.
 func TestSettingUserOnlyListed(t *testing.T) {
 	reg, _, _, _ := newSettingsRegistry(t)
-	if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.get", map[string]string{"keys": "advanced.claude_path"}); err != nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.get", map[string]string{"keys": "update.channel"}); err != nil {
 		t.Fatal(err)
 	}
 	// settings.set asks only before a switch of layout.threads_open_as closes tabs: its --yes says
@@ -377,7 +457,7 @@ func TestSettingUserOnlyListed(t *testing.T) {
 	if c, ok := reg.Get("settings.reset"); !ok || c.Confirm != "" {
 		t.Error("settings.reset has a Confirm: its --yes would reach every agent's help")
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.set", map[string]string{"key": "advanced.claude_path", "value": "/bin/x"}, command.Yes("cli"))
+	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.set", map[string]string{"key": "update.channel", "value": "tip"}, command.Yes("cli"))
 	if err == nil || !strings.Contains(err.Error(), "can only be changed by hand") {
 		t.Errorf("a thread's --yes: %v", err)
 	}

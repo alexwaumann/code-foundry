@@ -11,7 +11,7 @@ export interface CommandArgNames {
   "action.runs": "project" | "run" | "thread" | "worktree";
   "action.stop": "run";
   "app.open": never;
-  "app.restart": "window";
+  "app.restart": "reason" | "window";
   "app.status": never;
   "app.update": never;
   "artifact.attach": "again" | "artifact" | "description" | "icon" | "path" | "thread" | "title";
@@ -30,7 +30,7 @@ export interface CommandArgNames {
   "composer.stage": "text" | "thread";
   "daemon.capabilities": "group";
   "daemon.start": never;
-  "daemon.stop": never;
+  "daemon.stop": "reason";
   "data.list": "paths" | "resource";
   "data.read": "args" | "reason" | "resource" | "select";
   "data.watch": "args" | "resource" | "select";
@@ -129,7 +129,7 @@ export interface CommandArgNames {
   "plugin.search": "fresh" | "query";
   "plugin.secrets.delete": "key" | "plugin";
   "plugin.secrets.list": "plugin";
-  "plugin.uninstall": "plugin" | "purge";
+  "plugin.uninstall": "plugin" | "purge" | "reason";
   "plugin.update": "check" | "fresh" | "plugin";
   "pr.auto-merge": "head" | "method" | "number" | "on" | "repo";
   "pr.checkbox": "checked" | "index" | "number" | "repo" | "text";
@@ -148,13 +148,13 @@ export interface CommandArgNames {
   "pr.review": "body" | "head" | "number" | "repo" | "verdict";
   "pr.task": "clone" | "effort" | "focus" | "kind" | "model" | "number" | "pick" | "repo" | "text" | "thread" | "worktree";
   "project.add": "path" | "repo";
-  "project.delete": "project";
+  "project.delete": "project" | "reason";
   "project.edit": "include-ignored" | "project";
   "project.list": "project";
   "project.new": "name";
   "project.open": "focus" | "pane" | "project" | "workspace" | "worktree";
   "project.publish": "name" | "owner" | "project" | "visibility";
-  "project.remove": "project";
+  "project.remove": "project" | "reason";
   "project.rename": "name" | "project";
   "request.answer": "decision" | "id" | "message";
   "request.list": "thread";
@@ -168,8 +168,8 @@ export interface CommandArgNames {
   "search.stop": "search";
   "settings.get": "keys";
   "settings.open": "focus" | "page" | "setting";
-  "settings.reset": "key";
-  "settings.set": "key" | "value";
+  "settings.reset": "key" | "reason";
+  "settings.set": "key" | "reason" | "value";
   "skill.enable": "enabled" | "kind" | "plugin" | "skill";
   "skill.install": "kind" | "reason" | "skill";
   "skill.list": "skill" | "user" | "worktree";
@@ -208,7 +208,7 @@ export interface CommandArgNames {
   "thread.ask": "assuming" | "question" | "thread";
   "thread.compact": "thread";
   "thread.diff": "focus" | "tab";
-  "thread.edit": "add-label" | "budget" | "effort" | "model" | "permission" | "remove-label" | "thread" | "workspace";
+  "thread.edit": "add-label" | "budget" | "effort" | "model" | "permission" | "reason" | "remove-label" | "thread" | "workspace";
   "thread.find": never;
   "thread.find.next": never;
   "thread.find.previous": never;
@@ -220,7 +220,7 @@ export interface CommandArgNames {
   "thread.message.cancel": "message" | "thread";
   "thread.message.resend": "message" | "thread";
   "thread.move": "base" | "branch" | "new-worktree" | "pick" | "project" | "thread" | "workspace" | "worktree";
-  "thread.new": "attachments" | "background-setup" | "base" | "base-from-origin" | "branch" | "brief" | "budget" | "compose" | "composer-prompt" | "created-by" | "draft-json" | "effort" | "focus" | "key" | "labels" | "like" | "model" | "name" | "new-branch" | "new-worktree" | "no-project" | "notify" | "notify-group" | "notify-repeat" | "permission" | "project" | "projects" | "prompt" | "workspace" | "worktree";
+  "thread.new": "attachments" | "background-setup" | "base" | "base-from-origin" | "branch" | "brief" | "budget" | "compose" | "composer-prompt" | "created-by" | "draft-json" | "effort" | "focus" | "key" | "labels" | "like" | "model" | "name" | "new-branch" | "new-worktree" | "no-project" | "notify" | "notify-group" | "notify-repeat" | "permission" | "project" | "projects" | "prompt" | "reason" | "workspace" | "worktree";
   "thread.next": "among" | "back";
   "thread.open": "agent" | "beside" | "edge" | "focus" | "from" | "index" | "outer" | "pane" | "preview" | "size" | "thread";
   "thread.pass-up": "request" | "thread";
@@ -229,7 +229,7 @@ export interface CommandArgNames {
   "thread.project.add": "project" | "thread";
   "thread.project.remove": "project" | "thread";
   "thread.read": "after" | "agent" | "before" | "full" | "item" | "kinds" | "limit" | "thread";
-  "thread.remove": "next" | "thread";
+  "thread.remove": "next" | "reason" | "thread";
   "thread.rename": "auto" | "name" | "thread";
   "thread.report": "data" | "status" | "summary" | "thread";
   "thread.respond": "answer" | "decision" | "interrupt" | "message" | "request" | "thread";
@@ -253,10 +253,10 @@ export interface CommandArgNames {
   "view.back": never;
   "view.find": "in" | "to";
   "view.forward": never;
-  "workspace.edit": "add-project" | "primary" | "remove-project" | "root" | "workspace";
+  "workspace.edit": "add-project" | "primary" | "reason" | "remove-project" | "root" | "workspace";
   "workspace.list": "workspace";
   "workspace.new": "name" | "primary" | "projects" | "root";
-  "workspace.remove": "workspace";
+  "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
   "worktree.cleanup": "project";
   "worktree.delete": "delete-branch" | "force" | "worktree";

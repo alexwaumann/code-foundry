@@ -6460,6 +6460,11 @@
           "optional": true
         },
         {
+          "name": "asks",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "hidden",
           "type": "boolean",
           "optional": true

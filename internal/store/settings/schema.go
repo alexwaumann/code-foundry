@@ -114,6 +114,10 @@ type Field struct {
 	// the resident consults the user. Only the user may change it: settings.set and settings.reset
 	// refuse a page, a plugin and a thread's CLI.
 	UserOnly bool
+	// Asks, for a setting that names a program that runs outside the sandbox or where plugins
+	// come from, is what follows from a change: a sandboxed thread's change, or a page's, waits
+	// for the user's yes, and the card says this (docs/PLUGIN-ACTIONS.md "What asks first").
+	Asks string
 	// Secret marks a password, a token or a key. What a page or a plugin can read says only
 	// whether it is set (internal/pageop), and so has to a new place that shows settings.
 	Secret bool
@@ -819,7 +823,7 @@ var staticFields = slices.Concat([]Field{
 	{
 		Key: KeyEditorCommand, Group: GroupGitOps, Page: PageSource, Section: "projects", Type: String, Title: "Editor command",
 		Description: "Command for Open in Editor, e.g. \"code\" or \"open -a Zed\". {path} stands for the worktree path; without it the path is appended. Empty picks an editor automatically.",
-		Placeholder: "auto-detect", UserOnly: true,
+		Placeholder: "auto-detect", Asks: "Open in Editor runs it, outside the sandbox.",
 		bind: func(s *Settings) any { return &s.GitOps.EditorCommand },
 	},
 	// Plugins › Default views.
@@ -840,7 +844,8 @@ var staticFields = slices.Concat([]Field{
 	{
 		Key: KeyPluginRegistries, Group: GroupPlugins, Page: PagePlugins, Section: "registries", Type: List, Title: "Plugin registries",
 		Description: "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
-		Default:     settingvalue.EncodeList(nil), Placeholder: "https://github.com/<owner>/<repo>", UserOnly: true,
+		Default:     settingvalue.EncodeList(nil), Placeholder: "https://github.com/<owner>/<repo>",
+		Asks:      "Browse all lists the plugins that they offer, and an install by name takes the plugin from there.",
 		checkList: checkRegistries, file: listText{spaces: true, joiner: ", ", none: true},
 		bind: func(s *Settings) any { return &s.Plugins.Registries },
 	},
@@ -919,13 +924,15 @@ var staticFields = slices.Concat([]Field{
 	{
 		Key: KeyClaudePath, Group: GroupAdvanced, Page: PageAdvanced, Section: "executables", Type: Path, Title: "claude executable",
 		Description: "Path to claude. Empty finds it on PATH.",
-		Placeholder: "claude (from PATH)", Restart: true, UserOnly: true, check: checkExecutable,
+		Placeholder: "claude (from PATH)", Restart: true, check: checkExecutable,
+		Asks: "Every thread runs it as Claude, outside any sandbox.",
 		bind: func(s *Settings) any { return &s.Advanced.ClaudePath },
 	},
 	{
 		Key: KeyGhPath, Group: GroupAdvanced, Page: PageAdvanced, Section: "executables", Type: Path, Title: "gh executable",
 		Description: "Path to gh. Empty finds it on PATH or where Homebrew installs it.",
-		Placeholder: "gh (from PATH)", Restart: true, UserOnly: true, check: checkExecutable,
+		Placeholder: "gh (from PATH)", Restart: true, check: checkExecutable,
+		Asks: "Code Foundry runs it for all that it does on GitHub, outside the sandbox.",
 		bind: func(s *Settings) any { return &s.Advanced.GhPath },
 	},
 	// Advanced › Threads.

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -87,7 +88,35 @@ func (d *Daemon) run(t *testing.T, user bool, name string, args map[string]any) 
 	if user {
 		from = &v1.UiContext{ActiveView: "settings", ActiveWorktreePath: d.Active}
 	}
-	return invoke(t, d.Client, &v1.InvokeCommandRequest{Name: name, Context: from, Yes: true, Confirmed: user}, args)
+	req := &v1.InvokeCommandRequest{Name: name, Context: from, Yes: true, Confirmed: user}
+	out, err := invoke(t, d.Client, req, args)
+	// What speaks for the user asks them though the page said yes: the window calls again with
+	// their yes and what the question bound, as the page bridge does (bridgeHost.ts).
+	if cr := confirmation(err); cr != nil && !user {
+		bound := maps.Clone(args)
+		for k, v := range cr.GetBind() {
+			bound[k] = v
+		}
+		req.Confirmed = true
+		return invoke(t, d.Client, req, bound)
+	}
+	return out, err
+}
+
+// confirmation is the question that err asks, nil for none.
+func confirmation(err error) *v1.ConfirmationRequired {
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return nil
+	}
+	for _, d := range ce.Details() {
+		if v, derr := d.Value(); derr == nil {
+			if cr, ok := v.(*v1.ConfirmationRequired); ok {
+				return cr
+			}
+		}
+	}
+	return nil
 }
 
 // runAs runs a command as the CLI does in the Claude process of a thread or a search (as).

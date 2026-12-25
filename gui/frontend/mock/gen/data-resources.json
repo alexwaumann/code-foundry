@@ -2649,6 +2649,7 @@
         "items.placeholder",
         "items.restartRequired",
         "items.userOnly",
+        "items.asks",
         "items.hidden",
         "items.page",
         "items.section",

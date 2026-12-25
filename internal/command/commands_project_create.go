@@ -179,6 +179,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 				return "Delete project " + r.projectNamer(ctx)(a.String("project")) + " and its folder on disk? This cannot be undone."
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
 				if err := b.Delete(ctx, id); err != nil {

@@ -59,6 +59,7 @@ func threadEditCmd(b ThreadBackend) Command {
 			{Name: "workspace", Type: String, Description: "Workspace id or name for the thread to reference (its instructions and skills), or " + noWorkspace + ". Its projects stay"},
 		},
 		When: hasThread,
+		Asks: editThreadAsk(b),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			return editThread(ctx, b, a)
 		},

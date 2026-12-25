@@ -113,6 +113,10 @@ message SettingField {
   // A password, a token or a key: the public data (settings.get of the page operations)
   // says only whether it is set.
   bool secret = 23;
+  // What follows from a change, for a setting that names a program that runs outside the
+  // sandbox or where plugins come from: a sandboxed thread's change, or a page's, waits for
+  // the user's yes, and the card says this. Empty for a setting that asks nothing.
+  string asks = 24;
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).

@@ -125,7 +125,7 @@ func settingField(f *v1.SettingField, switchType v1.SettingType) pageapi.Setting
 	out := pageapi.SettingField{
 		Key: f.GetKey(), Title: f.GetTitle(), Description: f.GetDescription(), Group: f.GetGroup(), Type: named[pageapi.SettingType](f.GetType()),
 		DefaultValue: data(f.GetDefaultValue()), Unit: f.GetUnit(), Placeholder: f.GetPlaceholder(),
-		RestartRequired: f.GetRestartRequired(), UserOnly: f.GetUserOnly(), Hidden: f.GetSecret(), Page: f.GetPage(), Section: f.GetSection(), Row: f.GetRow(),
+		RestartRequired: f.GetRestartRequired(), UserOnly: f.GetUserOnly(), Asks: f.GetAsks(), Hidden: f.GetSecret(), Page: f.GetPage(), Section: f.GetSection(), Row: f.GetRow(),
 		DependsOn: f.GetDependsOn(),
 		Options:   []pageapi.SettingOption{}, Replaced: []pageapi.SettingOption{},
 	}

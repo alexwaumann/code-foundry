@@ -4832,6 +4832,8 @@ declare module "@cf/view" {
       restartRequired?: boolean;
       /** Only the user changes it, in the settings page. */
       userOnly?: boolean;
+      /** What a change leads to, for one that waits for the user's yes when a sandboxed thread or a page makes it. */
+      asks?: string;
       /** It holds a password, a token or a key, which no read gives: set says whether there is one. */
       hidden?: boolean;
       /** The id of the page that shows it. */

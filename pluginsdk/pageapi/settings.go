@@ -101,6 +101,7 @@ type SettingField struct {
 	Placeholder     string          `json:"placeholder,omitempty"`
 	RestartRequired bool            `json:"restartRequired,omitempty" doc:"A change applies once the app's daemon restarts."`
 	UserOnly        bool            `json:"userOnly,omitempty" doc:"Only the user changes it, in the settings page."`
+	Asks            string          `json:"asks,omitempty" doc:"What a change leads to, for one that waits for the user's yes when a sandboxed thread or a page makes it."`
 	Hidden          bool            `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives: set says whether there is one."`
 	Page            string          `json:"page" doc:"The id of the page that shows it."`
 	Section         string          `json:"section" doc:"The id of its section there."`

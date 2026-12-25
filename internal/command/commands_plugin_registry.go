@@ -239,6 +239,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 				return uninstallConfirm(a.String("plugin"), a.Bool("purge"), pluginThreadCount(ctx, threads, a.String("plugin")))
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("plugin")
 				res, err := b.Uninstall(ctx, name, a.Bool("purge"))

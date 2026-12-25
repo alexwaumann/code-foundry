@@ -83,6 +83,9 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 		return Result{}, err != nil, err
 	}
 	if page {
+		if c.SpeaksForUser {
+			return Result{}, true, c.question(ctx, uctx, args) // the user's own question
+		}
 		return Result{}, true, pageQuestion(c, a)
 	}
 	if uctx.CallerThreadID == "" || queue == nil {

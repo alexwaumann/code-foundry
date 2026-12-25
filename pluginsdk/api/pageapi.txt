@@ -2079,6 +2079,7 @@ type SettingData json.RawMessage
 func (SettingData) MarshalJSON() ([]byte, error)
 func (*SettingData) UnmarshalJSON(data []byte) error
 type SettingField struct
+SettingField.Asks string `json:"asks,omitempty"`
 SettingField.DefaultValue SettingData `json:"defaultValue"`
 SettingField.DependsOn string `json:"dependsOn,omitempty"`
 SettingField.DependsOnValue SettingData `json:"dependsOnValue,omitempty"`

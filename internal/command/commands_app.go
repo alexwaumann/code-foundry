@@ -360,6 +360,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
 				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("window") {
 					n, err := d.Update.Relaunch(ctx)
@@ -472,6 +473,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
 				return d.unsavedNote("unless a window that shows it stays open until the daemon starts again") + stopConfirm(restartCost(ctx, d.Thread))
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				if d.Stop == nil {
 					return Result{}, errors.New("this daemon cannot stop itself")
