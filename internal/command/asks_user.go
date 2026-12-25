@@ -3,7 +3,6 @@ package command
 import (
 	"cmp"
 	"context"
-	"errors"
 	"strconv"
 	"strings"
 
@@ -71,12 +70,7 @@ func userAsk(c Command) func(context.Context, Context, Args) (*request.Ask, erro
 	}
 }
 
-// errAskedAgain is what a Run answers when what the yes was given for has changed since the
-// question, so that the yes does not cover it (app.restart: unsaved text of a file that the
-// question did not name). Nothing was done, and the user is asked again (Registry.askAgain).
-var errAskedAgain = errors.New("what you were asked about has changed since; asked again")
-
-// askAgain is the question of a call whose yes came too late (errAskedAgain), with the words
+// askAgain is the question of a call whose yes came too late (Command.AskedAgain), with the words
 // of now: a thread's request is put again on its card (request.AskAgain), and its thread is not
 // told; the user's own dialog, or a page's, asks again.
 func (r *Registry) askAgain(ctx context.Context, c Command, eff Context, args Args, o invokeOptions) error {

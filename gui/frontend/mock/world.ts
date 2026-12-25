@@ -3536,6 +3536,11 @@ export class World {
     return operationResult(this, resource, args, signal, thread);
   }
 
+  /** Registry.Recheck: what the yes to a request's call was given for has changed since its question (Command.AskedAgain). */
+  askedAgainOf(call: { command: string; args: Record<string, string> }): boolean {
+    return this.effectiveRegistry().find((e) => e.cmd.name === call.command)?.askedAgain?.(call.args) ?? false;
+  }
+
   /** The store's lookup: a removed thread (a day's tombstone) is NotFound with its RemovedThread, any other unknown id "thread not found: <id>". */
   thread(id: string): MockThread {
     const s = this.threads.get(id);
@@ -6705,6 +6710,8 @@ export class World {
       const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
       return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
     };
+    // Command.AskedAgain (registry.go): the yes does not cover what changed since its question.
+    if (entry.askedAgain?.(values)) throw hinted(new AskedAgain());
     if (values.select !== undefined && DATA.resources.some((r) => r.name === name)) {
       // read_flags.go: --select prints only those fields of what --json is.
       const pick = declaredSelection(name, values.select.split(/[,\n]/).map((p) => p.trim()).filter(Boolean));

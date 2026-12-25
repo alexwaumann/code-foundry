@@ -75,7 +75,7 @@ func (d AppDeps) unsaved() []string {
 // askedUnsavedArg binds a yes to app.restart or daemon.stop to the unsaved text that its
 // question named (Command.BindConfirm): the files, as JSON. When a file has unsaved text by the
 // yes that the question did not name, nothing is done and the user is asked again, with its
-// name (errAskedAgain). The CLI's --yes leaves it empty, and asked about nothing.
+// name (Command.AskedAgain). The CLI's --yes leaves it empty, and asked about nothing.
 var askedUnsavedArg = ArgSpec{Name: "asked-unsaved", Type: String, Internal: ForQuestion,
 	Description: "The files whose unsaved text the user was told is lost: another one by the yes asks again"}
 
@@ -455,15 +455,13 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,
+			AskedAgain:  d.unsavedSinceAsked,
 			// The card says the deed, and what it costs under it.
 			CardQuestion: func(ctx context.Context, _ Context, _ Args) (string, string) {
 				return restartWhat(updateStatus(ctx, d.Update)) + "?", sentences(d.unsavedCard(""), cutOffNote(restartCost(ctx, d.Thread)))
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if d.unsavedSinceAsked(a) {
-					return Result{}, errAskedAgain
-				}
 				if a.Bool("window") {
 					n, err := d.Update.Relaunch(ctx)
 					if err != nil {
@@ -578,15 +576,13 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,
+			AskedAgain:  d.unsavedSinceAsked,
 			// The card says the deed, and what it costs under it.
 			CardQuestion: func(ctx context.Context, _ Context, _ Args) (string, string) {
 				return "Stop the daemon?", sentences(d.unsavedCard(stopUnless), cutOffNote(restartCost(ctx, d.Thread)), staysOff)
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if d.unsavedSinceAsked(a) {
-					return Result{}, errAskedAgain
-				}
 				if d.Stop == nil {
 					return Result{}, errors.New("this daemon cannot stop itself")
 				}

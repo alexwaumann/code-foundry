@@ -179,6 +179,10 @@ type Options struct {
 	// Invoke runs a command of the app for a thread, as the user allowed it, and returns what
 	// it says.
 	Invoke func(ctx context.Context, thread string, c Call) (string, error)
+	// Recheck, when set, is the question of c put again when what the user's yes was given for
+	// has changed since it was asked (AskAgain); nil when the yes still covers it. Answer checks
+	// before it carries a yes out, so that the answer says that the question was put again.
+	Recheck func(ctx context.Context, thread string, c Call) (*Ask, error)
 	// Sandboxed reports whether thread's Claude is in a sandbox, which keeps it from the user's
 	// terminals (reads.go). Nil: every thread is.
 	Sandboxed func(thread string) bool
@@ -355,6 +359,11 @@ func (s *Store) get(id string, r Request) Request {
 // allows is carried out in the background.
 func (s *Store) Answer(ctx context.Context, id string, d thread.Decision) (Request, error) {
 	id = thread.AppRequestID(id)
+	if d.Allow {
+		if r, again := s.recheck(ctx, id); again {
+			return r, nil
+		}
+	}
 	s.mu.Lock()
 	x, ok := s.recs[id]
 	switch {
@@ -393,6 +402,31 @@ func (s *Store) Answer(ctx context.Context, id string, d thread.Decision) (Reque
 	}
 	s.changed(r.Thread)
 	return r, nil
+}
+
+// recheck puts request id before the user again, in place of carrying out their yes, when what
+// it asked about has changed since (Options.Recheck): it reports whether it did, with the request
+// as it waits now. Carrying it out checks once more (AskAgain), for a change in between.
+func (s *Store) recheck(ctx context.Context, id string) (Request, bool) {
+	if s.opts.Recheck == nil {
+		return Request{}, false
+	}
+	s.mu.Lock()
+	x, ok := s.recs[id]
+	if s.closed || !ok || x.r.State != Pending || x.r.Call == nil {
+		s.mu.Unlock()
+		return Request{}, false
+	}
+	r := x.r
+	s.mu.Unlock()
+	a, err := s.opts.Recheck(ctx, r.Thread, *r.Call)
+	if err != nil || a == nil {
+		return Request{}, false // carrying it out says what is wrong
+	}
+	s.reask(x, *a)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return x.r, s.recs[id] == x
 }
 
 // AnswerAppAsk implements thread.AppAskHooks.

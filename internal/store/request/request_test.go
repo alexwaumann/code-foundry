@@ -91,7 +91,9 @@ type env struct {
 	terminals *terminaltest.Fake
 	calls     []Call
 	callErr   error
-	cwd       string
+	// recheck is the question put again for every yes (Options.Recheck); nil: none.
+	recheck *Ask
+	cwd     string
 }
 
 func newEnv(t *testing.T) *env {
@@ -122,6 +124,7 @@ func (e *env) start() {
 			e.calls = append(e.calls, c)
 			return "done it", e.callErr
 		},
+		Recheck: func(context.Context, string, Call) (*Ask, error) { return e.recheck, nil },
 	})
 	if err != nil {
 		e.t.Fatal(err)
@@ -360,6 +363,39 @@ func TestAskedAgain(t *testing.T) {
 	if got := e.calls[len(e.calls)-1].Args["asked-unsaved"]; got != `["/a.go","/b.go"]` {
 		t.Errorf("the second yes carried out %q", got)
 	}
+}
+
+// A yes that comes after what it was about had changed is not carried out: the question is put
+// again before the answer returns, so that the answer can say so, and the thread is told nothing.
+func TestAskedAgainBeforeTheYesIsCarriedOut(t *testing.T) {
+	e := newEnv(t)
+	a := Ask{Thread: "s-1", Action: "app.restart", Title: "Restart Code Foundry?", Summary: "Restart Code Foundry", Note: "The unsaved text of ~/a.go is lost.",
+		Allow: "Restart", Deny: "Deny", Call: &Call{Command: "app.restart", Args: map[string]string{"asked-unsaved": `["/a.go"]`}}}
+	r := e.ask(a)
+	fresh := a
+	fresh.Note = "The unsaved text of 2 files (~/a.go, ~/b.go) is lost."
+	fresh.Call = &Call{Command: "app.restart", Args: map[string]string{"asked-unsaved": `["/a.go","/b.go"]`}}
+	e.recheck = &fresh
+	got, err := e.Answer(t.Context(), r.ID, thread.Decision{Allow: true})
+	if err != nil || got.State != Pending || got.Note != fresh.Note {
+		t.Fatalf("the answer: %+v, %v", got, err)
+	}
+	e.threads.mu.Lock()
+	shown, reasked := e.threads.open[r.ID], e.threads.reasked
+	e.threads.mu.Unlock()
+	if reasked != 1 || shown.App.Note != fresh.Note {
+		t.Errorf("asked again %d times, showing %q", reasked, shown.App.Note)
+	}
+	if len(e.calls) != 0 || len(e.threads.wakes()) != 0 {
+		t.Errorf("carried out %+v, told %+v", e.calls, e.threads.wakes())
+	}
+	if q := e.List("s-1"); len(q) != 1 || q[0].State != Pending || q[0].Call.Args["asked-unsaved"] != `["/a.go","/b.go"]` {
+		t.Fatalf("the queue: %+v", q)
+	}
+
+	e.recheck = nil
+	e.answer(r.ID, thread.Decision{Allow: true})
+	has(t, "the wake", e.told(1).Title+e.told(1).Body, "Done: Restart Code Foundry")
 }
 
 // A daemon that stops in between goes on where it was, and runs nothing twice.

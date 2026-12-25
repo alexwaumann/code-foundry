@@ -127,6 +127,25 @@ func (r *Registry) CarryOut(ctx context.Context, thread string, call request.Cal
 	return r.Invoke(ctx, Context{ActiveThreadID: thread}.ByAgent(thread), call.Command, call.Args, Allowed())
 }
 
+// Recheck is the question of call, which the user has just allowed for thread, as it would be
+// put again (Command.AskedAgain): what it was asked about has changed since, so that the yes does
+// not cover it. Nil when the yes covers it, and when the call cannot be checked: carrying it out
+// then says what is wrong. The queue checks before it carries a yes out, so that the answer can
+// say that the question was put again (request.Options.Recheck).
+func (r *Registry) Recheck(ctx context.Context, thread string, call request.Call) (*request.Ask, error) {
+	call = earlierCall(call)
+	c, ok := r.Get(call.Command)
+	if !ok || c.AskedAgain == nil || c.Asks == nil {
+		return nil, nil
+	}
+	r.sealCall(c, &call)
+	args, eff, err := r.prepare(ctx, c, Context{ActiveThreadID: thread}.ByAgent(thread), call.Args)
+	if err != nil || !c.AskedAgain(args) {
+		return nil, nil //nolint:nilerr // carrying it out says what is wrong
+	}
+	return c.Asks(ctx, eff, args)
+}
+
 // askedResult tells a thread that q waits, and what to do meanwhile.
 func askedResult(q request.Request) Result {
 	then := "go on with something else, or end your turn: you are woken with the result."

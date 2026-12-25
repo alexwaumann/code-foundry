@@ -409,6 +409,12 @@ export class MockRequests {
     const r = this.recs.get(rid);
     if (!r || r.state !== "pending") throw new CommandError("notfound", `no such request: ${rid} waits for no answer (code-foundry request list)`);
     if (d.allow && d.inThread && !r.inThread) throw new CommandError("invalid", "invalid answer: this can only be allowed once");
+    // recheck (request.go): what the yes was given for changed since; the question is put again, and nothing is done.
+    if (d.allow && r.again && r.call && this.world.askedAgainOf(r.call)) {
+      this.reask(r, r.again());
+      this.changes.publish(r.thread);
+      return r;
+    }
     r.state = "running";
     if (d.allow && d.inThread) {
       const set = this.allowed.get(r.thread) ?? new Set<string>();

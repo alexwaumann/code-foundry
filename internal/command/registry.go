@@ -285,10 +285,10 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if c.selects && args.Given(selectArg.Name) {
 		return r.selected(ctx, c, eff, args)
 	}
-	res, err := c.Run(ctx, eff, args)
-	if errors.Is(err, errAskedAgain) {
+	if c.AskedAgain != nil && c.AskedAgain(args) {
 		return Result{}, r.askAgain(ctx, c, eff, args, o)
 	}
+	res, err := c.Run(ctx, eff, args)
 	if err == nil {
 		err = r.checkJSON(c, res)
 	}

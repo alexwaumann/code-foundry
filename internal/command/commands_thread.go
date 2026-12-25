@@ -609,6 +609,11 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				if q := res.GetQuestion(); q != nil && len(q.GetAnswers()) > 0 {
 					line = answeredLine(q.GetAnswers())
 				}
+				if p := res.GetPermission(); p.GetApp() != nil && p.GetState() == v1.ThreadRequestState_THREAD_REQUEST_STATE_PENDING && decision != v1.ThreadDecision_THREAD_DECISION_DENY {
+					// The queue put the question again (request.Options.Recheck): the yes does not cover it.
+					line = fmt.Sprintf("%s: not done: what it asks about has changed since you were asked, so it asks again: %s", pending.GetSummary(),
+						strings.TrimSpace(p.GetTitle()+" "+p.GetApp().GetNote()))
+				}
 				// What still waits on an answer, so a caller answering one request sees the
 				// next without a wake. Claude asks for parallel tool calls one after the
 				// other, the next a few ms after an answer (w2a: 15 ms), so a CLI caller

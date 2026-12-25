@@ -52,6 +52,10 @@ func TestRestartAskedAgainForUnsavedTextSince(t *testing.T) {
 	}
 
 	edit("b.go")
+	// The queue checks before it carries the yes out, so that the answer says it was put again.
+	if re, err := reg.Recheck(ctx, "s-1", *a.Call); err != nil || re == nil || !strings.Contains(re.Note, "~/src/b.go") {
+		t.Fatalf("checked before the yes is carried out: %+v, %v", re, err)
+	}
 	_, err := reg.CarryOut(ctx, "s-1", *a.Call)
 	var again *request.AskAgain
 	if !errors.As(err, &again) {
@@ -62,6 +66,9 @@ func TestRestartAskedAgainForUnsavedTextSince(t *testing.T) {
 	}
 	if n := again.Ask.Note; !strings.HasPrefix(n, "The unsaved text of 2 files is lost: ~/src/a.go, ~/src/b.go.") || again.Ask.Title != "Restart Code Foundry?" {
 		t.Errorf("asked again: %q / %q", again.Ask.Title, n)
+	}
+	if re, err := reg.Recheck(ctx, "s-1", *again.Ask.Call); err != nil || re != nil {
+		t.Fatalf("the yes to the new question covers it: %+v, %v", re, err)
 	}
 	if _, err := reg.CarryOut(ctx, "s-1", *again.Ask.Call); err != nil || restarts.Load() != 1 {
 		t.Fatalf("the yes to the new question: %v, %d restarts", err, restarts.Load())

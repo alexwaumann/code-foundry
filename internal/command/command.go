@@ -169,6 +169,12 @@ type Command struct {
 	// ConfirmDigest(message). It sees the message asked, so it can bind what that message
 	// names (thread.unsubscribe --all --shells: the ids of the shells it names).
 	ConfirmBind func(ctx context.Context, uctx Context, args Args, message string) string
+	// AskedAgain, when set with BindConfirm, reports that what the yes of args was given for has
+	// changed since the question (app.restart: unsaved text of a file that it did not name), so
+	// that the yes does not cover it: nothing runs, and the user is asked again with the words of
+	// now (Registry.askAgain). A thread's request is checked so before it is carried out, so that
+	// the user's answer can say that it was put again (Registry.Recheck).
+	AskedAgain func(args Args) bool
 
 	// selects and watches are set by Register for a command with the name of a read, and of
 	// one that can be watched: --select prints some of its fields, and --watch follows it on
@@ -484,6 +490,9 @@ func (c *Command) validate() error {
 	}
 	if c.ConfirmBind != nil && c.BindConfirm == "" {
 		return invalid("ConfirmBind without BindConfirm")
+	}
+	if c.AskedAgain != nil && c.BindConfirm == "" {
+		return invalid("AskedAgain without BindConfirm")
 	}
 	if c.AsksUnsandboxed && c.Asks == nil {
 		return invalid("AsksUnsandboxed without Asks")

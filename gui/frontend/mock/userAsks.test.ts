@@ -3,6 +3,8 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it, vi } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PermissionMode } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { MockFiles } from "./files";
+import { HOME } from "./filesystem";
 import { tildePath } from "./requests";
 import { ConfirmNeeded, World } from "./world";
 
@@ -43,6 +45,19 @@ it("says that a thread holding a request of the app's own needs the user for it,
   expect(needs()).toEqual({ needs: "request", needsAnswer: true });
   await allow(world, "s-4");
   expect(needs()).toEqual(before);
+});
+
+it("puts a restart's question again when a file has unsaved text by the yes that it did not name, and the answer says so", async () => {
+  const world = new World();
+  world.files = new MockFiles(() => undefined);
+  world.files.unsaved.edit(`${HOME}/src/a.go`, `${HOME}/src/a.go`, "x", "");
+  expect((await call(world, "s-4", "app.restart", {})).message).toMatch(/^This waits for the user's yes/);
+  const [r] = world.requests.list("s-4");
+  world.files.unsaved.edit(`${HOME}/src/b.go`, `${HOME}/src/b.go`, "x", "");
+  const answer = (decision: string) => world.invoke("request.answer", undefined, { id: r?.id ?? "", decision }) as Promise<{ message: string }>;
+  expect((await answer("allow")).message).toMatch(new RegExp(`^not done: what ${r?.id ?? ""} asks about has changed since you were asked, so it asks again: .*~/src/b\\.go`));
+  expect(world.requests.list("s-4")).toMatchObject([{ id: r?.id, state: "pending" }]);
+  expect((await answer("allow")).message).toMatch(/is woken with the result$/);
 });
 
 it("asks nothing more than the user's own question when a thread removes what it started", async () => {
