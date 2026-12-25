@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiffFile } from "../Diff";
 import { DiffModels, FOLDED_OVER } from "./diffModels";
 import { noteOf, wordsOf } from "./fileRow";
@@ -6,6 +6,10 @@ import { noteOf, wordsOf } from "./fileRow";
 const file = (path: string, base: string | null, head: string | null, more: Partial<DiffFile> = {}): DiffFile => ({ path, status: "modified", base, head, ...more });
 const entry = (models: DiffModels, id: string) => models.get().find((one) => one.id === id);
 const drawn = (models: DiffModels, id: string) => entry(models, id)?.drawn;
+
+// Every file is read at once: no time passes, however slow the machine (update reads for 50 ms).
+beforeEach(() => { vi.spyOn(performance, "now").mockReturnValue(0); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe("DiffModels", () => {
   it("draws small files at once, and says what there is when no line differs", () => {
@@ -79,9 +83,6 @@ describe("DiffModels", () => {
   });
 
   it("knows a long file before and after it is read, and never takes that back", () => {
-    // Every file is read at once: no time passes, however slow the machine (update reads for 50 ms).
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    onTestFinished(() => { vi.restoreAllMocks(); });
     const models = new DiffModels();
     const many = "x\n".repeat(FOLDED_OVER + 10);
     models.update([{ path: "a.txt", added: 4000, deleted: 0 }, file("b.txt", null, many), file("c.txt", null, "x\n")]);
