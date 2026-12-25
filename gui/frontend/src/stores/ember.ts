@@ -29,7 +29,7 @@ import { celebrationBag, watchFinish, type Celebration } from "@/lib/emberFinish
 import { quotedRequest } from "@/lib/emberReply";
 import { useSettingsStore } from "./settings";
 import { waitingFollowUps } from "@/lib/emberFollowUps";
-import { isAttention, useThreadsStore, type ThreadsData } from "./threads";
+import { useThreadsStore, type ThreadsData } from "./threads";
 
 /** The resident's name the daemon gives Ember's thread (Thread.resident_name). */
 export const EMBER_RESIDENT = "ember";
@@ -297,8 +297,9 @@ export function useFlameState(threadId: string): FlameState {
 // ---------- attention ----------
 
 /**
- * Ember's thread when it needs the user (a prompt, a reply not seen yet, or a worker of
- * its board waiting on an answer: `workersWaiting`) and Ember is on; "" otherwise.
+ * Ember's thread when it needs the user (any need the daemon gives it: a prompt, a reply not
+ * seen yet; or a worker of its board waiting on an answer: `workersWaiting`) and Ember is on; ""
+ * otherwise.
  * cmd+shift+a reaches it first (its row is the sidebar's first);
  * the Dock applies its own interruption preference. A worker's prompt
  * stays until it is answered: opening Ember's chat does not clear it.
@@ -306,7 +307,7 @@ export function useFlameState(threadId: string): FlameState {
 export function emberAttentionId(threads: ThreadsData, enabled: boolean, workersWaiting = 0): string {
   const id = enabled ? emberThreadOf(threads) : "";
   const t = id ? threads.byId[id] : undefined;
-  return t && (isAttention(t) || workersWaiting > 0) ? id : "";
+  return t && (t.needs !== undefined || workersWaiting > 0) ? id : "";
 }
 
 export function getEmberAttentionId(): string {

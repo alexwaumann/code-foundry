@@ -134,12 +134,14 @@ type Task struct {
 type TaskThread struct {
 	ID string
 	// Name is the thread's name now; "" once it was removed.
-	Name           string
-	State          thread.State
-	Status         thread.Status
-	StatusReason   string
-	Report         thread.Report
-	ReportStale    bool // thread.Thread.ReportStale
+	Name         string
+	State        thread.State
+	Status       thread.Status
+	StatusReason string
+	Report       thread.Report
+	ReportStale  bool // thread.Thread.ReportStale
+	// NeedsAnswer: what it needs the user for waits for an answer (thread.Thread.Needs).
+	NeedsAnswer    bool
 	CreatedAt      time.Time
 	LastActivityAt time.Time
 	Archived       bool

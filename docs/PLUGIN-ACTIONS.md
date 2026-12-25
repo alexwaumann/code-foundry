@@ -63,7 +63,7 @@ What the app is for.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, created-by, descendants-of, plugin, resident, limit | Threads with their report, what they wait for from the user (`pending`), and whether they need the user. A removed one is a row with `removedAt`. The most recently active first, with no `after`: that order changes while one reads on. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
+| `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, needs, created-by, descendants-of, plugin, resident, limit | Threads with their report, what they wait for from the user (`pending`), and what they need the user for (`needs`). A removed one is a row with `removedAt`. The most recently active first, with no `after`: that order changes while one reads on. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
 | `thread.read` ᴿ | thread, item, agent, kinds, full, *history* | A conversation: text in the CLI, items elsewhere. With `item`, that one with nothing cut. | `thread.transcript`, `thread.item` |
 | `thread.search` ᴿ | query, role, projects, children, subagents, plugin, limit, per-thread; all in the CLI | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
 | `thread.agents` ᴿ | thread | The subagents a thread has started, those of its subagents among them, the oldest first. |  |
@@ -549,7 +549,7 @@ refused, a yes carries out only what the card named, and the card names all that
 | `composer.stage` takes quotes and images, and works for a thread that is not on screen. `composer.open` takes attachments | large | pointing at things |
 | A composer opens at a place in a pane's strip, beside a pane on any edge, or on an outer edge, as `thread.open` does: `composer.open` takes the whole *place* | small | |
 | Every public action can be called from a plugin's view | medium | the projects view |
-| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal | large | plugins, sandboxed threads |
+| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
 | `thread.open` opens a thread at a message (`item`) | small | |

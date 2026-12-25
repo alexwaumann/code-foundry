@@ -1,15 +1,15 @@
 /**
  * The shell's sidebar sections: Needs you, Active, then the Working, Snoozed and Archived footers as
- * today (lib/tree.ts).
+ * today (lib/tree.ts). What a thread needs the user for is the daemon's (ListThread.needs): this
+ * only picks among the needs.
  *
- * - **Needs you** lists only actionable asks: the user's own threads (never a thread another
- *   thread created: those are `hidden`) blocked until the user acts (lib/thread.ts
- *   isActionableAsk: a permission, a question, a plan, a folder trust dialog), from every space or
- *   only the current one (the `sidebar.needs_scope` setting), most recent ask first. A thread
- *   listed there is not also listed under Active, whatever its pin. A thread that calls without
- *   blocking (ListThread.nudge: woken from a snooze, a notification or bell, an API error at the
- *   prompt, another attention reason) is never under Needs you and counts in
- *   none of its numbers.
+ * - **Needs you** lists the asks: the user's own threads (never a thread another thread created:
+ *   those are `hidden`) whose need waits for the user's answer (ListThread.needsAnswer: a
+ *   permission, a question, a request of the app's own), from every space or only the current one
+ *   (the `sidebar.needs_scope` setting), most recent ask first. A thread listed there is not also
+ *   listed under Active, whatever its pin. A thread that calls without blocking (any other need
+ *   but a finished turn: woken from a snooze, an API error at the prompt, a budget stop) is never
+ *   under Needs you and counts in none of its numbers.
  * - **Active** lists the current space's live threads in today's order: pinned, then failed and
  *   interrupted ones, then finished turns, then idle ones. The space's composer drafts come right
  *   below the pinned threads, and the threads that call without blocking (unpinned) right below
@@ -20,7 +20,6 @@
  * Pure, over the same minimal inputs as lib/tree.ts plus each thread's space, so the sidebar
  * rebuilds only when membership or order changes.
  */
-import { isSnoozed } from "./snooze";
 import { buildSections, threadKey, type FooterSection, type ListOptions, type ListThread, type Row, type Section } from "./tree";
 
 /** One thread as the shell's sidebar needs it: lib/tree's fields and the space it lives in. */
@@ -114,17 +113,23 @@ function byRecent<T extends ListThread>(list: readonly T[], at: (t: T) => number
 }
 
 /**
- * Whether a thread waits on the user with an actionable ask and would be listed under Needs you in some scope. A
- * snoozed one does too: a message from another thread started it and the snooze holds underneath; it is listed
- * here and not under Snoozed until the ask is answered.
+ * Whether a thread waits on the user's answer and would be listed under Needs you in some scope. A
+ * snoozed one does too (the daemon keeps the need of one that asks): a message from another thread
+ * started it and the snooze holds underneath; it is listed here and not under Snoozed until the ask
+ * is answered.
  */
 function waitsOnUser(t: ListThread): boolean {
-  return t.hidden !== true && t.archivedAtMs === null && t.group === "prompt" && t.nudge !== true;
+  return t.hidden !== true && t.needsAnswer === true;
 }
 
-/** Whether a thread that calls without blocking sits at the top of Active: live, shown and unpinned (a pinned one stays with the pinned). */
+/** Whether a thread calls for the user without blocking: a need that waits for no answer and is no finished turn. */
+function calls(t: ListThread): boolean {
+  return t.needs !== undefined && t.needsAnswer !== true && t.needs !== "done";
+}
+
+/** Whether a thread that calls without blocking sits at the top of Active: shown and unpinned (a pinned one stays with the pinned). */
 function nudgeOnTop(t: ListThread): boolean {
-  return t.nudge === true && t.hidden !== true && t.archivedAtMs === null && !isSnoozed(t) && !t.pinned;
+  return calls(t) && t.hidden !== true && !t.pinned;
 }
 
 /** Needs you's threads in its order (most recent ask first), in the scope in force, from those waiting on the user. */
@@ -156,15 +161,15 @@ export function needsBySpace(threads: readonly ShellListThread[]): Record<string
 }
 
 /**
- * Whether a thread is unread: the Dock badge counts it (stores/threads.ts attentionIds) and it is
- * not a blocked ask. That is an unseen finished turn (group "done") or a call that does not block
- * (ListThread.nudge: a woken snooze, a notification, an API error at the prompt). Hidden, archived,
- * snoozed or saved threads are not, nor one whose transcript is gone (its group is "error"). The
- * daemon clears a finished turn when the thread is seen, so the set follows the status: opening,
- * archiving or snoozing the thread takes it out.
+ * Whether a thread is unread: the Dock badge counts it (stores/threads.ts attentionIds) and it
+ * waits for no answer. That is an unseen finished turn or a call that does not block (a woken
+ * snooze, an API error at the prompt, a budget stop). Hidden threads are not; archived, snoozed or
+ * saved ones and those whose transcript is gone need nothing (the daemon's needs). The daemon
+ * clears a finished turn when the thread is seen, so the set follows it: opening, archiving or
+ * snoozing the thread takes it out.
  */
 export function isUnread(t: ListThread): boolean {
-  return t.hidden !== true && t.archivedAtMs === null && !isSnoozed(t) && (t.group === "done" || t.nudge === true);
+  return t.hidden !== true && t.needs !== undefined && t.needsAnswer !== true;
 }
 
 /**

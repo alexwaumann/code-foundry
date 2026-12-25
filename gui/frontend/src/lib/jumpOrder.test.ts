@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { buildShellSections, jumpDigits, jumpOrder, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
+import { ASK, DONE } from "@/test/needs";
 
 /**
  * cmd+1..9's order and the numbers the sidebar shows while cmd is held: one order for both, the
@@ -13,8 +14,8 @@ const OPTS: ShellListOptions = { currentSpaceId: "A", needsScope: "all", drafts:
 
 const WORLD: ShellListThread[] = [
   t("idle-a", { lastActivityAtMs: 100 }),
-  t("ask-a", { group: "prompt", statusChangedAtMs: 10 }),
-  t("done-a", { group: "done", statusChangedAtMs: 5 }),
+  t("ask-a", { ...ASK, statusChangedAtMs: 10 }),
+  t("done-a", { ...DONE, statusChangedAtMs: 5 }),
   t("work-a", { group: "working" }),
   t("pin-a", { pinned: true }),
   t("snooze-a", { snoozedUntilMs: Date.now() + 60_000 }),

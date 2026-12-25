@@ -375,7 +375,7 @@ export class MockRequests {
     const oldest = open(host)[0];
     const pendingOnHost = this.world.logs.pendingOf(host).filter((p) => isAppRequest(p.requestId ?? ""));
     const first = oldest && pendingOnHost.find((p) => p.requestId === oldest.id || p.requestId === oldest.id + HOSTED);
-    this.world.overlay(host, first ? `permission: ${first.summary ?? ""}` : null);
+    this.world.overlay(host, first ? `permission: ${first.summary ?? ""}` : null, true);
     if (thread === host) return;
     const s = this.world.threads.get(thread);
     if (!s) return;

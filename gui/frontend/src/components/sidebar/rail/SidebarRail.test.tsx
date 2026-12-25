@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
+import { withNeeds } from "@/test/needs";
 
 // jsdom lays nothing out: this stand-in draws every icon at its estimate (the real window and the scrolling are e2e's).
 vi.mock("@tanstack/react-virtual", () => ({
@@ -46,7 +47,7 @@ const { railGroupHeight } = await import("./railLook");
  */
 
 const thread = (o: Partial<ThreadView>) =>
-  ({
+  withNeeds({
     id: "s-1",
     name: "Write thread docs",
     projectId: "api",
@@ -71,7 +72,7 @@ const thread = (o: Partial<ThreadView>) =>
     state: "connected",
     backgroundShellsRunning: 0,
     ...o,
-  }) as ThreadView;
+  } as ThreadView);
 
 const PROJECT = { id: "api", name: "code-foundry", git: true, githubSlug: "", remotes: [], worktrees: [{ path: "/w/api", branch: "feat/sidebar", head: "a", isMain: true }] };
 const cmd = (name: string, title: string): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings: [], available: true });

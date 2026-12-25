@@ -1,7 +1,8 @@
 /**
  * The arrival tilt: an icon tilts once, briefly, when something that needs the user arrives: a
  * notification on the top bar's bell, a thread entering Needs you (a permission, a question, a
- * plan) or waking from a snooze on its sidebar row and rail icon.
+ * request) or calling for the user otherwise (waking from a snooze, a budget stop) on its sidebar
+ * row and rail icon. A turn that finishes, in an error or not, does not tilt.
  *
  * "Just arrived" is state over consecutive snapshots, never "plays on mount": what was already
  * there on the first snapshot, after a reconnect, when a row re-mounts or the sidebar changes
@@ -11,14 +12,13 @@ import { Bell, BellRing } from "lucide-react";
 import type { NotificationEventView } from "@/api/notifications";
 import { inSidebar } from "./inSidebar";
 import { shownNotifications } from "./notifications";
-import { statusLine, type StatusLineKind } from "./statusLine";
-import type { ThreadView } from "@/api/threads";
+import type { ThreadNeedView, ThreadView } from "@/api/threads";
 
 /** How long the tilt plays (index.css --animate-arrival-tilt); an arrival is forgotten after it. */
 export const TILT_MS = 1400;
 
-/** The status kinds that call on the user: Needs you's asks, and a woken snooze. */
-const CALLING_KINDS: ReadonlySet<StatusLineKind> = new Set<StatusLineKind>(["input", "question", "plan", "snoozeEnded"]);
+/** The needs (ThreadView.needs) that do not call on the user as they arrive: a turn that ended. */
+const ENDED: ReadonlySet<ThreadNeedView> = new Set<ThreadNeedView>(["done", "failed"]);
 
 /** The threads list's fields the arrival reads (stores/threads ThreadsData). */
 export interface ArrivalThreads {
@@ -26,11 +26,11 @@ export interface ArrivalThreads {
   order: readonly string[];
 }
 
-/** The user's threads that call on them now, in `order`: shown in the sidebar, not archived, asking or woken. */
+/** The user's threads that call on them now, in `order`: shown in the sidebar, with a need that is no ended turn. */
 export function callingIds(data: ArrivalThreads): string[] {
   return data.order.filter((id) => {
     const t = data.byId[id];
-    return t !== undefined && t.archivedAtMs === null && inSidebar(t, data.byId) && CALLING_KINDS.has(statusLine(t).kind);
+    return t?.needs !== undefined && !ENDED.has(t.needs) && inSidebar(t, data.byId);
   });
 }
 

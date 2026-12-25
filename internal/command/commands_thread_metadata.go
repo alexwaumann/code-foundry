@@ -124,6 +124,12 @@ const staleNote = "(report predates its last message)"
 // "removed".
 func threadDetail(s *v1.Thread, names map[string]string) string {
 	lines := []string{"thread " + threadLabel(s), "status: " + waitStatus(s)}
+	if n := s.GetNeeds(); n != "" { // the store's needs.go
+		if s.GetNeedsAnswer() {
+			n += " (waits for your answer)"
+		}
+		lines = append(lines, "needs you: "+n)
+	}
 	if p := s.GetPending(); p != nil {
 		lines = append(lines, "pending: "+pendingLine(p))
 	}

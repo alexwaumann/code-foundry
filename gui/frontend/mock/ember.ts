@@ -27,6 +27,7 @@ import type { MockEmberVersions } from "./emberVersions";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { goQuote } from "./invoke";
+import { threadNeeds } from "./needs";
 
 export type EmberBoardInit = MessageInitShape<typeof EmberBoardSchema>;
 type EmberStatusInit = MessageInitShape<typeof EmberStatusSchema>;
@@ -213,9 +214,10 @@ function teamWorking(t: EmberThreadView): boolean {
   return t.status === ThreadStatus.BUSY && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING;
 }
 
-/** A team member waits on the user: a pending permission request or question while its process runs. */
+/** A team member waits on the user (team.go waitsOnUser): what it needs waits for an answer (Thread.Needs) while its process runs. */
 function teamAsks(t: EmberThreadView): boolean {
-  return t.status === ThreadStatus.NEEDS_ATTENTION && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING && /^(permission|question):/.test(t.statusReason);
+  const { needsAnswer } = threadNeeds({ status: t.status, statusReason: t.statusReason, transcriptMissing: false, archivedAt: null, snoozedUntil: null, savedAt: null });
+  return needsAnswer && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING;
 }
 
 export interface EmberMemoryEntry {

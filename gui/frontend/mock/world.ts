@@ -7,6 +7,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
 import { heldCall, MockRequests, tildePath } from "./requests";
+import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -223,6 +224,8 @@ export interface MockThread {
    * (passUpOverlay) and its own status under it is busy.
    */
   busyUnderPassUp?: boolean;
+  /** Thread.AppAskShown: the status shows a request of the app's own over the thread's own (passUpOverlay). */
+  appAskShown?: boolean;
   createdAt: Date;
   lastActivityAt: Date;
   exitCode: number;
@@ -984,8 +987,8 @@ export class World {
         if (!looked) s.lastActivityAt = new Date();
         this.publishThread(s);
       },
-      passUp: (id, question) => {
-        this.overlay(id, question);
+      passUp: (id, question, app) => {
+        this.overlay(id, question, app);
       },
       setModel: (id, model) => {
         const s = this.thread(id);
@@ -3452,6 +3455,7 @@ export class World {
       state: s.state,
       status: s.status,
       statusReason: s.statusReason,
+      ...threadNeeds(s),
       // The daemon's process tracks it: a stopped thread has none.
       busyTool: s.state === ThreadState.CONNECTED ? s.busyTool : "",
       busyUnderPassUp: s.busyUnderPassUp ?? false,
@@ -4041,10 +4045,10 @@ export class World {
    */
   /** Threads whose wakes reached the wake limit (stream_status.go wakeLimit): cleared by the user's message or a look. */
   readonly wakeLimited = new Set<string>();
-  private readonly passUpOverlay = new Map<string, { question: string; raw: { status: ThreadStatus; reason: string } }>();
+  private readonly passUpOverlay = new Map<string, { question: string; raw: { status: ThreadStatus; reason: string }; app?: boolean }>();
 
   /** Shows a lead's status under its passed-up question's overlay (applyWaitingLocked). */
-  private showPassUp(s: MockThread, pu: { question: string; raw: { status: ThreadStatus; reason: string } }): void {
+  private showPassUp(s: MockThread, pu: { question: string; raw: { status: ThreadStatus; reason: string }; app?: boolean }): void {
     const own = pu.raw.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question):/.test(pu.raw.reason);
     if (own) this.setStatus(s, pu.raw.status, pu.raw.reason);
     else {
@@ -4054,6 +4058,7 @@ export class World {
       if (pu.raw.status === ThreadStatus.BUSY) s.busyTool = busyToolFor(pu.raw.status, pu.raw.reason, tool);
     }
     s.busyUnderPassUp = !own && pu.raw.status === ThreadStatus.BUSY;
+    s.appAskShown = !own && pu.app === true;
   }
 
   /**
@@ -4081,16 +4086,17 @@ export class World {
    * worker's question or prompt passed up to it, or a request of the app's that stands on it
    * ("permission: Run …"); null for none. setStatus then sets the status under it.
    */
-  overlay(id: string, question: string | null): void {
+  overlay(id: string, question: string | null, app = false): void {
     const s = this.thread(id);
     const pu = this.passUpOverlay.get(id);
     if (question === null) {
       if (!pu) return;
       this.passUpOverlay.delete(id);
       s.busyUnderPassUp = false;
+      s.appAskShown = false;
       this.setStatus(s, pu.raw.status, pu.raw.reason);
     } else {
-      const next = { question, raw: pu?.raw ?? { status: s.status, reason: s.statusReason } };
+      const next = { question, raw: pu?.raw ?? { status: s.status, reason: s.statusReason }, app };
       this.passUpOverlay.set(id, next);
       this.showPassUp(s, next);
     }

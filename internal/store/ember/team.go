@@ -1,7 +1,6 @@
 package ember
 
 import (
-	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -121,18 +120,15 @@ func (tt *TaskThread) WaitsOnUser() bool {
 	if tt == nil || tt.Removed || tt.Archived {
 		return false
 	}
-	return askingUser(tt.State, tt.Status, tt.StatusReason) || tt.Team.Waiting > 0
+	return askingUser(tt.State, tt.NeedsAnswer) || tt.Team.Waiting > 0
 }
 
-// waitsOnUser reports whether t waits on the user's answer: a pending permission
-// request or question while its process runs (a stopped thread keeps the reason of a
-// request that ended with it).
-func waitsOnUser(t thread.Thread) bool { return askingUser(t.State, t.Status, t.StatusReason) }
+// waitsOnUser reports whether t waits on the user's answer (thread.Need.Answer: a
+// permission, a question or a request of the app's own) while its process runs: a stopped
+// thread keeps the reason of a request that ended with it.
+func waitsOnUser(t thread.Thread) bool { return askingUser(t.State, t.Needs().Answer()) }
 
-// askingUser is waitsOnUser over a thread's state, status and reason.
-func askingUser(st thread.State, status thread.Status, reason string) bool {
-	if status != thread.StatusNeedsAttention || st == thread.StateDisconnected || st == thread.StateClosing {
-		return false
-	}
-	return strings.HasPrefix(reason, "permission:") || strings.HasPrefix(reason, "question:")
+// askingUser is waitsOnUser over a thread's state and whether its need waits for an answer.
+func askingUser(st thread.State, answer bool) bool {
+	return answer && st != thread.StateDisconnected && st != thread.StateClosing
 }

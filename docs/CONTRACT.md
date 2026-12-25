@@ -123,8 +123,8 @@ after it needs the next major version.
   `--requested=false`, not `--off`, `--no-clone` or `--withdraw`. `--no-project` beside `--project`
   is another matter: it chooses none, where the other names one.
 * **A filter means one thing in every list** (`filter`). A yes/no asks what its name asks: `pinned`,
-  `snoozed` and `sidebar` give with true only those that are, with false only the others, and without
-  it both. What a list leaves out by itself is no yes/no, since true reads as "these too" and as "only
+  `snoozed`, `sidebar` and `needs` give with true only those that are, with false only the others, and
+  without it both. What a list leaves out by itself is no yes/no, since true reads as "these too" and as "only
   these", and a wrong guess was a wrong answer and no error: `archived`, `resident` and the like take
   `include` or `only` (`pageapi.Inclusion`). `all` leaves nothing out. Several of something are a
   list (`labels`), on a command line a flag that is given more than once or with commas between. An

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TerminalView } from "@/api/terminal";
-import type { ThreadView } from "@/api/threads";
+import type { ThreadNeedView, ThreadView } from "@/api/threads";
 import { needsList } from "@/lib/shellSections";
+import { withNeeds } from "@/test/needs";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { decodeThreadListKeys, deriveContext, encodeThreadListKey, getListOptions, getListThreads, getUiContext } from "./context";
 import { resetLayout } from "./layout";
@@ -100,9 +101,10 @@ describe("the terminal the user is on, in the command context", () => {
 });
 
 describe("the sidebar list's keys", () => {
+  // As the daemon sends it: with the needs of its status (test/needs.ts).
   const thread = (o: Partial<ThreadView>) =>
-    ({ id: "s1", state: "connected", status: "idle", statusReason: "", pinned: false, archivedAtMs: null, snoozedUntilMs: null, createdBy: "", statusChangedAtMs: 100, lastActivityAtMs: 200, ...o }) as ThreadView;
-  type Want = { pinned: boolean; group: string; archivedAtMs: number | null; snoozedUntilMs: number | null; statusChangedAtMs: number | null; lastActivityAtMs: number | null; hidden?: true; nudge?: true };
+    withNeeds({ id: "s1", state: "connected", status: "idle", statusReason: "", pinned: false, archivedAtMs: null, snoozedUntilMs: null, createdBy: "", statusChangedAtMs: 100, lastActivityAtMs: 200, ...o } as ThreadView);
+  type Want = { pinned: boolean; group: string; archivedAtMs: number | null; snoozedUntilMs: number | null; statusChangedAtMs: number | null; lastActivityAtMs: number | null; hidden?: true; needs?: ThreadNeedView; needsAnswer?: true };
   // The keys carry only the band's sort time: the last activity for idle, the status change for attention and done.
   const IDLE = { statusChangedAtMs: null, lastActivityAtMs: 200 };
   const BY_STATUS = { statusChangedAtMs: 100, lastActivityAtMs: null };
@@ -112,38 +114,42 @@ describe("the sidebar list's keys", () => {
 
   it.each<[string, Partial<ThreadView>, Want]>([
     ["idle", {}, { pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, ...IDLE }],
-    ["finished", { status: "attention", statusReason: "finished" }, { pinned: false, group: "done", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS }],
+    ["finished", { status: "attention", statusReason: "finished" }, { pinned: false, group: "done", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS, needs: "done" }],
     ["error", { state: "disconnected", status: "error", statusReason: "crashed" }, { pinned: false, group: "error", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS }],
     ["working", { status: "busy" }, { pinned: false, group: "working", archivedAtMs: null, snoozedUntilMs: null, ...NONE }],
     ["pinned and idle", { pinned: true }, { pinned: true, group: "idle", archivedAtMs: null, snoozedUntilMs: null, ...NONE }],
     ["idle, times unknown", { statusChangedAtMs: null, lastActivityAtMs: null }, { pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, ...NONE }],
     ["pinned and busy", { pinned: true, status: "busy" }, { pinned: true, group: "working", archivedAtMs: null, snoozedUntilMs: null, ...NONE }],
     // Needs you lists a pinned thread that asks by its ask's time, like any other.
-    ["pinned and asking", { pinned: true, status: "attention", statusReason: "permission: Bash" }, { pinned: true, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS }],
+    ["pinned and asking", { pinned: true, status: "attention", statusReason: "permission: Bash" }, { pinned: true, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS, needs: "permission", needsAnswer: true }],
     ["archived", { state: "disconnected", archivedAtMs: 1760352000123 }, { pinned: false, group: "idle", archivedAtMs: 1760352000123, snoozedUntilMs: null, ...NONE }],
     ["snoozed", { state: "disconnected", snoozedUntilMs: 1760518800000 }, { pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: 1760518800000, ...NONE }],
-    // Needs you lists only actionable asks; the rest of the prompt group calls without blocking
-    // (nudge): the top of Active rather than Needs you.
+    // The keys carry the daemon's needs: an ask is Needs you's; the rest of the prompt group calls
+    // without blocking, the top of Active rather than Needs you.
     ...(
       [
-        ["woken (snooze ended)", { state: "disconnected", status: "attention", statusReason: "snooze ended" }],
-        ["a terminal notification", { status: "attention", statusReason: "notification: Build done" }],
-        ["a bell", { status: "attention", statusReason: "bell" }],
-        ["an API error at the prompt", { status: "attention", statusReason: "error: overloaded_error" }],
-        ["another attention reason", { status: "attention", statusReason: "blocked: waiting on a lock" }],
-        ["an unknown attention reason", { status: "attention", statusReason: "something new" }],
+        ["woken (snooze ended)", { state: "disconnected", status: "attention", statusReason: "snooze ended" }, "woke"],
+        ["a terminal notification", { status: "attention", statusReason: "notification: Build done" }, "other"],
+        ["a bell", { status: "attention", statusReason: "bell" }, "other"],
+        ["an API error at the prompt", { status: "attention", statusReason: "error: overloaded_error" }, "failed"],
+        ["another attention reason", { status: "attention", statusReason: "blocked: waiting on a lock" }, "other"],
+        ["an unknown attention reason", { status: "attention", statusReason: "something new" }, "other"],
       ] as const
-    ).map(([name, o]): [string, Partial<ThreadView>, Want] => [`${name}: a nudge`, o, { pinned: false, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS, nudge: true }]),
+    ).map(([name, o, needs]): [string, Partial<ThreadView>, Want] => [`${name}: a call that does not block`, o, { pinned: false, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS, needs }]),
     ...(
       [
-        ["a permission", "permission: Bash"],
-        ["a question", "question: Which?"],
-        ["a plan", "plan: Ready?"],
-        ["a folder trust dialog", "trust: Trust this folder?"],
+        ["a permission", "permission: Bash", "permission"],
+        ["a question", "question: Which?", "question"],
+        ["a plan", "plan: Ready?", "permission"],
+        ["a folder trust dialog", "trust: Trust this folder?", "permission"],
       ] as const
-    ).map(([name, reason]): [string, Partial<ThreadView>, Want] => [`${name}: an actionable ask`, { status: "attention", statusReason: reason }, { pinned: false, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS }]),
+    ).map(([name, reason, needs]): [string, Partial<ThreadView>, Want] => [
+      `${name}: an ask`,
+      { status: "attention", statusReason: reason },
+      { pinned: false, group: "prompt", archivedAtMs: null, snoozedUntilMs: null, ...BY_STATUS, needs, needsAnswer: true },
+    ]),
     // Its transcript is gone, so it cannot continue: a red error row in Active whatever status it
-    // kept, never under Needs you, never a nudge, never a space tab's count (lib/shellSections.ts).
+    // kept, and the daemon says it needs nothing: never under Needs you, never a space tab's count (lib/shellSections.ts).
     ...(
       [
         ["a permission", "permission: Bash"],

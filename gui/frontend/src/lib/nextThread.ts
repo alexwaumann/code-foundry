@@ -5,8 +5,8 @@
  *
  * 1. a thread under **Needs you** (the same set and scope the section and cmd+shift+a use), the one
  *    that has waited longest first;
- * 2. else a **finished thread the user has not read** (the sidebar's "done" band, pinned ones too),
- *    newest first;
+ * 2. else a **finished thread the user has not read** (the daemon's need `done`, pinned ones
+ *    too), newest first;
  * 3. else the **Active** row below the closed thread, else the row above.
  *
  * Only threads of the closing space count: one of another space is skipped even when Needs you shows
@@ -41,7 +41,7 @@ export function pickNextThread({ threads, opts, closing, anchor }: NextThreadInp
   const oldest = [...needs].sort((a, b) => (asked(a) ?? Infinity) - (asked(b) ?? Infinity) || 0)[0];
   if (oldest !== undefined) return oldest;
   // 2. A finished turn the user has not read, newest first, pinned or not (equal times: newest created first, as the band).
-  const done = [...threads].reverse().filter((t) => t.group === "done" && ok(t.id)).sort((a, b) => (b.statusChangedAtMs ?? 0) - (a.statusChangedAtMs ?? 0));
+  const done = [...threads].reverse().filter((t) => t.needs === "done" && ok(t.id)).sort((a, b) => (b.statusChangedAtMs ?? 0) - (a.statusChangedAtMs ?? 0));
   if (done[0]) return done[0].id;
   // 3. The Active row below the closed one as drawn (the whole list, nothing collapsed), else above.
   const open = { ...opts, needsCollapsed: false, activeCollapsed: false, workingCollapsed: false, snoozedCollapsed: false, archivedCollapsed: false };

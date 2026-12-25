@@ -8,9 +8,10 @@ import { emptyProjects, replaceProjects, useProjectsStore } from "./projects";
 import { applyRetiredUsage, applyThreadListEvent, attentionIds, emptyThreads, replaceThreads, runningCount, useThreadsStore } from "./threads";
 import { emptyTerminals, useTerminalsStore } from "./terminals";
 import { useUiStore } from "./ui";
+import { withNeeds } from "@/test/needs";
 
 function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
-  return {
+  return withNeeds({
     id,
     claudeSessionId: "",
     projectId: "r1",
@@ -66,7 +67,7 @@ function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
     report: null,
     budgetUsd: 0,
     ...over,
-  };
+  });
 }
 
 function term(id: string, labels: Record<string, string> = {}): TerminalView {

@@ -4188,6 +4188,8 @@ export interface ThreadFilter {
   labels?: string[];
   /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
   sidebar?: boolean;
+  /** true: only those that need the user (needs is there). false: only the others. */
+  needs?: boolean;
   /** Only those that the thread with this id made. user: only those that no thread made. */
   createdBy?: string;
   /** Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them. */
@@ -4254,6 +4256,10 @@ export interface ThreadSummary {
   permissionMode?: PermissionMode;
   state?: ThreadState;
   status?: ThreadStatus;
+  /** What it needs the user for, as every part of the app counts it. Left out when nothing, and also when its conversation is gone, when it is archived, and when it is snoozed or saved for later unless it waits for an answer. A thread that another thread made has its own: the app's sidebar leaves it out while that other thread is there, and shows its asks on the thread above it. */
+  needs?: ThreadNeed;
+  /** needs waits for the user's answer: a permission, a question or a request. The sidebar's Needs you lists these; the Dock's badge counts every need. */
+  needsAnswer?: boolean;
   createdAt?: string;
   lastActivityAt?: string;
   statusReason?: string;
@@ -4357,6 +4363,14 @@ export interface ThreadCheckout {
 
 /** PermissionMode is what a thread may do without asking. */
 export type PermissionMode = "supervised" | "accept-edits" | "auto";
+
+/**
+ * ThreadNeed is what a thread needs the user for. permission, question and request wait for
+ * their answer. done is a turn that they have not seen, failed one that ended in an error of
+ * Claude's API, woke a snooze that ended, budget a turn stopped at the thread's budget, other
+ * anything else to look at, such as wakes that are being dropped.
+ */
+export type ThreadNeed = "permission" | "question" | "request" | "done" | "failed" | "woke" | "budget" | "other";
 
 /** ThreadRetry is a failed request that Claude is about to repeat. */
 export interface ThreadRetry {

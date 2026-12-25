@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isUnread, needsBySpace, unreadBySpace, type ShellListThread } from "./shellSections";
+import { ASK, CALL, DONE } from "@/test/needs";
 
 /**
  * The unread set (a turn that finished unseen, a call that does not block) behind the space tabs'
@@ -18,15 +19,16 @@ const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({
 
 describe("isUnread", () => {
   it.each<[string, Partial<ShellListThread>, boolean]>([
-    ["a finished turn not seen", { group: "done" }, true],
-    ["a finished turn, pinned", { group: "done", pinned: true }, true],
-    ["a call that does not block (a woken snooze, a notification)", { group: "prompt", nudge: true }, true],
-    ["a blocked ask (Needs you's, not unread)", { group: "prompt" }, false],
+    ["a finished turn not seen", { ...DONE }, true],
+    ["a finished turn, pinned", { ...DONE, pinned: true }, true],
+    ["a call that does not block (a woken snooze, a notification)", { ...CALL }, true],
+    ["a blocked ask (Needs you's, not unread)", { ...ASK }, false],
+    // Snoozed, saved or archived, a thread needs nothing as the daemon says it: its group alone is not read.
     ["a finished turn, snoozed", { group: "done", snoozedUntilMs: 9 }, false],
     ["a finished turn, saved for later", { group: "done", savedAtMs: 9 }, false],
-    ["a nudge, saved for later", { group: "prompt", nudge: true, savedAtMs: 9 }, false],
+    ["a nudge, saved for later", { group: "prompt", savedAtMs: 9 }, false],
     ["a finished turn, archived", { group: "done", archivedAtMs: 9 }, false],
-    ["a finished turn another thread started (hidden)", { group: "done", hidden: true }, false],
+    ["a finished turn another thread started (hidden)", { ...DONE, hidden: true }, false],
     ["a thread whose transcript is gone (an error row)", { group: "error" }, false],
     ["working", { group: "working" }, false],
     ["idle", { group: "idle" }, false],
@@ -38,11 +40,11 @@ describe("isUnread", () => {
 describe("unreadBySpace", () => {
   it("counts each space's unread threads, apart from its blocked asks", () => {
     const threads = [
-      t("done-a", { group: "done" }),
-      t("ask-b", { group: "prompt", spaceId: "B" }),
-      t("done-b", { group: "done", spaceId: "B" }),
-      t("nudge-b", { group: "prompt", nudge: true, spaceId: "B" }),
-      t("ask-c", { group: "prompt", spaceId: "C" }),
+      t("done-a", { ...DONE }),
+      t("ask-b", { ...ASK, spaceId: "B" }),
+      t("done-b", { ...DONE, spaceId: "B" }),
+      t("nudge-b", { ...CALL, spaceId: "B" }),
+      t("ask-c", { ...ASK, spaceId: "C" }),
       t("done-d", { group: "done", spaceId: "D", archivedAtMs: 1 }),
       t("idle-e", { spaceId: "E" }),
     ];

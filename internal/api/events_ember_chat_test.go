@@ -54,3 +54,11 @@ func TestWithheldEvent(t *testing.T) {
 		})
 	}
 }
+
+// What Ember needs the user for is a kind, as its status is: its record keeps it.
+func TestWithheldThreadKeepsItsNeed(t *testing.T) {
+	w := withheldThread(&v1.Thread{Id: "s-ember", StatusReason: "question: secret question?", Needs: "question", NeedsAnswer: true})
+	if w.GetNeeds() != "question" || !w.GetNeedsAnswer() || w.GetStatusReason() != "question" {
+		t.Errorf("withheld = %v", w)
+	}
+}

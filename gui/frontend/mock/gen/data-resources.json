@@ -3145,6 +3145,12 @@
           "doc": "true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others."
         },
         {
+          "name": "needs",
+          "type": "bool",
+          "optional": true,
+          "doc": "true: only those that need the user (needs is there). false: only the others."
+        },
+        {
           "name": "createdBy",
           "type": "string",
           "optional": true,
@@ -3194,6 +3200,8 @@
         "items.permissionMode",
         "items.state",
         "items.status",
+        "items.needs",
+        "items.needsAnswer",
         "items.createdAt",
         "items.lastActivityAt",
         "items.statusReason",

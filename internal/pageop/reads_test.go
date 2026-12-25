@@ -352,7 +352,7 @@ func TestThreadSummaryHasAllThatIsDeclared(t *testing.T) {
 		}
 	}
 	// The texts that are one of a few.
-	full.DisconnectReason, full.SnoozeEvent.Kind, full.SnoozeEvent.Condition = "daemon stopped", "plugin", "fired"
+	full.DisconnectReason, full.SnoozeEvent.Kind, full.SnoozeEvent.Condition, full.Needs = "daemon stopped", "plugin", "fired", "question"
 	raw, err := plugin.EncodeResult(pageop.ThreadSummary(full), "a thread")
 	if err != nil {
 		t.Fatal(err)

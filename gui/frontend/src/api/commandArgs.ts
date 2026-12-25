@@ -223,7 +223,7 @@ export interface CommandArgNames {
   "thread.goto": "query" | "search" | "text";
   "thread.info": "open" | "thread";
   "thread.interrupt": "thread";
-  "thread.list": "all" | "archived" | "created-by" | "descendants-of" | "labels" | "limit" | "pinned" | "plugin" | "project" | "removed" | "report" | "resident" | "select" | "sidebar" | "snoozed" | "state" | "status" | "thread" | "watch" | "workspace";
+  "thread.list": "all" | "archived" | "created-by" | "descendants-of" | "labels" | "limit" | "needs" | "pinned" | "plugin" | "project" | "removed" | "report" | "resident" | "select" | "sidebar" | "snoozed" | "state" | "status" | "thread" | "watch" | "workspace";
   "thread.message.cancel": "message" | "thread";
   "thread.message.resend": "message" | "thread";
   "thread.move": "base" | "branch" | "new-worktree" | "pick" | "project" | "thread" | "workspace" | "worktree";

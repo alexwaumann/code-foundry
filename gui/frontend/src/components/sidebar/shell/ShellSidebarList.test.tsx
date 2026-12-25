@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationView } from "@/api/notifications";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
+import { withNeeds } from "@/test/needs";
 
 // jsdom lays nothing out: this stand-in draws every row at its estimate (the real measuring is e2e's).
 // With `virtual.window` set, a panel's window is its first that many rows, and the panel's
@@ -75,7 +76,7 @@ vi.mock("@/api/threadSearch", async (orig) => ({ ...(await orig<typeof import("@
  */
 
 const thread = (o: Partial<ThreadView>) =>
-  ({
+  withNeeds({
     id: "s-1",
     name: "Write thread docs",
     projectId: "api",
@@ -100,7 +101,7 @@ const thread = (o: Partial<ThreadView>) =>
     state: "connected",
     backgroundShellsRunning: 0,
     ...o,
-  }) as ThreadView;
+  } as ThreadView);
 
 const NO_PROJECT = { projectId: "", worktreePath: "", projectIds: [], branch: "" };
 const LONG = "Investigate the flaky e2e run that only fails on the four-worker WebKit job after a rebase onto main";
@@ -1040,7 +1041,7 @@ describe("renaming a thread in the list", () => {
     });
     expect(within(screen.getByTestId("sidebar-working-rows")).getByTestId("rename-input")).toBe(input());
     act(() => {
-      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-5": { ...busy, status: "attention", statusReason: "permission", statusChangedAtMs: Date.now() } } }));
+      useThreadsStore.setState((st) => ({ byId: { ...st.byId, "s-5": withNeeds({ ...busy, status: "attention", statusReason: "permission", statusChangedAtMs: Date.now() }) } }));
     });
     expect(input().closest("[data-row-key]")?.getAttribute("data-section")).toBe("needs");
     expect(input().value).toBe("Flaky WebKit run");

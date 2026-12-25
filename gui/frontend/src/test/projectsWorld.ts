@@ -22,6 +22,7 @@ import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { worktreeDetailResource } from "@/stores/worktreeDetail";
 import { daemon } from "./daemonFakes";
+import { withNeeds } from "@/test/needs";
 
 export const HOME = "/Users/dev";
 export const CF = `${HOME}/src/code-foundry`;
@@ -50,7 +51,7 @@ export function worktree(projectId: string, path: string, branch: string, o: Par
 
 export function thread(id: string, o: Partial<ThreadView> = {}): ThreadView {
   const projectId = o.projectId ?? "repo-cf";
-  return {
+  return withNeeds({
     id,
     claudeSessionId: "",
     projectId,
@@ -82,7 +83,7 @@ export function thread(id: string, o: Partial<ThreadView> = {}): ThreadView {
     savedAtMs: null,
     linkedPullRequests: [],
     ...o,
-  } as ThreadView;
+  } as ThreadView);
 }
 
 function projects(): ProjectView[] {

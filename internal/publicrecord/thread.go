@@ -27,6 +27,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 		Model: t.GetModel(), Effort: t.GetEffort(), EffortPending: t.GetEffortPending(), PermissionMode: Named[pageapi.PermissionMode](t.GetPermissionMode()),
 		State: Named[pageapi.ThreadState](t.GetState()), Status: Named[pageapi.ThreadStatus](t.GetStatus()),
 		CreatedAt: Time(t.GetCreatedAt()), LastActivityAt: Time(t.GetLastActivityAt()), StatusChangedAt: Time(t.GetStatusChangedAt()),
+		Needs: Closed[pageapi.ThreadNeed](t.GetNeeds()), NeedsAnswer: t.GetNeedsAnswer(),
 		StatusReason: t.GetStatusReason(), BusyTool: t.GetBusyTool(), BusyUnderPassUp: t.GetBusyUnderPassUp(), TurnStartedAt: Time(t.GetTurnStartedAt()),
 		Branch: t.GetBranch(), BaseRef: t.GetBaseRef(), CreatedWorktree: t.GetCreatedWorktree(), WorkspaceID: t.GetWorkspaceId(),
 		PendingWorktree: t.GetPendingWorktreePath(), Setup: threadSetup(t.GetSetup()), Pinned: t.GetPinned(),

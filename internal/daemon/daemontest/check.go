@@ -315,6 +315,9 @@ func (w *world) do(t *testing.T, a Action) {
 	}
 	w.page.settleFor(t, acted)
 	reply := w.shows(t)
+	for _, problem := range shown(a, reply, func(s string) string { return w.filled(t, s) }) {
+		t.Error(problem)
+	}
 	for id, path := range a.Makes {
 		w.ids[id] = at(t, result, path)
 	}
@@ -334,6 +337,21 @@ func (w *world) do(t *testing.T, a Action) {
 	for _, problem := range listed(a, before, reply, w.shows(t)) {
 		t.Error(problem)
 	}
+}
+
+// shown holds what the page showed when an action resolved against its Shows.
+func shown(a Action, reply map[string]string, filled func(string) string) (problems []string) {
+	for _, want := range a.Shows {
+		call, text, has := strings.Cut(want, " has ")
+		if !has {
+			call, text, _ = strings.Cut(want, " lacks ")
+		}
+		call = filled(call)
+		if strings.Contains(reply[call], text) != has {
+			problems = append(problems, fmt.Sprintf("Shows has %s: when the action resolved, the page showed %s", want, reply[call]))
+		}
+	}
+	return problems
 }
 
 // listed holds what the page showed before an action, when that resolved and when all was over

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
+import { withNeeds } from "@/test/needs";
 
 // The verbs the top bar runs: layout verbs through runCommandForResult, space.remove through
 // invokeConfirmed (the dialog was the question). The commands' answers carry a rev and the space.
@@ -38,7 +39,7 @@ const scope = (v: "all" | "space") => {
 const command = (name: string, title: string): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings: [], available: true });
 
 const thread = (id: string, o: Partial<ThreadView> = {}) =>
-  ({
+  withNeeds({
     id,
     name: id,
     projectId: "",
@@ -60,7 +61,7 @@ const thread = (id: string, o: Partial<ThreadView> = {}) =>
     status: "idle",
     state: "connected",
     ...o,
-  }) as ThreadView;
+  } as ThreadView);
 
 /** Three spaces: Main (two panes), Release (one pane), Reviews (empty). s-2 and s-3 live in Release. */
 const LAYOUT = {

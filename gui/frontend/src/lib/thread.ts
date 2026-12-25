@@ -4,7 +4,7 @@ import type { ThreadView } from "@/api/threads";
  * The one badge a thread row shows. It never tells whether Claude's process runs (the
  * daemon starts it on a message and stops it at cache expiry); the process state only
  * decides where the status alone would mislead:
- * - "attention" (it waits on the user, see isAttention) and "error" (it ended mid-turn or
+ * - "attention" (it waits on the user; what for is ThreadView.needs) and "error" (it ended mid-turn or
  *   did not start) always show, so a thread counted as waiting is never shown working;
  * - otherwise starting is "busy" (a message to a stopped thread makes the daemon say busy
  *   at once; a start without one, for an MCP check, keeps the saved status);
@@ -133,17 +133,6 @@ export function statusNote(s: Pick<ThreadView, "statusReason">): string {
  * attention, including error / interrupted). Prompts sort above finished turns.
  */
 export type AttentionTier = "prompt" | "done" | "";
-
-/**
- * Whether the thread is blocked until the user acts: a permission prompt, a question from the
- * model, a plan to approve, or a folder trust dialog. A notification or bell, an API error at the
- * prompt, a woken snooze and any other attention reason call for the user without blocking: they
- * are not actionable asks.
- */
-export function isActionableAsk(s: Pick<ThreadView, "status" | "statusReason">): boolean {
-  const kind = statusKind(s);
-  return s.status === "attention" && (kind === "permission" || kind === "question" || kind === "plan" || kind === "trust");
-}
 
 export function attentionTier(s: Pick<ThreadView, "status" | "statusReason">): AttentionTier {
   if (s.status !== "attention") return "";

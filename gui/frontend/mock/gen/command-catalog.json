@@ -10061,6 +10061,12 @@
           "values": []
         },
         {
+          "name": "needs",
+          "type": "bool",
+          "description": "true: only threads that need you (a permission, a question, a request, a turn you have not seen, …); false: the others",
+          "values": []
+        },
+        {
           "name": "created-by",
           "type": "string",
           "description": "Only threads created by this thread (id or suffix); user: by the user",
@@ -10129,6 +10135,8 @@
         "items.permissionMode",
         "items.state",
         "items.status",
+        "items.needs",
+        "items.needsAnswer",
         "items.createdAt",
         "items.lastActivityAt",
         "items.statusReason",
@@ -11160,6 +11168,8 @@
         "permissionMode",
         "state",
         "status",
+        "needs",
+        "needsAnswer",
         "createdAt",
         "lastActivityAt",
         "statusReason",

@@ -261,8 +261,7 @@ func neighbour(order []string, current string, by int) string {
 	return order[(at+by+len(order))%len(order)]
 }
 
-// after is the id after from in round, wrapping; the first when from is not in it
-// (lib/needsAsk.ts nextNeedsThread).
+// after is the id after from in round, wrapping; the first when from is not in it.
 func after(round []string, from string) string {
 	if len(round) == 0 {
 		return ""
@@ -275,7 +274,7 @@ func after(round []string, from string) string {
 }
 
 // finished is where thread.next done goes: the first of unread, or the second when the first is
-// the focused thread (lib/shellSections.ts nextFinishedThread). unread leaves out what it went to
+// the focused thread. unread leaves out what it went to
 // before; when that leaves nothing, the round starts again from all.
 func finished(unread, all []string, focused string) string {
 	if len(unread) == 0 {

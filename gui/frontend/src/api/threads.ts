@@ -107,6 +107,22 @@ export interface ThreadSetupView {
   background: boolean;
 }
 
+/**
+ * What a thread needs the user for, as the daemon decides it once for every place that counts it
+ * (internal/store/thread/needs.go): a permission, a question or a request of the app's own wait
+ * for an answer (ThreadView.needsAnswer); a finished turn, an API error at the prompt, a woken
+ * snooze, a budget stop and anything else are something to look at.
+ */
+export type ThreadNeedView = "permission" | "question" | "request" | "done" | "failed" | "woke" | "budget" | "other";
+
+const NEEDS: ReadonlySet<string> = new Set<ThreadNeedView>(["permission", "question", "request", "done", "failed", "woke", "budget", "other"]);
+
+/** A need's word from the daemon; one this window does not know (a newer daemon's) is something to look at. */
+function needOf(word: string): ThreadNeedView | null {
+  if (word === "") return null;
+  return NEEDS.has(word) ? (word as ThreadNeedView) : "other";
+}
+
 /** View model for a thread (Claude Code session plus its worktree and status). Generated types stay inside src/api. */
 export interface ThreadView {
   id: string;
@@ -130,6 +146,16 @@ export interface ThreadView {
   statusReason: string;
   /** When status or statusReason last changed, epoch ms; null if never known. */
   statusChangedAtMs: number | null;
+  /**
+   * What it needs the user for (ThreadNeedView); absent when nothing, also when its transcript is
+   * gone, it is archived, or it is snoozed or saved and asks nothing. Every count of the threads
+   * that need the user reads this, never the status: Needs you takes those with needsAnswer, the
+   * Dock badge every one. A thread another thread made has its own: the sidebar's rule
+   * (lib/inSidebar.ts) says whether the user is the one to see it.
+   */
+  needs?: ThreadNeedView;
+  /** needs waits for the user's answer: a permission, a question or a request. Absent otherwise. */
+  needsAnswer?: true;
   createdAtMs: number | null;
   lastActivityAtMs: number | null;
   parentId: string;
@@ -553,6 +579,12 @@ export function toThreadSetupView(s: ThreadSetup | undefined): ThreadSetupView |
   };
 }
 
+/** A thread's needs and needsAnswer as the view has them: absent when it needs nothing. */
+function needsOf(s: Pick<Thread, "needs" | "needsAnswer">): Pick<ThreadView, "needs" | "needsAnswer"> {
+  const needs = needOf(s.needs);
+  return needs === null ? {} : { needs, ...(s.needsAnswer ? { needsAnswer: true as const } : {}) };
+}
+
 export function toThreadView(s: Thread): ThreadView {
   return {
     id: s.id,
@@ -569,6 +601,7 @@ export function toThreadView(s: Thread): ThreadView {
     status: statusMap[s.status],
     statusReason: s.statusReason,
     statusChangedAtMs: ms(s.statusChangedAt),
+    ...needsOf(s),
     createdAtMs: ms(s.createdAt),
     lastActivityAtMs: ms(s.lastActivityAt),
     parentId: s.parentId,

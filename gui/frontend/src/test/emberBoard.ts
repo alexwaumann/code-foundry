@@ -11,6 +11,7 @@ import type { ThreadReportStatusView, ThreadView } from "@/api/threads";
 import { useEmberStore } from "@/stores/ember";
 import { useSettingsStore } from "@/stores/settings";
 import { useThreadsStore } from "@/stores/threads";
+import { withNeeds } from "./needs";
 
 export const EMBER_THREAD = "s-resident-ember";
 const MIN = 60_000;
@@ -271,7 +272,7 @@ export function setEmberEnabled(on: boolean): void {
 
 /** Ember's resident thread in the thread list (idle at its prompt, as the mock has it), with `others` beside it. */
 export function putEmberThread(o: Partial<ThreadView> = {}, others: ThreadView[] = []): void {
-  const ember = {
+  const ember = withNeeds({
     id: EMBER_THREAD,
     name: "Ember",
     resident: "ember",
@@ -291,7 +292,7 @@ export function putEmberThread(o: Partial<ThreadView> = {}, others: ThreadView[]
     snoozedUntilMs: null,
     savedAtMs: null,
     ...o,
-  } as unknown as ThreadView;
+  } as unknown as ThreadView);
   const all = [ember, ...others];
   useThreadsStore.setState({ byId: Object.fromEntries(all.map((t) => [t.id, t])), order: others.map((t) => t.id), owned: [EMBER_THREAD] });
 }

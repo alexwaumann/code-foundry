@@ -7642,6 +7642,11 @@
           "description": "true: only threads the sidebar lists; false: the others"
         },
         {
+          "name": "needs",
+          "type": "ARG_TYPE_BOOL",
+          "description": "true: only threads that need you (a permission, a question, a request, a turn you have not seen, …); false: the others"
+        },
+        {
           "name": "created-by",
           "type": "ARG_TYPE_STRING",
           "description": "Only threads created by this thread (id or suffix); user: by the user"

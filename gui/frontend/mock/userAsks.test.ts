@@ -34,6 +34,17 @@ it("asks before a thread removes a thread that it did not start, sandboxed or no
   expect(world.threads.has("s-3")).toBe(false);
 });
 
+it("says that a thread holding a request of the app's own needs the user for it, until it is answered (Thread.Needs)", async () => {
+  const world = new World();
+  world.requests.setSandboxed("s-4", false);
+  const needs = () => { const m = world.threadMsg(world.thread("s-4")); return { needs: m.needs, needsAnswer: m.needsAnswer }; };
+  const before = needs();
+  await call(world, "s-4", "thread.remove", { thread: "s-3" }, true);
+  expect(needs()).toEqual({ needs: "request", needsAnswer: true });
+  await allow(world, "s-4");
+  expect(needs()).toEqual(before);
+});
+
 it("asks nothing more than the user's own question when a thread removes what it started", async () => {
   const world = new World();
   const worker = world.threads.get("s-5"), sub = world.threads.get("s-7");

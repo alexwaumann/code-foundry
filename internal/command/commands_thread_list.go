@@ -79,6 +79,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			{Name: "workspace", Type: String, Description: "Only threads of this workspace: its id or name"},
 			{Name: "labels", Type: String, Repeatable: true, Description: "Only threads carrying all of these labels"},
 			{Name: "sidebar", Type: Bool, Description: "true: only threads the sidebar lists; false: the others"},
+			{Name: "needs", Type: Bool, Description: "true: only threads that need you (a permission, a question, a request, a turn you have not seen, …); false: the others"},
 			{Name: "created-by", Type: String, Description: "Only threads created by this thread (id or suffix); user: by the user"},
 			descendantsArg("only it and the threads below it, as a tree with each one's cost and a total line"),
 			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's"},

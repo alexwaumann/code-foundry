@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pickNextThread } from "./nextThread";
 import type { ShellListOptions, ShellListThread } from "./shellSections";
+import { ASK, CALL, DONE } from "@/test/needs";
 
 /**
  * Which thread the window shows after the last thread open in a space closes. Threads come in
@@ -35,67 +36,67 @@ describe("pickNextThread", () => {
   it.each([
     {
       name: "a Needs you thread first, the one that has waited longest",
-      threads: [...ACTIVE, t("ask-new", { group: "prompt", statusChangedAtMs: 50 }), t("ask-old", { group: "prompt", statusChangedAtMs: 40 }), t("done", { group: "done", statusChangedAtMs: 60 })],
+      threads: [...ACTIVE, t("ask-new", { ...ASK, statusChangedAtMs: 50 }), t("ask-old", { ...ASK, statusChangedAtMs: 40 }), t("done", { ...DONE, statusChangedAtMs: 60 })],
       closing: ["idle-2"],
       want: "ask-old",
     },
     {
       name: "an ask with no known time after the ones with one",
-      threads: [...ACTIVE, t("ask-unknown", { group: "prompt" }), t("ask", { group: "prompt", statusChangedAtMs: 40 })],
+      threads: [...ACTIVE, t("ask-unknown", { ...ASK }), t("ask", { ...ASK, statusChangedAtMs: 40 })],
       closing: ["idle-2"],
       want: "ask",
     },
     {
       name: "Needs you showing every space: another space's ask is skipped (no space switch)",
-      threads: [...ACTIVE, t("ask-b", { group: "prompt", statusChangedAtMs: 1, spaceId: "B" }), t("ask-a", { group: "prompt", statusChangedAtMs: 9 })],
+      threads: [...ACTIVE, t("ask-b", { ...ASK, statusChangedAtMs: 1, spaceId: "B" }), t("ask-a", { ...ASK, statusChangedAtMs: 9 })],
       closing: ["idle-2"],
       want: "ask-a",
     },
     {
       name: "only another space's ask: on to the next rule",
-      threads: [...ACTIVE, t("ask-b", { group: "prompt", statusChangedAtMs: 1, spaceId: "B" })],
+      threads: [...ACTIVE, t("ask-b", { ...ASK, statusChangedAtMs: 1, spaceId: "B" })],
       closing: ["idle-2"],
       want: "idle-3",
     },
     {
       name: "a thread that calls without blocking (a nudge) is not Needs you",
-      threads: [...ACTIVE, t("nudge", { group: "prompt", nudge: true, statusChangedAtMs: 1 })],
+      threads: [...ACTIVE, t("nudge", { ...CALL, statusChangedAtMs: 1 })],
       closing: ["idle-1"],
       want: "idle-2",
     },
     {
       name: "a snoozed thread asking is skipped",
-      threads: [...ACTIVE, t("ask-snoozed", { group: "prompt", statusChangedAtMs: 1, savedAtMs: 1 })],
+      threads: [...ACTIVE, t("ask-snoozed", { ...ASK, statusChangedAtMs: 1, savedAtMs: 1 })],
       closing: ["idle-2"],
       want: "idle-3",
     },
     {
       name: "a child's ask is skipped (not in the sidebar)",
-      threads: [...ACTIVE, t("child", { group: "prompt", statusChangedAtMs: 1, hidden: true })],
+      threads: [...ACTIVE, t("child", { ...ASK, statusChangedAtMs: 1, hidden: true })],
       closing: ["idle-2"],
       want: "idle-3",
     },
     {
       name: "the closed thread itself is never next, even when it waits",
-      threads: [...ACTIVE, t("ask", { group: "prompt", statusChangedAtMs: 1 })],
+      threads: [...ACTIVE, t("ask", { ...ASK, statusChangedAtMs: 1 })],
       closing: ["ask"],
       want: "pin",
     },
     {
       name: "no ask: the newest unread finished turn",
-      threads: [...ACTIVE, t("done-old", { group: "done", statusChangedAtMs: 5 }), t("done-new", { group: "done", statusChangedAtMs: 8 })],
+      threads: [...ACTIVE, t("done-old", { ...DONE, statusChangedAtMs: 5 }), t("done-new", { ...DONE, statusChangedAtMs: 8 })],
       closing: ["idle-2"],
       want: "done-new",
     },
     {
       name: "a pinned unread finished turn counts",
-      threads: [...ACTIVE, t("done-pinned", { group: "done", pinned: true, statusChangedAtMs: 5 })],
+      threads: [...ACTIVE, t("done-pinned", { ...DONE, pinned: true, statusChangedAtMs: 5 })],
       closing: ["idle-2"],
       want: "done-pinned",
     },
     {
       name: "an unread finished turn in another space is skipped",
-      threads: [...ACTIVE, t("done-b", { group: "done", statusChangedAtMs: 5, spaceId: "B" })],
+      threads: [...ACTIVE, t("done-b", { ...DONE, statusChangedAtMs: 5, spaceId: "B" })],
       closing: ["idle-2"],
       want: "idle-3",
     },
@@ -146,7 +147,7 @@ describe("pickNextThread", () => {
   });
 
   it("with Needs you showing this space only, the same set", () => {
-    const threads = [...ACTIVE, t("ask-b", { group: "prompt", statusChangedAtMs: 1, spaceId: "B" }), t("ask-a", { group: "prompt", statusChangedAtMs: 9 })];
+    const threads = [...ACTIVE, t("ask-b", { ...ASK, statusChangedAtMs: 1, spaceId: "B" }), t("ask-a", { ...ASK, statusChangedAtMs: 9 })];
     expect(pick(threads, ["idle-2"], "idle-2", { needsScope: "space" })).toBe("ask-a");
   });
 
