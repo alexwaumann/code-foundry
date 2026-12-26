@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -15,7 +15,7 @@ const manifest = (name: string, surface: object) => JSON.stringify({
   name, displayName: name, version: "0.1.0", protocol: 2, surfaces: [{ id: "main", title: "Page", scope: "file", provides: "file", entry: "ui/index.html", ...surface }],
 });
 
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 const field = (page: Page) => page.getByTestId("page-find-input");
 const count = (page: Page) => page.getByTestId("page-find-count");
 const htmlPage = (page: Page) => page.frameLocator('[data-testid="file-html-frame"]');
@@ -76,7 +76,7 @@ test("the app's bar finds in a page that does nothing for it, and gives the keyb
   await viewer(page).locator("#start").click();
   await page.keyboard.press("Meta+f");
   await expect(field(page)).toBeFocused();
-  const height = (await page.getByTestId("native-page").last().boundingBox())?.height;
+  const height = (await page.locator(SHOWN_PAGE).boundingBox())?.height;
   await page.keyboard.type("lynx");
   await expect(count(page)).toHaveText("1 of 4");
   for (const [n, text] of [[2, "A lynx in a box"], [3, /A lynx far to the right$/], [4, "The last lynx"], [1, "A lynx at the top"]] as const) {
@@ -91,7 +91,7 @@ test("the app's bar finds in a page that does nothing for it, and gives the keyb
   // The keyboard is in the page, the match is selected, and the page has its room back. (What had
   // the focus in the page is not checked: an iframe forgets it as the focus leaves, a web view does not.)
   await expect.poll(() => inPage(page, () => [document.hasFocus(), String(getSelection()), CSS.highlights.size])).toEqual([true, "lynx", 0]);
-  await expect.poll(async () => (await page.getByTestId("native-page").last().boundingBox())?.height).toBeGreaterThan(height ?? Infinity);
+  await expect.poll(async () => (await page.locator(SHOWN_PAGE).boundingBox())?.height).toBeGreaterThan(height ?? Infinity);
   // The step keys open the bar, and once it is open leave the keyboard in the page.
   await page.keyboard.press("Meta+g");
   await expect(field(page)).toBeFocused();

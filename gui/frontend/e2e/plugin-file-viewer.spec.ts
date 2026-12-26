@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -36,7 +36,7 @@ const PAGE = `<p id="path"></p><p id="thread"></p><p id="place"></p><script>
 
 const file = (page: Page) => page.getByTestId("file-tab");
 /** The document in view. */
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 const link = (page: Page) => page.getByTestId("thread-pane").locator('[data-testid="path-chip"][data-path="src/app.ts"]');
 
 let disk: Awaited<ReturnType<typeof devPlugin>>;
@@ -98,22 +98,27 @@ test("the original takes the tab while the plugin fails and for a thread's edit 
 /**
  * Watches every frame for a document in view, uncovered, that shows another file than the tab
  * it is in. A document says what it shows before it says that it has drawn it.
+ *
+ * The frame looked at is the one the user sees. While a page stands in for the next one in its
+ * pane (standIn.ts), that is the old page under the new tab's name, by design and for at most
+ * 150 ms: it counts as wrong only once the stand-in has ended.
  */
 async function watchForOldFiles(page: Page): Promise<() => Promise<string[]>> {
-  await page.evaluate(() => {
+  await page.evaluate((selector) => {
     const shows = new Map<MessageEventSource | null, string>();
     const wrong: string[] = [];
     Object.assign(window, { wrong });
     window.addEventListener("message", (e: MessageEvent<{ shows?: string } | null>) => { if (e.data?.shows) shows.set(e.source, e.data.shows); });
     const look = () => {
-      const tab = document.querySelector('[data-native-page="ready"]')?.closest("section[data-pane-id]")?.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
-      const frame = document.querySelector<HTMLIFrameElement>('[data-testid="native-page"]:not([style*="width: 0px"])');
+      const pane = document.querySelector('[data-native-page="ready"]')?.closest("section[data-pane-id]");
+      const tab = pane?.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+      const frame = document.querySelector<HTMLIFrameElement>(selector);
       const shown = frame && shows.get(frame.contentWindow);
-      if (tab && shown && !tab.includes(shown.split("/").at(-1) ?? "")) wrong.push(`${shown} in ${tab}`);
+      if (tab && shown && !pane.hasAttribute("data-page-standing") && !tab.includes(shown.split("/").at(-1) ?? "")) wrong.push(`${shown} in ${tab}`);
       requestAnimationFrame(look);
     };
     look();
-  });
+  }, SHOWN_PAGE);
   return () => page.evaluate(() => (window as unknown as { wrong: string[] }).wrong);
 }
 

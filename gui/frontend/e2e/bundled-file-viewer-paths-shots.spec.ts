@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -17,7 +17,7 @@ const TEXT = [
   "`npm run build` is no path, and `src/gone.ts` is not there.",
   "",
 ].join("\n");
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
 test.beforeEach(async () => {
   await resetMock();

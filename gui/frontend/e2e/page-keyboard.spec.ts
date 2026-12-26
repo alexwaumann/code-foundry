@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, threadPrompt, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -21,7 +21,7 @@ const PAGE = `<p>Rows</p><script>
   addEventListener("keydown", (e) => { if (!e.metaKey && !e.ctrlKey) heard.push(e.key); });
 </script>`;
 
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 const heard = (page: Page) => viewer(page).locator("body").evaluate(() => ({ focuses: (window as unknown as { focuses: number }).focuses, keys: (window as unknown as { heard: string[] }).heard.join("") }));
 const fileTab = (page: Page) => page.locator('[data-testid="shell-tab"][data-kind="file"]').getByRole("tab");
 

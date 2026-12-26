@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -45,7 +45,7 @@ const FILES: Record<string, { text?: string; original: string; plugin: string }>
     original: "[data-testid=file-log]", plugin: ".log",
   },
 };
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
 
 test.beforeEach(async () => {

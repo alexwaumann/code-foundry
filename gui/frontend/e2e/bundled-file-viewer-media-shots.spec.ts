@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -14,7 +14,7 @@ const FILES: Record<string, { original: string; plugin: string }> = {
   "tone.m4a": { original: "[data-testid=media-controls]", plugin: ".controls" },
   "broken.webm": { original: "[data-testid=file-media-unplayable]", plugin: "[role=status]" },
 };
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
 function bundled(name: string): Record<string, string> {
   const root = fileURLToPath(new URL(`../../../plugins/bundled/${name}/`, import.meta.url));

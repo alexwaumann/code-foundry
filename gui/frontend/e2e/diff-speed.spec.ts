@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { expect, test, type Frame, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, mockPost, mockUrl, resetMock } from "./fixtures";
+import { CF, mockPost, mockUrl, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 import { PRS_TAB, SLUG } from "./shell-pages";
@@ -67,7 +67,7 @@ const RECORDER = () => {
 
 /** The page's document: the iframe in view. */
 async function pageFrame(page: Page): Promise<Frame> {
-  const handle = await page.waitForSelector('[data-testid="native-page"]:not([style*="width: 0px"])');
+  const handle = await page.waitForSelector(SHOWN_PAGE);
   const frame = await handle.contentFrame();
   if (!frame) throw new Error("no page");
   return frame;

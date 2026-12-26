@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -41,7 +41,7 @@ const PAGE = `<div id="root"></div><p id="state">clean</p><script type="module">
 </script>`;
 
 /** The document in view. */
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 const line = (page: Page, n: number) => viewer(page).locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
 const state = (page: Page) => viewer(page).locator("#state");
 

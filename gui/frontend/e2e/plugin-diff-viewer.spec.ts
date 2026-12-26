@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, threadsOpenAsTabs, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, paneOf, seedLayout, threadTab } from "./shell";
 import { openPrBesidePage, PR_PANE } from "./shell-pages";
@@ -64,7 +64,7 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
   $("file").onclick = () => cfView.setLocation({ path: "src/next.ts" });
 </script>`;
 
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 const diffTab = (page: Page) => page.locator('[data-testid="shell-tab"][data-kind="diff"]');
 
 let disk: Awaited<ReturnType<typeof devPlugin>>;
@@ -149,7 +149,7 @@ test("a thread's words are in the app's band above the page, and stay while the 
   const band = page.getByTestId("diff-model-band");
   await expect(band).toContainText("Only the first part");
   await expect(diffTab(page)).toHaveText("Read me");
-  const [over, under] = [await band.boundingBox(), await page.locator('[data-testid="native-page"]:not([style*="width: 0px"])').boundingBox()];
+  const [over, under] = [await band.boundingBox(), await page.locator(SHOWN_PAGE).boundingBox()];
   expect((over?.y ?? 0) + (over?.height ?? 0)).toBeLessThanOrEqual((under?.y ?? 0) + 1);
 
   await disk("plugin.json", "{");
