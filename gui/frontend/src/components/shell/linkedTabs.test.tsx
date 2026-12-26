@@ -19,8 +19,8 @@ vi.mock("@/api/layout", async (orig) => ({
 }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
-const focusTabNow = vi.hoisted(() => vi.fn());
-vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabNow }));
+const focusTabAndKeyboard = vi.hoisted(() => vi.fn());
+vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabAndKeyboard }));
 
 const { PanePlusMenu } = await import("./PanePlusMenu");
 const { LinkedRow } = await import("./LinkedRow");
@@ -85,7 +85,7 @@ beforeEach(async () => {
     runs.push({ name, args, thread: opts.ctx?.activeThreadId ?? "" });
     return Promise.resolve({ message: "", resultJson: "" });
   });
-  focusTabNow.mockImplementation((id: string) => {
+  focusTabAndKeyboard.mockImplementation((id: string) => {
     focused.push(id);
     return Promise.resolve(true);
   });

@@ -9,8 +9,8 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 const runs: { name: string; args: Record<string, string> }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
-const focusTabNow = vi.hoisted(() => vi.fn());
-vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabNow }));
+const focusTabAndKeyboard = vi.hoisted(() => vi.fn());
+vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabAndKeyboard }));
 
 const { PanePlusMenu } = await import("./PanePlusMenu");
 const { resetLayout } = await import("@/stores/layout");
@@ -66,7 +66,7 @@ beforeEach(async () => {
     runs.push({ name, args });
     return Promise.resolve({ message: "", resultJson: "" });
   });
-  focusTabNow.mockResolvedValue(true);
+  focusTabAndKeyboard.mockResolvedValue(true);
   Element.prototype.scrollIntoView = vi.fn();
   resetLayout();
   useTerminalsStore.setState({ byId: {}, order: [], loaded: true });

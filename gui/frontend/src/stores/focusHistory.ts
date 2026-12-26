@@ -23,12 +23,11 @@
  * (stores/openThread.ts previewOnOpen: archived, snoozed, a child).
  */
 import { create } from "zustand";
-import { runLayoutCommand, focusTabNow } from "@/shell/commands";
+import { focusTabAndKeyboard, runLayoutCommand } from "@/shell/commands";
 import { focusedTab } from "@/stores/selectionBridge";
 import { inOrder, useLayoutStore, type LayoutState } from "@/stores/layout";
 import { previewOnOpen } from "@/stores/openThread";
 import { useSettingsStore } from "@/stores/settings";
-import { requestPaneFocus } from "@/stores/shellView";
 import { useThreadsStore } from "@/stores/threads";
 import { THREADS_OPEN_AS_KEY } from "@/shell/threadsOpenAs";
 
@@ -194,11 +193,7 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
   if (i === null || !live) return false;
   // The index moves first: the focus the step causes is then the current entry, and is not pushed.
   useFocusHistoryStore.setState({ index: i });
-  if (live.tab) {
-    const ok = await focusTabNow(live.tab);
-    if (ok) requestPaneFocus(live.pane);
-    return ok;
-  }
+  if (live.tab) return focusTabAndKeyboard(live.tab);
   // This and thread.open after the window's focus writes before them (inOrder), as switchSpace.
   const { thread, space } = live;
   if (thread) {

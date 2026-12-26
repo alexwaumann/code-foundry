@@ -11,6 +11,7 @@ import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
 import { runCommandForResult } from "@/stores/commands";
 import { applyLayout, focusPane, focusTab, useLayoutStore } from "@/stores/layout";
+import { requestPaneFocus } from "@/stores/shellView";
 
 /** A layout verb's result: the commit's revision and what the op said. */
 export interface LayoutCommandResult {
@@ -64,6 +65,19 @@ export function focusPaneNow(paneId: string): Promise<boolean> {
 /** Focuses a tab now (optimistic) through tab.focus. */
 export function focusTabNow(tabId: string): Promise<boolean> {
   return focusTab(tabId, async () => (await runLayoutCommand("tab.focus", { tab: tabId, focus: "true" }))?.revision ?? null);
+}
+
+/**
+ * focusTabNow, then the keyboard into the tab's pane once the daemon took it. Not when the window
+ * shows another tab by then (back pressed twice, quickly): a pane that takes the keyboard is
+ * focused, so the first press's answer would undo the second.
+ */
+export async function focusTabAndKeyboard(tabId: string): Promise<boolean> {
+  const ok = await focusTabNow(tabId);
+  const s = useLayoutStore.getState();
+  const pane = s.tabs[tabId]?.paneId;
+  if (ok && pane && s.spaces[s.currentSpaceId]?.focus === pane && s.panes[pane]?.active === tabId) requestPaneFocus(pane);
+  return ok;
 }
 
 /** Closes a tab (a thread's closes the thread from its space): tab.close. */
