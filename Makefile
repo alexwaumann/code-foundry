@@ -151,6 +151,12 @@ build: ghostty-vt whisper-cpp ripgrep
 ## row, and each waited longer. CHECK_SLOTS=3 still runs three at once. The slots are the kernel's
 ## locks (flock), so a killed check frees its slot. CHECK_LOCK= (empty) runs without them.
 ##
+## A check's TMPDIR and GOTMPDIR are $TMPDIR/cf-check/slot-<n>, emptied when the check takes it
+## and removed when it ends however it ends: a test binary that is killed runs no t.Cleanup, and
+## stopped checks had left some 100,000 files in $TMPDIR. The name stays the same so that go
+## test's cache, which keys on TMPDIR, holds from check to check (cmd/checkslot/tmp.go). Nothing
+## a check keeps to look at afterwards is there.
+##
 ## Each check is sized when it takes its slot: the cores divided by the slots held at that
 ## moment, its own included (CHECK_CORES: 18 alone; with more slots, 9 beside one other, 6 beside
 ## two on 18 cores), for go's processes, go-test.sh's groups, vitest's workers, the type checker's and

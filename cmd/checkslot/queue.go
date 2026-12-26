@@ -34,6 +34,16 @@ func (q queue) slot(i int) string {
 
 func (q queue) dir() string { return q.lock + ".queue" }
 
+// number is which slot f, as acquire returned it, is, counted from 1.
+func (q queue) number(f *os.File) int {
+	for i := range q.slots {
+		if f.Name() == q.slot(i) {
+			return i + 1
+		}
+	}
+	return 0
+}
+
 // acquire waits until no live check came before this one and a slot is free, takes the
 // slot and returns its file, which holds the lock until it is closed. waiting is called once,
 // the first time the check has to wait for a slot.

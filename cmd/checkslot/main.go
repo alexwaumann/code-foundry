@@ -17,6 +17,9 @@
 // divided by the slots held at that moment, its own included (18, 9 and 6 on 18 cores), or
 // -cores when that is given. A check alone has the whole machine; later ones get less.
 //
+// The command runs with a temp folder of its own as TMPDIR and GOTMPDIR, removed when it ends
+// (tmp.go).
+//
 // It prints a line when it has to wait, and one when the command starts with how long it
 // waited and its share. The command's exit status is its own.
 package main
@@ -71,8 +74,17 @@ func run() int {
 	}
 	fmt.Fprintf(os.Stderr, "make check: %d of %d slots taken; this check runs on %d of %d cores\n", running, *slots, n, runtime.NumCPU())
 
+	tmp := tmpDirs{root: tmpRoot()}
+	dir, tmpLock, err := tmp.make(q.number(held))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "checkslot:", err)
+		return 1
+	}
+	defer tmp.remove(dir, tmpLock)
+
 	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Env = append(os.Environ(), fmt.Sprintf("CHECK_CORES=%d", n))
+	cmd.Env = append(os.Environ(), fmt.Sprintf("CHECK_CORES=%d", n), "TMPDIR="+dir, "GOTMPDIR="+dir)
+	cmd.ExtraFiles = []*os.File{tmpLock} // the command and what it starts hold the folder's lock
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	// A Ctrl-C reaches the command from the terminal itself; a signal sent to this process
 	// alone is passed on, and the slot is held until the command has ended.
