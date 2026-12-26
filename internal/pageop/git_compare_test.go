@@ -739,3 +739,48 @@ func TestDiffGetIsReadAgain(t *testing.T) {
 		want("the project is read again", `unavailable: the project's checkouts have not been read yet`)
 	})
 }
+
+// A press that opens a checkout's diff tab has the daemon compare it ahead, as the window, for
+// the tab's thread (gui/frontend/src/stores/diffPrefetch.ts), with the arguments that the page's
+// first read gives (useComparison: the sides named). The page's read is then the same
+// comparison, and a change between the two is in what the page gets.
+func TestDiffGetReadAheadForATab(t *testing.T) {
+	d, git := oneCheckout(t)
+	var compares atomic.Int32
+	var changed atomic.Value
+	changed.Store("a.ts")
+	git.OnCompare = func(context.Context, project.CompareRequest) (project.WorktreeCompare, error) {
+		compares.Add(1)
+		return project.WorktreeCompare{TotalFiles: 1, Files: []project.CompareChange{{Path: changed.Load().(string), Status: "M", BaseRevision: "1", HeadRevision: "2"}}}, nil
+	}
+	m := manager(t, d)
+	args := with(`,"base":"merge-base","head":"working"`)
+	ahead := func() {
+		t.Helper()
+		if err := m.PrefetchData(t.Context(), plugin.DataCall{Resource: "diff.get", Args: args, Thread: "s-1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := func() string {
+		t.Helper()
+		res := m.ReadArtifactResource(t.Context(), "diff.get", args)
+		if res.Err != nil {
+			t.Fatal(res.Err)
+		}
+		var got pageapi.Differences
+		if err := json.Unmarshal(res.Data, &got); err != nil || len(got.Items) != 1 {
+			t.Fatalf("%s (%v)", res.Data, err)
+		}
+		return got.Items[0].Path
+	}
+	ahead()
+	if got := page(); got != "a.ts" || compares.Load() != 1 {
+		t.Errorf("the page got %q after %d comparisons, want a.ts after the one read ahead", got, compares.Load())
+	}
+	ahead()
+	changed.Store("b.ts")
+	git.SetRevision("p", "/p", "2")
+	if got := page(); got != "b.ts" {
+		t.Errorf("after a change the page got %q, want b.ts", got)
+	}
+}

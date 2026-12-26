@@ -27,10 +27,12 @@ export const AFTER_REPLY_MS = 500;
 export const LIFETIME_MS = 2000;
 
 /** What a press opens: the act that opens a view (viewRoles' opens), or the read ahead that a
- * press on a pull request's row makes (pr.get, stores/prPrefetch.ts). */
+ * press makes for the page of the tab it opens: a pull request's row (pr.get, stores/prPrefetch.ts),
+ * something that opens a checkout's diff (diff.get, stores/diffPrefetch.ts). */
 const viewOf: Record<string, ProvidedView> = {
   ...Object.fromEntries(Object.entries(viewRoles).map(([view, role]) => [role.opens, view as ProvidedView])),
   "pr.get": "pr",
+  "diff.get": "diff",
 };
 
 /** What a document said before a tab had it, that its tab may hear: the native view's own
