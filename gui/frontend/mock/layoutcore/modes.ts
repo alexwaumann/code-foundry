@@ -339,6 +339,8 @@ function conformSpace(t: Tx, sp: Space, w: number, h: number, res: Result, c: Co
       sp.focus = np.id;
       np.active = focused;
     }
+    // The op's tab moved out with them: its result names the pane it is in now.
+    if (res.pane === p.id && others.some((tb) => tb.id === res.tab)) res.pane = np.id;
     c.moved += others.length;
   }
 }

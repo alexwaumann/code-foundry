@@ -1,0 +1,86 @@
+{
+  "doc": "Under Panes a tab moved into a thread's pane goes on into a new pane on its right (conform), and the result names that pane, where the tab is, not the thread's.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-f","kind":"file","params":{"path":"/r/t-f"}},
+                {"id":"t-g","kind":"file","params":{"path":"/r/t-g"}}
+              ],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-b",
+        "mru": ["t-f","t-a","t-g"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {"op":"move_tab","tab":"t-f","pane":"p-a"},
+  "options": {"mode":"panes"},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-n1",
+              "tabs": [{"id":"t-f","kind":"file","params":{"path":"/r/t-f"}}],
+              "active": "t-f"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [{"id":"t-g","kind":"file","params":{"path":"/r/t-g"}}],
+              "active": "t-g"
+            }
+          ],
+          "sizes": [0.25,0.25,0.5]
+        },
+        "focus": "p-n1",
+        "mru": ["t-f","t-a","t-g"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-n1",
+    "tab": "t-f",
+    "conformed": {"thread_tabs":0,"composers":0,"panes":0,"moved":1,"spaces":1}
+  }
+}
