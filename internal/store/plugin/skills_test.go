@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
@@ -167,6 +168,32 @@ func TestPluginSkillsLifecycle(t *testing.T) {
 	}
 	if p, _ := m.Snapshot().Plugin("teach"); !p.Skills[0].Enabled || !p.Skills[1].Enabled {
 		t.Errorf("choice kept over an uninstall: %+v", p.Skills)
+	}
+}
+
+// A line of a plugin's log is published on the bus by the time the action that wrote it
+// returns, with the line in the log, so that a page's watch shows it when the action resolves.
+func TestPluginLogLineIsPublishedAtOnce(t *testing.T) {
+	e, _ := skillsEnv(t)
+	m := e.start()
+	if _, err := m.Enable(t.Context(), "teach", true); err != nil {
+		t.Fatal(err)
+	}
+	sub := bus.Subscribe[plugin.Logged](e.opts.Bus, 64)
+	defer sub.Close()
+	if _, err := m.SetSkill(t.Context(), "teach", "teach-setup", false); err != nil {
+		t.Fatal(err)
+	}
+	logged := false
+	for len(sub.C()) > 0 {
+		logged = logged || (<-sub.C()).Name == "teach"
+	}
+	lines, err := m.Logs("teach", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !logged || len(lines) != 1 || lines[0].Text != "skill /teach-setup turned off" {
+		t.Errorf("published %v, log %+v", logged, lines)
 	}
 }
 

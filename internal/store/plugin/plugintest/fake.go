@@ -69,13 +69,14 @@ func (f *Fake) Remove(name string) {
 // AddLog appends log lines.
 func (f *Fake) AddLog(name string, lines ...plugin.LogLine) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.logs[name] = append(f.logs[name], lines...)
 	for _, ch := range f.follows[name] {
 		for _, l := range lines {
 			ch <- l
 		}
 	}
+	f.mu.Unlock()
+	bus.Publish(f.bus, plugin.Logged{Name: name})
 }
 
 // PutInstall adds an install's last step, and publishes it.

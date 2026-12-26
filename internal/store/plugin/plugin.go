@@ -207,6 +207,11 @@ type Changed struct{ Plugin Plugin }
 // Removed is sent when a plugin's package is gone.
 type Removed struct{ Name string }
 
+// Logged is sent when a line is added to the log of the plugin called Name. It is published as
+// itself, not as an Event: a busy plugin writes many lines, which only a reader of its log is
+// to hear of.
+type Logged struct{ Name string }
+
 func (Changed) isPluginEvent()   {}
 func (Removed) isPluginEvent()   {}
 func (*Snapshot) isPluginEvent() {}
