@@ -2595,7 +2595,7 @@ declare module "@cf/view" {
               path?: string[];
               /** One commit's changes in a checkout instead of base and head: anything Git names a commit by, compared with its first parent, or with no files for the first commit. */
               commit?: string;
-              /** The line of path to go to and mark, counted from 1 in the version that side names. One that the diff does not show, unchanged and folded or outside a pull request's patch, is not marked, and the file opens at its start. */
+              /** The line of path to go to and mark, counted from 1 in the version that side names. One that the diff does not show, unchanged and folded or outside a pull request's patch, is shown with the lines around it. */
               line?: number;
               /** The last line of a range that begins at line. */
               endLine?: number;

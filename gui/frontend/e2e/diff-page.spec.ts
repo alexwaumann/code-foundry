@@ -1,6 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
-import { mockPost, resetMock, SHOWN_PAGE } from "./fixtures";
+import { mockPost, placeInPane, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 import { diffButton, openPrPageBeside, pageIn } from "./prPages";
@@ -8,9 +7,8 @@ import { PR_PANE } from "./shell-pages";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
- * e2e/diff-viewer.spec.ts and e2e/pr-diff-tab.spec.ts, the app's own Diff tabs, against the page
- * that is to draw them: the Diff Viewer (plugins/bundled/diff-viewer) chosen for the Diff tabs, in
- * the app's panes. What only a real pane shows: the list beside or above with the pane's own
+ * e2e/diff-viewer.spec.ts and e2e/pr-diff-tab.spec.ts, the originals of the Diff tabs, against
+ * their built-in, the Diff Viewer (plugins/bundled/diff-viewer), in the app's panes. What only a real pane shows: the list beside or above with the pane's own
  * width, a long list and the commits scrolling inside themselves, the controls in reach at every
  * height, and a pull request's diff tab beside its tab.
  *
@@ -19,7 +17,6 @@ import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
  * a pull request is plugin-diff-viewer.spec.ts's.
  */
 
-const DV = bundledPlugin("diff-viewer");
 /** The page of the tab in view. */
 const viewer = (page: Page): FrameLocator => page.frameLocator(SHOWN_PAGE);
 /** The frame of the page in view, as large as the tab's body. */
@@ -42,10 +39,8 @@ async function box(at: Locator) {
   return found;
 }
 
-/** The Diff Viewer draws the Diff tabs. */
+/** The Diff Viewer draws the Diff tabs, as their built-in. */
 async function builtIn(page: Page): Promise<void> {
-  await devPlugin("/Users/dev/src/diff-viewer", DV);
-  await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
   await nativePages(page);
 }
 
@@ -101,6 +96,45 @@ const cursorInView = (page: Page) =>
 test.beforeEach(async ({ page }) => {
   await resetMock();
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+/** Picks an item of a tab's menu. */
+async function fromTabMenu(page: Page, tab: Locator, item: string): Promise<void> {
+  await tab.click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: item }).click();
+}
+
+/** A view that has the whole tab: nothing of the other is left in the flow above or below it. */
+const wholeTab = { above: 0, below: 0 };
+
+// While the user tries the built-in, the original is one switch away (PluginSurface.test.tsx has
+// the switch): what the browser shows is that the page gives way to it in the whole pane, and comes back.
+test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
+  await openDiff(page, 760);
+  const pane = paneOf(page, "p-2");
+  const tab = pane.locator('[data-testid="shell-tab"][data-kind="diff"]');
+  await fromTabMenu(page, tab, "Switch to Original");
+  await expect(pane.getByTestId("diff-surface")).toBeVisible();
+  await expect.poll(() => placeInPane(pane.getByTestId("diff-surface"))).toEqual(wholeTab);
+  // No page is in view: the thread beside is none.
+  await expect(frame(page)).toHaveCount(0);
+  await fromTabMenu(page, tab, "Switch to Built-in");
+  await expect(pane.getByTestId("diff-surface")).toHaveCount(0);
+  await expect(list(page)).toBeVisible();
+  await expect.poll(() => placeInPane(pane.getByTestId("plugin-surface"))).toEqual(wholeTab);
+});
+
+test("a commit's diff switched to the original shows that commit in the whole pane", async ({ page }) => {
+  await mockPost("compare/commits?count=5");
+  await openDiff(page, 760);
+  await commitsToggle(page).click();
+  await commitList(page).getByText("Older commit 0002").click();
+  await expect(commitBand(page)).toBeVisible();
+  const pane = paneOf(page, "p-2");
+  await fromTabMenu(page, pane.locator('[data-testid="shell-tab"][data-kind="diff"]'), "Switch to Original");
+  await expect(pane.getByTestId("diff-surface").getByRole("button", { name: "All changes" })).toBeVisible();
+  await expect.poll(() => placeInPane(pane.getByTestId("diff-surface"))).toEqual(wholeTab);
+  await expect(frame(page)).toHaveCount(0);
 });
 
 test("the list follows its pane's own width, not the window's, and keeps the file on screen", async ({ page }) => {
@@ -340,5 +374,23 @@ test("a pull request's diff opens beside its tab, a second open shows that one, 
   await page.mouse.wheel(0, 400);
   await expect.poll(() => code.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   expect(await box(viewerShown.locator("header"))).toEqual(header);
+});
+
+test("a pull request's diff switched to the original takes the whole pane, and switches back", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await builtIn(page);
+  await diffButton(await openPrPageBeside(page, PR, 760)).click();
+  await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
+  const pane = paneOf(page, PR_PANE);
+  const tab = pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]');
+  await expect((await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" })).toBeVisible();
+  await fromTabMenu(page, tab, "Switch to Original");
+  await expect(pane.getByTestId("pr-diff")).toBeVisible();
+  await expect.poll(() => placeInPane(pane.getByTestId("pr-diff"))).toEqual(wholeTab);
+  await fromTabMenu(page, tab, "Switch to Built-in");
+  await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
+  await expect((await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" })).toBeVisible();
+  // The pull request's tab behind it keeps its own surface in this pane, hidden.
+  await expect.poll(() => placeInPane(pane.getByTestId("plugin-surface").filter({ visible: true }))).toEqual(wholeTab);
 });
 

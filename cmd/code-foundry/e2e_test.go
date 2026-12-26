@@ -110,11 +110,12 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"help for a command", []string{"help", "notification", "post"}, nil, "--toast", ""},
 		{"-h on a command", []string{"notification.post", "-h"}, nil, "--body string", ""},
 		{"unknown command", []string{"bogus", "thing"}, exits(2), "", `unknown command "bogus thing"`},
-		// A bundled plugin starts disabled: its commands are not there, and what to do is said.
-		{"a disabled plugin's command", []string{"plugin", "diff-viewer", "show", "diff"}, exits(1), "",
-			"code-foundry: Diff Viewer is disabled: enable it in Settings → Plugins\n"},
-		{"help for a disabled plugin's command", []string{"help", "plugin", "diff-viewer", "show", "diff"}, exits(1), "",
-			"code-foundry: Diff Viewer is disabled: enable it in Settings → Plugins\n"},
+		// A bundled plugin starts disabled: its commands are not there, and what to do is said. A
+		// built-in is always on, so this is one that is not yet a view's built-in.
+		{"a disabled plugin's command", []string{"plugin", "projects", "show", "page"}, exits(1), "",
+			"code-foundry: Projects is disabled: enable it in Settings → Plugins\n"},
+		{"help for a disabled plugin's command", []string{"help", "plugin", "projects", "show", "page"}, exits(1), "",
+			"code-foundry: Projects is disabled: enable it in Settings → Plugins\n"},
 		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: argument "projects": name at least one project (or a root)`},
 		{"bad enum", []string{"notification.post", "x", "--level", "loud"}, exits(2), "", "want one of info, warning, error, success"},
 		{"missing the active id", []string{"terminal", "remove"}, exits(2), "", "terminal.remove: missing --terminal (default: the active terminal; there is none)"},

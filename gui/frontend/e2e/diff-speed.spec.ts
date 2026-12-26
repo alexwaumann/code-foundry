@@ -1,15 +1,14 @@
 import { writeFileSync } from "node:fs";
 import { expect, test, type Frame, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, mockPost, mockUrl, resetMock, SHOWN_PAGE } from "./fixtures";
+import { CF, mockPost, mockUrl, originalDiffViews, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 import { PRS_TAB, SLUG } from "./shell-pages";
 import { diffTab } from "./shell-surfaces";
 
 /**
- * How fast the Diff tabs are drawn by the app's own view and by the Diff Viewer, the page that is
- * to draw them: a first open, a return to the tab, a file of 5,000 changed lines and a comparison of
+ * How fast the Diff tabs are drawn by their original and by the Diff Viewer, their built-in: a
+ * first open, a return to the tab, a file of 5,000 changed lines and a comparison of
  * 500 files, for a checkout, and the first open and the return for a pull request. Opt-in, with
  * MEASURE=<file.csv>: it takes minutes, and its numbers are for a pull request's body, not a pass.
  *
@@ -28,7 +27,6 @@ import { diffTab } from "./shell-surfaces";
 
 const RUNS = Number(process.env.MEASURE_RUNS ?? 10);
 const WARM = 2;
-const DV = bundledPlugin("diff-viewer");
 const OUT = process.env.MEASURE ?? "";
 
 test.skip(!OUT, "MEASURE=<file.csv>");
@@ -97,11 +95,9 @@ function record(name: string, provider: Provider, samples: number[]) {
 async function setUp(page: Page, provider: Provider) {
   await resetMock();
   await page.addInitScript(RECORDER);
-  if (provider === "page") {
-    await devPlugin("/Users/dev/src/diff-viewer", DV);
-    await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
-    await nativePages(page);
-  }
+  // The page is the Diff tabs' built-in; the original is one switch away while the user tries it.
+  if (provider === "page") await nativePages(page);
+  else await originalDiffViews();
 }
 
 /** The window again, with the thread alone and the layout the mock was seeded with. */

@@ -216,6 +216,7 @@ const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>
   prs: { package: "pull-requests", surface: "queue" },
   pr: { package: "pull-requests", surface: "detail" },
   file: { package: "file-viewer", surface: "file" },
+  diff: { package: "diff-viewer", surface: "diff" },
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 
@@ -231,7 +232,7 @@ function unknownKind(kinds: readonly string[], known: Readonly<Record<string, un
   if (unknown.length > 0) throw new Error(`no built-in for ${unknown.join(", ")}: the kinds are ${Object.keys(known).join(", ")}`);
 }
 
-/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=prs,pr): the specs of
+/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=prs,pr,file,diff): the specs of
  * the originals that the app keeps for the user's trial draw them so. The reset puts them back. */
 export function builtInsOff(kinds: readonly string[]): void {
   unknownKind(kinds, { ...appBuiltIns, ...comingBuiltIns });

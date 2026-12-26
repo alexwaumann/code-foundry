@@ -89,6 +89,11 @@ describe("frameChordAllowed", () => {
     expect(frameChordAllowed(chord, "p-1")).toBe(want);
   });
 
+  it.each(["diff", "prdiff"])("closes a %s tab, which the Diff Viewer draws as a page", async (kind) => {
+    await layout(kind);
+    expect(frameChordAllowed("cmd+w", "p-1")).toBe(true);
+  });
+
   it("closes no terminal's tab, and no tab of a pane without the focus or in another space", async () => {
     await layout("terminal");
     expect(frameChordAllowed("cmd+w", "p-1")).toBe(false);

@@ -35,7 +35,7 @@ const diffTab = (path: string): Record<string, unknown> => ({ id: "t-diff", kind
 async function pageBesideDiff(page: Page, path: string): Promise<void> {
   await openLayout(page, rowNode([paneNode("p-1", [{ ...PROJECTS_TAB, params: { project: "repo-cf" } }]), paneNode("p-2", [diffTab(path)])], [0.55, 0.45]), "p-1");
   await expect(page.locator('[data-testid="projects-page"][data-page="project"][data-project="repo-cf"]')).toBeVisible();
-  await expect(page.getByTestId("diff-surface")).toHaveAttribute("data-path", path);
+  await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="diff"][data-active]')).toHaveCount(1);
 }
 
 // The index's rows (order, kinds, status sentences, pills, setup links, ages, no hover actions), the

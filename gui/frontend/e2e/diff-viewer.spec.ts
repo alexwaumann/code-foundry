@@ -1,11 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mockPost, resetMock } from "./fixtures";
+import { mockPost, originalDiffViews, resetMock } from "./fixtures";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
- * The Diff tab where only a real browser can tell: the file list moving between rail and top
- * with its pane's real width, and the list scrolling inside itself. Everything else is
+ * The original Diff tab, which the app keeps one switch away while the user tries the built-in
+ * (diff-page.spec.ts), where only a real browser can tell: the file list moving between rail and
+ * top with its pane's real width, and the list scrolling inside itself. Everything else is
  * src/components/diff/DiffView.test.tsx.
  */
 
@@ -26,6 +27,7 @@ const setPanelWidth = (page: Page, width: number) => setPaneSize(page, "p-2", wi
 
 test.beforeEach(async ({ page }) => {
   await resetMock();
+  await originalDiffViews();
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 

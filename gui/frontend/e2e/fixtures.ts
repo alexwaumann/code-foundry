@@ -122,6 +122,15 @@ export async function originalFileViews(): Promise<void> {
 }
 
 /**
+ * Diff tabs and the pull request and commit diffs as the app's own diff view draws them, for its
+ * specs: the app keeps it one switch away in the tab menu while the user tries the built-in Diff
+ * Viewer, and the mock without that built-in draws it as before the switch. They go with the original.
+ */
+export async function originalDiffViews(): Promise<void> {
+  await mockPost("built-ins?off=diff");
+}
+
+/**
  * Makes a fresh copy the composer's default Work in choice (the default is the project
  * folder itself), for specs that exercise the new-worktree flow: the base picker,
  * thread.new --new-worktree.

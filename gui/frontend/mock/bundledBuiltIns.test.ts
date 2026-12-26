@@ -9,13 +9,10 @@ import { World } from "./world";
 // internal/store/plugin's bundled.go includeBuiltIn: the package of a built-in view comes with the
 // app, is on from the start and asks nothing. The mock reads it from plugins/bundled as built.
 afterEach(() => {
-  delete mockBuiltIns.diff;
   resetBuiltIns();
 });
 
 it("has a built-in's bundled package from the start: on, running, asking nothing, installed with the app", () => {
-  expect(new World().plugins.pluginMsg("diff-viewer")).toBeUndefined();
-  mockBuiltIns.diff = { package: "diff-viewer", surface: "diff" };
   const p = create(PluginSchema, new World().plugins.pluginMsg("diff-viewer"));
   expect(p).toMatchObject({ enabled: true, state: PluginState.RUNNING, builtIn: true, needsConsent: false, consentText: "", dir: "", version: "0.4.0" });
   expect(p.install).toMatchObject({ kind: "bundled", source: "Code Foundry", version: "0.4.0", sha256: "" });
@@ -24,8 +21,12 @@ it("has a built-in's bundled package from the start: on, running, asking nothing
   expect(p.surfaces.map((s) => [s.id, s.builtInFor])).toEqual([["diff", "diff"]]);
 });
 
+it("has no bundled package of a view whose built-in is off (/__mock/built-ins?off=)", () => {
+  builtInsOff(["diff"]);
+  expect(new World().plugins.pluginMsg("diff-viewer")).toBeUndefined();
+});
+
 it("serves the built-in's page from its folder in plugins/bundled", async () => {
-  mockBuiltIns.diff = { package: "diff-viewer", surface: "diff" };
   const world = new World();
   const worktree = [...world.projects.values()].flatMap((p) => p.worktrees)[0]?.path ?? "";
   const ref = create(SurfaceRefSchema, { plugin: "diff-viewer", surface: "diff", target: `worktree:${worktree}` });

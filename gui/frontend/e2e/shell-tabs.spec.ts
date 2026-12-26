@@ -92,7 +92,8 @@ test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard go
   await recordCmdW(page);
   const frame = await pageIn(page, "p-1");
   const rows = frame.locator(".queue-row");
-  // The page has the keyboard (its tab pressed), its cursor on the second row; then the diff's pane.
+  // The page has the keyboard (its tab pressed), its cursor on the second row; then the diff's
+  // pane, whose page (the Diff Viewer, its built-in) takes the keyboard in turn and hands cmd+w on.
   await paneOf(page, "p-1").getByRole("tab").click();
   await expect(rows.first()).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -103,10 +104,12 @@ test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard go
   await page.keyboard.press("Meta+w");
   await expect(paneOf(page, "p-2")).toHaveCount(0);
   await expect.poll(() => cmdW(page)).toEqual([true]);
-  await expect(rows.nth(1)).toBeFocused();
+  // The diff's page went with its pane, so the Pull Requests page is found again among those shown.
+  const left = (await pageIn(page, "p-1")).locator(".queue-row");
+  await expect(left.nth(1)).toBeFocused();
   // Its keys work at once.
   await page.keyboard.press("ArrowDown");
-  await expect(rows.nth(2)).toBeFocused();
+  await expect(left.nth(2)).toBeFocused();
 });
 
 test("a gutter takes the keyboard and its arrow keys move it; a double click evens its panes", async ({ page }) => {
