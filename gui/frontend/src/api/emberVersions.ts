@@ -1,6 +1,7 @@
 import { EmberService } from "@/gen/codefoundry/v1/ember_pb";
-import type { ComparedFile, DiffSourceKind, EmberVersionFiles, FileChange, ResolvedSource } from "@/pagelib/operations";
-import { toSidesView, type CompareFileSidesView, type CompareSource, type CompareView, type ResolvedSourceView } from "./compare";
+import type { EmberVersionFiles } from "@/pagelib/operations";
+import { toComparison } from "./changes";
+import { toSidesView, type CompareFileSidesView, type CompareView } from "./compare";
 import { daemon } from "./endpoint";
 import { read } from "./reads";
 
@@ -28,42 +29,8 @@ export async function getEmberVersion(taskId: string, version: number, signal?: 
   return toVersionView(await read("ember.task.version", { id: taskId, version }, { signal }));
 }
 
-/** The git letter the Diff tab shows for each kind of change. */
-const LETTER: Readonly<Record<FileChange, string>> = {
-  added: "A", modified: "M", deleted: "D", renamed: "R", copied: "C", "type-changed": "T", conflicted: "U", untracked: "?",
-};
-
-/** What the Diff tab calls a side, as the daemon's comparison named it (project.comparison.resolve). */
-function sideOf(s: ResolvedSource): ResolvedSourceView {
-  const source: Readonly<Record<DiffSourceKind, CompareSource>> = {
-    "merge-base": { kind: "merge-base" }, "working-tree": { kind: "working" }, index: { kind: "staged" }, ref: { kind: "ref", ref: s.ref ?? "" }, empty: { kind: "ref", ref: "" },
-  };
-  const label: Readonly<Record<DiffSourceKind, string>> = {
-    "merge-base": s.ref ?? "HEAD", "working-tree": "Working tree", index: "Staged", ref: s.ref ?? "", empty: "Empty tree",
-  };
-  return { source: source[s.kind], label: label[s.kind], sha: s.commit ?? "" };
-}
-
-function fileOf(f: ComparedFile): CompareView["files"][number] {
-  return {
-    path: f.path, oldPath: f.oldPath ?? "", status: LETTER[f.status], added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
-    ...(f.baseMode && f.headMode && { mode: { from: f.baseMode, to: f.headMode } }),
-  };
-}
-
 export function toVersionView(v: EmberVersionFiles): CompareView {
-  return {
-    files: v.items.map(fileOf),
-    truncated: v.more,
-    totalFiles: v.totals.files,
-    totalAdded: v.totals.added,
-    totalDeleted: v.totals.deleted,
-    base: sideOf(v.base),
-    head: sideOf(v.head),
-    baseRef: v.base.kind === "merge-base" ? (v.base.ref ?? "") : "",
-    error: v.error ?? "",
-    skippedNames: v.skippedNames,
-  };
+  return toComparison(v, v.more);
 }
 
 /**
