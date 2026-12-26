@@ -116,6 +116,12 @@ describe("a page document loaded at the press", () => {
     expect(takePrimes(next)).toEqual([]);
   });
 
+  it("is the diff view's for a comparison read ahead, with that read", () => {
+    preloadFor("diff.get", '{"project":"p1","worktree":"/w"}');
+    const id = takePreloaded(srcDoc, "pkg-1")?.id ?? "";
+    expect(takePrimes(id)).toEqual([{ command: "diff.get", argsJson: '{"project":"p1","worktree":"/w"}' }]);
+  });
+
   it("is one at most: the same press keeps it, a press on another package replaces it", () => {
     preloadFor("pr.get");
     preloadFor("pr.open");

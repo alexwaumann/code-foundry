@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { listPace } from "@/lib/pace";
 import { ask, Cancelled, useInstance } from "./ask";
+import { comparisonRead, sideName } from "./comparisonRead";
 import { bytes, client } from "./client";
 import type { DiffFile, LineSide } from "./Diff";
 import { Failure } from "./fileParts";
@@ -63,19 +64,6 @@ interface Held {
 }
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
-/** A side as "diff.get" and "diff.file" name it. A ref that has the name of a side's word is the commit it names (~0). */
-function sideName(source: DiffSource): string {
-  switch (source.kind) {
-    case "working-tree": return "working";
-    case "index": return "staged";
-    case "merge-base": case "empty": return source.kind;
-    default: {
-      const ref = source.ref ?? "";
-      return /^(?:working|staged|merge-base|empty)$/.test(ref) ? `${ref}~0` : ref;
-    }
-  }
-}
-
 /** The side can never be another one, so nothing needs to be watched for it. */
 const isFixed = (source: DiffSource | undefined) => source?.kind === "empty" || (source?.kind === "ref" && COMMIT.test(source.ref ?? ""));
 
@@ -192,10 +180,7 @@ function openComparison(key: string) {
       const compared: ComparedFile[] = [];
       let etag: string | undefined;
       for (let after: string | undefined, more = true; more; more = after !== undefined) {
-        const { project, worktree, base, head, paths } = target;
-        const page = await ask("diff.get", {
-          project, worktree, ...(base && { base: sideName(base) }), ...(head && { head: sideName(head) }), ...(paths && { paths: [...paths] }), ...(after !== undefined && { after }),
-        }, signal);
+        const page = await ask("diff.get", comparisonRead(target, after), signal);
         if (signal.aborted) return;
         compared.push(...page.items);
         etag = page.etag;

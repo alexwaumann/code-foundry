@@ -191,6 +191,18 @@ describe("a read", () => {
     await expect(read).resolves.toEqual({ ok: true, data: "own" });
   });
 
+  it("asks for itself when a watch of the same had its own answer after the value came", async () => {
+    const { cf, channel, reads, watched, shown } = made(primes);
+    shown();
+    cf.watch("pr.get", args, () => undefined);
+    await settled();
+    channel.receive("primed", { name: "pr.get", args, result: whole });
+    channel.receive("resource", { values: [{ id: watched()[0]?.id, result: { ok: true, data: { work: "newer" } } }] });
+    void cf.read("pr.get", args);
+    await settled();
+    expect(reads()).toHaveLength(1);
+  });
+
   it("with a select, or of other arguments, does not wait", async () => {
     const { cf, reads, shown } = made(primes);
     shown();

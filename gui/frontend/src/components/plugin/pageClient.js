@@ -501,7 +501,12 @@
       const at = resources.get(id);
       if (at && !primedTelling) {
         at.primed = false;
-        if (primed.size) primed.delete(primeKey(at.name, at.args));
+        // Its own answer may be newer than what came with the mount: no watch or read takes that now.
+        if (primed.size || primedReads.size) {
+          const key = primeKey(at.name, at.args);
+          primed.delete(key);
+          primedReads.delete(key);
+        }
       }
       loading.delete("resource:" + String(id));
       if (at) delete at.later;
