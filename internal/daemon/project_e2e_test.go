@@ -213,7 +213,7 @@ func TestProjectEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Asked for, not left to FSEvents: fseventsd can take over ten seconds on a busy machine.
-	// That a real stream reaches the store is TestStreamSeesNestedEdits'.
+	// That a real stream reaches the store is TestFSEventsNestedEdits'.
 	invoke(nil, "git.fetch", map[string]string{"project": id})
 	waitFor("worktree_updated dirty", func(ev *v1.ProjectEvent) bool {
 		w := ev.GetWorktreeUpdated()

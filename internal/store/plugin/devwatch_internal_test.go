@@ -84,10 +84,13 @@ func TestExecSkip(t *testing.T) {
 
 func TestScanDevTooManyFiles(t *testing.T) {
 	dir := t.TempDir()
-	for i := range devWatchMaxFiles + 1 {
-		write(t, filepath.Join(dir, fmt.Sprintf("d%d/f%d", i%50, i)), "x")
+	for i := range 6 {
+		write(t, filepath.Join(dir, fmt.Sprintf("d%d/f%d", i%2, i)), "x")
 	}
-	if _, err := scanDev(devWatchConfig{dir: dir}, nil); !errors.Is(err, errTooManyFiles) {
+	if _, err := scanDev(devWatchConfig{dir: dir, maxFiles: 6}, nil); err != nil {
+		t.Fatalf("at the cap: %v", err)
+	}
+	if _, err := scanDev(devWatchConfig{dir: dir, maxFiles: 5}, nil); !errors.Is(err, errTooManyFiles) {
 		t.Fatalf("scan: %v", err)
 	}
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Go tests (`make go-test`, in make check and in the sweep): go test -race over
-# both modules, with the slow packages split.
+# both modules, with the slow packages split. `scripts/go-test.sh fsevents` runs only the tests
+# on a real FSEvents stream (make fsevents-test).
 #
 # go test runs packages side by side but, without t.Parallel, one package's tests one
 # after another, and three packages hold most of the suite's time in hundreds of short
@@ -19,6 +20,9 @@
 #                                    splitting.
 #   CHECK_CORES                      the cores to size by: make check sets it to the
 #                                    check's share of the machine. Unset: all of them.
+#   FSEVENTS_RAN                     1: make check's fsevents-test step has run the tests on a
+#                                    real FSEvents stream (TestFSEvents…), which are left out
+#                                    here. Unset: they run here with the rest.
 set -euo pipefail
 
 # The race detector, but not in SQLite's translated C (a quarter of a million lines) and
@@ -26,6 +30,13 @@ set -euo pipefail
 # suite's CPU time. Their Go driver, modernc.org/sqlite itself, stays in: it is what reads a query's
 # arguments, so a []byte changed meanwhile is still reported, as is any race in our code.
 RACE=(-race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false)
+
+# The tests on a real FSEvents stream, alone and before anything else (make fsevents-test): their waits have no limit
+# of their own, and three minutes holds the longest late event seen (67 s) with room.
+if [ "${1:-}" = fsevents ]; then
+  exec go test "${RACE[@]}" -timeout 3m -run '^TestFSEvents' ./internal/store/project
+fi
+
 
 # go takes a -gcflags pattern that matches nothing without a word, so look at what it
 # compiled: expect_race <yes|no> <package> <function> fails unless the function calls the
@@ -48,6 +59,10 @@ expect_race yes ./internal/db '\.OpenWith$'
 # weekly run, which would cancel the job with no log. No test waits for a time of its own
 # instead; one starved check's slowest package took about 6 minutes.
 TIMEOUT=(-timeout 10m)
+
+# The real-FSEvents tests, when the check's step has run them (Makefile fsevents-test).
+SKIP=()
+[ "${FSEVENTS_RAN:-}" = 1 ] && SKIP=(-skip '^TestFSEvents')
 
 SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:4 internal/store/gh:2}"
 cores="${CHECK_CORES:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
@@ -79,6 +94,9 @@ for entry in $SPLIT; do
   if ! list="$(go test "${RACE[@]}" -list '^(Test|Example|Fuzz)' "./$pkg" 2>/dev/null | grep -E '^(Test|Example|Fuzz)')"; then
     continue
   fi
+  if [ ${#SKIP[@]} -gt 0 ] && ! list="$(printf '%s\n' "$list" | grep -v '^TestFSEvents')"; then
+    continue
+  fi
   split_pkgs+=("$pkg")
   total="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
   covered=0
@@ -101,7 +119,7 @@ for pkg in ${split_pkgs[@]+"${split_pkgs[@]}"}; do
   rest="$(printf '%s\n' "$rest" | grep -v -E "/$pkg\$")"
 done
 # shellcheck disable=SC2086 # one argument per package
-job rest go test "${RACE[@]}" "${TIMEOUT[@]}" $rest
+job rest go test "${RACE[@]}" "${TIMEOUT[@]}" ${SKIP[@]+"${SKIP[@]}"} $rest
 # The part of the GUI that only `make gui-drive` has.
 job drive go test "${RACE[@]}" "${TIMEOUT[@]}" -tags mcp -run '^TestDrive' ./gui
 # pluginsdk/ is its own module, so ./... does not reach it.

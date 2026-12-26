@@ -166,7 +166,17 @@ func (h *harness) close() {
 // waitFor returns the first event matching pred, failing after timeout.
 func (h *harness) waitFor(what string, pred func(Event) bool) Event {
 	h.t.Helper()
-	deadline := time.After(10 * time.Second)
+	return h.waitUntil(time.After(10*time.Second), what, pred)
+}
+
+// waitForLate is waitFor without a limit, for what a real FSEvents event leads to.
+func (h *harness) waitForLate(what string, pred func(Event) bool) Event {
+	h.t.Helper()
+	return h.waitUntil(nil, what, pred)
+}
+
+func (h *harness) waitUntil(deadline <-chan time.Time, what string, pred func(Event) bool) Event {
+	h.t.Helper()
 	for {
 		select {
 		case ev := <-h.sub.C():

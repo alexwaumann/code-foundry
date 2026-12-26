@@ -182,10 +182,11 @@ check-unlocked:
 	@scripts/check-commits.sh
 	@scripts/check-oldest-daemon.sh
 	@scripts/attest.sh start
+	@$(MAKE) --no-print-directory fsevents-test
 	@$(MAKE) --no-print-directory go-lint mockgen-check
 	@if scripts/check-scope.sh frontend; then \
-		$(MAKE) --no-print-directory pagelib-check && scripts/check-side.sh "$(MAKE)"; \
-	else $(MAKE) --no-print-directory go-test; fi
+		$(MAKE) --no-print-directory pagelib-check && FSEVENTS_RAN=1 scripts/check-side.sh "$(MAKE)"; \
+	else FSEVENTS_RAN=1 $(MAKE) --no-print-directory go-test; fi
 	@scripts/attest.sh record
 
 ## starve: the whole check, round after round, on a machine slowed on purpose, to find a test that
@@ -280,6 +281,16 @@ fuzz:
 # go test -race over both modules, the slow packages split into groups that run side by
 # side (scripts/go-test.sh). GO_TEST_SPLIT= runs them whole. The text search tests run
 # the pinned ripgrep (ripgreptest.Real).
+# fsevents-test: the tests on a real FSEvents stream (TestFSEvents…), which make check runs
+# first and alone. fseventsd serves the whole Mac, and the check's own builds and tests keep it
+# so busy that an event comes a minute late: alone, a machine whose service is behind costs a
+# check a minute, not the whole run. requireFSEvents waits up to two minutes for the service to
+# deliver at all, and says so if it does not. The tests' waits have no limit of their own: this
+# -timeout (scripts/go-test.sh) ends one that never comes. go-test leaves them out after this step (FSEVENTS_RAN);
+# run by hand, it and go test run them with the rest.
+fsevents-test:
+	@scripts/go-test.sh fsevents
+
 go-test: gui-dist-stub ghostty-vt whisper-cpp ripgrep
 	@CODE_FOUNDRY_RG_BIN="$(RIPGREP_BIN)" scripts/go-test.sh
 

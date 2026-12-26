@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -26,7 +27,7 @@ import (
 const (
 	// DefaultDevWatchInterval is how often a watched dev folder is scanned.
 	DefaultDevWatchInterval = 500 * time.Millisecond
-	// devWatchMaxFiles caps a watched folder: over it the watch stops.
+	// devWatchMaxFiles caps a watched folder: over it the watch stops (devWatchConfig.maxFiles).
 	devWatchMaxFiles = 5000
 	// devStartWait bounds how long a build's restart is waited for beyond InitTimeout.
 	devStartWait = 2 * time.Second
@@ -116,7 +117,7 @@ func scanDev(cfg devWatchConfig, prev devScan) (devScan, error) {
 		if !d.Type().IsRegular() {
 			return nil // directories are walked; symlinks and the rest are not followed
 		}
-		if len(out) >= devWatchMaxFiles {
+		if len(out) >= cfg.fileCap() {
 			return errTooManyFiles
 		}
 		fi, err := d.Info()
@@ -193,7 +194,13 @@ func realTimer(d time.Duration) (<-chan time.Time, func()) {
 type devWatchConfig struct {
 	dir, build, skip, command string
 	frontend, hybrid          bool
+	// maxFiles is the cap, devWatchMaxFiles when 0: a test sets a small one rather than write
+	// thousands of files, each an event for the whole Mac's fseventsd.
+	maxFiles int
 }
+
+// fileCap is the folder's cap.
+func (c devWatchConfig) fileCap() int { return cmp.Or(c.maxFiles, devWatchMaxFiles) }
 
 // devConfig is how the folder dir is watched and built, by the last manifest of it that was not
 // refused: a typo says nothing about what there is to build. With none yet (the zero manifest)
@@ -420,8 +427,8 @@ func (w *devWatcher) run(ticks <-chan time.Time) {
 		s, err := scanDev(cfg, cache)
 		switch {
 		case errors.Is(err, errTooManyFiles):
-			logs.add("host", "", fmt.Sprintf("stopped watching %s: it has over %d files (bin, dist, node_modules and dot entries are skipped)", cfg.dir, devWatchMaxFiles))
-			w.m.update(w.name, nil, func(e *entry) { e.devWatchOff = "over " + fmt.Sprint(devWatchMaxFiles) + " files" })
+			logs.add("host", "", fmt.Sprintf("stopped watching %s: it has over %d files (bin, dist, node_modules and dot entries are skipped)", cfg.dir, cfg.fileCap()))
+			w.m.update(w.name, nil, func(e *entry) { e.devWatchOff = "over " + fmt.Sprint(cfg.fileCap()) + " files" })
 			return nil, false
 		case err != nil:
 			s = cache // the folder is unreadable for now: no change
