@@ -9,6 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -54,6 +55,54 @@ func TestBuiltInIsOnWithoutConsent(t *testing.T) {
 	res, err := m.Enable(t.Context(), "views", false)
 	if err != nil || res.NeedsConsent || !res.Plugin.Enabled {
 		t.Fatalf("enable asks nothing: %+v %v", res, err)
+	}
+}
+
+// A built-in's surface has no show command, since the app's command for its view opens it; the
+// package's other surfaces keep theirs, and a package that is not a built-in has one for each.
+func TestBuiltInSurfaceHasNoShowCommand(t *testing.T) {
+	for name, c := range map[string]struct {
+		views        map[string]plugin.BuiltIn
+		detail, list bool
+	}{
+		"built-in":     {prView, false, true},
+		"not built-in": {map[string]plugin.BuiltIn{}, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := builtInEnv(t)
+			e.opts.BuiltIns = c.views
+			e.start()
+			if len(c.views) == 0 {
+				if _, err := e.m.Enable(t.Context(), "views", true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.waitState("views", plugin.StateRunning)
+			if _, ok := e.reg.Get(plugin.ShowCommand("views", "detail")); ok != c.detail {
+				t.Errorf("show.detail registered %v, want %v", ok, c.detail)
+			}
+			if _, ok := e.reg.Get(plugin.ShowCommand("views", "board")); ok != c.list {
+				t.Errorf("show.board registered %v, want %v", ok, c.list)
+			}
+		})
+	}
+}
+
+// plugin.open refuses a built-in's surface, which is the app's own view, and names the command that
+// opens that view; the package's other surfaces open as tabs.
+func TestBuiltInSurfaceOpensNoTab(t *testing.T) {
+	e := builtInEnv(t)
+	store := layouttest.New(nil)
+	store.Put(stateOf(t, `{"v":1,"current_space":"sp-a","default_space":"sp-a","spaces":[{"id":"sp-a","name":"Main","focus":"p-1","root":{"t":"pane","id":"p-1","active":"t-1","tabs":[{"id":"t-1","kind":"thread","thread":"s-1"}]}}]}`))
+	e.opts.Tabs = tabsOver{store}
+	e.start()
+	e.waitState("views", plugin.StateRunning)
+	_, err := e.m.OpenPluginTab(t.Context(), plugin.SurfaceRef{Plugin: "views", Surface: "detail"}, plugin.Placement{})
+	if !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "views.detail is the app's own pull request details, with no tab of its own: pr.open opens it") {
+		t.Errorf("open detail: %v", err)
+	}
+	if _, err := e.m.OpenPluginTab(t.Context(), plugin.SurfaceRef{Plugin: "views", Surface: "board"}, plugin.Placement{}); err != nil {
+		t.Errorf("open board: %v", err)
 	}
 }
 

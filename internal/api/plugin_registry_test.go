@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // installFake is plugintest.Fake plus the registry half (plugin.Installer).
@@ -166,5 +167,17 @@ func TestHeldUpdateToProto(t *testing.T) {
 	}
 	if pluginToProto(helloPlugin()).GetHeldUpdate() != nil {
 		t.Error("held update without one")
+	}
+}
+
+// A view's built-in surface names no show command, since the app's command for the view opens it;
+// its package's other surfaces keep theirs.
+func TestBuiltInSurfaceShowsNoCommand(t *testing.T) {
+	p := helloPlugin()
+	p.Manifest.Surfaces = append(p.Manifest.Surfaces, pluginsdk.SurfaceSpec{ID: "detail", Title: "Detail", Scope: "pr", Provides: "pr"})
+	p.BuiltIn = map[string]string{"detail": "pr"}
+	out := pluginToProto(p).GetSurfaces()
+	if len(out) != 2 || out[0].GetShowCommand() != "plugin.hello.show.main" || out[1].GetShowCommand() != "" || out[1].GetBuiltInFor() != "pr" {
+		t.Errorf("surfaces = %v", out)
 	}
 }

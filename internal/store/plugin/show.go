@@ -146,10 +146,15 @@ func (m *Manager) commandWhen(src string) (func(command.Context) bool, func(comm
 		func(uctx command.Context) string { return m.evalPredicate(p, uctx).reason }
 }
 
-// showCommands are a manifest's plugin.<name>.show.<surface> commands.
+// showCommands are a manifest's plugin.<name>.show.<surface> commands. A surface that is a view's
+// built-in has none: the app's command for the view opens it (pr.dashboard.open, diff.open, ...),
+// and a second "Show" row would open the same view as a tab of its own.
 func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Command {
 	out := make([]command.Command, 0, len(mf.Surfaces))
 	for _, s := range mf.Surfaces {
+		if m.builtIn[name][s.ID] != "" {
+			continue
+		}
 		spec := s
 		if spec.Scope == "" {
 			spec.Scope = pluginsdk.ScopeThread

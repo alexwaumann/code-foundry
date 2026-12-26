@@ -276,6 +276,17 @@ describe("PluginSurface's own states", () => {
     expect(surfaces.streams).toEqual([]);
   });
 
+  it("a tab of a surface from before it became a view's built-in, which has no show command: not the opening bars, Not available here", async () => {
+    const builtIn: PluginView = { ...hello, enabled: true, state: "running", builtIn: true, surfaces: hello.surfaces.map((s) => (s.id === "demo" ? { ...s, showCommand: "", builtInFor: "pr" } : s)) };
+    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [builtIn] }));
+    useCommandsStore.setState({ commands: daemon.commands.filter((c) => c.name !== "plugin.hello.show.demo") });
+    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
+    await tick();
+    expect(within(surface()).getByTestId("plugin-unavailable")).toBeTruthy();
+    expect(within(surface()).queryByTestId("plugin-opening")).toBeNull();
+    expect(surfaces.streams).toEqual([]);
+  });
+
   it("a surface no installed plugin offers is gone, with no body", () => {
     render(<PluginSurface tab={makeTab("plugin.hello.gone", "Gone")} />);
     expect(screen.getByTestId("plugin-missing").textContent).toContain("The plugin hello is not installed, or no longer offers gone.");
