@@ -1,3 +1,4 @@
+import { age, key, statusLabel } from "./model.js";
 // Keep the dashboard's reading order independent of its shrink order. The
 // same tracks drive the header and every virtualized row of a section.
 const tracks = {
@@ -45,4 +46,26 @@ export function checksBadge(c) {
     if (c.state === "pending" || c.state === "expected")
         return { tone: "warning", text: "pending" };
     return { tone: "success", text: (c.passed + c.skipped) + "/" + c.total + " passed" };
+}
+/** What Reason says. */
+export function reasonText(reason) {
+    return reason === "Approved" ? "You approved" : reason === "Commented" ? "You commented" : reason ?? "";
+}
+/** The words of a row's cells, as Cells draws them: what ⌘F finds in a row that is not drawn (VirtualList's getText). */
+export function rowText(layout, { pr, reason, status }, viewer, now) {
+    const words = {
+        Repository: pr.repo.split("/").at(-1) ?? "",
+        "#": "#" + pr.number,
+        Author: viewer && pr.author?.login.toLowerCase() === viewer.toLowerCase() ? "you" : pr.author?.login || "ghost",
+        Title: (pr.draft ? "DRAFT " : "") + (pr.title || key(pr)),
+        Why: reasonText(reason),
+        "Your review": reasonText(reason),
+        Status: statusLabel(status.label),
+        Checks: checksBadge(pr.checks).text,
+        Comments: pr.partial ? "" : String(pr.commentCount + pr.reviewCount),
+        Diff: pr.partial ? "" : "+" + pr.additions.toLocaleString() + " −" + pr.deletions.toLocaleString(),
+        Age: age(pr.updatedAt, now),
+        Merged: age(pr.mergedAt || pr.updatedAt, now),
+    };
+    return layout.names.map(n => words[n]).filter(Boolean).join(" ");
 }

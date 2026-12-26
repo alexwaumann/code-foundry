@@ -1,29 +1,46 @@
 import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemContent as Content, DropdownMenuLabel as Label, DropdownMenuSeparator as Separator, DropdownMenuShortcut } from "@cf/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw } from "@cf/icons";
+import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
-import { useDetail } from "./data.js";
-import { missingText, type Missing } from "./detail.js";
+import { useDetail, useRow } from "./data.js";
+import { missingText, seedDetail, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
-import { Files } from "./files.js";
-import { activity, address, age, type Location } from "./model.js";
+import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
 import { useFeedback } from "./compose.js";
 import { reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
+import { Loading, Seeded } from "./seed.js";
 
 type Actions = ReturnType<typeof useActions>;
+
+/** on, once it has been for ms: a refresh that is taking its time, and not each one. */
+function useLate(on: boolean, ms: number) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const id = setTimeout(() => setLate(true), ms);
+    return () => { clearTimeout(id); setLate(false); };
+  }, [on, ms]);
+  return on && late;
+}
 
 function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable, missing }: {
   login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean; missing?: Missing;
 } & MetadataProps) {
-  // This component is keyed by the source. Drop local values when the
-  // authoritative description changes, including a change to task order.
+  // Ticks not yet in the description; dropped when the description changes, which may also
+  // reorder its tasks. Not by a key on this component: that would draw the whole Overview
+  // again and lose the page's scroll.
   const [checked, setChecked] = useState(new Map<number, boolean>());
+  const [body, setBody] = useState(detail.body);
+  if (body !== detail.body) {
+    setBody(detail.body);
+    setChecked(new Map());
+  }
   const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
   const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
@@ -51,16 +68,15 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
 const threadActions = [["ask", "Ask a question"], ["explain", "Explain this PR"], ["findings", "Fix findings"]] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
-  const { detail: d, error, loading, missing } = useDetail(prTarget);
+  const { detail: d, error, code, loading, missing } = useDetail(prTarget);
+  const row = useRow(prTarget);
   const snapshot = useView();
   const viewer = useResource("pr.list", snapshot?.reads.includes("pr.list") ? { relation: "authored" } : null, { select: ["authenticated", "error", "account.login"] });
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
   const available = snapshot?.commands.includes("pr.task") ? threadActions : [];
-  const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
-  const [, selectFile] = useDraft("file", "");
-  const [location, locate] = useState<Location>();
-  const hasFiles = snapshot?.reads.includes("diff.get");
-  const section = tab === "files" && !hasFiles ? "overview" : tab;
+  const [tab, setTab] = useDraft<"overview" | "activity">("tab", "overview");
+  // A tab of an older version may have kept "files": the changes are the app's diff tab now.
+  const section = tab === "activity" ? "activity" : "overview";
   const now = useClock();
   const actions = useActions();
   const { run, busy, message } = actions;
@@ -68,11 +84,12 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const [oldest, order] = useDraft("oldest", false);
   const timeline = useMemo(() => d && !missing && section === "activity" ? activity(d, oldest) : undefined, [d, missing, section, oldest]);
   function switchTab(next: typeof tab) {
-    if (next !== "files") locate(undefined);
     if (next !== section) window.scrollTo(0, 0);
     setTab(next);
   }
-  const diff = (path?: string) => void run("diff", () => view.invoke("diff.open", { ...prTarget, ...(path && { path: [path] }) }));
+  // The Diff tab marks a line of path when given one (and side, the version it counts in).
+  const diff = (path?: string, at?: { line: number; side: "base" | "head" }) =>
+    void run("diff", () => view.invoke("diff.open", { ...prTarget, ...(path && { path: [path] }), ...at }));
   const external = (url: string) => void run("link", () => view.invoke("url.open", { url }));
   function follow(url: string) {
     const ref = parsePullRequestUrl(url);
@@ -84,15 +101,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     void run("open", () => hosted ? view.invoke("pr.open", next) : view.invoke("plugin.open", { view: "detail", ...next }));
   }
   const links: Links = {
-    thread: t => {
-      if (!hasFiles || !commit?.sha || t.outdated || t.line < 1 || !t.side) {
-        diff(t.path);
-        return;
-      }
-      locate({ path: t.path, line: t.line, side: t.side, head: commit.sha, at: Date.now() });
-      selectFile(t.path);
-      setTab("files");
-    },
+    // An outdated thread's line is where it was written, which the diff no longer has: the file alone.
+    thread: t => diff(t.path, !t.outdated && t.line > 0 && t.side ? { line: t.line, side: t.side } : undefined),
     external, github: () => external(address(prTarget)),
     markdown: { image: attachment, linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
   };
@@ -108,13 +118,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     return () => document.removeEventListener("keydown", shortcut);
   });
   const stale = error || d?.error;
-  const title = pr?.title;
-  // The tab says which pull request this is: "#12 Fix the parser".
-  useEffect(() => { if (title) view.setTitle?.("#" + prTarget.number + " " + title, snapshot?.instance); }, [title, prTarget.number]);
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
-  // The patch is one click away, for the Files tab and the app's own diff tab.
-  const headSha = fresh && hasFiles ? d.commit.sha : "", baseSha = commit?.baseSha;
+  // The patch is one click away, for the diff tab that Diff opens.
+  const headSha = fresh && snapshot?.reads.includes("diff.get") ? d.commit.sha : "", baseSha = commit?.baseSha;
   useEffect(() => headSha && baseSha ? view.prefetch("diff.get", { ...prTarget, head: headSha, base: baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
@@ -127,6 +134,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const comment = useFeedback("comment", d, prTarget, login, writable && !!granted.comment, actions);
   const review = useFeedback("review", d, prTarget, login, writable && !!granted.review, actions);
   const refreshing = busy === "refresh" || !!d?.refreshing;
+  // A copy the app is still refreshing, as the original says it after two seconds: quiet, and nothing on a normal open.
+  const updating = useLate(!!d?.refreshing && !stale, 2000);
   function refresh() { void run("refresh", () => view.read("pr.get", { ...prTarget, fresh: true }, { select: ["fetchedAt"] }), "Refreshed"); }
   useEffect(() => view.setTabMenu?.([
     { id: "refresh", label: "Refresh", disabled: !!busy || refreshing, onSelect: refresh },
@@ -173,23 +182,25 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     disabled={!!busy || !writable} onClick={review.open}>
     <Eye />{review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"}
   </Button>;
+  const tabs = { label: "Pull request", value: section, onChange: switchTab,
+    items: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }] } as const;
   return <div className="review">
-    {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.error || "Refresh failed."}</p>}
+    {/* Without the pull request the page says what went wrong in its place: not found, or cannot load. */}
+    {stale && pr && <p className="alert warning" role="alert">Last known version. {stale}</p>}
     {missing && pr && <p className="alert warning" role="alert">{missingText(missing)}</p>}
     {message}
-    {!pr || !commit ? <>
-      <header className="headline queue-title"><span className="repo">{prTarget.repo} #{prTarget.number}</span>
-        <Button className="push" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button></header>
-      <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
-        detail={stale ? "Check your GitHub connection and refresh." : undefined} />
-    </> : <>
+    {!pr || !commit ? code === "not-found" ?
+      <Empty page icon={SearchX} title="Pull request not found" detail={prTarget.repo + "#" + prTarget.number + " does not exist, or this GitHub account cannot see it."} /> :
+      row && !row.partial && row.state ? <Seeded pr={row} failed={loading ? undefined : stale} tabs={tabs}
+        requirements={<Requirements seeded detail={seedDetail(row)} target={prTarget} links={links} login={login} actions={actions} writable={false} />}
+        diff={<Button variant="outline" size="xs" className="push diff" disabled={!!busy} onClick={() => diff()}><FileDiff />Diff</Button>} /> :
+      stale && !loading ? <Empty page icon={TriangleAlert} title="Cannot load this pull request" detail={stale}>
+        <Button className="retry" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button>
+      </Empty> : <Loading /> : <>
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted}
         menu={menu} review={reviewButton} />
       <div className="detail-nav">
-        <SegmentedTabs<typeof tab> label="Pull request" value={section} onChange={switchTab} items={[
-          { id: "overview", label: "Overview" }, { id: "activity", label: "Activity" },
-          ...(hasFiles ? [{ id: "files" as const, label: "Files" }] : []),
-        ]} />
+        <SegmentedTabs<typeof tab> {...tabs} />
         {timeline && <>
           <span className="activity-count muted text-caption">
             <History />{timeline.length} {timeline.length === 1 ? "entry" : "entries"} · <GitCommitHorizontal />{commit.commits.total}
@@ -198,18 +209,15 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
             <ArrowDownUp /><span>{oldest ? "Oldest first" : "Newest first"}</span>
           </button>
         </>}
-        <Button variant="outline" size="xs" className="push diff" title={commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions} disabled={!!busy} onClick={() => diff()}>
+        {updating && <span className="push muted text-caption updating" role="status">Updating…</span>}
+        <Button variant="outline" size="xs" className={(updating ? "" : "push ") + "diff"} title={commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions} disabled={!!busy} onClick={() => diff()}>
           <FileDiff />Diff <span className="muted file-count">{commit.changedFiles} {commit.changedFiles === 1 ? "file" : "files"}</span><Changes pr={commit} />
         </Button>
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.error || "Sign in to GitHub to post feedback."}</p>}
-      {section === "files" ? commit.sha ?
-        <Files target={{ ...prTarget, headSha: commit.sha, baseSha: commit.baseSha }} diff={diff}
-          location={location?.head === commit.sha ? location : undefined} clearLocation={() => locate(undefined)} /> :
-        <Empty title="Refresh to load the latest commit" /> :
-        section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
+      {section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
         <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
-        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
+        <Description detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
           manage={access?.request && granted.reviewers && <ReviewerPicker key={login}
             detail={d} target={prTarget} login={login} writable={writable} actions={actions} />} />}
     </>}

@@ -5,9 +5,10 @@ The app supplies GitHub data, the theme, React, icons and Markdown.
 You can run the packaged UI without a build step.
 
 Enable the plugin in Settings → Plugins. Open **Show Pull Requests Preview**
-from the command palette to try it separately. The tab is named after the
-open pull request, and in a pane the next one opens in the same document,
-as files and diffs do. In a standalone queue, a
+from the command palette to try it separately. The tab is named by the
+pull request's number, as the app's own tab is, and in a pane the next one
+opens in the same document, as files and diffs do. While a pull request
+loads, the tab shows what the app already knows of it. In a standalone queue, a
 row opens this package's own Review tab. Choose **Open in app** to go to
 the usual PR tab. When you choose the dashboard under **Default views**,
 rows respect the separate preference for individual PRs. Right-click the tab and
@@ -18,7 +19,8 @@ actions on the queue.
 Select the search icon or press `/` to filter by repository, author,
 title, branch, status or number. Navigate with the arrow keys or J and K, Home and End,
 then press Enter to open. ⌘Enter and ⌘click open a PR on GitHub.
-Arrow down from search to focus the first match. **Needs action** combines
+Arrow down from search to focus the first match. ⌘F finds rows that are
+scrolled out of view too. **Needs action** combines
 review requests with blocked authored pull requests. Select a summary
 to narrow the list. Select it again or press Escape to go back.
 Move across either chart with the pointer or arrow keys for both counts.
@@ -47,8 +49,8 @@ for individual runs. Use **⋯** to convert to draft or close. Depending on your
 you can mark ready, reopen, merge, set or cancel auto-merge, or create
 a revert PR. Choosing a method makes it this plugin's default for the repository.
 As in Original, **Delete remote branch** starts checked when eligible.
-Uncheck it to keep the branch. Code Foundry confirms the target and
-action. The host PR tab follows a successful revert. A standalone view
+Uncheck it to keep the branch. **Merge** in that dialog merges: it is the
+confirmation, so Code Foundry asks nothing more. The host PR tab follows a successful revert. A standalone view
 offers **Open #…**.
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
@@ -57,13 +59,8 @@ also offer an agent task for a specific issue or a read-only review.
 Code Foundry collects questions and destinations and checks the request
 when you confirm.
 
-Version 0.5 adds **Files**. Filter changed files, select a path and
-switch between unified and split views. The bars between the changes show
-the lines they stand for. **Show context** shows all of them, read from the
-file at the PR head. **Open diff** goes to the selected file in the app's full viewer.
-**Diff** resumes the previous file. Select a review location to jump to
-the commented line in Files. Outdated or unpositioned threads open the
-file in the host diff.
+**Diff** opens the changes in the app's diff tab. Select a review location
+to open its file there, with its line marked unless the thread is outdated.
 
 Version 0.7 adds **Comments** to Overview, with the full review threads
 and an independent sort direction. Activity shows when the PR opened,
@@ -86,7 +83,6 @@ declarations. The copy starts off; turn it on in Settings.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
 - Edit `src/discussion.tsx` for the conversation and activity views.
 - Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
-- Edit `src/files.tsx` for the changed files. `Diff` and `usePullRequestDiff` of `@cf/view` draw them.
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
   emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.

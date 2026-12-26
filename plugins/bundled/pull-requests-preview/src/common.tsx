@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
 import { copyText, type PageResult, type PullRequest } from "@cf/view";
 import { ended } from "./feedback.js";
@@ -80,8 +80,12 @@ export function Time({ value, now, relative }: { value?: string; now: number; re
   return value ? <time dateTime={value} title={new Date(value).toLocaleString()}>{text}{relative && /^\d+[mhd]$/.test(text) && " ago"}</time> : null;
 }
 
-export function Empty({ title, detail }: { title: string; detail?: string }) {
-  return <div className="empty" role="status"><GitPullRequest /><h2 className="text-heading">{title}</h2>
+/** page: the whole page says it, centred in the pane as the original's does. */
+export function Empty({ title, detail, icon: Icon = GitPullRequest, page, children }: {
+  title: string; detail?: string; icon?: typeof GitPullRequest; page?: boolean; children?: ReactNode;
+}) {
+  return <div className={page ? "empty page" : "empty"} role="status"><Icon /><h2 className="text-heading">{title}</h2>
     {detail && <p className="text-body muted">{detail}</p>}
+    {children}
   </div>;
 }

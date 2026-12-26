@@ -43,7 +43,10 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
     // target invalidates the draft. Recheck authority at the moment of posting.
     const canPost = useRef(enabled);
     useLayoutEffect(() => { canPost.current = enabled; }, [enabled]);
-    const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, head, login]));
+    // A pull request that no longer takes reviews (closed, merged, or the request withdrawn from a
+    // reader who cannot update it) closes the review, as the original's does; the draft stays.
+    const stopped = review && !!access && !access.review;
+    const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, head, login, stopped]));
     function open() {
         if (!enabled || !pr || !access)
             return;

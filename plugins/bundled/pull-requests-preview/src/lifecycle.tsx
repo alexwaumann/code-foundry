@@ -60,7 +60,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       prompt(key, {
         kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
         subject: target.repo + " #" + target.number, description: from + " at " + commit.sha.slice(0, 7) + " into " + into,
-        confirm: "Continue to confirmation", ...(note && { note }),
+        confirm: auto ? "Enable auto-merge" : "Merge", ...(note && { note }),
         choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, into) })),
         ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
           hint: keep || "Deletes origin/" + from + ". Local branches and worktrees stay in place." } }),
@@ -72,9 +72,10 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
           latest.writable && login === latest.login && !!latest.grants?.includes(commands[key]), latest.login);
         if (problem || !chosen) { actions.fail(problem || "Select a merge method."); return; }
         const args = { ...target, method: chosen, head: commit.sha };
-        if (auto) void actions.run(key, () => view.invoke("pr.auto-merge", args),
+        // This dialog is the confirmation, as the original's merge dialog is: the app asks nothing more.
+        if (auto) void actions.run(key, () => view.invoke("pr.auto-merge", args, { yes: true }),
           message => record(key, { text: message || "Auto-merge requested" }));
-        else void actions.run(key, () => view.invoke("pr.merge", { ...args, deleteBranch: answer.checked }), (message, data) => {
+        else void actions.run(key, () => view.invoke("pr.merge", { ...args, deleteBranch: answer.checked }, { yes: true }), (message, data) => {
           const pending = data?.merged === false;
           record(key, { text: message || (pending ? "GitHub accepted the merge. Waiting for completion." : "Merge requested"),
             pending, warning: !!(answer.checked && data?.merged && !data.branchDeleted) });

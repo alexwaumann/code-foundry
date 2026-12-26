@@ -1,10 +1,11 @@
-import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@cf/ui";
+import { Button, Skeleton } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, view } from "@cf/view";
-import { columns } from "./columns.js";
-import { Cells, TableHeading } from "./queueTable.js";
+import { columns, rowText } from "./columns.js";
+import { Cells, headings, TableHeading } from "./queueTable.js";
+import { pointerMoved } from "./pointer.js";
 import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
@@ -17,16 +18,20 @@ export function Queue({ hosted }) {
     if (status?.disabled)
         return _jsx(Empty, { title: "Pull request dashboards are off", detail: "Enable dashboards in Source control settings to see your queues." });
     if (!data || !status)
-        return _jsx(Empty, { title: error ? "Couldn’t load pull requests" : "Loading pull requests…", detail: error });
+        return error ? _jsx(Empty, { title: "Couldn\u2019t load pull requests", detail: error }) : _jsx(Loading, { login: data?.account?.login });
     const cached = status.fetchedAt || status.projectsFetchedAt || [data.reviewRequested, data.authored, data.reviewed, data.recentlyMerged,
         data.projectOpen, data.projectMerged].some(list => list?.items.length);
     if (!cached) {
         if (!status.authenticated)
             return _jsx(Empty, { title: "Connect GitHub", detail: status.error || "Sign in with gh auth login to see your pull requests." });
         const issue = error || status.error || status.projectsError;
-        return _jsx(Empty, { title: issue ? "Couldn’t load pull requests" : "Loading pull requests…", detail: issue });
+        return issue ? _jsx(Empty, { title: "Couldn\u2019t load pull requests", detail: issue }) : _jsx(Loading, { login: data.account?.login });
     }
     return _jsx(Board, { data: data, hosted: hosted });
+}
+/** Before the first answer: the page's own shape (two charts, five cards, a table's rows), so that nothing jumps when it comes. */
+function Loading({ login }) {
+    return _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsx(GitPullRequest, { className: "muted" }), _jsx("h1", { className: "text-heading", children: "Pull Requests" }), login && _jsx("span", { className: "text-caption muted freshness push", children: _jsxs("code", { children: ["@", login] }) })] }), _jsxs("div", { className: "board loading", role: "status", "aria-busy": "true", "aria-label": "Loading pull requests", children: [_jsxs("div", { className: "charts", children: [_jsx(Skeleton, {}), _jsx(Skeleton, {})] }), _jsx("div", { className: "queue-groups", children: [0, 1, 2, 3, 4].map(i => _jsx(Skeleton, {}, i)) }), _jsx(Skeleton, { className: "heading" }), [0, 1, 2, 3].map(i => _jsx(Skeleton, { className: "row" }, i))] })] });
 }
 function Freshness({ now }) {
     const { data } = useStatus();
@@ -146,6 +151,28 @@ function Board({ data, hosted }) {
         document.addEventListener("keydown", navigate);
         return () => document.removeEventListener("keydown", navigate);
     }, [items, active, setCursor, filters, showFilters, selected, setGroup, setQuery, setRepository, setAttention]);
+    // The original's list takes the keyboard as it opens. A page gets the keyboard from the app, or
+    // from a click in it: given it without a click, the cursor's row has it, so the arrows start there.
+    const cursorRow = useRef(active);
+    cursorRow.current = active;
+    useEffect(() => {
+        let clicked = false;
+        const press = () => { clicked = true; };
+        const entered = () => {
+            if (!clicked && (!document.activeElement || document.activeElement === document.body) && cursorRow.current) {
+                document.getElementById(cursorRow.current)?.focus({ preventScroll: true });
+            }
+            clicked = false;
+        };
+        window.addEventListener("pointerdown", press, true);
+        window.addEventListener("focus", entered);
+        if (document.hasFocus())
+            entered();
+        return () => {
+            window.removeEventListener("pointerdown", press, true);
+            window.removeEventListener("focus", entered);
+        };
+    }, []);
     // WebKit can synthesize a pointer move under a stationary mouse after
     // a keyboard jump. Let the focused row keep its dwell while scrolling.
     const pointer = useRef("");
@@ -199,7 +226,18 @@ function Board({ data, hosted }) {
                                     setAttention(false);
                                     setGroup("all");
                                     toggleFilters(false);
-                                }, children: _jsx(X, {}) })] }), _jsx("nav", { className: "queue-groups", "aria-label": "Pull request lists", children: groups.map(g => _jsxs("button", { "aria-pressed": selected === g, disabled: !summary[g].count, onClick: () => setGroup(selected === g ? "all" : g), children: [_jsx("span", { className: "text-body-sm muted", children: sections[g] }), _jsx("strong", { className: "text-display-sm" + (g === "needs" && summary[g].count ? " warning" : ""), children: summary[g].count.toLocaleString() }), _jsx("small", { className: "muted text-caption", title: summary[g].subtitle, children: summary[g].subtitle })] }, g)) }), message, filters && partial && _jsx("p", { className: "muted text-caption", children: "Filters and counts cover loaded results only. Clear filters to see the full project searches." }), !items.ids.length && _jsx(Empty, { title: filters ? "No matches" : "Nothing waiting here", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 28, renderItem: (id, index) => {
+                                }, children: _jsx(X, {}) })] }), _jsx("nav", { className: "queue-groups", "aria-label": "Pull request lists", children: groups.map(g => _jsxs("button", { "aria-pressed": selected === g, disabled: !summary[g].count, onClick: () => setGroup(selected === g ? "all" : g), children: [_jsx("span", { className: "text-body-sm muted", children: sections[g] }), _jsx("strong", { className: "text-display-sm" + (g === "needs" && summary[g].count ? " warning" : ""), children: summary[g].count.toLocaleString() }), _jsx("small", { className: "muted text-caption", title: summary[g].subtitle, children: summary[g].subtitle })] }, g)) }), message, filters && partial && _jsx("p", { className: "muted text-caption", children: "Filters and counts cover loaded results only. Clear filters to see the full project searches." }), !items.ids.length && _jsx(Empty, { title: filters ? "No matches" : "Nothing waiting here", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 28, getText: id => {
+                            const item = items.entries.get(id);
+                            if (!item)
+                                return "";
+                            if (item.kind === "section")
+                                return headings[item.section] + " (" + summary[item.section].count + ")";
+                            if (item.kind === "repo")
+                                return item.repo + " " + item.count;
+                            if (item.kind === "cap")
+                                return "Showing " + matches[item.section].length + " of " + summary[item.section].count + (item.search ? " See all on GitHub" : "");
+                            return rowText(layouts.get(item.section), item.row, data.account?.login, now);
+                        }, renderItem: (id, index) => {
                             const item = items.entries.get(id);
                             if (!item)
                                 return null;
@@ -218,8 +256,8 @@ function Board({ data, hosted }) {
                             const next = items.ids[index + 1];
                             const last = !next || items.entries.get(next)?.kind === "section";
                             const external = () => void run("github", () => view.invoke("url.open", { url: address(target(pr)) }));
-                            return _jsx("button", { ...nav, className: "queue-row text-body" + (last ? " last" : ""), style: layout.style, "data-quiet": item.section === "reviewed" || (item.section === "merged" && !involved), "aria-description": [key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", "), "aria-keyshortcuts": "Meta+Enter", onPointerMove: e => {
-                                    if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current)
+                            return _jsx("button", { ...nav, className: "queue-row text-body" + (last ? " last" : ""), style: layout.style, "data-quiet": item.section === "reviewed" || (item.section === "merged" && !involved), "aria-description": [key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", "), "aria-keyshortcuts": "Meta+Enter", onPointerMove: () => {
+                                    if (pointer.current === id || !pointerMoved() || performance.now() < scrolling.current)
                                         return;
                                     pointer.current = id;
                                     prefetch(target(pr));

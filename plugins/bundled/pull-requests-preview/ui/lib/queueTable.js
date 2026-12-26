@@ -1,9 +1,9 @@
 import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
 import { Ban, Check, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Eye, GitCompareArrows, GitPullRequest, GitPullRequestDraft, MessageCircle, RotateCw, TriangleAlert, UserX } from "@cf/icons";
 import { Changes, PullIcon, Time } from "./common.js";
-import { checksBadge } from "./columns.js";
+import { checksBadge, reasonText } from "./columns.js";
 import { key, sections, statusLabel } from "./model.js";
-const headings = { ...sections, authored: "Your open pull requests", projects: "Everything else open in your projects", merged: "Merged in the last 7 days" };
+export const headings = { ...sections, authored: "Your open pull requests", projects: "Everything else open in your projects", merged: "Merged in the last 7 days" };
 export function TableHeading({ section, count, subtitle, layout }) {
     const caption = section === "projects" ? "not yours, not waiting on you · updated in the last month" :
         section === "reviewed" || section === "merged" ? subtitle : "";
@@ -17,15 +17,16 @@ function Status({ status: { label, tone } }) {
     return _jsxs("span", { className: "pill text-caption " + (label === "Checks running" ? "muted" : tone), children: [_jsx(Icon, {}), _jsx("span", { children: statusLabel(label) })] });
 }
 function Reason({ reason }) {
+    const text = reasonText(reason);
     if (reason === "New commits" || reason === "Dismissed")
-        return _jsxs("span", { className: "warning", children: [_jsx(RotateCw, {}), reason] });
+        return _jsxs("span", { className: "warning", children: [_jsx(RotateCw, {}), text] });
     if (reason === "Approved")
-        return _jsxs("span", { className: "success", children: [_jsx(Check, {}), "You approved"] });
+        return _jsxs("span", { className: "success", children: [_jsx(Check, {}), text] });
     if (reason === "Changes requested")
-        return _jsxs("span", { className: "error", children: [_jsx(TriangleAlert, {}), "Changes requested"] });
+        return _jsxs("span", { className: "error", children: [_jsx(TriangleAlert, {}), text] });
     if (reason === "Commented")
-        return _jsxs("span", { className: "muted", children: [_jsx(MessageCircle, {}), "You commented"] });
-    return _jsxs("span", { children: [_jsx(Eye, {}), reason] });
+        return _jsxs("span", { className: "muted", children: [_jsx(MessageCircle, {}), text] });
+    return _jsxs("span", { children: [_jsx(Eye, {}), text] });
 }
 export function Cells({ layout, row, viewer, now }) {
     const { pr, reason, status } = row;

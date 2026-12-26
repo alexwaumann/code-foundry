@@ -4,6 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChangePageWatchesRequest, PageWatch, SettlePageWatchesRequest } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { pageReadFailed } from "./pageReadFailed";
+import { pageParts } from "./pageReads";
 import { pageFailureOf, selectedOf, watchWhole, type Marks, type PageCaller, type Whole } from "./pageResources";
 import { declaredArgs, declaredSelection } from "./pageResults";
 import type { World } from "./world";
@@ -79,7 +80,9 @@ class Session {
     try {
       const caller = this.caller(resource);
       const selected = declaredSelection(resource, select);
-      const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread)]);
+      // Who selects another part of a parted read reads another value (provider.go Parted).
+      const part = pageParts.get(resource)?.(select) ?? "";
+      const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread), part]);
       if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
       const there = this.feeds.get(key);
       const feed: Feed = there ?? { key, resource, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0, given: 0 };
@@ -93,13 +96,13 @@ class Session {
       if (behind?.group) this.join(behind.group, feed);
       this.feeds.set(key, feed);
       feed.outdated = () => { this.outdate(feed); };
-      void this.follow(feed, caller, { resource, argsJson });
+      void this.follow(feed, caller, { resource, argsJson, ...(part && { select }) });
     } catch (err) {
       this.refuse(id, err);
     }
   }
 
-  private async follow(feed: Feed, caller: PageCaller, query: { resource: string; argsJson: string }) {
+  private async follow(feed: Feed, caller: PageCaller, query: { resource: string; argsJson: string; select?: string[] }) {
     try {
       // All that one value changes is told here at once, so it goes out in one message.
       for await (const read of watchWhole(this.world, caller, query, feed.stop.signal, feed)) {

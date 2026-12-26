@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@cf/ui";
+import { Button, Skeleton } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, view, type PullRequestTarget } from "@cf/view";
-import { columns } from "./columns.js";
-import { Cells, TableHeading } from "./queueTable.js";
+import { columns, rowText } from "./columns.js";
+import { Cells, headings, TableHeading } from "./queueTable.js";
+import { pointerMoved } from "./pointer.js";
 import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
@@ -15,15 +16,31 @@ export function Queue({ hosted }: { hosted: boolean }) {
   const { data, error } = useBoard();
   const status = useStatus().data;
   if (status?.disabled) return <Empty title="Pull request dashboards are off" detail="Enable dashboards in Source control settings to see your queues." />;
-  if (!data || !status) return <Empty title={error ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={error} />;
+  if (!data || !status) return error ? <Empty title="Couldn’t load pull requests" detail={error} /> : <Loading login={data?.account?.login} />;
   const cached = status.fetchedAt || status.projectsFetchedAt || [data.reviewRequested, data.authored, data.reviewed, data.recentlyMerged,
     data.projectOpen, data.projectMerged].some(list => list?.items.length);
   if (!cached) {
     if (!status.authenticated) return <Empty title="Connect GitHub" detail={status.error || "Sign in with gh auth login to see your pull requests."} />;
     const issue = error || status.error || status.projectsError;
-    return <Empty title={issue ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={issue} />;
+    return issue ? <Empty title="Couldn’t load pull requests" detail={issue} /> : <Loading login={data.account?.login} />;
   }
   return <Board data={data} hosted={hosted} />;
+}
+
+/** Before the first answer: the page's own shape (two charts, five cards, a table's rows), so that nothing jumps when it comes. */
+function Loading({ login }: { login?: string }) {
+  return <>
+    <header className="headline queue-title">
+      <GitPullRequest className="muted" /><h1 className="text-heading">Pull Requests</h1>
+      {login && <span className="text-caption muted freshness push"><code>@{login}</code></span>}
+    </header>
+    <div className="board loading" role="status" aria-busy="true" aria-label="Loading pull requests">
+      <div className="charts"><Skeleton /><Skeleton /></div>
+      <div className="queue-groups">{[0, 1, 2, 3, 4].map(i => <Skeleton key={i} />)}</div>
+      <Skeleton className="heading" />
+      {[0, 1, 2, 3].map(i => <Skeleton key={i} className="row" />)}
+    </div>
+  </>;
 }
 
 function Freshness({ now }: { now: number }) {
@@ -129,6 +146,28 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
     return () => document.removeEventListener("keydown", navigate);
   }, [items, active, setCursor, filters, showFilters, selected, setGroup, setQuery, setRepository, setAttention]);
 
+  // The original's list takes the keyboard as it opens. A page gets the keyboard from the app, or
+  // from a click in it: given it without a click, the cursor's row has it, so the arrows start there.
+  const cursorRow = useRef(active);
+  cursorRow.current = active;
+  useEffect(() => {
+    let clicked = false;
+    const press = () => { clicked = true; };
+    const entered = () => {
+      if (!clicked && (!document.activeElement || document.activeElement === document.body) && cursorRow.current) {
+        document.getElementById(cursorRow.current)?.focus({ preventScroll: true });
+      }
+      clicked = false;
+    };
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("focus", entered);
+    if (document.hasFocus()) entered();
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("focus", entered);
+    };
+  }, []);
+
   // WebKit can synthesize a pointer move under a stationary mouse after
   // a keyboard jump. Let the focused row keep its dwell while scrolling.
   const pointer = useRef("");
@@ -209,7 +248,14 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
     {filters && partial && <p className="muted text-caption">Filters and counts cover loaded results only. Clear filters to see the full project searches.</p>}
     {!items.ids.length && <Empty title={filters ? "No matches" : "Nothing waiting here"}
       detail={filters ? "Clear the filters to see all pull requests." : undefined} />}
-    <VirtualList label="Pull requests" items={items.ids} activeItem={focus ?? active} estimateSize={28} renderItem={(id, index) => {
+    <VirtualList label="Pull requests" items={items.ids} activeItem={focus ?? active} estimateSize={28} getText={id => {
+      const item = items.entries.get(id);
+      if (!item) return "";
+      if (item.kind === "section") return headings[item.section] + " (" + summary[item.section].count + ")";
+      if (item.kind === "repo") return item.repo + " " + item.count;
+      if (item.kind === "cap") return "Showing " + matches[item.section].length + " of " + summary[item.section].count + (item.search ? " See all on GitHub" : "");
+      return rowText(layouts.get(item.section)!, item.row, data.account?.login, now);
+    }} renderItem={(id, index) => {
       const item = items.entries.get(id);
       if (!item) return null;
       const nav = { id, tabIndex: id === active ? 0 : -1, onFocus: () => { if (cursor !== id) setCursor(id); } };
@@ -232,8 +278,8 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
         data-quiet={item.section === "reviewed" || (item.section === "merged" && !involved)}
         aria-description={[key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}
         aria-keyshortcuts="Meta+Enter"
-        onPointerMove={e => {
-          if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current) return;
+        onPointerMove={() => {
+          if (pointer.current === id || !pointerMoved() || performance.now() < scrolling.current) return;
           pointer.current = id;
           prefetch(target(pr));
         }}

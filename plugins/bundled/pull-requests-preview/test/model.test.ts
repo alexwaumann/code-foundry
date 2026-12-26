@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { Dashboard, PullRequest, PullRequestDetail, Review, ReviewReason } from "@cf/view";
-import { activity, age, conversation, filtered, key, matchingFiles, queues, state, target } from "../src/model";
+import { activity, age, conversation, filtered, key, queues, state, target } from "../src/model";
 
 type Change = Partial<PullRequest> & { headSha?: string; requested?: string[]; moreRequested?: boolean; latest?: Review[] };
 function pr(number: number, { headSha = "new", requested = [], moreRequested = false, latest = [], ...extra }: Change = {}): PullRequest {
@@ -109,12 +109,4 @@ it("orders tied timeline events and treats an undated close as the final event",
   detail.mergedBy = { login: "morgan" };
   detail.closedAt = at;
   expect(activity(detail)[0]).toMatchObject({ id: "merged", at, actor: "morgan" });
-});
-
-it("finds a changed file by both names of a rename", () => {
-  const files = [{ path: "src/now.ts", oldPath: "src/Before.ts" }, { path: "README.md" }];
-  expect(matchingFiles(files, " before")).toEqual([files[0]!]);
-  expect(matchingFiles(files, "NOW")).toEqual([files[0]!]);
-  expect(matchingFiles(files, "nothing")).toEqual([]);
-  expect(matchingFiles(files, " ")).toEqual(files);
 });
