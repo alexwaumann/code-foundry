@@ -16,7 +16,7 @@ func TestPullRequestChangedShowsLocalOverlay(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
 		name string
-		// setup runs before the first poll; act is the user's mutation; lag puts GitHub's
+		// setup is what the test's first poll finds; act is the user's mutation; lag puts GitHub's
 		// reads back to before it, as a poll in flight saw them.
 		setup func(g *fakeGitHub)
 		act   func(s *Store) error
@@ -60,6 +60,7 @@ func TestPullRequestChangedShowsLocalOverlay(t *testing.T) {
 			changes := bus.Subscribe[PullRequestChanged](b, 64)
 			if tt.setup != nil {
 				tt.setup(g)
+				g.edit("PR_1", func(p *PullRequest) { p.UpdatedAt = p.UpdatedAt.Add(time.Second) }) // the poll reads it again
 			}
 			if err := s.Track("o/r"); err != nil {
 				t.Fatal(err)

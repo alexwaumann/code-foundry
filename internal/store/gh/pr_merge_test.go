@@ -20,6 +20,10 @@ import (
 // a fork, #5 open on a branch whose name needs escaping, #6 open from the default
 // branch (main) into release, #7 open with release as head and base. All on o/r,
 // whose default branch is main, and the open ones approved and clean: GitHub would merge them.
+//
+// The store's first poll is over, its events too. It lists what the dashboards show, and says who
+// the viewer is, and with that what a cached pull request needs of them. Between two steps of a
+// test it would mark a detail stale, or count as an event of the test's own action.
 func mergeWorld(t *testing.T, opt ...func(*Options)) (*fakeGitHub, *fakeWriter, *Store, *testClock, *bus.Subscription[PullRequestDetailUpdated]) {
 	t.Helper()
 	g := newFakeGitHub()
@@ -58,7 +62,10 @@ func mergeWorld(t *testing.T, opt ...func(*Options)) (*fakeGitHub, *fakeWriter, 
 	for _, o := range opt {
 		o(&opts)
 	}
-	return g, w, startStore(t, opts), clk, events
+	s := startStore(t, opts)
+	firstPollDone(t, s)
+	drain(events)
+	return g, w, s, clk, events
 }
 
 // unlisted turns the dashboards off, so the poll never lists #1. An action on a pull
@@ -203,9 +210,6 @@ func TestMergePullRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			g, w, s, _, events := mergeWorld(t, unlisted)
-			// The first poll says who the viewer is, and with that what a cached pull request needs of
-			// them, which is announced: before the merge, or it counts as an event of the merge.
-			firstPollDone(t, s)
 			if tt.setup != nil {
 				tt.setup(g, w, s)
 			}
@@ -450,7 +454,6 @@ func TestMergePullRequestUnknownOutcomeInvalidates(t *testing.T) {
 // deletes the branch, tells clients to re-read, and answers a retry from its memo.
 func TestMergePullRequestCallerLeaves(t *testing.T) {
 	g, w, s, _, events := mergeWorld(t)
-	firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 	if _, err := s.FullPullRequest(context.Background(), "o/r", 1, false); err != nil {
 		t.Fatal(err)
 	}

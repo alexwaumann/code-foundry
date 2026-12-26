@@ -94,7 +94,6 @@ func TestSetPullRequestDraft(t *testing.T) {
 // re-reading once it lands.
 func TestSetPullRequestDraftCallerLeaves(t *testing.T) {
 	g, w, s, _, events := mergeWorld(t)
-	firstPollDone(t, s) // a poll that lists #1 after the action marks it stale
 	if _, err := s.FullPullRequest(context.Background(), "o/r", 1, false); err != nil {
 		t.Fatal(err)
 	}
