@@ -3,7 +3,7 @@ import type { Plugin } from "vite";
 import { pluginAssetRoute } from "../mock/pagelib.ts";
 
 /**
- * The other half of src/components/files/browserPageViews.ts, the window's page views in a plain
+ * The other half of src/components/page/browserPageViews.ts, the window's page views in a plain
  * browser: what gui/pageview_darwin.m serves a page's WKWebView from memory, served by the dev
  * server (`vite` and `vite preview`, never a build) at its own addresses.
  *

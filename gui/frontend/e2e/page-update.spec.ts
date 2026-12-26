@@ -124,7 +124,7 @@ for (const scheme of ["dark", "light"] as const) {
       await nativePages(page);
       const path = "/Users/dev/notes/self.html";
       await write(path, SELF_CONTAINED);
-      await openTab(page, path);
+      await openTab(page, path, false);
       await asks(page, page.frameLocator('[data-testid="native-page"]'));
       await shot(page, "self-contained");
     });

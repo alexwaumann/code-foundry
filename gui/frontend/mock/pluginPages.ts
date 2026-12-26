@@ -31,7 +31,12 @@ export interface PageContext {
   item?: string;
 }
 
-const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+// pack.assetTypes: what a package's ui/ may hold, by extension.
+const ASSET_TYPES: Record<string, string> = {
+  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+  ".svg": "image/svg+xml", ".avif": "image/avif", ".woff": "font/woff", ".woff2": "font/woff2",
+};
 
 /** A package of pages, without a program to start. */
 export function frontendOnly(m: { exec?: string[]; surfaces?: { entry?: string }[] }): boolean {
@@ -122,16 +127,18 @@ export function operationsOf(threadId: string | undefined, path?: string): { rea
   return { reads: named(true), commands: named(false) };
 }
 
-/** The document of a surface, and the files beside it that it names. */
-export function pageView(dir: string, entry: string, context: PageContext, session: string, text: (path: string) => string | null): PageView {
-  const html = text(posix.join(dir, entry)) ?? "";
-  const files: Record<string, { mime: string; data: Uint8Array }> = { [entry]: { mime: "text/html", data: new TextEncoder().encode(html) } };
-  for (const [, name = ""] of html.matchAll(/(?:src|href)="([^":]+)"/g)) {
-    const file = posix.join(posix.dirname(entry), name);
-    const body = text(posix.join(dir, file));
-    if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
+/**
+ * A surface's view: the package's ui/ folder, as pack.ReadFrontend reads it (every file, .DS_Store
+ * left out), and the context. `files`: what is under the plugin's folder, by path in it. A file of
+ * a type the daemon does not serve makes it refuse the package; the mock leaves the file out.
+ */
+export function pageView(entry: string, context: PageContext, session: string, files: Record<string, Uint8Array>): PageView {
+  const ui: Record<string, { mime: string; data: Uint8Array }> = {};
+  for (const [path, data] of Object.entries(files)) {
+    const mime = ASSET_TYPES[posix.extname(path)];
+    if (path.startsWith("ui/") && posix.basename(path) !== ".DS_Store" && mime) ui[path] = { mime, data };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), ...operationsOf(context.threadId, context.path), packageSession: session } };
+  return { frontend: { entry, files: ui, contextJson: JSON.stringify(context), ...operationsOf(context.threadId, context.path), packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

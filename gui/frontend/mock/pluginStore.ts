@@ -303,8 +303,8 @@ export interface PluginDeps {
   pluginSource?: (dir: string) => PluginSource;
   /** Whether the mock disk has a file at the path (POST /__mock/fs/write). */
   fileOnDisk?: (path: string) => boolean;
-  /** A text file of the mock disk, for a page plugin's document; null when it is not there. */
-  diskText?: (path: string) => string | null;
+  /** The files under a folder of the mock disk, by path in it, for a page plugin's document. */
+  diskFiles?: (dir: string) => Record<string, Uint8Array>;
   /** fsx.RealPath on the mock disk: where a path's links lead. */
   realOf?: (path: string) => string;
   /** PageLinks.hold: the addresses a page's file.stat has work until the returned function is called. */
@@ -1854,7 +1854,7 @@ export class MockPlugins {
       if (frontendOnly(p.manifest)) {
         const context = i.told ?? (i.view.threadId ? { threadId: i.view.threadId } : {});
         const dir = p.dev ? p.devPath : this.link(p.name);
-        i.view.extras = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
+        i.view.extras = { ...pageView(s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, this.deps.diskFiles?.(dir) ?? {}), preferencesId: `page:${i.key}` };
         i.view.pageErrors = [];
         i.view.show({ key: s.id, title: s.title, summary: `${displayName(p.manifest)} ${p.manifest.version}` });
       } else i.view.open(backendOf({ name: p.name, displayName: displayName(p.manifest), version: p.manifest.version }, s));

@@ -1,7 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { devPlugin } from "./devPlugin";
+import { bundledPlugin, devPlugin } from "./devPlugin";
 import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
 import { nativePages } from "./page-port";
 
@@ -13,11 +11,6 @@ import { nativePages } from "./page-port";
 const FILES = ["docs/architecture.mmd", "docs/broken.mmd", "docs/diagrams.md"];
 const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
 
-function bundled(name: string): Record<string, string> {
-  const root = fileURLToPath(new URL(`../../../plugins/bundled/${name}/`, import.meta.url));
-  const files = ["plugin.json", ...readdirSync(`${root}ui`, { recursive: true }).map((file) => `ui/${String(file)}`)].filter((file) => /\.(?:json|js|html|css)$/.test(file) && !file.includes("vendor"));
-  return Object.fromEntries(files.map((file) => [file, readFileSync(root + file, "utf8")]));
-}
 
 test.beforeEach(async () => { await resetMock(); });
 
@@ -41,11 +34,11 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the bundled file viewer", async ({ page }) => {
-      const files = bundled("file-viewer");
+      const files = bundledPlugin("file-viewer");
       await mockPost("thread?state=idle");
       await devPlugin("/Users/dev/src/file-viewer", files);
       await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
-      await nativePages(page, files);
+      await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();
       for (const file of FILES) {
