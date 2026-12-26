@@ -5,8 +5,9 @@ import { nativePages } from "./page-port";
 /**
  * The bundled file viewer as the File tabs' view, editing, for what only the whole app shows: the
  * editor in the page, what it hands Code Foundry and writes, a thread's request and its answer,
- * and the text typed there taken up again after the window reloads, the page crashes and the
- * daemon restarts. What the hook hands in and when is src/pagelib/useUnsavedText.test.tsx's.
+ * the text typed there taken up again after the window reloads, the page crashes and the daemon
+ * restarts, and by the app's own viewer one switch away. What the hook hands in and when is
+ * src/pagelib/useUnsavedText.test.tsx's.
  */
 
 const FILE = `${CF}/config.toml`;
@@ -312,6 +313,33 @@ test("such text asks before another thread opens in its thread's place, and Keep
   await page.getByTestId("confirm-ok").click();
   await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
   await expect.poll(opens).toBe(1);
+});
+
+// While the user tries the built-in, the app's own viewer is one switch away (FileView.test.tsx has
+// the switch): what the whole app shows is that the text typed in either goes along.
+test("the tab menu switches to the original and back, and the text typed in either goes along", async ({ page }) => {
+  await typed(page);
+  const switchTo = async (name: string) => {
+    await page.getByRole("tab", { name: "config.toml" }).click({ button: "right" });
+    await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name }).click();
+  };
+  await switchTo("Switch to Original");
+  const file = page.getByTestId("file-tab");
+  const own = (n: number) => file.locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
+  await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
+  await expect(own(1)).toHaveText("port = 10");
+  await own(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" # own");
+
+  await switchTo("Switch to Built-in");
+  await expect(file).toHaveCount(0);
+  await expect(status(page)).toHaveText("Unsaved");
+  await expect(line(page, 2)).toHaveText("host = \"a\" # own");
+  await line(page, 1).click();
+  await page.keyboard.press("Meta+s");
+  await expect(status(page)).toHaveText("Editing");
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\" # own\n");
 });
 
 test.describe("the text typed in the page is taken up again", () => {

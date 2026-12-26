@@ -4,11 +4,13 @@ import { FileNotShownSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
+import { notify } from "@/lib/notify";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
-import { fileEditKey, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
+import { fileEditKey, handOver, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
+import { useLayoutStore } from "@/stores/layout";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { useMenus } from "@/components/plugin/tabMenu";
 import { useSettingsStore } from "@/stores/settings";
@@ -23,6 +25,8 @@ import { findMissing } from "./findMissing";
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
 vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
+vi.mock("@/stores/fileEdit", async (orig) => ({ ...(await orig<typeof import("@/stores/fileEdit")>()), handOver: vi.fn() }));
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify: vi.fn() }));
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 const viewers = vi.hoisted(() => ({ mounted: 0, gone: 0 }));
@@ -78,6 +82,10 @@ function plugins(...list: PluginView[]) {
 function choose(kind: string | null) {
   act(() => { useSettingsStore.setState({ snapshot: kind === null ? null : { values: { "plugins.file_view": kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } }); });
 }
+/** The tab the layout's pane "p" shows. */
+function inFront(tabId: string) {
+  act(() => { useLayoutStore.setState({ panes: { p: { id: "p", spaceId: "s", tabIds: ["t-1", "t-2"], active: tabId } } }); });
+}
 const view = (target: FileTarget, opts: { panelKey?: string; background?: boolean; focused?: boolean } = {}) => (
   <PanelKeyContext value={opts.panelKey ?? "thread:s-1"}>
     <ShellPaneContext value={{ paneId: "p", tabId: "t-1", focused: opts.focused ?? true, ...(opts.background && { background: true }) }}>
@@ -95,6 +103,9 @@ beforeEach(() => {
   vi.mocked(lookAtPath).mockReset().mockImplementation((base, path) => Promise.resolve({ path: path.startsWith("/") ? path : `${base}/${path}`, isDir: false, notFound: false }));
   vi.mocked(findMissing).mockReset();
   useFileEditStore.setState({ sessions: {} });
+  vi.mocked(handOver).mockReset().mockResolvedValue(null);
+  vi.mocked(notify).mockReset();
+  inFront("t-1");
   plugins(reader);
   choose(KIND);
 });
@@ -167,6 +178,86 @@ describe("the view's built-in", () => {
     act(() => { menu()?.run(); });
     expect(screen.queryByTestId("viewer")).toBeNull();
     expect(viewers).toEqual({ mounted: 1, gone: 1 });
+  });
+
+  it("hands what the viewer edits over to the page as the user switches back, not as the tab goes behind another", async () => {
+    plugins(reader, builtIn);
+    choose("");
+    const { rerender } = render(view(file));
+    await tick();
+    await send({ ...state("live"), instance }, { ...page, instance });
+    receive({ type: "cf:view:ready" });
+    await tick();
+    act(() => { menu()?.run(); });
+    const key = fileEditKey("thread:s-1", fileTab(file).id);
+    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+
+    inFront("t-2");
+    rerender(view(file, { background: true }));
+    await tick();
+    inFront("t-1");
+    rerender(view(file));
+    await tick();
+    expect(handOver).not.toHaveBeenCalled();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(menu()?.title).toBe("Switch to Built-in");
+
+    act(() => { menu()?.run(); });
+    expect(handOver).toHaveBeenCalledWith(key);
+    // The viewer keeps it until the daemon holds it all and the session ends.
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    act(() => { useFileEditStore.setState({ sessions: {} }); });
+    await tick();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toContain("file-viewer");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("keeps an edit it cannot hand over in the viewer, says why, and offers the switch again", async () => {
+    plugins(reader, builtIn);
+    choose("");
+    render(view(file));
+    await tick();
+    await send({ ...state("live"), instance }, { ...page, instance });
+    receive({ type: "cf:view:ready" });
+    await tick();
+    act(() => { menu()?.run(); });
+    const key = fileEditKey("thread:s-1", fileTab(file).id);
+    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
+    vi.mocked(handOver).mockResolvedValue("Another tab has newer unsaved edits of this file: keep yours or take theirs, then switch.");
+    act(() => { menu()?.run(); });
+    await tick();
+    expect(vi.mocked(notify).mock.calls).toHaveLength(1);
+    const told = vi.mocked(notify).mock.calls[0]?.[0];
+    expect(told).toMatchObject({ level: "info", title: "The edits stay in the original" });
+    expect(told?.description).toMatch(/^Another tab/);
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(menu()?.title).toBe("Switch to Built-in");
+
+    vi.mocked(handOver).mockResolvedValue(null);
+    act(() => { menu()?.run(); });
+    expect(handOver).toHaveBeenCalledTimes(2);
+    act(() => { useFileEditStore.setState({ sessions: {} }); });
+    await tick();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    // The page is opened anew, and offers the original again once it is there.
+    await send({ ...state("live"), instance }, { ...page, instance });
+    expect(menu()?.title).toBe("Switch to Original");
+  });
+
+  it("offers the way back to a tab that comes back on the viewer with an edit, as after a move", async () => {
+    plugins(reader, builtIn);
+    choose("");
+    const key = fileEditKey("thread:s-1", fileTab(file).id);
+    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
+    render(view(file));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+    expect(menu()?.title).toBe("Switch to Built-in");
+    act(() => { menu()?.run(); });
+    expect(handOver).toHaveBeenCalledWith(key);
   });
 
   it("stands in for a chosen plugin that cannot draw", async () => {

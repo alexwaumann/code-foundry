@@ -5,14 +5,16 @@ import { pageFailure } from "@/api/pageFailure";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { Opening } from "@/components/plugin/PluginSurface";
 import { leaveReaderAt } from "@/components/plugin/pageState";
+import { bindTabMenu } from "@/components/plugin/tabMenu";
 import { Button } from "@/components/ui/button";
 import { FileEmptyState } from "@/components/viewer/states";
 import { fileName, resolvePath } from "@/lib/filePath";
+import { notify } from "@/lib/notify";
 import type { LocationChange, ViewLocation } from "@/pagelib/view";
 import { setTabParams } from "@/shell/host";
-import { useShellPane } from "@/shell/paneContext";
+import { tabInFrontNow, useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
-import { fileEditKey, useFileEdit, useHeld } from "@/stores/fileEdit";
+import { fileEditKey, handOver, useFileEdit, useHeld } from "@/stores/fileEdit";
 import { readerPlaceOf } from "@/stores/fileFind";
 import { showFile, useFileShows } from "@/stores/fileShows";
 import { usePluginsStore } from "@/stores/plugins";
@@ -37,7 +39,9 @@ import { useFileHold } from "./useFileHold";
  * chosen (HtmlFile): it runs as itself, and acts for a thread. Its Source goes where any other file
  * goes (FileTarget.look), and so, until the user picks a look in the tab, does one opened at a line
  * or to edit, with a request to edit it, or with text that Code Foundry holds. Some files stay with
- * the viewer whatever is chosen: one that the viewer edits, after a switch to it. So do a folder
+ * the viewer whatever is chosen: one that the viewer edits, after a switch to it, until the switch
+ * back hands its text to the page (handOver); one it cannot hand over stays, with the switch in the
+ * tab menu and why in a toast. So do a folder
  * and a file the daemon cannot read, and one that no page may ever read (the daemon refuses the
  * surface, and DefaultView shows its children). A thread's request to edit a file, a file opened to
  * edit and a tab that waits for its thread's checkout go to the page, which hears of them in its
@@ -51,7 +55,8 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   // A viewer for some files only (its manifest's files) is no choice for the others.
   const abs = resolvePath(target.base, target.path);
   const loaded = usePluginsStore((s) => s.loaded);
-  const paged = pageSurface(useViewChoice("file", abs)) !== null;
+  const choice = useViewChoice("file", abs);
+  const paged = pageSurface(choice) !== null;
   const editKey = fileEditKey(panelKey, fileTab(target).id);
   const session = useFileEdit(editKey);
   const editing = session !== undefined;
@@ -71,6 +76,36 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   // while it stands in for the page leaves it as it is.
   const [gaveWay, setGaveWay] = useState(false);
   const shownIn = pane?.tabId ?? tabId;
+  // Back to the built-in: what the viewer edits goes over to its page, or stays, and the user hears why.
+  const switchBack = useCallback(() => {
+    void handOver(editKey).then((kept) => {
+      if (kept) notify({ level: "info", title: "The edits stay in the original", description: kept });
+    });
+  }, [editKey]);
+  // The page came back in front, by the user's switch. Behind another tab the pane keeps the page
+  // with the user's choice, and the viewer its text; a tab that closes ends this component's layout
+  // effects before the page's, and so tells nothing.
+  const paneId = pane?.paneId ?? null;
+  const back = useRef(() => {});
+  useLayoutEffect(() => {
+    back.current = () => {
+      if (!tabInFrontNow(paneId, shownIn)) return;
+      setGaveWay(false);
+      switchBack();
+    };
+    return () => { back.current = () => {}; };
+  }, [paneId, shownIn, switchBack]);
+  const tell = useCallback((gave: boolean) => {
+    if (gave) setGaveWay(true);
+    else back.current();
+  }, []);
+  // The viewer keeps an edit that it could not hand over, or that it had when the tab came back
+  // (a move to another pane): the built-in's page is not there to offer the way back, so this does.
+  const offer = !!choice.builtIn && !choice.chosen && !choice.standIn && editing && !gaveWay && !pane?.background;
+  useLayoutEffect(() => {
+    if (!offer) return;
+    return bindTabMenu(shownIn, "fallback", { title: "Switch to Built-in", run: switchBack });
+  }, [offer, shownIn, switchBack]);
   // The page opens anew once the user has shown it the file.
   const shows = useFileShows(shownIn);
   // The page goes on where the editor was, which knows its own lines only.
@@ -86,7 +121,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
         // What the plugin's side has to say, such as Retry, is not for a file being edited.
         <div className={own ? "hidden" : "contents"}>
           <PageView key={shows} tabId={shownIn} target={target} held={held}>
-            <GaveWay tell={setGaveWay} />
+            <GaveWay tell={tell} />
           </PageView>
         </div>
       )}
