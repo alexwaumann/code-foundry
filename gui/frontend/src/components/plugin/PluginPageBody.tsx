@@ -585,7 +585,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (prefetches.receive(msg, port, !id || capture || hidden || (msg.version !== version && !page.packaged) ? null
-      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true, tabId }, AbortSignal.timeout(15000)))) return;
+      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true, tabId }, AbortSignal.timeout(15000)),
+    // A key press is no sign: arrow keys sweep a list as a pointer passing over it does.
+    port.press() > 0 && !port.keyed())) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {

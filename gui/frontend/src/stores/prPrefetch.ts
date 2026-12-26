@@ -7,8 +7,9 @@ import { getViewChoice, pageSurface } from "./pluginViews";
 import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefetch } from "./prefetch";
 
 /**
- * Warms a pull request's detail while the pointer or the keyboard cursor rests on its row, so
- * the click finds it read, within the limits of every prefetch (prefetch.ts). Only the row last
+ * Warms a pull request's detail while the pointer or the keyboard cursor rests on its row, or at
+ * once when the pointer presses it, so the click finds it read, within the limits of every
+ * prefetch (prefetch.ts). Only the row last
  * rested on counts (a sweep cancels as it goes), and a scroll cancels what the pointer armed.
  * The click itself reads as it always did: nothing here is needed for it to work.
  */
@@ -105,6 +106,12 @@ export function armPrefetch(key: string, el: Element | null = null, opens: TabTa
   };
 }
 
+/** The pointer pressed key's row, the surest sign of what opens next: it is read now, with no dwell. */
+export function pressPrefetch(key: string, opens: TabTarget = "current"): void {
+  disarmPrefetch(key);
+  prefetch(key, opens);
+}
+
 /** Ends key's dwell, if it is the one running. */
 export function disarmPrefetch(key: string): void {
   if (armed?.key === key) disarm();
@@ -134,6 +141,9 @@ export function usePrPrefetch(key: string | null, opens: TabTarget = "current") 
       },
       onPointerLeave: () => {
         if (key !== null) disarmPrefetch(key);
+      },
+      onPointerDown: () => {
+        if (key !== null) pressPrefetch(key, opens);
       },
     }),
     [key, opens],

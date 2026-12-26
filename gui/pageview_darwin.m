@@ -118,6 +118,10 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property(copy) NSString *packageSession;
 @property(retain) CFDirectDocument *source;
 @property BOOL recycled;
+// A started view with an empty document, which the next page of a package goes to instead of
+// starting one (spareDocument.ts). Not once its process has ended.
+@property BOOL spare;
+@property(retain) CFPackageFiles *packageFiles;
 @property NSTimeInterval lastInput;
 // The last key press that went to it. Unlike lastInput it stays when the page is hidden: what
 // was typed in it just before stays loaded (pageCache.ts).
@@ -172,6 +176,7 @@ static void tellMissing(WKWebView *view, NSString *url);
     [_pageID release];
     [_packageSession release];
     [_source release];
+    [_packageFiles release];
     [_mount release];
     [_exclusions release];
     [_canvas release];
@@ -301,7 +306,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     [page stopLoading];
     [page removeFromSuperview];
     [self.pages removeObjectForKey:page.pageID];
-    if (!self.pages.count && self.monitor) {
+    // A spare takes no input: the monitor goes with the last page that does.
+    BOOL inputs = NO;
+    for (CFPageView *other in self.pages.allValues) inputs = inputs || !other.spare;
+    if (!inputs && self.monitor) {
         [NSEvent removeMonitor:self.monitor];
         self.monitor = nil;
         self.tabAt = 0;
@@ -347,6 +355,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     BOOL direct = preview || packet[@"srcDoc"] != nil;
     WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
     CFDirectDocument *source = nil;
+    CFPackageFiles *packageFiles = nil;
     if (direct) {
         config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
         source = [[[CFDirectDocument alloc] init] autorelease];
@@ -358,6 +367,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             [config setURLSchemeHandler:handler forURLScheme:@"cf-sdk"];
             if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
             [config setURLSchemeHandler:source forURLScheme:@"cf-document"];
+            packageFiles = handler;
         }
         WKUserScript *bridge = [[[WKUserScript alloc] initWithSource:self.directScript
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES
@@ -369,22 +379,34 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
     CFPageView *page = [[CFPageView alloc] initWithFrame:NSZeroRect configuration:config];
     page.source = source;
+    page.packageFiles = packageFiles;
     page.direct = direct;
     if (direct && !preview && !self.capture) page.packageSession = packet[@"packageSession"];
     return page;
 }
 
-- (void)mountPage:(NSDictionary *)packet {
-    if (!self.capture && !self.monitor) [self watchInput];
+- (void)mountPage:(NSDictionary *)packet spare:(CFPageView *)spare {
+    BOOL makesSpare = [packet[@"spare"] boolValue];
+    if (!self.capture && !self.monitor && !makesSpare) [self watchInput];
     // A session refers to one immutable package in one daemon actor. An
     // update, restart, disable or reinstall always gives a different one.
     CFPageView *page = nil;
-    if (packet[@"srcDoc"] && [self.handoff.packageSession isEqual:packet[@"packageSession"]]) {
+    BOOL reused = NO;
+    if (spare) {
+        // Its configuration is a package page's, and its files are this package's from now.
+        page = spare;
+        page.spare = NO;
+        page.packageSession = packet[@"packageSession"];
+        page.packageFiles.files = packet[@"assets"];
+        reused = YES;
+    } else if (packet[@"srcDoc"] && [self.handoff.packageSession isEqual:packet[@"packageSession"]]) {
         page = [[self.handoff retain] autorelease];
         page.recycled = YES;
+        reused = YES;
     }
     self.handoff = nil;
     if (!page) page = [[self newViewForPacket:packet] autorelease];
+    page.spare = makesSpare && page.direct && !page.source.previewID && page.packageSession.length;
     BOOL direct = page.direct;
     [page.configuration.userContentController addScriptMessageHandler:self
         contentWorld:(direct ? pluginWorld() : WKContentWorld.pageWorld) name:@"pagePort"];
@@ -425,7 +447,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         page.source.documentURL = [NSString stringWithFormat:@"cf-document://plugin/%@/index.html", NSUUID.UUID.UUIDString];
         page.source.html = packet[@"srcDoc"];
         page.allowInitialLoad = YES;
-        if (!page.recycled) {
+        if (!reused) {
             [page loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:page.source.documentURL]]];
         } else {
             // Do not show pixels from the previous document during navigation.
@@ -483,8 +505,11 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         if (![key isKindOfClass:NSString.class] || key.length == 0) return;
         CFPageView *page = self.pages[key];
         if ([type isEqual:@"mount"]) {
+            // The spare goes to the page's own document, as a view that another tab of the package left does.
+            CFPageView *spare = [packet[@"take"] boolValue] && page.spare && packet[@"srcDoc"] &&
+                [packet[@"packageSession"] length] && !self.capture ? [[page retain] autorelease] : nil;
             [self closePage:page];
-            if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet];
+            if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet spare:spare];
         } else if (page) {
             if ([type isEqual:@"close"]) [self leavePage:page];
             else if ([type isEqual:@"evict"]) [self evictPage:page];
@@ -575,6 +600,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
+    ((CFPageView *)view).spare = NO;
     [self tellShell:(CFPageView *)view packet:@{@"type":@"failed", @"reason":@"The page's process ended"}];
 }
 @end

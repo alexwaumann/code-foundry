@@ -12,12 +12,20 @@ const MAX_DWELLING = 16;
  * it is among the page's own calls, and the page hears nothing but that it asked wrongly.
  */
 export class PagePrefetches {
-  private readonly dwelling = new Map<number, () => void>();
+  /** What waits out its dwell: how to end that, and how to start now. */
+  private readonly dwelling = new Map<number, { end: () => void; start: () => void }>();
   /** Which time in view this is. */
   private turn = 0;
 
-  /** Takes msg if it is about a prefetch. `read` asks the daemon, and is null while the page may not prefetch. */
-  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, read: ((command: string, argsJson: string) => Promise<unknown>) | null): boolean {
+  /**
+   * Takes msg if it is about a prefetch. `read` asks the daemon, and is null while the page may not
+   * prefetch. `pressed`: msg came just after the pointer pressed in the page, the surest sign of what
+   * the user opens next, so the read starts at once rather than after the dwell, which is for hover.
+   * Any message that comes with a press also starts what waits out a dwell: a page asks on hover,
+   * before the press, and the click's own message (an invoke that opens a tab) is then the sign.
+   */
+  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, read: ((command: string, argsJson: string) => Promise<unknown>) | null, pressed = false): boolean {
+    if (pressed) for (const { end, start } of [...this.dwelling.values()]) { end(); start(); }
     const { type, id, command, args } = msg;
     if (type !== "cf:view:prefetch" && type !== "cf:view:endPrefetch") return false;
     if (typeof id !== "number") return true;
@@ -30,7 +38,7 @@ export class PagePrefetches {
     }
     const argsJson = JSON.stringify(args);
     const { turn } = this;
-    this.dwelling.set(id, afterDwell(() => {
+    const start = () => {
       this.dwelling.delete(id);
       startPrefetch(command, argsJson, () => read(command, argsJson).catch((err: unknown) => {
         // The daemon also ends the read of a page that closes, as after the click this was for.
@@ -40,19 +48,21 @@ export class PagePrefetches {
         if (code === "invalid") refuse(error);
         else if (code !== "not-found") throw err;
       }));
-    }));
+    };
+    if (pressed) start();
+    else this.dwelling.set(id, { end: afterDwell(start), start });
     return true;
   }
 
   private end(id: number) {
-    this.dwelling.get(id)?.();
+    this.dwelling.get(id)?.end();
     this.dwelling.delete(id);
   }
 
   /** The page is out of view or gone, or has another target. */
   stop() {
     this.turn++;
-    for (const end of this.dwelling.values()) end();
+    for (const { end } of this.dwelling.values()) end();
     this.dwelling.clear();
   }
 }

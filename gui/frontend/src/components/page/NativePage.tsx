@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { closeDocument, leaveDocument, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
+import { spareBusy, takeSpare } from "./spareDocument";
 import { useShellPane } from "@/shell/paneContext";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import "./nativePage.css";
@@ -249,7 +250,11 @@ export function NativePage(props: ({
       return;
     }
     const left = group && !current.current.fresh ? takeDocument(group) : undefined;
-    const doc = left ?? newDocument();
+    // A package's page starts in the window's spare view, if one is up. It loads its own document
+    // there as in a new view.
+    const spare = !left && srcDoc !== undefined && packageSession ? takeSpare() : undefined;
+    spareBusy();
+    const doc = left ?? spare ?? newDocument();
     const { id } = doc;
     // The document can go on with another tab, where this one has nothing to say to it.
     let gone = false;
@@ -334,7 +339,7 @@ export function NativePage(props: ({
     const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
       srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
     };
-    if (!left) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background });
+    if (!left) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background, ...(spare && { take: true }) });
     // Once the tab has rendered with it.
     else queueMicrotask(() => { if (!gone) left.missed.splice(0).forEach(receive); });
     return () => {
