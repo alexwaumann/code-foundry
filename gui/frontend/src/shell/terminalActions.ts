@@ -123,8 +123,13 @@ export async function showTerminal(id: string): Promise<boolean> {
  * terminal.new in `ctx` (a thread's, a worktree's; `cwd`: another folder of it), its tab opened by
  * the daemon with the keyboard in it. False when the daemon refused.
  */
-export async function newTerminalInContext(ctx: UiContextView, cwd?: string): Promise<boolean> {
-  const res = await runCommandForResult("terminal.new", cwd ? { cwd } : {}, { ctx, quiet: true });
+export function newTerminalInContext(ctx: UiContextView, cwd?: string): Promise<boolean> {
+  return newTerminalWith(ctx, cwd ? { cwd } : {});
+}
+
+/** terminal.new with `args` in `ctx`, as newTerminalInContext: `workspace` starts it in a workspace's folder. */
+export async function newTerminalWith(ctx: UiContextView, args: Readonly<Record<string, string>>): Promise<boolean> {
+  const res = await runCommandForResult("terminal.new", args, { ctx, quiet: true });
   if (!res) return false;
   await intoNewTerminal(res.resultJson);
   return true;

@@ -31,7 +31,7 @@ export interface CommandArgNames {
   "composer.draft.open": "draft" | "focus";
   "composer.draft.start": "id" | "label" | "tab";
   "composer.history": never;
-  "composer.open": "attachments" | "beside" | "edge" | "focus" | "index" | "like" | "no-project" | "outer" | "pane" | "project" | "size" | "space" | "text" | "workspace";
+  "composer.open": "attachments" | "beside" | "edge" | "focus" | "index" | "like" | "no-project" | "outer" | "pane" | "project" | "size" | "space" | "text" | "workspace" | "worktree";
   "composer.stage": "attachments" | "quote-file" | "quote-lines" | "quote-text" | "text" | "thread";
   "composer.take": "thread";
   "daemon.start": never;
@@ -216,7 +216,7 @@ export interface CommandArgNames {
   "terminal.cycle": "focus" | "tab";
   "terminal.detach-companion": "tab";
   "terminal.list": "key" | "plugin" | "select" | "terminal" | "thread" | "watch";
-  "terminal.new": "argv" | "cwd" | "focus" | "here" | "key" | "no-thread" | "pane" | "reason" | "replace" | "run" | "thread";
+  "terminal.new": "argv" | "cwd" | "focus" | "here" | "key" | "no-thread" | "pane" | "reason" | "replace" | "run" | "thread" | "workspace";
   "terminal.open": "focus" | "pane" | "terminal";
   "terminal.quick": "focus" | "height" | "open" | "reason" | "run" | "thread";
   "terminal.remove": "terminal";

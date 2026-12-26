@@ -11,11 +11,11 @@ import { createdThreadId } from "@/lib/compose";
 import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib/workspaceCard";
 import { projectRef } from "@/lib/projects";
-import { newTerminalInContext } from "@/shell/terminalActions";
+import { newTerminalWith } from "@/shell/terminalActions";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
-import { emptyContext, worktreeContext } from "./context";
+import { emptyContext } from "./context";
 import { openFileInPanel } from "./filePanel";
-import { mainWorktreePath, useProjectsStore, type ProjectsData } from "./projects";
+import { useProjectsStore, type ProjectsData } from "./projects";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
@@ -72,22 +72,17 @@ export function openWorkspaceInEditor(workspaceId: string, app: string): Promise
 }
 
 /**
- * Where a workspace's New terminal starts and who owns the shell: its folder (workspaceFolder), owned by the
- * first registered member's main checkout (a shell belongs to a thread or a worktree, and the folder is
- * neither). Null without a folder or a registered member.
+ * Whether a workspace's New terminal has a place: a folder (workspaceFolder), and a registered member whose
+ * main checkout owns the shell, as terminal.new --workspace has it (a shell belongs to a thread or a
+ * checkout, and the folder is neither).
  */
-export function workspaceTerminalPlace(ws: WorkspaceView | undefined, projects: ProjectsData): { projectId: string; path: string; cwd: string } | null {
-  const cwd = ws ? workspaceFolder(ws) : "";
-  const owner = ws?.members.find((m) => projects.byId[m.projectId] !== undefined)?.projectId;
-  if (!cwd || owner === undefined) return null;
-  const path = mainWorktreePath(projects, owner);
-  return path ? { projectId: owner, path, cwd } : null;
+export function hasWorkspaceTerminal(ws: WorkspaceView | undefined, projects: ProjectsData): boolean {
+  return !!ws && !!workspaceFolder(ws) && ws.members.some((m) => projects.byId[m.projectId] !== undefined);
 }
 
-/** terminal.new in the workspace's folder (workspaceTerminalPlace); false when it has no place for one. */
-export async function newWorkspaceTerminal(workspaceId: string): Promise<boolean> {
-  const place = workspaceTerminalPlace(useWorkspacesStore.getState().byId[workspaceId], useProjectsStore.getState());
-  return place ? newTerminalInContext(worktreeContext(place.projectId, place.path), place.cwd) : false;
+/** terminal.new --workspace: a shell in the workspace's folder, which the daemon gives its owner. */
+export function newWorkspaceTerminal(workspaceId: string): Promise<boolean> {
+  return newTerminalWith(workspaceContext(workspaceId), { workspace: workspaceId });
 }
 
 /** The instructions file as a File tab beside the page (not focused, like the page's worktree rows). */

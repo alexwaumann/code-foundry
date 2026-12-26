@@ -811,7 +811,6 @@
     },
     "file.ignored": {
       "noKeybinding": true,
-      "internal": "window",
       "args": {
         "project": {
           "required": true,

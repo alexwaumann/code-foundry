@@ -26,6 +26,20 @@ const TextParam = "text"
 // (NewThread.Attachments), as TextParam holds its text.
 const AttachmentsParam = "attachments"
 
+// WorktreeParam is the empty composer's param that holds the checkout the thread starts in
+// (NewThread.Worktree), as TextParam holds its text: the window that shows the tab makes it the
+// composer's pick and drops it.
+const WorktreeParam = "worktree"
+
+// WorktreeChosenParam is "true" beside WorktreeParam when the user chose that checkout
+// themselves (NewThread.WorktreeChosen): it then takes the place of a pick they made in the
+// composer, which otherwise stays.
+const WorktreeChosenParam = "worktreeChosen"
+
+// fillParams are the empty composer's params that fill it in once: what the window takes from
+// them is the composer's, and they never say which composer it is or what its draft keeps.
+var fillParams = []string{TextParam, AttachmentsParam, WorktreeParam, WorktreeChosenParam}
+
 // MaxDraftLabel is the most runes a draft's label keeps.
 const MaxDraftLabel = 80
 
@@ -60,8 +74,9 @@ func draftOf(tb *Tab) string {
 func draftParams(p map[string]string) map[string]string {
 	out := maps.Clone(p)
 	delete(out, DraftParam)
-	delete(out, TextParam)
-	delete(out, AttachmentsParam)
+	for _, k := range fillParams {
+		delete(out, k)
+	}
 	if len(out) == 0 {
 		return nil
 	}
@@ -181,20 +196,23 @@ func followDrafts(st *State) {
 //
 // Text fills the composer in (TextParam): the text the user reads, edits and sends. Attachments
 // are its files (AttachmentsParam), as the window reads them: JSON, a list of the staged copy's
-// path and the file's name.
+// path and the file's name. Worktree is the checkout the thread starts in (WorktreeParam), and
+// WorktreeChosen that the user chose it (WorktreeChosenParam).
 type NewThread struct {
-	Space       string            `json:"space,omitempty"`
-	Pane        string            `json:"pane,omitempty"`
-	Beside      string            `json:"beside,omitempty"`
-	Index       *int              `json:"index,omitempty"`
-	Edge        Edge              `json:"edge,omitempty"`
-	Frac        float64           `json:"frac,omitempty"`
-	Params      map[string]string `json:"params,omitempty"`
-	Text        string            `json:"text,omitempty"`
-	Attachments string            `json:"attachments,omitempty"`
-	Focus       bool              `json:"focus,omitempty"`
-	W           float64           `json:"w,omitempty"`
-	H           float64           `json:"h,omitempty"`
+	Space          string            `json:"space,omitempty"`
+	Pane           string            `json:"pane,omitempty"`
+	Beside         string            `json:"beside,omitempty"`
+	Index          *int              `json:"index,omitempty"`
+	Edge           Edge              `json:"edge,omitempty"`
+	Frac           float64           `json:"frac,omitempty"`
+	Params         map[string]string `json:"params,omitempty"`
+	Text           string            `json:"text,omitempty"`
+	Attachments    string            `json:"attachments,omitempty"`
+	Worktree       string            `json:"worktree,omitempty"`
+	WorktreeChosen bool              `json:"worktreeChosen,omitempty"`
+	Focus          bool              `json:"focus,omitempty"`
+	W              float64           `json:"w,omitempty"`
+	H              float64           `json:"h,omitempty"`
 }
 
 // OpName implements Op.
@@ -204,8 +222,8 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 	switch {
 	case o.Params[DraftParam] != "":
 		return Result{}, fmt.Errorf("new_thread opens the empty composer; a draft opens with open_draft: %w", ErrInvalidArgument)
-	case o.Params[TextParam] != "", o.Params[AttachmentsParam] != "":
-		return Result{}, fmt.Errorf("new_thread's text and attachments are fields of their own, not params: %w", ErrInvalidArgument)
+	case slices.ContainsFunc(fillParams, func(k string) bool { return o.Params[k] != "" }):
+		return Result{}, fmt.Errorf("new_thread's text, attachments and worktree are fields of their own, not params: %w", ErrInvalidArgument)
 	case o.Beside != "" && (o.Index != nil || o.Edge != ""):
 		return Result{}, fmt.Errorf("beside is a place of its own: no index or edge: %w", ErrInvalidArgument)
 	}
@@ -218,7 +236,7 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 			Index: o.Index, Edge: o.Edge, Frac: o.Frac, W: o.W, H: o.H}
 		res, err = op.apply(t)
 	}
-	if err != nil || o.Text == "" && o.Attachments == "" {
+	if err != nil || o.Text == "" && o.Attachments == "" && o.Worktree == "" {
 		return res, err
 	}
 	_, _, tb := t.st.FindTab(res.Tab)
@@ -229,7 +247,11 @@ func (o *NewThread) apply(t *tx) (Result, error) {
 	if tb.Params == nil {
 		tb.Params = map[string]string{}
 	}
-	for k, v := range map[string]string{TextParam: o.Text, AttachmentsParam: o.Attachments} {
+	chosen := ""
+	if o.WorktreeChosen && o.Worktree != "" {
+		chosen = "true"
+	}
+	for k, v := range map[string]string{TextParam: o.Text, AttachmentsParam: o.Attachments, WorktreeParam: o.Worktree, WorktreeChosenParam: chosen} {
 		if v != "" {
 			tb.Params[k] = v
 		}
@@ -328,8 +350,9 @@ func (o *StartDraft) apply(t *tx) (Result, error) {
 		params = map[string]string{}
 	}
 	params[DraftParam] = id
-	delete(params, TextParam) // the draft has them now
-	delete(params, AttachmentsParam)
+	for _, k := range fillParams {
+		delete(params, k) // the draft has them now
+	}
 	tb.Params = params
 	_, key, err := Identify(tb)
 	if err != nil {

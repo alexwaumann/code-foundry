@@ -21,9 +21,14 @@ export function worktreeList(world: World, a: Args): WorktreeListResult {
     if (!project) throw pageReadFailed(`no project has a checkout at ${goQuote(path)}`, "not-found");
   }
   const out: WorktreeListResult = thread ? ofThread(world, thread, project, path) : { items: ofProjects(world, project, path) };
-  // The operations in each, from the same journal.
+  // The operations in each, from the same journal, and what of the app keeps a removable one from cleanup.
   const { active, last } = world.gitops.git();
-  for (const w of out.items) w.operations = [...active, ...last].filter((o) => w.path !== "" && o.worktreePath === w.path).map(gitOp);
+  for (const w of out.items) {
+    w.operations = [...active, ...last].filter((o) => w.path !== "" && o.worktreePath === w.path).map(gitOp);
+    const { thread, terminal } = w.path && w.cleanup.removable ? world.cleanupHolder(w.path) : {};
+    if (thread) w.cleanup = { ...w.cleanup, heldBy: { thread: thread.id } };
+    else if (terminal) w.cleanup = { ...w.cleanup, heldBy: { terminal } };
+  }
   return out;
 }
 

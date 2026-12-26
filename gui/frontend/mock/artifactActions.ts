@@ -50,7 +50,8 @@ function isWeb(url: string): boolean {
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
   "diff.open": (a) => diffRefused(a),
-  "file.open-in": (a) => a.app === "com.apple.finder" && !!a.line && "line is for an editor: Finder shows the file",
+  "file.open-in": (a) =>
+    a.app === "com.apple.finder" && !!a.line ? "line is for an editor: Finder shows the file" : !!String(a.workspace ?? "").trim() && !!a.base && "workspace is the base: give no other",
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.head) && "pr.merge needs the full head shown in the review",
   "pr.auto-merge": (a) => a.on === false

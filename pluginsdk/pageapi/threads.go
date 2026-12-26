@@ -24,7 +24,7 @@ var (
 	// ThreadPin is thread.pin.
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("layout.get", "pr.get", "terminal.list", "thread.list", "thread.read"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("layout.get", "pr.get", "terminal.list", "thread.list", "thread.read", "worktree.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ComposerOpen is composer.open. It is declared here, not from its command (Command.Page):
 	// a page's text has a most that the command checks, and noProject is a bool.
@@ -137,6 +137,7 @@ type ComposerOpenArgs struct {
 	Workspace   string   `json:"workspace,omitempty" doc:"The workspace the thread starts in: its id or its name, as workspace.list gives them."`
 	Like        string   `json:"like,omitempty" doc:"The id of a thread that the new one starts like."`
 	NoProject   bool     `json:"noProject,omitempty" doc:"The thread starts in no project, in the user's home folder. Not with project, workspace or like."`
+	Worktree    string   `json:"worktree,omitempty" doc:"The checkout the thread starts in, by its path as worktree.list gives it. It names the project, and with project has to be that project's; one that is gone is refused. Not with workspace, like or noProject. It is picked as the checkout's New thread here picks it, except that a pick the user made in that composer stays unless they clicked in the page for this one."`
 	Text        string   `json:"text,omitempty" max:"16384" doc:"Words as the user would type them."`
 	Attachments []string `json:"attachments,omitempty" doc:"Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused."`
 	Focus       *bool    `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`

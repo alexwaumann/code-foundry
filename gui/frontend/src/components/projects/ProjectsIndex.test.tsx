@@ -503,11 +503,9 @@ describe("a workspace row's context menu", () => {
     expect(within(menu).getByTestId("workspace-menu-reveal-more")).toBeTruthy();
     expect(within(menu).getByTestId("workspace-menu-remove").getAttribute("data-variant")).toBe("destructive");
 
-    // New terminal: in the workspace's own folder, owned by a member's main checkout.
+    // New terminal: in the workspace's own folder, which the daemon has, as it gives the shell its owner.
     await pick(menu, "workspace-menu-new-terminal");
-    const term = lastInvocation("terminal.new");
-    expect(term?.args.cwd).toBe(`/Users/dev/.code-foundry/workspaces/${shop.id}`);
-    expect(term?.context.activeWorktreePath).toBeTruthy();
+    expect(lastInvocation("terminal.new")?.args).toEqual({ workspace: shop.id });
 
     // Rename in place.
     await pick(openRowMenu(wsRow(shop.id), "workspace-row-menu"), "workspace-menu-rename");

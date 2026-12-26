@@ -79,7 +79,7 @@ import {
   type AttachmentRecord,
   type Draft,
 } from "@/stores/compose";
-import { useLayoutStore, type LayoutState } from "@/stores/layout";
+import { applyLayout, useLayoutStore, type LayoutState } from "@/stores/layout";
 import { useProjectsStore } from "@/stores/projects";
 import { useSettingsStore } from "@/stores/settings";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
@@ -203,13 +203,14 @@ async function start(tabId: string, fromKey: string, fallbackKey = fromKey): Pro
  * tab's `text` and `attachments` params), as if the user had typed and attached them: they get a
  * new draft's key and `composer.draft.start` makes the tab that draft, which drops the params. A
  * file is read back from the daemon, which staged it; one it no longer has is left out with the
- * notice. Once per tab: a tab already becoming a draft is left alone. Refused (another window
- * made it a draft first, or the tab went), the draft is that window's, and nothing is kept here.
+ * notice. pick is where the draft starts, when composer.open named a checkout (worktreePick). Once
+ * per tab: a tab already becoming a draft is left alone. Refused (another window made it a draft
+ * first, or the tab went), the draft is that window's, and nothing is kept here.
  */
-export async function fillComposer(tabId: string, text: string, files: readonly HeldAttachment[] = []): Promise<void> {
+export async function fillComposer(tabId: string, text: string, files: readonly HeldAttachment[] = [], pick: Partial<Draft> = {}): Promise<void> {
   if (usePendingStore.getState().byTab[tabId]) return;
   const id = newDraftId();
-  updateDraft(DRAFT_KEY + id, { text });
+  updateDraft(DRAFT_KEY + id, { ...pick, text });
   setPending(tabId, id);
   if (files.length > 0) {
     const notices = attachHeld(DRAFT_KEY + id, files, await readHeld(files));
@@ -221,6 +222,23 @@ export async function fillComposer(tabId: string, text: string, files: readonly 
   clearDraft(DRAFT_KEY + id);
   setPending(tabId, null);
   sentLabels.delete(id);
+}
+
+/**
+ * Takes composer.open's checkout off an empty composer once the window has made it the pick (its
+ * `worktree` and `worktreeChosen` params), as `composer.draft.start` takes them off a draft: so that
+ * it is taken once, and a pick the user makes after it stays. The params written are the tab's as
+ * the layout has them now (set_tab_params replaces them all).
+ */
+export async function dropWorktreeParams(tabId: string): Promise<void> {
+  const now = useLayoutStore.getState().tabs[tabId];
+  if (!now || !("worktree" in now.params || "worktreeChosen" in now.params)) return;
+  const { worktree: _worktree, worktreeChosen: _chosen, ...params } = now.params;
+  try {
+    await applyLayout({ op: "set_tab_params", tab: tabId, params });
+  } catch {
+    // The tab went meanwhile: nothing to take off.
+  }
 }
 
 function relabel(id: string): void {

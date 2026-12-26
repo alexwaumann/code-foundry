@@ -212,7 +212,7 @@ func Register(r *command.Registry, d Deps) error {
 	r.SetData(d.Data)
 	err := errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
-		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
+		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, Workspace: d.Workspace, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
 		command.RegisterRequest(r, d.Requests),
 		command.RegisterProject(r, d.Project, d.NotGit),
 		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),

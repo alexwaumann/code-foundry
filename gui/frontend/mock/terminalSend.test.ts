@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { HOME } from "./filesystem";
+import type { InvokeOut } from "./gitops";
 import { World } from "./world";
 
 const cli = create(UiContextSchema, { origin: CallOrigin.CLI });
@@ -55,4 +56,26 @@ it("says on the cards what a thread can type into, and what gets what it types",
   Object.assign(t, { title: "\u202enotes", foreground: "vim notes.md" });
   await world.invoke("terminal.send", thread, { terminal: t.id, keys: "escape", reason: "to leave insert mode" }, false, true);
   expect(world.requests.list("s-4").at(-1)?.note).toBe("It goes to the terminal \u201c<U+202E>notes\u201d in ~/Code/code-foundry, where vim notes.md runs. What is typed there can run a command, outside the sandbox. The thread does not get its output.");
+});
+
+// commands_terminal.go workspaceShellOwner: a shell in a workspace's folder belongs to the thread
+// that asks, else to the main checkout of the workspace's first registered project.
+it("starts a shell in a workspace's folder, owned by a checkout or the thread", async () => {
+  const world = new World();
+  const w = world.addWorkspace("login", ["repo-gp", "repo-cf"]);
+  const dir = world.workspaceDirOf(w);
+  const shell = async (ctx: ReturnType<typeof create<typeof UiContextSchema>>, args: Record<string, string>) => {
+    const out = (await world.invoke("terminal.new", ctx, args, false, true)) as InvokeOut;
+    const id = (JSON.parse(out.resultJson) as { id: string }).id;
+    const t = world.terms.get(id);
+    return { cwd: t?.cwd, project: t?.labels.project, worktree: t?.labels.worktree, thread: t?.labels.thread };
+  };
+  const first = [...w.members][0] ?? "";
+  expect(await shell(cli, { workspace: "Login" })).toEqual({ cwd: dir, project: first, worktree: world.mainPathOf(first), thread: undefined });
+  const s = world.thread("s-1");
+  expect(await shell(create(UiContextSchema, { activeThreadId: s.id, origin: CallOrigin.CLI }), { workspace: w.id })).toMatchObject({ cwd: dir, project: s.projectId, thread: s.id });
+  for (const other of [{ cwd: HOME }, { "no-thread": "true" }] as Record<string, string>[]) {
+    await expect(world.invoke("terminal.new", cli, { workspace: w.id, ...other }, false, true)).rejects.toMatchObject({ kind: "invalid" });
+  }
+  await expect(world.invoke("terminal.new", cli, { workspace: "none" }, false, true)).rejects.toThrow("workspace none not found");
 });

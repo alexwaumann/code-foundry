@@ -15,6 +15,9 @@ import {
   DRAFT_PARAM,
   TEXT_PARAM,
   ATTACHMENTS_PARAM,
+  WORKTREE_PARAM,
+  WORKTREE_CHOSEN_PARAM,
+  FILL_PARAMS,
   dropPane,
   emptyComposer,
   fail,
@@ -727,7 +730,7 @@ export function holds(st: State, id: string): boolean {
 function newThread(t: Tx, o: Op): Result {
   const params = (o.params ?? undefined) as Record<string, string> | undefined;
   if (params?.[DRAFT_PARAM]) fail("invalid_argument", "new_thread opens the empty composer; a draft opens with open_draft");
-  if (params?.[TEXT_PARAM] || params?.[ATTACHMENTS_PARAM]) fail("invalid_argument", "new_thread's text and attachments are fields of their own, not params");
+  if (FILL_PARAMS.some((k) => params?.[k])) fail("invalid_argument", "new_thread's text, attachments and worktree are fields of their own, not params");
   if (str(o, "beside") && (o.index !== undefined || str(o, "edge"))) fail("invalid_argument", "beside is a place of its own: no index or edge");
   let res: Result;
   if (str(o, "beside")) res = newThreadBeside(t, o, params);
@@ -739,8 +742,12 @@ function newThread(t: Tx, o: Op): Result {
     if (o.index !== undefined) op.index = o.index;
     res = openSurface(t, op);
   }
-  const fill = { [TEXT_PARAM]: str(o, "text"), [ATTACHMENTS_PARAM]: str(o, "attachments") };
-  if (!fill[TEXT_PARAM] && !fill[ATTACHMENTS_PARAM]) return res;
+  const worktree = str(o, "worktree");
+  const fill = {
+    [TEXT_PARAM]: str(o, "text"), [ATTACHMENTS_PARAM]: str(o, "attachments"),
+    [WORKTREE_PARAM]: worktree, [WORKTREE_CHOSEN_PARAM]: worktree && bool(o, "worktreeChosen") ? "true" : "",
+  };
+  if (!Object.values(fill).some(Boolean)) return res;
   const tb = findTab(t.st, res.tab ?? "")?.tab ?? fail("not_found", `the composer ${res.tab ?? ""} it opened is gone`);
   tb.params = { ...(tb.params ?? {}) };
   for (const [k, v] of Object.entries(fill)) if (v) tb.params[k] = v;
@@ -796,8 +803,7 @@ function startDraft(t: Tx, o: Op): Result {
   else if (id !== raw) fail("invalid_argument", `draft id ${q(raw)} has spaces around it`);
   else if (usedIds(t.st).has(id)) fail("already_exists", `draft id ${q(id)}`);
   const params = { ...(tb.params ?? {}), [DRAFT_PARAM]: id };
-  Reflect.deleteProperty(params, TEXT_PARAM); // the draft has them now
-  Reflect.deleteProperty(params, ATTACHMENTS_PARAM);
+  for (const k of FILL_PARAMS) Reflect.deleteProperty(params, k); // the draft has them now
   tb.params = params;
   tb.key = identify(tb).key;
   const d: { id: string; label?: string; params?: Record<string, string> } = { id };

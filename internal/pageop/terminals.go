@@ -73,6 +73,32 @@ func (p terminalList) Changes(a pageapi.TerminalListArgs) []plugin.Change {
 	)}
 }
 
+// onTerminalFact is a change when what fact says of a terminal is no longer what it was, or a
+// terminal comes or goes. A program writes its title all the time, so a read that shows little
+// of a terminal listens with this.
+func (d Deps) onTerminalFact(fact func(terminal.Terminal) string) plugin.Change {
+	var known map[string]string
+	look := func() {
+		known = map[string]string{}
+		for _, t := range d.Terminals.List(context.Background()) {
+			known[t.ID] = fact(t)
+		}
+	}
+	return plugin.Tracked(look,
+		plugin.On(d.Bus, func(e terminal.TerminalUpdated) bool {
+			was, there := known[e.Terminal.ID]
+			is := fact(e.Terminal)
+			known[e.Terminal.ID] = is
+			return !there || is != was
+		}),
+		plugin.On(d.Bus, func(e terminal.TerminalRemoved) bool {
+			_, there := known[e.ID]
+			delete(known, e.ID)
+			return there
+		}),
+	)
+}
+
 func (d Deps) terminalGone(id string) plugin.Change {
 	return plugin.On(d.Bus, func(e terminal.TerminalRemoved) bool { return e.ID == id })
 }

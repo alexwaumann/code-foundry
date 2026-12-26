@@ -64,7 +64,7 @@ func RegisterFileOpenIn(r *Registry, d FileOpenInDeps) error {
 			{Name: "base", Type: Path, Context: ContextWorktree, DefaultToCwd: true, Description: "The worktree or folder the path is in, and what opens without one (default: the active worktree; CLI: the working directory)"},
 			{Name: "line", Type: Int, Description: "Line to open the file at (VS Code, Cursor, Windsurf, Zed, Sublime Text); not with --app"},
 			{Name: "app", Type: String, Description: "Open with this installed editor app instead: its bundle id (`file apps` lists them); com.apple.finder shows it in Finder"},
-			notForPages(ArgSpec{Name: "workspace", Type: String, Description: "A workspace's folder in place of --base: its id or name (default without a worktree: the active workspace)"}),
+			{Name: "workspace", Type: String, Description: "A workspace's folder in place of --base: its id or name (default without a worktree: the active workspace)"},
 			notForPages(ArgSpec{Name: "settings", Type: Bool, Description: "The settings file, in place of a path"}),
 		},
 		Rows: []Row{

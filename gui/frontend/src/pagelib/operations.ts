@@ -879,6 +879,8 @@ export interface CommandTypes {
     like?: string;
     /** The thread starts in no project, in the user's home folder. Not with project, workspace or like. */
     noProject?: boolean;
+    /** The checkout the thread starts in, by its path as worktree.list gives it. It names the project, and with project has to be that project's; one that is gone is refused. Not with workspace, like or noProject. It is picked as the checkout's New thread here picks it, except that a pick the user made in that composer stays unless they clicked in the page for this one. */
+    worktree?: string;
     /** Words as the user would type them. At most 16384 characters. */
     text?: string;
     /** Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused. */
@@ -998,6 +1000,8 @@ export interface CommandTypes {
     line?: number;
     /** The bundle id of the editor to open it with, as file.apps gives it, or com.apple.finder to show it in Finder. No other app is opened. Without one it is the editor that the user has set. */
     app?: string;
+    /** A workspace's id or name, as workspace.list gives them: its folder, its root or else the one the app keeps for it, is the base, and there is no other. What a path may not name is refused here too. Without a path the folder itself opens, also the one the app keeps, which no page may read: the page names nothing in it. */
+    workspace?: string;
   }, null];
   /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of file.stat, worktree.list. */
   "file.write": [{
@@ -1609,7 +1613,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, LayoutChange | null];
-  /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
+  /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with workspace it starts in that workspace's folder; with noThread it belongs to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of layout.get, terminal.list, terminal.text, worktree.list. */
   "terminal.new": [{
     /** A plugin's page only: its own name for the shell, 1 to 64 letters, digits, dots, underscores or hyphens. The page's thread owns the shell, or nobody on a page of no thread. Nothing else is given with it. */
     key?: string;
@@ -1619,6 +1623,8 @@ export interface CommandTypes {
     noThread?: boolean;
     /** The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects. */
     cwd?: string;
+    /** A workspace's id or name, as workspace.list gives them: it starts in the workspace's folder. Without a thread it belongs to the main checkout of the workspace's first registered project, and goes with that. Not with cwd or noThread. */
+    workspace?: string;
     /** A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program. */
     run?: string;
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
@@ -1642,7 +1648,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
     focus?: boolean;
   }, QuickTerminal | null];
-  /** Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs. The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
+  /** Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs. The result waits for the page's watches of layout.get, terminal.list, terminal.text, worktree.list. */
   "terminal.remove": [{
     /** Terminal id (or a unique suffix of 4+ characters) */
     terminal: string;
@@ -1695,7 +1701,7 @@ export interface CommandTypes {
     /** A theme id, e.g. github-dark */
     theme: string;
   }, Theme | null];
-  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read. */
+  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read, worktree.list. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
     archived?: boolean;
@@ -1793,7 +1799,7 @@ export interface CommandTypes {
     /** As thread new's */
     branch?: string;
   }, ThreadSummary | null];
-  /** Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory. The result waits for the page's watches of thread.list. */
+  /** Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory. The result waits for the page's watches of thread.list, worktree.list. */
   "thread.new": [{
     /** Project id or name it runs in (with projects or like: one of them) */
     project?: string;
@@ -7300,12 +7306,25 @@ export interface WorktreeOperation {
 /** GitOperation is a Git operation that can stop halfway. */
 export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
 
-/** WorktreeCleanup is whether Git has a reason to keep a worktree. */
+/**
+ * WorktreeCleanup is whether Git has a reason to keep a worktree, and whether something of the
+ * app does.
+ */
 export interface WorktreeCleanup {
   /** Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it. */
   removable: boolean;
   /** Why, or why not, for people to read, such as uncommitted changes. */
   reason?: string;
+  /** Of a removable worktree, what of the app keeps it now; none when nothing does, and of any other. worktree.cleanup removes a removable worktree only when nothing holds it: those are what it would remove before its fetch. */
+  heldBy?: WorktreeHold;
+}
+
+/** WorktreeHold is what of the app keeps a worktree from cleanup: a thread, else a terminal. */
+export interface WorktreeHold {
+  /** The id of a thread that is on it or has it as a checkout, archived ones aside, as thread.list gives it. */
+  thread?: string;
+  /** Without a thread, the id of a terminal open in it, as terminal.list gives it. */
+  terminal?: string;
 }
 
 /** WorktreeSetup is an action's run in a new worktree. */

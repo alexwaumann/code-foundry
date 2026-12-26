@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -53,6 +54,9 @@ type TerminalDeps struct {
 	Terminal TerminalBackend
 	Project  ProjectLister
 	Thread   ThreadBackend
+	// Workspace finds the workspace whose folder terminal.new --workspace starts in. Nil: that
+	// fails with Unimplemented.
+	Workspace WorkspaceLister
 	// IsShell reports whether terminal id is a shell terminal.new started or an action
 	// run (termlabel.IsPanel). It gates terminal.remove, which refuses other terminals
 	// (those without labels) anyway. Nil: any terminal (the
@@ -175,6 +179,7 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 		Description: "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, " +
 			"else to the registered worktree containing --cwd (from the CLI: the working directory). " +
 			"It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. " +
+			"With --workspace it starts in that workspace's folder (its root, else the folder the app keeps for it), and without a thread it belongs to the main checkout of the workspace's first registered project. " +
 			"With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. " +
 			"With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), " +
 			"with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. " +
@@ -194,6 +199,7 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
 			{Name: "no-thread", Type: Bool, Description: "A shell of nobody, in the home folder"},
 			{Name: "cwd", Type: Path, Description: "Working directory; without a thread or worktree context, its registered worktree owns the shell"},
+			{Name: "workspace", Type: String, Description: "A workspace's id or name: the shell starts in its folder, and without a thread belongs to the main checkout of its first registered project"},
 			notForPages(ArgSpec{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`}),
 			{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
 				"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"},
@@ -217,6 +223,9 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 			if a.String("key") != "" {
 				return Result{}, InvalidArg("key", "a key names a plugin's own terminal: only that plugin's page opens one by it")
 			}
+			if err := workspaceAlone(a); err != nil {
+				return Result{}, err
+			}
 			argv, err := a.Words("argv")
 			if err != nil {
 				return Result{}, err
@@ -234,8 +243,7 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 			if a.Bool("no-thread") {
 				return freeShell(ctx, r, d, c, a, argv, run)
 			}
-			owner, err := shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
-				"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
+			owner, err := newShellOwner(ctx, d, c, a)
 			if err != nil {
 				return Result{}, err
 			}
@@ -267,8 +275,9 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 // terminal that still runs is killed, which asks first, as Kill Terminal did.
 func removeTerminalCommand(d TerminalDeps) Command {
 	return Command{
-		Name:  "terminal.remove",
-		Page:  &PageAction{Changes: []string{"layout.get", "terminal.list", "terminal.text"}},
+		Name: "terminal.remove",
+		// worktree.list: a terminal that runs holds its checkout from cleanup (cleanup.heldBy).
+		Page:  &PageAction{Changes: []string{"layout.get", "terminal.list", "terminal.text", "worktree.list"}},
 		JSON:  NoJSON,
 		Title: "Close Terminal",
 		Description: "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). " +
@@ -446,6 +455,74 @@ func pageLabels(l []pageapi.TerminalLabel) string {
 		parts[i] = x.Name + "=" + x.Value
 	}
 	return strings.Join(parts, " ")
+}
+
+// newShellOwner is who owns the shell terminal.new starts without --no-thread or --replace, and
+// where it starts: in a workspace's folder with --workspace, else as shellOwner decides.
+func newShellOwner(ctx context.Context, d TerminalDeps, c Context, a Args) (owner, error) {
+	ref := strings.TrimSpace(a.String("workspace"))
+	if ref == "" {
+		return shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
+			"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
+	}
+	return workspaceShellOwner(ctx, d, c, ref)
+}
+
+// workspaceAlone refuses terminal.new --workspace with another place for the shell.
+func workspaceAlone(a Args) error {
+	if strings.TrimSpace(a.String("workspace")) == "" {
+		return nil
+	}
+	for _, other := range []string{"cwd", "no-thread", "replace", "key"} {
+		if a.Given(other) {
+			return InvalidArg("workspace", "the workspace's folder is where it starts: not with --%s", other)
+		}
+	}
+	return nil
+}
+
+// workspaceShellOwner is who owns a shell in the folder of workspace ref (terminal.new
+// --workspace): the thread that asks for it, else the main checkout of the workspace's first
+// registered project. A shell belongs to a thread or a checkout, so that it goes with them, and
+// a workspace's folder is neither. The folder is the workspace's, never a path the caller names.
+func workspaceShellOwner(ctx context.Context, d TerminalDeps, c Context, ref string) (owner, error) {
+	if d.Workspace == nil {
+		return owner{}, connect.NewError(connect.CodeUnimplemented, errors.New("terminal.new --workspace is not available here"))
+	}
+	w, err := findWorkspace(ctx, d.Workspace, ref)
+	if err != nil {
+		return owner{}, err
+	}
+	dir := workspaceFolder(w)
+	switch {
+	case dir == "":
+		return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("workspace %s has no folder", w.GetName()))
+	case w.GetRootMissing():
+		return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("workspace %s's folder %s is missing: workspace edit --root sets where it went", w.GetName(), dir))
+	}
+	if c.ActiveThreadID != "" {
+		return shellOwner(ctx, d.Project, d.Thread, c, dir, "", "")
+	}
+	projects, err := d.Project.List(ctx)
+	if err != nil {
+		return owner{}, err
+	}
+	for _, id := range w.GetMembers() {
+		if i := slices.IndexFunc(projects, func(p *v1.Project) bool { return p.GetId() == id }); i >= 0 {
+			return owner{project: id, worktree: mainCheckout(projects[i]), cwd: dir}, nil
+		}
+	}
+	return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("workspace %s has no registered project to own a shell", w.GetName()))
+}
+
+// mainCheckout is the path of project p's main checkout: its folder, for one without Git.
+func mainCheckout(p *v1.Project) string {
+	for _, w := range p.GetWorktrees() {
+		if w.GetIsMain() {
+			return w.GetPath()
+		}
+	}
+	return p.GetPath()
 }
 
 // owner is who a new shell belongs to (its labels) and where it starts.

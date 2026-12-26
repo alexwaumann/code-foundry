@@ -142,7 +142,6 @@ var covered = map[string][]string{
 	"verb ember.task.versions":     {"ember.task.versions"},
 	"verb ember.task.version.file": {"ember.task.version.file"},
 	"verb file.directories":        {"file.directories"},
-	"verb file.ignored":            {"file.ignored"},
 	"verb file.infer":              {"file.infer"},
 	"verb file.viewable":           {"file.viewable"},
 	"verb project.inspect":         {"project.inspect"},
@@ -157,6 +156,7 @@ var covered = map[string][]string{
 	// The reads that RegisterReads gives a command of their names: each prints its read.
 	"verb diff.file":       {"diff.file"},
 	"verb diff.get":        {"diff.get"},
+	"verb file.ignored":    {"file.ignored"},
 	"verb file.match":      {"file.match"},
 	"verb file.read":       {"file.read"},
 	"verb file.search":     {"file.search"},

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -20,6 +21,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -349,5 +354,92 @@ func TestWatchedCheckoutIsFollowed(t *testing.T) {
 		want("one left", 1)
 		other()
 		want("nobody", 0)
+	})
+}
+
+// A page that shows what holds a checkout is told when a thread or a terminal starts or stops
+// holding it, and the app does not look again when a thread works or is renamed, or a program
+// writes its title.
+func TestWorktreeListSaysWhatHoldsACheckout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		git := projecttest.NewGitStatuses(d.Bus)
+		d.Git = git
+		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{
+			{Path: "/p", Main: true, State: project.GitCurrent},
+			{Path: "/p/wt", Branch: "done", Managed: true, State: project.GitCurrent, Cleanup: project.CheckoutCleanup{Removable: true}},
+		}})
+		threads, terms := threadtest.New(d.Bus), terminaltest.New(d.Bus)
+		d.Threads, d.Terminals = pageop.NewThreads(threads, pageop.ThreadMessages{}), terms
+		var looks atomic.Int32
+		d.CleanupHolds = func() func(string) (string, string) {
+			looks.Add(1)
+			snap, open := threads.Snapshot(), terms.List(context.Background())
+			return func(path string) (string, string) {
+				for _, s := range snap.Threads {
+					if s.WorktreePath == path {
+						return s.ID, ""
+					}
+				}
+				for _, o := range open {
+					if o.State != terminal.StateExited && o.Cwd == path {
+						return "", o.ID
+					}
+				}
+				return "", ""
+			}
+		}
+		m := manager(t, d)
+		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "worktree.list", Args: `{"project":"p"}`, Select: []string{"items.path", "items.cleanup.heldBy"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// held is what the page is told of /p/wt's hold, "" for none, or "-" for nothing told.
+		want := func(when string, wantLooks int32, held string) {
+			t.Helper()
+			synctest.Wait()
+			if got := looks.Load(); got != wantLooks {
+				t.Errorf("%s: looked %d times, want %d", when, got, wantLooks)
+			}
+			select {
+			case res := <-ch:
+				got := told(res)
+				if held == "" && strings.Contains(got, "heldBy") || held != "" && !strings.Contains(got, `"heldBy":`+held) {
+					t.Errorf("%s: the page got %s, want heldBy %s", when, got, held)
+				}
+			default:
+				if held != "-" {
+					t.Errorf("%s: the page got nothing", when)
+				}
+			}
+		}
+		want("at first", 1, "")
+		threads.Put(thread.Thread{ID: "s-0", Name: "main", WorktreePath: "/p"})
+		want("a thread on the main checkout, which cleanup keeps anyway", 2, "-")
+		if err := threads.Remove(t.Context(), "s-0"); err != nil {
+			t.Fatal(err)
+		}
+		want("it went", 3, "-")
+		threads.Put(thread.Thread{ID: "s-1", Name: "fix", WorktreePath: "/p/wt"})
+		want("a thread on it", 4, `{"thread":"s-1"}`)
+		threads.Put(thread.Thread{ID: "s-1", Name: "fix", WorktreePath: "/p/wt", Status: thread.StatusBusy})
+		want("the thread works", 4, "-")
+		threads.Put(thread.Thread{ID: "s-1", Name: "fix it", WorktreePath: "/p/wt", Status: thread.StatusBusy})
+		want("the thread is renamed", 4, "-")
+		threads.Put(thread.Thread{ID: "s-1", Name: "fix it", WorktreePath: "/elsewhere"})
+		want("the thread left", 5, "")
+		term, err := terms.Create(t.Context(), terminal.Spec{Argv: []string{"zsh"}, Cwd: "/p/wt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want("a terminal in it", 6, `{"terminal":"`+term.ID+`"}`)
+		if err := terms.SetTitle(term.ID, "vim"); err != nil {
+			t.Fatal(err)
+		}
+		want("its program wrote a title", 6, "-")
+		if err := terms.Exit(term.ID, 0); err != nil {
+			t.Fatal(err)
+		}
+		want("the terminal exited", 7, "")
 	})
 }

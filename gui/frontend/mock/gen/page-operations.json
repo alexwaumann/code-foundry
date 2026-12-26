@@ -11684,6 +11684,26 @@
           "name": "reason",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "heldBy",
+          "type": "WorktreeHold",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "WorktreeHold": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "terminal",
+          "type": "string",
+          "optional": true
         }
       ]
     },

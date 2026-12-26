@@ -1,10 +1,12 @@
 package pageop_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -81,6 +83,60 @@ func TestOtherApps(t *testing.T) {
 	for op, a := range calls {
 		if _, code, err := p.does(op, a); code != pageapi.Invalid || err == nil {
 			t.Errorf("%s refused: %q %v", op, code, err)
+		}
+	}
+}
+
+// workspaceList is the workspaces a page's file.open-in names.
+type workspaceList []*v1.Workspace
+
+func (w workspaceList) List(context.Context) ([]*v1.Workspace, error) { return w, nil }
+
+// A page opens a workspace's folder by the workspace's id or name, as the app's own Open in does,
+// and the folder answers to what a path does: one in the app's own data is refused to a page.
+func TestOpenAWorkspacesFolder(t *testing.T) {
+	p, _ := openPages(t)
+	kept := p.at(".code-foundry/workspaces/w-2")
+	p.write(".code-foundry/workspaces/w-2/CLAUDE.md", "# Docs\n")
+	p.d.Workspace = workspaceList{
+		{Id: "w-1", Name: "Login", RootPath: p.at("notes"), ManagedDir: p.at(".code-foundry/workspaces/w-1")},
+		{Id: "w-2", Name: "Docs", ManagedDir: kept},
+		{Id: "w-3", Name: "Gone", ManagedDir: p.at(".code-foundry/workspaces/w-3")},
+	}
+	p.m = manager(t, p.d)
+	apps := p.d.Desktop.(*desktoptest.Fake)
+	type args = map[string]any
+	notes := p.at("notes")
+	for _, tc := range []struct {
+		args args
+		want string
+		code pageapi.ErrorCode
+		text string
+	}{
+		{args{"workspace": "w-1"}, "OpenEditor " + notes, "", ""},
+		{args{"workspace": "login", "app": pageapi.Finder}, "Reveal " + notes, "", ""},
+		{args{"workspace": "w-1", "path": "b.md"}, "OpenEditor " + notes + " " + notes + "/b.md:0", "", ""},
+		{args{"workspace": "w-1", "base": notes}, "", pageapi.Invalid, "workspace is the base"},
+		{args{"workspace": "w-1", "path": "../.ssh/id"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{args{"workspace": "w-2", "app": pageapi.Finder}, "Reveal " + kept, "", ""},
+		{args{"workspace": "docs"}, "OpenEditor " + kept, "", ""},
+		{args{"workspace": "w-2", "path": "CLAUDE.md"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{args{"workspace": "w-2", "path": "."}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{args{"workspace": "w-3"}, "", pageapi.NotFound, "workspace Gone has no folder"},
+		{args{"workspace": "none"}, "", pageapi.NotFound, "no workspace is none"},
+		{args{"workspace": kept}, "", pageapi.NotFound, "no workspace is"},
+	} {
+		apps.Calls = nil
+		_, code, err := p.does("file.open-in", tc.args)
+		var calls []string
+		if tc.want != "" {
+			calls = []string{tc.want}
+		}
+		if !slices.Equal(apps.Calls, calls) || code != tc.code {
+			t.Errorf("%v: %v %q %v, want %q %q", tc.args, apps.Calls, code, err, tc.want, tc.code)
+		}
+		if err != nil && !strings.Contains(plugin.PageErrorText(err), tc.text) {
+			t.Errorf("%v: %v, want %q", tc.args, err, tc.text)
 		}
 	}
 }

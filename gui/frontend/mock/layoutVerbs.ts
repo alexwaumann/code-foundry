@@ -8,7 +8,7 @@
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
+import { byUser, callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
 import { findTab } from "./layoutcore/model";
 import { paneOf } from "./areas/layout";
 import type { UiIntentInit } from "./world";
@@ -64,6 +64,8 @@ export interface LayoutVerbsWorld {
   projectId?(ref: string): string;
   /** The id of the workspace ref names, its id or its name (findWorkspace): throws as the daemon does for none. Absent: ref is the id. */
   workspaceId?(ref: string): string;
+  /** The project whose registered checkout is at path, and its path (layout.checkoutOf): throws as the daemon does for none, or for another project's than project. */
+  checkoutOf?(path: string, project: string): { project: string; path: string };
 }
 
 /** How long composer.open's text may be, in characters (the daemon's composerStageMost). */
@@ -316,6 +318,12 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         // The composer's params hold ids, of what exists (like resolves as an id arg).
         if (params.project && world.projectId) params.project = world.projectId(params.project);
         if (params.workspace && world.workspaceId) params.workspace = world.workspaceId(params.workspace);
+        let worktree = a.worktree ?? "";
+        if (worktree) {
+          for (const other of ["workspace", "like", "no-project"]) if (a[other] && a[other] !== "false") refuse(`a checkout is of one project: not with --${other}`);
+          const at = world.checkoutOf?.(worktree, params.project ?? "") ?? { project: params.project ?? "", path: worktree };
+          [params.project, worktree] = [at.project, at.path];
+        }
         const text = a.text ?? "";
         const chars = Array.from(text).length; // runes, as the daemon counts them
         if (chars > COMPOSER_TEXT_MOST) refuse(`is ${String(chars)} characters, more than ${String(COMPOSER_TEXT_MOST)}`);
@@ -351,8 +359,13 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (noProject) op.params = {};
         else if (Object.keys(params).length > 0) op.params = params;
         if (text) op.text = text;
+        if (worktree) {
+          op.worktree = worktree;
+          // The user chose it: a click in a page, or their own window or CLI; never a thread's call.
+          if (op.focus === true && (c?.origin === CallOrigin.PAGE || c?.origin === CallOrigin.PLUGIN || byUser(c))) op.worktreeChosen = true;
+        }
         const filled = text !== "" || files.length > 0;
-        const out = run(op, !op.focus, (r) => `composer ${placed(r)}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`);
+        const out = run(op, !op.focus, (r) => `composer ${placed(r)}${worktree ? `, in ${worktree}` : ""}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`);
         // A page's navigation result (pageapi.NavigationResult); the window has the tab from layoutTab.
         const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
         return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: op.focus === true }) };

@@ -79,6 +79,9 @@ func againArgv(ctx context.Context, terms TerminalBackend, id string) ([]string,
 // askOwner is who a command line that a thread asks to run belongs to, and where it runs: where
 // terminal.new would start the shell.
 func askOwner(ctx context.Context, d TerminalDeps, c Context, a Args) (owner, error) {
+	if err := workspaceAlone(a); err != nil {
+		return owner{}, err
+	}
 	switch {
 	case a.String("replace") != "":
 		prev, err := findShell(ctx, d.Terminal, a.String("replace"), "new --replace")
@@ -94,8 +97,7 @@ func askOwner(ctx context.Context, d TerminalDeps, c Context, a Args) (owner, er
 		home, err := os.UserHomeDir()
 		return owner{cwd: home}, err
 	}
-	return shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
-		"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
+	return newShellOwner(ctx, d, c, a)
 }
 
 // runAsk is the question before argv runs for o: line is what the user reads.

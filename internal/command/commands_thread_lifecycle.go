@@ -148,8 +148,9 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:  "thread.new",
-			Page:  &PageAction{Changes: []string{"thread.list"}, NewTab: true},
+			Name: "thread.new",
+			// worktree.list: a thread on a checkout holds it from cleanup (cleanup.heldBy).
+			Page:  &PageAction{Changes: []string{"thread.list", "worktree.list"}, NewTab: true},
 			JSON:  reflect.TypeFor[pageapi.ThreadCreated](),
 			Title: "New Thread",
 			Description: "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. " +

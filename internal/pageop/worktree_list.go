@@ -2,6 +2,7 @@ package pageop
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -10,7 +11,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
+	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -30,7 +34,8 @@ const (
 	worktreePartStatus     = "s" // the checkouts' Git status and setup, and one followed closely
 	worktreePartOperations = "o" // the operations in them
 	worktreePartOutput     = "w" // what those printed
-	worktreeParts          = worktreePartStatus + worktreePartOperations + worktreePartOutput
+	worktreePartHold       = "h" // what of the app keeps them from cleanup
+	worktreeParts          = worktreePartStatus + worktreePartOperations + worktreePartOutput + worktreePartHold
 )
 
 func (p worktreeList) Normalize(a *pageapi.WorktreeListArgs) error {
@@ -46,12 +51,13 @@ func (p worktreeList) Normalize(a *pageapi.WorktreeListArgs) error {
 }
 
 // Part is the least set of parts with fields: an operation's output only when it is selected, the
-// operations only when they or it are, and the status for any other field of a checkout.
+// operations only when they or it are, the holds only when cleanup or its heldBy is, and the status
+// for any other field of a checkout.
 func (worktreeList) Part(fields []string) string {
 	if len(fields) == 0 {
 		return ""
 	}
-	var status, ops, out bool
+	var status, ops, out, hold bool
 	for _, f := range fields {
 		switch {
 		case f == "items":
@@ -62,6 +68,10 @@ func (worktreeList) Part(fields []string) string {
 			ops, out = true, true
 		case strings.HasPrefix(f, "items.operations."):
 			ops = true
+		case f == "items.cleanup":
+			status, hold = true, true
+		case f == "items.cleanup.heldBy", strings.HasPrefix(f, "items.cleanup.heldBy."):
+			hold = true
 		case strings.HasPrefix(f, "items."):
 			status = true
 		}
@@ -70,7 +80,7 @@ func (worktreeList) Part(fields []string) string {
 	for _, p := range []struct {
 		on   bool
 		name string
-	}{{status, worktreePartStatus}, {ops, worktreePartOperations}, {out, worktreePartOutput}} {
+	}{{status, worktreePartStatus}, {ops, worktreePartOperations}, {out, worktreePartOutput}, {hold, worktreePartHold}} {
 		if p.on {
 			part += p.name
 		}
@@ -101,6 +111,19 @@ func (p worktreeList) ReadPart(ctx context.Context, a pageapi.WorktreeListArgs, 
 	}
 	if out.Items == nil {
 		out.Items = []pageapi.Worktree{}
+	}
+	if strings.Contains(part, worktreePartHold) {
+		// Only a removable one: the hold is cleanup's, which keeps every other anyway, and a
+		// thread on a main checkout then wakes nobody's page.
+		held := p.CleanupHolds()
+		for i := range out.Items {
+			if out.Items[i].Path == "" || !out.Items[i].Cleanup.Removable {
+				continue
+			}
+			if thread, term := held(out.Items[i].Path); thread != "" || term != "" {
+				out.Items[i].Cleanup.HeldBy = &pageapi.WorktreeHold{Thread: thread, Terminal: term}
+			}
+		}
 	}
 	if strings.Contains(part, worktreePartOperations) {
 		ops := p.Operations.Snapshot()
@@ -289,7 +312,34 @@ func (p worktreeList) ChangesPart(a pageapi.WorktreeListArgs, part string) []plu
 			return err == nil && of(o.ProjectID, o.WorktreePath)
 		}))
 	}
+	if strings.Contains(part, worktreePartHold) {
+		changes = append(changes, p.holdChanges()...)
+	}
 	return changes
+}
+
+// holdChanges are changes when what keeps a checkout from cleanup may be something else: a thread
+// came, went or changed what it is on, or a terminal started, exited, went or moved. Each is the
+// few facts that the hold reads, so that a thread that works or a program that writes a title
+// wakes nobody.
+func (d Deps) holdChanges() []plugin.Change {
+	return []plugin.Change{onThreadFact(d, "", threadHoldFact, nil), d.onTerminalFact(terminalHoldFact)}
+}
+
+// threadHoldFact is what of t the cleanup hold reads: whether it is archived, and what its
+// checkouts come from (thread.CheckoutsOf).
+func threadHoldFact(t thread.Thread) string {
+	var setup thread.SetupPhase
+	if t.Setup != nil {
+		setup = t.Setup.Phase
+	}
+	return fmt.Sprint(t.ArchivedAt.IsZero(), t.WorktreePath, t.Projects(), t.CheckoutPaths, t.CreatedWorktree, t.Branch, setup)
+}
+
+// terminalHoldFact is what of t the cleanup hold reads: whether it runs, where, and whose checkout
+// it belongs to.
+func terminalHoldFact(t terminal.Terminal) string {
+	return fmt.Sprint(t.State, t.Cwd, t.Labels[termlabel.Worktree])
 }
 
 // worktree is a checkout of project as worktree.list gives it, without its operations. runs are

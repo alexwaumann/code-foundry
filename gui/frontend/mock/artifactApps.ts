@@ -42,9 +42,26 @@ export function fileTabOf(world: World, a: Args): { title: string; params: Recor
   };
 }
 
+/**
+ * pageop.inWorkspace: a workspace's folder is the base, by its id or name, checked as a path is. With no path the
+ * folder itself opens, also the one the app keeps for a workspace without a root, which no page may read: the page
+ * names nothing in it. The mock keeps every workspace's folder, so it is always there.
+ */
+function inWorkspace(world: World, a: Args): Args | [folder: string, file: string] {
+  const ref = String(a.workspace ?? "").trim();
+  if (!ref) return a;
+  const w = [...world.workspaces.values()].find((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase());
+  if (!w) throw pageReadFailed(`no workspace is ${ref}`, "not-found");
+  if (!a.path && !w.rootPath) return [world.workspaceDirOf(w), ""];
+  const dir = world.workspaceDirOf(w);
+  return a.path ? { path: a.path, base: dir } : { path: dir };
+}
+
 /** pageop.openOptions: the folder that the app is given, and the file in it if it is one. */
 function target(world: World, a: Args): [folder: string, file: string] {
-  const { path, isDir } = somethingAt(disk(world), resolve(a));
+  const at = inWorkspace(world, a);
+  if (Array.isArray(at)) return at;
+  const { path, isDir } = somethingAt(disk(world), resolve(at));
   return isDir ? [path, ""] : [worktreeAt(world, path)?.wt.path ?? folder(path), path];
 }
 

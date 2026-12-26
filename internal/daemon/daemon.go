@@ -346,7 +346,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		plugins:  func() pageop.Plugins { return pluginReads },
 		commands: commands,
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests, unsaved: st.unsaved})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, holds: cleanupHolders(st.thread, st.terminal), operations: st.operations, requests: requests, unsaved: st.unsaved})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
