@@ -8,6 +8,9 @@ import { fileName, resolvePath } from "@/lib/filePath";
 
 export const FILE_KIND = "files";
 
+/** An HTML file's look in a File tab (FileTarget.look). */
+export type FileLook = "rendered" | "source";
+
 /** A file to show: absolute, "~/…", or relative to `base`. */
 export interface FileTarget {
   /** The project it belongs to; "" for a thread without one. */
@@ -30,6 +33,13 @@ export interface FileTarget {
    * other file.
    */
   page?: { title: string };
+  /**
+   * How an HTML file shows, which the user picked in this tab with its Rendered / Source switch:
+   * rendered, the app's own page (components/files/HtmlFile.tsx), or source, in the view chosen
+   * for File tabs. Absent until picked: then the tab shows Rendered, but Source for a file opened at a
+   * line or to edit, or whose unsaved text Code Foundry holds. Opening the file again leaves it out.
+   */
+  look?: FileLook;
   /** The tab opens with its editor on, when the file is one it can edit. */
   edit?: boolean;
   /** A thread asked the user to edit this file (file.open --edit); gone once saved or dismissed. With `edit`. */
@@ -87,6 +97,7 @@ export function fileTab(t: FileTarget): Tab {
     params.page = "1";
     if (t.page.title) params.title = t.page.title;
   }
+  if (t.look) params.look = t.look;
   if (t.edit) params.edit = "1";
   if (t.heldFor) params[HELD_PARAM] = t.heldFor;
   if (t.ask) {
@@ -117,8 +128,22 @@ export function fileOfTab(tab: Pick<Tab, "params">): FileTarget | null {
     path,
     ...(line ? { line, ...(endLine > line ? { endLine } : {}), ...(seq ? { seq } : {}) } : {}),
     ...(tab.params.page === "1" ? { page: { title: tab.params.title ?? "" } } : {}),
+    ...(tab.params.look === "rendered" || tab.params.look === "source" ? { look: tab.params.look } : {}),
     ...(tab.params.edit === "1" ? { edit: true } : {}),
     ...(tab.params[HELD_PARAM] ? { heldFor: tab.params[HELD_PARAM] } : {}),
     ...(tab.params.asker ? { ask: { id: tab.params.askId ?? "", thread: tab.params.asker, note: tab.params.note ?? "", ...(tab.params.askSaved ? { saved: tab.params.askSaved } : {}) } } : {}),
+  };
+}
+
+/**
+ * A File tab's params with its HTML file's look picked: Rendered ends the tab's being open to edit,
+ * but not a thread's request to edit it, which stays until it is answered or dismissed, as it does
+ * when the app's own viewer leaves its editor.
+ */
+export function withLook(look: FileLook): (params: Readonly<Record<string, string>>) => Record<string, string> {
+  return (params) => {
+    const next: Record<string, string> = { ...params, look };
+    if (look === "rendered" && !params.askId) delete next.edit;
+    return next;
   };
 }

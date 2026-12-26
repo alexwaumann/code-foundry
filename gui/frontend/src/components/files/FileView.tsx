@@ -12,7 +12,7 @@ import type { LocationChange, ViewLocation } from "@/pagelib/view";
 import { setTabParams } from "@/shell/host";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
-import { fileEditKey, useFileEdit } from "@/stores/fileEdit";
+import { fileEditKey, useFileEdit, useHeld } from "@/stores/fileEdit";
 import { readerPlaceOf } from "@/stores/fileFind";
 import { showFile, useFileShows } from "@/stores/fileShows";
 import { useChosenSurface } from "@/stores/pluginViews";
@@ -21,6 +21,7 @@ import { ASK_PARAMS, fileTab, withoutParams, type FileTarget } from "@/surfaces/
 import { fileLocation } from "@/surfaces/pageLocation";
 import { FileTab } from "./FileTab";
 import { findMissing } from "./findMissing";
+import { HtmlFile } from "./HtmlFile";
 import { previewKindOf } from "./previews/registry";
 import { useFileHold } from "./useFileHold";
 
@@ -29,8 +30,11 @@ import { useFileHold } from "./useFileHold";
  * Settings (pluginsdk/unstable/hostkit/view_role.go, role "file"). Nothing here waits for a plugin: without one
  * that is chosen and running, the viewer is drawn at once.
  *
- * Some files stay with the viewer whatever is chosen: a thread's page and an HTML file, which run
- * as themselves, and one that the viewer edits, after a switch to it. So do a folder and a file
+ * An HTML file shown Rendered, a thread's page (page.open) too, is the app's own body whatever is
+ * chosen (HtmlFile): it runs as itself, and acts for a thread. Its Source goes where any other
+ * file goes (FileTarget.look), and so, until the user picks a look in the tab, does one opened at
+ * a line or to edit, with a request to edit it, or with text that Code Foundry holds. Some files stay with the viewer whatever is chosen:
+ * one that the viewer edits, after a switch to it. So do a folder and a file
  * the daemon cannot read, and one that no page may ever read (the daemon refuses the surface, and
  * DefaultView shows its children). A thread's request to edit a file, a file opened to edit and
  * a tab that waits for its thread's checkout go to the page, which hears of them in its location. A file that pages may not
@@ -42,14 +46,21 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   const pane = useShellPane();
   const panelKey = usePanelKey();
   // A viewer for some files only (its manifest's files) is no choice for the others.
-  const chosen = useChosenSurface("file", resolvePath(target.base, target.path)) !== null;
+  const abs = resolvePath(target.base, target.path);
+  const chosen = useChosenSurface("file", abs) !== null;
   const editKey = fileEditKey(panelKey, fileTab(target).id);
   const session = useFileEdit(editKey);
   const editing = session !== undefined;
-  const page = previewKindOf(resolvePath(target.base, target.path), null)?.id === "html";
-  const builtIn = !chosen || page || editing || !!target.page;
   // Here, not in the viewer, so that a held tab moves whichever draws it, and the page hears why.
   const held = useFileHold(target, panelKey);
+  const html = previewKindOf(abs, null)?.id === "html";
+  const typed = useHeld(abs);
+  // The look the user picked in this tab, Rendered also over a line, text held or a request; else
+  // Source only for what it alone can show: a line, as the app's own viewer did, an edit, text held.
+  // A session of the viewer's keeps it, as its switch is hidden while there are edits, and it
+  // leaves a clean one on the way to Rendered.
+  const rendered = html && !editing && (target.look === "rendered" || (target.look === undefined && !target.edit && target.line === undefined && !typed));
+  const builtIn = !chosen || editing;
   // The plugin gave way to the viewer: the user switched to it, or the page cannot be shown.
   // The viewer has one place here, whatever it is drawn for, so an edit that starts or ends
   // while it stands in for the page leaves it as it is.
@@ -62,6 +73,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
     const at = chosen && session?.view ? readerPlaceOf(editKey) : null;
     if (at && session) leaveReaderAt(shownIn, { path: session.path, line: at.line + 1, seq: target.line ? target.seq ?? 0 : undefined });
   };
+  if (rendered) return <HtmlFile target={target} held={held} />;
   return (
     <>
       {chosen && (!builtIn || gaveWay) && (
@@ -72,9 +84,8 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
           </PageView>
         </div>
       )}
-      {/* Of the viewer's files only an HTML page is kept behind another tab. The pane keeps a
-          plugin's page there too, whose viewer must not start when the page goes. */}
-      {(builtIn || gaveWay) && (page || !pane?.background) && (
+      {/* The pane keeps a plugin's page behind another tab, whose viewer must not start when the page goes. */}
+      {(builtIn || gaveWay) && !pane?.background && (
         <Leaving tell={onLeave}>
           <FileTab target={target} held={held} />
         </Leaving>

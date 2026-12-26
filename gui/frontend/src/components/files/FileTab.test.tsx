@@ -1075,7 +1075,6 @@ describe("find in the file", () => {
   });
 
   it.each<[string, string, Partial<FileReadView>]>([
-    ["an HTML page shown rendered (a frame of its own)", "/Users/me/w/page.html", { text: "<p>hi</p>", lossless: true, binary: false, mime: "text/html", size: 9 }],
     ["an image", "/Users/me/w/logo.png", { mime: "image/png", image: new Uint8Array([1]), binary: true, size: 1 }],
     ["a binary", "/Users/me/w/tool", { binary: true, text: null, size: 9 }],
   ])("nothing to search in %s: no bar, and cmd+F stays the thread's", async (_name, path, f) => {
@@ -1461,7 +1460,6 @@ describe("a project's file written on disk", () => {
   it("says the file is not there once it is deleted, without a Refresh", async () => {
     const path = "/Users/dev/pages/life.html";
     files.set(path, { text: "<p>life</p>", lossless: true, binary: false, mime: "text/html", size: 11 });
-    useCodeViewStore.setState((s) => ({ preview: { ...s.preview, html: "source" } }));
     render(<FileTab target={{ project: "", base: "", path }} />);
     await screen.findByTestId("code-file");
     // The tab asks its watch to hear the file going away (the real watcher calls it then).

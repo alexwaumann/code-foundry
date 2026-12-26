@@ -343,7 +343,8 @@ user can change it.
 
 Packages for all five ship with the app, in `plugins/bundled`. Today they are ordinary plugins:
 they start disabled, ask for consent and can be removed, and the app's own views are the default.
-Editing a file, folders and HTML pages always stay with the app's own view.
+Editing a file, folders and an HTML file shown Rendered always stay with the app's own view, which
+gives an HTML file's Source to the chosen one.
 
 ### On disk
 

@@ -89,7 +89,7 @@ var viewRoles = []ViewRole{
 	},
 	{
 		Name: ViewFile, Opens: "file.open", Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
-		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
+		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages shown Rendered stay with Code Foundry.",
 		// A page sets ask only to null: the user dismissed the thread's request (pageLocation.ts).
 		// A Gallery tab (target gallery:<tab>, for a surface with gallery) keeps the image open,
 		// and shows it only while it is one of the tab's (GalleryView.tsx).
