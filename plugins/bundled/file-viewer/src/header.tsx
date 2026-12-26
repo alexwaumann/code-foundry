@@ -24,8 +24,12 @@ interface HeaderProps {
   longLine: boolean;
   onWrap: (wrap: boolean) => void;
   onRefresh: () => void;
-  /** Null for a file that the app's editor does not take. */
-  onEdit: (() => void) | null;
+  /** The pencil, which turns the editor on and off: null for a file that the editor does not take. It stays on while text typed in it is unsaved. */
+  edit: { on: boolean; unsaved: boolean; onClick: () => void } | null;
+  /** What the editor says of the text, beside the details: "Unsaved". */
+  status: ReactNode;
+  /** The editor's Discard and Save, at the end of the second row. */
+  actions: ReactNode;
   /** Null: no Open in editor. */
   onEditor: (() => void) | null;
   onFinder: () => void;
@@ -35,14 +39,16 @@ interface HeaderProps {
   drop: readonly number[];
 }
 
-export function Header({ icon: Icon, name, folder, path, copy, look, source, onSource, controls, below, wrap, longLine, onWrap, onRefresh, onEdit, onEditor, onFinder, details, drop }: HeaderProps) {
+export function Header({ icon: Icon, name, folder, path, copy, look, source, onSource, controls, below, wrap, longLine, onWrap, onRefresh, edit, status, actions, onEditor, onFinder, details, drop }: HeaderProps) {
   return <header>
     <div className="row">
       <Icon className="file-icon" />
       {/* The folder is cut at its start, so that the part beside the name stays; the marks keep its slashes in place. */}
       <Tip label={path} align="start"><span className="path"><strong className="text-heading">{name}</strong>{folder && <span className="folder text-caption">{`\u200e${folder}\u200e`}</span>}</span></Tip>
       <div className="file-actions">
-        {onEdit && <IconButton icon={Pencil} label="Edit" onClick={onEdit} />}
+        {edit && (edit.on && edit.unsaved
+          ? <IconButton icon={Pencil} label="Editing: save or discard to stop" pressed disabled onClick={() => {}} />
+          : <IconButton icon={Pencil} label="Edit" pressed={edit.on} onClick={edit.onClick} />)}
         <CopyButton icon={Copy} label="Copy path" text={path} />
         {copy && <CopyButton icon={ClipboardCopy} label="Copy contents" text={copy} />}
         {onEditor && <IconButton icon={SquareArrowOutUpRight} label="Open in editor" onClick={onEditor} />}
@@ -56,10 +62,12 @@ export function Header({ icon: Icon, name, folder, path, copy, look, source, onS
         <RadioGroupChoice value="source">Source</RadioGroupChoice>
       </RadioGroup>}
       {controls}
+      {status}
       <Details parts={details} drop={drop} />
       {wrap !== null && (longLine
         ? <IconButton icon={WrapText} label={`Wrap lines (off here: a line is over ${WRAP_MAX_LINE.toLocaleString("en-US")} characters)`} pressed={false} disabled onClick={() => {}} />
         : <IconButton icon={WrapText} label="Wrap lines" pressed={wrap} onClick={() => onWrap(!wrap)} />)}
+      {actions}
     </div>
     {below && <div className="row below">{below}</div>}
   </header>;

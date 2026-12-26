@@ -4,10 +4,17 @@ export const folder = (path: string) => path.slice(0, path.lastIndexOf("/")) || 
 /** A path with ~ for the home folder, as the app writes one. */
 export const homeShort = (path: string, outsideHome: boolean) => outsideHome ? path : path.replace(/^\/Users\/[^/]+\//, "~/");
 
-/** The folder as the header has it, with its slash: in its checkout, or with ~ for the home folder. */
-export function shownFolder(path: string, pathInWorktree: string | undefined, outsideHome: boolean): string {
+/** The path with ~ for the user's own home folder, `home`: another user's folder is no ~, and nor is any while that is not known. */
+export function tilde(path: string, home: string): string {
+  if (!home || home === "/") return path;
+  return path === home ? "~" : path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+}
+
+/** The folder as the header has it, with its slash: in its checkout, or with ~ for the user's own home folder, but in a temp folder. */
+export function shownFolder(path: string, pathInWorktree: string | undefined, outsideHome: boolean, home: string): string {
   if (pathInWorktree !== undefined) return pathInWorktree.slice(0, pathInWorktree.lastIndexOf("/") + 1);
-  return homeShort(path.slice(0, path.lastIndexOf("/") + 1) || "/", outsideHome);
+  const dir = path.slice(0, path.lastIndexOf("/") + 1) || "/";
+  return outsideHome ? dir : tilde(dir, home);
 }
 
 const ARCHIVES = new Set(["zip", "gz", "tgz", "tar", "bz2", "xz", "7z", "dmg"]);

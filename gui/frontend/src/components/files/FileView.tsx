@@ -29,10 +29,11 @@ import { useFileHold } from "./useFileHold";
  * Settings (pluginsdk/unstable/hostkit/view_role.go, role "file"). Nothing here waits for a plugin: without one
  * that is chosen and running, the viewer is drawn at once.
  *
- * Some files stay with the viewer whatever is chosen: one a thread asked the user to edit, one
- * that waits for its thread's checkout, an HTML page, which runs as itself, and one being
- * edited. So do a folder and a file the daemon cannot read, and one that no page may ever read
- * (the daemon refuses the surface, and DefaultView shows its children). A file that pages may not
+ * Some files stay with the viewer whatever is chosen: a thread's page and an HTML file, which run
+ * as themselves, and one that the viewer edits, after a switch to it. So do a folder and a file
+ * the daemon cannot read, and one that no page may ever read (the daemon refuses the surface, and
+ * DefaultView shows its children). A thread's request to edit a file, a file opened to edit and
+ * a tab that waits for its thread's checkout go to the page, which hears of them in its location. A file that pages may not
  * read but the user may show, such as ~/.npmrc, goes to the plugin's page in the tab where the
  * user opened it from the window or pressed Show, which the tab offers in its place until then
  * (internal/store/filegrant).
@@ -46,7 +47,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   const session = useFileEdit(editKey);
   const editing = session !== undefined;
   const page = previewKindOf(resolvePath(target.base, target.path), null)?.id === "html";
-  const builtIn = !chosen || page || editing || !!(target.page || target.edit || target.ask || target.heldFor);
+  const builtIn = !chosen || page || editing || !!target.page;
   // Here, not in the viewer, so that a held tab moves whichever draws it, and the page hears why.
   const held = useFileHold(target, panelKey);
   // The plugin gave way to the viewer: the user switched to it, or the page cannot be shown.
@@ -150,10 +151,12 @@ const MAX_FOUND = 200;
 
 /**
  * The file a page gets: the tab's, absolute, or the one its path meant (findMissing), as FileTab
- * finds it. Undefined until that is known; null for what only the viewer shows. It is looked up
+ * finds it. A file that a request lets the user make is the one named: a namesake elsewhere is
+ * not it. Undefined until that is known; null for what only the viewer shows. It is looked up
  * each time the tab comes up, and what was found last time goes until then.
  */
-function usePagePath({ project, base, path }: FileTarget): string | null | undefined {
+function usePagePath({ project, base, path, ask }: FileTarget): string | null | undefined {
+  const named = ask !== undefined;
   const key = `${base}\u0000${path}`;
   const [found, setFound] = useState<{ key: string; path: string | null }>();
   useEffect(() => {
@@ -164,7 +167,7 @@ function usePagePath({ project, base, path }: FileTarget): string | null | undef
       const file = await lookAtPath(base, path, signal);
       if (file.isDir) return null;
       const abs = file.path || resolvePath(base, path);
-      return (file.notFound && project ? await findMissing(project, base, abs, signal) : null) ?? abs;
+      return (file.notFound && project && !named ? await findMissing(project, base, abs, signal) : null) ?? abs;
     };
     const run = () => {
       find().then(
@@ -187,6 +190,6 @@ function usePagePath({ project, base, path }: FileTarget): string | null | undef
       controller.abort();
       clearTimeout(retry);
     };
-  }, [key, project, base, path]);
+  }, [key, project, base, path, named]);
   return found?.key === key ? found.path : lastFound.get(key);
 }

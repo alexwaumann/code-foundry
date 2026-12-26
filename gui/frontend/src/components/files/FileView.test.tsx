@@ -129,9 +129,6 @@ describe("without a plugin chosen", () => {
 
 describe("what stays with the viewer", () => {
   it.each<[string, Partial<FileTarget>]>([
-    ["a file a thread asked the user to edit", { edit: true, ask: { id: "1", thread: "s-1", note: "" } }],
-    ["a file opened to edit", { edit: true }],
-    ["a tab held until its thread has a checkout", { heldFor: "s-1" }],
     ["a thread's page", { page: { title: "Report" } }],
     ["an HTML file", { path: "out/report.html" }],
   ])("%s", async (_name, more) => {
@@ -325,6 +322,36 @@ describe("the plugin's page", () => {
     expect(lookAtPath).toHaveBeenCalledTimes(1);
   });
 
+  it("is given a thread's request and a file opened to edit, in its location", async () => {
+    const asked: FileTarget = { ...file, edit: true, ask: { id: "r-1", thread: "s-1", note: "set the port" } };
+    const tab = render(view(asked));
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
+    expect(snapshots().at(-1)?.location).toEqual({ seq: 0, edit: true, create: true, ask: { id: "r-1", threadId: "s-1", threadName: "", note: "set the port" } });
+    tab.rerender(view({ ...file, edit: true }));
+    expect(snapshots().at(-1)?.location).toEqual({ seq: 0, edit: true });
+    expect(mounts()).toHaveLength(1);
+  });
+
+  it("is given a tab that waits for its thread's checkout", async () => {
+    render(view({ ...file, heldFor: "s-1" }));
+    await tick();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(surfaces.streams).toHaveLength(1);
+  });
+
+  it("gets a file that a request lets the user make as it was named, not one found elsewhere", async () => {
+    vi.mocked(lookAtPath).mockResolvedValue({ path: "/w/a.ts", isDir: false, notFound: true });
+    vi.mocked(findMissing).mockResolvedValue("/w/src/a.ts");
+    render(view({ ...file, path: "a.ts", edit: true, ask: { id: "r-1", thread: "s-1", note: "" } }));
+    await tick();
+    expect(findMissing).not.toHaveBeenCalled();
+    expect(surfaces.streams[0]?.ref.target).toBe("file:/w/a.ts");
+  });
+
   it("is told why the tab goes nowhere when the page sets the location", async () => {
     render(view({ ...file, line: 12 }));
     await tick();
@@ -397,7 +424,6 @@ describe("the plugin's page", () => {
     expect(screen.getByRole("button", { name: "Show" })).toHaveProperty("disabled", false);
   });
 
-  // FileView keeps a request's tab with the viewer for now; this is the gate it relies on then.
   it("tells a page of a thread's request only once the user showed it the file in its tab", async () => {
     surfaces.refusal = new ConnectError("not shown", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
     const asked: FileTarget = { project: "", base: "/h", path: ".npmrc", edit: true, ask: { id: "r-1", thread: "s-1", note: "rotate the token" } };

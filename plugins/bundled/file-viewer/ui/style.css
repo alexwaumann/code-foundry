@@ -27,6 +27,26 @@ header .row.below { height: auto; margin: 6px -12px 0; padding: 8px 12px 2px; bo
 header .row:empty { display: none }
 
 .code { flex: 1; min-height: 0 }
+/* The editor: its word in the header, Discard and Save, and the bands under the header. */
+.edit-status { display: flex; flex: none; align-items: center; gap: 6px; color: var(--cf-text-muted) }
+.edit-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cf-warning) }
+.edit-buttons { display: flex; flex: none; align-items: center; gap: 4px }
+.band { display: flex; flex: none; align-items: center; gap: 8px; padding: 4px 12px; border-bottom: 1px solid var(--cf-divider) }
+.band.warning { background: var(--cf-warning-surface); color: var(--cf-warning-text) }
+.band.error { background: var(--cf-error-surface); color: var(--cf-error-text) }
+.band > svg { flex: none; width: 12px; height: 12px }
+.band .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.band .grow.wraps { overflow-wrap: anywhere; white-space: normal }
+.grow { flex: 1; min-width: 0 }
+.request { display: flex; flex: none; gap: 8px; overflow: hidden; padding: 8px 12px; border-bottom: 1px solid var(--cf-divider); background: var(--cf-surface-raised) }
+.request > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--cf-text-muted) }
+.request .grow { display: flex; flex-direction: column; gap: 4px }
+.request p, .request blockquote { margin: 0; overflow-wrap: anywhere }
+.request .asker { font-weight: 500 }
+.request .details-box { display: flex; flex-direction: column; gap: 4px; max-height: 96px; overflow-y: auto }
+.request .fact { color: var(--cf-warning-text) }
+.request blockquote { padding-left: 8px; border-left: 2px solid var(--cf-divider); font-style: italic }
+.request .actions { display: flex; justify-content: flex-end; gap: 4px }
 .comment { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px; border-top: 1px solid var(--cf-divider) }
 .comment input { flex: 1; min-width: 0 }
 .comment span { color: var(--cf-text-muted) }

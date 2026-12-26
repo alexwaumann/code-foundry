@@ -63,6 +63,8 @@ export type BrowserPageViews = Port & {
   documentsOnly: true;
   /** How many documents the shell has asked for. */
   documents: number;
+  /** Ends the documents on screen as WebKit's process for them ending does, for a test of what a page has after a crash. */
+  crash: () => void;
 };
 
 export function installBrowserPageViews(): void {
@@ -253,7 +255,10 @@ export function installBrowserPageViews(): void {
     }
   });
 
-  const port: BrowserPageViews = { postMessage, documentsOnly: true, documents: 0 };
+  const crash = () => {
+    for (const doc of [...docs.values()]) if (doc.shown) fail(doc, "The page's process ended");
+  };
+  const port: BrowserPageViews = { postMessage, documentsOnly: true, documents: 0, crash };
   w.webkit = { ...w.webkit, messageHandlers: { ...w.webkit?.messageHandlers, pageViews: port } };
   window.dispatchEvent(new Event("cf-page-available"));
 }
