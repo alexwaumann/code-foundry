@@ -22,7 +22,8 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | JSON Lines | `.jsonl`, `.ndjson` | A row for each record and a column for each key, sorted as a table is. A row opens into its tree, and a line that is no JSON says why |
 | Patches | `.patch`, `.diff` | As the app draws a diff, unified or split, or source |
 
-HTML pages and folders stay with the app's own viewer.
+Folders stay with the app's own viewer, and so does an HTML page shown Rendered: this viewer
+shows its source.
 
 A text opens with its first 4 MiB. **Show more** adds as much again. Select lines by their
 numbers or their text to comment on them: **Add to message** puts the place, the lines and

@@ -16,7 +16,7 @@ import { setPreviewMode, useCodeViewStore } from "@/stores/codeView";
 import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileEditKey, focusEditor, focusEditorLine, focusNextEditor, keepOwnText, noteDraft, noteEditor, noteRead, observeRead, reloadDraft, resumeEdit, saveFile, startEdit, stopEdit, takeHeldText, useFileEdit, useHeld } from "@/stores/fileEdit";
 import { noteFileKeyboard, readerPlaceOf, useFileFindOpen } from "@/stores/fileFind";
 import { canTell, dismissAsk, fileFacts, saveAndTell } from "@/stores/fileRequest";
-import { fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
+import { fileTab, withLook, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
 import { CodeBody } from "@/components/code/CodeBody";
 import { openInEditor, revealInFinder, type FilePlace } from "@/components/viewer/fileActions";
 import { BehindBand, ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEditBar";
@@ -133,7 +133,9 @@ export function FileTab({ target, held = null }: { target: FileTarget; held?: st
   const tailCut = file?.truncatedStart === true;
   const atLine = line !== undefined && pickedAt !== line && kind?.line !== false && !tailCut && modes?.some((m) => m.id === SOURCE.id) === true;
   // Editing and a line are on the source, for this tab only: the remembered choice stays for the viewer.
-  const mode = !modes || editing || atLine ? SOURCE.id : pickMode(modes, remembered);
+  // An HTML file's Rendered is the app's own page (FileView, HtmlFile): here it is its Source.
+  const htmlSource = kind?.id === "html";
+  const mode = !modes || editing || atLine || htmlSource ? SOURCE.id : pickMode(modes, remembered);
   const previewing = kind !== null && modes !== null && mode !== SOURCE.id;
   const text = file?.text ?? null;
   const lines = useMemo(() => (text === null ? 0 : lineCount(text)), [text]);
@@ -195,6 +197,11 @@ export function FileTab({ target, held = null }: { target: FileTarget; held?: st
   const onMode = (m: string) => {
     if (!kind || (editing && m === SOURCE.id)) return;
     if (editing) leaveEdit();
+    // This tab's look, which takes it to the app's page (FileTarget.look).
+    if (htmlSource) {
+      setTabParams(panelKey, tabId, withLook(m === SOURCE.id ? "source" : "rendered"));
+      return;
+    }
     setPickedAt(line ?? null);
     setPreviewMode(kind.id, m);
   };

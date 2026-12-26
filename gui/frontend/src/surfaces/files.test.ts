@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, type DiffTarget } from "./diffTarget";
-import { FILE_KIND, fileOfTab, fileTab } from "./fileTarget";
+import { FILE_KIND, fileOfTab, fileTab, withLook } from "./fileTarget";
 import type { SurfaceContext } from "./types";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
@@ -35,6 +35,20 @@ describe("fileTab", () => {
     expect(fileOfTab(t)?.edit).toBe(true);
     expect(t.id).toBe(fileTab({ project: "", base: "/w", path: "a.ts" }).id);
     expect(fileOfTab(fileTab({ project: "", base: "/w", path: "a.ts" }))).not.toHaveProperty("edit");
+  });
+
+  it("an HTML file's look in the tab round-trips without changing its id; an unknown one is none", () => {
+    const t = fileTab({ project: "", base: "/w", path: "a.html", look: "source" });
+    expect(t.params.look).toBe("source");
+    expect(t.id).toBe(fileTab({ project: "", base: "/w", path: "a.html" }).id);
+    expect(fileOfTab(t)?.look).toBe("source");
+    expect(fileOfTab({ params: { path: "/w/a.html", look: "raw" } })).not.toHaveProperty("look");
+  });
+
+  it("Rendered picked ends the tab's being open to edit, but not a thread's request to edit it", () => {
+    expect(withLook("rendered")({ path: "/a.html", edit: "1" })).toEqual({ path: "/a.html", look: "rendered" });
+    expect(withLook("rendered")({ path: "/a.html", edit: "1", askId: "q1", asker: "s-2" })).toEqual({ path: "/a.html", edit: "1", askId: "q1", asker: "s-2", look: "rendered" });
+    expect(withLook("source")({ path: "/a.html", edit: "1" })).toEqual({ path: "/a.html", edit: "1", look: "source" });
   });
 
   it("a no-project file, no line, a bad line", () => {

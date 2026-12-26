@@ -35,6 +35,11 @@ vi.mock("./FileTab", () => ({
     return <div data-testid="viewer">{target.path}:{target.line}</div>;
   },
 }));
+vi.mock("./HtmlFile", () => ({
+  HtmlFile: function HtmlFile({ target }: { target: FileTarget }) {
+    return <div data-testid="html-file">{target.path}</div>;
+  },
+}));
 
 /** Which body a File tab has, and what the plugin chosen for it is told (FileView). */
 
@@ -127,17 +132,80 @@ describe("without a plugin chosen", () => {
   });
 });
 
-describe("what stays with the viewer", () => {
-  it.each<[string, Partial<FileTarget>]>([
-    ["a thread's page", { page: { title: "Report" } }],
-    ["an HTML file", { path: "out/report.html" }],
-  ])("%s", async (_name, more) => {
+describe("a thread's page and an HTML file shown Rendered", () => {
+  afterEach(() => {
+    useFileEditStore.setState({ held: {} });
+  });
+  const html = { ...file, path: "out/report.html" };
+  const ASK = { id: "a1", thread: "s-2", note: "" };
+  const held = () => { useFileEditStore.setState({ held: { "/w/out/report.html": "/w/out/report.html" } }); };
+
+  it.each<[string, Partial<FileTarget>, string | null]>([
+    ["a thread's page", { path: "out/report.html", page: { title: "Report" } }, KIND],
+    ["an HTML file", { path: "out/report.html" }, KIND],
+    ["an HTML file, no plugin chosen", { path: "out/report.html" }, null],
+  ])("%s: the app's own body, whatever is chosen", async (_name, more, kind) => {
+    choose(kind);
     render(view({ ...file, ...more }));
     await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(screen.getByTestId("html-file")).toBeTruthy();
+    expect(screen.queryByTestId("viewer")).toBeNull();
     expect(surfaces.streams).toHaveLength(0);
   });
 
+  it.each<[string, () => void, Partial<FileTarget>]>([
+    ["Source picked in the tab", () => {}, { look: "source" }],
+    ["Source picked in a thread's page", () => {}, { page: { title: "Report" }, look: "source" }],
+    ["opened at a line", () => {}, { line: 12, seq: 1 }],
+    ["opened to edit", () => {}, { edit: true }],
+    ["a thread's page opened to edit", () => {}, { page: { title: "Report" }, edit: true }],
+    ["a thread's request to edit it", () => {}, { edit: true, ask: ASK }],
+    ["text Code Foundry holds", held, {}],
+  ])("%s: its Source, the chosen view's", async (_name, given, more) => {
+    given();
+    render(view({ ...html, ...more }));
+    await tick();
+    expect(screen.queryByTestId("html-file")).toBeNull();
+    expect(surfaces.streams).toHaveLength(1);
+  });
+
+  it.each<[string, () => void, Partial<FileTarget>]>([
+    ["text Code Foundry holds", held, {}],
+    ["a thread's request to edit it", () => {}, { edit: true, ask: ASK }],
+    ["a line", () => {}, { line: 12, seq: 1 }],
+  ])("Rendered picked in the tab shows Rendered over %s", async (_name, given, more) => {
+    given();
+    render(view({ ...html, ...more, look: "rendered" }));
+    await tick();
+    expect(screen.getByTestId("html-file")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+  });
+
+  it("Source with no plugin chosen is the viewer's, and Rendered picked again takes the tab back", () => {
+    choose(null);
+    const tab = render(view({ ...html, look: "source" }));
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    tab.rerender(view({ ...html, look: "rendered" }));
+    expect(screen.getByTestId("html-file")).toBeTruthy();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+  });
+
+  it("a session of the viewer's keeps the tab, Rendered picked or not", async () => {
+    useFileEditStore.setState({ sessions: { [fileEditKey("thread:s-1", fileTab(html).id)]: { view: null } as FileEdit } });
+    render(view({ ...html, look: "rendered" }));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    useFileEditStore.setState({ sessions: {} });
+  });
+
+  it("is kept behind another tab, where its page runs", async () => {
+    render(view(html, { background: true }));
+    await tick();
+    expect(screen.getByTestId("html-file")).toBeTruthy();
+  });
+});
+
+describe("what stays with the viewer", () => {
   it("a file being edited, until the edit ends", async () => {
     const key = fileEditKey("thread:s-1", fileTab(file).id);
     useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } });
@@ -494,12 +562,9 @@ describe("the plugin's page", () => {
     expect(surfaces.streams).toHaveLength(1);
   });
 
-  it("starts no viewer behind another tab, but keeps an HTML page that runs there", async () => {
+  it("starts no viewer behind another tab", () => {
     plugins();
-    const tab = render(view(file, { background: true }));
+    render(view(file, { background: true }));
     expect(screen.queryByTestId("viewer")).toBeNull();
-    tab.rerender(view({ ...file, path: "report.html" }, { background: true }));
-    await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
   });
 });
