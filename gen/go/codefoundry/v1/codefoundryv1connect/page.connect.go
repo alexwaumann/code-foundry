@@ -33,14 +33,11 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// PageServiceGetPageProcedure is the fully-qualified name of the PageService's GetPage RPC.
-	PageServiceGetPageProcedure = "/codefoundry.v1.PageService/GetPage"
+	// PageServiceOpenProcedure is the fully-qualified name of the PageService's Open RPC.
+	PageServiceOpenProcedure = "/codefoundry.v1.PageService/Open"
 	// PageServiceReadArtifactResourceProcedure is the fully-qualified name of the PageService's
 	// ReadArtifactResource RPC.
 	PageServiceReadArtifactResourceProcedure = "/codefoundry.v1.PageService/ReadArtifactResource"
-	// PageServiceHoldArtifactProcedure is the fully-qualified name of the PageService's HoldArtifact
-	// RPC.
-	PageServiceHoldArtifactProcedure = "/codefoundry.v1.PageService/HoldArtifact"
 	// PageServiceInvokeArtifactActionProcedure is the fully-qualified name of the PageService's
 	// InvokeArtifactAction RPC.
 	PageServiceInvokeArtifactActionProcedure = "/codefoundry.v1.PageService/InvokeArtifactAction"
@@ -61,16 +58,27 @@ const (
 
 // PageServiceClient is a client for the codefoundry.v1.PageService service.
 type PageServiceClient interface {
-	// GetPage says who owns the page and whether it is trusted.
-	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
+	// Open is one page that is shown, in one of three forms:
+	//  - html without view_id: the document of a self-contained page. Its one message is the
+	//    page's access with the exact bytes of document_id (up to 16 MiB), and then it ends.
+	//    FailedPrecondition when the file no longer has those bytes.
+	//  - html with view_id: one view of an HTML page (in a frame, by its path alone), held for as
+	//    long as the stream lasts. Its first message is an empty html once the view is held, then
+	//    heartbeats. A read that names the view may give the page what works only while it is open
+	//    (file.stat's url), and that ends with the stream; so does the stream when the page stops
+	//    being trusted (PermissionDenied) or its document changes.
+	//  - plugin: a plugin's view. The first watcher of an instance opens it in the plugin
+	//    (surface/open), the last one leaving hides it and, after a grace, closes it. It sends the
+	//    instance's state first, then its current view (a cached one paints at once), then every
+	//    new view (coalesced to at most one per 100 ms), toasts, and heartbeats while quiet. A
+	//    surface that is not available in the context fails with FailedPrecondition.
+	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
+	// to a thread (plugin check), and what it gets does not let either act as that page.
+	Open(context.Context, *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error)
 	// The shell binds both calls to the document it delivered, or for a page in a frame
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
 	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
-	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
-	// an empty message once it is held. A read that names the view may give the page what works
-	// only while it is open (file.stat's url), and that ends with the stream.
-	HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest]) (*connect.ServerStreamForClient[v1.HoldArtifactResponse], error)
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
@@ -114,22 +122,16 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	pageServiceMethods := v1.File_codefoundry_v1_page_proto.Services().ByName("PageService").Methods()
 	return &pageServiceClient{
-		getPage: connect.NewClient[v1.GetPageRequest, v1.GetPageResponse](
+		open: connect.NewClient[v1.OpenPageRequest, v1.OpenPageResponse](
 			httpClient,
-			baseURL+PageServiceGetPageProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("GetPage")),
+			baseURL+PageServiceOpenProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Open")),
 			connect.WithClientOptions(opts...),
 		),
 		readArtifactResource: connect.NewClient[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse](
 			httpClient,
 			baseURL+PageServiceReadArtifactResourceProcedure,
 			connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
-			connect.WithClientOptions(opts...),
-		),
-		holdArtifact: connect.NewClient[v1.HoldArtifactRequest, v1.HoldArtifactResponse](
-			httpClient,
-			baseURL+PageServiceHoldArtifactProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("HoldArtifact")),
 			connect.WithClientOptions(opts...),
 		),
 		invokeArtifactAction: connect.NewClient[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse](
@@ -179,9 +181,8 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // pageServiceClient implements PageServiceClient.
 type pageServiceClient struct {
-	getPage               *connect.Client[v1.GetPageRequest, v1.GetPageResponse]
+	open                  *connect.Client[v1.OpenPageRequest, v1.OpenPageResponse]
 	readArtifactResource  *connect.Client[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse]
-	holdArtifact          *connect.Client[v1.HoldArtifactRequest, v1.HoldArtifactResponse]
 	invokeArtifactAction  *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
 	approveArtifactAction *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
 	store                 *connect.Client[v1.StorePageRequest, v1.StorePageResponse]
@@ -191,19 +192,14 @@ type pageServiceClient struct {
 	credential            *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 }
 
-// GetPage calls codefoundry.v1.PageService.GetPage.
-func (c *pageServiceClient) GetPage(ctx context.Context, req *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error) {
-	return c.getPage.CallUnary(ctx, req)
+// Open calls codefoundry.v1.PageService.Open.
+func (c *pageServiceClient) Open(ctx context.Context, req *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error) {
+	return c.open.CallServerStream(ctx, req)
 }
 
 // ReadArtifactResource calls codefoundry.v1.PageService.ReadArtifactResource.
 func (c *pageServiceClient) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
 	return c.readArtifactResource.CallUnary(ctx, req)
-}
-
-// HoldArtifact calls codefoundry.v1.PageService.HoldArtifact.
-func (c *pageServiceClient) HoldArtifact(ctx context.Context, req *connect.Request[v1.HoldArtifactRequest]) (*connect.ServerStreamForClient[v1.HoldArtifactResponse], error) {
-	return c.holdArtifact.CallServerStream(ctx, req)
 }
 
 // InvokeArtifactAction calls codefoundry.v1.PageService.InvokeArtifactAction.
@@ -243,16 +239,27 @@ func (c *pageServiceClient) Credential(ctx context.Context, req *connect.Request
 
 // PageServiceHandler is an implementation of the codefoundry.v1.PageService service.
 type PageServiceHandler interface {
-	// GetPage says who owns the page and whether it is trusted.
-	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
+	// Open is one page that is shown, in one of three forms:
+	//  - html without view_id: the document of a self-contained page. Its one message is the
+	//    page's access with the exact bytes of document_id (up to 16 MiB), and then it ends.
+	//    FailedPrecondition when the file no longer has those bytes.
+	//  - html with view_id: one view of an HTML page (in a frame, by its path alone), held for as
+	//    long as the stream lasts. Its first message is an empty html once the view is held, then
+	//    heartbeats. A read that names the view may give the page what works only while it is open
+	//    (file.stat's url), and that ends with the stream; so does the stream when the page stops
+	//    being trusted (PermissionDenied) or its document changes.
+	//  - plugin: a plugin's view. The first watcher of an instance opens it in the plugin
+	//    (surface/open), the last one leaving hides it and, after a grace, closes it. It sends the
+	//    instance's state first, then its current view (a cached one paints at once), then every
+	//    new view (coalesced to at most one per 100 ms), toasts, and heartbeats while quiet. A
+	//    surface that is not available in the context fails with FailedPrecondition.
+	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
+	// to a thread (plugin check), and what it gets does not let either act as that page.
+	Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error
 	// The shell binds both calls to the document it delivered, or for a page in a frame
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
 	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
-	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
-	// an empty message once it is held. A read that names the view may give the page what works
-	// only while it is open (file.stat's url), and that ends with the stream.
-	HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest], *connect.ServerStream[v1.HoldArtifactResponse]) error
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
@@ -292,22 +299,16 @@ type PageServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	pageServiceMethods := v1.File_codefoundry_v1_page_proto.Services().ByName("PageService").Methods()
-	pageServiceGetPageHandler := connect.NewUnaryHandler(
-		PageServiceGetPageProcedure,
-		svc.GetPage,
-		connect.WithSchema(pageServiceMethods.ByName("GetPage")),
+	pageServiceOpenHandler := connect.NewServerStreamHandler(
+		PageServiceOpenProcedure,
+		svc.Open,
+		connect.WithSchema(pageServiceMethods.ByName("Open")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pageServiceReadArtifactResourceHandler := connect.NewUnaryHandler(
 		PageServiceReadArtifactResourceProcedure,
 		svc.ReadArtifactResource,
 		connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pageServiceHoldArtifactHandler := connect.NewServerStreamHandler(
-		PageServiceHoldArtifactProcedure,
-		svc.HoldArtifact,
-		connect.WithSchema(pageServiceMethods.ByName("HoldArtifact")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pageServiceInvokeArtifactActionHandler := connect.NewServerStreamHandler(
@@ -354,12 +355,10 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/codefoundry.v1.PageService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case PageServiceGetPageProcedure:
-			pageServiceGetPageHandler.ServeHTTP(w, r)
+		case PageServiceOpenProcedure:
+			pageServiceOpenHandler.ServeHTTP(w, r)
 		case PageServiceReadArtifactResourceProcedure:
 			pageServiceReadArtifactResourceHandler.ServeHTTP(w, r)
-		case PageServiceHoldArtifactProcedure:
-			pageServiceHoldArtifactHandler.ServeHTTP(w, r)
 		case PageServiceInvokeArtifactActionProcedure:
 			pageServiceInvokeArtifactActionHandler.ServeHTTP(w, r)
 		case PageServiceApproveArtifactActionProcedure:
@@ -383,16 +382,12 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 // UnimplementedPageServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPageServiceHandler struct{}
 
-func (UnimplementedPageServiceHandler) GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.GetPage is not implemented"))
+func (UnimplementedPageServiceHandler) Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Open is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ReadArtifactResource is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest], *connect.ServerStream[v1.HoldArtifactResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.HoldArtifact is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error {

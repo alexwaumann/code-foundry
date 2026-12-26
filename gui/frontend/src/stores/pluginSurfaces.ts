@@ -1,5 +1,5 @@
 /**
- * Plugin surfaces on screen: one PluginService.WatchSurface per visible plugin tab (its
+ * Plugin surfaces on screen: one PageService.Open per visible plugin tab (its
  * state, its page's versions and its toasts) and the actions in flight. A watch is per
  * panel tab (`watchKey`: panel key + tab id). Nothing here is persisted.
  */
@@ -142,7 +142,7 @@ function onUpdate(watchKey: string, u: SurfaceUpdateView): void {
 }
 
 /**
- * Holds a surface open while its tab shows: WatchSurface with reconnects (a daemon or
+ * Holds a surface open while its tab shows: PageService.Open with reconnects (a daemon or
  * plugin restart reopens it; an open page stays while it does). Returns the stop function,
  * which forgets the watch.
  */

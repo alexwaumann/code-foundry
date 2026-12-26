@@ -33,5 +33,8 @@ export async function prefetchArtifactResource(query: ArtifactQuery, signal: Abo
 /** Tells the daemon that the page is open as this view, until the signal aborts. It yields once the daemon knows. */
 export async function* holdArtifact(identity: ArtifactDocument, viewId: string, signal: AbortSignal): AsyncGenerator<"held" | Heartbeat> {
   const client = await daemon.client(PageService);
-  for await (const msg of client.holdArtifact({ ...identity, viewId }, { signal })) yield msg.heartbeat ? HEARTBEAT : "held";
+  const { path, artifactId, documentId } = identity;
+  for await (const { update } of client.open({ page: { case: "html", value: { path, artifactId, documentId, viewId } } }, { signal })) {
+    yield update.case === "heartbeat" ? HEARTBEAT : "held";
+  }
 }

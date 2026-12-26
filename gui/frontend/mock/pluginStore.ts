@@ -2045,7 +2045,7 @@ export class MockPlugins {
     }
   }
 
-  /** PluginService.WatchSurface: the state, the view when there is one, then every update. */
+  /** PageService.Open of a plugin's view: the state, the view when there is one, then every update. */
   async *watch(ref: SurfaceRef, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
     for (;;) {
       const inst = this.resolve(ref, true);
@@ -2058,7 +2058,7 @@ export class MockPlugins {
   private async *serve(inst: Instance, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
     const p = this.plugin(inst.plugin);
     if (inst.closed) {
-      // WatchSurface on a closed instance reopens it from OPENING.
+      // Opening a closed instance's view reopens it from OPENING.
       const s = p.manifest.surfaces.find((x) => x.id === inst.surface);
       if (s && (inst.told || this.availability(s, inst.ref.context).ok)) {
         inst.closed = false;

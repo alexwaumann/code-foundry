@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 30 | about 13 |
-| RPCs | 59 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
+| RPCs | 57 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
 
 ## The rule: one way in
 
@@ -85,7 +85,8 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
 4. **With the requests to the user:** the page bridge goes from 20 RPCs to 9, and the three ways in which a page acts become
    one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
    keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
-   `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59).
+   `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59); a page that is shown, of either kind, on
+   `Page.Open` (59 to 57).
 5. **With each built-in view:** its own RPCs go when the original does.
 
 ## The page bridge
@@ -101,7 +102,7 @@ artifact and document of a self-contained one) or a plugin's page as it is mount
 | `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | yes |
 | `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | yes |
 | `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | yes |
-| `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage`'s document. A thread may open a plugin's page only, for `plugin check` | |
+| `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | yes |
 
 `Plugin.PrefetchResource` stays, and takes a `PageRef` for a page's own prefetch. A page's one-shot reads go by name
 (`Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend`). Then `Command.Invoke` takes the `PageRef`, and

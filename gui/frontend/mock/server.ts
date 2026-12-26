@@ -342,7 +342,7 @@ import { TerminalService, TerminalState, type AttachEventSchema } from "../src/g
 import { ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
 import { ActionRunMode, ActionRunState } from "../src/gen/codefoundry/v1/action_pb";
 import { UiIntentSchema, UiService } from "../src/gen/codefoundry/v1/ui_pb";
-import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PluginService } from "../src/gen/codefoundry/v1/plugin_pb";
 import { UpdateState } from "../src/gen/codefoundry/v1/update_pb";
 import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
 import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
@@ -366,7 +366,8 @@ import { withHeartbeats } from "./heartbeat";
 import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
-import { watchArtifactResources } from "./artifactResources";
+import { holdArtifact, watchArtifactResources } from "./artifactResources";
+import type { SurfaceUpdateInit } from "./plugins";
 import { areaService } from "./areas";
 import { watchPluginPage } from "./areas/plugins";
 import { changePageWatches, settlePageWatches } from "./pageWatches";
@@ -616,9 +617,20 @@ function routes(base: ConnectRouter): void {
       ),
   }));
 
-  // A page fetches while it is trusted; the rest is the files area's (mock/areas/files.ts).
+  // A page fetches while it is trusted, and what it shows is counted here; the rest is the files
+  // area's (mock/areas/files.ts).
   router.service(PageService, {
     ...areaService(PageService, world, {
+      // A self-contained page's document, a held view of an HTML page, or a plugin's view (internal/api/page_open.go).
+      open: (req, ctx) => {
+        const page = req.page;
+        if (page.case === "plugin") return tracked("PageService/Open", pluginView(world.plugins.watch(page.value, ctx.signal)));
+        if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
+        if (page.value.viewId) return tracked("PageService/Open", holdArtifact(world, page.value, ctx.signal));
+        if (!page.value.documentId) throw new ConnectError("a page's document_id, or a view_id to hold the view", Code.InvalidArgument);
+        const opened = world.pages.getPage(page.value.path, page.value.documentId);
+        return (async function* () { yield await Promise.resolve({ update: { case: "html" as const, value: opened } }); })();
+      },
       fetch: (req, ctx) => {
         const page = req.page?.page;
         // A plugin's page fetches through its mounted document, and no mock plugin has one.
@@ -697,10 +709,8 @@ function routes(base: ConnectRouter): void {
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
   }));
 
-  // Plugins: PluginService is the area's (mock/areas/plugins.ts); WatchSurface stays here, where streams are counted.
-  router.service(PluginService, areaService(PluginService, world, {
-    watchSurface: (req, ctx) => tracked("PluginService/WatchSurface", world.plugins.watch(req.ref ?? create(SurfaceRefSchema), ctx.signal)),
-  }));
+  // Plugins: PluginService is the area's (mock/areas/plugins.ts); a plugin's view is PageService.Open's, above.
+  router.service(PluginService, areaService(PluginService, world, {}));
 
   // Ember (mock/ember.ts): reads only; the board changes through the /__mock/ember controls.
   router.service(EmberService, areaService(EmberService, world, {
@@ -881,6 +891,11 @@ function bump(name: string, by: number): void {
   const n = (openStreams.get(name) ?? 0) + by;
   if (n > 0) openStreams.set(name, n);
   else openStreams.delete(name);
+}
+
+/** A plugin's view as PageService.Open sends it. */
+async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>) {
+  for await (const value of updates) yield { update: { case: "plugin" as const, value } };
 }
 
 /** A stream whose first step may throw a command error: mapped to its Connect code, like guard. */

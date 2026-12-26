@@ -1,5 +1,5 @@
 // Inside the private tour mock only. Serve a real, self-contained frontend
-// package through WatchSurface, the same way the daemon serves the app.
+// package through a plugin's view (PageService.Open), the same way the daemon serves the app.
 import { readFileSync } from "node:fs";
 import { manifest } from "./mock/pluginManifests.ts";
 

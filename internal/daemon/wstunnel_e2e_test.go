@@ -19,6 +19,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/client"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/daemon"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/version"
@@ -170,8 +171,12 @@ func exportThroughTheRelay(ctx context.Context, t *testing.T, root string, ep cl
 	if _, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "page.trust", Args: map[string]string{"path": page, "etag": seen.ETag, "action": "trust"}, Context: user, Yes: true, Confirmed: true})); err != nil {
 		t.Fatal(err)
 	}
-	doc, err := c.Page.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: page}))
+	got, err = c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "page.get", Args: map[string]string{"path": page}, Context: user}))
 	if err != nil {
+		t.Fatal(err)
+	}
+	var p command.PageView
+	if err := json.Unmarshal([]byte(got.Msg.ResultJson), &p); err != nil {
 		t.Fatal(err)
 	}
 	var csv strings.Builder
@@ -187,8 +192,7 @@ func exportThroughTheRelay(ctx context.Context, t *testing.T, root string, ep cl
 		t.Fatal(err)
 	}
 	defer func() { _ = tunnel.Conn.CloseNow() }()
-	p := doc.Msg.Page
-	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactId, DocumentId: p.DocumentId, Command: "file.write", ArgsJson: string(args)})
+	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: "file.write", ArgsJson: string(args)})
 	if err != nil {
 		t.Fatal(err)
 	}

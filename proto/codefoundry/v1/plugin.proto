@@ -3,7 +3,6 @@ syntax = "proto3";
 package codefoundry.v1;
 
 import "codefoundry/v1/command.proto";
-import "codefoundry/v1/heartbeat.proto";
 import "google/protobuf/timestamp.proto";
 
 // PluginService manages plugins: separate executables under ~/.code-foundry/plugins/<name>
@@ -16,13 +15,6 @@ import "google/protobuf/timestamp.proto";
 service PluginService {
   // FollowLogs sends the tail, then every new line until the client goes away.
   rpc FollowLogs(FollowPluginLogsRequest) returns (stream PluginLogLine) {}
-  // WatchSurface holds one surface instance open: the first watcher opens it in the
-  // plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
-  // It sends the instance's state first, then its current view (a cached one paints at
-  // once), then every new view (coalesced to at most one per 100 ms), toasts, and
-  // heartbeats while quiet. A surface that is not available in the context fails with
-  // FailedPrecondition.
-  rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
@@ -404,9 +396,9 @@ message SurfaceView {
   reserved "view_json", "host_rendered";
   // Supplied only by the daemon for a frontend-only package.
   FrontendPage frontend = 5;
-  // Opaque page binding for the shell. Only present on WatchSurface.
+  // Opaque page binding for the shell. Only present on PageService.Open.
   string preferences_id = 6;
-  // WatchSurface sends these on entry to a packaged executable page and
+  // PageService.Open sends these on entry to a packaged executable page and
   // again on asset reload. Reuse them for subsequent packaged models on
   // this stream. Reload alone does not change the model's action version.
   PageAssets page_assets = 7;
@@ -507,7 +499,7 @@ message CallFrontendResponse {
   reserved "handover";
 }
 
-// FileNotShown is the error detail of WatchSurface for a File tab whose file pages may not read,
+// FileNotShown is the error detail of PageService.Open for a File tab whose file pages may not read,
 // such as ~/.npmrc, and the user has not shown in that tab: the window shows a Show button in
 // place of the view, which calls file.show.
 message FileNotShown {}
@@ -533,19 +525,16 @@ message SurfaceToast {
   string description = 4;
 }
 
+// SurfaceUpdate is one message of a plugin's view (PageService.Open), whose heartbeats are the
+// stream's own.
 message SurfaceUpdate {
   oneof update {
     SurfaceState state = 1;
     SurfaceView view = 2;
     SurfaceToast toast = 4;
-    StreamHeartbeat heartbeat = 5;
   }
-  reserved 3;
-  reserved "append";
-}
-
-message WatchSurfaceRequest {
-  SurfaceRef ref = 1;
+  reserved 3, 5;
+  reserved "append", "heartbeat";
 }
 
 // One of a page's actions forwarded to the plugin as surface/act, answered once the plugin has
@@ -779,7 +768,7 @@ message BrowsePluginsResponse {
   string platform = 3;
 }
 
-// Public files of an executable-backed WebKit page on WatchSurface.
+// Public files of an executable-backed WebKit page on PageService.Open.
 message PageAssets {
   string entry = 1;
   map<string, FrontendAsset> files = 2;

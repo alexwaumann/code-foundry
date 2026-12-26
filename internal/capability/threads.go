@@ -38,10 +38,11 @@ var threadProcedures = map[string]bool{
 	v1connect.ProjectServiceCloneProcedure: true,
 
 	// plugin check, plugin install and plugin logs, for writing a plugin. They only read: a page as
-	// it changes, a picture of one, and what the plugin logs, as plugin.logs prints it.
-	v1connect.PluginServiceWatchSurfaceProcedure: true,
-	v1connect.PluginServiceShotSurfaceProcedure:  true,
-	v1connect.PluginServiceFollowLogsProcedure:   true,
+	// it changes, a picture of one, and what the plugin logs, as plugin.logs prints it. Open refuses
+	// a thread an HTML page.
+	v1connect.PageServiceOpenProcedure:          true,
+	v1connect.PluginServiceShotSurfaceProcedure: true,
+	v1connect.PluginServiceFollowLogsProcedure:  true,
 }
 
 // ThreadProcedures are the paths of the RPCs that a thread's token opens, sorted.

@@ -652,7 +652,7 @@ export type PreviewFileResponse = Message<"codefoundry.v1.PreviewFileResponse"> 
   singleFile: boolean;
 
   /**
-   * Who owns the page and whether it is trusted (PageService.GetPage's answer), read with
+   * Who owns the page and whether it is trusted (page.get's answer), read with
    * the grant so the frame's host is made right from the start. With unavailable_reason
    * for a file that is not such a page.
    *

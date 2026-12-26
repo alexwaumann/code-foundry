@@ -40,14 +40,14 @@ func TestAttachingIsCheckedAsOpening(t *testing.T) {
 
 	// The window's view of the tab, which stays on screen while the others try.
 	ref := &v1.SurfaceRef{Plugin: "file-viewer", Surface: "file", Target: "file:" + secret, TabId: tab}
-	shown, err := d.Client.Plugin.WatchSurface(t.Context(), connect.NewRequest(&v1.WatchSurfaceRequest{Ref: ref}))
+	shown, err := d.Client.Page.Open(t.Context(), openView(ref))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = shown.Close() }()
 	var key string
 	for key == "" && shown.Receive() {
-		if st := shown.Msg().GetState(); st != nil {
+		if st := shown.Msg().GetPlugin().GetState(); st != nil {
 			key = st.GetInstance()
 		}
 	}
@@ -79,14 +79,14 @@ func TestAttachingIsCheckedAsOpening(t *testing.T) {
 					t.Errorf("%s: %v, want a refusal saying %q", call, err, tc.words)
 				}
 			}
-			stream, err := as.Plugin.WatchSurface(t.Context(), connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Instance: key}}))
+			stream, err := as.Page.Open(t.Context(), openView(&v1.SurfaceRef{Instance: key}))
 			if err == nil {
 				if !stream.Receive() {
 					err = stream.Err()
 				}
 				_ = stream.Close()
 			}
-			refused("Plugin.WatchSurface", err)
+			refused("Page.Open", err)
 			// No app is open to draw it: the window's shot gets past the check and fails there.
 			_, err = as.Plugin.ShotSurface(t.Context(), connect.NewRequest(&v1.ShotSurfaceRequest{Instance: key}))
 			if tc.words == "" && err != nil && strings.Contains(err.Error(), notShown) {
@@ -103,4 +103,9 @@ func TestAttachingIsCheckedAsOpening(t *testing.T) {
 			}
 		})
 	}
+}
+
+// openView is the request that opens a plugin's view.
+func openView(ref *v1.SurfaceRef) *connect.Request[v1.OpenPageRequest] {
+	return connect.NewRequest(&v1.OpenPageRequest{Page: &v1.OpenPageRequest_Plugin{Plugin: ref}})
 }

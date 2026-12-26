@@ -36,9 +36,6 @@ const (
 	// PluginServiceFollowLogsProcedure is the fully-qualified name of the PluginService's FollowLogs
 	// RPC.
 	PluginServiceFollowLogsProcedure = "/codefoundry.v1.PluginService/FollowLogs"
-	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
-	// WatchSurface RPC.
-	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
@@ -54,13 +51,6 @@ const (
 type PluginServiceClient interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error)
-	// WatchSurface holds one surface instance open: the first watcher opens it in the
-	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
-	// It sends the instance's state first, then its current view (a cached one paints at
-	// once), then every new view (coalesced to at most one per 100 ms), toasts, and
-	// heartbeats while quiet. A surface that is not available in the context fails with
-	// FailedPrecondition.
-	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
@@ -93,12 +83,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
 			connect.WithClientOptions(opts...),
 		),
-		watchSurface: connect.NewClient[v1.WatchSurfaceRequest, v1.SurfaceUpdate](
-			httpClient,
-			baseURL+PluginServiceWatchSurfaceProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
-			connect.WithClientOptions(opts...),
-		),
 		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
 			httpClient,
 			baseURL+PluginServiceCallFrontendProcedure,
@@ -123,7 +107,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
 	followLogs       *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	watchSurface     *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	callFrontend     *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	prefetchResource *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
 	shotSurface      *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
@@ -132,11 +115,6 @@ type pluginServiceClient struct {
 // FollowLogs calls codefoundry.v1.PluginService.FollowLogs.
 func (c *pluginServiceClient) FollowLogs(ctx context.Context, req *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error) {
 	return c.followLogs.CallServerStream(ctx, req)
-}
-
-// WatchSurface calls codefoundry.v1.PluginService.WatchSurface.
-func (c *pluginServiceClient) WatchSurface(ctx context.Context, req *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error) {
-	return c.watchSurface.CallServerStream(ctx, req)
 }
 
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
@@ -158,13 +136,6 @@ func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Requ
 type PluginServiceHandler interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error
-	// WatchSurface holds one surface instance open: the first watcher opens it in the
-	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
-	// It sends the instance's state first, then its current view (a cached one paints at
-	// once), then every new view (coalesced to at most one per 100 ms), toasts, and
-	// heartbeats while quiet. A surface that is not available in the context fails with
-	// FailedPrecondition.
-	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
@@ -193,12 +164,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceWatchSurfaceHandler := connect.NewServerStreamHandler(
-		PluginServiceWatchSurfaceProcedure,
-		svc.WatchSurface,
-		connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
 		PluginServiceCallFrontendProcedure,
 		svc.CallFrontend,
@@ -221,8 +186,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case PluginServiceFollowLogsProcedure:
 			pluginServiceFollowLogsHandler.ServeHTTP(w, r)
-		case PluginServiceWatchSurfaceProcedure:
-			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServicePrefetchResourceProcedure:
@@ -240,10 +203,6 @@ type UnimplementedPluginServiceHandler struct{}
 
 func (UnimplementedPluginServiceHandler) FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.FollowLogs is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchSurface is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {

@@ -71,23 +71,6 @@ func ExpandPagePath(home, path string) string {
 
 func (h *Page) path(p string) string { return ExpandPagePath(h.home, p) }
 
-// GetPage implements PageService.
-func (h *Page) GetPage(ctx context.Context, req *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error) {
-	path := h.path(req.Msg.GetPath())
-	if id := req.Msg.GetDocumentId(); id != "" {
-		a, doc, err := h.store.OpenArtifact(ctx, path, id)
-		if err != nil {
-			return nil, pageError(err)
-		}
-		return connect.NewResponse(&v1.GetPageResponse{Page: PageAccessProto(a), ArtifactHtml: doc}), nil
-	}
-	a, err := h.store.Access(ctx, path)
-	if err != nil {
-		return nil, pageError(err)
-	}
-	return connect.NewResponse(&v1.GetPageResponse{Page: PageAccessProto(a)}), nil
-}
-
 // fetcher is the page a request is for: the trusted self-contained page whose document it
 // names, or the trusted page at its path.
 func (h *Page) fetcher(ctx context.Context, doc page.ArtifactDocument) (page.Access, error) {

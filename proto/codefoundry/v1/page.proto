@@ -20,16 +20,27 @@ import "codefoundry/v1/plugin.proto";
 // InvalidArgument, a missing file NotFound, and a file in a folder the preview never
 // serves (Code Foundry's own data, credentials, ~/Library) PermissionDenied.
 service PageService {
-  // GetPage says who owns the page and whether it is trusted.
-  rpc GetPage(GetPageRequest) returns (GetPageResponse) {}
+  // Open is one page that is shown, in one of three forms:
+  //  - html without view_id: the document of a self-contained page. Its one message is the
+  //    page's access with the exact bytes of document_id (up to 16 MiB), and then it ends.
+  //    FailedPrecondition when the file no longer has those bytes.
+  //  - html with view_id: one view of an HTML page (in a frame, by its path alone), held for as
+  //    long as the stream lasts. Its first message is an empty html once the view is held, then
+  //    heartbeats. A read that names the view may give the page what works only while it is open
+  //    (file.stat's url), and that ends with the stream; so does the stream when the page stops
+  //    being trusted (PermissionDenied) or its document changes.
+  //  - plugin: a plugin's view. The first watcher of an instance opens it in the plugin
+  //    (surface/open), the last one leaving hides it and, after a grace, closes it. It sends the
+  //    instance's state first, then its current view (a cached one paints at once), then every
+  //    new view (coalesced to at most one per 100 ms), toasts, and heartbeats while quiet. A
+  //    surface that is not available in the context fails with FailedPrecondition.
+  // Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
+  // to a thread (plugin check), and what it gets does not let either act as that page.
+  rpc Open(OpenPageRequest) returns (stream OpenPageResponse) {}
   // The shell binds both calls to the document it delivered, or for a page in a frame
   // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
   // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
-  // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
-  // an empty message once it is held. A read that names the view may give the page what works
-  // only while it is open (file.stat's url), and that ends with the stream.
-  rpc HoldArtifact(HoldArtifactRequest) returns (stream HoldArtifactResponse) {}
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
   rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
@@ -132,17 +143,38 @@ message PageAccess {
   bool update_dismissed = 18;
 }
 
-message GetPageRequest {
-  string path = 1;
-  // Supply PageAccess.document_id to load those bytes, up to 16 MiB.
-  // Leaving it empty requests metadata only.
-  string document_id = 2;
+message OpenPageRequest {
+  oneof page {
+    OpenHtmlPage html = 1;
+    // As the window shows it: by plugin, surface, context and target, or an instance's key.
+    SurfaceRef plugin = 2;
+  }
 }
 
-message GetPageResponse {
+// OpenHtmlPage is a self-contained page's document (no view_id), or one view of an HTML page.
+message OpenHtmlPage {
+  // Absolute, or "~/"-prefixed.
+  string path = 1;
+  // Of a self-contained page; empty for a page in a frame.
+  string artifact_id = 2;
+  // PageAccess.document_id: the bytes asked for, or the edition the view shows.
+  string document_id = 3;
+  // Made by the window, another one for every document it loads. Empty asks for the document.
+  string view_id = 4;
+}
+
+message OpenPageResponse {
+  oneof update {
+    OpenedHtmlPage html = 1;
+    SurfaceUpdate plugin = 2;
+    StreamHeartbeat heartbeat = 3;
+  }
+}
+
+// OpenedHtmlPage is the document asked for, or nothing once a view is held.
+message OpenedHtmlPage {
   PageAccess page = 1;
-  // Exact entry bytes, present only for a matching document_id. A host
-  // requesting them must fail closed without the field: v0.29.0 does not send it.
+  // The exact bytes of the document asked for.
   optional bytes artifact_html = 2;
 }
 
@@ -186,24 +218,12 @@ message ArtifactResourceQuery {
   string document_id = 3;
   string resource = 4;
   string args_json = 5;
-  // The view that asks. A read may get what works only while HoldArtifact holds it.
+  // The view that asks. A read may get what works only while Open holds it.
   string view_id = 6;
   // As CallFrontendRequest.prefetch. Only for a read.
   bool prefetch = 7;
   // As CallFrontendRequest.select, for a read and a watch.
   repeated string select = 8;
-}
-
-message HoldArtifactRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  // Made by the window, another one for every document it loads.
-  string view_id = 4;
-}
-
-message HoldArtifactResponse {
-  StreamHeartbeat heartbeat = 1;
 }
 
 message ReadArtifactResourceRequest {
@@ -215,7 +235,7 @@ message ReadArtifactResourceResponse {
 }
 
 // PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
-// so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
+// so a client showing one reads its access again (FilesystemService.PreviewFile or page.get)
 // and every frame on it follows: a page the user stops trusting in one window or from the
 // CLI stops in every window. It is
 // EventService's page source (EVENT_SOURCE_PAGE). It names pages, never their answer, and

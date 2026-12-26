@@ -15,7 +15,7 @@ export const file_codefoundry_v1_heartbeat: GenFile = /*@__PURE__*/
 /**
  * StreamHeartbeat is sent on a long-lived server stream the GUI holds
  * (ThreadService.WatchThread, TerminalService.Attach, EventService.Watch,
- * EmberService.WatchBoard, PluginService.WatchSurface, DictationService.Watch and
+ * EmberService.WatchBoard, PageService.Open, DictationService.Watch and
  * Session, SearchService.Watch and WatchRecent) once the stream has carried
  * nothing else for 5 s (api.HeartbeatInterval). It carries no state and no seq.
  *

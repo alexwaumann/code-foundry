@@ -38,13 +38,13 @@ func TestFileURLEndsWithThePage(t *testing.T) {
 			}
 		}
 	}
-	// hold opens the file as view, as the window does, and returns what closes it.
-	hold := func(view string) (*connect.ServerStreamForClient[v1.HoldArtifactResponse], context.CancelFunc) {
+	// hold opens the file at path as view, as the window does, and returns what closes it.
+	hold := func(path, view string) (*connect.ServerStreamForClient[v1.OpenPageResponse], context.CancelFunc) {
 		t.Helper()
 		ctx, closeView := context.WithCancel(t.Context())
-		stream, err := p.client.page.HoldArtifact(ctx, connect.NewRequest(&v1.HoldArtifactRequest{
-			Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, ViewId: view,
-		}))
+		stream, err := p.client.page.Open(ctx, connect.NewRequest(&v1.OpenPageRequest{Page: &v1.OpenPageRequest_Html{Html: &v1.OpenHtmlPage{
+			Path: path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, ViewId: view,
+		}}}))
 		if err != nil || !stream.Receive() {
 			t.Fatalf("hold: %v", err)
 		}
@@ -71,7 +71,7 @@ func TestFileURLEndsWithThePage(t *testing.T) {
 		t.Fatalf("an HTML file nobody holds: %v, %s", errs, data[1])
 	}
 	p.file.ViewId = "v1"
-	_, closeView := hold("v1")
+	_, closeView := hold(p.file.Path, "v1")
 	urls := read()
 	if urls[0] == urls[1] {
 		t.Fatal("two pages share an address")
@@ -82,8 +82,13 @@ func TestFileURLEndsWithThePage(t *testing.T) {
 		t.Fatal("closing one page ended another's address")
 	}
 
+	// A view held by the page's "~/" path is the one the reads find by its resolved path.
+	rel, err := filepath.Rel(p.pages.root, p.file.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	p.file.ViewId = "v2"
-	stream, closeSecond := hold("v2")
+	stream, closeSecond := hold("~/"+rel, "v2")
 	defer closeSecond()
 	urls = read()
 	p.pages.trust(t, p.file.Path, false)

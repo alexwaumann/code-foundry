@@ -19,7 +19,7 @@ export class PageLinks {
   /** base is the API listener's address. */
   constructor(private readonly files: MockFiles, readonly base: string) {}
 
-  /** HoldArtifact: until the returned function is called. Another hold of the view takes its place. */
+  /** A view held by PageService.Open: until the returned function is called. Another hold of the view takes its place. */
   hold(key: string): () => void {
     const view: HeldView = { ids: new Map() };
     this.views.set(key, view);
