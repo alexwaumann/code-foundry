@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { holdStats, invoked, openPluginPage, releaseStats, showFile, threadOffScreen, writeFile } from "./pluginPage";
+import { holdStats, holdText, invoked, openPluginPage, releaseStats, showFile, threadOffScreen, writeFile } from "./pluginPage";
 
 /**
  * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
@@ -57,6 +57,23 @@ test("a text is read beside its stat, not after it, and a read of another versio
   await releaseStats(page);
   await expect(title(page)).toHaveText("shot.png");
   expect((await reads()).filter((path) => path === "/r/shot.png")).toEqual([]);
+});
+
+test("what Code Foundry holds of a file is asked for beside its read, and is drawn without the file's text first", async ({ page }) => {
+  const reads = () => page.evaluate(() => (window as unknown as { pluginHost: { sent: { type: string; command?: string; args?: { path: string } }[] } }).pluginHost.sent
+    .filter((m) => m.type === "cf:view:read" && (m.command === "file.read" || m.command === "file.unsaved")).map((m) => `${m.command ?? ""} ${m.args?.path ?? ""}`).sort());
+  await holdText(page, "/r/b.ts", "typed1\ntyped2");
+  // Whether the file's own text was ever in the page.
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => { if (document.body.textContent.includes("other1")) document.body.dataset.disk = "drawn"; });
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await holdStats(page);
+  await showFile(page, { path: "/r/b.ts" });
+  await expect.poll(reads).toEqual(["file.read /r/b.ts", "file.unsaved /r/b.ts"]);
+  await releaseStats(page);
+  await expect(page.locator('[data-content][contenteditable="true"] [data-line="1"]')).toContainText("typed1");
+  expect(await page.evaluate(() => document.body.dataset.disk)).toBeUndefined();
 });
 
 test("files that follow each other faster than they are read leave only the last", async ({ page }) => {

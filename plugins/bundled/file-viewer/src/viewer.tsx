@@ -65,21 +65,30 @@ function Watched({ model, path, location, home, onRetry }: { model: ViewContext;
   // is no such text drops the read, and its watch reads again when the stat's version is another.
   const starts = edits || (file ? mayEdit(file, location) || readsStart(file) : readsStartByName(path));
   const start = useFile(starts ? { path } : null, { line: location?.endLine ?? location?.line ?? 0 });
-  if (!file || home === undefined) return error ? <CannotRead detail={error} onRetry={onRetry} /> : null;
+  if (!file && error) return <CannotRead detail={error} onRetry={onRetry} />;
+  // The editor's question for text Code Foundry holds goes out with the read too, by the same
+  // guess: a file the stat then says is not for the editor drops it, and nothing was drawn.
+  const early = !file && starts && !location?.readOnlyReason;
   const props = { model, path, location, file, error: error ?? "", home, onRetry, start: starts ? start : null };
-  return edits ? <Editable {...props} /> : <Shown {...props} edits={null} />;
+  if (edits || early) return <Editable {...props} />;
+  if (!file || home === undefined) return null;
+  return <Shown {...props} file={file} home={home} edits={null} />;
 }
 
 /** What the editor has of a file: all of its text, and what the user typed in it. */
 interface Edits { whole: FileState<TextRead>; typed: UnsavedTextState }
 
-/** A file the editor takes. Code Foundry may hold text typed in it, which it opens on. */
-function Editable(props: ShownProps) {
+/**
+ * A file the editor takes, or may: it is up before the stat says, so that it asks beside the read.
+ * Code Foundry may hold text typed in it, which it opens on.
+ */
+function Editable({ file, home, ...props }: Omit<ShownProps, "file" | "home"> & { file: FileInfo | undefined; home: string | undefined }) {
   const target = useMemo(() => ({ path: props.path }), [props.path]);
   const own = useFile(props.start ? null : target);
   const whole = props.start ?? own;
   const typed = useUnsavedText(target, whole, CREATE);
-  return <Shown {...props} edits={{ whole, typed }} />;
+  if (!file || home === undefined) return null;
+  return <Shown {...props} file={file} home={home} edits={{ whole, typed }} />;
 }
 
 function CannotRead({ detail, onRetry }: { detail: string; onRetry: () => void }) {
@@ -232,6 +241,9 @@ function Shown({ model, path, location, file, error, home, onRetry, start, edits
 
   function body() {
     if (!editing) {
+      // The file's text waits for the answer on text Code Foundry holds, which went out with its
+      // read: drawn first, it would be swapped for that text a moment later.
+      if (edits?.typed.loading && !edits.whole.error && !text.error) return null;
       if (!file.exists) return <State icon={FileQuestion} title="File not found" detail={path} />;
       if (file.dir) return <State icon={Folder} title="This is a folder" detail={path} />;
       if (needs === "address" ? !address.data : !read) {

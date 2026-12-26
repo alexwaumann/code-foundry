@@ -58,18 +58,30 @@ function Watched({ model, path, location, home, onRetry }) {
     // is no such text drops the read, and its watch reads again when the stat's version is another.
     const starts = edits || (file ? mayEdit(file, location) || readsStart(file) : readsStartByName(path));
     const start = useFile(starts ? { path } : null, { line: location?.endLine ?? location?.line ?? 0 });
-    if (!file || home === undefined)
-        return error ? _jsx(CannotRead, { detail: error, onRetry: onRetry }) : null;
+    if (!file && error)
+        return _jsx(CannotRead, { detail: error, onRetry: onRetry });
+    // The editor's question for text Code Foundry holds goes out with the read too, by the same
+    // guess: a file the stat then says is not for the editor drops it, and nothing was drawn.
+    const early = !file && starts && !location?.readOnlyReason;
     const props = { model, path, location, file, error: error ?? "", home, onRetry, start: starts ? start : null };
-    return edits ? _jsx(Editable, { ...props }) : _jsx(Shown, { ...props, edits: null });
+    if (edits || early)
+        return _jsx(Editable, { ...props });
+    if (!file || home === undefined)
+        return null;
+    return _jsx(Shown, { ...props, file: file, home: home, edits: null });
 }
-/** A file the editor takes. Code Foundry may hold text typed in it, which it opens on. */
-function Editable(props) {
+/**
+ * A file the editor takes, or may: it is up before the stat says, so that it asks beside the read.
+ * Code Foundry may hold text typed in it, which it opens on.
+ */
+function Editable({ file, home, ...props }) {
     const target = useMemo(() => ({ path: props.path }), [props.path]);
     const own = useFile(props.start ? null : target);
     const whole = props.start ?? own;
     const typed = useUnsavedText(target, whole, CREATE);
-    return _jsx(Shown, { ...props, edits: { whole, typed } });
+    if (!file || home === undefined)
+        return null;
+    return _jsx(Shown, { ...props, file: file, home: home, edits: { whole, typed } });
 }
 function CannotRead({ detail, onRetry }) {
     return _jsx(State, { icon: TriangleAlert, title: "Cannot read the file", detail: detail, children: _jsx(Button, { size: "sm", variant: "outline", onClick: onRetry, children: "Retry" }) });
@@ -228,6 +240,10 @@ function Shown({ model, path, location, file, error, home, onRetry, start, edits
     const marks = !!location?.line && (!editing || !!ask && !typed.unsaved);
     function body() {
         if (!editing) {
+            // The file's text waits for the answer on text Code Foundry holds, which went out with its
+            // read: drawn first, it would be swapped for that text a moment later.
+            if (edits?.typed.loading && !edits.whole.error && !text.error)
+                return null;
             if (!file.exists)
                 return _jsx(State, { icon: FileQuestion, title: "File not found", detail: path });
             if (file.dir)

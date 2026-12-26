@@ -35,13 +35,13 @@ export interface Served {
 export interface Media { media: "video" | "audio"; url: string; size: number }
 
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; statsHeld: (() => void)[] | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; statsHeld: (() => void)[] | null; unsaved: Record<string, string>; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined, statsHeld: null as (() => void)[] | null };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined, statsHeld: null as (() => void)[] | null, unsaved: {} as Record<string, string> };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -53,7 +53,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let file: { model: object; location: object | null } | null = null;
     let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.viewable"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.viewable", "file.unsaved"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
     const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};
@@ -75,6 +75,11 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       // Every path asked, with the answers, as the page's batches went.
       if (command === "file.viewable") return { ...ok, data: { items: (args.paths ?? []).map((path) => ({ path, viewable: disk.has(path), missing: !disk.has(path) })) } };
       const at = disk.get(full(args));
+      // What `holdText` says Code Foundry holds of the file, typed over the version on the disk.
+      if (command === "file.unsaved") {
+        const text = self.unsaved[full(args)];
+        return text === undefined ? { ok: false, error: "No unsaved text is held.", code: "not-found" } : { ...ok, data: { path: full(args), text, etag: "held", ...(at && { base: at.revision }) } };
+      }
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
       // A page's read of file.stat has the address of the file.
@@ -232,6 +237,11 @@ export async function threadOffScreen(page: Page): Promise<void> {
 /** The page's calls of `command` get no answer until `releaseInvoke`: what the page shows while one runs. */
 export async function holdInvokes(page: Page, command: string): Promise<void> {
   await page.evaluate((name) => { (window as unknown as HostWindow).pluginHost.held.push(name); }, command);
+}
+
+/** Code Foundry holds `text` typed in the file at `path`, over the version on the disk: file.unsaved answers with it. */
+export async function holdText(page: Page, path: string, text: string): Promise<void> {
+  await page.evaluate(([path, text]) => { (window as unknown as HostWindow).pluginHost.unsaved[path] = text; }, [path, text] as const);
 }
 
 /** The first answer of each watch of a file waits until `releaseStats`: what the page does before it knows what the file is. */
