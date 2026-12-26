@@ -3,7 +3,7 @@ import { invokeAs, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { layoutState, openShellApp, paneNode, paneOf, seedLayout, tabOfKind, threadTab, type LayoutNode } from "./shell";
 
 /**
- * The Usage page as a tab, one per space, as the Pull Requests page is (prs.spec.ts): the status
+ * The Usage page as a tab, one per space, as the Pull Requests page is: the status
  * row's chart button and usage.open open it, and usage.open takes a place. Its numbers:
  * usage-page.spec.ts.
  */

@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { act, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GhEvent_PullRequestChangedSchema, GhEventSchema } from "@/gen/codefoundry/v1/gh_pb";
 import { toGhEventView, type PullRequestView } from "@/api/gh";
@@ -12,46 +12,13 @@ import {
   DASHBOARD_KEY,
   dashboardResource,
   invalidateWatchedGhOnReconnect,
-  pollFreshness,
   pullRequestDetail,
   pullRequestDetailResource,
   pullRequestKey,
-  useDashboard,
   useKnownPullRequest,
-  usePollStore,
   watchProjects,
 } from "./gh";
 import { pullRequestsAt, usePullRequestsStore } from "./pullRequests";
-
-describe("gh poll freshness", () => {
-  afterEach(() => {
-    usePollStore.setState({ fetchedAtMs: null, lastError: "", known: false, projectsFetchedAtMs: null, projectsLastError: "" });
-  });
-
-  it("uses the data's own time until a polled event arrives", () => {
-    expect(pollFreshness(usePollStore.getState(), 1000, "x")).toEqual({ fetchedAtMs: 1000, lastError: "x" });
-  });
-
-  it("a later poll confirms unchanged data; its error wins", () => {
-    applyGhEvent({ kind: "polled", fetchedAtMs: 5000, lastError: "", projectsFetchedAtMs: null, projectsLastError: "" });
-    expect(pollFreshness(usePollStore.getState(), 1000, "")).toEqual({ fetchedAtMs: 5000, lastError: "" });
-    applyGhEvent({ kind: "polled", fetchedAtMs: 5000, lastError: "rate limited", projectsFetchedAtMs: null, projectsLastError: "" });
-    expect(pollFreshness(usePollStore.getState(), 1000, "")).toEqual({ fetchedAtMs: 5000, lastError: "rate limited" });
-    // A failed poll keeps the last success's time.
-    applyGhEvent({ kind: "polled", fetchedAtMs: 2000, lastError: "rate limited", projectsFetchedAtMs: null, projectsLastError: "" });
-    expect(pollFreshness(usePollStore.getState(), 5000, "").fetchedAtMs).toBe(2000);
-  });
-
-  it("the polled event carries the project lists' fetch time and error too", () => {
-    applyGhEvent({ kind: "polled", fetchedAtMs: 5000, lastError: "", projectsFetchedAtMs: 4000, projectsLastError: "search timed out" });
-    expect(usePollStore.getState()).toMatchObject({ fetchedAtMs: 5000, projectsFetchedAtMs: 4000, projectsLastError: "search timed out" });
-  });
-
-  it("a daemon that never polled successfully keeps the data's time", () => {
-    applyGhEvent({ kind: "polled", fetchedAtMs: null, lastError: "offline", projectsFetchedAtMs: null, projectsLastError: "" });
-    expect(pollFreshness(usePollStore.getState(), 1000, "")).toEqual({ fetchedAtMs: 1000, lastError: "offline" });
-  });
-});
 
 const KEY = pullRequestKey("acme/app", 42);
 const BRANCH = branchKey("acme/app", "feat/x");
@@ -113,26 +80,6 @@ describe("the lists and details over the one copy of a pull request", () => {
     // GitHub had it otherwise after all: the daemon's next word is the next revision.
     changed(pr({ revision: 9, state: "open" }));
     expect(dashboard()?.authored[0]?.state).toBe("open");
-  });
-
-  it("a pull request that changed is one new object: the dashboard is the same one until then", () => {
-    const { result } = renderHook(() => useDashboard());
-    expect(result.current).toBeNull();
-    const rows = [pr({ revision: 1 }), pr({ number: 43, revision: 1 })];
-    act(() => {
-      dashboardResource.set(DASHBOARD_KEY, { data: dashboardView({ authored: rows }) });
-    });
-    const first = result.current;
-    act(() => {
-      branch(pr({ revision: 1 }), pr({ number: 44, revision: 5 }));
-    });
-    expect(result.current).toBe(first);
-    act(() => {
-      changed(pr({ number: 43, revision: 2, title: "New" }));
-    });
-    expect(result.current).not.toBe(first);
-    expect(result.current?.authored[0]).toBe(first?.authored[0]);
-    expect(result.current?.authored[1]?.title).toBe("New");
   });
 
   it("an event for a pull request that nothing here names keeps no copy of it", () => {

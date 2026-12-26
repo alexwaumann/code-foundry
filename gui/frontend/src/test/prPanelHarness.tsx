@@ -1,6 +1,6 @@
 /**
  * Renders the window's panes the way the app shows a pull request in a tab, for component tests
- * of the Pull request surface (src/components/pr): the Pull Requests page selected, the current
+ * of what the app draws around one (the review dialog, a pull request's diff): the Pull Requests page selected, the current
  * space's panes (src/test/shellPanes.tsx: each pane's tab strip and its active tab), the confirm
  * dialog and a sonner Toaster. Pair with src/test/prWorld.ts (the mock's pull requests),
  * src/test/daemonFakes.ts (the commands) and src/test/fakeLayout.ts (the layout daemon), mocked in
@@ -19,17 +19,13 @@ import { useCommandsStore } from "@/stores/commands";
 import { useConfirmStore } from "@/stores/confirm";
 import { focusTab } from "@/stores/layout";
 import { dashboardResource, pullRequestDetailResource, viewerResource } from "@/stores/gh";
-import { openPullRequestInPanel, reviewerCandidatesResource, usePrPanelStore } from "@/stores/prPanel";
+import { openPullRequestInPanel, usePrPanelStore } from "@/stores/prPanel";
 import { usePrThreadsStore } from "@/stores/prThreads";
 import { usePrTasksStore } from "@/stores/prTasks";
-import { useReviewerRecentsStore } from "@/stores/reviewerRecents";
-import { useMergeDefaultsStore } from "@/stores/mergeDefaults";
-import { useMergeDialogStore } from "@/stores/mergeDialog";
 import { useReviewDialogStore } from "@/stores/reviewDialog";
 import { useUiStore, type Selection } from "@/stores/ui";
 import { useViewsStore } from "@/stores/views";
 import { layoutSettled, resetFakeLayout, threadSeed, type FakeLayoutState } from "./fakeLayout";
-import { throwIfTimedOut } from "./isolate";
 import { PR_COMMANDS, SLUG } from "./prWorld";
 import { layoutTabs } from "./layoutTabs";
 import { ShellPanes } from "./shellPanes";
@@ -37,23 +33,19 @@ import { ShellPanes } from "./shellPanes";
 export const PR_PAGE: Selection = { kind: "view", name: "pullrequests" };
 
 /**
- * Forgets every pull request read, tab, busy flag and recent reviewer; selects the Pull Requests
+ * Forgets every pull request read, tab and busy flag; selects the Pull Requests
  * page. The layout starts as `seed`; by default empty for a page, and with the thread's tab for a thread.
  */
 export async function resetPrStores(selection: Selection = PR_PAGE, seed?: FakeLayoutState | string): Promise<void> {
   if (typeof Element.prototype.scrollIntoView !== "function") Element.prototype.scrollIntoView = () => undefined;
   if (typeof Element.prototype.scrollTo !== "function") Element.prototype.scrollTo = () => undefined;
   pullRequestDetailResource.store.setState({ entries: {} });
-  reviewerCandidatesResource.store.setState({ entries: {} });
   dashboardResource.store.setState({ entries: {} });
   viewerResource.store.setState({ entries: {} });
-  usePrPanelStore.setState({ byTab: {}, refreshing: {}, requesting: {}, confirmed: {}, merging: {}, reviewing: {}, changing: {}, reverting: {}, taskChecks: {} });
-  useMergeDefaultsStore.setState({ bySlug: {} });
-  useMergeDialogStore.setState({ open: null });
+  usePrPanelStore.setState({ reviewing: {} });
   useReviewDialogStore.setState({ open: null, drafts: {} });
   usePrThreadsStore.setState({ starting: {} });
   usePrTasksStore.setState({ running: {} });
-  useReviewerRecentsStore.setState({ bySlug: {} });
   await resetFakeLayout(seed ?? (selection.kind === "thread" ? threadSeed(selection.id) : "empty"));
   useConfirmStore.setState({ pending: null });
   useCommandsStore.setState({ commands: PR_COMMANDS });
@@ -73,15 +65,13 @@ export function renderPrPanel() {
   );
 }
 
-/** Lets reads land and a picked menu item run. A test that timed out stops here (src/test/isolate.ts). */
+/** Lets reads land and a picked menu item run. */
 export async function settle(times = 2): Promise<void> {
   for (let i = 0; i < times; i++) {
-    throwIfTimedOut();
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
   }
-  throwIfTimedOut();
 }
 
 /** The open pull request tab for this pull request in the current space, if any. */
@@ -96,7 +86,6 @@ function layoutPrTab(number: number, slug: string): string | undefined {
  * clicked, as the user would.
  */
 export async function openPr(number: number, slug = SLUG): Promise<void> {
-  throwIfTimedOut();
   await act(async () => {
     openPullRequestInPanel({ slug, number });
     await layoutSettled();

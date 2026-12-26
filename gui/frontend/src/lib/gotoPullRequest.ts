@@ -10,9 +10,8 @@
  * prScore scores it), then open ones, then the most recently updated.
  */
 import type { PullRequestView } from "@/api/gh";
-import { authoredStatus } from "@/lib/pr/authoredStatus";
+import { authoredStatus, otherStatus } from "@/lib/pr/authoredStatus";
 import { PR_AGE, repoName } from "@/lib/pr/format";
-import { otherStatus } from "@/lib/pr/pageModel";
 import { asksForReview } from "@/lib/pr/review";
 import { formatAge } from "./duration";
 import { nameMatch } from "./gotoThread";
@@ -84,7 +83,7 @@ export function gotoPullRequests(known: Iterable<KnownPr>, query: string): GotoP
  * unknown) wrote, the "Your pull requests" status (authoredStatus: "Ready to merge", "CI
  * failing", "Changes requested", "Draft", ...); one that the daemon says asks for the viewer's
  * review "Review requested" (the page's "Needs your review" row); anyone else's, the
- * "Everything else open" status (otherStatus). Null when it cannot be told honestly: nothing
+ * status in the same words (otherStatus). Null when it cannot be told honestly: nothing
  * has read the pull request, or only the poll's partial fingerprint has (no checks, no review,
  * no merge state), or its state is unknown.
  */

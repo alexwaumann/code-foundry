@@ -29,8 +29,21 @@ const { renderPrPanel, resetPrStores, settle } = await import("@/test/prPanelHar
 const { holdLayout, layoutSettled } = await import("@/test/fakeLayout");
 const { applyGhEvent } = await import("@/stores/gh");
 const { pullRequestDiffResource } = await import("@/stores/prDiff");
-const { openPullRequestDiff } = await import("@/stores/prDiffPanel");
-const { tabPlace } = await import("@/shell/host");
+const { findTab, groupOfTab, openTab, pullRequestTabId, tabPlace } = await import("@/shell/host");
+const { prDiffTab } = await import("@/surfaces/prDiffTarget");
+
+/** Opens a pull request's diff tab as diff.open does: the one open for it, else beside the pull request's tab, else where the layout places it. */
+function openPullRequestDiff(ref: { slug: string; number: number }): void {
+  const fresh = prDiffTab(ref);
+  const open = findTab("current", fresh.id);
+  if (open) {
+    openTab("current", open);
+    return;
+  }
+  const pr = findTab("current", pullRequestTabId(ref.slug, String(ref.number)));
+  const group = pr ? groupOfTab(tabPlace("current"), pr.id) : null;
+  openTab("current", fresh, group === null ? {} : { group });
+}
 
 /**
  * A pull request's diff tab (PrDiffView): the bar, the list as a column or as the files menu, the

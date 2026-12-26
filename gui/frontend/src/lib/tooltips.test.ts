@@ -15,11 +15,7 @@ import { describe, expect, it } from "vitest";
 const sources = import.meta.glob<string>(["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/gen/**"], { query: "?raw", import: "default", eager: true });
 
 /** Components whose `title` prop is their own visible text, not a tooltip. */
-const OWN_TITLE: { file: string; component: string; why: string }[] = [
-  { file: "/src/components/pr/PrOverview.tsx", component: "Section", why: "the collapsible section's heading" },
-  { file: "/src/components/pr/PrMenu.tsx", component: "Item", why: "the menu item's label" },
-  { file: "/src/components/pr/PullRequestSurface.tsx", component: "Centered", why: "the empty state's heading" },
-];
+const OWN_TITLE: { file: string; component: string; why: string }[] = [];
 
 interface Hit {
   file: string;

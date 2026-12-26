@@ -1,11 +1,11 @@
 import { CircleCheck, CircleDashed, CircleDot, CircleX } from "lucide-react";
-import type { CheckRollupView, PrStateView, PullRequestView } from "@/api/gh";
+import type { CheckRollupView, PrStateView } from "@/api/gh";
 import { prStateText, toneText } from "@/lib/pr/tones";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";
 import { cn } from "@/lib/utils";
-import { checksSummary, FETCH_AGE, freshness, PR_CELL_AGE } from "./format";
+import { checksSummary, PR_CELL_AGE } from "./format";
 import { prStateLook } from "./prState";
 
 export function ChecksBadge({ checks, compact = false, branch, className }: { checks: CheckRollupView; compact?: boolean; /** Named before the label, in its tone: "⊗ main 2/16 failing". */ branch?: string; className?: string }) {
@@ -28,39 +28,12 @@ export function PrStateIcon({ state, draft }: { state: PrStateView; draft: boole
   return <Icon className={cn("size-3.5 shrink-0", prStateText[look.tone])} aria-label={look.label} />;
 }
 
-/** "+1,412 −58" in the success and error colours; empty for a partial row (its detail is not fetched yet). */
-export function Diff({ pr, className }: { pr: Pick<PullRequestView, "additions" | "deletions" | "partial">; className?: string }) {
-  if (pr.partial) return <span className={className} data-testid="prs-diff" />;
-  return (
-    <span className={cn("flex justify-end gap-1.5 text-code tabular-nums", className)} data-testid="prs-diff" aria-label={`${String(pr.additions)} additions, ${String(pr.deletions)} deletions`}>
-      <span className={toneText.success}>+{pr.additions.toLocaleString("en-US")}</span>
-      <span className={toneText.failure}>−{pr.deletions.toLocaleString("en-US")}</span>
-    </span>
-  );
-}
-
 /** Relative age that refreshes every 30s. */
 export function Age({ ms, className }: { ms: number | null; className?: string }) {
   const now = useNow(30_000);
   return (
     <Tip label={ms === null ? null : new Date(ms).toLocaleString()}>
       <span className={cn("text-caption tabular-nums", className)}>{ms === null ? "—" : formatAge(ms, now, PR_CELL_AGE)}</span>
-    </Tip>
-  );
-}
-
-/** "updated 8s ago", amber when stale, red with the error when the last poll failed. */
-export function Freshness({ fetchedAtMs, lastError, staleAfterMs, testId }: { fetchedAtMs: number | null; lastError: string; staleAfterMs: number; testId?: string }) {
-  const now = useNow(1000);
-  const f = freshness(fetchedAtMs, lastError, now, staleAfterMs);
-  const cls = f === "error" ? toneText.failure : f === "stale" ? toneText.pending : toneText.neutral;
-  const text = (fetchedAtMs === null ? "not fetched yet" : `updated ${formatAge(fetchedAtMs, now, FETCH_AGE)}`) + (f === "stale" ? " · stale" : "");
-  return (
-    <Tip label={lastError}>
-      <span className={cn("text-caption tabular-nums", cls)} data-testid={testId} data-freshness={f}>
-        {text}
-        {f === "error" && " · last poll failed"}
-      </span>
     </Tip>
   );
 }

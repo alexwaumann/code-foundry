@@ -8,9 +8,7 @@
  * whichever arrived last. The daemon gives every change the next one, so nothing here
  * compares times or fields. A copy stays while a list or a detail names it (sweep).
  */
-import { useMemo } from "react";
 import { create } from "zustand";
-import { useShallow } from "zustand/react/shallow";
 import type { PullRequestView } from "@/api/gh";
 import { prKey } from "@/lib/knownPrs";
 
@@ -49,18 +47,6 @@ export const isProjectOnly = (s: PullRequestsState, key: string): boolean => key
 /** The copy of one pull request, while mounted; null for none. */
 export function usePullRequest(key: string | null): PullRequestView | null {
   return usePullRequestsStore((s) => (key === null ? null : pullRequestAt(s, key)));
-}
-
-const NONE: readonly string[] = [];
-
-/** Looks up the copies among `keys` (pullRequestsAt), while mounted: the same function until one of them changes. */
-export function usePullRequestsOf(keys: readonly string[] | null): (of: readonly string[]) => PullRequestView[] {
-  const all = keys ?? NONE;
-  const rows = usePullRequestsStore(useShallow((s) => all.map((k) => pullRequestAt(s, k))));
-  return useMemo(() => {
-    const at = new Map(all.map((k, i) => [k, rows[i] ?? null]));
-    return (of) => of.flatMap((k) => at.get(k) ?? []);
-  }, [all, rows]);
 }
 
 /**

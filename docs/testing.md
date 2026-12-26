@@ -109,16 +109,13 @@ under `src/components` where no other place is given.
 - Module state outlives a test. Reset the panel store (`resetPanels()` in
   `src/test/projectsWorld.ts`), and give a test that leaves state per thread a thread id of its own.
 - A debounce under fake timers needs `vi.useFakeTimers({ shouldAdvanceTime: true })` and
-  `advanceTimersByTimeAsync` (`pr/PullRequestSurface.test.tsx`).
+  `advanceTimersByTimeAsync` (`src/stores/composeSend.test.ts`).
 - Mock `@/lib/notify` and assert on its calls. To see a toast itself, mount the `Toaster` and call
   `dropToasterTimers()` (`src/test/toaster.ts`) before the file's own hooks.
 - A timer that a library left behind can fire after the file's jsdom is gone, as an unhandled
   "ReferenceError: window is not defined" that fails a run in which every test passed. It shows only
   where the worker lives on for a moment. To check a file, append an `afterAll` that deletes
   `globalThis.window` and waits 300 ms.
-- A test that timed out goes on running beside the next ones, and with fakes at module level it
-  breaks them. Use `it` from `src/test/isolate.ts` and call `trackTests()` before the file's hooks
-  (`pr/PullRequestSurface.test.tsx`).
 
 ## End to end with Playwright
 

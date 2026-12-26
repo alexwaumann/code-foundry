@@ -882,7 +882,7 @@ export class PrDetailWorld {
    * that read (never, with a negative ms: the panel keeps saying so), adding body to the
    * description as a change GitHub had. With a head, a poll has just seen a push: the lists
    * have the new head and this says so, while the copy keeps its commit until the refresh
-   * lands. Used for stale-first reads: e2e/pr-stale-first.spec.ts.
+   * lands. Used for stale-first reads: e2e/pull-request-page.spec.ts.
    */
   markStale(slug: string, number: number, ms: number, body: string, head = ""): boolean {
     const d = this.details.get(key(slug, number));

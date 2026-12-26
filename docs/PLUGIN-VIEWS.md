@@ -440,12 +440,12 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 Names come first because every later step adds or uses some. Ember's side chats come before 1.0.0, since they change Ember's API and
 Ember is then on for everybody.
 
-### Where it stands (2026-12-26)
+### Where it stands (2026-12-28)
 
 Stage 1 is built, except for the dialogs, which are on hold. Stage 2 is built, and so is the page bridge of PLUGIN-INTERNAL. Stage
-3 is under way: the bundled views of pull requests, diffs and files are on main. They are the views' built-ins,
-with their originals one switch away for the user's trial; the other views still draw their originals unless the user
-chooses a plugin.
+3 is under way: the bundled views of pull requests, diffs and files are on main. They are the views' built-ins. The
+pull request views' originals are gone; those of diffs and files are one switch away for the user's trial; the other
+views still draw their originals unless the user chooses a plugin.
 
 | Stage | Step | Done | Left |
 | --- | --- | --- | --- |
@@ -458,7 +458,7 @@ chooses a plugin.
 | 2 | The daemon decides | What a pull request needs from the user (#1501), whether it can merge (#1504) and which thread gets a task (#1510). `diff.get` and `diff.file` for a pull request too (#1499). The daemon holds unsaved text (#1516) and answers a thread's request to edit a file (#1556). Quotes and files staged for any thread (#1503). What each thread needs the user for (#1496), and `thread.next` (#1494). Online or not (#1488, #1498) | The gaps of section 9 that wait for 1.0.0 or later |
 | 2 | Actions from a view | Every public action from a plugin's view: projects, worktrees, Git and actions (#1506), pull requests (#1511), threads (#1514), the window (#1519), data (#1522), plugins, terminals, pages and the app (#1536). A page waits as long as an action takes (#1529), and a view hands in its text without a click (#1535). A page's acts, of either kind, on `Command.Invoke`, with one way of asking the user (#1591, #1596, #1603, #1608), and their reply says how far the page's watches must be (#1604). An HTML page opens a plugin's view (#1600) | – |
 | 3 | Built-ins | A built-in view stays on and stands in for a plugin that is off, failed or removed (#1544). A test holds the built-ins to public names (#1538). A built-in is its view, with no show command of its own (#1571), takes once what the window kept for the original (#1573), and keeps a shown file's grant (#1564) | An entry in the map for each view, after its trial |
-| 3 | Pull requests | The bundled pull requests preview reaches parity (#1554) and is read ahead like the window's views (#1546). What core shares moved out of the pull request views (#1540). Its e2e runs against the plugin pages, measured beside the originals (#1570), and a plugin's page starts in a spare view (#1579). The bundled package is the views' built-in, named pull-requests, with the originals one switch away | The user's trial of the built-in, then the original deleted |
+| 3 | Pull requests | The bundled pull requests preview reaches parity (#1554) and is read ahead like the window's views (#1546). What core shares moved out of the pull request views (#1540). Its e2e runs against the plugin pages, measured beside the originals (#1570), and a plugin's page starts in a spare view (#1579). The bundled package is the views' built-in, named pull-requests, and after the user's trial the originals are deleted | – |
 | 3 | Diff | The bundled Diff Viewer reaches parity (#1543) and is one view for a checkout and a pull request (#1552). The diff views' e2e tests run against it (#1562). What core shares moved out of the diff views (#1548). The bundled package is the view's built-in, for Diff tabs and the pull request and commit diffs, with the originals one switch away | The user's trial of the built-in, then the originals deleted |
 | 3 | File | The bundled File Viewer draws every kind (#1551), plays video and audio itself (#1555), and shows a protected file that the user opened (#1550). The page and the code view moved out of the File tab (#1541, #1549). It says which files it is for (#1574), shows several images (#1585), has the File tab's path chips and looks (#1581), and edits in place and answers a thread's request (#1565, #1589, #1597). The bundled package is the view's built-in, for File and Gallery tabs, with the original one switch away | The user's trial of the built-in, then the original deleted |
 | 3 | Projects | What core shares moved out of the Projects pages, and the public names they lacked (#1598). `project.add` from a page waits for the dialog (#1607) | The rest of its cut, the trial, then the default, and the original deleted |

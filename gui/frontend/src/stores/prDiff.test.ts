@@ -13,7 +13,7 @@ vi.mock("@/api/prDiff", async (orig) => ({
 }));
 
 const { pullRequestDetailResource } = await import("./gh");
-const { pullRequestDiffResource, warmPullRequestDiff, DIFF_WARM_AFTER_MS } = await import("./prDiff");
+const { pullRequestDiffResource } = await import("./prDiff");
 
 const KEY = "acme/repo#5";
 
@@ -37,7 +37,6 @@ beforeEach(() => {
 afterEach(() => {
   for (const s of stops) s();
   stops = [];
-  vi.useRealTimers();
 });
 
 describe("a watched diff follows its detail's head", () => {
@@ -107,16 +106,4 @@ describe("a watched diff follows its detail's head", () => {
     expect(daemon.reads).toBe(3);
   });
 
-  it("a warmed diff (the pull request's page, no diff tab) follows the head too", async () => {
-    vi.useFakeTimers();
-    detailHead("a");
-    daemon.head = "old";
-    stops.push(warmPullRequestDiff(KEY));
-    await vi.advanceTimersByTimeAsync(DIFF_WARM_AFTER_MS);
-    expect(daemon.reads).toBe(2);
-    daemon.head = "a";
-    detailHead("b");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(daemon.reads).toBe(3);
-  });
 });

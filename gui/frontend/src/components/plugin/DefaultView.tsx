@@ -31,17 +31,19 @@ interface ViewProps {
   /** In place of the plugin's page while the daemon refuses it the tab's file, which the user has
    * not shown it (PluginSurfaceBody). Without it the app's own view shows then. */
   notShownView?: ReactNode;
-  /** The app's own view. */
-  children: ReactNode;
+  /** The app's own view, for a view that has no built-in. One that has draws nothing until the
+   * plugins are known. */
+  children?: ReactNode;
 }
 
 /** Only the body changes. Opening, moving, restoring, naming and linking
  * this tab still use the host's resource identity in the current space.
  *
  * What draws the body: the plugin chosen in Settings while it can, else the view's built-in, with
- * why the chosen one cannot above it, else (a view with no built-in yet) the original. While the
- * app still has the original that a built-in replaced, the built-in's tab menu switches to it, for
- * the user's trial; not where the built-in only stands behind a chosen plugin.
+ * why the chosen one cannot above it, else (a view with no built-in, or before the plugins are
+ * known) `children`. While a view that has a built-in still has `children`, its original, the
+ * built-in's tab menu switches to it, for the user's trial; not where the built-in only stands
+ * behind a chosen plugin.
  *
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CheckView, PrNeedView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewThreadView } from "@/api/gh";
 import { withMergeability } from "@/test/prWorld";
-import { AUTO_MERGE_OFF_NOTE, awaitingApproval, cardChecks, detailFresh, readiness, readinessCards, statusTone, type ReadinessRow, type SubLine } from "./readiness";
+import { AUTO_MERGE_OFF_NOTE, awaitingApproval, detailFresh, readiness, type ReadinessRow, type SubLine } from "./readiness";
 
 /** What the daemon says that the pull request needs of the viewer: their review, and why. */
 const asked = (reason: PrNeedView["reason"]): PrNeedView[] => [{ kind: "review", reason, pushedSince: false }];
@@ -470,7 +470,6 @@ describe("readiness rows in detail", () => {
     const d = (r: PullRequestReviewerView, reason: "new-commits" | "dismissed" | null = "new-commits") => detail({ pr: { author: "kim", needs: reason ? asked(reason) : [] }, d: { reviewers: [r] } });
     const row = rowOf(d(mine()), "review-stale");
     expect(row).toMatchObject({ title: "Changed since your review", tone: "info", icon: "eye", task: "review", blocking: false, lines: [{ kind: "text", text: "You approved 2h ago" }] });
-    expect(readinessCards(readiness(d(mine()), VIEWER, true, NOW).rows, "open").issues.map((r) => r.id)).toEqual(["review-stale"]);
     // It never says "Waiting on your review": nothing was asked.
     expect(readiness(d(mine()), VIEWER, true, NOW).headline.title).toBe("Ready to merge");
     expect(rowOf(d(mine({ state: "changes_requested" })), "review-stale")?.lines.map(lineText)).toEqual(["You requested changes 2h ago"]);
@@ -537,64 +536,5 @@ describe("detailFresh and awaitingApproval", () => {
     { name: "failed", c: { conclusion: "failure", status: "completed", description: "approval" }, want: false },
   ])("$name", ({ c, want }) => {
     expect(awaitingApproval(c)).toBe(want);
-  });
-});
-
-describe("the header's status tone", () => {
-  it.each([
-    ["success", "success"],
-    ["pending", "warning"],
-    ["info", "warning"],
-    ["failure", "failure"],
-    ["merged", "merged"],
-    ["draft", "neutral"],
-    ["neutral", "neutral"],
-  ] as const)("%s -> %s", (t, want) => {
-    expect(statusTone(t)).toBe(want);
-  });
-
-  const tones: { name: string; s: Shape; want: string }[] = [
-    { name: "ready", s: {}, want: "success" },
-    { name: "waiting on checks", s: { pr: { mergeState: "blocked" }, d: { checks: [running("e2e"), check("ok")] } }, want: "warning" },
-    { name: "not ready", s: { pr: { review: "changes_requested", mergeState: "blocked" } }, want: "warning" },
-    { name: "auto-merge on", s: { pr: { mergeState: "blocked" }, d: { autoMergeEnabled: true, autoMergeMethod: "squash" } }, want: "warning" },
-    { name: "a draft", s: { pr: { draft: true, mergeState: "draft" } }, want: "neutral" },
-    { name: "merged", s: { pr: { state: "merged", mergedAtMs: NOW - HOUR } }, want: "merged" },
-    { name: "closed", s: { pr: { state: "closed" } }, want: "failure" },
-  ];
-  it.each(tones)("$name: $want", ({ s, want }) => {
-    expect(statusTone(readiness(detail(s), VIEWER, true, NOW).headline.tone)).toBe(want);
-  });
-});
-
-describe("readinessCards", () => {
-  const cards = (s: Shape) => {
-    const d = detail(s);
-    const c = readinessCards(readiness(d, VIEWER, true, NOW).rows, d.pullRequest.state);
-    return { issues: c.issues.map((r) => r.id), passed: c.passed.map((r) => r.id) };
-  };
-
-  const shapes: { name: string; s: Shape; want: { issues: string[]; passed: string[] } }[] = [
-    { name: "ready: everything on the passed card", s: {}, want: { issues: [], passed: ["checks", "review", "mergeable"] } },
-    {
-      name: "a draft with failing checks and conversations: one card each, in order",
-      s: { pr: { draft: true, mergeState: "draft" }, d: { checks: [failed("test"), check("ok")], reviewThreads: [thread("a.go", 1)] } },
-      want: { issues: ["draft", "checks", "conversations"], passed: ["review", "mergeable"] },
-    },
-    { name: "conflicts", s: { pr: { mergeable: "conflicting", mergeState: "dirty" } }, want: { issues: ["conflicts"], passed: ["checks", "review"] } },
-    // Neutral rows say nothing the details do not; skipped-only checks count as passed.
-    { name: "no reviews yet, checks all skipped", s: { pr: { review: null }, d: { reviewers: [], checks: [skipped("a")] } }, want: { issues: [], passed: ["checks", "mergeable"] } },
-    { name: "no checks at all", s: { d: { checks: [] }, pr: { checks: { state: "none", total: 0, passed: 0, failed: 0, pending: 0, skipped: 0 } } }, want: { issues: [], passed: ["review", "mergeable"] } },
-    { name: "merged: none", s: { pr: { state: "merged", mergedAtMs: NOW - HOUR } }, want: { issues: [], passed: [] } },
-    { name: "closed with a failing check: none", s: { pr: { state: "closed" }, d: { checks: [failed("x")] } }, want: { issues: [], passed: [] } },
-  ];
-  it.each(shapes)("$name", ({ s, want }) => {
-    expect(cards(s)).toEqual(want);
-  });
-
-  it("a folded checks card keeps failures and pending checks, leaving workflow approvals to their own card", () => {
-    const queued = check("queued", { status: "queued", conclusion: "", startedAtMs: null, completedAtMs: null });
-    const checks = [failed("lint"), check("approval", { conclusion: "action_required" }), running("test"), awaiting("external"), queued, check("build"), skipped("notes")];
-    expect(cardChecks(checks).map((c) => c.name)).toEqual(["lint", "test", "queued"]);
   });
 });

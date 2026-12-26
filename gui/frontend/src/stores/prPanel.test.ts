@@ -1,14 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PullRequestDetailView, ReviewerCandidatesView } from "@/api/gh";
+import type { PullRequestDetailView } from "@/api/gh";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
 const listCommands = vi.hoisted(() => vi.fn(() => Promise.resolve([])));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), invokeCommand, listCommands }));
 
 const getPullRequestDetail = vi.hoisted(() => vi.fn());
-const listReviewerCandidates = vi.hoisted(() => vi.fn());
-vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), getPullRequestDetail, listReviewerCandidates }));
+vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), getPullRequestDetail }));
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
@@ -17,11 +16,10 @@ vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fake
 const { pullRequestDetailResource, pullRequestKey } = await import("./gh");
 const { applyLayoutOp } = await import("@/api/layout");
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
-const { makeTab, openTab, tabPlace } = await import("@/shell/host");
+const { tabPlace } = await import("@/shell/host");
 const { useLayoutStore } = await import("./layout");
-const { useMergeDefaultsStore } = await import("./mergeDefaults");
 const { openPullRequestLink } = await import("@/components/markdown/prLinks");
-const { clearConfirmedRequests, openPullRequestInPanel, refreshPullRequest, requestingKey, reviewerCandidatesKey, reviewerCandidatesResource, revertPullRequest, reviewArgs, setAutoMerge, setInnerTab, setReviewRequest, submitReview, usePrPanelStore } = await import("./prPanel");
+const { openPullRequestInPanel, reviewArgs, submitReview, usePrPanelStore } = await import("./prPanel");
 
 const SLUG = "acme/repo";
 const view = (body: string, lastError = "") => ({ body, lastError, pullRequest: { repoSlug: "", revision: 0 } }) as PullRequestDetailView;
@@ -36,145 +34,12 @@ function deferred<T>() {
 }
 
 beforeEach(async () => {
-  usePrPanelStore.setState({ byTab: {}, refreshing: {}, requesting: {}, confirmed: {}, reviewing: {}, changing: {}, reverting: {} });
+  usePrPanelStore.setState({ reviewing: {} });
   await resetFakeLayout(threadSeed("a"));
 });
 
 afterEach(() => {
   vi.clearAllMocks();
-});
-
-describe("refreshPullRequest", () => {
-  it("runs pr.get --fresh quietly, then reads the fresh copy the daemon fetched", async () => {
-    const ref = { slug: SLUG, number: 1 };
-    const key = pullRequestKey(SLUG, 1);
-    getPullRequestDetail.mockResolvedValue(view("cached"));
-    const release = pullRequestDetailResource.watch(key);
-    await vi.waitFor(() => {
-      expect(entry(key)?.data?.body).toBe("cached");
-    });
-    // pr.get --fresh prints nothing worth reading: the daemon's copy is fresh, and the watch reads it again.
-    getPullRequestDetail.mockResolvedValue(view("fresh"));
-    invokeCommand.mockResolvedValueOnce({ message: "Refreshed #1: t", resultJson: "" });
-
-    await expect(refreshPullRequest(ref)).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.get", expect.anything(), { repo: SLUG, number: "1", fresh: "true" });
-    await vi.waitFor(() => {
-      expect(entry(key)).toMatchObject({ data: { body: "fresh" }, error: null, loading: false });
-    });
-    expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
-    expect(notify).not.toHaveBeenCalledWith(expect.objectContaining({ level: "success" }));
-    expect(usePrPanelStore.getState().refreshing).toEqual({});
-    release();
-  });
-
-  it("a failed pr.get --fresh is toasted and shown over the copy, which keeps its lastError", async () => {
-    const ref = { slug: SLUG, number: 2 };
-    const key = pullRequestKey(SLUG, 2);
-    getPullRequestDetail.mockResolvedValue(view("v1", "earlier failure"));
-    const release = pullRequestDetailResource.watch(key);
-    await vi.waitFor(() => {
-      expect(entry(key)?.data?.body).toBe("v1");
-    });
-    invokeCommand.mockRejectedValueOnce(new ConnectError("refresh #2 failed, the cached copy is unchanged: boom", Code.Unavailable));
-
-    await expect(refreshPullRequest(ref)).resolves.toBe(false);
-    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.get failed", description: expect.stringContaining("boom") as unknown });
-    expect(entry(key)).toMatchObject({ data: { body: "v1", lastError: "earlier failure" }, error: expect.stringContaining("boom") as unknown, loading: false });
-    expect(getPullRequestDetail).toHaveBeenCalledTimes(1);
-    expect(usePrPanelStore.getState().refreshing).toEqual({});
-    release();
-  });
-});
-
-describe("setReviewRequest", () => {
-  const candidates = (requested: boolean): ReviewerCandidatesView => ({ candidates: [{ id: "U_lee", kind: "user", login: "lee", name: "", avatarUrl: "", isRequested: requested }] });
-
-  it("keeps the row busy until the candidates are read again, and ignores a second click meanwhile", async () => {
-    const ref = { slug: SLUG, number: 3 };
-    // The open picker shows a search: that is the key re-read.
-    const key = reviewerCandidatesKey(ref, "le");
-    getPullRequestDetail.mockResolvedValue(view("d"));
-    listReviewerCandidates.mockResolvedValueOnce(candidates(false));
-    const release = reviewerCandidatesResource.watch(key);
-    await vi.waitFor(() => {
-      expect(reviewerCandidatesResource.store.getState().entries[key]?.data).toEqual(candidates(false));
-    });
-    const reread = deferred<ReviewerCandidatesView>();
-    listReviewerCandidates.mockReturnValueOnce(reread.promise);
-    invokeCommand.mockResolvedValueOnce({ message: "Requested a review from lee on #3", resultJson: "{}" });
-
-    const first = setReviewRequest(ref, "lee", "user", true);
-    const busy = () => usePrPanelStore.getState().requesting[requestingKey(ref, "lee")] ?? false;
-    await vi.waitFor(() => {
-      expect(listReviewerCandidates).toHaveBeenCalledTimes(2);
-    });
-    expect(busy()).toBe(true);
-    // A second click before the re-read lands sends nothing.
-    await expect(setReviewRequest(ref, "lee", "user", true)).resolves.toBe(false);
-    expect(invokeCommand).toHaveBeenCalledTimes(1);
-
-    expect(listReviewerCandidates).toHaveBeenLastCalledWith(SLUG, 3, "le", undefined, expect.any(AbortSignal));
-    reread.resolve(candidates(true));
-    await expect(first).resolves.toBe(true);
-    expect(busy()).toBe(false);
-    expect(reviewerCandidatesResource.store.getState().entries[key]?.data).toEqual(candidates(true));
-    release();
-  });
-
-  it("confirms a request as soon as the daemon does, keeps it over a re-read that lags, and forgets it when the picker closes", async () => {
-    const ref = { slug: SLUG, number: 5 };
-    const key = reviewerCandidatesKey(ref, "jane doe");
-    listReviewerCandidates.mockResolvedValueOnce(candidates(false));
-    const release = reviewerCandidatesResource.watch(key);
-    await vi.waitFor(() => {
-      expect(reviewerCandidatesResource.store.getState().entries[key]?.data).toBeTruthy();
-    });
-    const reread = deferred<ReviewerCandidatesView>();
-    listReviewerCandidates.mockReturnValueOnce(reread.promise);
-    invokeCommand.mockResolvedValueOnce({ message: "Requested a review from lee on #5", resultJson: "{}" });
-    const confirmed = () => usePrPanelStore.getState().confirmed[requestingKey(ref, "lee")];
-
-    const p = setReviewRequest(ref, "lee", "user", true);
-    expect(confirmed()).toBeUndefined(); // the spinner while the command runs
-    await vi.waitFor(() => {
-      expect(confirmed()).toBe(true); // the check during the re-read
-    });
-    reread.resolve(candidates(false)); // GitHub's read lags the write
-    await expect(p).resolves.toBe(true);
-    expect(confirmed()).toBe(true);
-
-    clearConfirmedRequests(ref);
-    expect(confirmed()).toBeUndefined();
-    release();
-  });
-
-  it("a failed request is toasted, re-reads, and clears the spinner", async () => {
-    const ref = { slug: SLUG, number: 4 };
-    const key = reviewerCandidatesKey(ref, "");
-    listReviewerCandidates.mockResolvedValue(candidates(false));
-    const release = reviewerCandidatesResource.watch(key);
-    await vi.waitFor(() => {
-      expect(reviewerCandidatesResource.store.getState().entries[key]?.data).toBeTruthy();
-    });
-    let fail!: (err: unknown) => void;
-    invokeCommand.mockReturnValueOnce(
-      new Promise((_resolve, reject) => {
-        fail = reject;
-      }),
-    );
-    const busy = () => usePrPanelStore.getState().requesting[requestingKey(ref, "lee")] ?? false;
-
-    const p = setReviewRequest(ref, "lee", "user", true);
-    expect(busy()).toBe(true); // the row's spinner while the request runs
-    fail(new ConnectError("Review cannot be requested from pull request author.", Code.FailedPrecondition));
-    await expect(p).resolves.toBe(false);
-    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.request-review failed", description: expect.stringContaining("cannot be requested") as unknown });
-    expect(listReviewerCandidates).toHaveBeenCalledTimes(2);
-    expect(busy()).toBe(false);
-    expect(usePrPanelStore.getState().confirmed[requestingKey(ref, "lee")]).toBeUndefined(); // nothing to confirm
-    release();
-  });
 });
 
 describe("submitReview", () => {
@@ -242,25 +107,6 @@ describe("submitReview", () => {
   });
 });
 
-describe("setAutoMerge", () => {
-  it("runs pr.auto-merge with the method and the head, or --on=false; it never sets the default (a pick does)", async () => {
-    const ref = { slug: "Acme/Repo", number: 5 };
-    getPullRequestDetail.mockResolvedValue(view("d"));
-    invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: the head moved", Code.FailedPrecondition));
-    await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(false);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", method: "rebase", head: "abc" });
-
-    invokeCommand.mockResolvedValueOnce({ message: "Auto-merge on for #5", resultJson: "{}" });
-    await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(true);
-
-    invokeCommand.mockResolvedValueOnce({ message: "Auto-merge off for #5", resultJson: "{}" });
-    await expect(setAutoMerge(ref, null, "")).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenLastCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", on: "false" });
-    expect(useMergeDefaultsStore.getState().bySlug).toEqual({});
-    getPullRequestDetail.mockReset();
-  });
-});
-
 /** Opens a pull request in thread a's tabs and waits for the layout to have it. */
 async function openIn(ref: { slug: string; number: number }, target = "thread:a"): Promise<void> {
   openPullRequestInPanel(ref, target);
@@ -323,63 +169,5 @@ describe("one tab for a pull request, however its slug is spelled", () => {
     expect(place.groups[at]?.tabs).toHaveLength(1);
     expect(place.groups[at]?.active?.id).toBe(shown());
     expect(place.focused).toBe(at);
-  });
-
-  it("a revert whose new pull request is open already switches to its tab", async () => {
-    await openIn({ slug: "Acme/Repo", number: 5 });
-    invokeCommand.mockResolvedValueOnce({ message: "Opened #5", resultJson: JSON.stringify({ number: 5, url: "https://github.com/acme/repo/pull/5" }) });
-    await revertPullRequest({ slug: "acme/repo", number: 3 }, "thread:a");
-    await layoutSettled();
-    expect(tabs()).toHaveLength(1);
-    shown();
-  });
-});
-
-describe("revertPullRequest", () => {
-  it("a result without a number toasts the daemon's message and opens no tab", async () => {
-    openTab("thread:a", makeTab("pullrequest", "#5", { slug: SLUG, number: "5" }));
-    await layoutSettled();
-    invokeCommand.mockResolvedValueOnce({ message: "Revert requested", resultJson: "{}" });
-    await expect(revertPullRequest({ slug: SLUG, number: 5 }, "thread:a")).resolves.toBeNull();
-    await layoutSettled();
-    expect(notify).toHaveBeenCalledWith({ level: "success", title: "Revert pull request", description: "Revert requested" });
-    expect(tabPlace("thread:a").tabs.map((t) => t.title)).toEqual(["#5"]);
-  });
-
-  it("opens the new pull request as a tab of the same thread", async () => {
-    openTab("thread:a", makeTab("pullrequest", "#5", { slug: SLUG, number: "5" }));
-    await layoutSettled();
-    invokeCommand.mockResolvedValueOnce({ message: "Opened #9", resultJson: JSON.stringify({ number: 9, url: "https://github.com/acme/repo/pull/9" }) });
-    await expect(revertPullRequest({ slug: SLUG, number: 5 }, "thread:a")).resolves.toEqual({ slug: SLUG, number: 9 });
-    await layoutSettled();
-    expect(tabPlace("thread:a").tabs.map((t) => t.title)).toEqual(["#5", "#9"]);
-  });
-});
-
-describe("inner state per tab", () => {
-  it("is dropped when its tab closes, and kept for a tab still open", async () => {
-    await openIn({ slug: SLUG, number: 7 });
-    await openIn({ slug: SLUG, number: 8 });
-    const [seven, eight] = tabPlace("thread:a").tabs.map((t) => t.id);
-    setInnerTab(seven ?? "", "activity");
-    setInnerTab(eight ?? "", "activity");
-
-    await applyLayoutOp({ op: "close_tab", tab: seven ?? "" });
-    await layoutSettled();
-    expect(Object.keys(usePrPanelStore.getState().byTab)).toEqual([eight]);
-
-    // Reopened, it starts fresh.
-    await openIn({ slug: SLUG, number: 7 });
-    const again = tabPlace("thread:a").tabs.find((t) => t.params.number === "7")?.id ?? "";
-    expect(usePrPanelStore.getState().byTab[again]).toBeUndefined();
-  });
-
-  it("is kept for an unlinked tab (a page's) across a change of the layout", async () => {
-    await openIn({ slug: SLUG, number: 7 }, "view:pullrequests");
-    const page = Object.values(useLayoutStore.getState().tabs).find((t) => t.kind === "pullrequest" && !t.thread)?.id ?? "";
-    expect(page).not.toBe("");
-    setInnerTab(page, "activity");
-    await openIn({ slug: SLUG, number: 8 });
-    expect(usePrPanelStore.getState().byTab[page]?.inner).toBe("activity");
   });
 });

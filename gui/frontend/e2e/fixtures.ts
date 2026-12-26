@@ -104,15 +104,6 @@ export async function projectsBuiltIn(): Promise<void> {
 }
 
 /**
- * The pull request views as their originals draw them, for the originals' specs: the app keeps
- * them one switch away in the tab menu while the user tries the built-in, and the mock without
- * the built-ins draws them as it did before the switch. They go with the originals.
- */
-export async function originalPrViews(): Promise<void> {
-  await mockPost("built-ins?off=prs,pr");
-}
-
-/**
  * File and Gallery tabs as the app's own viewer draws them, for its specs: the app keeps it one
  * switch away in the tab menu while the user tries the built-in File Viewer, and the mock without
  * that built-in draws it as before the switch. They go with the original.

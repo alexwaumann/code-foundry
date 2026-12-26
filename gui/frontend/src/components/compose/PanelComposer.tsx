@@ -45,9 +45,8 @@ interface PanelComposerTestIds {
 }
 
 /**
- * The inline composer under the PR header, Ask a question's (PrAskComposer; a review is
- * the review dialog, ReviewDialog): a label, a textarea of 3 rows growing to 6, then a hint,
- * a quiet Cancel and the submit button.
+ * The composer in the dialogs a page asks the window for (ComposeDialog, WindowPrompt): a
+ * label, a textarea of 3 rows growing to 6, then a hint, a quiet Cancel and the submit button.
  *
  * Keys (composerKeyAction): `submitKey` "enter" sends on Enter, "cmd-enter" only on
  * cmd+Enter; Escape cancels unless `locked`. Both are kept from the panel's keys.

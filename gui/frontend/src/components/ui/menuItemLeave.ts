@@ -18,8 +18,8 @@ export const MENU_FOCUS_MOVED = "data-menu-focus-moved"
  * The same when the pick changes the layout under the pointer (New thread beside splits the
  * pane and the menu follows its trigger): the new composer loses the keyboard to the closing
  * menu. Calling preventDefault skips Radix's handler (composeEventHandlers checks it). Only
- * in those two cases: a menu reopened during its fade (PrMenu after Ask) relies on that focus,
- * so its Escape closes the menu and not the composer the item opened.
+ * in those two cases: a menu reopened during its fade relies on that focus, so that its Escape
+ * closes the menu and not the composer the item opened.
  */
 export function itemLeaveWhileClosing<E extends HTMLElement>(
   onPointerLeave?: React.PointerEventHandler<E>,

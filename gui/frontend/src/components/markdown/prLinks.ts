@@ -1,16 +1,12 @@
 /**
- * GitHub pull request links that open in a Pull request tab instead of
- * the browser: in a thread's messages (components/thread/Code.tsx) and in a pull
- * request's description and comments (PrOverview, PrTimeline). Markdown's other users
- * (plugin nodes, file previews, help) keep opening every link in the browser.
+ * GitHub pull request links that open in a Pull request tab instead of the browser: in a
+ * thread's messages (components/thread/Code.tsx) and a terminal's links. Markdown's other
+ * users (plugin nodes, file previews, help) keep opening every link in the browser.
  */
-import { useMemo } from "react";
-import { usePanelKey } from "@/shell/panelKeyContext";
 import { parsePullRequestUrl } from "@/lib/prUrl";
 import { findTab, tabPlace, type TabTarget } from "@/shell/host";
 import { pullRequestTab } from "@/surfaces/pullrequestTarget";
 import { openPullRequestInPanel } from "@/stores/prPanel";
-import type { MarkdownExtras } from "./Markdown";
 
 /**
  * MarkdownExtras.openLink for a panel: a pull request page opens as a tab of `target`'s
@@ -33,13 +29,3 @@ export function openPullRequestLink(target: TabTarget): (url: string) => boolean
 
 /** For a thread's messages: the selection's panel. */
 export const openPullRequestLinkInCurrentPanel = openPullRequestLink("current");
-
-/**
- * The extras for markdown inside a panel tab (a pull request's description and comments):
- * its pull request links open as tabs of that panel, in the group the click focused.
- * Stable per panel.
- */
-export function usePanelMarkdownExtras(): MarkdownExtras {
-  const panelKey = usePanelKey();
-  return useMemo(() => ({ openLink: openPullRequestLink(panelKey || "current") }), [panelKey]);
-}

@@ -62,11 +62,11 @@ export async function paletteRun(page: Page, title: string, command: string): Pr
   await expect(page.getByTestId("palette")).toHaveCount(0);
 }
 
-/** A page's tab from the focused pane's "+" menu (Pull Requests or Projects): one per space, focused. */
-export async function openPageTab(page: Page, item: "prs" | "projects"): Promise<void> {
+/** The Projects page's tab from the focused pane's "+" menu: one per space, focused. */
+export async function openPageTab(page: Page, item: "projects"): Promise<void> {
   await focusedPane(page).getByTestId("pane-plus").click();
   await page.getByTestId("pane-plus-menu").locator(`[data-item="${item}"]`).click();
-  await expect(page.getByTestId(item === "prs" ? "prs-page" : "projects-page")).toBeVisible();
+  await expect(page.getByTestId("projects-page")).toBeVisible();
 }
 
 /** The Projects index in a tab (opened from "+" if none is open). */

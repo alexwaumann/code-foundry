@@ -1,8 +1,8 @@
 /**
- * The Pull request surface's readiness as pure data: the header's status (headline) and
- * buttons (footer), and one row per requirement (draft, checks, reviews, conversations,
- * conflicts, behind) for Overview's cards (ReadinessBox.tsx). Table-tested in readiness.test.ts. The daemon and GitHub decide; this
- * only says what the detail shows.
+ * A pull request's readiness as pure data: its status (headline) and buttons (footer), and one
+ * row per requirement (draft, checks, reviews, conversations, conflicts, behind). Link to thread
+ * asks it whether a task still applies (components/plugin/ThreadDialog.tsx). Table-tested in
+ * readiness.test.ts. The daemon and GitHub decide; this only says what the detail shows.
  */
 import type { CheckView, PullRequestDetailView, PullRequestReviewerView } from "@/api/gh";
 import { reviewNeed } from "@/lib/pr/reviewQueue";
@@ -12,7 +12,7 @@ import { asksForReview, reviewVisible, sameLogin } from "./review";
 /** A row's or the headline's colour: the PR tones plus info (auto-merge). */
 export type ReadyTone = Tone | "info";
 
-/** The glyph of a row or the headline (ReadinessBox maps them to lucide icons). */
+/** The glyph of a row or the headline. */
 export type ReadyIcon =
   | "draft"
   | "failure"
@@ -98,50 +98,6 @@ export interface Readiness {
   headline: { icon: ReadyIcon; tone: ReadyTone; title: string; meta: string };
   rows: ReadinessRow[];
   footer: ReadinessFooter;
-}
-
-/**
- * The header's wash and the colour of its status: ready is success; open but not ready
- * (a pending or info headline) is warning; merged and closed their own; a draft, a viewer
- * who cannot merge and a merge state still being computed none (neutral).
- */
-export type StatusTone = "success" | "warning" | "merged" | "failure" | "neutral";
-
-export function statusTone(t: ReadyTone): StatusTone {
-  switch (t) {
-    case "success":
-    case "merged":
-    case "failure":
-      return t;
-    case "pending":
-    case "info":
-      return "warning";
-    default:
-      return "neutral";
-  }
-}
-
-/** Keep the daemon's order (failures first, then pending). Runs awaiting approval have their own card. */
-export function cardChecks(checks: readonly CheckView[]): CheckView[] {
-  return checks.filter((c) => {
-    const tone = checkTone(c);
-    return (tone === "failure" || tone === "pending") && !awaitingApproval(c);
-  });
-}
-
-/**
- * The requirement cards under Overview: `issues`, one card each (what is not passing), and
- * `passed`, one quiet card for them all. A checks row only skipped checks counts as passed;
- * the other neutral rows ("No reviews yet", "No checks") say nothing the details do not.
- * Merged and closed pull requests have none.
- */
-export function readinessCards(rows: readonly ReadinessRow[], state: string): { issues: ReadinessRow[]; passed: ReadinessRow[] } {
-  if (state !== "open") return { issues: [], passed: [] };
-  const issue = (row: ReadinessRow) => row.tone === "failure" || row.tone === "pending" || row.tone === "info" || row.tone === "draft";
-  return {
-    issues: rows.filter(issue),
-    passed: rows.filter((row) => row.tone === "success" || (row.tone === "neutral" && row.id === "checks" && row.expandable)),
-  };
 }
 
 export const AUTO_MERGE_OFF_NOTE = "Auto-merge is off for this repository";

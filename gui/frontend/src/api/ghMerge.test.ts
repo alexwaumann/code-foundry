@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { PullRequestDetailSchema, PullRequestMergeMethod } from "@/gen/codefoundry/v1/gh_pb";
-import { parseMergeResult, toPullRequestDetailView } from "./gh";
+import { toPullRequestDetailView } from "./gh";
 
 describe("merge fields", () => {
   it("maps the allowed methods, auto-merge, the default branch and the head commit", () => {
@@ -23,15 +23,5 @@ describe("merge fields", () => {
     // A method without auto-merge on (never sent) and an unknown setting read as off.
     const off = create(PullRequestDetailSchema, { autoMergeMethod: PullRequestMergeMethod.REBASE });
     expect(toPullRequestDetailView(off)).toMatchObject({ autoMergeEnabled: false, autoMergeMethod: null, autoMergeAllowed: false });
-  });
-
-  it.each([
-    ['{"merged":true,"branchDeleted":true}', { merged: true, branchDeleted: true }],
-    ['{"merged":true}', { merged: true, branchDeleted: false }],
-    ["{}", { merged: false, branchDeleted: false }],
-    ["null", null],
-    ["not json", null],
-  ])("parses pr.merge's result %s", (json, want) => {
-    expect(parseMergeResult(json)).toEqual(want);
   });
 });

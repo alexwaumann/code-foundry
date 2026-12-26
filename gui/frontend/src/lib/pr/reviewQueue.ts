@@ -69,10 +69,3 @@ export function reviewQueue(requested: readonly PullRequestView[], reviewed: rea
 export function needsReviewCount(requested: readonly PullRequestView[], reviewed: readonly PullRequestView[], viewer: string): number {
   return reviewQueue(requested, reviewed, viewer).needs.length;
 }
-
-export const needsLabel: Record<NeedsWhy, string> = {
-  requested: "Requested",
-  team: "Requested · via team",
-  "new-commits": "Re-review · new commits",
-  dismissed: "Re-review · review dismissed",
-};

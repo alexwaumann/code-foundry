@@ -8,9 +8,8 @@ vi.mock("@/stores/prPanel", () => ({ openPullRequestInPanel }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { Markdown } = await import("./Markdown");
-const { openPullRequestLink, usePanelMarkdownExtras } = await import("./prLinks");
+const { openPullRequestLink } = await import("./prLinks");
 const { ThreadMarkdown } = await import("@/components/thread/Code");
-const { PanelKeyContext } = await import("@/shell/panelKeyContext");
 const { AgentReport } = await import("@/components/thread/ToolDetail");
 const { resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 
@@ -123,32 +122,6 @@ describe("a thread message's links", () => {
 
   it("keeps the link's URL as its href (the tooltip shows it)", () => {
     expect(link(thread(`[the PR](${PR})`)).getAttribute("href")).toBe(PR);
-  });
-});
-
-function PanelBody({ body }: { body: string }) {
-  return <Markdown extras={usePanelMarkdownExtras()}>{body}</Markdown>;
-}
-
-describe("a pull request's description and comments", () => {
-  it("open a pull request link as a tab of the panel holding them", () => {
-    const c = render(
-      <PanelKeyContext value="view:pullrequests">
-        <PanelBody body={`Follows [#41](https://github.com/octo/hello/pull/41).`} />
-      </PanelKeyContext>,
-    ).container;
-    fireEvent.click(link(c));
-    expect(openPullRequestInPanel).toHaveBeenCalledWith({ slug: "octo/hello", number: 41 }, "view:pullrequests");
-  });
-
-  it("resolve a relative pull request link against github.com", () => {
-    const c = render(
-      <PanelKeyContext value="view:pullrequests">
-        <PanelBody body="Follows [#41](/octo/hello/pull/41)." />
-      </PanelKeyContext>,
-    ).container;
-    fireEvent.click(link(c));
-    expect(openPullRequestInPanel).toHaveBeenCalledWith({ slug: "octo/hello", number: 41 }, "view:pullrequests");
   });
 });
 
