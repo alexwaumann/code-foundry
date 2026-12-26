@@ -15,7 +15,7 @@ T3 Code fixes it and a new thread reviews and merges each fix.
    newest commit covers every merge since the last.
 2. **Sweep.** It checks the commit out clean (`git clean -ffdx`) and runs
    `CHECK_ALL=1 GOFLAGS=-count=1 make check`: every phase, no cached test result, in the queue for a
-   check slot like any other check. After 90 minutes it is stopped and counts as red.
+   check slot like any other check. 90 minutes after it has its slot it is stopped and counts as red.
 3. **Post.** A `local-sweep` status on the commit: `tree <hash>` when green, the failing tests when
    red, with the issue as its link.
 4. **Red.** It opens the one issue labelled `main-red`, or comments on it, with the failing lines, the
