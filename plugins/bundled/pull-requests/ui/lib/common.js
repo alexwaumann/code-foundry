@@ -1,9 +1,23 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
-import { copyText } from "@cf/view";
+import { copyText, useView, view } from "@cf/view";
 import { ended } from "./feedback.js";
 import { age } from "./model.js";
+import { remember } from "./remembered.js";
+/** What the pages remember of a repository, in every pull request of it, as useSharedPreference
+ * would keep it, but within what the surface may keep (remembered.ts). */
+export function useRepositoryPreference(kind, repo, initial) {
+    const shared = useView()?.shared;
+    const slug = repo.toLowerCase();
+    const keptValue = useCallback((values) => values && Object.hasOwn(values, kind + ":" + slug) ? values[kind + ":" + slug] : initial, [initial, kind, slug]);
+    const set = useCallback((next) => {
+        const kept = view.getSnapshot()?.shared ?? {};
+        const value = typeof next === "function" ? next(keptValue(kept)) : next;
+        void view.rememberShared?.(remember(kept, kind, slug, value));
+    }, [kind, keptValue, slug]);
+    return [keptValue(shared), set];
+}
 export function useClock() {
     const [now, setNow] = useState(Date.now);
     useEffect(() => {

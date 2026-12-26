@@ -1,8 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
-import { copyText, type PageResult, type PullRequest } from "@cf/view";
+import { copyText, useView, view, type PageResult, type PullRequest } from "@cf/view";
 import { ended } from "./feedback.js";
 import { age } from "./model.js";
+import { remember, type Kept, type RepositoryValue } from "./remembered.js";
+
+/** What the pages remember of a repository, in every pull request of it, as useSharedPreference
+ * would keep it, but within what the surface may keep (remembered.ts). */
+export function useRepositoryPreference<T>(kind: RepositoryValue, repo: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  const shared = useView()?.shared;
+  const slug = repo.toLowerCase();
+  const keptValue = useCallback((values: Kept | undefined) => values && Object.hasOwn(values, kind + ":" + slug) ? values[kind + ":" + slug] as T : initial, [initial, kind, slug]);
+  const set = useCallback((next: SetStateAction<T>) => {
+    const kept = view.getSnapshot()?.shared ?? {};
+    const value = typeof next === "function" ? (next as (prev: T) => T)(keptValue(kept)) : next;
+    void view.rememberShared?.(remember(kept, kind, slug, value));
+  }, [kind, keptValue, slug]);
+  return [keptValue(shared), set];
+}
 
 export function useClock() {
   const [now, setNow] = useState(Date.now);

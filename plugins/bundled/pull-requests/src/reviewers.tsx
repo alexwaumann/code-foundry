@@ -1,10 +1,13 @@
 import { Button, Popover, PopoverContent, PopoverTrigger, Command, CommandInput, CommandList, CommandGroup, CommandItem } from "@cf/ui";
 import { useEffect, useState } from "react";
 import { Check, Plus, Users, X } from "@cf/icons";
-import { useSharedPreference, view, type ReviewerCandidate } from "@cf/view";
+import { view, type ReviewerCandidate } from "@cf/view";
+import { useRepositoryPreference } from "./common.js";
 import { Avatar } from "./images.js";
 import type { EditorProps } from "./compose.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "./feedback.js";
+
+const NONE: Reviewer[] = [];
 
 export function ReviewerPicker(props: EditorProps) {
   return <Popover>
@@ -23,7 +26,7 @@ function ReviewerSearch(props: EditorProps) {
   const [input, setInput] = useState("");
   const [result, setResult] = useState<{ query: string; candidates?: ReviewerCandidate[]; error?: string }>();
   // Those asked last in this repository, in every pull request of it.
-  const [recent, setRecent] = useSharedPreference<Reviewer[]>("reviewers:" + target.repo.toLowerCase(), []);
+  const [recent, setRecent] = useRepositoryPreference<Reviewer[]>("reviewers", target.repo, NONE);
   const [confirmed, setConfirmed] = useState(new Map<string, boolean>());
   const term = input.trim().replace(/^@/, "");
   const team = teamLogin(target.repo, term);

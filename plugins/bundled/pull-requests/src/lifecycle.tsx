@@ -1,9 +1,9 @@
 import { Button, DropdownMenuItem, DropdownMenuItemContent } from "@cf/ui";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, CircleAlert, CircleCheck, CircleX, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
-import { useDraft, useSharedPreference, useView, view } from "@cf/view";
+import { useDraft, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
-import { Time } from "./common.js";
+import { Time, useRepositoryPreference } from "./common.js";
 import { usePrompt, type EditorProps } from "./compose.js";
 import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, optionalChecks, preferredMethod, readiness, stands,
   type Change, type Method, type Operation } from "./readiness.js";
@@ -29,7 +29,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   const snapshot = useView();
   const grants = snapshot?.commands;
   // The method chosen last in this repository, in every pull request of it.
-  const [chosen, select] = useSharedPreference<Method | null>("method:" + target.repo.toLowerCase(), null);
+  const [chosen, select] = useRepositoryPreference<Method | null>("method", target.repo, null);
   const allowed = allowedMethods(detail.merging.methods);
   const method = preferredMethod(allowed, chosen);
   const { pullRequest: pr, commit } = detail;
