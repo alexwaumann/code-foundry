@@ -199,6 +199,27 @@ describe("lists that say their items", () => {
     expect(b.reveal.mock.calls).toEqual([[0]]);
   });
 
+  it("brings out the match of the query that the bar opens on, which a list has not drawn", async () => {
+    const page = open("<ul id=a></ul>");
+    const a = list("a", ["none", "fox"]);
+    page.onFind(a.box, a.items);
+    // The page's first query, with no empty one before it.
+    page.query("fox");
+    await vi.waitFor(() => { expect(current()?.startContainer.textContent).toBe("fox"); });
+    expect(page.count()).toBe("1 of 1");
+    expect(a.reveal.mock.calls).toEqual([[1]]);
+  });
+
+  it("brings out the first match of a list that says its items once the bar is open", async () => {
+    const page = open("<ul id=a></ul>");
+    page.query("fox");
+    await vi.waitFor(() => { expect(page.count()).toBe("0 of 0"); });
+    const a = list("a", ["none", "fox"]);
+    page.onFind(a.box, a.items);
+    await vi.waitFor(() => { expect(current()?.startContainer.textContent).toBe("fox"); });
+    expect(a.reveal.mock.calls).toEqual([[1]]);
+  });
+
   it("marks the match that the count names, in an item with several", async () => {
     const page = open("<ul id=a></ul>");
     const a = list("a", ["fox fox", "x fox"]);

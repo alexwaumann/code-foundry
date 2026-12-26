@@ -203,6 +203,22 @@ test("the bundled file viewer finds in all of a file", async ({ page }) => {
   await expect.poll(() => inPage(page, () => document.hasFocus() && !!document.activeElement?.closest(".cf-code-view"))).toBe(true);
 });
 
+test("a bar that opens on an earlier query brings out its match, as a typed one does", async ({ page }) => {
+  const path = `${CF}/src/long.ts`;
+  await writeFile(path, CODE);
+  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+  await viewer(page).locator("[data-line='3']").click();
+  // Opened and given its query at once: the page's first query is "heron", with no empty one before it.
+  await page.evaluate(`__cfModule("/src/stores/pageFind.ts").then((m) => {
+    const key = m.pageFindAt(document.querySelector('[data-testid="plugin-document"]'));
+    m.openPageFind(key);
+    m.setPageFindQuery(key, "heron");
+  })`);
+  await expect(field(page)).toHaveValue("heron");
+  await expect(count(page)).toHaveText("1 of 1");
+  await expect.poll(() => current(page)).toMatchObject({ text: "const heron = wade(1)", seen: true });
+});
+
 test.describe("each kind that draws some of a file", () => {
   const log = Array.from({ length: 600 }, (_, i) => i === 99 ? "\u001b[31mheron\u001b[0m down" : `tick ${String(i)}`).join("\n");
   const csv = ["name,count", ...Array.from({ length: 400 }, (_, i) => i === 349 ? "heron,77" : `bird ${String(i)},0`)].join("\n");

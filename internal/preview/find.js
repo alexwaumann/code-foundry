@@ -357,7 +357,9 @@
         page = { parts, cut: !!all?.cut };
         reading.on = false;
         cost = performance.now() - began;
-        search(searched ? "page" : "query");
+        // Until the reader has had a match, the first one is brought out, also one that a list has
+        // not drawn: as when the bar opens on an earlier query, or the page draws its text late.
+        search(place ? "page" : "query");
         if (stale) changed();
       });
     }
@@ -733,8 +735,6 @@
           asked = { id, query };
           if (first) {
             begin();
-            // The bar was open over the document before this one: the reader stays where they are.
-            searched = query !== "";
             readPage();
           } else if (other) search("query");
           // One that comes before the matches are there counts from the first of them.
