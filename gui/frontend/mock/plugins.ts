@@ -168,7 +168,7 @@ export class SurfaceInstance {
   backend: Backend | null = null;
   phase = SurfacePhase.OPENING;
   message = "";
-  /** What the page on screen did not catch (PluginService.ReportPageErrors). */
+  /** What the page on screen did not catch (PageService.Report). */
   pageErrors: { message: string; failed: boolean; count: number }[] = [];
   /** hello's clicks, minimal's count. */
   count = 0;

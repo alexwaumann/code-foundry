@@ -44,7 +44,7 @@
  * A page that was written for an earlier version (lib/outdatedPage.ts) says so in its hello, and
  * the frame hears of it once the page asks for anything (`onOutdated`).
  *
- * A `cf:fetch` goes to PageService.ProxyFetch under the page's file: the daemon makes the
+ * A `cf:fetch` goes to PageService.Fetch under the page's file: the daemon makes the
  * request, so the API's CORS rules do not apply. It counts with the runs, and `cf:cancel`
  * and a new document abort it.
  *
@@ -59,7 +59,7 @@
  * (stores/pageSaved.ts); every other answer goes to the page only.
  *
  * Page storage: `cf:ready` carries the stored map and every `cf:store` goes to the daemon: the
- * page file's storage (PageService.PageStorage/SetPageStorage {path}) whichever thread the page
+ * page file's storage (PageService.Store, by its path) whichever thread the page
  * acts for. One call at a time per storage, in the order sent; every other frame of that storage
  * (a card and a tab of the same file) hears the map after, and the daemon's page source names the
  * page (storage_paths) to every client, so another window's frames read it again

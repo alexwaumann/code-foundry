@@ -2,11 +2,14 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
+import "codefoundry/v1/command.proto";
+import "codefoundry/v1/data.proto";
 import "codefoundry/v1/heartbeat.proto";
 import "codefoundry/v1/plugin.proto";
 
-// PageService answers for the HTML pages the GUI shows in frames: which threads own a page
-// file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
+// PageService answers for the pages the GUI shows: for an HTML page, which threads own its file,
+// whether it is trusted, and the cf.storage and cf.fetch of a trusted one; for a plugin's page,
+// its preferences, fetches, errors and backend (Store, Fetch, Report and Backend). A
 // trusted page has the whole page API, an untrusted one none of it, whichever thread owns
 // it. Only the user changes the trust (page.trust, CommandService.Invoke); a page a
 // thread's agent creates starts out trusted.
@@ -23,9 +26,6 @@ service PageService {
   // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
   // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
-  // Everything that one view of a page watches, on one stream. As
-  // PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
-  rpc WatchArtifactResources(WatchArtifactResourcesRequest) returns (stream WatchArtifactResourcesResponse) {}
   // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
   // an empty message once it is held. A read that names the view may give the page what works
   // only while it is open (file.stat's url), and that ends with the stream.
@@ -33,30 +33,33 @@ service PageService {
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
   rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
-  // PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-  // whichever thread the page acts for and whether or not a thread owns it, handed
-  // back to the page as it loads. PermissionDenied for a page that is not trusted.
-  rpc PageStorage(PageFileStorageRequest) returns (PageFileStorageResponse) {}
-  // SetPageStorage sets or removes one key of a page's storage and returns the storage
-  // after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
-  // JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-  // PermissionDenied for a page that is not trusted.
-  rpc SetPageStorage(SetPageFileStorageRequest) returns (SetPageFileStorageResponse) {}
-  // ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+  // Store is what a page keeps for itself. An HTML page has one JSON object per page file
+  // (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
+  // back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
+  // has its preferences and what every page of its surface shares.
+  rpc Store(StorePageRequest) returns (StorePageResponse) {}
+  // Fetch makes one HTTP request for a page (cf.fetch, and the page SDK's fetch): the daemon is not
   // subject to the browser's CORS check, so a page reaches an API that does not allow the pages
-  // origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
-  // a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
-  // file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+  // origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme; a
+  // request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page file
+  // or plugin (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
   // URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
   // destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
   // DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
-  // a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
-  // the request. With document_id, for the page SDK's fetch from a self-contained page, the id
-  // must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
-  rpc ProxyFetch(PageProxyFetchRequest) returns (PageProxyFetchResponse) {}
-  // The owner and document come from the verified mount. Only the secure
-  // field sends a value. Removal belongs to the host's Trust panel.
-  rpc ArtifactCredential(ArtifactCredentialRequest) returns (ArtifactCredentialResponse) {}
+  // a network error; PermissionDenied for an HTML page that is not trusted. Cancelling the call
+  // aborts the request. A self-contained page's document must be of the bytes the file has now,
+  // and a plugin's page must still be mounted: FailedPrecondition otherwise.
+  rpc Fetch(FetchPageRequest) returns (FetchPageResponse) {}
+  // Report says what went wrong in a plugin's page that the app shows, for the plugin's log and
+  // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+  rpc Report(ReportPageRequest) returns (ReportPageResponse) {}
+  // Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
+  // address another plugin, instance or JSON-RPC method.
+  rpc Backend(PageBackendRequest) returns (PageBackendResponse) {}
+  // Credential checks one key of a page's secrets, fetches with it, or saves a value. The owner
+  // and document come from the verified page. Only the native secure field sends a value, and
+  // only the window's Page trust panel removes an HTML page's key.
+  rpc Credential(PageCredentialRequest) returns (PageCredentialResponse) {}
 }
 
 // How a thread came to own a page.
@@ -211,73 +214,6 @@ message ReadArtifactResourceResponse {
   string data_json = 1;
 }
 
-message WatchArtifactResourcesRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  // Made by the window, another one for every stream it opens.
-  string session = 4;
-}
-
-// As WatchFrontendResourcesResponse.
-message WatchArtifactResourcesResponse {
-  repeated PageWatchValue values = 1;
-  StreamHeartbeat heartbeat = 2;
-  uint64 number = 3;
-  // As WatchFrontendResourcesResponse.later.
-  repeated uint64 later = 4;
-}
-
-message PageFileStorageRequest {
-  string path = 1;
-}
-
-message PageFileStorageResponse {
-  // Key → the value's JSON text, as the page stored it.
-  map<string, string> values = 1;
-}
-
-message SetPageFileStorageRequest {
-  string path = 1;
-  string key = 2;
-  // The value's JSON text; unset removes the key.
-  optional string value = 3;
-}
-
-message SetPageFileStorageResponse {
-  // The page's storage after the change.
-  map<string, string> values = 1;
-}
-
-message PageProxyFetchRequest {
-  // The page's file.
-  string path = 1;
-  // An absolute http or https URL.
-  string url = 2;
-  // GET when empty.
-  string method = 3;
-  // Header name → value, as the page set them.
-  map<string, string> headers = 4;
-  bytes body = 5;
-  // 30 s when zero; at most 120 s.
-  uint32 timeout_ms = 6;
-  // The trusted self-contained page asking and the document the shell delivered, never the
-  // page's own word.
-  string artifact_id = 7;
-  string document_id = 8;
-}
-
-message PageProxyFetchResponse {
-  uint32 status = 1;
-  // Lower-case header name → value, several values joined with ", "; no Set-Cookie.
-  map<string, string> headers = 2;
-  bytes body = 3;
-  // The URL answered, after redirects.
-  string url = 4;
-  // The status's text ("Not Found"), without the code.
-  string status_text = 5;
-}
-
 // PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
 // so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
 // and every frame on it follows: a page the user stops trusting in one window or from the
@@ -294,8 +230,8 @@ message PageEvent {
   // Any page may have changed: the source's snapshot (on connect, and after the client
   // missed events). Read every page shown again. Its storage too.
   bool all = 3;
-  // The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
-  // a client with frames on one reads it again (PageStorage) and hands it to them, so every
+  // The resolved paths whose cf.storage a write changed (Store), from any client:
+  // a client with frames on one reads it again (Store) and hands it to them, so every
   // open copy of a page hears another's write. Not a change of access: paths stays empty for
   // it. An event names only one of the two.
   repeated string storage_paths = 4;
@@ -349,22 +285,28 @@ message PageCheckProblem {
   int32 count = 6;
 }
 
-message ArtifactCredentialRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  string key = 4;
-  string revision = 5;
-  optional string value = 6;
-  bool remove = 7;
+message PageCredentialRequest {
+  // Only the window's credential is heard: the window and the host's native sheet.
+  PageRef page = 1;
+  string key = 2;
+  // Set only after confirmation in the native secure text field.
+  optional string value = 3;
+  // An HTML page's: the entry the editor showed, or empty when adding one.
+  string revision = 4;
+  // A plugin page's: the entry the editor showed, or zero when adding one.
+  int64 expected_updated_at_ms = 5;
+  // An HTML page's: removes the key. A plugin's secrets are removed with plugin.secrets.delete.
+  bool remove = 6;
   // Approved when entering a token. A fetch cannot set or change this.
-  string service_origin = 8;
-  optional string fetch_url = 9;
+  string service_origin = 7;
+  optional string fetch_url = 8;
 }
 
-message ArtifactCredentialResponse {
+message PageCredentialResponse {
+  // An HTML page's: whether the key is saved, and the revision to send with a change.
   bool saved = 1;
   string revision = 2;
+  // Maximum UTF-8 input size for the secure field.
   int32 max_bytes = 3;
   // The key is unlinked. Retry deletion of the retired item on startup.
   bool cleanup_pending = 4;
@@ -377,4 +319,92 @@ message ArtifactCredentialResponse {
   string status_text = 8;
   // Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
   map<string, string> headers = 9;
+  // A plugin page's: the plugin's name, whether its backend may read the key, and when the entry
+  // was saved (zero if there is none).
+  string plugin = 10;
+  bool backend_access = 11;
+  int64 updated_at_ms = 12;
+}
+
+// Without a change, Store reads: an HTML page's whole storage, or a plugin page's preferences and
+// what its surface shares.
+message StorePageRequest {
+  // Only the window's credential is heard.
+  PageRef page = 1;
+  oneof change {
+    // An HTML page's: one key.
+    PageStorageSet set = 2;
+    // A plugin page's: one of the two.
+    PagePreferencesChange preferences = 3;
+  }
+}
+
+message PageStorageSet {
+  // At most 1 KiB, and the storage at most 256 KiB after (nothing is written otherwise).
+  string key = 1;
+  // The value's JSON text; unset removes the key.
+  optional string value = 2;
+}
+
+message PagePreferencesChange {
+  // JSON null removes the saved preferences.
+  optional string state_json = 1;
+  // Members to change in what every page of the surface shares, a JSON object: null removes one,
+  // and the others stay. Sent without state_json, which is then not read either.
+  optional string shared_json = 2;
+}
+
+message StorePageResponse {
+  // An HTML page's storage, after a change: key → the value's JSON text, as the page stored it.
+  map<string, string> values = 1;
+  // A plugin page's preferences, empty if nothing was saved and after a change of them.
+  string state_json = 2;
+  // What every page of its surface shares, the same way.
+  string shared_json = 3;
+}
+
+message FetchPageRequest {
+  // Only the window's credential is heard.
+  PageRef page = 1;
+  // An absolute http or https URL.
+  string url = 2;
+  // GET when empty.
+  string method = 3;
+  // Header name → value, as the page set them.
+  map<string, string> headers = 4;
+  bytes body = 5;
+  // 30 s when zero; at most 120 s.
+  uint32 timeout_ms = 6;
+}
+
+message FetchPageResponse {
+  uint32 status = 1;
+  // Lower-case header name → value, several values joined with ", "; no Set-Cookie.
+  map<string, string> headers = 2;
+  bytes body = 3;
+  // The URL answered, after redirects.
+  string url = 4;
+  // The status's text ("Not Found"), without the code.
+  string status_text = 5;
+}
+
+message ReportPageRequest {
+  // A plugin's page, as it is mounted. Only the window's credential is heard.
+  PageRef page = 1;
+  repeated PageError errors = 2;
+}
+
+message ReportPageResponse {}
+
+message PageBackendRequest {
+  // A plugin's page, as it is mounted. Only the window's credential is heard.
+  PageRef page = 1;
+  string name = 2;
+  string input_json = 3;
+  // What the tab that the page is in shows, as SurfaceActRequest.context.
+  UiContext context = 4;
+}
+
+message PageBackendResponse {
+  string data_json = 1;
 }

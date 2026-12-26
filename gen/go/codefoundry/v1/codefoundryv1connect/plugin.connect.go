@@ -39,39 +39,15 @@ const (
 	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
 	// WatchSurface RPC.
 	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
-	// PluginServiceRequestPageBackendProcedure is the fully-qualified name of the PluginService's
-	// RequestPageBackend RPC.
-	PluginServiceRequestPageBackendProcedure = "/codefoundry.v1.PluginService/RequestPageBackend"
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
 	// PluginServicePrefetchResourceProcedure is the fully-qualified name of the PluginService's
 	// PrefetchResource RPC.
 	PluginServicePrefetchResourceProcedure = "/codefoundry.v1.PluginService/PrefetchResource"
-	// PluginServiceWatchFrontendResourcesProcedure is the fully-qualified name of the PluginService's
-	// WatchFrontendResources RPC.
-	PluginServiceWatchFrontendResourcesProcedure = "/codefoundry.v1.PluginService/WatchFrontendResources"
-	// PluginServiceChangePageWatchesProcedure is the fully-qualified name of the PluginService's
-	// ChangePageWatches RPC.
-	PluginServiceChangePageWatchesProcedure = "/codefoundry.v1.PluginService/ChangePageWatches"
-	// PluginServiceSettlePageWatchesProcedure is the fully-qualified name of the PluginService's
-	// SettlePageWatches RPC.
-	PluginServiceSettlePageWatchesProcedure = "/codefoundry.v1.PluginService/SettlePageWatches"
-	// PluginServicePagePreferencesProcedure is the fully-qualified name of the PluginService's
-	// PagePreferences RPC.
-	PluginServicePagePreferencesProcedure = "/codefoundry.v1.PluginService/PagePreferences"
-	// PluginServiceReportPageErrorsProcedure is the fully-qualified name of the PluginService's
-	// ReportPageErrors RPC.
-	PluginServiceReportPageErrorsProcedure = "/codefoundry.v1.PluginService/ReportPageErrors"
 	// PluginServiceShotSurfaceProcedure is the fully-qualified name of the PluginService's ShotSurface
 	// RPC.
 	PluginServiceShotSurfaceProcedure = "/codefoundry.v1.PluginService/ShotSurface"
-	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
-	// PageCredential RPC.
-	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
-	// PluginServiceProxyFetchProcedure is the fully-qualified name of the PluginService's ProxyFetch
-	// RPC.
-	PluginServiceProxyFetchProcedure = "/codefoundry.v1.PluginService/ProxyFetch"
 )
 
 // PluginServiceClient is a client for the codefoundry.v1.PluginService service.
@@ -85,33 +61,12 @@ type PluginServiceClient interface {
 	// heartbeats while quiet. A surface that is not available in the context fails with
 	// FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
-	// Call an operation published by the current executable page.
-	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
 	// page that reads or watches the same, in a tab that the window is about to open (a pull
 	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
 	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
-	// Everything that a mounted page watches, on one stream: none to begin with, and then what
-	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
-	// Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
-	// has room for about two hundred streams, so a page's watches share one.
-	WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchFrontendResourcesResponse], error)
-	// Ends watches and then starts others on an open stream of WatchFrontendResources or
-	// PageService.WatchArtifactResources. NotFound once the stream is over.
-	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
-	// Called by the window when an action of the page has succeeded, before the page hears of it.
-	// Answers once the stream has, or is about to send, what the watches of the page are after
-	// everything that the action changed from its beginning until then: those of its watches that
-	// it made out of date are read again. It waits for nothing that comes from the network, and for
-	// a second at most. NotFound once the stream is over.
-	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)
-	// Read or replace the preferences of a page delivered by WatchSurface.
-	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
-	// The app tells what went wrong in a page that it shows, for the plugin's log and
-	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
-	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -119,12 +74,6 @@ type PluginServiceClient interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// PageCredential checks one key or saves a value from the native editor.
-	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
-	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
-	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-	// wait). FailedPrecondition once the page is closed or replaced.
-	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 
 // NewPluginServiceClient constructs a client for the codefoundry.v1.PluginService service. By
@@ -150,12 +99,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
 			connect.WithClientOptions(opts...),
 		),
-		requestPageBackend: connect.NewClient[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse](
-			httpClient,
-			baseURL+PluginServiceRequestPageBackendProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("RequestPageBackend")),
-			connect.WithClientOptions(opts...),
-		),
 		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
 			httpClient,
 			baseURL+PluginServiceCallFrontendProcedure,
@@ -168,52 +111,10 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("PrefetchResource")),
 			connect.WithClientOptions(opts...),
 		),
-		watchFrontendResources: connect.NewClient[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse](
-			httpClient,
-			baseURL+PluginServiceWatchFrontendResourcesProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendResources")),
-			connect.WithClientOptions(opts...),
-		),
-		changePageWatches: connect.NewClient[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse](
-			httpClient,
-			baseURL+PluginServiceChangePageWatchesProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
-			connect.WithClientOptions(opts...),
-		),
-		settlePageWatches: connect.NewClient[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse](
-			httpClient,
-			baseURL+PluginServiceSettlePageWatchesProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("SettlePageWatches")),
-			connect.WithClientOptions(opts...),
-		),
-		pagePreferences: connect.NewClient[v1.PagePreferencesRequest, v1.PagePreferencesResponse](
-			httpClient,
-			baseURL+PluginServicePagePreferencesProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("PagePreferences")),
-			connect.WithClientOptions(opts...),
-		),
-		reportPageErrors: connect.NewClient[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse](
-			httpClient,
-			baseURL+PluginServiceReportPageErrorsProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
-			connect.WithClientOptions(opts...),
-		),
 		shotSurface: connect.NewClient[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse](
 			httpClient,
 			baseURL+PluginServiceShotSurfaceProcedure,
 			connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
-			connect.WithClientOptions(opts...),
-		),
-		pageCredential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
-			httpClient,
-			baseURL+PluginServicePageCredentialProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
-			connect.WithClientOptions(opts...),
-		),
-		proxyFetch: connect.NewClient[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse](
-			httpClient,
-			baseURL+PluginServiceProxyFetchProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("ProxyFetch")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -221,19 +122,11 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
-	followLogs             *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
-	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
-	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
-	prefetchResource       *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
-	watchFrontendResources *connect.Client[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse]
-	changePageWatches      *connect.Client[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse]
-	settlePageWatches      *connect.Client[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse]
-	pagePreferences        *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
-	reportPageErrors       *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
-	shotSurface            *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
-	pageCredential         *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
-	proxyFetch             *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
+	followLogs       *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
+	watchSurface     *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
+	callFrontend     *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
+	prefetchResource *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
+	shotSurface      *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
 }
 
 // FollowLogs calls codefoundry.v1.PluginService.FollowLogs.
@@ -246,11 +139,6 @@ func (c *pluginServiceClient) WatchSurface(ctx context.Context, req *connect.Req
 	return c.watchSurface.CallServerStream(ctx, req)
 }
 
-// RequestPageBackend calls codefoundry.v1.PluginService.RequestPageBackend.
-func (c *pluginServiceClient) RequestPageBackend(ctx context.Context, req *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {
-	return c.requestPageBackend.CallUnary(ctx, req)
-}
-
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
 func (c *pluginServiceClient) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return c.callFrontend.CallUnary(ctx, req)
@@ -261,44 +149,9 @@ func (c *pluginServiceClient) PrefetchResource(ctx context.Context, req *connect
 	return c.prefetchResource.CallUnary(ctx, req)
 }
 
-// WatchFrontendResources calls codefoundry.v1.PluginService.WatchFrontendResources.
-func (c *pluginServiceClient) WatchFrontendResources(ctx context.Context, req *connect.Request[v1.WatchFrontendResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchFrontendResourcesResponse], error) {
-	return c.watchFrontendResources.CallServerStream(ctx, req)
-}
-
-// ChangePageWatches calls codefoundry.v1.PluginService.ChangePageWatches.
-func (c *pluginServiceClient) ChangePageWatches(ctx context.Context, req *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
-	return c.changePageWatches.CallUnary(ctx, req)
-}
-
-// SettlePageWatches calls codefoundry.v1.PluginService.SettlePageWatches.
-func (c *pluginServiceClient) SettlePageWatches(ctx context.Context, req *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error) {
-	return c.settlePageWatches.CallUnary(ctx, req)
-}
-
-// PagePreferences calls codefoundry.v1.PluginService.PagePreferences.
-func (c *pluginServiceClient) PagePreferences(ctx context.Context, req *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
-	return c.pagePreferences.CallUnary(ctx, req)
-}
-
-// ReportPageErrors calls codefoundry.v1.PluginService.ReportPageErrors.
-func (c *pluginServiceClient) ReportPageErrors(ctx context.Context, req *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error) {
-	return c.reportPageErrors.CallUnary(ctx, req)
-}
-
 // ShotSurface calls codefoundry.v1.PluginService.ShotSurface.
 func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	return c.shotSurface.CallUnary(ctx, req)
-}
-
-// PageCredential calls codefoundry.v1.PluginService.PageCredential.
-func (c *pluginServiceClient) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	return c.pageCredential.CallUnary(ctx, req)
-}
-
-// ProxyFetch calls codefoundry.v1.PluginService.ProxyFetch.
-func (c *pluginServiceClient) ProxyFetch(ctx context.Context, req *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error) {
-	return c.proxyFetch.CallUnary(ctx, req)
 }
 
 // PluginServiceHandler is an implementation of the codefoundry.v1.PluginService service.
@@ -312,33 +165,12 @@ type PluginServiceHandler interface {
 	// heartbeats while quiet. A surface that is not available in the context fails with
 	// FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
-	// Call an operation published by the current executable page.
-	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
 	// page that reads or watches the same, in a tab that the window is about to open (a pull
 	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
 	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
-	// Everything that a mounted page watches, on one stream: none to begin with, and then what
-	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
-	// Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
-	// has room for about two hundred streams, so a page's watches share one.
-	WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest], *connect.ServerStream[v1.WatchFrontendResourcesResponse]) error
-	// Ends watches and then starts others on an open stream of WatchFrontendResources or
-	// PageService.WatchArtifactResources. NotFound once the stream is over.
-	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
-	// Called by the window when an action of the page has succeeded, before the page hears of it.
-	// Answers once the stream has, or is about to send, what the watches of the page are after
-	// everything that the action changed from its beginning until then: those of its watches that
-	// it made out of date are read again. It waits for nothing that comes from the network, and for
-	// a second at most. NotFound once the stream is over.
-	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)
-	// Read or replace the preferences of a page delivered by WatchSurface.
-	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
-	// The app tells what went wrong in a page that it shows, for the plugin's log and
-	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
-	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -346,12 +178,6 @@ type PluginServiceHandler interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// PageCredential checks one key or saves a value from the native editor.
-	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
-	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
-	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-	// wait). FailedPrecondition once the page is closed or replaced.
-	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 
 // NewPluginServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -373,12 +199,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("WatchSurface")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceRequestPageBackendHandler := connect.NewUnaryHandler(
-		PluginServiceRequestPageBackendProcedure,
-		svc.RequestPageBackend,
-		connect.WithSchema(pluginServiceMethods.ByName("RequestPageBackend")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
 		PluginServiceCallFrontendProcedure,
 		svc.CallFrontend,
@@ -391,52 +211,10 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("PrefetchResource")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceWatchFrontendResourcesHandler := connect.NewServerStreamHandler(
-		PluginServiceWatchFrontendResourcesProcedure,
-		svc.WatchFrontendResources,
-		connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendResources")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceChangePageWatchesHandler := connect.NewUnaryHandler(
-		PluginServiceChangePageWatchesProcedure,
-		svc.ChangePageWatches,
-		connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceSettlePageWatchesHandler := connect.NewUnaryHandler(
-		PluginServiceSettlePageWatchesProcedure,
-		svc.SettlePageWatches,
-		connect.WithSchema(pluginServiceMethods.ByName("SettlePageWatches")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServicePagePreferencesHandler := connect.NewUnaryHandler(
-		PluginServicePagePreferencesProcedure,
-		svc.PagePreferences,
-		connect.WithSchema(pluginServiceMethods.ByName("PagePreferences")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceReportPageErrorsHandler := connect.NewUnaryHandler(
-		PluginServiceReportPageErrorsProcedure,
-		svc.ReportPageErrors,
-		connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceShotSurfaceHandler := connect.NewUnaryHandler(
 		PluginServiceShotSurfaceProcedure,
 		svc.ShotSurface,
 		connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServicePageCredentialHandler := connect.NewUnaryHandler(
-		PluginServicePageCredentialProcedure,
-		svc.PageCredential,
-		connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceProxyFetchHandler := connect.NewUnaryHandler(
-		PluginServiceProxyFetchProcedure,
-		svc.ProxyFetch,
-		connect.WithSchema(pluginServiceMethods.ByName("ProxyFetch")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/codefoundry.v1.PluginService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -445,28 +223,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceFollowLogsHandler.ServeHTTP(w, r)
 		case PluginServiceWatchSurfaceProcedure:
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
-		case PluginServiceRequestPageBackendProcedure:
-			pluginServiceRequestPageBackendHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServicePrefetchResourceProcedure:
 			pluginServicePrefetchResourceHandler.ServeHTTP(w, r)
-		case PluginServiceWatchFrontendResourcesProcedure:
-			pluginServiceWatchFrontendResourcesHandler.ServeHTTP(w, r)
-		case PluginServiceChangePageWatchesProcedure:
-			pluginServiceChangePageWatchesHandler.ServeHTTP(w, r)
-		case PluginServiceSettlePageWatchesProcedure:
-			pluginServiceSettlePageWatchesHandler.ServeHTTP(w, r)
-		case PluginServicePagePreferencesProcedure:
-			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
-		case PluginServiceReportPageErrorsProcedure:
-			pluginServiceReportPageErrorsHandler.ServeHTTP(w, r)
 		case PluginServiceShotSurfaceProcedure:
 			pluginServiceShotSurfaceHandler.ServeHTTP(w, r)
-		case PluginServicePageCredentialProcedure:
-			pluginServicePageCredentialHandler.ServeHTTP(w, r)
-		case PluginServiceProxyFetchProcedure:
-			pluginServiceProxyFetchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -484,10 +246,6 @@ func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchSurface is not implemented"))
 }
 
-func (UnimplementedPluginServiceHandler) RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.RequestPageBackend is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.CallFrontend is not implemented"))
 }
@@ -496,34 +254,6 @@ func (UnimplementedPluginServiceHandler) PrefetchResource(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PrefetchResource is not implemented"))
 }
 
-func (UnimplementedPluginServiceHandler) WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest], *connect.ServerStream[v1.WatchFrontendResourcesResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchFrontendResources is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ChangePageWatches is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.SettlePageWatches is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PagePreferences is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ReportPageErrors is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ShotSurface is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PageCredential is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ProxyFetch is not implemented"))
 }

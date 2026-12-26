@@ -28,7 +28,7 @@ const session = "page"
 type page struct {
 	d        *Daemon
 	doc      *v1.PageAccess
-	messages chan *v1.WatchArtifactResourcesResponse
+	messages chan *v1.WatchDataResponse
 	// taken is the number of the last message that the page has had.
 	taken   uint64
 	watches []string          // `thread.list {"thread":["…"]}`, by the watch's id - 1. Empty: no longer
@@ -39,7 +39,7 @@ func openPage(t *testing.T, d *Daemon) *page {
 	t.Helper()
 	d.Write(t, "page.html", "<!-- cf:artifact v1 --><!doctype html><p>A page", 0o600)
 	path := d.Root + "/page.html"
-	p := &page{d: d, shows: map[string]string{}, messages: make(chan *v1.WatchArtifactResourcesResponse)}
+	p := &page{d: d, shows: map[string]string{}, messages: make(chan *v1.WatchDataResponse)}
 	var seen struct {
 		ETag string `json:"etag"`
 	}
@@ -52,8 +52,8 @@ func openPage(t *testing.T, d *Daemon) *page {
 		t.Fatal(err)
 	}
 	p.doc = res.Msg.Page
-	stream, err := d.Page.WatchArtifactResources(t.Context(), connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-		Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId, Session: session}))
+	stream, err := d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: session, Page: &v1.PageRef{Page: &v1.PageRef_Html{
+		Html: &v1.HtmlPageRef{Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func (p *page) watch(t *testing.T, calls, over []string) {
 		name, args, fields := parseCall(call)
 		start = append(start, &v1.PageWatch{Id: uint64(len(p.watches)), Resource: name, ArgsJson: args, Select: fields})
 	}
-	if _, err := p.d.Plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: start, End: end})); err != nil {
+	if _, err := p.d.Data.Change(t.Context(), connect.NewRequest(&v1.ChangeDataRequest{Session: session, Start: start, End: end})); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -198,7 +198,7 @@ func (p *page) settleFor(t *testing.T, action string) {
 	t.Helper()
 	for {
 		began := time.Now()
-		res, err := p.d.Plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: session, Action: action}))
+		res, err := p.d.Data.Settle(t.Context(), connect.NewRequest(&v1.SettleDataRequest{Session: session, Action: action}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +227,7 @@ func (p *page) take(t *testing.T) (ok bool) {
 		ctx, cancel = context.WithDeadline(ctx, end.Add(-10*time.Second))
 		defer cancel()
 	}
-	var m *v1.WatchArtifactResourcesResponse
+	var m *v1.WatchDataResponse
 	select {
 	case m = <-p.messages:
 	case <-ctx.Done():

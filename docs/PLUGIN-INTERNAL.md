@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 30 | about 13 |
-| RPCs | 64 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
+| RPCs | 59 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
 
 ## The rule: one way in
 
@@ -82,8 +82,41 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    environments and secrets, on `plugin.list`, `plugin.logs`, `plugin.search` (which now says the installed version) and
    `plugin.secrets.list` (which now says the origin a secret may go to), and a click in a plugin's page, on `plugin.act`
    with the window's own `instance` (70 to 64).
-4. **With the requests to the user:** the three ways in which a page acts become one.
+4. **With the requests to the user:** the page bridge goes from 20 RPCs to 9, and the three ways in which a page acts become
+   one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
+   keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
+   `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59).
 5. **With each built-in view:** its own RPCs go when the original does.
+
+## The page bridge
+
+Planned, one pull request at a time; each row says when it is built.
+
+The nine RPCs that stay take one `PageRef`, which only the window's credential may give: an HTML page (its path, and the
+artifact and document of a self-contained one) or a plugin's page as it is mounted (instance, binding, version and tab).
+
+| RPC | Was | Built |
+| --- | --- | --- |
+| `Data.Watch`, `Data.Change`, `Data.Settle` | `Page.WatchArtifactResources`, `Plugin.WatchFrontendResources`, `Plugin.ChangePageWatches`, `Plugin.SettlePageWatches` | yes |
+| `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | yes |
+| `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | yes |
+| `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | yes |
+| `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage`'s document. A thread may open a plugin's page only, for `plugin check` | |
+
+`Plugin.PrefetchResource` stays, and takes a `PageRef` for a page's own prefetch. A page's one-shot reads go by name
+(`Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend`). Then `Command.Invoke` takes the `PageRef`, and
+`cf.run`, `cf.invoke` and `cfView.invoke` move onto it one at a time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`
+and `Plugin.CallFrontend` go). Every one of the nine but `Page.Open` is refused to a thread.
+
+How a page acts, once all three are on `Command.Invoke`:
+
+| | Planned |
+| --- | --- |
+| The question | A request in the queue, bound to its call. Only the window's credential sees it or answers it. The yes runs exactly the bound call, after the page's trust, its document or mounted version and its thread are checked again: if one changed, nothing runs and the page hears why. It is the guarded dialog over the page, and not in the bell, the thread's strip or Needs you |
+| Its limits | One open question, 5 s after a no, and 3 a minute, for every page, counted per page (an HTML page by path, a plugin's by plugin and view), so a reload or a second tab does not start them afresh |
+| The press | A real click or key for all (`PageGesture`); a framed page's mark comes from the app's own script in the frame. A call that ran without one is refused `gesture`, which says to start it from the click |
+| The thread it acts for | One of the page's owners and live, else none; a page whose owners are none of them live or rightly named is judged by the strictest of its owners' permission modes and the user's default |
+| Trust | Held for the whole call, for every page |
 
 Measured (2026-12-25): a list of records is cheaper as JSON than as protobuf, mostly because the window decodes JSON
 several times faster (300 threads: 2 ms against 45 ms). Large text is the other way round: a 5 MiB file takes about 49 ms to

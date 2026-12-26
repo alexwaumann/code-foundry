@@ -62,7 +62,7 @@ The programs are plain executables, installed side by side in `~/.code-foundry/a
 | Listener | For | Credential |
 | --- | --- | --- |
 | Unix socket | the user's CLI, the Wails host | the file's permissions (0600) |
-| Loopback API, a random port | the frontend | the daemon's token, from a file with 0600 |
+| Loopback API, a random port | the frontend, and the Wails host where it acts as the window (its own commands, a page's secret) | the daemon's token, from a file with 0600 |
 | | a thread's CLI | the thread's own token, in its environment: for what the CLI needs |
 | | the hidden Claude of agent search | a token for three commands, which ends with the search |
 | Loopback pages, a port that is kept | HTML pages, plugin views and their files | the address, which cannot be guessed |

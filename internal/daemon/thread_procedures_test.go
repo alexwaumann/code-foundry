@@ -83,7 +83,7 @@ func TestThreadTokenOpensWhatTheCLINeeds(t *testing.T) {
 	for _, path := range all {
 		service, method, _ := strings.Cut(strings.TrimPrefix(path, "/codefoundry.v1."), "/")
 		switch {
-		case slices.Contains([]string{"PageService", "DictationService", "UiService", "TerminalService", "FilesystemService", "EmberService", "ThreadService"}, service),
+		case slices.Contains([]string{"PageService", "DataService", "DictationService", "UiService", "TerminalService", "FilesystemService", "EmberService", "ThreadService"}, service),
 			service == "PluginService" && strings.HasSuffix(strings.TrimSuffix(method, "s"), "Secret"):
 			if err := capability.AllowThread(path); err == nil {
 				t.Errorf("a thread's token opens %s", path)
@@ -99,8 +99,8 @@ func TestThreadRefusalReachesTheClient(t *testing.T) {
 	defer srv.Close()
 	hc := &http.Client{Transport: bearer{caps.ThreadToken("s-1")}}
 	const words = "a thread's credential does not open this procedure (%s): run a command instead"
-	_, err := codefoundryv1connect.NewPluginServiceClient(hc, srv.URL).ReportPageErrors(t.Context(), connect.NewRequest(&v1.ReportPageErrorsRequest{}))
-	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), strings.Replace(words, "%s", "PluginService/ReportPageErrors", 1)) {
+	_, err := codefoundryv1connect.NewPageServiceClient(hc, srv.URL).Report(t.Context(), connect.NewRequest(&v1.ReportPageRequest{}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), strings.Replace(words, "%s", "PageService/Report", 1)) {
 		t.Errorf("a call: %v", err)
 	}
 	s, err := codefoundryv1connect.NewUiServiceClient(hc, srv.URL).WatchIntents(t.Context(), connect.NewRequest(&v1.WatchIntentsRequest{}))

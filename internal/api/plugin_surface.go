@@ -111,7 +111,7 @@ func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.Watch
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // releases the watcher if Send fails
 	ref := surfaceRefFromProto(req.Msg.GetRef())
-	ref.Tab = windowTab(ctx, req.Msg.GetRef().GetTabId())
+	ref.Tab, ref.Window = windowTab(ctx, req.Msg.GetRef().GetTabId()), capability.CallerFromContext(ctx).Window
 	_, ch, err := h.surfaces.WatchSurface(ctx, ref)
 	if err != nil {
 		return notShown(err, pluginError(err))
@@ -182,7 +182,7 @@ func (h *Plugin) getSurface(ctx context.Context, p command.GetSurfaceParams, vis
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	ref := surfaceRefFromProto(p.Ref)
-	ref.Headless = true
+	ref.Headless, ref.Window = true, capability.CallerFromContext(ctx).Window
 	_, ch, err := h.surfaces.WatchSurface(wctx, ref)
 	if err != nil {
 		return nil, pluginError(err)
@@ -313,12 +313,14 @@ func (h *Plugin) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequ
 	if err := h.surfaces.DevSettle(ctx, surfacePlugin(m.GetRef().GetPlugin(), inst)); err != nil {
 		return nil, pluginError(err)
 	}
-	ar := plugin.ActRequest{Instance: m.GetInstance(), Version: m.GetVersion(), Action: m.GetAction()}
+	window := capability.CallerFromContext(ctx).Window
+	ar := plugin.ActRequest{Instance: m.GetInstance(), Version: m.GetVersion(), Action: m.GetAction(), Window: window}
 	if m.GetContext() != nil {
 		ar.Context = contextFromProto(m.GetContext())
 	}
 	if m.GetInstance() == "" {
 		ar.Ref = surfaceRefFromProto(m.GetRef())
+		ar.Ref.Window = window
 	}
 	ver, err := h.surfaces.Act(ctx, ar)
 	if err != nil {

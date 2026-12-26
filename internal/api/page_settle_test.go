@@ -17,13 +17,11 @@ import (
 // the action did.
 func TestSettledPageHasTheMessage(t *testing.T) {
 	p := newOperationPages(t)
-	mounted, err := p.client.plugin.WatchFrontendResources(t.Context(), connect.NewRequest(&v1.WatchFrontendResourcesRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Session: "mounted"}))
+	mounted, err := p.client.data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: "mounted", Page: p.mountedRef()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := p.client.page.WatchArtifactResources(t.Context(), connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-		Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: "file"}))
+	file, err := p.client.data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: "file", Page: p.fileRef()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +35,7 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 	} {
 		settle := func() uint64 {
 			t.Helper()
-			res, err := p.client.plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: session}))
+			res, err := p.client.data.Settle(t.Context(), connect.NewRequest(&v1.SettleDataRequest{Session: session}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -47,7 +45,7 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 		if got := settle(); got != 0 {
 			t.Errorf("%s: a page that watches nothing waits for message %d", session, got)
 		}
-		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session,
+		if _, err := p.client.data.Change(t.Context(), connect.NewRequest(&v1.ChangeDataRequest{Session: session,
 			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.list", ArgsJson: "{}", Select: []string{"items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +74,7 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 			t.Errorf("%s: message %d after nothing has changed, want %d", session, got, number)
 		}
 	}
-	if _, err := p.client.plugin.SettlePageWatches(t.Context(), connect.NewRequest(&v1.SettlePageWatchesRequest{Session: "gone"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := p.client.data.Settle(t.Context(), connect.NewRequest(&v1.SettleDataRequest{Session: "gone"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("a page that is over: %v", err)
 	}
 }

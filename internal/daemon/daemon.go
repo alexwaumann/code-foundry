@@ -395,7 +395,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients, Sidebar: orders,
 		Standing: []api.Standing{command.HeldIntents(st.staged)}})
 	// page.check renders a page in the app's hidden shot window.
-	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
+	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
 	if err := all.Register(commands, all.Deps{
 		Sidebar:     orders,
 		SaveDialogs: dialogs,
@@ -576,6 +576,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		dictationAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
+		api.NewPageData(pageAPI, pluginAPI).Route(),
 		api.NewLayout(st.layout).WithOpened(openedByUser).WithShown(shown.opened).Route(),
 		eventsAPI.Route(),
 	}

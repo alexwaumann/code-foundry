@@ -38,6 +38,8 @@ import {
 import { invokeCommand, toUiContext, type UiContextView } from "./command";
 import { read, WINDOW } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { pluginPageRef } from "./pageRef";
+import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { callMs, pageOperations } from "./pageOperations";
 import { ms } from "./timestamp";
@@ -451,9 +453,9 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | 
 export async function requestPageBackend(req: {
   instance: string; binding: string; version: number; name: string; inputJson: string; context?: UiContextView | undefined;
 }, signal: AbortSignal): Promise<PageResult<unknown>> {
-  const c = await daemon.client(PluginService);
-  const { context, ...rest } = req;
-  const { dataJson } = await c.requestPageBackend({ ...rest, version: BigInt(req.version), ...(context ? { context: toUiContext(context) } : {}) }, { signal, timeoutMs: 15000 });
+  const c = await daemon.client(PageService);
+  const { context, instance, binding, version, name, inputJson } = req;
+  const { dataJson } = await c.backend({ page: pluginPageRef({ instance, binding, version }), name, inputJson, ...(context ? { context: toUiContext(context) } : {}) }, { signal, timeoutMs: 15000 });
   return { ok: true, data: JSON.parse(dataJson) as unknown };
 }
 
@@ -524,8 +526,9 @@ export async function prefetchResource(resource: string, argsJson: string, threa
 /** A page's own values and what all pages of its surface share, as JSON ("" for none). With
  * `change`, one of them is written instead: `state` replaced, the members of `shared` merged. */
 export async function pagePreferences(instance: string, preferencesId: string, change: { state?: string; shared?: string } = {}, signal?: AbortSignal): Promise<{ state: string; shared: string }> {
-  const c = await daemon.client(PluginService);
-  const { stateJson, sharedJson } = await c.pagePreferences({ instance, preferencesId, stateJson: change.state, sharedJson: change.shared }, { signal });
+  const c = await daemon.client(PageService);
+  const preferences = change.state !== undefined || change.shared !== undefined ? { case: "preferences" as const, value: { stateJson: change.state, sharedJson: change.shared } } : undefined;
+  const { stateJson, sharedJson } = await c.store({ page: pluginPageRef({ instance, binding: preferencesId }), ...(preferences && { change: preferences }) }, { signal });
   return { state: stateJson, shared: sharedJson };
 }
 
@@ -534,8 +537,8 @@ export interface PageErrorReport { message: string; failed: boolean; count: numb
 
 /** Tells the daemon all that went wrong in the document on screen, for the plugin's log and the CLI. None: it is a new one. */
 export async function reportPageErrors(page: { instance: string; preferencesId: string; version: number }, errors: readonly PageErrorReport[]): Promise<void> {
-  const c = await daemon.client(PluginService);
-  await c.reportPageErrors({ ...page, version: BigInt(page.version), errors: [...errors] }, { timeoutMs: 15000 });
+  const c = await daemon.client(PageService);
+  await c.report({ page: pluginPageRef({ instance: page.instance, binding: page.preferencesId, version: page.version }), errors: [...errors] }, { timeoutMs: 15000 });
 }
 
 export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | Heartbeat | null {

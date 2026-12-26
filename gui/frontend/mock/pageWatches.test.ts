@@ -2,7 +2,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ChangePageWatchesRequestSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { ChangeDataRequestSchema } from "../src/gen/codefoundry/v1/data_pb";
 import { HOME } from "./filesystem";
 import { pageReadRefused } from "./pageReadFailed";
 import { changePageWatches, watchPage } from "./pageWatches";
@@ -22,7 +22,7 @@ async function open() {
   }, stop.at.signal);
   const next = async () => ((await stream.next()).value?.values ?? []).map(({ id, dataJson, ...rest }) => ({ id: Number(id), ...rest, ...(dataJson !== undefined && { data: JSON.parse(dataJson) as Record<string, unknown> }) }));
   expect(await next()).toEqual([]);
-  const change = (start: [id: number, resource: string, select?: string[], args?: string][], end: number[] = []) => changePageWatches(world, create(ChangePageWatchesRequestSchema, {
+  const change = (start: [id: number, resource: string, select?: string[], args?: string][], end: number[] = []) => changePageWatches(world, create(ChangeDataRequestSchema, {
     session: "s", end: end.map(BigInt), start: start.map(([id, resource, select = [], argsJson = "{}"]) => ({ id: BigInt(id), resource, argsJson, select })),
   }));
   return { world, page, next, change, stream };

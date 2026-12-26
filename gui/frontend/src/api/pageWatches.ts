@@ -1,7 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { PageService } from "@/gen/codefoundry/v1/page_pb";
-import { PluginService, type PageWatchValue as WireValue } from "@/gen/codefoundry/v1/plugin_pb";
+import { DataService, type PageWatchValue as WireValue } from "@/gen/codefoundry/v1/data_pb";
 import { daemon } from "./endpoint";
+import { htmlPageRef, pluginPageRef } from "./pageRef";
 import type { ArtifactDocument } from "./page";
 import type { PageResult } from "@/pagelib/result";
 import { streamedFailure } from "./pageFailure";
@@ -51,20 +51,22 @@ function* toUpdates({ values, later, heartbeat, number }: { values: WireValue[];
   if (number) yield { number: Number(number) };
 }
 
+/** The watches of a plugin's page as it is mounted. */
 export async function* watchFrontendResources(page: { instance: string; binding: string; version: number; tabId?: string }, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
-  const client = await daemon.client(PluginService);
-  for await (const msg of client.watchFrontendResources({ ...page, version: BigInt(page.version), session }, { signal })) yield* toUpdates(msg);
+  const client = await daemon.client(DataService);
+  for await (const msg of client.watch({ page: pluginPageRef(page), session }, { signal })) yield* toUpdates(msg);
 }
 
+/** The watches of one view of an HTML page. */
 export async function* watchArtifactResources(page: ArtifactDocument, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
-  const client = await daemon.client(PageService);
-  for await (const msg of client.watchArtifactResources({ ...page, session }, { signal })) yield* toUpdates(msg);
+  const client = await daemon.client(DataService);
+  for await (const msg of client.watch({ page: htmlPageRef(page), session }, { signal })) yield* toUpdates(msg);
 }
 
 /** Ends watches and starts others, on the open stream of either kind of page. */
 export async function changePageWatches(session: string, start: PageWatch[], end: number[], signal: AbortSignal): Promise<void> {
-  const client = await daemon.client(PluginService);
-  await client.changePageWatches({ session, start: start.map((w) => ({ ...w, id: BigInt(w.id) })), end: end.map(BigInt) }, { signal });
+  const client = await daemon.client(DataService);
+  await client.change({ session, start: start.map((w) => ({ ...w, id: BigInt(w.id) })), end: end.map(BigInt) }, { signal });
 }
 
 /**
@@ -75,6 +77,6 @@ export async function changePageWatches(session: string, start: PageWatch[], end
  * reads that it declares it changes are waited for. Without one, all of them.
  */
 export async function settlePageWatches(session: string, signal: AbortSignal, began?: number, action?: string): Promise<number> {
-  const client = await daemon.client(PluginService);
-  return Number((await client.settlePageWatches({ session, ...(began !== undefined && { began: timestampFromMs(began) }), ...(action && { action }) }, { signal })).number);
+  const client = await daemon.client(DataService);
+  return Number((await client.settle({ session, ...(began !== undefined && { began: timestampFromMs(began) }), ...(action && { action }) }, { signal })).number);
 }

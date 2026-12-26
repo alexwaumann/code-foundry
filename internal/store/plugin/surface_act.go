@@ -103,6 +103,12 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	if in == nil {
 		return 0, fmt.Errorf("%w: no surface instance %q (watch it first)", ErrNotFound, key)
 	}
+	// resolve checked one that Ref names.
+	if req.Instance != "" {
+		if err := m.reopen(in, req.Window, ""); err != nil {
+			return 0, err
+		}
+	}
 	if m.frontend(in.plugin) != nil {
 		return 0, fmt.Errorf("%w: a plugin without a backend has no actions", ErrFailedPrecondition)
 	}

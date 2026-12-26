@@ -23,7 +23,9 @@ type Surfaces struct {
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
 	Unknown map[string]bool
 	// Refuse, when set, is WatchSurface's error for a ref that it is given, nil for none.
-	Refuse      func(plugin.SurfaceRef) error
+	Refuse func(plugin.SurfaceRef) error
+	// Detached, when set, is Attachable's error for an instance and caller, nil for none.
+	Detached    func(instance string, window bool) error
 	Backend     func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Prefetch    func(context.Context, plugin.DataCall) error
@@ -61,6 +63,14 @@ func (s *Surfaces) SurfaceAvailable(p, surface string, _ command.Context) plugin
 
 func (s *Surfaces) OpenPluginTab(context.Context, plugin.SurfaceRef, plugin.Placement) (plugin.ShowResult, error) {
 	return plugin.ShowResult{}, plugin.ErrUnavailable
+}
+
+// Attachable implements plugin.Surfaces.
+func (s *Surfaces) Attachable(instance string, window bool) error {
+	if s.Detached != nil {
+		return s.Detached(instance, window)
+	}
+	return nil
 }
 
 // WatchSurface implements plugin.Surfaces: the instance key is

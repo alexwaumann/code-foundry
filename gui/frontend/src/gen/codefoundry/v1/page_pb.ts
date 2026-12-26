@@ -4,9 +4,13 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { UiContext } from "./command_pb";
+import { file_codefoundry_v1_command } from "./command_pb";
+import type { PageRef } from "./data_pb";
+import { file_codefoundry_v1_data } from "./data_pb";
 import type { StreamHeartbeat } from "./heartbeat_pb";
 import { file_codefoundry_v1_heartbeat } from "./heartbeat_pb";
-import type { CallFrontendResponse, PageWatchValue } from "./plugin_pb";
+import type { CallFrontendResponse, PageError } from "./plugin_pb";
 import { file_codefoundry_v1_plugin } from "./plugin_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/page.proto.
  */
 export const file_codefoundry_v1_page: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSLBAwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEikKBm93bmVycxgHIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lchITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCRIPCgd0cnVzdGVkGBAgASgIEhcKD3RydXN0ZWRfYnlfdXNlchgRIAEoCBIYChB1cGRhdGVfZGlzbWlzc2VkGBIgASgISgQIBBAFSgQIBRAGSgQICBAJSgQIDRAOUgdjb25zZW50UgZhbnN3ZXJSEHN0b3JhZ2VfcGVyX2ZpbGVSC3RydXN0X3N0YXRlIjMKDkdldFBhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLZG9jdW1lbnRfaWQYAiABKAkiaQoPR2V0UGFnZVJlc3BvbnNlEigKBHBhZ2UYASABKAsyGi5jb2RlZm91bmRyeS52MS5QYWdlQWNjZXNzEhoKDWFydGlmYWN0X2h0bWwYAiABKAxIAIgBAUIQCg5fYXJ0aWZhY3RfaHRtbCKZAQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkSCwoDeWVzGAYgASgIEhEKCXRocmVhZF9pZBgHIAEoCSJUChZBcnRpZmFjdEFjdGlvblJlc3BvbnNlEjQKBnJlc3VsdBgEIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLkNhbGxGcm9udGVuZFJlc3BvbnNlSgQIARAEIloKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJEgwKBHBhdGgYAyABKAkiHwodQXBwcm92ZUFydGlmYWN0QWN0aW9uUmVzcG9uc2UipwEKFUFydGlmYWN0UmVzb3VyY2VRdWVyeRIMCgRwYXRoGAEgASgJEhMKC2FydGlmYWN0X2lkGAIgASgJEhMKC2RvY3VtZW50X2lkGAMgASgJEhAKCHJlc291cmNlGAQgASgJEhEKCWFyZ3NfanNvbhgFIAEoCRIPCgd2aWV3X2lkGAYgASgJEhAKCHByZWZldGNoGAcgASgIEg4KBnNlbGVjdBgIIAMoCSJeChNIb2xkQXJ0aWZhY3RSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHdmlld19pZBgEIAEoCSJKChRIb2xkQXJ0aWZhY3RSZXNwb25zZRIyCgloZWFydGJlYXQYASABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQiUwobUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0EjQKBXF1ZXJ5GAEgASgLMiUuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5IjEKHFJlYWRBcnRpZmFjdFJlc291cmNlUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJImgKHVdhdGNoQXJ0aWZhY3RSZXNvdXJjZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHc2Vzc2lvbhgEIAEoCSKjAQoeV2F0Y2hBcnRpZmFjdFJlc291cmNlc1Jlc3BvbnNlEi4KBnZhbHVlcxgBIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLlBhZ2VXYXRjaFZhbHVlEjIKCWhlYXJ0YmVhdBgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIOCgZudW1iZXIYAyABKAQSDQoFbGF0ZXIYBCADKAQiJgoWUGFnZUZpbGVTdG9yYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJIo0BChdQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZRJDCgZ2YWx1ZXMYASADKAsyMy5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXNwb25zZS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlQKGVNldFBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRILCgNrZXkYAiABKAkSEgoFdmFsdWUYAyABKAlIAIgBAUIICgZfdmFsdWUikwEKGlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlEkYKBnZhbHVlcxgBIAMoCzI2LmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlLlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEigwIKFVBhZ2VQcm94eUZldGNoUmVxdWVzdBIMCgRwYXRoGAEgASgJEgsKA3VybBgCIAEoCRIOCgZtZXRob2QYAyABKAkSQwoHaGVhZGVycxgEIAMoCzIyLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVxdWVzdC5IZWFkZXJzRW50cnkSDAoEYm9keRgFIAEoDBISCgp0aW1lb3V0X21zGAYgASgNEhMKC2FydGlmYWN0X2lkGAcgASgJEhMKC2RvY3VtZW50X2lkGAggASgJGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIs4BChZQYWdlUHJveHlGZXRjaFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoDRJECgdoZWFkZXJzGAIgAygLMjMuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXNwb25zZS5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoDBILCgN1cmwYBCABKAkSEwoLc3RhdHVzX3RleHQYBSABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVgoJUGFnZUV2ZW50Eg0KBXBhdGhzGAEgAygJEhYKDnJlbW92ZWRfdGhyZWFkGAIgASgJEgsKA2FsbBgDIAEoCBIVCg1zdG9yYWdlX3BhdGhzGAQgAygJIpkCCg9QYWdlQ2hlY2tSZXBvcnQSDgoGbG9hZGVkGAEgASgIEg4KBmxvYWRlchgCIAEoCRIyCghwcm9ibGVtcxgDIAMoCzIgLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1Byb2JsZW0SDgoGaGVpZ2h0GAQgASgFEhMKC3BhZ2VfaGVpZ2h0GAUgASgFEg8KB3Jlc2l6ZWQYBiABKAgSEQoJc2V0dGxlX21zGAcgASgFEg8KB3NldHRsZWQYCCABKAgSDAoEYnVzeRgJIAEoBRIWCg5zdG9yYWdlX3dyaXRlcxgKIAEoBRINCgVjYWxscxgLIAEoBRIPCgdmYWlsdXJlGAwgASgJEhIKCnNob3RfZXJyb3IYDSABKAkiawoQUGFnZUNoZWNrUHJvYmxlbRIMCgRraW5kGAEgASgJEgwKBGNhbGwYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEg0KBXdoZXJlGAUgASgJEg0KBWNvdW50GAYgASgFIt4BChlBcnRpZmFjdENyZWRlbnRpYWxSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSCwoDa2V5GAQgASgJEhAKCHJldmlzaW9uGAUgASgJEhIKBXZhbHVlGAYgASgJSACIAQESDgoGcmVtb3ZlGAcgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAggASgJEhYKCWZldGNoX3VybBgJIAEoCUgBiAEBQggKBl92YWx1ZUIMCgpfZmV0Y2hfdXJsIrMCChpBcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZRINCgVzYXZlZBgBIAEoCBIQCghyZXZpc2lvbhgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAUSFwoPY2xlYW51cF9wZW5kaW5nGAQgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAUgASgJEhMKC2h0dHBfc3RhdHVzGAYgASgFEgwKBGJvZHkYByABKAkSEwoLc3RhdHVzX3RleHQYCCABKAkSSAoHaGVhZGVycxgJIAMoCzI3LmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlc3BvbnNlLkhlYWRlcnNFbnRyeRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASqXAQoPUGFnZU93bmVyU291cmNlEiEKHVBBR0VfT1dORVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXUEFHRV9PV05FUl9TT1VSQ0VfU0hPV04QARIdChlQQUdFX09XTkVSX1NPVVJDRV9XUklUVEVOEAISJQohUEFHRV9PV05FUl9TT1VSQ0VfUEFHRVNfRElSRUNUT1JZEAMysAgKC1BhZ2VTZXJ2aWNlEkwKB0dldFBhZ2USHi5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXNwb25zZSIAEnMKFFJlYWRBcnRpZmFjdFJlc291cmNlEisuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZSIAEnsKFldhdGNoQXJ0aWZhY3RSZXNvdXJjZXMSLS5jb2RlZm91bmRyeS52MS5XYXRjaEFydGlmYWN0UmVzb3VyY2VzUmVxdWVzdBouLmNvZGVmb3VuZHJ5LnYxLldhdGNoQXJ0aWZhY3RSZXNvdXJjZXNSZXNwb25zZSIAMAESXQoMSG9sZEFydGlmYWN0EiMuY29kZWZvdW5kcnkudjEuSG9sZEFydGlmYWN0UmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkhvbGRBcnRpZmFjdFJlc3BvbnNlIgAwARJvChRJbnZva2VBcnRpZmFjdEFjdGlvbhIrLmNvZGVmb3VuZHJ5LnYxLkludm9rZUFydGlmYWN0QWN0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0QWN0aW9uUmVzcG9uc2UiADABEnYKFUFwcHJvdmVBcnRpZmFjdEFjdGlvbhIsLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QaLS5jb2RlZm91bmRyeS52MS5BcHByb3ZlQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAEmAKC1BhZ2VTdG9yYWdlEiYuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlIgASaQoOU2V0UGFnZVN0b3JhZ2USKS5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UiABJdCgpQcm94eUZldGNoEiUuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXNwb25zZSIAEm0KEkFydGlmYWN0Q3JlZGVudGlhbBIpLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZSIAQsEBChJjb20uY29kZWZvdW5kcnkudjFCCVBhZ2VQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSLBAwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEikKBm93bmVycxgHIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lchITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCRIPCgd0cnVzdGVkGBAgASgIEhcKD3RydXN0ZWRfYnlfdXNlchgRIAEoCBIYChB1cGRhdGVfZGlzbWlzc2VkGBIgASgISgQIBBAFSgQIBRAGSgQICBAJSgQIDRAOUgdjb25zZW50UgZhbnN3ZXJSEHN0b3JhZ2VfcGVyX2ZpbGVSC3RydXN0X3N0YXRlIjMKDkdldFBhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLZG9jdW1lbnRfaWQYAiABKAkiaQoPR2V0UGFnZVJlc3BvbnNlEigKBHBhZ2UYASABKAsyGi5jb2RlZm91bmRyeS52MS5QYWdlQWNjZXNzEhoKDWFydGlmYWN0X2h0bWwYAiABKAxIAIgBAUIQCg5fYXJ0aWZhY3RfaHRtbCKZAQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkSCwoDeWVzGAYgASgIEhEKCXRocmVhZF9pZBgHIAEoCSJUChZBcnRpZmFjdEFjdGlvblJlc3BvbnNlEjQKBnJlc3VsdBgEIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLkNhbGxGcm9udGVuZFJlc3BvbnNlSgQIARAEIloKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJEgwKBHBhdGgYAyABKAkiHwodQXBwcm92ZUFydGlmYWN0QWN0aW9uUmVzcG9uc2UipwEKFUFydGlmYWN0UmVzb3VyY2VRdWVyeRIMCgRwYXRoGAEgASgJEhMKC2FydGlmYWN0X2lkGAIgASgJEhMKC2RvY3VtZW50X2lkGAMgASgJEhAKCHJlc291cmNlGAQgASgJEhEKCWFyZ3NfanNvbhgFIAEoCRIPCgd2aWV3X2lkGAYgASgJEhAKCHByZWZldGNoGAcgASgIEg4KBnNlbGVjdBgIIAMoCSJeChNIb2xkQXJ0aWZhY3RSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHdmlld19pZBgEIAEoCSJKChRIb2xkQXJ0aWZhY3RSZXNwb25zZRIyCgloZWFydGJlYXQYASABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQiUwobUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0EjQKBXF1ZXJ5GAEgASgLMiUuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5IjEKHFJlYWRBcnRpZmFjdFJlc291cmNlUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJIlYKCVBhZ2VFdmVudBINCgVwYXRocxgBIAMoCRIWCg5yZW1vdmVkX3RocmVhZBgCIAEoCRILCgNhbGwYAyABKAgSFQoNc3RvcmFnZV9wYXRocxgEIAMoCSKZAgoPUGFnZUNoZWNrUmVwb3J0Eg4KBmxvYWRlZBgBIAEoCBIOCgZsb2FkZXIYAiABKAkSMgoIcHJvYmxlbXMYAyADKAsyIC5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tQcm9ibGVtEg4KBmhlaWdodBgEIAEoBRITCgtwYWdlX2hlaWdodBgFIAEoBRIPCgdyZXNpemVkGAYgASgIEhEKCXNldHRsZV9tcxgHIAEoBRIPCgdzZXR0bGVkGAggASgIEgwKBGJ1c3kYCSABKAUSFgoOc3RvcmFnZV93cml0ZXMYCiABKAUSDQoFY2FsbHMYCyABKAUSDwoHZmFpbHVyZRgMIAEoCRISCgpzaG90X2Vycm9yGA0gASgJImsKEFBhZ2VDaGVja1Byb2JsZW0SDAoEa2luZBgBIAEoCRIMCgRjYWxsGAIgASgJEgwKBGNvZGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRINCgV3aGVyZRgFIAEoCRINCgVjb3VudBgGIAEoBSLpAQoVUGFnZUNyZWRlbnRpYWxSZXF1ZXN0EiUKBHBhZ2UYASABKAsyFy5jb2RlZm91bmRyeS52MS5QYWdlUmVmEgsKA2tleRgCIAEoCRISCgV2YWx1ZRgDIAEoCUgAiAEBEhAKCHJldmlzaW9uGAQgASgJEh4KFmV4cGVjdGVkX3VwZGF0ZWRfYXRfbXMYBSABKAMSDgoGcmVtb3ZlGAYgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAcgASgJEhYKCWZldGNoX3VybBgIIAEoCUgBiAEBQggKBl92YWx1ZUIMCgpfZmV0Y2hfdXJsIuoCChZQYWdlQ3JlZGVudGlhbFJlc3BvbnNlEg0KBXNhdmVkGAEgASgIEhAKCHJldmlzaW9uGAIgASgJEhEKCW1heF9ieXRlcxgDIAEoBRIXCg9jbGVhbnVwX3BlbmRpbmcYBCABKAgSFgoOc2VydmljZV9vcmlnaW4YBSABKAkSEwoLaHR0cF9zdGF0dXMYBiABKAUSDAoEYm9keRgHIAEoCRITCgtzdGF0dXNfdGV4dBgIIAEoCRJECgdoZWFkZXJzGAkgAygLMjMuY29kZWZvdW5kcnkudjEuUGFnZUNyZWRlbnRpYWxSZXNwb25zZS5IZWFkZXJzRW50cnkSDgoGcGx1Z2luGAogASgJEhYKDmJhY2tlbmRfYWNjZXNzGAsgASgIEhUKDXVwZGF0ZWRfYXRfbXMYDCABKAMaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEisAEKEFN0b3JlUGFnZVJlcXVlc3QSJQoEcGFnZRgBIAEoCzIXLmNvZGVmb3VuZHJ5LnYxLlBhZ2VSZWYSLQoDc2V0GAIgASgLMh4uY29kZWZvdW5kcnkudjEuUGFnZVN0b3JhZ2VTZXRIABI8CgtwcmVmZXJlbmNlcxgDIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcmVmZXJlbmNlc0NoYW5nZUgAQggKBmNoYW5nZSI7Cg5QYWdlU3RvcmFnZVNldBILCgNrZXkYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUiaQoVUGFnZVByZWZlcmVuY2VzQ2hhbmdlEhcKCnN0YXRlX2pzb24YASABKAlIAIgBARIYCgtzaGFyZWRfanNvbhgCIAEoCUgBiAEBQg0KC19zdGF0ZV9qc29uQg4KDF9zaGFyZWRfanNvbiKqAQoRU3RvcmVQYWdlUmVzcG9uc2USPQoGdmFsdWVzGAEgAygLMi0uY29kZWZvdW5kcnkudjEuU3RvcmVQYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkSEgoKc3RhdGVfanNvbhgCIAEoCRITCgtzaGFyZWRfanNvbhgDIAEoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIugBChBGZXRjaFBhZ2VSZXF1ZXN0EiUKBHBhZ2UYASABKAsyFy5jb2RlZm91bmRyeS52MS5QYWdlUmVmEgsKA3VybBgCIAEoCRIOCgZtZXRob2QYAyABKAkSPgoHaGVhZGVycxgEIAMoCzItLmNvZGVmb3VuZHJ5LnYxLkZldGNoUGFnZVJlcXVlc3QuSGVhZGVyc0VudHJ5EgwKBGJvZHkYBSABKAwSEgoKdGltZW91dF9tcxgGIAEoDRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLEAQoRRmV0Y2hQYWdlUmVzcG9uc2USDgoGc3RhdHVzGAEgASgNEj8KB2hlYWRlcnMYAiADKAsyLi5jb2RlZm91bmRyeS52MS5GZXRjaFBhZ2VSZXNwb25zZS5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoDBILCgN1cmwYBCABKAkSEwoLc3RhdHVzX3RleHQYBSABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiZQoRUmVwb3J0UGFnZVJlcXVlc3QSJQoEcGFnZRgBIAEoCzIXLmNvZGVmb3VuZHJ5LnYxLlBhZ2VSZWYSKQoGZXJyb3JzGAIgAygLMhkuY29kZWZvdW5kcnkudjEuUGFnZUVycm9yIhQKElJlcG9ydFBhZ2VSZXNwb25zZSKJAQoSUGFnZUJhY2tlbmRSZXF1ZXN0EiUKBHBhZ2UYASABKAsyFy5jb2RlZm91bmRyeS52MS5QYWdlUmVmEgwKBG5hbWUYAiABKAkSEgoKaW5wdXRfanNvbhgDIAEoCRIqCgdjb250ZXh0GAQgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0IigKE1BhZ2VCYWNrZW5kUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJKpcBCg9QYWdlT3duZXJTb3VyY2USIQodUEFHRV9PV05FUl9TT1VSQ0VfVU5TUEVDSUZJRUQQABIbChdQQUdFX09XTkVSX1NPVVJDRV9TSE9XThABEh0KGVBBR0VfT1dORVJfU09VUkNFX1dSSVRURU4QAhIlCiFQQUdFX09XTkVSX1NPVVJDRV9QQUdFU19ESVJFQ1RPUlkQAzLABwoLUGFnZVNlcnZpY2USTAoHR2V0UGFnZRIeLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXF1ZXN0Gh8uY29kZWZvdW5kcnkudjEuR2V0UGFnZVJlc3BvbnNlIgAScwoUUmVhZEFydGlmYWN0UmVzb3VyY2USKy5jb2RlZm91bmRyeS52MS5SZWFkQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaLC5jb2RlZm91bmRyeS52MS5SZWFkQXJ0aWZhY3RSZXNvdXJjZVJlc3BvbnNlIgASXQoMSG9sZEFydGlmYWN0EiMuY29kZWZvdW5kcnkudjEuSG9sZEFydGlmYWN0UmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkhvbGRBcnRpZmFjdFJlc3BvbnNlIgAwARJvChRJbnZva2VBcnRpZmFjdEFjdGlvbhIrLmNvZGVmb3VuZHJ5LnYxLkludm9rZUFydGlmYWN0QWN0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0QWN0aW9uUmVzcG9uc2UiADABEnYKFUFwcHJvdmVBcnRpZmFjdEFjdGlvbhIsLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QaLS5jb2RlZm91bmRyeS52MS5BcHByb3ZlQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAEk4KBVN0b3JlEiAuY29kZWZvdW5kcnkudjEuU3RvcmVQYWdlUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLlN0b3JlUGFnZVJlc3BvbnNlIgASTgoFRmV0Y2gSIC5jb2RlZm91bmRyeS52MS5GZXRjaFBhZ2VSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuRmV0Y2hQYWdlUmVzcG9uc2UiABJRCgZSZXBvcnQSIS5jb2RlZm91bmRyeS52MS5SZXBvcnRQYWdlUmVxdWVzdBoiLmNvZGVmb3VuZHJ5LnYxLlJlcG9ydFBhZ2VSZXNwb25zZSIAElQKB0JhY2tlbmQSIi5jb2RlZm91bmRyeS52MS5QYWdlQmFja2VuZFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5QYWdlQmFja2VuZFJlc3BvbnNlIgASXQoKQ3JlZGVudGlhbBIlLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDcmVkZW50aWFsUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDcmVkZW50aWFsUmVzcG9uc2UiAELBAQoSY29tLmNvZGVmb3VuZHJ5LnYxQglQYWdlUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_command, file_codefoundry_v1_data, file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
 
 /**
  * PageOwner is one thread that owns a page.
@@ -483,268 +487,6 @@ export const ReadArtifactResourceResponseSchema: GenMessage<ReadArtifactResource
   messageDesc(file_codefoundry_v1_page, 12);
 
 /**
- * @generated from message codefoundry.v1.WatchArtifactResourcesRequest
- */
-export type WatchArtifactResourcesRequest = Message<"codefoundry.v1.WatchArtifactResourcesRequest"> & {
-  /**
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * @generated from field: string artifact_id = 2;
-   */
-  artifactId: string;
-
-  /**
-   * @generated from field: string document_id = 3;
-   */
-  documentId: string;
-
-  /**
-   * Made by the window, another one for every stream it opens.
-   *
-   * @generated from field: string session = 4;
-   */
-  session: string;
-};
-
-/**
- * Describes the message codefoundry.v1.WatchArtifactResourcesRequest.
- * Use `create(WatchArtifactResourcesRequestSchema)` to create a new message.
- */
-export const WatchArtifactResourcesRequestSchema: GenMessage<WatchArtifactResourcesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 13);
-
-/**
- * As WatchFrontendResourcesResponse.
- *
- * @generated from message codefoundry.v1.WatchArtifactResourcesResponse
- */
-export type WatchArtifactResourcesResponse = Message<"codefoundry.v1.WatchArtifactResourcesResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.PageWatchValue values = 1;
-   */
-  values: PageWatchValue[];
-
-  /**
-   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 2;
-   */
-  heartbeat?: StreamHeartbeat | undefined;
-
-  /**
-   * @generated from field: uint64 number = 3;
-   */
-  number: bigint;
-
-  /**
-   * As WatchFrontendResourcesResponse.later.
-   *
-   * @generated from field: repeated uint64 later = 4;
-   */
-  later: bigint[];
-};
-
-/**
- * Describes the message codefoundry.v1.WatchArtifactResourcesResponse.
- * Use `create(WatchArtifactResourcesResponseSchema)` to create a new message.
- */
-export const WatchArtifactResourcesResponseSchema: GenMessage<WatchArtifactResourcesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 14);
-
-/**
- * @generated from message codefoundry.v1.PageFileStorageRequest
- */
-export type PageFileStorageRequest = Message<"codefoundry.v1.PageFileStorageRequest"> & {
-  /**
-   * @generated from field: string path = 1;
-   */
-  path: string;
-};
-
-/**
- * Describes the message codefoundry.v1.PageFileStorageRequest.
- * Use `create(PageFileStorageRequestSchema)` to create a new message.
- */
-export const PageFileStorageRequestSchema: GenMessage<PageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 15);
-
-/**
- * @generated from message codefoundry.v1.PageFileStorageResponse
- */
-export type PageFileStorageResponse = Message<"codefoundry.v1.PageFileStorageResponse"> & {
-  /**
-   * Key → the value's JSON text, as the page stored it.
-   *
-   * @generated from field: map<string, string> values = 1;
-   */
-  values: { [key: string]: string };
-};
-
-/**
- * Describes the message codefoundry.v1.PageFileStorageResponse.
- * Use `create(PageFileStorageResponseSchema)` to create a new message.
- */
-export const PageFileStorageResponseSchema: GenMessage<PageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 16);
-
-/**
- * @generated from message codefoundry.v1.SetPageFileStorageRequest
- */
-export type SetPageFileStorageRequest = Message<"codefoundry.v1.SetPageFileStorageRequest"> & {
-  /**
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * @generated from field: string key = 2;
-   */
-  key: string;
-
-  /**
-   * The value's JSON text; unset removes the key.
-   *
-   * @generated from field: optional string value = 3;
-   */
-  value?: string | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.SetPageFileStorageRequest.
- * Use `create(SetPageFileStorageRequestSchema)` to create a new message.
- */
-export const SetPageFileStorageRequestSchema: GenMessage<SetPageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 17);
-
-/**
- * @generated from message codefoundry.v1.SetPageFileStorageResponse
- */
-export type SetPageFileStorageResponse = Message<"codefoundry.v1.SetPageFileStorageResponse"> & {
-  /**
-   * The page's storage after the change.
-   *
-   * @generated from field: map<string, string> values = 1;
-   */
-  values: { [key: string]: string };
-};
-
-/**
- * Describes the message codefoundry.v1.SetPageFileStorageResponse.
- * Use `create(SetPageFileStorageResponseSchema)` to create a new message.
- */
-export const SetPageFileStorageResponseSchema: GenMessage<SetPageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 18);
-
-/**
- * @generated from message codefoundry.v1.PageProxyFetchRequest
- */
-export type PageProxyFetchRequest = Message<"codefoundry.v1.PageProxyFetchRequest"> & {
-  /**
-   * The page's file.
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * An absolute http or https URL.
-   *
-   * @generated from field: string url = 2;
-   */
-  url: string;
-
-  /**
-   * GET when empty.
-   *
-   * @generated from field: string method = 3;
-   */
-  method: string;
-
-  /**
-   * Header name → value, as the page set them.
-   *
-   * @generated from field: map<string, string> headers = 4;
-   */
-  headers: { [key: string]: string };
-
-  /**
-   * @generated from field: bytes body = 5;
-   */
-  body: Uint8Array;
-
-  /**
-   * 30 s when zero; at most 120 s.
-   *
-   * @generated from field: uint32 timeout_ms = 6;
-   */
-  timeoutMs: number;
-
-  /**
-   * The trusted self-contained page asking and the document the shell delivered, never the
-   * page's own word.
-   *
-   * @generated from field: string artifact_id = 7;
-   */
-  artifactId: string;
-
-  /**
-   * @generated from field: string document_id = 8;
-   */
-  documentId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.PageProxyFetchRequest.
- * Use `create(PageProxyFetchRequestSchema)` to create a new message.
- */
-export const PageProxyFetchRequestSchema: GenMessage<PageProxyFetchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 19);
-
-/**
- * @generated from message codefoundry.v1.PageProxyFetchResponse
- */
-export type PageProxyFetchResponse = Message<"codefoundry.v1.PageProxyFetchResponse"> & {
-  /**
-   * @generated from field: uint32 status = 1;
-   */
-  status: number;
-
-  /**
-   * Lower-case header name → value, several values joined with ", "; no Set-Cookie.
-   *
-   * @generated from field: map<string, string> headers = 2;
-   */
-  headers: { [key: string]: string };
-
-  /**
-   * @generated from field: bytes body = 3;
-   */
-  body: Uint8Array;
-
-  /**
-   * The URL answered, after redirects.
-   *
-   * @generated from field: string url = 4;
-   */
-  url: string;
-
-  /**
-   * The status's text ("Not Found"), without the code.
-   *
-   * @generated from field: string status_text = 5;
-   */
-  statusText: string;
-};
-
-/**
- * Describes the message codefoundry.v1.PageProxyFetchResponse.
- * Use `create(PageProxyFetchResponseSchema)` to create a new message.
- */
-export const PageProxyFetchResponseSchema: GenMessage<PageProxyFetchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 20);
-
-/**
  * PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
  * so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
  * and every frame on it follows: a page the user stops trusting in one window or from the
@@ -780,8 +522,8 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
   all: boolean;
 
   /**
-   * The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
-   * a client with frames on one reads it again (PageStorage) and hands it to them, so every
+   * The resolved paths whose cf.storage a write changed (Store), from any client:
+   * a client with frames on one reads it again (Store) and hands it to them, so every
    * open copy of a page hears another's write. Not a change of access: paths stays empty for
    * it. An event names only one of the two.
    *
@@ -795,7 +537,7 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
  * Use `create(PageEventSchema)` to create a new message.
  */
 export const PageEventSchema: GenMessage<PageEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 21);
+  messageDesc(file_codefoundry_v1_page, 13);
 
 /**
  * PageCheckReport is what one render of a page saw (the GUI's src/lib/pageCheck.ts).
@@ -897,7 +639,7 @@ export type PageCheckReport = Message<"codefoundry.v1.PageCheckReport"> & {
  * Use `create(PageCheckReportSchema)` to create a new message.
  */
 export const PageCheckReportSchema: GenMessage<PageCheckReport> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 22);
+  messageDesc(file_codefoundry_v1_page, 14);
 
 /**
  * PageCheckProblem is one thing that went wrong, repeats counted.
@@ -953,72 +695,79 @@ export type PageCheckProblem = Message<"codefoundry.v1.PageCheckProblem"> & {
  * Use `create(PageCheckProblemSchema)` to create a new message.
  */
 export const PageCheckProblemSchema: GenMessage<PageCheckProblem> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 23);
+  messageDesc(file_codefoundry_v1_page, 15);
 
 /**
- * @generated from message codefoundry.v1.ArtifactCredentialRequest
+ * @generated from message codefoundry.v1.PageCredentialRequest
  */
-export type ArtifactCredentialRequest = Message<"codefoundry.v1.ArtifactCredentialRequest"> & {
+export type PageCredentialRequest = Message<"codefoundry.v1.PageCredentialRequest"> & {
   /**
-   * @generated from field: string path = 1;
+   * Only the window's credential is heard: the window and the host's native sheet.
+   *
+   * @generated from field: codefoundry.v1.PageRef page = 1;
    */
-  path: string;
+  page?: PageRef | undefined;
 
   /**
-   * @generated from field: string artifact_id = 2;
-   */
-  artifactId: string;
-
-  /**
-   * @generated from field: string document_id = 3;
-   */
-  documentId: string;
-
-  /**
-   * @generated from field: string key = 4;
+   * @generated from field: string key = 2;
    */
   key: string;
 
   /**
-   * @generated from field: string revision = 5;
-   */
-  revision: string;
-
-  /**
-   * @generated from field: optional string value = 6;
+   * Set only after confirmation in the native secure text field.
+   *
+   * @generated from field: optional string value = 3;
    */
   value?: string | undefined;
 
   /**
-   * @generated from field: bool remove = 7;
+   * An HTML page's: the entry the editor showed, or empty when adding one.
+   *
+   * @generated from field: string revision = 4;
+   */
+  revision: string;
+
+  /**
+   * A plugin page's: the entry the editor showed, or zero when adding one.
+   *
+   * @generated from field: int64 expected_updated_at_ms = 5;
+   */
+  expectedUpdatedAtMs: bigint;
+
+  /**
+   * An HTML page's: removes the key. A plugin's secrets are removed with plugin.secrets.delete.
+   *
+   * @generated from field: bool remove = 6;
    */
   remove: boolean;
 
   /**
    * Approved when entering a token. A fetch cannot set or change this.
    *
-   * @generated from field: string service_origin = 8;
+   * @generated from field: string service_origin = 7;
    */
   serviceOrigin: string;
 
   /**
-   * @generated from field: optional string fetch_url = 9;
+   * @generated from field: optional string fetch_url = 8;
    */
   fetchUrl?: string | undefined;
 };
 
 /**
- * Describes the message codefoundry.v1.ArtifactCredentialRequest.
- * Use `create(ArtifactCredentialRequestSchema)` to create a new message.
+ * Describes the message codefoundry.v1.PageCredentialRequest.
+ * Use `create(PageCredentialRequestSchema)` to create a new message.
  */
-export const ArtifactCredentialRequestSchema: GenMessage<ArtifactCredentialRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 24);
+export const PageCredentialRequestSchema: GenMessage<PageCredentialRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 16);
 
 /**
- * @generated from message codefoundry.v1.ArtifactCredentialResponse
+ * @generated from message codefoundry.v1.PageCredentialResponse
  */
-export type ArtifactCredentialResponse = Message<"codefoundry.v1.ArtifactCredentialResponse"> & {
+export type PageCredentialResponse = Message<"codefoundry.v1.PageCredentialResponse"> & {
   /**
+   * An HTML page's: whether the key is saved, and the revision to send with a change.
+   *
    * @generated from field: bool saved = 1;
    */
   saved: boolean;
@@ -1029,6 +778,8 @@ export type ArtifactCredentialResponse = Message<"codefoundry.v1.ArtifactCredent
   revision: string;
 
   /**
+   * Maximum UTF-8 input size for the secure field.
+   *
    * @generated from field: int32 max_bytes = 3;
    */
   maxBytes: number;
@@ -1072,14 +823,346 @@ export type ArtifactCredentialResponse = Message<"codefoundry.v1.ArtifactCredent
    * @generated from field: map<string, string> headers = 9;
    */
   headers: { [key: string]: string };
+
+  /**
+   * A plugin page's: the plugin's name, whether its backend may read the key, and when the entry
+   * was saved (zero if there is none).
+   *
+   * @generated from field: string plugin = 10;
+   */
+  plugin: string;
+
+  /**
+   * @generated from field: bool backend_access = 11;
+   */
+  backendAccess: boolean;
+
+  /**
+   * @generated from field: int64 updated_at_ms = 12;
+   */
+  updatedAtMs: bigint;
 };
 
 /**
- * Describes the message codefoundry.v1.ArtifactCredentialResponse.
- * Use `create(ArtifactCredentialResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.PageCredentialResponse.
+ * Use `create(PageCredentialResponseSchema)` to create a new message.
  */
-export const ArtifactCredentialResponseSchema: GenMessage<ArtifactCredentialResponse> = /*@__PURE__*/
+export const PageCredentialResponseSchema: GenMessage<PageCredentialResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 17);
+
+/**
+ * Without a change, Store reads: an HTML page's whole storage, or a plugin page's preferences and
+ * what its surface shares.
+ *
+ * @generated from message codefoundry.v1.StorePageRequest
+ */
+export type StorePageRequest = Message<"codefoundry.v1.StorePageRequest"> & {
+  /**
+   * Only the window's credential is heard.
+   *
+   * @generated from field: codefoundry.v1.PageRef page = 1;
+   */
+  page?: PageRef | undefined;
+
+  /**
+   * @generated from oneof codefoundry.v1.StorePageRequest.change
+   */
+  change: {
+    /**
+     * An HTML page's: one key.
+     *
+     * @generated from field: codefoundry.v1.PageStorageSet set = 2;
+     */
+    value: PageStorageSet;
+    case: "set";
+  } | {
+    /**
+     * A plugin page's: one of the two.
+     *
+     * @generated from field: codefoundry.v1.PagePreferencesChange preferences = 3;
+     */
+    value: PagePreferencesChange;
+    case: "preferences";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message codefoundry.v1.StorePageRequest.
+ * Use `create(StorePageRequestSchema)` to create a new message.
+ */
+export const StorePageRequestSchema: GenMessage<StorePageRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 18);
+
+/**
+ * @generated from message codefoundry.v1.PageStorageSet
+ */
+export type PageStorageSet = Message<"codefoundry.v1.PageStorageSet"> & {
+  /**
+   * At most 1 KiB, and the storage at most 256 KiB after (nothing is written otherwise).
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * The value's JSON text; unset removes the key.
+   *
+   * @generated from field: optional string value = 2;
+   */
+  value?: string | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.PageStorageSet.
+ * Use `create(PageStorageSetSchema)` to create a new message.
+ */
+export const PageStorageSetSchema: GenMessage<PageStorageSet> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 19);
+
+/**
+ * @generated from message codefoundry.v1.PagePreferencesChange
+ */
+export type PagePreferencesChange = Message<"codefoundry.v1.PagePreferencesChange"> & {
+  /**
+   * JSON null removes the saved preferences.
+   *
+   * @generated from field: optional string state_json = 1;
+   */
+  stateJson?: string | undefined;
+
+  /**
+   * Members to change in what every page of the surface shares, a JSON object: null removes one,
+   * and the others stay. Sent without state_json, which is then not read either.
+   *
+   * @generated from field: optional string shared_json = 2;
+   */
+  sharedJson?: string | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.PagePreferencesChange.
+ * Use `create(PagePreferencesChangeSchema)` to create a new message.
+ */
+export const PagePreferencesChangeSchema: GenMessage<PagePreferencesChange> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 20);
+
+/**
+ * @generated from message codefoundry.v1.StorePageResponse
+ */
+export type StorePageResponse = Message<"codefoundry.v1.StorePageResponse"> & {
+  /**
+   * An HTML page's storage, after a change: key → the value's JSON text, as the page stored it.
+   *
+   * @generated from field: map<string, string> values = 1;
+   */
+  values: { [key: string]: string };
+
+  /**
+   * A plugin page's preferences, empty if nothing was saved and after a change of them.
+   *
+   * @generated from field: string state_json = 2;
+   */
+  stateJson: string;
+
+  /**
+   * What every page of its surface shares, the same way.
+   *
+   * @generated from field: string shared_json = 3;
+   */
+  sharedJson: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.StorePageResponse.
+ * Use `create(StorePageResponseSchema)` to create a new message.
+ */
+export const StorePageResponseSchema: GenMessage<StorePageResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 21);
+
+/**
+ * @generated from message codefoundry.v1.FetchPageRequest
+ */
+export type FetchPageRequest = Message<"codefoundry.v1.FetchPageRequest"> & {
+  /**
+   * Only the window's credential is heard.
+   *
+   * @generated from field: codefoundry.v1.PageRef page = 1;
+   */
+  page?: PageRef | undefined;
+
+  /**
+   * An absolute http or https URL.
+   *
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * GET when empty.
+   *
+   * @generated from field: string method = 3;
+   */
+  method: string;
+
+  /**
+   * Header name → value, as the page set them.
+   *
+   * @generated from field: map<string, string> headers = 4;
+   */
+  headers: { [key: string]: string };
+
+  /**
+   * @generated from field: bytes body = 5;
+   */
+  body: Uint8Array;
+
+  /**
+   * 30 s when zero; at most 120 s.
+   *
+   * @generated from field: uint32 timeout_ms = 6;
+   */
+  timeoutMs: number;
+};
+
+/**
+ * Describes the message codefoundry.v1.FetchPageRequest.
+ * Use `create(FetchPageRequestSchema)` to create a new message.
+ */
+export const FetchPageRequestSchema: GenMessage<FetchPageRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 22);
+
+/**
+ * @generated from message codefoundry.v1.FetchPageResponse
+ */
+export type FetchPageResponse = Message<"codefoundry.v1.FetchPageResponse"> & {
+  /**
+   * @generated from field: uint32 status = 1;
+   */
+  status: number;
+
+  /**
+   * Lower-case header name → value, several values joined with ", "; no Set-Cookie.
+   *
+   * @generated from field: map<string, string> headers = 2;
+   */
+  headers: { [key: string]: string };
+
+  /**
+   * @generated from field: bytes body = 3;
+   */
+  body: Uint8Array;
+
+  /**
+   * The URL answered, after redirects.
+   *
+   * @generated from field: string url = 4;
+   */
+  url: string;
+
+  /**
+   * The status's text ("Not Found"), without the code.
+   *
+   * @generated from field: string status_text = 5;
+   */
+  statusText: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.FetchPageResponse.
+ * Use `create(FetchPageResponseSchema)` to create a new message.
+ */
+export const FetchPageResponseSchema: GenMessage<FetchPageResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 23);
+
+/**
+ * @generated from message codefoundry.v1.ReportPageRequest
+ */
+export type ReportPageRequest = Message<"codefoundry.v1.ReportPageRequest"> & {
+  /**
+   * A plugin's page, as it is mounted. Only the window's credential is heard.
+   *
+   * @generated from field: codefoundry.v1.PageRef page = 1;
+   */
+  page?: PageRef | undefined;
+
+  /**
+   * @generated from field: repeated codefoundry.v1.PageError errors = 2;
+   */
+  errors: PageError[];
+};
+
+/**
+ * Describes the message codefoundry.v1.ReportPageRequest.
+ * Use `create(ReportPageRequestSchema)` to create a new message.
+ */
+export const ReportPageRequestSchema: GenMessage<ReportPageRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 24);
+
+/**
+ * @generated from message codefoundry.v1.ReportPageResponse
+ */
+export type ReportPageResponse = Message<"codefoundry.v1.ReportPageResponse"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.ReportPageResponse.
+ * Use `create(ReportPageResponseSchema)` to create a new message.
+ */
+export const ReportPageResponseSchema: GenMessage<ReportPageResponse> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_page, 25);
+
+/**
+ * @generated from message codefoundry.v1.PageBackendRequest
+ */
+export type PageBackendRequest = Message<"codefoundry.v1.PageBackendRequest"> & {
+  /**
+   * A plugin's page, as it is mounted. Only the window's credential is heard.
+   *
+   * @generated from field: codefoundry.v1.PageRef page = 1;
+   */
+  page?: PageRef | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string input_json = 3;
+   */
+  inputJson: string;
+
+  /**
+   * What the tab that the page is in shows, as SurfaceActRequest.context.
+   *
+   * @generated from field: codefoundry.v1.UiContext context = 4;
+   */
+  context?: UiContext | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.PageBackendRequest.
+ * Use `create(PageBackendRequestSchema)` to create a new message.
+ */
+export const PageBackendRequestSchema: GenMessage<PageBackendRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 26);
+
+/**
+ * @generated from message codefoundry.v1.PageBackendResponse
+ */
+export type PageBackendResponse = Message<"codefoundry.v1.PageBackendResponse"> & {
+  /**
+   * @generated from field: string data_json = 1;
+   */
+  dataJson: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.PageBackendResponse.
+ * Use `create(PageBackendResponseSchema)` to create a new message.
+ */
+export const PageBackendResponseSchema: GenMessage<PageBackendResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 27);
 
 /**
  * How a thread came to own a page.
@@ -1123,8 +1206,9 @@ export const PageOwnerSourceSchema: GenEnum<PageOwnerSource> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_page, 0);
 
 /**
- * PageService answers for the HTML pages the GUI shows in frames: which threads own a page
- * file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
+ * PageService answers for the pages the GUI shows: for an HTML page, which threads own its file,
+ * whether it is trusted, and the cf.storage and cf.fetch of a trusted one; for a plugin's page,
+ * its preferences, fetches, errors and backend (Store, Fetch, Report and Backend). A
  * trusted page has the whole page API, an untrusted one none of it, whichever thread owns
  * it. Only the user changes the trust (page.trust, CommandService.Invoke); a page a
  * thread's agent creates starts out trusted.
@@ -1161,17 +1245,6 @@ export const PageService: GenService<{
     output: typeof ReadArtifactResourceResponseSchema;
   },
   /**
-   * Everything that one view of a page watches, on one stream. As
-   * PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
-   *
-   * @generated from rpc codefoundry.v1.PageService.WatchArtifactResources
-   */
-  watchArtifactResources: {
-    methodKind: "server_streaming";
-    input: typeof WatchArtifactResourcesRequestSchema;
-    output: typeof WatchArtifactResourcesResponseSchema;
-  },
-  /**
    * HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
    * an empty message once it is held. A read that names the view may give the page what works
    * only while it is open (file.stat's url), and that ends with the stream.
@@ -1202,60 +1275,71 @@ export const PageService: GenService<{
     output: typeof ApproveArtifactActionResponseSchema;
   },
   /**
-   * PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-   * whichever thread the page acts for and whether or not a thread owns it, handed
-   * back to the page as it loads. PermissionDenied for a page that is not trusted.
+   * Store is what a page keeps for itself. An HTML page has one JSON object per page file
+   * (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
+   * back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
+   * has its preferences and what every page of its surface shares.
    *
-   * @generated from rpc codefoundry.v1.PageService.PageStorage
+   * @generated from rpc codefoundry.v1.PageService.Store
    */
-  pageStorage: {
+  store: {
     methodKind: "unary";
-    input: typeof PageFileStorageRequestSchema;
-    output: typeof PageFileStorageResponseSchema;
+    input: typeof StorePageRequestSchema;
+    output: typeof StorePageResponseSchema;
   },
   /**
-   * SetPageStorage sets or removes one key of a page's storage and returns the storage
-   * after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
-   * JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-   * PermissionDenied for a page that is not trusted.
-   *
-   * @generated from rpc codefoundry.v1.PageService.SetPageStorage
-   */
-  setPageStorage: {
-    methodKind: "unary";
-    input: typeof SetPageFileStorageRequestSchema;
-    output: typeof SetPageFileStorageResponseSchema;
-  },
-  /**
-   * ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+   * Fetch makes one HTTP request for a page (cf.fetch, and the page SDK's fetch): the daemon is not
    * subject to the browser's CORS check, so a page reaches an API that does not allow the pages
-   * origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
-   * a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
-   * file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+   * origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme; a
+   * request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page file
+   * or plugin (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
    * URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
    * destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
    * DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
-   * a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
-   * the request. With document_id, for the page SDK's fetch from a self-contained page, the id
-   * must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+   * a network error; PermissionDenied for an HTML page that is not trusted. Cancelling the call
+   * aborts the request. A self-contained page's document must be of the bytes the file has now,
+   * and a plugin's page must still be mounted: FailedPrecondition otherwise.
    *
-   * @generated from rpc codefoundry.v1.PageService.ProxyFetch
+   * @generated from rpc codefoundry.v1.PageService.Fetch
    */
-  proxyFetch: {
+  fetch: {
     methodKind: "unary";
-    input: typeof PageProxyFetchRequestSchema;
-    output: typeof PageProxyFetchResponseSchema;
+    input: typeof FetchPageRequestSchema;
+    output: typeof FetchPageResponseSchema;
   },
   /**
-   * The owner and document come from the verified mount. Only the secure
-   * field sends a value. Removal belongs to the host's Trust panel.
+   * Report says what went wrong in a plugin's page that the app shows, for the plugin's log and
+   * SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
    *
-   * @generated from rpc codefoundry.v1.PageService.ArtifactCredential
+   * @generated from rpc codefoundry.v1.PageService.Report
    */
-  artifactCredential: {
+  report: {
     methodKind: "unary";
-    input: typeof ArtifactCredentialRequestSchema;
-    output: typeof ArtifactCredentialResponseSchema;
+    input: typeof ReportPageRequestSchema;
+    output: typeof ReportPageResponseSchema;
+  },
+  /**
+   * Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
+   * address another plugin, instance or JSON-RPC method.
+   *
+   * @generated from rpc codefoundry.v1.PageService.Backend
+   */
+  backend: {
+    methodKind: "unary";
+    input: typeof PageBackendRequestSchema;
+    output: typeof PageBackendResponseSchema;
+  },
+  /**
+   * Credential checks one key of a page's secrets, fetches with it, or saves a value. The owner
+   * and document come from the verified page. Only the native secure field sends a value, and
+   * only the window's Page trust panel removes an HTML page's key.
+   *
+   * @generated from rpc codefoundry.v1.PageService.Credential
+   */
+  credential: {
+    methodKind: "unary";
+    input: typeof PageCredentialRequestSchema;
+    output: typeof PageCredentialResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_page, 0);

@@ -2,7 +2,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ChangePageWatchesRequestSchema, SettlePageWatchesRequestSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { ChangeDataRequestSchema, SettleDataRequestSchema } from "../src/gen/codefoundry/v1/data_pb";
 import { HOME } from "./filesystem";
 import { changePageWatches, settlePageWatches, watchPage } from "./pageWatches";
 import { World } from "./world";
@@ -18,13 +18,13 @@ it("says which message has what an action did, as the daemon does", async () => 
     const { values = [], number = 0n } = ((await stream.next()).value ?? {}) as { values?: { id: bigint; dataJson?: string }[]; number?: bigint };
     return { number, values: Object.fromEntries(values.map(({ id, dataJson = "null" }) => [String(id), JSON.parse(dataJson) as unknown])) };
   };
-  const settle = async () => (await settlePageWatches(world, create(SettlePageWatchesRequestSchema, { session: "s" }))).number;
+  const settle = async () => (await settlePageWatches(world, create(SettleDataRequestSchema, { session: "s" }))).number;
   const thread = [...world.threads.values()].find(t => !t.archivedAt && t.projectId && !t.createdBy);
   if (!thread) throw new Error("no thread");
   expect((await next()).number).toBe(0n);
   expect(await settle()).toBe(0n);
   const watch = (id: bigint, resource: string, args: object, select: string[]) => ({ id, resource, argsJson: JSON.stringify(args), select });
-  changePageWatches(world, create(ChangePageWatchesRequestSchema, { session: "s", start: [
+  changePageWatches(world, create(ChangeDataRequestSchema, { session: "s", start: [
     watch(1n, "thread.list", { thread: [thread.id], archived: "only" }, ["items.id"]), watch(2n, "thread.list", { thread: [thread.id] }, ["items.archivedAt"])] }));
   let last = 0n;
   for (const shown = new Set<string>(); shown.size < 2;) {
@@ -44,7 +44,7 @@ it("says which message has what an action did, as the daemon does", async () => 
   // The message is sent though the page has ended what it was about.
   world.archiveThread(thread.id, false);
   expect(await settle()).toBe(++last);
-  changePageWatches(world, create(ChangePageWatchesRequestSchema, { session: "s", end: [1n, 2n] }));
+  changePageWatches(world, create(ChangeDataRequestSchema, { session: "s", end: [1n, 2n] }));
   expect(await next()).toEqual({ number: last, values: {} });
   stop.at.abort();
   await stream.next();
