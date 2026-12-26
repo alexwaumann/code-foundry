@@ -313,9 +313,11 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	now := o.Now()
 	a.m.update(a.name, a, func(e *entry) {
+		// Before Running is published, which lets calls reach the plugin and their lines follow;
+		// and only when this actor is still the plugin's.
+		info.logs.add("host", "", "running")
 		e.state, e.startedAt, e.protocol, e.nextRestartAt = StateRunning, now, res.Protocol, time.Time{}
 	})
-	info.logs.add("host", "", "running")
 	a.armWakes(conn) // after initialized: the plugin re-arms its wake sources
 	// Its Init (which pushes its session environment) runs now; a spawn waits a moment.
 	settle := time.AfterFunc(cmp.Or(o.EnvSettle, envSettle), func() { closeOnce(envReady) })

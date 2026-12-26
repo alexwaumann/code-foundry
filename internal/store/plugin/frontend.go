@@ -41,10 +41,12 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	pkg := &frontendPackage{pageSession: a.pageSession, backgroundOwner: backgroundOwner, manifest: info.manifest, files: files, stop: a.stopCh}
 	now := a.m.opts.Now()
 	a.m.update(a.name, a, func(e *entry) {
+		// Before Running is published, which lets pages open and write lines of their own; and
+		// only when this actor is still the plugin's.
+		info.logs.add("host", "", fmt.Sprintf("ready: %d packaged assets", len(files)))
 		a.frontend = pkg
 		e.state, e.startedAt, e.protocol, e.nextRestartAt = StateRunning, now, info.manifest.Protocol, time.Time{}
 	})
-	info.logs.add("host", "", fmt.Sprintf("ready: %d packaged assets", len(files)))
 	<-a.stopCh
 	return nil
 }
