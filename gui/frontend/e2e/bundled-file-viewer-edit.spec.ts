@@ -195,7 +195,8 @@ test("a narrow pane keeps the pencil, the dot, Unsaved, Discard and Save in view
     header.getByRole("button", { name: "Discard", exact: true }),
     header.getByRole("button", { name: "Save", exact: true }),
   ];
-  expect(await header.evaluate(() => innerWidth)).toBeLessThan(340);
+  // The page takes the new width once the pane's resize reaches it.
+  await expect.poll(() => header.evaluate(() => innerWidth)).toBeLessThan(340);
   for (const part of parts) {
     // All of it inside the page, and nothing drawn over its middle.
     const seen = await part.evaluate((el) => {
