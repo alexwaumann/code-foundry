@@ -25,9 +25,19 @@ func artifactAction(op pageapi.Operation) bool {
 // that the page can do no more, and is asked no less, than its thread. yes is the page's own to a
 // command's question (command.Yes).
 func (m *Manager) ArtifactAction(name, args, caller, thread string, yes bool) (*PageAction, error) {
+	return m.artifactAction(name, args, actionCaller{name: caller, window: true, yes: yes, context: command.Context{Origin: command.OriginPage, ActiveThreadID: thread}})
+}
+
+// PageAct is ArtifactAction for a page's act on CommandService.Invoke, whose yes is asked again
+// when what it was given for has changed before it runs (actionCaller.reask).
+func (m *Manager) PageAct(name, args, caller, thread string, yes bool) (*PageAction, error) {
+	return m.artifactAction(name, args, actionCaller{name: caller, window: true, yes: yes, reask: true, context: command.Context{Origin: command.OriginPage, ActiveThreadID: thread}})
+}
+
+func (m *Manager) artifactAction(name, args string, by actionCaller) (*PageAction, error) {
 	op := m.operations[name]
-	if !artifactAction(op) || caller == "" {
+	if !artifactAction(op) || by.name == "" {
 		return nil, fmt.Errorf("%w: unavailable artifact action", ErrInvalidArgument)
 	}
-	return m.action(op, pageCall{args: args}, actionCaller{name: caller, window: true, yes: yes, context: command.Context{Origin: command.OriginPage, ActiveThreadID: thread}})
+	return m.action(op, pageCall{args: args}, by)
 }

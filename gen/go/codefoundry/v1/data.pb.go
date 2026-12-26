@@ -250,6 +250,188 @@ func (x *PluginPageRef) GetTabId() string {
 	return ""
 }
 
+// PageQuestion is what a page's act asks the user before it runs (CommandService.Invoke with a
+// page and a gesture). Only the window that called gets it, and draws the app's dialog over the
+// page from it; the page hears how its act ended and never the question.
+type PageQuestion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The id that the window's answer names (InvokeCommandRequest.answer).
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// What the user knows the page by.
+	Caller  string `protobuf:"bytes,2,opt,name=caller,proto3" json:"caller,omitempty"`
+	Title   string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	// The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
+	// a warning.
+	Label string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	Tone  string `protobuf:"bytes,6,opt,name=tone,proto3" json:"tone,omitempty"`
+	// Set instead of the texts above: the window asks which thread is to have this, does that with
+	// the app's own commands, and then answers yes.
+	Thread *ThreadWork `protobuf:"bytes,7,opt,name=thread,proto3" json:"thread,omitempty"`
+	// When the question ends unanswered, as a no: the window takes its dialog down by then.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PageQuestion) Reset() {
+	*x = PageQuestion{}
+	mi := &file_codefoundry_v1_data_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PageQuestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PageQuestion) ProtoMessage() {}
+
+func (x *PageQuestion) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_data_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PageQuestion.ProtoReflect.Descriptor instead.
+func (*PageQuestion) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *PageQuestion) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetCaller() string {
+	if x != nil {
+		return x.Caller
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetTone() string {
+	if x != nil {
+		return x.Tone
+	}
+	return ""
+}
+
+func (x *PageQuestion) GetThread() *ThreadWork {
+	if x != nil {
+		return x.Thread
+	}
+	return nil
+}
+
+func (x *PageQuestion) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+// ThreadWork is a pull request for a thread that the user picks, or for a new one.
+type ThreadWork struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Repo   string                 `protobuf:"bytes,1,opt,name=repo,proto3" json:"repo,omitempty"`
+	Number int32                  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	// link (thread.pr.link) or task (pr.task)
+	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
+	// For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+	// conversations, conflicts or behind).
+	Task          string `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ThreadWork) Reset() {
+	*x = ThreadWork{}
+	mi := &file_codefoundry_v1_data_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ThreadWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ThreadWork) ProtoMessage() {}
+
+func (x *ThreadWork) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_data_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ThreadWork.ProtoReflect.Descriptor instead.
+func (*ThreadWork) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ThreadWork) GetRepo() string {
+	if x != nil {
+		return x.Repo
+	}
+	return ""
+}
+
+func (x *ThreadWork) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *ThreadWork) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *ThreadWork) GetTask() string {
+	if x != nil {
+		return x.Task
+	}
+	return ""
+}
+
 type WatchDataRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Page  *PageRef               `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -264,7 +446,7 @@ type WatchDataRequest struct {
 
 func (x *WatchDataRequest) Reset() {
 	*x = WatchDataRequest{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[3]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -276,7 +458,7 @@ func (x *WatchDataRequest) String() string {
 func (*WatchDataRequest) ProtoMessage() {}
 
 func (x *WatchDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[3]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -289,7 +471,7 @@ func (x *WatchDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDataRequest.ProtoReflect.Descriptor instead.
 func (*WatchDataRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{3}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WatchDataRequest) GetPage() *PageRef {
@@ -334,7 +516,7 @@ type WatchDataResponse struct {
 
 func (x *WatchDataResponse) Reset() {
 	*x = WatchDataResponse{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -346,7 +528,7 @@ func (x *WatchDataResponse) String() string {
 func (*WatchDataResponse) ProtoMessage() {}
 
 func (x *WatchDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -359,7 +541,7 @@ func (x *WatchDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDataResponse.ProtoReflect.Descriptor instead.
 func (*WatchDataResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{4}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WatchDataResponse) GetValues() []*PageWatchValue {
@@ -401,7 +583,7 @@ type ChangeDataRequest struct {
 
 func (x *ChangeDataRequest) Reset() {
 	*x = ChangeDataRequest{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -413,7 +595,7 @@ func (x *ChangeDataRequest) String() string {
 func (*ChangeDataRequest) ProtoMessage() {}
 
 func (x *ChangeDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -426,7 +608,7 @@ func (x *ChangeDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeDataRequest.ProtoReflect.Descriptor instead.
 func (*ChangeDataRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ChangeDataRequest) GetSession() string {
@@ -458,7 +640,7 @@ type ChangeDataResponse struct {
 
 func (x *ChangeDataResponse) Reset() {
 	*x = ChangeDataResponse{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +652,7 @@ func (x *ChangeDataResponse) String() string {
 func (*ChangeDataResponse) ProtoMessage() {}
 
 func (x *ChangeDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +665,7 @@ func (x *ChangeDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeDataResponse.ProtoReflect.Descriptor instead.
 func (*ChangeDataResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{8}
 }
 
 type SettleDataRequest struct {
@@ -503,7 +685,7 @@ type SettleDataRequest struct {
 
 func (x *SettleDataRequest) Reset() {
 	*x = SettleDataRequest{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +697,7 @@ func (x *SettleDataRequest) String() string {
 func (*SettleDataRequest) ProtoMessage() {}
 
 func (x *SettleDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +710,7 @@ func (x *SettleDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleDataRequest.ProtoReflect.Descriptor instead.
 func (*SettleDataRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SettleDataRequest) GetSession() string {
@@ -564,7 +746,7 @@ type SettleDataResponse struct {
 
 func (x *SettleDataResponse) Reset() {
 	*x = SettleDataResponse{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +758,7 @@ func (x *SettleDataResponse) String() string {
 func (*SettleDataResponse) ProtoMessage() {}
 
 func (x *SettleDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +771,7 @@ func (x *SettleDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettleDataResponse.ProtoReflect.Descriptor instead.
 func (*SettleDataResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SettleDataResponse) GetNumber() uint64 {
@@ -613,7 +795,7 @@ type PageWatch struct {
 
 func (x *PageWatch) Reset() {
 	*x = PageWatch{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -625,7 +807,7 @@ func (x *PageWatch) String() string {
 func (*PageWatch) ProtoMessage() {}
 
 func (x *PageWatch) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -638,7 +820,7 @@ func (x *PageWatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageWatch.ProtoReflect.Descriptor instead.
 func (*PageWatch) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PageWatch) GetId() uint64 {
@@ -691,7 +873,7 @@ type PageWatchValue struct {
 
 func (x *PageWatchValue) Reset() {
 	*x = PageWatchValue{}
-	mi := &file_codefoundry_v1_data_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +885,7 @@ func (x *PageWatchValue) String() string {
 func (*PageWatchValue) ProtoMessage() {}
 
 func (x *PageWatchValue) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_data_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_data_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +898,7 @@ func (x *PageWatchValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageWatchValue.ProtoReflect.Descriptor instead.
 func (*PageWatchValue) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_data_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PageWatchValue) GetId() uint64 {
@@ -781,7 +963,23 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x15\n" +
-	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\x8a\x01\n" +
+	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\xff\x01\n" +
+	"\fPageQuestion\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\x12\x14\n" +
+	"\x05label\x18\x05 \x01(\tR\x05label\x12\x12\n" +
+	"\x04tone\x18\x06 \x01(\tR\x04tone\x122\n" +
+	"\x06thread\x18\a \x01(\v2\x1a.codefoundry.v1.ThreadWorkR\x06thread\x129\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"j\n" +
+	"\n" +
+	"ThreadWork\x12\x12\n" +
+	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x1c\n" +
+	"\toperation\x18\x03 \x01(\tR\toperation\x12\x12\n" +
+	"\x04task\x18\x04 \x01(\tR\x04task\"\x8a\x01\n" +
 	"\x10WatchDataRequest\x12+\n" +
 	"\x04page\x18\x01 \x01(\v2\x17.codefoundry.v1.PageRefR\x04page\x12\x18\n" +
 	"\asession\x18\x02 \x01(\tR\asession\x12/\n" +
@@ -832,42 +1030,46 @@ func file_codefoundry_v1_data_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_data_proto_rawDescData
 }
 
-var file_codefoundry_v1_data_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_codefoundry_v1_data_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_codefoundry_v1_data_proto_goTypes = []any{
 	(*PageRef)(nil),               // 0: codefoundry.v1.PageRef
 	(*HtmlPageRef)(nil),           // 1: codefoundry.v1.HtmlPageRef
 	(*PluginPageRef)(nil),         // 2: codefoundry.v1.PluginPageRef
-	(*WatchDataRequest)(nil),      // 3: codefoundry.v1.WatchDataRequest
-	(*WatchDataResponse)(nil),     // 4: codefoundry.v1.WatchDataResponse
-	(*ChangeDataRequest)(nil),     // 5: codefoundry.v1.ChangeDataRequest
-	(*ChangeDataResponse)(nil),    // 6: codefoundry.v1.ChangeDataResponse
-	(*SettleDataRequest)(nil),     // 7: codefoundry.v1.SettleDataRequest
-	(*SettleDataResponse)(nil),    // 8: codefoundry.v1.SettleDataResponse
-	(*PageWatch)(nil),             // 9: codefoundry.v1.PageWatch
-	(*PageWatchValue)(nil),        // 10: codefoundry.v1.PageWatchValue
-	(*StreamHeartbeat)(nil),       // 11: codefoundry.v1.StreamHeartbeat
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*PageQuestion)(nil),          // 3: codefoundry.v1.PageQuestion
+	(*ThreadWork)(nil),            // 4: codefoundry.v1.ThreadWork
+	(*WatchDataRequest)(nil),      // 5: codefoundry.v1.WatchDataRequest
+	(*WatchDataResponse)(nil),     // 6: codefoundry.v1.WatchDataResponse
+	(*ChangeDataRequest)(nil),     // 7: codefoundry.v1.ChangeDataRequest
+	(*ChangeDataResponse)(nil),    // 8: codefoundry.v1.ChangeDataResponse
+	(*SettleDataRequest)(nil),     // 9: codefoundry.v1.SettleDataRequest
+	(*SettleDataResponse)(nil),    // 10: codefoundry.v1.SettleDataResponse
+	(*PageWatch)(nil),             // 11: codefoundry.v1.PageWatch
+	(*PageWatchValue)(nil),        // 12: codefoundry.v1.PageWatchValue
+	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
+	(*StreamHeartbeat)(nil),       // 14: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_data_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.PageRef.html:type_name -> codefoundry.v1.HtmlPageRef
 	2,  // 1: codefoundry.v1.PageRef.plugin:type_name -> codefoundry.v1.PluginPageRef
-	0,  // 2: codefoundry.v1.WatchDataRequest.page:type_name -> codefoundry.v1.PageRef
-	9,  // 3: codefoundry.v1.WatchDataRequest.start:type_name -> codefoundry.v1.PageWatch
-	10, // 4: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
-	11, // 5: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	9,  // 6: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
-	12, // 7: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
-	3,  // 8: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
-	5,  // 9: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
-	7,  // 10: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
-	4,  // 11: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
-	6,  // 12: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
-	8,  // 13: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	4,  // 2: codefoundry.v1.PageQuestion.thread:type_name -> codefoundry.v1.ThreadWork
+	13, // 3: codefoundry.v1.PageQuestion.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: codefoundry.v1.WatchDataRequest.page:type_name -> codefoundry.v1.PageRef
+	11, // 5: codefoundry.v1.WatchDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	12, // 6: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
+	14, // 7: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	11, // 8: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	13, // 9: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
+	5,  // 10: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
+	7,  // 11: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
+	9,  // 12: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
+	6,  // 13: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
+	8,  // 14: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
+	10, // 15: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_data_proto_init() }
@@ -886,7 +1088,7 @@ func file_codefoundry_v1_data_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_data_proto_rawDesc), len(file_codefoundry_v1_data_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

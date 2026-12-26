@@ -63,7 +63,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "thread.pr.link": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
 };
 
-function checkedArgs(name: string, json: string, thread?: string): Args {
+export function checkedArgs(name: string, json: string, thread?: string): Args {
   const args = declaredArgs(name, json, thread) as Args;
   const declared = pageOperations.get(name)?.args ?? {};
   const why = refused[name]?.(args);
@@ -92,15 +92,15 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
 }
 
 /** Who calls: the context the command runs with, and the file of the File tab of a plugin's view (Context.ViewFile), which only the plugin store says. */
-type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string };
+export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string };
 const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {});
 
 /** An action that is done, or that asks first. */
-interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
+export interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
 
 // One call as internal/store/plugin runs it: yes is the user's answer to the question it had.
 // The page's own (said) answers a command's question alone.
-type Run = (yes: boolean, signal: AbortSignal) => Promise<Outcome>;
+export type Run = (yes: boolean, signal: AbortSignal) => Promise<Outcome>;
 
 const dataJson = (name: string, value: unknown) => {
   const data = declaredResult(name, value);
@@ -185,7 +185,7 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
   };
 }
 
-function running(world: World, name: string, args: Args, by: By, said: boolean): Run {
+export function running(world: World, name: string, args: Args, by: By, said: boolean): Run {
   return name === "plugin.menu.run" ? byMenu(world, args, by, said)
     : isOwnTab(name) ? ownTab(world, name, args, by)
     : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)

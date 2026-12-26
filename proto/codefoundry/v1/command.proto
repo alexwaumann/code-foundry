@@ -199,20 +199,36 @@ message InvokeCommandRequest {
   // A page's or a plugin's yes to that question, given before anybody asked. It answers what
   // the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
   bool yes = 5;
-  // The page that the window shows and that reads: the call is then the page's read of the
-  // operation called name, as its kind of page may read it (an HTML page's owners' sandbox, a
-  // plugin page's instance, grant and tab), with the page's argument object in args_json and
-  // args and context empty. Only the app's window names a page; any other credential is
-  // PermissionDenied. A call with a page is a read: a name that is no read for that page is
-  // refused, as a page's read of an action always was.
+  // The page that the window shows, for which it calls: the call is then the page's own, of
+  // the operation called name, as its kind of page may call it (an HTML page's owners and trust,
+  // a plugin page's instance, grant and tab), with the page's argument object in args_json and
+  // args empty. Only the app's window names a page; any other credential is PermissionDenied.
+  // Without gesture it is the page's read: a name that is no read for that page is refused, as
+  // a page's read of an action always was, and context, confirmed and yes are refused.
   PageRef page = 6;
   // The page's argument object, as JSON; "" for none. Only with page.
   string args_json = 7;
-  // The paths of the fields wanted, none for the whole value. Only with page.
+  // The paths of the fields wanted, none for the whole value. Only with a page's read.
   repeated string select = 8;
-  // 9 is for the page's gesture, which an act of the page will carry and a read never does:
-  // what tells a page's act from its read is the request, not only the command's kind.
-  reserved 9;
+  // The page's act: the window saw the page's own click or key just before (its PageGesture),
+  // which an act carries and a read never does. A read's name runs as the page's read; an action
+  // or a navigation runs, or waits for the user (InvokeCommandResponse.asked). Of context only
+  // active_thread_id is taken: the thread the page acts for, which counts only while it is one of
+  // the page's owners and live, and is otherwise none (an HTML page's; a plugin's page acts in
+  // its instance's context). yes is the page's own, as without a page.
+  bool gesture = 9;
+  // The user's answer to a question that a page's act asked (InvokeCommandResponse.asked), with
+  // the page that asked and nothing else: no name, args, context, yes or gesture. A yes runs the
+  // call that was asked about, as it was then, and answers what that call answers; a no ends it.
+  // A question is answered once: an id that is not open, or that another page asked, is
+  // NotFound.
+  PageAnswer answer = 10;
+}
+
+// PageAnswer is the user's answer to a page's question.
+message PageAnswer {
+  string request_id = 1;
+  bool allow = 2;
 }
 
 // A command's --watch: its name, its arguments and who asks, as for Invoke.
@@ -255,6 +271,9 @@ message InvokeCommandResponse {
   // it from here when result_json is not the layout's own (composer.open gives a page's
   // navigation result); it is in no public answer either.
   string layout_tab = 6;
+  // A page's act that waits for the user's answer (InvokeCommandRequest.gesture): nothing has
+  // run, and every field above is empty. The window answers it with InvokeCommandRequest.answer.
+  PageQuestion asked = 7;
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.

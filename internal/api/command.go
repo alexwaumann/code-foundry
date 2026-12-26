@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -89,8 +90,8 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if req.Msg.GetPage() != nil {
 		return h.invokePage(ctx, req.Msg)
 	}
-	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json and select are a page's, which names its page"))
+	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture and answer are a page's, which names its page"))
 	}
 	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
 		return nil, err
@@ -107,10 +108,10 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab}), nil
 }
 
-// invokePage is a page's one-shot read by its name, which only the window asks for. The page's
-// read answers to its page, never to a context or arguments that the window sends, so a call
-// with either is refused rather than have them ignored. It has no other way to act: a name
-// that is no read for its page is refused (readPage).
+// invokePage is a call for a page, which only the window makes: the page's one-shot read by its
+// name, its act after a gesture (page_act.go), or the user's answer to the question of an act.
+// Each answers to its page, never to a context or arguments that the window sends beside what it
+// takes, so a call with more is refused rather than have it ignored.
 func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*connect.Response[v1.InvokeCommandResponse], error) {
 	if h.pageReads == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no page is read here"))
@@ -119,14 +120,42 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page"))
+	var res *v1.InvokeCommandResponse
+	switch {
+	case q.GetAnswer() != nil:
+		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetGesture() {
+			return nil, errPageAnswer
+		}
+		res, err = h.pageReads.answerPage(ctx, doc, mounted, q.GetAnswer())
+	case q.GetGesture():
+		thread := q.GetContext().GetActiveThreadId()
+		if len(q.GetArgs()) > 0 || len(q.GetSelect()) > 0 || q.GetConfirmed() || !proto.Equal(q.GetContext(), threadContext(q.GetContext())) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's act takes its arguments in args_json, and of a context only the thread it acts for"))
+		}
+		if thread != "" && mounted != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a plugin's page acts in its own context, which names its thread"))
+		}
+		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, q.GetYes())
+	default:
+		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page"))
+		}
+		var data string
+		data, err = h.pageReads.readPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), q.GetSelect())
+		res = &v1.InvokeCommandResponse{ResultJson: data}
 	}
-	data, err := h.pageReads.readPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), q.GetSelect())
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.InvokeCommandResponse{ResultJson: data}), nil
+	return connect.NewResponse(res), nil
+}
+
+// threadContext is c with nothing but its thread, nil for a c that has none.
+func threadContext(c *v1.UiContext) *v1.UiContext {
+	if c == nil {
+		return nil
+	}
+	return &v1.UiContext{ActiveThreadId: c.GetActiveThreadId()}
 }
 
 // Watch follows the read of a command's name with the command's arguments (command --watch).

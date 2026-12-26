@@ -62,7 +62,7 @@ func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time
 			delete(a.active, key)
 			return
 		}
-		q.ID = rand.Text()
-		a.active[key] = actionSlot{question: q, expires: now.Add(2 * time.Minute)}
+		q.ID, q.Expires = rand.Text(), now.Add(2*time.Minute)
+		a.active[key] = actionSlot{question: q, expires: q.Expires}
 	}, nil
 }

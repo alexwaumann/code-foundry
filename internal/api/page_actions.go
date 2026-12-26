@@ -22,6 +22,8 @@ import (
 // plugin's page has.
 type ArtifactActor interface {
 	ArtifactAction(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
+	// PageAct is ArtifactAction for a page's act on CommandService.Invoke (page_act.go).
+	PageAct(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
 }
 
 // LiveThread reports whether a thread is there and not archived: one a page may act for.

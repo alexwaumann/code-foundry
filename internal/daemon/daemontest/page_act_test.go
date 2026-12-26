@@ -1,0 +1,168 @@
+package daemontest
+
+import (
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/client"
+)
+
+// actingPages are the two kinds of page that the window shows: a trusted HTML file, and the file
+// viewer's page of a file, which the window opened. The view is open until the test ends.
+func actingPages(t *testing.T, d *Daemon) (html, plugin *v1.PageRef) {
+	t.Helper()
+	p := openPage(t, d)
+	d.Write(t, "app/notes.txt", "Tables and lists\n", 0o600)
+	d.command(t, true, "plugin.enable", map[string]any{"plugin": "file-viewer"})
+	stream, err := d.Client.Page.Open(t.Context(), openView(&v1.SurfaceRef{Plugin: "file-viewer", Surface: "file", Target: "file:" + d.Root + "/app/notes.txt"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Close() })
+	var shown *v1.SurfaceView
+	for shown == nil && stream.Receive() {
+		if v := stream.Msg().GetPlugin().GetView(); v.GetPreferencesId() != "" {
+			shown = v
+		}
+	}
+	if shown == nil {
+		t.Fatalf("no view: %v", stream.Err())
+	}
+	return p.ref(),
+		&v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: shown.GetInstance(), Binding: shown.GetPreferencesId(), Version: shown.GetVersion()}}}
+}
+
+// Only the window acts for a page, and answers a page's question: the question is the window's,
+// which no list shows and no other caller answers, not even the user's own CLI.
+func TestWhoActsForAPage(t *testing.T) {
+	d := Start(t, nil)
+	w := &world{Daemon: d, t: t, ids: map[string]string{"Root": d.Root}}
+	repo("app")(t, w)
+	project := at(t, d.command(t, true, "project.add", map[string]any{"path": d.Root + "/app"}), "id")
+	claude("text-table.jsonl")(t, w)
+	worker := at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": "Worker"}), "thread.id")
+	html, plugin := actingPages(t, d)
+	pages := map[string]*v1.PageRef{"an HTML page": html, "a plugin's page": plugin}
+	// worktree.cleanup asks before every run, and finds nothing to clean.
+	act := func(c *client.Client, ref *v1.PageRef) (*v1.InvokeCommandResponse, error) {
+		res, err := c.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "worktree.cleanup", Page: ref, ArgsJson: `{"project":"` + project + `"}`, Gesture: true}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	answer := func(c *client.Client, ref *v1.PageRef, id string) (*v1.InvokeCommandResponse, error) {
+		res, err := c.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Page: ref, Answer: &v1.PageAnswer{RequestId: id, Allow: true}}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	questions := map[string]string{}
+	for kind, ref := range pages {
+		res, err := act(d.Client, ref)
+		if err != nil || res.GetAsked().GetId() == "" {
+			t.Fatalf("the window's act of %s: %v %v", kind, res, err)
+		}
+		questions[kind] = res.GetAsked().GetId()
+	}
+
+	const notWindow = "only the app's window"
+	const search = "not allowed for agent search's credential"
+	for _, tc := range []struct {
+		who   string
+		as    func() *client.Client
+		words string
+	}{
+		{"the user's CLI", func() *client.Client { return client.New(d.Paths) }, notWindow},
+		{"a thread", func() *client.Client { return d.as(t, worker) }, notWindow},
+		{"an agent search", func() *client.Client { claude()(t, w); agentSearch(t, w); return d.as(t, "search") }, search},
+	} {
+		t.Run(tc.who, func(t *testing.T) {
+			as := tc.as()
+			refused := func(call string, err error) {
+				t.Helper()
+				if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), tc.words) {
+					t.Errorf("%s: %v, want PermissionDenied saying %q", call, err, tc.words)
+				}
+			}
+			for kind, ref := range pages {
+				_, err := act(as, ref)
+				refused(kind+" acts", err)
+				_, err = answer(as, ref, questions[kind])
+				refused(kind+" answers", err)
+			}
+		})
+	}
+
+	// The user's own CLI answers the requests of threads, but a page's question is in none of
+	// them: request.list has nothing of it, and request.answer does not find it.
+	cli := client.New(d.Paths)
+	for kind, id := range questions {
+		list, err := invoke(t, cli, &v1.InvokeCommandRequest{Name: "request.list", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}, nil)
+		if err != nil || strings.Contains(list, id) {
+			t.Errorf("request.list shows %s's question: %s %v", kind, list, err)
+		}
+		_, err = invoke(t, cli, &v1.InvokeCommandRequest{Name: "request.answer", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}, map[string]any{"id": id, "decision": "allow"})
+		if connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("request.answer of %s's question: %v", kind, err)
+		}
+	}
+
+	// The window's yes runs it, once, and leaves no gap before the page asks again.
+	for kind, ref := range pages {
+		if res, err := answer(d.Client, ref, questions[kind]); err != nil || res.GetAsked() != nil {
+			t.Errorf("the window's yes for %s: %v %v", kind, res, err)
+		}
+		if _, err := answer(d.Client, ref, questions[kind]); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("a second yes for %s: %v", kind, err)
+		}
+		if res, err := act(d.Client, ref); err != nil || res.GetAsked() == nil {
+			t.Errorf("%s acts again after a yes: %v %v", kind, res, err)
+		}
+	}
+}
+
+// What a plugin's page watches shows what its act changed by the time the act resolves, as the
+// table holds an HTML page's acts to (TestActions).
+func TestAPluginPageReadsItsAct(t *testing.T) {
+	d := Start(t, nil)
+	_, ref := actingPages(t, d)
+	const session = "plugin-act"
+	stream, err := d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: session, Page: ref}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	if !stream.Receive() {
+		t.Fatal(stream.Err())
+	}
+	if _, err := d.Data.Change(t.Context(), connect.NewRequest(&v1.ChangeDataRequest{Session: session, Start: []*v1.PageWatch{{Id: 1, Resource: "memory.list", ArgsJson: "{}"}}})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "memory.add", Page: ref, ArgsJson: `{"text":"Likes tables"}`, Gesture: true}))
+	if err != nil || res.Msg.GetAsked() != nil {
+		t.Fatalf("memory.add: %v", err)
+	}
+	settled, err := d.Data.Settle(t.Context(), connect.NewRequest(&v1.SettleDataRequest{Session: session, Action: "memory.add"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shows := ""
+	for n := uint64(0); n < settled.Msg.GetNumber(); {
+		if !stream.Receive() {
+			t.Fatalf("message %d never came: %v", settled.Msg.GetNumber(), stream.Err())
+		}
+		m := stream.Msg()
+		n = max(n, m.GetNumber())
+		for _, v := range m.GetValues() {
+			shows = v.GetDataJson()
+		}
+	}
+	if !strings.Contains(shows, "Likes tables") {
+		t.Fatalf("memory.list shows %s when memory.add resolved", shows)
+	}
+}

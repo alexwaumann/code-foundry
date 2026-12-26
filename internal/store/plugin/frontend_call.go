@@ -34,6 +34,9 @@ type FrontendCall struct {
 	// Tab is the layout tab that the window shows the page in, for a call it relays (Window): a
 	// file that the user showed in that tab is its view's to read (FileGrants).
 	Tab string
+	// Reask: the page's act on CommandService.Invoke, whose yes is asked again when what it was
+	// given for has changed before it runs (actionCaller.reask). Never from the wire.
+	Reask bool
 }
 
 // FrontendResult distinguishes an operation that ran from a pending confirmation, which is
@@ -108,6 +111,16 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 		return pageCaller{}, staleVersionError{}
 	}
 	return pageCaller{in: in, page: pg, actor: e.actor, name: displayName(e.manifest), uctx: uctx}, nil
+}
+
+// MountedPage is the page that req names while it is mounted: key is the same for every tab of
+// its plugin's view, and open ends with the page.
+func (m *Manager) MountedPage(req FrontendCall) (key string, open context.Context, err error) {
+	g, err := m.callingPage(req)
+	if err != nil {
+		return "", nil, err
+	}
+	return g.in.plugin + "\x00" + g.in.surfaceID, g.page.open(), nil
 }
 
 // pageOperation is the operation called name, if g's page may run it.
@@ -237,7 +250,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
 	by := a.caller(uctx)
-	by.name, by.window, by.yes = g.name, req.Interactive, req.Yes
+	by.name, by.window, by.yes, by.reask = g.name, req.Interactive, req.Yes, req.Reask
 	// The tab's file, which the daemon knows and the page never says: only a view's own call has it.
 	by.context.ViewFile = g.file
 	act, err := m.action(spec, g.call(req), by)

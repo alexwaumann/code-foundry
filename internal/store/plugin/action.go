@@ -232,8 +232,9 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 		res, err := m.invoke(ctx, by, c.name, args, agreed)
 		var ce *command.ConfirmError
 		// A question with Args or Declined is about something that the command has done in
-		// part already, which no declared action has an answer for.
-		if !agreed && errors.As(err, &ce) && ce.Command == c.name && len(ce.Args) == 0 && ce.Declined == nil {
+		// part already, which no declared action has an answer for. After a yes, the command
+		// asks only when what it was asked about has changed since (Command.AskedAgain).
+		if (!agreed || by.reask) && errors.As(err, &ce) && ce.Command == c.name && len(ce.Args) == 0 && ce.Declined == nil {
 			bound := maps.Clone(args)
 			maps.Copy(bound, ce.Bind)
 			return stepResult{
@@ -407,6 +408,10 @@ type actionCaller struct {
 	// yes: the page or the plugin says yes to a command's question up front (command.Yes).
 	// What else there is to ask stays: an Asker's question, and which thread (ToThread).
 	yes bool
+	// reask: a yes that no longer covers what the command would ask now is a new question, and
+	// not the command's refusal. Only the page acts of CommandService.Invoke ask again; the
+	// window's older ways of a page's act take the refusal.
+	reask bool
 }
 
 // PageAction is an action or a navigation that a page has asked for, checked and not done yet.
@@ -436,7 +441,9 @@ type FrontendConfirmation struct {
 	ID, Caller string
 	Question
 	// Yes is the action as the user was asked about it, to run if they agree.
-	Yes     *PageAction
+	Yes *PageAction
+	// Expires is when a mounted page lets go of Yes, zero for a question that keeps it.
+	Expires time.Time
 	confirm *commandConfirm
 }
 

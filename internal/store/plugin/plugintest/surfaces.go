@@ -25,9 +25,11 @@ type Surfaces struct {
 	// Refuse, when set, is WatchSurface's error for a ref that it is given, nil for none.
 	Refuse func(plugin.SurfaceRef) error
 	// Detached, when set, is Attachable's error for an instance and caller, nil for none.
-	Detached    func(instance string, window bool) error
-	Backend     func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
-	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
+	Detached func(instance string, window bool) error
+	Backend  func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
+	Call     func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
+	// Mount is MountedPage; nil keeps every page mounted.
+	Mount       func(plugin.FrontendCall) (string, context.Context, error)
 	Prefetch    func(context.Context, plugin.DataCall) error
 	Preferences func(string, string, *string) (string, error)
 	Shared      func(string, string, *string) (string, error)
@@ -246,6 +248,15 @@ func (s *Surfaces) PrefetchData(ctx context.Context, c plugin.DataCall) error {
 		return plugin.ErrFailedPrecondition
 	}
 	return s.Prefetch(ctx, c)
+}
+
+// MountedPage implements plugin.Surfaces: Mounted, or every page mounted for good, its tabs
+// counted as its instance.
+func (s *Surfaces) MountedPage(req plugin.FrontendCall) (string, context.Context, error) {
+	if s.Mount != nil {
+		return s.Mount(req)
+	}
+	return req.Instance, context.Background(), nil
 }
 
 // CallFrontend implements plugin.Surfaces.

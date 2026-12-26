@@ -86,7 +86,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
    keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
    `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59); a page that is shown, of either kind, on
-   `Page.Open` (59 to 57); a page's one-shot reads, of either kind, by name on `Command.Invoke` with its `PageRef` (57 to 56).
+   `Page.Open` (59 to 57); a page's one-shot reads, of either kind, by name on `Command.Invoke` with its `PageRef` (57 to
+   56); a page's acts, by name on `Command.Invoke` with the gesture, and the user's answer to what one asks there (56: no
+   page calls them yet).
 5. **With each built-in view:** its own RPCs go when the original does.
 
 ## The page bridge
@@ -105,20 +107,24 @@ artifact and document of a self-contained one) or a plugin's page as it is mount
 | `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | yes |
 | `Command.Invoke` with a `PageRef`: a page's read by name | `Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend` | yes |
 | `Plugin.PrefetchResource` with a `PageRef`: a page's own read ahead | the `prefetch` of both | yes |
+| `Command.Invoke` with a `PageRef` and the gesture: a page's act; with an `answer`, the user's answer to the page's question | `Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`, and the acts and approvals of `Plugin.CallFrontend` | the call; no page uses it yet |
 
-A call with a `PageRef` is a read: it carries no gesture, and a name that is no read for its page is refused. Next, the
-page's acts come onto `Command.Invoke` with the gesture, and `cf.run`, `cf.invoke` and `cfView.invoke` move onto it one at a
-time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction` and `Plugin.CallFrontend` go). Every one of the nine but
-`Page.Open` is refused to a thread.
+A call with a `PageRef` and no gesture is a read, and a name that is no read for its page is refused. With the gesture it is
+an act, which takes `args_json` through the encoder of `cf.invoke`, so that an unknown key or a wrong type is refused before
+anything is asked; a read's name with the gesture is still a read. Next, `cf.run`, `cf.invoke` and `cfView.invoke` move onto
+it one at a time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction` and `Plugin.CallFrontend` go). Every one of the
+nine but `Page.Open` is refused to a thread.
 
-How a page acts, once all three are on `Command.Invoke`:
+How a page acts on `Command.Invoke` (`internal/api/page_act.go`, the questions in `page_asks.go`):
 
-| | Planned |
+| | Built |
 | --- | --- |
-| The question | A request in the queue, bound to its call. Only the window's credential sees it or answers it. The yes runs exactly the bound call, after the page's trust, its document or mounted version and its thread are checked again: if one changed, nothing runs and the page hears why. It is the guarded dialog over the page, and not in the bell, the thread's strip or Needs you |
-| Its limits | One open question, 5 s after a no, and 3 a minute, for every page, counted per page (an HTML page by path, a plugin's by plugin and view), so a reload or a second tab does not start them afresh |
-| The press | A real click or key for all (`PageGesture`); a framed page's mark comes from the app's own script in the frame. A call that ran without one is refused `gesture`, which says to start it from the click |
-| The thread it acts for | One of the page's owners and live, else none; a page whose owners are none of them live or rightly named is judged by the strictest of its owners' permission modes and the user's default |
+| The question | Comes back as `asked` on the act's own response, with every result field empty and the time it ends. It is held in the daemon's memory, bound to its call, and answered on `Command.Invoke` with the same page and an `answer` (its id, and allow or not), which takes no name, arguments or context. Only the window's credential is given it or answers it: it is in no request list, `request.answer` does not find it, and it is not in the bell, the thread's strip or Needs you. An answer works once; another page's, or a second one, is told it is not found. The yes runs exactly the bound call, after the page's trust, its document or mounted version and its thread are checked again: if the thread changed the call is judged again, and if the rest changed nothing runs and the page hears why. If the call then asks something the dialog did not say, the user is asked again |
+| How it ends unanswered | After 2 minutes, when trust is taken back, when a self-contained page is edited, or when the page closes: the view that its `Page.Open` holds ends, or a plugin's view is unmounted. An HTML page in a frame that holds no view of its own (it read no `file.stat`) has no end that the daemon sees, so its question ends only by the first three. An end counts as a no |
+| Its limits | One open question, 5 s after a no, and 3 noes a minute, for every page, counted per page (an HTML page by path, a plugin's by plugin and view), so a reload or a second tab does not start them afresh. A yes leaves no gap. The time the user takes to answer is not the call's: a long call keeps its own limits from when it runs |
+| `yes` | Answers a command's own question, as `command.Yes` does, and never a ⚿ question or the consent to run somebody's code |
+| The press | Planned with `cf.run`: a real click or key for all (`PageGesture`); a framed page's mark comes from the app's own script in the frame. A call that ran without one is refused `gesture`, which says to start it from the click |
+| The thread it acts for | `active_thread_id` if that thread is one of the page's owners and live, judged as that thread; otherwise none, judged as sandboxed. It is judged at the call, and again at the yes. A plugin's page acts in its own context |
 | Trust | Held for the whole call, for every page |
 
 Measured (2026-12-25): a list of records is cheaper as JSON than as protobuf, mostly because the window decodes JSON

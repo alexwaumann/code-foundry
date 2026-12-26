@@ -42,6 +42,8 @@ type Page struct {
 	home      string
 	fetch     *proxyfetch.Client
 	shots     *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
+	// asks are the questions that pages' acts wait on (page_act.go).
+	asks *pageAsks
 }
 
 var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)
@@ -49,7 +51,7 @@ var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)
 // NewPage returns a PageService handler; home expands a "~/" path. fetch makes the
 // pages' requests; nil makes ProxyFetch Unimplemented.
 func NewPage(store PageStore, home string, fetch *proxyfetch.Client) *Page {
-	return &Page{store: store, home: home, fetch: fetch}
+	return &Page{store: store, home: home, fetch: fetch, asks: newPageAsks()}
 }
 
 // Route mounts the service.
