@@ -1,7 +1,7 @@
 /* The NSWindow already paints the canvas. Keep the rest of the pane solid,
    including the consent band, while the native page sits below the shell. */
-body:has([data-native-page]),
-#root > div:has([data-native-page]) {
+body:has([data-native-page], [data-page-standing]),
+#root > div:has([data-native-page], [data-page-standing]) {
   background-color: transparent;
 }
 
@@ -11,6 +11,21 @@ section[data-pane-id]:has([data-native-page]):not(:has([data-page-dialog] [data-
     transparent var(--page-top, 100%) var(--page-bottom, 100%),
     var(--cf-surface) var(--page-bottom, 100%)
   );
+}
+
+/* A page that stands in for the one coming to its pane (standIn.ts) shows through the same hole,
+   while what the pane draws for the coming one waits unseen: a page's cover, a view's opening bars. */
+section[data-pane-id][data-page-standing]:not(:has([data-native-page])) {
+  background: linear-gradient(
+    var(--cf-surface) var(--page-standing-top, 100%),
+    transparent var(--page-standing-top, 100%) var(--page-standing-bottom, 100%),
+    var(--cf-surface) var(--page-standing-bottom, 100%)
+  );
+}
+
+section[data-pane-id][data-page-standing] [data-page-cover],
+section[data-pane-id][data-page-standing] [data-page-opening] {
+  visibility: hidden;
 }
 
 /* The conversation, composer and dimmed backdrop are still behind a page

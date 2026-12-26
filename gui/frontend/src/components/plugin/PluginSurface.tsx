@@ -81,7 +81,7 @@ function NeedsUpdateNotice({ plugin }: { plugin: string }) {
  * is there in a moment would flash them. */
 export function Opening({ late = false }: { late?: boolean }) {
   return (
-    <div className={cn("flex flex-col gap-3 px-4 py-3", late && "animate-late")} data-testid="plugin-opening" aria-busy="true" aria-label="Opening">
+    <div className={cn("flex flex-col gap-3 px-4 py-3", late && "animate-late")} data-testid="plugin-opening" data-page-opening="" aria-busy="true" aria-label="Opening">
       <Skeleton className="h-3.5 w-2/3" />
       <Skeleton className="h-3 w-1/2" />
       <Skeleton className="mt-2 h-6 w-40" />

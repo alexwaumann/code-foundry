@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
-import { closeDocument, leaveDocument, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
+import { closeDocument, leaveDocument, leavesFor, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 import { spareBusy, takeSpare } from "./spareDocument";
+import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import "./nativePage.css";
@@ -119,9 +120,14 @@ function watchKeyboard(el: HTMLElement, give: (wanted: boolean) => void, schedul
   };
 }
 
-function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean, settle: () => void) {
+/**
+ * `stand`: the document and its pane, for a page that another stands in for until it has drawn
+ * (standIn.ts); `shown` hears where it is on screen once it has drawn, and null when it is not.
+ */
+function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => boolean, settle: () => void, stand: { id: string; paneId: string; shown: (box: Box | null) => void }) {
   const pane = el.closest<HTMLElement>("section[data-pane-id]");
   const expanded = !!el.closest("[data-page-dialog]");
+  const paneId = !expanded && pane && stand.paneId ? stand.paneId : "";
   let last = "";
   let scheduled = 0;
   let covers: Element[] = [];
@@ -133,7 +139,9 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     covers = next;
     const box = bounds(el);
     const exclude = covers.map(bounds);
-    const packet = { type: "layout", ...box, blocked: blocked() || document.body.style.pointerEvents === "none" || !!document.querySelector(blockers), exclude };
+    const drawn = !blocked() && box.w > 0 && box.h > 0;
+    const held = !!paneId && !drawn && heldBehind(paneId, stand.id, box);
+    const packet = { type: "layout", ...box, blocked: blocked() || document.body.style.pointerEvents === "none" || !!document.querySelector(blockers), ...(held && { held: true }), exclude };
     const key = JSON.stringify(packet);
     if (key === last) {
       if (!packet.blocked) settle();
@@ -157,6 +165,8 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
       }
     }
     send(packet);
+    stand.shown(drawn && !expanded ? box : null);
+    if (paneId && drawn) drawnIn(paneId, stand.id);
     if (!packet.blocked) settle();
   };
   const schedule = () => {
@@ -172,11 +182,14 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   window.addEventListener("resize", schedule);
   // A layer that has gone gives the focus back after that.
   document.addEventListener("focusin", schedule, true);
+  // A page held behind one that stood in shows once that has gone.
+  const unstand = onStandInEnded((ended) => { if (ended === paneId) schedule(); });
   layout();
   return {
     schedule,
     stop: () => {
       cancelAnimationFrame(scheduled);
+      unstand();
       changes.disconnect();
       resize.disconnect();
       window.removeEventListener("scroll", schedule, true);
@@ -242,6 +255,14 @@ export function NativePage(props: ({
   const send = useRef<Port["postMessage"] | null>(null);
   const keyboard = useRef<ReturnType<typeof watchKeyboard> | null>(null);
   const relayout = useRef<() => void>(() => {});
+  /** Where the page was on screen when it last drew there: what it stands in at when it goes. */
+  const onScreen = useRef<Box | null>(null);
+  const docId = useRef("");
+  const shellPane = useShellPane();
+  const place = useRef({ paneId: "", tabId: "" });
+  useLayoutEffect(() => {
+    place.current = { paneId: shellPane?.paneId ?? "", tabId: shellPane?.tabId ?? "" };
+  });
   useLayoutEffect(() => {
     const channel = pagePort();
     const el = slot.current;
@@ -256,6 +277,7 @@ export function NativePage(props: ({
     spareBusy();
     const doc = left ?? spare ?? newDocument();
     const { id } = doc;
+    docId.current = id;
     // The document can go on with another tab, where this one has nothing to say to it.
     let gone = false;
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
@@ -313,9 +335,11 @@ export function NativePage(props: ({
           if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
         case "failed":
+          failedIn(place.current.paneId, id);
           current.current.onFailed(packet.reason ?? "WebKit could not open the page");
           break;
         case "missing":
+          failedIn(place.current.paneId, id);
           current.current.onMissing?.(packet.url);
           break;
         case "message":
@@ -351,6 +375,11 @@ export function NativePage(props: ({
       keyboard.current = null;
       send.current = null;
       gone = true;
+      // Left for another target in the pane, it stands in for the page that comes there.
+      const box = onScreen.current;
+      onScreen.current = null;
+      if (stands(id)) letGo(id);
+      else if (box && !current.current.backgrounded && leavesFor(group, doc)) standIn(place.current.paneId, place.current.tabId, id, box);
       leaveDocument(group, doc);
     };
   }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID]);
@@ -360,12 +389,17 @@ export function NativePage(props: ({
     if (!el || !write) return;
     if (props.backgrounded) {
       keyboard.current?.drop();
+      const box = onScreen.current;
+      onScreen.current = null;
+      // A plugin's page that another tab's takes the place of stands in for that until it has drawn.
+      if (box && group && standIn(place.current.paneId, place.current.tabId, docId.current, box)) return;
       // Hide synchronously with the tab commit, even if animation frames
       // are throttled. AppKit drops focus and clears the last gesture.
       write({ type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
       return;
     }
-    const watch = watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); });
+    const watch = watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); },
+      { id: docId.current, paneId: place.current.paneId, shown: (box) => { onScreen.current = box; } });
     relayout.current = watch.schedule;
     return () => {
       relayout.current = () => {};

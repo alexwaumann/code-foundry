@@ -112,6 +112,11 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property(retain) NSDictionary *mount;
 @property(retain) NSArray *exclusions;
 @property BOOL blocked;
+// Laid out but unseen, behind the page that stands in for it until it has drawn (standIn.ts).
+// Neither view moves above the other for that.
+@property BOOL held;
+// A reused view with a new document on its way: unseen until that is ready.
+@property BOOL unready;
 @property BOOL entered;
 @property BOOL direct;
 @property BOOL allowInitialLoad;
@@ -451,6 +456,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             [page loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:page.source.documentURL]]];
         } else {
             // Do not show pixels from the previous document during navigation.
+            page.unready = YES;
             page.alphaValue = 0;
             // Replace the outgoing history item. An old document that no
             // longer services JS must not prevent the new tab from loading.
@@ -481,6 +487,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     BOOL wasBlocked = page.blocked || page.hidden;
     page.hidden = NSIsEmptyRect(box);
     page.blocked = [packet[@"blocked"] boolValue];
+    page.held = [packet[@"held"] boolValue];
+    page.alphaValue = page.held || page.unready ? 0 : 1;
     if (wasBlocked != (page.blocked || page.hidden)) {
         page.accessibilityHidden = page.blocked || page.hidden;
         NSAccessibilityPostNotification(page, NSAccessibilityLayoutChangedNotification);
@@ -548,7 +556,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         page.lastInput = 0;
         [self.window makeFirstResponder:self.shell];
     } else if ([type isEqual:@"ready"] && page.mount) {
-        page.alphaValue = 1;
+        page.unready = NO;
+        page.alphaValue = page.held ? 0 : 1;
         deliver(page, page.mount);
         page.mount = nil;
     }
