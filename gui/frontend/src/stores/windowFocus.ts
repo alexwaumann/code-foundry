@@ -9,6 +9,7 @@
  * daemon: another daemon's windows (an isolated CODE_FOUNDRY_HOME) keep their own.
  */
 import { daemon } from "@/api/endpoint";
+import { isWindowKey, onWindowKeyChange } from "@/api/windowKey";
 
 const PREFIX = "cf.window.lastFocused ";
 
@@ -56,16 +57,19 @@ function forgetWindow(): void {
   }
 }
 
-/** Follows this window's focus (App startApp). Returns the stop function. */
+/** Follows this window's focus (App startApp): whether it is key, not whether the shell has the keyboard. Returns the stop function. */
 export function startWindowFocus(): () => void {
-  const onFocus = () => {
-    void markWindowFocused();
+  let key = isWindowKey();
+  const onKey = () => {
+    const now = isWindowKey();
+    if (now && !key) void markWindowFocused();
+    key = now;
   };
-  window.addEventListener("focus", onFocus);
+  const unwatch = onWindowKeyChange(onKey);
   window.addEventListener("pagehide", forgetWindow);
-  if (document.hasFocus()) onFocus();
+  if (key) void markWindowFocused();
   return () => {
-    window.removeEventListener("focus", onFocus);
+    unwatch();
     window.removeEventListener("pagehide", forgetWindow);
   };
 }
@@ -76,7 +80,7 @@ export function startWindowFocus(): () => void {
  * focused), every window acts, as before.
  */
 export async function isActingWindow(): Promise<boolean> {
-  if (document.hasFocus()) return true;
+  if (isWindowKey()) return true;
   const last = read(await storageKey());
   return last === null || last === WINDOW_ID;
 }

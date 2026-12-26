@@ -6,6 +6,7 @@ const endpoint = vi.hoisted(() => ({ baseUrl: "http://127.0.0.1:7001" }));
 vi.mock("@/api/endpoint", () => ({ daemon: { resolveEndpoint: () => Promise.resolve({ baseUrl: endpoint.baseUrl, token: "t" }) } }));
 
 const { WINDOW_ID, isActingWindow, markWindowFocused, startWindowFocus } = await import("./windowFocus");
+const { followWindowKey } = await import("@/api/windowKey");
 const { showView } = await import("./views");
 const movePicker = await import("./movePicker");
 
@@ -42,6 +43,7 @@ describe("isActingWindow: the focused window, else the last focused", () => {
 
   it("taking the focus records this window; closing it while last forgets it", async () => {
     const stop = startWindowFocus();
+    focused = true;
     window.dispatchEvent(new Event("focus"));
     await vi.waitFor(() => {
       expect(localStorage.getItem(KEY)).toBe(WINDOW_ID);
@@ -54,6 +56,29 @@ describe("isActingWindow: the focused window, else the last focused", () => {
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem(KEY)).toBe("another");
     stop();
+  });
+});
+
+describe("with the native host", () => {
+  // A page's web view takes the keyboard from the shell's document, which then hears no focus
+  // when the user comes back from another app: the host's key events say it.
+  it("the window becoming key records it, a page having the keyboard or not", async () => {
+    let send: (key: boolean) => void = () => undefined;
+    const stopHost = followWindowKey({ onKey: (cb) => { send = cb; return () => undefined; }, isKey: () => Promise.resolve(false) });
+    await Promise.resolve();
+    const stop = startWindowFocus();
+    localStorage.setItem(KEY, "another");
+    send(true);
+    await vi.waitFor(() => {
+      expect(localStorage.getItem(KEY)).toBe(WINDOW_ID);
+    });
+    // The shell's document has no focus (a page has the keyboard), but the window is key.
+    expect(await isActingWindow()).toBe(true);
+    send(false);
+    localStorage.setItem(KEY, "another");
+    expect(await isActingWindow()).toBe(false);
+    stop();
+    stopHost();
   });
 });
 

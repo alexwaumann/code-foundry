@@ -36,6 +36,7 @@ import { startCommandSync } from "@/stores/commands";
 import { startEventSync } from "@/stores/events";
 import { startHealthPolling } from "@/stores/health";
 import { startWindowFocus } from "@/stores/windowFocus";
+import { followWindowKey } from "@/api/windowKey";
 import { useAttentionCount } from "@/stores/threads";
 import { startZoomSync } from "@/lib/zoom";
 import { useUiStore, type FocusRegion } from "@/stores/ui";
@@ -69,6 +70,8 @@ function startApp(): () => void {
   };
   document.addEventListener("focusin", onFocusIn);
   const stops = [
+    // First: what the daemon, the Dock and the sockets are told of the window's focus.
+    followWindowKey(),
     startZoomSync(),
     syncDocumentScheme(),
     startThemePublish(),

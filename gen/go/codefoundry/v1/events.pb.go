@@ -228,8 +228,9 @@ type WatchEventsRequest struct {
 	ClientId string `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// Whether the client's window is visible now (GUI: document.visibilityState).
 	Visible bool `protobuf:"varint,6,opt,name=visible,proto3" json:"visible,omitempty"`
-	// Whether the client's window is key now, so keystrokes go to it (GUI:
-	// document.hasFocus()). A GUI client that is both visible and focused makes the
+	// Whether the client's window is key now, so keystrokes go to it (GUI: the native
+	// host's key window, also while a page has the keyboard; document.hasFocus() in a
+	// browser). A GUI client that is both visible and focused makes the
 	// daemon's presence "attended": only then does an open thread view count as the
 	// user seeing what Claude produces.
 	Focused       bool `protobuf:"varint,7,opt,name=focused,proto3" json:"focused,omitempty"`
