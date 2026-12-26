@@ -108,7 +108,7 @@ function RepoCard({ repo, onBack, onRunning }: { repo: GitHubRepoView; onBack: (
         ac.signal,
       );
       noticeAdded({ title: `Cloned ${repo.slug}` });
-      finishAddProject();
+      finishAddProject({ project: added.id });
       selectAddedProject(added.id);
     } catch (err) {
       if (isAbort(err) || ac.signal.aborted) return;
@@ -123,7 +123,7 @@ function RepoCard({ repo, onBack, onRunning }: { repo: GitHubRepoView; onBack: (
     try {
       const added = await registerFolder(repo.clonePath);
       noticeAdded({ title: `Added ${added.name}` });
-      finishAddProject();
+      finishAddProject({ project: added.id });
       selectAddedProject(added.id);
     } catch (err) {
       setClone({ state: "failed", lines: [], error: errorMessage(err) });

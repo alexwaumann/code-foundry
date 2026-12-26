@@ -53,8 +53,9 @@ var noPalette = []string{
 	"layout.get", "layout.window", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take", "composer.open",
 	"backdrop.import", "backdrop.remove",
-	// The window's answer to the save dialog of file.write --save-as.
-	"file.picked",
+	// The window's answers to the save dialog of file.write --save-as and the Add Project dialog
+	// of a page's project.add.
+	"file.picked", "project.added",
 	// The Show button in a File tab whose view may not read its file: of that tab alone.
 	"file.show",
 	// The reads that RegisterReads gives a command of their names, the window's own too.

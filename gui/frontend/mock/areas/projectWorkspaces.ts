@@ -11,6 +11,7 @@ import type { MockWorkspace, World } from "../world";
 import { andList } from "../asksThread";
 import { legible, tildePath } from "../requests";
 import { describeWorkspace } from "./projectRules";
+import { opensDialogs } from "../invoke";
 
 /** Registry.projectNamer: a project id's name, else the ref as given. */
 export function projectNamer(world: World): (id: string) => string {
@@ -58,9 +59,16 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
   const name = projectNamer(world);
   return [
     verb("workspace.new", {
-      run: (_ctx, a) => {
+      run: (ctx, a) => {
         const members = splitList(a.projects ?? "");
-        if (members.length === 0 && !(a.root ?? "")) throw new CommandError("invalid", 'argument "projects": name at least one project (or a root)');
+        if (members.length === 0 && !(a.root ?? "")) {
+          // A page's click, or the window: the New Workspace dialog asks the user (commands_dialog_paths.go).
+          if (opensDialogs(ctx)) {
+            world.emit({ intent: { case: "showView", value: { name: "workspace.new", params: {} } } });
+            return Promise.resolve({ message: "", resultJson: "" });
+          }
+          throw new CommandError("invalid", 'argument "projects": name at least one project (or a root)');
+        }
         if (members.length === 0) return addFolder(a.root ?? "", a.name ?? "", a.primary ?? "");
         if (!(a.name ?? "").trim()) throw new CommandError("invalid", 'argument "name": name the workspace');
         const w = world.addWorkspace(a.name ?? "", members, { root: a.root ?? "", primary: a.primary ?? "" });

@@ -25,7 +25,7 @@ func TestListCommandsReadOnce(t *testing.T) {
 				return pageapi.ProjectListResult{Items: []pageapi.ProjectListItem{{ProjectSummary: pageapi.ProjectSummary{ID: "p-1", Name: fmt.Sprintf("answer%d", n), Path: "/src/app", Git: true}}}}
 			}, "answer1 (p-1) /src/app"},
 		{"workspace.list", "workspace.list", nil, func(r *command.Registry) error {
-			return command.RegisterWorkspace(r, listWorkspaces{}, nil)
+			return command.RegisterWorkspace(r, listWorkspaces{}, nil, nil)
 		}, func(n int) any {
 			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), ProjectIDs: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},

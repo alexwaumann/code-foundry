@@ -82,10 +82,10 @@ Account.Login string `json:"login"`
 Account.Name string `json:"name,omitempty"`
 Account.URL string `json:"url,omitempty"`
 type ActionAddArgs struct
-ActionAddArgs.Command string `json:"command"`
+ActionAddArgs.Command string `json:"command,omitempty"`
 ActionAddArgs.Icon ActionIcon `json:"icon,omitempty"`
 ActionAddArgs.Mode ActionRunMode `json:"mode,omitempty"`
-ActionAddArgs.Name string `json:"name"`
+ActionAddArgs.Name string `json:"name,omitempty"`
 ActionAddArgs.OnWorktreeCreate *bool `json:"onWorktreeCreate,omitempty"`
 ActionAddArgs.Project string `json:"project,omitempty"`
 type ActionEditArgs struct
@@ -2159,8 +2159,18 @@ ProjectAction.Position int `json:"position"`
 ProjectAction.ProjectID string `json:"projectId"`
 ProjectAction.UpdatedAt time.Time `json:"updatedAt,omitzero"`
 type ProjectAddArgs struct
+ProjectAddArgs.From ProjectAddFrom `json:"from,omitempty"`
 ProjectAddArgs.Path string `json:"path,omitempty"`
 ProjectAddArgs.Repo string `json:"repo,omitempty"`
+type ProjectAddFrom string
+ProjectAddFrom has "folder"
+ProjectAddFrom has "github"
+ProjectAddFrom has "new"
+func (ProjectAddFrom) Values() []string
+type ProjectAdded struct
+ProjectAdded embeds *ProjectSummary
+ProjectAdded.Cancelled bool `json:"cancelled,omitempty"`
+ProjectAdded.Workspace *WorkspaceSummary `json:"workspace,omitempty"`
 type ProjectDeleteArgs struct
 ProjectDeleteArgs.Project string `json:"project"`
 type ProjectEditArgs struct
@@ -4270,7 +4280,7 @@ var PluginRestart = action[PluginRestartArgs, *PluginDetails]("plugin.restart", 
 var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)
 var PluginUninstall = action[PluginUninstallArgs, *PluginUninstalled]("plugin.uninstall", AnyPage)
 var PluginUpdate = action[PluginUpdateArgs, *PluginUpdateList]("plugin.update", AnyPage)
-var ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage)
+var ProjectAdd = action[ProjectAddArgs, *ProjectAdded]("project.add", AnyPage)
 var ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage)
 var ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage)
 var ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage)

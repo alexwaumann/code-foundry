@@ -1,34 +1,39 @@
 /**
- * The save dialogs of file.write --save-as (internal/savedialog): the window in front is named in
- * a ShowView, shows the Mac's save dialog, and answers with file.picked. The mock's windows are
- * browsers, which have no such dialog and answer so (src/stores/saveDialog.ts).
+ * The dialogs that a window shows for the daemon (internal/windowdialog): the window in front is
+ * named in a ShowView, shows the dialog, and answers by its own call. The save dialog of
+ * file.write --save-as answers with file.picked (the mock's windows are browsers, which have no
+ * such dialog and answer so: src/stores/saveDialog.ts); the Add Project dialog of a page's
+ * project.add with project.added. Each kind has its own MockWindowDialogs.
  */
 import { randomBytes } from "node:crypto";
 import { userWaitMs } from "../src/api/pageOperations";
 import type { MockClients } from "./clients";
 
-/** savedialog.Answer: one of the four. */
+/** The save dialog's windowdialog.Answer: one of the four. */
 export type SaveDialogAnswer = { path: string } | { cancelled: true } | { noDialog: true } | { failed: true };
 
-/** Why a dialog ended without an answer, or was not shown (savedialog's errors). */
-export type SaveDialogEnd = "no-window" | "busy" | "gone" | "timeout" | "cancelled";
+/** The Add Project dialog's: the project or the workspace that the user added, or that they closed it. */
+export type AddProjectAnswer = { project: string } | { workspace: string } | { cancelled: true };
 
-export class SaveDialogEnded extends Error {
-  constructor(readonly why: SaveDialogEnd) {
+/** Why a dialog ended without an answer, or was not shown (windowdialog's errors). */
+export type WindowDialogEnd = "no-window" | "busy" | "gone" | "timeout" | "cancelled";
+
+export class WindowDialogEnded extends Error {
+  constructor(readonly why: WindowDialogEnd) {
     super(why);
   }
 }
 
-interface Asked {
+interface Asked<A> {
   window: string;
-  answer: (a: SaveDialogAnswer) => void;
+  answer: (a: A) => void;
   /** The end of the wait. left: the caller stopped waiting, and the window still shows the dialog until the user answers, it goes, or until. */
   until: number;
   left?: true;
 }
 
-export class MockSaveDialogs {
-  private readonly byId = new Map<string, Asked>();
+export class MockWindowDialogs<A> {
+  private readonly byId = new Map<string, Asked<A>>();
 
   constructor(
     private readonly clients: MockClients,
@@ -36,15 +41,15 @@ export class MockSaveDialogs {
   ) {}
 
   /** Dialogs.Ask: the window in front shows one (show tells it), and the answer comes back; it ends with the caller, the window or the wait. */
-  ask(show: (id: string, window: string) => void, signal?: AbortSignal): Promise<SaveDialogAnswer> {
+  ask(show: (id: string, window: string) => void, signal?: AbortSignal): Promise<A> {
     const window = this.clients.front()[0];
-    if (window === undefined) return Promise.reject(new SaveDialogEnded("no-window"));
+    if (window === undefined) return Promise.reject(new WindowDialogEnded("no-window"));
     const now = Date.now();
     for (const [id, a] of this.byId) if (a.left && now > a.until) this.byId.delete(id);
-    if ([...this.byId.values()].some((a) => a.window === window)) return Promise.reject(new SaveDialogEnded("busy"));
+    if ([...this.byId.values()].some((a) => a.window === window)) return Promise.reject(new WindowDialogEnded("busy"));
     const id = randomBytes(16).toString("hex");
     const watching = new AbortController();
-    return new Promise<SaveDialogAnswer>((resolve, reject) => {
+    return new Promise<A>((resolve, reject) => {
       const end = (fn: () => void) => {
         if (!this.byId.has(id)) return;
         this.byId.delete(id);
@@ -55,7 +60,7 @@ export class MockSaveDialogs {
       };
       const timer = setTimeout(() => {
         end(() => {
-          reject(new SaveDialogEnded("timeout"));
+          reject(new WindowDialogEnded("timeout"));
         });
       }, this.waitMs);
       // The window still shows the dialog: it is busy until the user answers, which writes nothing.
@@ -65,7 +70,7 @@ export class MockSaveDialogs {
         asked.left = true;
         clearTimeout(timer);
         watching.abort();
-        reject(new SaveDialogEnded("cancelled"));
+        reject(new WindowDialogEnded("cancelled"));
       };
       signal?.addEventListener("abort", left, { once: true });
       this.byId.set(id, {
@@ -84,7 +89,7 @@ export class MockSaveDialogs {
           while (!(await changes.next()).done) {
             if (!this.clients.front().includes(window)) {
               end(() => {
-                reject(new SaveDialogEnded("gone"));
+                reject(new WindowDialogEnded("gone"));
               });
             }
           }
@@ -97,7 +102,7 @@ export class MockSaveDialogs {
   }
 
   /** Dialogs.Answered: false when no dialog of window's waits for id. */
-  answered(id: string, window: string, a: SaveDialogAnswer): boolean {
+  answered(id: string, window: string, a: A): boolean {
     const asked = this.byId.get(id);
     if (asked?.window !== window) return false;
     if (asked.left) {

@@ -108,7 +108,8 @@ func TestArtifactActions(t *testing.T) {
 		if _, err := a.Run(t.Context()); err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 		}
-		if reg.name != tc.name || !maps.Equal(reg.args, tc.args) || reg.uctx != (command.Context{Origin: command.OriginPage}) {
+		// The page's click started the act: it may open the app's dialogs.
+		if reg.name != tc.name || !maps.Equal(reg.args, tc.args) || reg.uctx != (command.Context{Origin: command.OriginPage, AfterClick: true}) {
 			t.Errorf("%s %s ran %s %v as %+v, want %v", tc.name, tc.raw, reg.name, reg.args, reg.uctx, tc.args)
 		}
 	}

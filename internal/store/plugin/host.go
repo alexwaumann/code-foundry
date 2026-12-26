@@ -211,7 +211,10 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 	if by.yes {
 		opts = append(opts, command.Yes(by.logged()))
 	}
-	res, err := m.opts.Commands.Invoke(ctx, by.context, name, args, opts...)
+	// Only the act that the user's click started may open the app's dialogs.
+	uctx := by.context
+	uctx.AfterClick = by.window
+	res, err := m.opts.Commands.Invoke(ctx, uctx, name, args, opts...)
 	if err != nil {
 		return res, err
 	}

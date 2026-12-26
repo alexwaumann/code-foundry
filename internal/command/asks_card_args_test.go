@@ -69,7 +69,7 @@ func TestCardsNameEveryArg(t *testing.T) {
 			setup: func(t *testing.T) (*command.Registry, *userQueue) {
 				reg, q := newRegistry(), &userQueue{}
 				ws := listWorkspaces{ws: []*v1.Workspace{{Id: "w-000000000001", Name: "shop"}, {Id: "w-000000000002", Name: "home"}}}
-				if err := command.RegisterWorkspace(reg, ws, nil); err != nil {
+				if err := command.RegisterWorkspace(reg, ws, nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				reg.SetUserQueue(q)

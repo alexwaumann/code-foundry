@@ -67,6 +67,8 @@ var elsewhere = []covered{
 		"file.stat", "internal/store/plugin.TestAShownFileIsItsTabsAlone internal/store/filegrant.TestShowGrantsThatTabAlone internal/command.TestFileShowIsTheWindows"},
 	{"file.picked", "the app's window, which shows the Mac's save dialog: what the user picks there is where file.write --save-as writes",
 		"file.stat", "internal/command.TestSaveAsWritesWhereTheUserPicked internal/command.TestOnlyTheWindowAnswers"},
+	{"project.added", "the app's window, which shows the Add Project dialog: what the user adds there is what a page's project.add answers",
+		"project.list workspace.list", "internal/command.TestProjectAddFromAClickWaitsForTheDialog internal/command.TestProjectAdded"},
 	{"plugin.search plugin.update", "a plugin registry",
 		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",

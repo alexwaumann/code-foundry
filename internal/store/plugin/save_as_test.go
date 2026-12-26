@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
-	"github.com/alexwaumann/code-foundry/internal/savedialog"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 )
 
 // callTime stands for the 15 s a page's call may take, so that the window answers after it.
@@ -26,14 +26,14 @@ func (oneWindow) Front() []string { return []string{"w1"} }
 // slowUser is the window in front: it answers the save dialog that a ShowView names with place,
 // a while after the page's own time is up.
 type slowUser struct {
-	dialogs *savedialog.Dialogs
+	dialogs *windowdialog.Dialogs[string]
 	place   string
 }
 
 func (u slowUser) Emit(i *v1.UiIntent) int {
 	if v := i.GetShowView(); v.GetName() == command.ViewSaveAs {
 		id, window := v.GetParams()["id"], v.GetParams()["window"]
-		time.AfterFunc(3*callTime, func() { _ = u.dialogs.Answered(id, window, savedialog.Answer{Path: u.place}) })
+		time.AfterFunc(3*callTime, func() { _ = u.dialogs.Answered(id, window, windowdialog.Answer[string]{Value: u.place}) })
 	}
 	return 1
 }
@@ -52,7 +52,7 @@ func saveAsEnv(t *testing.T, place string) (*readerEnv, *[]string) {
 		o.Providers = providers
 		o.CallTime = callTime
 	})
-	dialogs := savedialog.New(oneWindow{}, time.Minute)
+	dialogs := windowdialog.New[string](oneWindow{}, time.Minute, command.SaveDialogWords)
 	var written []string
 	if err := command.RegisterFileWrite(r.reg, command.FileWriteDeps{
 		Files: &recordedWrites{written: &written}, Dialogs: dialogs, Emitter: slowUser{dialogs: dialogs, place: place},

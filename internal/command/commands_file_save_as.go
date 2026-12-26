@@ -9,13 +9,13 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
-	"github.com/alexwaumann/code-foundry/internal/savedialog"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // file.write --save-as lets the user pick the place in the Mac's save dialog, for a page or a
 // view that has something to save and lets the user choose where. The daemon names the window
-// that shows it (internal/savedialog), the window's host shows it, and the daemon writes what
+// that shows it (internal/windowdialog), the window's host shows it, and the daemon writes what
 // the caller passed where the user picked: the window never has it.
 
 // ViewSaveAs is the ShowView name of file.write --save-as. The window whose events stream's
@@ -24,10 +24,20 @@ import (
 // file.picked. Every other window leaves it.
 const ViewSaveAs = "file.save-as"
 
-// SaveDialogs show the Mac's save dialog in the window in front (savedialog.Dialogs).
+// SaveDialogs show the Mac's save dialog in the window in front (windowdialog.Dialogs), and
+// answer with the place picked, absolute.
 type SaveDialogs interface {
-	Ask(ctx context.Context, show func(id, window string)) (savedialog.Answer, error)
-	Answered(id, window string, ans savedialog.Answer) error
+	Ask(ctx context.Context, show func(id, window string)) (windowdialog.Answer[string], error)
+	Answered(id, window string, ans windowdialog.Answer[string]) error
+}
+
+// SaveDialogWords are the save dialog's errors (windowdialog.Words).
+var SaveDialogWords = windowdialog.Words{
+	NoWindow: "no app window is open to show the save dialog",
+	Busy:     "the window in front shows a save dialog already",
+	Gone:     "the window closed before a place was picked",
+	Timeout:  "no place was picked in time",
+	NotAsked: "no save dialog waits for that answer",
 }
 
 // saveAs is file.write --save-as: the user picks the place, and what the caller passed is
@@ -48,7 +58,7 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 		return Result{}, err
 	}
 	if d.Dialogs == nil || d.Emitter == nil {
-		return Result{}, notShown(fmt.Errorf("%w, so nothing was written", savedialog.ErrNoWindow))
+		return Result{}, notShown(fmt.Errorf("%w, so nothing was written", SaveDialogWords.Err(windowdialog.ErrNoWindow)))
 	}
 	suggested := a.Path("path")
 	params := map[string]string{"folder": filepath.Dir(suggested), "name": filepath.Base(suggested)}
@@ -57,13 +67,13 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 		d.Emitter.Emit(showViewIntent(ViewSaveAs, params))
 	})
 	switch {
-	case errors.Is(err, savedialog.ErrNoWindow):
+	case errors.Is(err, windowdialog.ErrNoWindow):
 		return Result{}, notShown(fmt.Errorf("%w, so nothing was written: open the app (code-foundry app open), or write to a path that you name", err))
-	case errors.Is(err, savedialog.ErrBusy):
+	case errors.Is(err, windowdialog.ErrBusy):
 		return Result{}, Failed(&pageapi.Error{Code: pageapi.TooMany, Err: fmt.Errorf("%w, which the user answers first: nothing was written", err)})
-	case errors.Is(err, savedialog.ErrGone):
+	case errors.Is(err, windowdialog.ErrGone):
 		return Result{}, notShown(fmt.Errorf("%w: nothing was written", err))
-	case errors.Is(err, savedialog.ErrTimeout):
+	case errors.Is(err, windowdialog.ErrTimeout):
 		return Result{}, Failed(&pageapi.Error{Code: pageapi.Timeout, Err: fmt.Errorf("%w (%v): nothing was written", err, pageapi.UserWait)})
 	case err != nil:
 		return Result{}, err
@@ -71,10 +81,10 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 		return Result{}, notShown(errors.New("the window in front is a browser, which has no save dialog of the Mac's, so nothing was written: open the app (code-foundry app open), or write to a path that you name"))
 	case ans.Failed:
 		return Result{}, Failed(errors.New("the app's window could not show the save dialog, so nothing was written"))
-	case ans.Cancelled || ans.Path == "":
+	case ans.Cancelled || ans.Value == "":
 		return Result{Message: "the user cancelled the save dialog: nothing was written", JSON: pageapi.FileWritten{Cancelled: true}}, nil
 	}
-	out, err := d.Files.WriteAnywhere(ctx, FileWrite{Path: ans.Path, Contents: contents, Force: true})
+	out, err := d.Files.WriteAnywhere(ctx, FileWrite{Path: ans.Value, Contents: contents, Force: true})
 	if err != nil {
 		return Result{}, writeRefusal(err)
 	}
@@ -93,7 +103,7 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 	}, nil
 }
 
-// notShown is a save-as that could not be: unavailable, as no dialog could show or answer.
+// notShown is a dialog's call that could not be: unavailable, as no dialog could show or answer.
 func notShown(err error) error {
 	return Failed(&pageapi.Error{Code: pageapi.Unavailable, Err: err})
 }
@@ -116,10 +126,10 @@ func (d FileWriteDeps) picked() Command {
 			{Name: "path", Type: Path, Description: "With picked: the place, absolute"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-			var ans savedialog.Answer
+			var ans windowdialog.Answer[string]
 			switch a.String("answer") {
 			case "picked":
-				if ans.Path = a.Path("path"); ans.Path == "" {
+				if ans.Value = a.Path("path"); ans.Value == "" {
 					return Result{}, InvalidArg("path", "picked needs the place that the user picked")
 				}
 			case "cancelled":
@@ -130,7 +140,7 @@ func (d FileWriteDeps) picked() Command {
 				ans.Failed = true
 			}
 			if d.Dialogs == nil {
-				return Result{}, connect.NewError(connect.CodeFailedPrecondition, savedialog.ErrNotAsked)
+				return Result{}, connect.NewError(connect.CodeFailedPrecondition, SaveDialogWords.Err(windowdialog.ErrNotAsked))
 			}
 			if err := d.Dialogs.Answered(a.String("dialog"), a.String("window"), ans); err != nil {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: it ended, so nothing is written there", err))

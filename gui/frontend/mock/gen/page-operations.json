@@ -322,7 +322,7 @@
       "result": "ReviewerCandidates"
     },
     "project.add": {
-      "result": "ProjectSummary"
+      "result": "ProjectAdded"
     },
     "project.edit": {
       "result": "ProjectSummary"
@@ -6338,6 +6338,76 @@
           "type": "ActionRunRecord",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "ProjectAdded": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "remotes",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "git",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "registeredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "originPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "includeIgnored",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "workspace",
+          "type": "WorkspaceSummary",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

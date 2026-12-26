@@ -24,7 +24,10 @@ import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
 import { setAddingTerm } from "./dictationVocabulary";
-import { openAddProject } from "./addProject";
+import { openAddProject, type AddProjectTab } from "./addProject";
+import { openNewWorkspaceDialog } from "./workspaceActions";
+import { openActionEditor } from "./actionDialog";
+import { currentClientId } from "@/api/events";
 import { openThreadPicker } from "./movePicker";
 import { isActingWindow } from "./windowFocus";
 import { previewTheme, resetThemePicker, setPickerQuery, setPickerSlot, useThemePickerStore, whenTheme, type ThemeSlot } from "./themePicker";
@@ -190,11 +193,40 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "pr.goto":
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
-    case "project.add":
-      // project.add without a folder from the CLI or a page: the Add Project dialog, which
-      // leaves the window where it is once the project is added (a page asked for it).
-      openAddProject("local", { stay: true });
+    case "project.add": {
+      // project.add without a folder: the Add Project dialog on the tab asked for, which leaves the
+      // window where it is once the project is added. A page's click names the one window that
+      // shows it, and waits for what the user adds there (project.added); the CLI's and a
+      // thread's open everywhere.
+      const tab: AddProjectTab = params?.tab === "github" || params?.tab === "new" ? params.tab : "local";
+      if (!params?.id) {
+        openAddProject(tab, { stay: true });
+        return true;
+      }
+      const window = currentClientId();
+      if (window && params.window === window) openAddProject(tab, { stay: true, asked: { id: params.id, window } });
       return true;
+    }
+    case "workspace.new":
+      // workspace.new without projects, from a page's click: the New Workspace dialog, in one
+      // window (as thread.move).
+      void isActingWindow().then((acts) => {
+        if (acts) openNewWorkspaceDialog();
+      });
+      return true;
+    case "action.add":
+    case "action.edit": {
+      // action.add without a name or a command, action.edit with only the action, from a page's
+      // click: the action editor, in one window (as thread.move).
+      const projectId = params?.project ?? "";
+      const actionId = params?.action ?? "";
+      if (!projectId || (name === "action.edit" && !actionId)) return true;
+      void isActingWindow().then((acts) => {
+        if (!acts) return;
+        openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects" } : { mode: "edit", actionId, projectId, from: "projects" });
+      });
+      return true;
+    }
     case "thread.move": {
       // thread.move --pick from the CLI: the move picker under that thread's crumb (the window
       // selects it), or Run In for a thread with a project, in one window only: the focused

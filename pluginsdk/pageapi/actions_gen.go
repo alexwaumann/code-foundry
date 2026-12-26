@@ -9,9 +9,9 @@ import "time"
 
 var (
 	// ActionAdd is action.add.
-	ActionAdd = action[ActionAddArgs, *ProjectAction]("action.add", AnyPage, changes("action.list"), "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured.")
+	ActionAdd = action[ActionAddArgs, *ProjectAction]("action.add", AnyPage, changes("action.list"), "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. Without a name or a command, a page's call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the action once the user saves it.")
 	// ActionEdit is action.edit.
-	ActionEdit = action[ActionEditArgs, *ProjectAction]("action.edit", AnyPage, changes("action.list"), "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.")
+	ActionEdit = action[ActionEditArgs, *ProjectAction]("action.edit", AnyPage, changes("action.list"), "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a page's call from a click opens the action editor on it in the app and answers at once, with nothing: action.list shows the change once the user saves it.")
 	// ActionRemove is action.remove.
 	ActionRemove = action[ActionRemoveArgs, None]("action.remove", AnyPage, changes("action.list"), "Remove an action from its project. Runs in progress keep going.")
 	// ActionRunOp is action.run.
@@ -101,7 +101,7 @@ var (
 	// PRGoto is pr.goto.
 	PRGoto = action[PRGotoArgs, *ShownInWindows]("pr.goto", AnyPage, changes(), "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.")
 	// ProjectAdd is project.add.
-	ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage, changes("pr.get", "pr.list", "project.list", "worktree.list"), "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.", takes(16*time.Minute))
+	ProjectAdd = action[ProjectAddArgs, *ProjectAdded]("project.add", AnyPage, changes("pr.get", "pr.list", "project.list", "worktree.list"), "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app, on the tab that from names. A page's call from a click then waits until the user adds something there or closes it, and answers with what was added, or cancelled. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A page's call without a click is refused.", takes(16*time.Minute))
 	// ProjectDelete is project.delete.
 	ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched.")
 	// ProjectEdit is project.edit.
@@ -233,7 +233,7 @@ var (
 	// WorkspaceEdit is workspace.edit.
 	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.")
 	// WorkspaceNew is workspace.new.
-	WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage, changes("project.list", "workspace.list", "worktree.list"), "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay).")
+	WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage, changes("project.list", "workspace.list", "worktree.list"), "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: workspace.list shows the workspace once the user saves it.")
 	// WorkspaceRemove is workspace.remove.
 	WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage, changes("workspace.list"), "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.")
 	// WorkspaceRename is workspace.rename.
@@ -248,8 +248,8 @@ var (
 
 // ActionAddArgs are the arguments of action.add.
 type ActionAddArgs struct {
-	Name             string        `json:"name" doc:"Name, unique in the project (ignoring case)"`
-	Command          string        `json:"command" doc:"Command line (may span lines)"`
+	Name             string        `json:"name,omitempty" doc:"Name, unique in the project (ignoring case)"`
+	Command          string        `json:"command,omitempty" doc:"Command line (may span lines)"`
 	Icon             ActionIcon    `json:"icon,omitempty" doc:"Icon"`
 	Mode             ActionRunMode `json:"mode,omitempty" doc:"Where it runs: terminal (a tab in the window) or background (its output captured)"`
 	OnWorktreeCreate *bool         `json:"onWorktreeCreate,omitempty" doc:"Also run (in the background) when a new thread creates its worktree"`
@@ -570,10 +570,16 @@ type PRDashboardOpenArgs struct {
 type PRGotoArgs struct {
 }
 
+// ProjectAddFrom is the --from of project.add.
+type ProjectAddFrom string
+
+func (ProjectAddFrom) Values() []string { return []string{"folder", "github", "new"} }
+
 // ProjectAddArgs are the arguments of project.add.
 type ProjectAddArgs struct {
-	Path string `json:"path,omitempty" doc:"Project folder to add without the dialog (a git repository or any folder under home)"`
-	Repo string `json:"repo,omitempty" doc:"A repository to clone and add: owner/repo or https://github.com/owner/repo"`
+	Path string         `json:"path,omitempty" doc:"Project folder to add without the dialog (a git repository or any folder under home)"`
+	Repo string         `json:"repo,omitempty" doc:"A repository to clone and add: owner/repo or https://github.com/owner/repo"`
+	From ProjectAddFrom `json:"from,omitempty" doc:"Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project"`
 }
 
 // ProjectDeleteArgs are the arguments of project.delete.

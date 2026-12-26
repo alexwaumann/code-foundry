@@ -21,7 +21,7 @@ import { CommandError } from "../errors";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { askingThread, blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
-import { SaveDialogEnded, type SaveDialogAnswer } from "../saveDialogs";
+import { WindowDialogEnded, type SaveDialogAnswer } from "../windowDialogs";
 import { tildePath } from "../requests";
 import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
 import { answerAsks, fileAsks } from "../fileAsks";
@@ -307,7 +307,7 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
       world.emit({ intent: { case: "showView", value: { name: VIEW_SAVE_AS, params: { ...params, id, window } } } });
     }, callSignal(ctx));
   } catch (err) {
-    if (!(err instanceof SaveDialogEnded)) throw err;
+    if (!(err instanceof WindowDialogEnded)) throw err;
     switch (err.why) {
       case "no-window":
         throw notShown("no app window is open to show the save dialog, so nothing was written: open the app (code-foundry app open), or write to a path that you name");

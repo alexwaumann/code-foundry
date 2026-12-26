@@ -120,7 +120,7 @@ func TestProjectAddOpensTheDialog(t *testing.T) {
 	}{
 		{name: "CLI with a window open", windows: 2, wantDialog: true, wantMsg: "windows=2"},
 		{name: "CLI with no window", wantMsg: command.AddProjectHint},
-		{name: "a page in a thread a window shows", ctx: inThread, windows: 1, viewed: true, wantDialog: true, wantMsg: "windows=1"},
+		{name: "a thread's CLI that a window shows", ctx: inThread, windows: 1, viewed: true, wantDialog: true, wantMsg: "windows=1"},
 		{name: "a thread no window shows", ctx: inThread, windows: 1, wantMsg: command.AddProjectHint},
 		{name: "no emitter wired", windows: 1, noEmit: true, wantMsg: command.AddProjectHint},
 		{name: "a folder registers it, no dialog", windows: 1, args: map[string]string{"path": "/Users/me/app"}, wantMsg: "registered repo (r1)"},

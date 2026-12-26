@@ -115,7 +115,8 @@ export function pageActs(world: World) {
         const caller = world.plugins.pageCaller(page.value, req.name, false, true);
         const plugin = caller.view.split("/")[0] ?? "";
         const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
-        const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }) }, req.yes);
+        // The window's page act comes after the page's click (pageGesture).
+        const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), afterClick: true }, req.yes);
         const { instance, binding } = page.value;
         return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle, signal);
       }
@@ -135,7 +136,7 @@ export function pageActs(world: World) {
       } else {
         const checked = checkedArgs(req.name, req.argsJson);
         args = checked;
-        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread }, req.yes);
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true }, req.yes);
       }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());

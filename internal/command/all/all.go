@@ -162,8 +162,12 @@ type Deps struct {
 	// with no window open.
 	Sidebar command.SidebarOrders
 	// SaveDialogs show the Mac's save dialog in the window in front, for file.write --save-as
-	// (savedialog.Dialogs). Nil: it refuses, as with no window open.
+	// (windowdialog.Dialogs). Nil: it refuses, as with no window open.
 	SaveDialogs command.SaveDialogs
+	// AddProjectDialogs show the Add Project dialog in the window in front for a page's
+	// project.add from a click, and wait for what the user adds (windowdialog.Dialogs). Nil: such
+	// a call is told that no window can show it.
+	AddProjectDialogs command.ProjectDialogs
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
@@ -205,7 +209,8 @@ func Register(r *command.Registry, d Deps) error {
 	if d.GitOps.Projects == nil && d.Project != nil {
 		d.GitOps.Projects = d.Project
 	}
-	dialog := command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed}
+	dialog := command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed,
+		Waits: d.AddProjectDialogs, Projects: d.Project, Workspaces: d.Workspace}
 	if d.NewProjects.Dialog.Emitter == nil {
 		d.NewProjects.Dialog = dialog
 	}
@@ -247,9 +252,9 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterFileShow(r, d.FileShows),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
-		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),
+		command.RegisterWorkspace(r, d.Workspace, folders(d.Project), d.Emitter),
 		command.RegisterFileOpenIn(r, command.FileOpenInDeps{Desktop: d.GitOps.Backend, Workspace: d.Workspace, Settings: d.Settings, Reveal: d.Reveal}),
-		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
+		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout, Windows: d.Emitter}),
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface, d.Layout),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Plugin, d.Thread),
