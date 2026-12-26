@@ -57,8 +57,8 @@ export function staleAhead(session: string) {
 function wanted(): SurfaceManifest[] {
   const out = new Map<string, SurfaceManifest>();
   for (const view of Object.keys(viewRoles) as ProvidedView[]) {
-    // A File tab's view depends on its file: it has no one document ahead.
-    if (view === "file") continue;
+    // A File tab's view also depends on its file: what is ahead is the document of the surface
+    // that draws files with none named, which a press takes only for a file it draws (pagePreload.ts).
     const surface = pageSurface(getViewChoice(view));
     if (surface) out.set(keyOf(surface), surface);
   }

@@ -55,7 +55,7 @@ const appPage = /\.html?$/i;
  */
 export function pressFile(target: TabTarget, file: FileTarget): void {
   if (appPage.test(file.path) || findTab(target, fileTab(file).id)) return;
-  preloadFor(viewRoles.file.opens);
+  preloadFor(viewRoles.file.opens, undefined, file.path);
 }
 
 /**

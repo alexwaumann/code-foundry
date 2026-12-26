@@ -14,7 +14,7 @@
  * page has another document or package session (a new version of the plugin). One at most.
  */
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { getViewChoice, pageSurface, type ProvidedView } from "@/stores/pluginViews";
+import { getViewChoice, pageSurface, type FileShown, type ProvidedView } from "@/stores/pluginViews";
 import { viewRoles } from "@/api/viewRoles";
 import { aheadSource, staleAhead } from "./packageAhead";
 import { newDocument, type PageDocument } from "./pageDocuments";
@@ -96,22 +96,23 @@ export function dropPreload() {
 /** The document of the page that would draw view now (packageAhead.ts), for a first
  * open of its surface. A page of that surface that is open already takes the next target in its
  * tab or document (pageDocuments.ts), and one loaded here would only cost the time it loads in. */
-function sourceFor(view: ProvidedView): { srcDoc: string; session: string; assets: Readonly<Record<string, { mime: string; data: string }>> } | null {
-  const surface = pageSurface(getViewChoice(view));
+function sourceFor(view: ProvidedView, shows?: FileShown): { srcDoc: string; session: string; assets: Readonly<Record<string, { mime: string; data: string }>> } | null {
+  const surface = pageSurface(getViewChoice(view, shows));
   if (!surface) return null;
   const open = Object.values(usePluginSurfacesStore.getState().watches).some((e) => e.plugin === surface.plugin && e.surface === surface.id && e.phase === "live");
   return open ? null : aheadSource(surface);
 }
 
 /** The press of something that opens command's view: its page's document starts loading.
- * `argsJson`: a read ahead (a prefetch) of command with these arguments, which the page may get with its mount. */
-export function preloadFor(command: string, argsJson?: string) {
+ * `argsJson`: a read ahead (a prefetch) of command with these arguments, which the page may get with its mount.
+ * `shows`: what a tab of the view "file" will show, which decides the surface that draws it. */
+export function preloadFor(command: string, argsJson?: string, shows?: FileShown) {
   const view = viewOf[command];
   // Not in a window (a test of the page's calls alone): no page views.
   if (!view || typeof window === "undefined") return;
   const port = pagePort();
   if (!port || port.documentsOnly) return;
-  const source = sourceFor(view);
+  const source = sourceFor(view, shows);
   if (!source) return;
   if (current?.srcDoc === source.srcDoc && current.session === source.session) {
     if (argsJson !== undefined) addRead(current, command, argsJson);

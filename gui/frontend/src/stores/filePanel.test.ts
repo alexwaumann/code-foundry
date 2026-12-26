@@ -98,7 +98,7 @@ describe("pressFile", () => {
     preloadFor.mockClear();
     const file = { project: "repo-cf", base: W, path: "src/a.ts" };
     pressFile("current", file);
-    expect(preloadFor.mock.calls).toEqual([["file.open"]]);
+    expect(preloadFor.mock.calls).toEqual([["file.open", undefined, "src/a.ts"]]);
     // The app shows an HTML page itself.
     pressFile("current", { ...file, path: "docs/index.html" });
     openFileInPanel("current", file);
