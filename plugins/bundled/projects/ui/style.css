@@ -1,0 +1,150 @@
+/*
+ * The Projects pages' own styles, beside the page library's ui.css: what its safelist has no
+ * utility for (hover and open states inside a group, pseudo-element blocks, a few sizes), named
+ * after what it styles. Most sit in the utilities layer, after ui.css: the parts of @cf/ui carry
+ * utilities of their own (a Button's size, a menu's min-width, [&_svg]:size-4), which a class in
+ * the components layer would lose to. Only the row's radius yields to a rounded-* beside it.
+ */
+
+/* The document scrolls, under a header that stays at the top. */
+body {
+  margin: 0;
+  background: var(--cf-surface);
+  color: var(--cf-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+input, textarea { -webkit-user-select: text; user-select: text }
+
+/* Utilities that the page library's safelist lacks, as Tailwind writes them. */
+@layer utilities {
+  .size-1\.5 { width: .375rem; height: .375rem }
+  .size-7 { width: 1.75rem; height: 1.75rem }
+  .px-3\.5 { padding-inline: .875rem }
+  .py-7 { padding-block: 1.75rem }
+  .font-mono { font-family: var(--font-mono) }
+}
+
+@layer components {
+  /* A keyboard row's radius, unless the row says rounded-md. Clear of the header when scrolled into view. */
+  .nav-row { border-radius: 4px; scroll-margin-block: 52px 8px }
+}
+
+@layer utilities {
+  /* A page: its 44px header, then the scroll box with the content column. */
+  .pane-header { position: sticky; top: 0; z-index: 3; height: 44px; background: var(--cf-surface) }
+  .column { margin-inline: auto; max-width: 72rem; outline: none }
+  /* Hover actions: hidden at rest, shown on hover, with the keyboard cursor on the row, or while their menu is open. */
+  .row-actions { opacity: 0; transition: opacity 150ms }
+  .member-row { padding-inline: .875rem }
+  .pill svg { width: .875rem; height: .875rem }
+  .pill-small svg { width: .75rem; height: .75rem }
+  .github-mark { color: color-mix(in oklab, var(--cf-info-text) 90%, transparent) }
+  .title-icon svg { width: 1.25rem; height: 1.25rem }
+  .note-icon svg { width: 1rem; height: 1rem }
+  .title-checks svg { width: .75rem; height: .75rem }
+  .refresh-button { width: 1.25rem; height: 1.25rem }
+  .row-action svg { width: .875rem; height: .875rem }
+  .copy-path svg { width: .875rem; height: .875rem }
+  /* Details: label | value | its controls. */
+  .detail-row { grid-template-columns: 8.25rem minmax(0, 1fr) auto }
+  .detail-row:last-child { border-bottom-width: 0 }
+  .detail-label svg { width: .875rem; height: .875rem; flex-shrink: 0 }
+  /* A level between a table and its cells: it spans the columns and lays its children on them. */
+  .subgrid { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid }
+  .page-picker { max-width: 50%; padding: .125rem .25rem }
+  .picker-menu { max-height: 70vh; min-width: 18rem; overflow-y: auto }
+  .picker-trigger { max-width: 16rem }
+  .add-member { max-height: var(--radix-popover-content-available-height) }
+  .actions-menu { min-width: 13rem }
+  .tip-wide { max-width: 32rem }
+  .tip-card { width: 260px }
+  /* The index's filter. */
+  .filter { width: 220px }
+  .filter-icon { left: .5rem }
+  .filter-kbd { right: .5rem }
+  .empty-index { padding-top: 6rem }
+  /* Search. */
+  .search-lead { margin-top: -.25rem; margin-bottom: .5rem }
+  .include-list { margin-bottom: .625rem }
+  .text-count { top: 50%; right: .625rem; transform: translateY(-50%) }
+  .suggestions { width: var(--radix-popover-trigger-width) }
+  /* Menus. */
+  .menu { min-width: 200px }
+  .menu-sub { min-width: 14rem; max-width: 20rem }
+  .menu-open-in { min-width: 12rem }
+  .overflow-trigger svg { width: .875rem; height: .875rem }
+  .overflow-trigger.md svg { width: 1rem; height: 1rem }
+  /*
+   * A menu item with a second target at its right end (Open in Finder ›, an action's gear): two
+   * blocks with a 2px seam. The item's ::before runs from its left edge to 34px short of its right;
+   * the end's ::after is the item's last 32px. The item isolates, so both paint under the text.
+   */
+  .open-in-item, .gear-item { position: relative; isolation: isolate }
+  .open-in-item::before, .gear-item::before {
+    content: ""; pointer-events: none; position: absolute; inset-block: 0; left: 0; right: 2.125rem; z-index: -1;
+    border-top-left-radius: 6px; border-bottom-left-radius: 6px;
+  }
+  .open-in-more, .gear-button { width: 1rem; height: 1rem }
+  .open-in-more::after, .gear-button::after {
+    content: ""; position: absolute; inset-block: 0; right: 0; width: 2rem; z-index: -1;
+    border-top-right-radius: 6px; border-bottom-right-radius: 6px;
+  }
+  /* The gear shows on the highlighted item only, or while it has the keyboard. */
+  .gear-button {
+    margin-left: auto; display: flex; flex-shrink: 0; align-items: center; justify-content: center;
+    color: var(--cf-text-muted); opacity: 0; outline: none;
+  }
+  /* Details' Open in Finder: the button and its › as two blocks, each tinting the other at half strength. */
+  .split-main {
+    height: 1.75rem; padding-inline: .5rem; border-top-left-radius: 6px; border-bottom-left-radius: 6px; outline: none;
+  }
+  .split-main svg { width: 1rem; height: 1rem }
+  .split-more { margin-left: .125rem; height: 1.75rem; width: 1.5rem; border-top-right-radius: 6px; border-bottom-right-radius: 6px; outline: none }
+  .split-more svg { width: .875rem; height: .875rem }
+}
+
+/*
+ * States (hover, open, the cursor's row) in the utilities layer: there their selectors outrank a
+ * utility's colour on the same element, as the app's hover: variants do.
+ */
+@layer utilities {
+  .nav-row:hover { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .nav-row.selected { background: var(--cf-control-hover); box-shadow: 0 0 0 1px color-mix(in oklab, var(--cf-focus) 40%, transparent) }
+  .member-row:hover .row-actions,
+  .member-row:focus-within .row-actions,
+  .member-row[aria-selected=true] .row-actions,
+  .thread-row:hover .row-actions,
+  .thread-row[aria-selected=true] .row-actions,
+  .row-actions:has([aria-expanded=true]) { opacity: 1 }
+  .hover-action.destructive:hover { color: var(--cf-error-text) }
+  .pr-pill:hover { filter: brightness(1.1) }
+  .row-action.destructive:hover { color: var(--cf-error-text) }
+  .crumb:hover { color: var(--cf-text) }
+  .page-picker:hover, .page-picker[aria-expanded=true] { background: var(--cf-control-hover) }
+  .picker-trigger[aria-expanded=true], .edit-actions[aria-expanded=true] { background: var(--cf-control-hover); color: var(--cf-text) }
+  .overflow-trigger:hover, .overflow-trigger[aria-expanded=true] { background: var(--cf-control-hover); color: var(--cf-text) }
+  .open-in-item:focus, .open-in-item[data-state=open], .gear-item:focus { background: transparent }
+  .open-in-item[data-highlighted]::before, .gear-item[data-highlighted]::before { background: var(--cf-control-hover) }
+  .open-in-item[data-state=open]::before,
+  .open-in-item:has([data-open-in-more]:hover)::before,
+  .gear-item:has([data-action-gear]:hover)::before,
+  .gear-item:has([data-action-gear]:focus-visible)::before { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .open-in-item[data-highlighted] .open-in-more::after { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .open-in-item[data-state=open] .open-in-more { color: var(--cf-text) }
+  .open-in-item[data-state=open] .open-in-more::after, .open-in-more:hover::after { background: var(--cf-control-hover) }
+  .open-in-more:hover { color: var(--cf-text) }
+  .gear-item[data-highlighted] .gear-button { opacity: 1 }
+  .gear-item[data-highlighted] .gear-button::after { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .gear-button:hover, .gear-button:focus-visible { color: var(--cf-text) }
+  .gear-button:focus-visible { opacity: 1 }
+  .gear-button:hover::after, .gear-button:focus-visible::after { background: var(--cf-control-hover) }
+  .split-main:hover, .split-main:focus-visible, .split-more:hover, .split-more:focus-visible { background: var(--cf-control-hover); color: var(--cf-text) }
+  .split:has(.split-more:hover) .split-main, .split:has(.split-main:hover) .split-more { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+  .split:has(.split-more[aria-expanded=true]) .split-main { background: transparent }
+  .split-more[aria-expanded=true] { background: var(--cf-control-hover); color: var(--cf-text) }
+  /* Over the Input's own px-3, which is a utility too. */
+  .filter-input { height: 1.75rem; padding-inline: 1.75rem }
+}
