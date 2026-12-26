@@ -19,6 +19,7 @@ import { findTab, makeTab, openTab, shownTab, tabPlace, type Tab } from "@/shell
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { runPageAction, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useUiStore } from "@/stores/ui";
+import { pageSaveOf } from "@/stores/pageOnSave";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { watchDaemon } from "@/test/pageWatchFakes";
@@ -676,6 +677,42 @@ describe("custom plugin pages", () => {
     chooseTabItem(tab.id, "Copy link");
     expect(writeText).toHaveBeenCalledExactlyOnceWith("https://x.test/7");
     expect(lastPost()?.data).toEqual({ type: "cf:view:tabSelected", revision: 42, id: "link" });
+  });
+
+  it("gives the page the window's Save File as a click, and cmd+S in it with its own key press", async () => {
+    enable();
+    const tab = await openDemo();
+    useCommandsStore.setState(({ commands }) => ({ commands: [...commands, { ...command("file.write", "Save File"), keybindings: ["cmd+s"] }] }));
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const api = vi.mocked(callFrontend);
+    api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
+      bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
+    await send(pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    expect(pageSaveOf(tab.id)).toBeUndefined();
+    receive(doc, { type: "cf:view:saves", revision: 3 });
+    const invoke = { type: "cf:view:invoke", version: 2, args: { pinned: true }, command: "thread.pin" };
+    receive(doc, { ...invoke, id: 1 });
+    expect(api).not.toHaveBeenCalled();
+    act(() => { pageSaveOf(tab.id)?.(); });
+    expect(lastPost()?.data).toEqual({ type: "cf:view:save", revision: 3 });
+    receive(doc, { ...invoke, id: 2 });
+    expect(api).toHaveBeenCalledTimes(1);
+    const saves = () => messages.filter(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:save").length;
+    const chord = { type: "cf:chord", key: "s", code: "KeyS", meta: true, ctrl: false, alt: false, shift: false };
+    // Posted by the page while the user is not in it.
+    receive(doc, chord);
+    expect(saves()).toBe(1);
+    receive(doc, chord, true);
+    expect(saves()).toBe(2);
+    expect(lastPost()?.data).toEqual({ type: "cf:view:save", revision: 3 });
+    receive(doc, { type: "cf:view:saves", revision: 0 });
+    expect(pageSaveOf(tab.id)).toBeUndefined();
+    receive(doc, chord, true);
+    expect(saves()).toBe(2);
   });
 
   it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {

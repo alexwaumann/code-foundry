@@ -7,7 +7,7 @@ import { pagePort } from "./pagePort";
  * which needs a browser's trusted events and a frame's own world, is e2e/page-browser.spec.ts's.
  */
 
-type Delivery = { id: string; packet: { type: string; json?: string; reason?: string; url?: string }; present: boolean; press: number };
+type Delivery = { id: string; packet: { type: string; json?: string; reason?: string; url?: string }; present: boolean; press: number; key: boolean };
 const heard: Delivery[] = [];
 const hear = (e: Event) => { heard.push((e as CustomEvent<Delivery>).detail); };
 const puts: { url: string; body: { document: string; files: unknown } }[] = [];
@@ -99,6 +99,8 @@ describe("a page's document in a browser", () => {
     const messages = heard.filter((d) => d.packet.type === "message");
     expect(messages.map((d) => d.present)).toEqual([false, true, true, false, true, true, false, false]);
     expect(messages[1]?.press).toBeGreaterThan(0);
+    // Which came within two seconds of a key press in it, whatever else happened since.
+    expect(messages.map((d) => d.key)).toEqual([false, false, false, false, false, true, true, true]);
     expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(1);
   });
 

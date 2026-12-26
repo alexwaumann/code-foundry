@@ -303,6 +303,39 @@ discardButton.onclick = () => {
   once. After a save, here or in another tab, the file has another etag, and the watch holds
   back: a view that nobody typed in hands nothing in. The save hands in first all the same.
 
+### With `@cf/view`
+
+`useUnsavedText` does all of the above for a React page, and `Code` with its `edit` is the
+editor: the app's own, in place, with the reader's line where it was.
+
+```jsx
+function Editor({ path }) {
+  const target = useMemo(() => ({ path }), [path])
+  const text = useUnsavedText(target, useFile(target))
+  const { save } = text
+  // ⌘S in the page, and File ▸ Save and the palette's Save File while its tab is in front.
+  useEffect(() => cfView.onSave?.(() => { void save() }), [save])
+  if (text.loading) return null
+  return <Code name={path} text={text.text} edit={text.edit} />
+}
+```
+
+- `unsaved` is true while the document is not the file as it was where the user began: the tab
+  has its dot then. `behind` while another tab or window of the file has newer text: show it
+  with `takeNewer()`, or put this one over it with `keepMine()`. `conflict` is "changed" or
+  "deleted" while the file moved on since; a save answers so until `overwrite()` or
+  `discard()`. `failure` says why the last hand-in, save or discard did not go through.
+- `save({ tell: location.ask.id })` answers a thread's request in the tab once the save stood,
+  and `save({ tell, saved: true })` when the user saved since, which writes nothing.
+- While `edit.revision` stays, the document is the user's, and a new `text` does not replace it.
+  Another revision starts it over from `text`, with no undo: after `discard()`, `takeNewer()`, or a
+  new version of a file with nothing typed in it.
+- `cfView.onSave(handler)` is the page's Save. A key press in the page is what lets it write, and
+  the app's menu and palette count as a click. The last handler given is the one.
+- A page that the user typed in stays loaded behind other tabs while Code Foundry holds what was
+  typed, so the editor comes back as it was, with its undo. A page that hands text in by itself
+  does not stay.
+
 ## Drawing code
 
 `Code` from `@cf/view` (see [pages](pages.md)) draws a file as the app does, in the

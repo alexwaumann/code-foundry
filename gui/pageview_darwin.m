@@ -119,6 +119,9 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property(retain) CFDirectDocument *source;
 @property BOOL recycled;
 @property NSTimeInterval lastInput;
+// The last key press that went to it. Unlike lastInput it stays when the page is hidden: what
+// was typed in it just before stays loaded (pageCache.ts).
+@property NSTimeInterval lastKey;
 @property(assign) NSWindow *credentialSheet;
 @property uintptr_t credentialToken;
 @property BOOL darkScheme;
@@ -258,8 +261,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         present = present && page.lastInput > 0 && NSProcessInfo.processInfo.systemUptime - page.lastInput < 2;
         if (present) press = page.lastInput;
     }
-    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present,press}}))"
-                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present), @"press":@(press)}
+    BOOL key = page.direct && page.lastKey > 0 && NSProcessInfo.processInfo.systemUptime - page.lastKey < 2;
+    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present,press,key}}))"
+                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present), @"press":@(press), @"key":@(key)}
                             inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
 }
 
@@ -272,7 +276,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if (event.window != router.window) return event;
             if (event.type == NSEventTypeKeyDown) {
                 for (CFPageView *page in router.pages.allValues) {
-                    if (page.direct && hasKeyboard(page)) page.lastInput = event.timestamp;
+                    if (page.direct && hasKeyboard(page)) page.lastInput = page.lastKey = event.timestamp;
                 }
                 router.tabAt = event.keyCode == 48 && hasKeyboard(router.shell) ? event.timestamp : 0;
                 router.tabBackwards = (event.modifierFlags & NSEventModifierFlagShift) != 0;
@@ -384,7 +388,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     BOOL direct = page.direct;
     [page.configuration.userContentController addScriptMessageHandler:self
         contentWorld:(direct ? pluginWorld() : WKContentWorld.pageWorld) name:@"pagePort"];
-    page.lastInput = 0;
+    page.lastInput = page.lastKey = 0;
     page.entered = NO;
     page.blocked = YES;
     page.exclusions = nil;

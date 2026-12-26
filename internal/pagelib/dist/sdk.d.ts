@@ -731,6 +731,12 @@ declare module "@cf/view" {
       dialogs?: WindowDialogs;
       /** Replace this document's tab actions. Dispose to remove this exact registration. */
       setTabMenu?(items: readonly TabMenuItem[]): () => void;
+      /**
+       * The app's Save for this page: ⌘S in it, or what the user bound Save File to, and File ▸ Save
+       * and the palette's Save File while its tab is in front. `handler` may write as from a key
+       * press, as `useUnsavedText`'s `save` does. The last one given is the one. Dispose to remove it.
+       */
+      onSave?(handler: () => void): () => void;
       /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
       dictate?(options?: CallOptions): Promise<PageResult<{
           text: string;
@@ -1012,6 +1018,63 @@ declare module "@cf/view" {
   export function useFileUrl(file: FileTarget | null): FileUrlState;
   /** Without `watched` the address is of the file as it is when it is first asked for. */
   function useAddress(file: FileTarget | null, watched: boolean): FileUrlState;
+  export interface UnsavedTextOptions {
+      /** Nothing is at the path, and a save makes the file: the text starts empty (the location's `create`). */
+      create?: boolean;
+  }
+  /** What `useUnsavedText` has of the file of the view's own File tab. */
+  export interface UnsavedTextState {
+      /** Until the file and what Code Foundry holds of it are known. */
+      loading: boolean;
+      /** What the editor starts from: what the user typed and Code Foundry holds, else the file. */
+      text: string;
+      /** For `Code`, which is then the editor of `text`. */
+      edit: CodeEdit;
+      /** What the user typed is not the file as it was where they began: the tab has a dot. */
+      unsaved: boolean;
+      /**
+       * Another tab or window of the file has newer text, which Code Foundry holds: this one hands
+       * nothing in until the user takes that (`takeNewer`) or puts theirs over it (`keepMine`).
+       */
+      behind: boolean;
+      /**
+       * The file changed on disk ("changed") or went ("deleted") since the text was typed over it:
+       * a save answers so until the user writes over it (`overwrite`) or takes the file (`discard`).
+       */
+      conflict: "changed" | "deleted" | null;
+      /** Why the last hand-in, save or discard failed, as a sentence, until one goes through. */
+      failure: string | null;
+      /** A save, a discard or the text of another tab is on its way. */
+      busy: boolean;
+      /**
+       * Writes the text to the file, from a click or a key press: it is handed in first, as it is
+       * now. With `tell`, the request in the tab's location (`ask.id`) is answered once the save
+       * stood; with `saved` too (`ask.saved`), nothing is written, as the user saved since. The
+       * answer is "file.write"'s; with nothing unsaved and nothing to make or tell, it is ok with
+       * null and nothing is written.
+       */
+      save(options?: {
+          tell?: string;
+          saved?: boolean;
+      }): Promise<PageResult<FileWritten | null>>;
+      /** With `conflict`: writes the text over the file as it is now, or makes it again. */
+      overwrite(): Promise<PageResult<FileWritten | null>>;
+      /** Drops what the user typed, from a click or a key press: the document starts over on the file. */
+      discard(): Promise<PageResult<null>>;
+      /** With `behind`: the newer text of the other tab is the document now. */
+      takeNewer(): Promise<void>;
+      /** With `behind`: this text is handed in over the newer one. */
+      keepMine(): Promise<void>;
+  }
+  /**
+   * What the user types in the file of the view's own File tab, handed to Code Foundry as its own
+   * editor does: held in memory only, so the tab's dot, the question before a close and the app's
+   * own viewer have it, also when the view is gone. Give it what `useFile` has of the same file.
+   * It starts on the text Code Foundry holds of the file, if any, else on the file; hands the text
+   * in a moment after typing rests, and again after Code Foundry restarted; and saves, drops or
+   * takes another tab's text when the user says so.
+   */
+  export function useUnsavedText(target: FileTarget, file: FileState<FileText>, options?: UnsavedTextOptions): UnsavedTextState;
   export interface VirtualListProps {
       label: string;
       /** Unique keys in display order. Keep row state outside the list. */
@@ -1050,8 +1113,35 @@ declare module "@cf/view" {
       onSelect?: (lines: LineRange | null) => void;
       /** Gets the line at the top of the box each time the reader's place is kept, such as after a scroll. For an editor to open where the reader is. */
       onTop?: (line: number) => void;
+      /**
+       * Makes it the app's editor of `text`, in place: the reader's place stays. Its code loads the
+       * first time. `useUnsavedText` gives one, for the file of the view's own tab.
+       */
+      edit?: CodeEdit | null;
       /** Fills its parent, up to the height of the page, and scrolls inside. */
       className?: string;
+  }
+  /** What makes `Code` an editor. */
+  export interface CodeEdit {
+      /** Gets the whole text after each change the user makes. */
+      onChange: (text: string) => void;
+      /**
+       * Another value starts the document over from `text`, without the undo history: after a
+       * discard, a reload or another tab's text taken. While it stays, the document is the user's:
+       * a new `text` changes nothing in it, and a `Code` drawn again for the same file goes on with
+       * it and its undo history.
+       */
+      revision: number;
+      /** Gets what gives the editor the keyboard, once it is up, and null when it goes. */
+      ref?: (editor: CodeEditor | null) => void;
+  }
+  /** The editor of a `Code`. */
+  export interface CodeEditor {
+      /**
+       * Takes the keyboard. With a line, counted from 1, the caret goes to its end and the line comes
+       * into view. Without, the caret is where it was, or at the top line in view, and nothing scrolls.
+       */
+      focus(line?: number): void;
   }
   /** A file as the app's viewer draws it. The highlighter loads with the first one, a language with its first file. */
   export function Code(props: CodeProps): import("react").JSX.Element;
@@ -1341,7 +1431,7 @@ declare module "@cf/view" {
   function MermaidFence({ code, block }: {
       code: string;
       block: ReactNode;
-  }): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
+  }): string | number | bigint | boolean | import("react").JSX.Element | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined;
   export interface SortableProps {
       label: string;
       items: readonly string[];

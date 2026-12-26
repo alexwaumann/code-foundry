@@ -39,6 +39,7 @@ import { fileOfTab, fileTab } from "@/surfaces/fileTarget";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { pageSaveOf } from "./pageOnSave";
 import { useUiStore } from "./ui";
 
 /** What is wrong with the draft's baseline: the file was changed, or is gone. */
@@ -1108,9 +1109,20 @@ export function focusedEdit(): string | null {
   return key !== null && editors.has(key) ? key : null;
 }
 
+/**
+ * The Save of a page that saves for itself (cfView.onSave), when no editor of the window's takes
+ * cmd+S: the focused pane's tab. A page has one only while it is on screen.
+ */
+export function pageSaveInFront(): (() => void) | null {
+  if (focusedEdit() !== null) return null;
+  const { spaces, currentSpaceId, panes } = useLayoutStore.getState();
+  const pane = panes[spaces[currentSpaceId]?.focus ?? ""];
+  return (pane && pageSaveOf(pane.active)) ?? null;
+}
+
 /** Whether cmd+S (file.write without text) would do anything here: the palette lists it only then. */
 export function canSaveFile(): boolean {
-  return focusedEdit() !== null;
+  return focusedEdit() !== null || pageSaveInFront() !== null;
 }
 
 /** Which files the daemon holds unsaved text of, again (the window came back, the daemon did). */

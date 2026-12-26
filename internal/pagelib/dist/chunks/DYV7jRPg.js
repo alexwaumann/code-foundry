@@ -1,0 +1,1 @@
+function e(e,t){return e-(t===0?0:1)}function t(t,n){return e(t,n)+n}function n(e){let t=e.length;return e.charCodeAt(t-1)===10&&(t--,e.charCodeAt(t-1)===13&&t--),e.slice(0,t)}export{t as n,e as r,n as t};

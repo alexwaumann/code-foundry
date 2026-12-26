@@ -13,11 +13,17 @@ import { PluginPageBody } from "./PluginPageBody";
 import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 import { retitleTab } from "@/shell/host";
+import { useCacheablePage } from "@/shell/pageCache";
+import { useFileEditStore } from "@/stores/fileEdit";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), requestPageBackend: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell/host")>()), retitleTab: vi.fn() }));
+vi.mock("@/shell/pageCache", async (orig) => {
+  const real = await orig<typeof import("@/shell/pageCache")>();
+  return { ...real, useCacheablePage: vi.fn(real.useCacheablePage) };
+});
 
 /**
  * One document that goes from tab to tab and from target to target, as a file viewer's does:
@@ -34,23 +40,23 @@ const posts = (type?: string) => messages.filter((m) => m.type === "post").map((
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 let presses = 0;
-function receive(instance: string | undefined, data: object, { present = true, doc = mounts().at(-1) } = {}) {
+function receive(instance: string | undefined, data: object, { present = true, key = false, doc = mounts().at(-1) } = {}) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present, press: present ? ++presses : 0 } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present, press: present ? ++presses : 0, key } }));
   });
 }
 
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
-function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1 } = {}) {
+function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false } = {}) {
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
     usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
   });
   return (
-    <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true }}>
+    <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true, ...(behind && { background: true }) }}>
       <ViewContext value={{ watchKey, instance }}>
         <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId={tabOf(instance)} provider="Reader" reusable={reusable}>viewer</PluginPageBody>
       </ViewContext>
@@ -292,6 +298,58 @@ it("lets a view hand in its text without a click, and nothing after it", async (
   receive(A, { ...call, id: 6, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
   await tick();
   expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit", "file.write"]);
+});
+
+// What was typed just before the tab went behind another still reaches the daemon, which holds it
+// for the tab's dot and the question before a close. Nothing else goes from behind a tab.
+it("lets a view behind another tab hand in its text, and goes on with one on its way", async () => {
+  const tab = await opened();
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  let answered!: () => void;
+  vi.mocked(callFrontend).mockReturnValueOnce(new Promise((resolve) => { answered = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } }); }; }));
+  const call = { version: 1, type: "cf:view:invoke" };
+  receive(A, { ...call, id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "e1" } });
+  await tick();
+  tab.rerender(view(A, { behind: true }));
+  await tick();
+  answered();
+  await tick();
+  expect(answer(1)).toMatchObject({ ok: true, data: { etag: "e2" } });
+  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e3" } });
+  receive(A, { ...call, id: 2, command: "file.edit", args: { path: "/w/a.ts", text: "typed more", etag: "e2" } }, { present: false });
+  receive(A, { ...call, id: 3, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
+  await tick();
+  expect(answer(2)).toMatchObject({ ok: true, data: { etag: "e3" } });
+  expect(answer(3)).toMatchObject({ ok: false, code: "unavailable" });
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit"]);
+});
+
+// Its editor comes back as it was, with its undo. A page cannot keep itself loaded: only the user's
+// typing does, and only while there is something unsaved.
+it("keeps a document loaded while what the user typed in it is unsaved", async () => {
+  await opened();
+  const kept = () => vi.mocked(useCacheablePage).mock.lastCall?.[4];
+  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
+  const edit = (id: number) => ({ version: 1, type: "cf:view:invoke", id, command: "file.edit", args: { path: "/w/a.ts", text: "typed " + String(id) } });
+  // With no input, and after a click.
+  receive(A, edit(1), { present: false });
+  receive(A, edit(2));
+  await tick();
+  act(() => { useFileEditStore.setState({ held: { "/w/a.ts": "/w/a.ts" } }); });
+  expect(kept()).toBe(false);
+  // Typed, and the tab went behind another before the hand-in.
+  receive(A, edit(3), { present: false, key: true });
+  await tick();
+  act(() => { useFileEditStore.setState({ held: { "/w/a.ts": "/w/a.ts" } }); });
+  expect(kept()).toBe(true);
+  // Saved: what the page hands in by itself after that keeps nothing.
+  act(() => { useFileEditStore.setState({ held: {} }); });
+  expect(kept()).toBe(false);
+  receive(A, edit(4), { present: false });
+  await tick();
+  act(() => { useFileEditStore.setState({ held: { "/w/a.ts": "/w/a.ts" } }); });
+  expect(kept()).toBe(false);
+  act(() => { useFileEditStore.setState({ held: {} }); });
 });
 
 it("hands a page the result of an action, a request or an element after what they changed", async () => {
