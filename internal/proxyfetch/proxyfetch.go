@@ -1,8 +1,8 @@
 // Package proxyfetch makes the HTTP requests a page asks for with the bridge's cf.fetch. A
 // page's own fetch to an API that does not allow the pages origin is refused by the
 // browser's CORS check, whatever token it carries; the daemon is not a browser, so the
-// page asks it instead. This is the one HTTP client for that: PageService.ProxyFetch and
-// PluginService.ProxyFetch (internal/api) only maps its errors.
+// page asks it instead. This is the one HTTP client for that: PageService.Fetch (internal/api)
+// only maps its errors.
 //
 // What it sends: the page's method, headers and body, plus a User-Agent of
 // code-foundry/<version> unless the page set one. Never a cookie (no jar, and a Cookie

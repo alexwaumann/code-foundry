@@ -42,6 +42,20 @@ func newSurfaceServer(t *testing.T) (*Plugin, *plugintest.Surfaces, codefoundryv
 	return h, surfaces, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 }
 
+// pageBridge is PageService for h's pages, as the window calls it.
+func pageBridge(t *testing.T, h *Plugin) codefoundryv1connect.PageServiceClient {
+	t.Helper()
+	route := NewPage(nil, "", nil).WithPlugins(h).Route()
+	srv := httptest.NewServer(asWindow(route.Handler))
+	t.Cleanup(srv.Close)
+	return codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+}
+
+// pluginRef names a plugin's page as the window does.
+func pluginRef(instance, binding string, version uint64) *v1.PageRef {
+	return &v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: instance, Binding: binding, Version: version}}}
+}
+
 var helloRef = &v1.SurfaceRef{Plugin: "hello", Surface: "main", Context: &v1.UiContext{ActiveThreadId: "s-1"}}
 
 func TestPluginListSurfaceAvailability(t *testing.T) {
@@ -347,7 +361,7 @@ func TestPageCredential(t *testing.T) {
 }
 
 func TestPagePreferences(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	const key = "demo/main/global"
 	var saved string
 	surfaces.Preferences = func(instance, id string, state *string) (string, error) {
@@ -371,31 +385,34 @@ func TestPagePreferences(t *testing.T) {
 		}
 		return shared, nil
 	}
+	c := pageBridge(t, h)
+	store := func(binding string, change *v1.PagePreferencesChange) (*connect.Response[v1.StorePageResponse], error) {
+		req := &v1.StorePageRequest{Page: pluginRef(key, binding, 0)}
+		if change != nil {
+			req.Change = &v1.StorePageRequest_Preferences{Preferences: change}
+		}
+		return c.Store(t.Context(), connect.NewRequest(req))
+	}
 	state := `{"order":[2,1]}`
-	req := &v1.PagePreferencesRequest{Instance: key, PreferencesId: "binding", StateJson: &state}
-	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); err != nil {
+	if _, err := store("binding", &v1.PagePreferencesChange{StateJson: &state}); err != nil {
 		t.Fatal(err)
 	}
-	req.StateJson = nil
-	got, err := c.PagePreferences(t.Context(), connect.NewRequest(req))
+	got, err := store("binding", nil)
 	if err != nil || got.Msg.StateJson != state || got.Msg.SharedJson != `{"wrap":true}` {
 		t.Fatalf("read: %v, %v", got, err)
 	}
 	// A write changes the one it names.
 	patch := `{"wrap":false}`
-	req.SharedJson = &patch
-	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); err != nil || shared != patch || saved != state {
+	if _, err := store("binding", &v1.PagePreferencesChange{SharedJson: &patch}); err != nil || shared != patch || saved != state {
 		t.Fatalf("shared %s, own %s, %v", shared, saved, err)
 	}
-	req.SharedJson = nil
-	req.PreferencesId = "stale"
-	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := store("stale", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)
 	}
 }
 
 func TestReportPageErrors(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	var got []plugin.PageError
 	surfaces.PageErrors = func(instance, binding string, version uint64, errs []plugin.PageError) error {
 		if instance != "demo/main/global" || binding != "binding" || version != 7 {
@@ -404,17 +421,18 @@ func TestReportPageErrors(t *testing.T) {
 		got = errs
 		return nil
 	}
-	req := &v1.ReportPageErrorsRequest{Instance: "demo/main/global", PreferencesId: "binding", Version: 7,
+	c := pageBridge(t, h)
+	req := &v1.ReportPageRequest{Page: pluginRef("demo/main/global", "binding", 7),
 		Errors: []*v1.PageError{{Message: "boom", Failed: true, Count: 1}, {Message: "later", Count: 3}}}
-	if _, err := c.ReportPageErrors(t.Context(), connect.NewRequest(req)); err != nil {
+	if _, err := c.Report(t.Context(), connect.NewRequest(req)); err != nil {
 		t.Fatal(err)
 	}
 	want := []plugin.PageError{{Message: "boom", Failed: true, Count: 1}, {Message: "later", Count: 3}}
 	if !slices.Equal(got, want) {
 		t.Errorf("the store was told %+v, want %+v", got, want)
 	}
-	req.Version = 6
-	if _, err := c.ReportPageErrors(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	req.Page = pluginRef("demo/main/global", "binding", 6)
+	if _, err := c.Report(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a stale report: %v", err)
 	}
 }
@@ -627,7 +645,7 @@ func TestCallFrontend(t *testing.T) {
 }
 
 func TestRequestPageBackend(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	surfaces.Backend = func(_ context.Context, binding string, r pluginsdk.SurfaceRequest) (json.RawMessage, error) {
 		// The backend hears which thread the page that asks is about, as with an action.
 		if binding != "document" || r.Instance != "demo/main/global" || r.Version != 7 || r.Name != "set-count" || string(r.Input) != `{"count":0}` ||
@@ -636,16 +654,17 @@ func TestRequestPageBackend(t *testing.T) {
 		}
 		return json.RawMessage(`{"previous":42}`), nil
 	}
-	req := &v1.RequestPageBackendRequest{
-		Instance: "demo/main/global", Binding: "document", Version: 7, Name: "set-count", InputJson: `{"count":0}`,
+	c := pageBridge(t, h)
+	req := &v1.PageBackendRequest{
+		Page: pluginRef("demo/main/global", "document", 7), Name: "set-count", InputJson: `{"count":0}`,
 		Context: &v1.UiContext{ActiveThreadId: "s-1", ActiveProjectId: "p-1"},
 	}
-	got, err := c.RequestPageBackend(t.Context(), connect.NewRequest(req))
+	got, err := c.Backend(t.Context(), connect.NewRequest(req))
 	if err != nil || got.Msg.DataJson != `{"previous":42}` {
 		t.Fatal(got, err)
 	}
-	req.Binding = "replaced"
-	if _, err := c.RequestPageBackend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	req.Page = pluginRef("demo/main/global", "replaced", 7)
+	if _, err := c.Backend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)
 	}
 }

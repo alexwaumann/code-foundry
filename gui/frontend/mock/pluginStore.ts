@@ -1926,14 +1926,14 @@ export class MockPlugins {
     this.pageHolds.delete(instance);
   }
 
-  /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */
+  /** PageService.Store of a plugin's page: a mounted page's own values and what its surface shares. */
   pagePreferences(q: { instance: string; preferencesId: string; stateJson?: string; sharedJson?: string }): { stateJson: string; sharedJson: string } {
     const i = this.instances.get(q.instance);
     if (!i || i.view.extras.preferencesId !== q.preferencesId) throw precondition("the page changed before this action reached it; try again");
     return this.preferences.handle(q.instance, q);
   }
 
-  /** PluginService.ReportPageErrors: kept for GetSurface, and each new one a line in the plugin's log. */
+  /** PageService.Report: kept for GetSurface, and each new one a line in the plugin's log. */
   reportPageErrors(q: { instance: string; preferencesId: string; version: bigint; errors: { message: string; failed: boolean; count: number }[] }): void {
     const i = this.instances.get(q.instance);
     if (!i || i.view.extras.preferencesId !== q.preferencesId || q.version !== BigInt(i.view.version)) throw precondition("the page changed before this action reached it; try again");
@@ -2149,7 +2149,7 @@ export class MockPlugins {
     return current;
   }
 
-  /** PluginService.RequestPageBackend: a request that the page on screen has, answered by its backend. */
+  /** PageService.Backend: a request that the page on screen has, answered by its backend. */
   async requestPageBackend(q: { instance: string; version: bigint; binding: string; name: string; inputJson: string; context?: UiContext | undefined }): Promise<string> {
     const i = this.instances.get(q.instance);
     const { view } = i ?? {};

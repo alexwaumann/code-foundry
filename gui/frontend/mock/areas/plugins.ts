@@ -19,7 +19,8 @@ import {
   SurfaceActRequestSchema,
   SurfaceRefSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
-import type { PluginPageRef } from "../../src/gen/codefoundry/v1/data_pb";
+import type { PageRef, PluginPageRef } from "../../src/gen/codefoundry/v1/data_pb";
+import type { PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { PluginCatalog, PluginLog, Plugins } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
@@ -585,6 +586,26 @@ export function watchPluginPage(world: World, page: PluginPageRef, session: stri
   return watchPage(world, session, resource => world.plugins.pageCaller(page, resource, true, false, true), signal);
 }
 
+/** The plugin's page that ref names: Report and Backend have no other. */
+function mountedPage(ref: PageRef | undefined): PluginPageRef {
+  const page = ref?.page;
+  if (page?.case !== "plugin") throw new ConnectError("only a plugin's page has this", Code.InvalidArgument);
+  return page.value;
+}
+
+// PageService's calls that only a plugin's page makes (internal/api/page_bridge.go); Store is mock/areas/files.ts's.
+export const pageService: AreaService<typeof PageService> = (world) => ({
+  report: (req) => {
+    const { instance, binding, version } = mountedPage(req.page);
+    world.plugins.reportPageErrors({ instance, preferencesId: binding, version, errors: req.errors });
+    return {};
+  },
+  backend: async (req) => {
+    const { instance, binding, version } = mountedPage(req.page);
+    return { dataJson: await world.plugins.requestPageBackend({ instance, version, binding, name: req.name, inputJson: req.inputJson, ...(req.context ? { context: req.context } : {}) }) };
+  },
+});
+
 // -------------------------------------------------------------------------------------
 // PluginService (internal/api/plugin*.go); WatchSurface is mock/server.ts's
 
@@ -592,7 +613,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
   const plugins = world.plugins, act = pluginPageActions(world);
   return {
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
-    requestPageBackend: async (req) => ({ dataJson: await plugins.requestPageBackend(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     callFrontend: async (req, ctx) => {
       const { command: resource, argsJson, prefetch, select } = req;
@@ -603,12 +623,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     prefetchResource: async (req, ctx) => {
       await prefetchForTab(world, req, ctx.signal);
       return {};
-    },
-    pagePreferences: (req) => plugins.pagePreferences(req),
-    reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
-    // A page fetches through its mounted document, and no mock plugin has one.
-    proxyFetch: () => {
-      throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
     },
   };
 };

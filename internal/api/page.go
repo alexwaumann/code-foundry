@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -37,6 +36,7 @@ var _ PageStore = (*page.Store)(nil)
 // Page implements codefoundryv1connect.PageServiceHandler over the page store.
 type Page struct {
 	store     PageStore
+	plugins   *Plugin // a plugin's page: Store, Fetch, Report and Backend (WithPlugins)
 	resources ArtifactResources
 	actions   artifactActions
 	home      string
@@ -88,57 +88,16 @@ func (h *Page) GetPage(ctx context.Context, req *connect.Request[v1.GetPageReque
 	return connect.NewResponse(&v1.GetPageResponse{Page: PageAccessProto(a)}), nil
 }
 
-// PageStorage implements PageService.
-func (h *Page) PageStorage(ctx context.Context, req *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error) {
-	vals, err := h.store.Storage(ctx, h.path(req.Msg.GetPath()))
-	if err != nil {
-		return nil, pageError(err)
-	}
-	return connect.NewResponse(&v1.PageFileStorageResponse{Values: vals}), nil
-}
-
-// SetPageStorage implements PageService.
-func (h *Page) SetPageStorage(ctx context.Context, req *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error) {
-	m := req.Msg
-	vals, err := h.store.SetStorage(ctx, h.path(m.GetPath()), m.GetKey(), m.Value)
-	if err != nil {
-		return nil, pageError(err)
-	}
-	return connect.NewResponse(&v1.SetPageFileStorageResponse{Values: vals}), nil
-}
-
-// ProxyFetch implements PageService: an HTTP request for a trusted page. Capped per page file.
-func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
-	if h.fetch == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon does not fetch for pages"))
-	}
-	m := req.Msg
-	a, err := h.fetcher(ctx, m)
-	if err != nil {
-		return nil, pageError(err)
-	}
-	res, err := h.fetch.Do(ctx, proxyfetch.Request{
-		Key: "page:" + a.Path, URL: m.GetUrl(), Method: m.GetMethod(), Header: m.GetHeaders(), Body: m.GetBody(),
-		Timeout: time.Duration(m.GetTimeoutMs()) * time.Millisecond,
-	})
-	if err != nil {
-		return nil, fetchError(err)
-	}
-	return connect.NewResponse(&v1.PageProxyFetchResponse{
-		Status: uint32(res.Status), StatusText: res.StatusText, Headers: res.Header, Body: res.Body, Url: res.URL,
-	}), nil
-}
-
 // fetcher is the page a request is for: the trusted self-contained page whose document it
 // names, or the trusted page at its path.
-func (h *Page) fetcher(ctx context.Context, m *v1.PageProxyFetchRequest) (page.Access, error) {
-	path := h.path(m.GetPath())
-	if m.GetDocumentId() == "" {
+func (h *Page) fetcher(ctx context.Context, doc page.ArtifactDocument) (page.Access, error) {
+	path := h.path(doc.Path)
+	if doc.DocumentID == "" {
 		return h.store.Allow(ctx, path)
 	}
 	// What the shell passed to get this document: trust in the path, and the bytes there now.
-	a, _, err := h.store.OpenArtifact(ctx, path, m.GetDocumentId())
-	if err == nil && (!a.ArtifactSDK || a.ArtifactID != m.GetArtifactId()) {
+	a, _, err := h.store.OpenArtifact(ctx, path, doc.DocumentID)
+	if err == nil && (!a.ArtifactSDK || a.ArtifactID != doc.ArtifactID) {
 		err = page.ErrRefused
 	}
 	return a, err

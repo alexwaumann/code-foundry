@@ -15,6 +15,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
@@ -49,13 +50,14 @@ func TestPluginProxyFetch(t *testing.T) {
 		return "hello", nil
 	}
 	b := bus.New()
-	h := NewPlugin(plugintest.New(b)).WithSurfaces(surfaces).WithFetch(client)
-	req := func(change func(*v1.PluginProxyFetchRequest)) *connect.Request[v1.PluginProxyFetchRequest] {
-		m := &v1.PluginProxyFetchRequest{Instance: "i-1", Binding: "live", Url: url, Method: "POST", Headers: map[string]string{"Authorization": "t"}, Body: []byte("x")}
+	h := NewPage(nil, "", nil).WithPlugins(NewPlugin(plugintest.New(b)).WithSurfaces(surfaces).WithFetch(client))
+	window := capability.WithCaller(t.Context(), capability.Caller{Window: true})
+	req := func(change func(*v1.FetchPageRequest)) *connect.Request[v1.FetchPageRequest] {
+		m := &v1.FetchPageRequest{Page: pluginRef("i-1", "live", 0), Url: url, Method: "POST", Headers: map[string]string{"Authorization": "t"}, Body: []byte("x")}
 		change(m)
 		return connect.NewRequest(m)
 	}
-	res, err := h.ProxyFetch(t.Context(), req(func(*v1.PluginProxyFetchRequest) {}))
+	res, err := h.Fetch(window, req(func(*v1.FetchPageRequest) {}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,21 +65,21 @@ func TestPluginProxyFetch(t *testing.T) {
 		t.Errorf("answer %v", m)
 	}
 	for name, tc := range map[string]struct {
-		change func(*v1.PluginProxyFetchRequest)
+		change func(*v1.FetchPageRequest)
 		code   connect.Code
 	}{
-		"another document": {func(m *v1.PluginProxyFetchRequest) { m.Binding = "old" }, connect.CodeFailedPrecondition},
-		"loopback":         {func(m *v1.PluginProxyFetchRequest) { m.Url = "http://127.0.0.1:1/" }, connect.CodeInvalidArgument},
-		"too big":          {func(m *v1.PluginProxyFetchRequest) { m.Url = url + "/big" }, connect.CodeResourceExhausted},
-		"unreachable":      {func(m *v1.PluginProxyFetchRequest) { m.Url = "http://unreachable.invalid/" }, connect.CodeUnavailable},
-		"a cookie":         {func(m *v1.PluginProxyFetchRequest) { m.Headers = map[string]string{"Cookie": "a=b"} }, connect.CodeInvalidArgument},
+		"another document": {func(m *v1.FetchPageRequest) { m.Page = pluginRef("i-1", "old", 0) }, connect.CodeFailedPrecondition},
+		"loopback":         {func(m *v1.FetchPageRequest) { m.Url = "http://127.0.0.1:1/" }, connect.CodeInvalidArgument},
+		"too big":          {func(m *v1.FetchPageRequest) { m.Url = url + "/big" }, connect.CodeResourceExhausted},
+		"unreachable":      {func(m *v1.FetchPageRequest) { m.Url = "http://unreachable.invalid/" }, connect.CodeUnavailable},
+		"a cookie":         {func(m *v1.FetchPageRequest) { m.Headers = map[string]string{"Cookie": "a=b"} }, connect.CodeInvalidArgument},
 	} {
-		if _, err := h.ProxyFetch(t.Context(), req(tc.change)); connect.CodeOf(err) != tc.code {
+		if _, err := h.Fetch(window, req(tc.change)); connect.CodeOf(err) != tc.code {
 			t.Errorf("%s: %v, want %v", name, err, tc.code)
 		}
 	}
-	bare := NewPlugin(plugintest.New(b)).WithSurfaces(surfaces)
-	if _, err := bare.ProxyFetch(t.Context(), req(func(*v1.PluginProxyFetchRequest) {})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	bare := NewPage(nil, "", nil).WithPlugins(NewPlugin(plugintest.New(b)).WithSurfaces(surfaces))
+	if _, err := bare.Fetch(window, req(func(*v1.FetchPageRequest) {})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("no client: %v", err)
 	}
 }
@@ -115,7 +117,7 @@ func TestArtifactProxyFetch(t *testing.T) {
 	}
 	fetch := func(what, path, artifact, document string, want connect.Code) {
 		t.Helper()
-		_, err := h.ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: path, ArtifactId: artifact, DocumentId: document, Url: url}))
+		_, err := h.Fetch(capability.WithCaller(ctx, capability.Caller{Window: true}), connect.NewRequest(&v1.FetchPageRequest{Page: htmlRef(path, artifact, document), Url: url}))
 		if (want == 0 && err != nil) || (want != 0 && connect.CodeOf(err) != want) {
 			t.Errorf("%s: %v, want code %v", what, err, want)
 		}

@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 30 | about 13 |
-| RPCs | 63 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
+| RPCs | 60 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
 
 ## The rule: one way in
 
@@ -83,7 +83,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    `plugin.secrets.list` (which now says the origin a secret may go to), and a click in a plugin's page, on `plugin.act`
    with the window's own `instance` (70 to 64).
 4. **With the requests to the user:** the page bridge goes from 20 RPCs to 9, and the three ways in which a page acts become
-   one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63).
+   one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
+   keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
+   `Page.Backend` (63 to 60).
 5. **With each built-in view:** its own RPCs go when the original does.
 
 ## The page bridge
@@ -96,8 +98,8 @@ artifact and document of a self-contained one) or a plugin's page as it is mount
 | RPC | Was | Built |
 | --- | --- | --- |
 | `Data.Watch`, `Data.Change`, `Data.Settle` | `Page.WatchArtifactResources`, `Plugin.WatchFrontendResources`, `Plugin.ChangePageWatches`, `Plugin.SettlePageWatches` | yes |
-| `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | |
-| `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | |
+| `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | yes |
+| `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | yes |
 | `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | |
 | `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage`'s document. A thread may open a plugin's page only, for `plugin check` | |
 

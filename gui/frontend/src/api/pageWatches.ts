@@ -1,6 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { DataService, type PageWatchValue as WireValue } from "@/gen/codefoundry/v1/data_pb";
 import { daemon } from "./endpoint";
+import { htmlPageRef, pluginPageRef } from "./pageRef";
 import type { ArtifactDocument } from "./page";
 import type { PageResult } from "@/pagelib/result";
 import { streamedFailure } from "./pageFailure";
@@ -53,14 +54,13 @@ function* toUpdates({ values, later, heartbeat, number }: { values: WireValue[];
 /** The watches of a plugin's page as it is mounted. */
 export async function* watchFrontendResources(page: { instance: string; binding: string; version: number; tabId?: string }, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
   const client = await daemon.client(DataService);
-  const plugin = { ...page, version: BigInt(page.version) };
-  for await (const msg of client.watch({ page: { page: { case: "plugin", value: plugin } }, session }, { signal })) yield* toUpdates(msg);
+  for await (const msg of client.watch({ page: pluginPageRef(page), session }, { signal })) yield* toUpdates(msg);
 }
 
 /** The watches of one view of an HTML page. */
 export async function* watchArtifactResources(page: ArtifactDocument, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
   const client = await daemon.client(DataService);
-  for await (const msg of client.watch({ page: { page: { case: "html", value: page } }, session }, { signal })) yield* toUpdates(msg);
+  for await (const msg of client.watch({ page: htmlPageRef(page), session }, { signal })) yield* toUpdates(msg);
 }
 
 /** Ends watches and starts others, on the open stream of either kind of page. */

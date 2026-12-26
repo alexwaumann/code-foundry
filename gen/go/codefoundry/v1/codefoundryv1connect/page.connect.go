@@ -47,13 +47,14 @@ const (
 	// PageServiceApproveArtifactActionProcedure is the fully-qualified name of the PageService's
 	// ApproveArtifactAction RPC.
 	PageServiceApproveArtifactActionProcedure = "/codefoundry.v1.PageService/ApproveArtifactAction"
-	// PageServicePageStorageProcedure is the fully-qualified name of the PageService's PageStorage RPC.
-	PageServicePageStorageProcedure = "/codefoundry.v1.PageService/PageStorage"
-	// PageServiceSetPageStorageProcedure is the fully-qualified name of the PageService's
-	// SetPageStorage RPC.
-	PageServiceSetPageStorageProcedure = "/codefoundry.v1.PageService/SetPageStorage"
-	// PageServiceProxyFetchProcedure is the fully-qualified name of the PageService's ProxyFetch RPC.
-	PageServiceProxyFetchProcedure = "/codefoundry.v1.PageService/ProxyFetch"
+	// PageServiceStoreProcedure is the fully-qualified name of the PageService's Store RPC.
+	PageServiceStoreProcedure = "/codefoundry.v1.PageService/Store"
+	// PageServiceFetchProcedure is the fully-qualified name of the PageService's Fetch RPC.
+	PageServiceFetchProcedure = "/codefoundry.v1.PageService/Fetch"
+	// PageServiceReportProcedure is the fully-qualified name of the PageService's Report RPC.
+	PageServiceReportProcedure = "/codefoundry.v1.PageService/Report"
+	// PageServiceBackendProcedure is the fully-qualified name of the PageService's Backend RPC.
+	PageServiceBackendProcedure = "/codefoundry.v1.PageService/Backend"
 	// PageServiceArtifactCredentialProcedure is the fully-qualified name of the PageService's
 	// ArtifactCredential RPC.
 	PageServiceArtifactCredentialProcedure = "/codefoundry.v1.PageService/ArtifactCredential"
@@ -74,27 +75,29 @@ type PageServiceClient interface {
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
-	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-	// whichever thread the page acts for and whether or not a thread owns it, handed
-	// back to the page as it loads. PermissionDenied for a page that is not trusted.
-	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
-	// SetPageStorage sets or removes one key of a page's storage and returns the storage
-	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
-	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-	// PermissionDenied for a page that is not trusted.
-	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+	// Store is what a page keeps for itself. An HTML page has one JSON object per page file
+	// (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
+	// back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
+	// has its preferences and what every page of its surface shares.
+	Store(context.Context, *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error)
+	// Fetch makes one HTTP request for a page (cf.fetch, and the page SDK's fetch): the daemon is not
 	// subject to the browser's CORS check, so a page reaches an API that does not allow the pages
-	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
-	// a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
-	// file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme; a
+	// request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page file
+	// or plugin (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
 	// URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
 	// destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
 	// DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
-	// a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
-	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
-	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
-	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
+	// a network error; PermissionDenied for an HTML page that is not trusted. Cancelling the call
+	// aborts the request. A self-contained page's document must be of the bytes the file has now,
+	// and a plugin's page must still be mounted: FailedPrecondition otherwise.
+	Fetch(context.Context, *connect.Request[v1.FetchPageRequest]) (*connect.Response[v1.FetchPageResponse], error)
+	// Report says what went wrong in a plugin's page that the app shows, for the plugin's log and
+	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+	Report(context.Context, *connect.Request[v1.ReportPageRequest]) (*connect.Response[v1.ReportPageResponse], error)
+	// Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
+	// address another plugin, instance or JSON-RPC method.
+	Backend(context.Context, *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
@@ -141,22 +144,28 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("ApproveArtifactAction")),
 			connect.WithClientOptions(opts...),
 		),
-		pageStorage: connect.NewClient[v1.PageFileStorageRequest, v1.PageFileStorageResponse](
+		store: connect.NewClient[v1.StorePageRequest, v1.StorePageResponse](
 			httpClient,
-			baseURL+PageServicePageStorageProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("PageStorage")),
+			baseURL+PageServiceStoreProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Store")),
 			connect.WithClientOptions(opts...),
 		),
-		setPageStorage: connect.NewClient[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse](
+		fetch: connect.NewClient[v1.FetchPageRequest, v1.FetchPageResponse](
 			httpClient,
-			baseURL+PageServiceSetPageStorageProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("SetPageStorage")),
+			baseURL+PageServiceFetchProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Fetch")),
 			connect.WithClientOptions(opts...),
 		),
-		proxyFetch: connect.NewClient[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse](
+		report: connect.NewClient[v1.ReportPageRequest, v1.ReportPageResponse](
 			httpClient,
-			baseURL+PageServiceProxyFetchProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("ProxyFetch")),
+			baseURL+PageServiceReportProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Report")),
+			connect.WithClientOptions(opts...),
+		),
+		backend: connect.NewClient[v1.PageBackendRequest, v1.PageBackendResponse](
+			httpClient,
+			baseURL+PageServiceBackendProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Backend")),
 			connect.WithClientOptions(opts...),
 		),
 		artifactCredential: connect.NewClient[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse](
@@ -175,9 +184,10 @@ type pageServiceClient struct {
 	holdArtifact          *connect.Client[v1.HoldArtifactRequest, v1.HoldArtifactResponse]
 	invokeArtifactAction  *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
 	approveArtifactAction *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
-	pageStorage           *connect.Client[v1.PageFileStorageRequest, v1.PageFileStorageResponse]
-	setPageStorage        *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
-	proxyFetch            *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
+	store                 *connect.Client[v1.StorePageRequest, v1.StorePageResponse]
+	fetch                 *connect.Client[v1.FetchPageRequest, v1.FetchPageResponse]
+	report                *connect.Client[v1.ReportPageRequest, v1.ReportPageResponse]
+	backend               *connect.Client[v1.PageBackendRequest, v1.PageBackendResponse]
 	artifactCredential    *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
 }
 
@@ -206,19 +216,24 @@ func (c *pageServiceClient) ApproveArtifactAction(ctx context.Context, req *conn
 	return c.approveArtifactAction.CallUnary(ctx, req)
 }
 
-// PageStorage calls codefoundry.v1.PageService.PageStorage.
-func (c *pageServiceClient) PageStorage(ctx context.Context, req *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error) {
-	return c.pageStorage.CallUnary(ctx, req)
+// Store calls codefoundry.v1.PageService.Store.
+func (c *pageServiceClient) Store(ctx context.Context, req *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error) {
+	return c.store.CallUnary(ctx, req)
 }
 
-// SetPageStorage calls codefoundry.v1.PageService.SetPageStorage.
-func (c *pageServiceClient) SetPageStorage(ctx context.Context, req *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error) {
-	return c.setPageStorage.CallUnary(ctx, req)
+// Fetch calls codefoundry.v1.PageService.Fetch.
+func (c *pageServiceClient) Fetch(ctx context.Context, req *connect.Request[v1.FetchPageRequest]) (*connect.Response[v1.FetchPageResponse], error) {
+	return c.fetch.CallUnary(ctx, req)
 }
 
-// ProxyFetch calls codefoundry.v1.PageService.ProxyFetch.
-func (c *pageServiceClient) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
-	return c.proxyFetch.CallUnary(ctx, req)
+// Report calls codefoundry.v1.PageService.Report.
+func (c *pageServiceClient) Report(ctx context.Context, req *connect.Request[v1.ReportPageRequest]) (*connect.Response[v1.ReportPageResponse], error) {
+	return c.report.CallUnary(ctx, req)
+}
+
+// Backend calls codefoundry.v1.PageService.Backend.
+func (c *pageServiceClient) Backend(ctx context.Context, req *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error) {
+	return c.backend.CallUnary(ctx, req)
 }
 
 // ArtifactCredential calls codefoundry.v1.PageService.ArtifactCredential.
@@ -241,27 +256,29 @@ type PageServiceHandler interface {
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
-	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-	// whichever thread the page acts for and whether or not a thread owns it, handed
-	// back to the page as it loads. PermissionDenied for a page that is not trusted.
-	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
-	// SetPageStorage sets or removes one key of a page's storage and returns the storage
-	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
-	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-	// PermissionDenied for a page that is not trusted.
-	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+	// Store is what a page keeps for itself. An HTML page has one JSON object per page file
+	// (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
+	// back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
+	// has its preferences and what every page of its surface shares.
+	Store(context.Context, *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error)
+	// Fetch makes one HTTP request for a page (cf.fetch, and the page SDK's fetch): the daemon is not
 	// subject to the browser's CORS check, so a page reaches an API that does not allow the pages
-	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
-	// a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
-	// file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme; a
+	// request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page file
+	// or plugin (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
 	// URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
 	// destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
 	// DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
-	// a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
-	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
-	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
-	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
+	// a network error; PermissionDenied for an HTML page that is not trusted. Cancelling the call
+	// aborts the request. A self-contained page's document must be of the bytes the file has now,
+	// and a plugin's page must still be mounted: FailedPrecondition otherwise.
+	Fetch(context.Context, *connect.Request[v1.FetchPageRequest]) (*connect.Response[v1.FetchPageResponse], error)
+	// Report says what went wrong in a plugin's page that the app shows, for the plugin's log and
+	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+	Report(context.Context, *connect.Request[v1.ReportPageRequest]) (*connect.Response[v1.ReportPageResponse], error)
+	// Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
+	// address another plugin, instance or JSON-RPC method.
+	Backend(context.Context, *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
@@ -304,22 +321,28 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("ApproveArtifactAction")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServicePageStorageHandler := connect.NewUnaryHandler(
-		PageServicePageStorageProcedure,
-		svc.PageStorage,
-		connect.WithSchema(pageServiceMethods.ByName("PageStorage")),
+	pageServiceStoreHandler := connect.NewUnaryHandler(
+		PageServiceStoreProcedure,
+		svc.Store,
+		connect.WithSchema(pageServiceMethods.ByName("Store")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceSetPageStorageHandler := connect.NewUnaryHandler(
-		PageServiceSetPageStorageProcedure,
-		svc.SetPageStorage,
-		connect.WithSchema(pageServiceMethods.ByName("SetPageStorage")),
+	pageServiceFetchHandler := connect.NewUnaryHandler(
+		PageServiceFetchProcedure,
+		svc.Fetch,
+		connect.WithSchema(pageServiceMethods.ByName("Fetch")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceProxyFetchHandler := connect.NewUnaryHandler(
-		PageServiceProxyFetchProcedure,
-		svc.ProxyFetch,
-		connect.WithSchema(pageServiceMethods.ByName("ProxyFetch")),
+	pageServiceReportHandler := connect.NewUnaryHandler(
+		PageServiceReportProcedure,
+		svc.Report,
+		connect.WithSchema(pageServiceMethods.ByName("Report")),
+		connect.WithHandlerOptions(opts...),
+	)
+	pageServiceBackendHandler := connect.NewUnaryHandler(
+		PageServiceBackendProcedure,
+		svc.Backend,
+		connect.WithSchema(pageServiceMethods.ByName("Backend")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pageServiceArtifactCredentialHandler := connect.NewUnaryHandler(
@@ -340,12 +363,14 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceInvokeArtifactActionHandler.ServeHTTP(w, r)
 		case PageServiceApproveArtifactActionProcedure:
 			pageServiceApproveArtifactActionHandler.ServeHTTP(w, r)
-		case PageServicePageStorageProcedure:
-			pageServicePageStorageHandler.ServeHTTP(w, r)
-		case PageServiceSetPageStorageProcedure:
-			pageServiceSetPageStorageHandler.ServeHTTP(w, r)
-		case PageServiceProxyFetchProcedure:
-			pageServiceProxyFetchHandler.ServeHTTP(w, r)
+		case PageServiceStoreProcedure:
+			pageServiceStoreHandler.ServeHTTP(w, r)
+		case PageServiceFetchProcedure:
+			pageServiceFetchHandler.ServeHTTP(w, r)
+		case PageServiceReportProcedure:
+			pageServiceReportHandler.ServeHTTP(w, r)
+		case PageServiceBackendProcedure:
+			pageServiceBackendHandler.ServeHTTP(w, r)
 		case PageServiceArtifactCredentialProcedure:
 			pageServiceArtifactCredentialHandler.ServeHTTP(w, r)
 		default:
@@ -377,16 +402,20 @@ func (UnimplementedPageServiceHandler) ApproveArtifactAction(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ApproveArtifactAction is not implemented"))
 }
 
-func (UnimplementedPageServiceHandler) PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.PageStorage is not implemented"))
+func (UnimplementedPageServiceHandler) Store(context.Context, *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Store is not implemented"))
 }
 
-func (UnimplementedPageServiceHandler) SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.SetPageStorage is not implemented"))
+func (UnimplementedPageServiceHandler) Fetch(context.Context, *connect.Request[v1.FetchPageRequest]) (*connect.Response[v1.FetchPageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Fetch is not implemented"))
 }
 
-func (UnimplementedPageServiceHandler) ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ProxyFetch is not implemented"))
+func (UnimplementedPageServiceHandler) Report(context.Context, *connect.Request[v1.ReportPageRequest]) (*connect.Response[v1.ReportPageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Report is not implemented"))
+}
+
+func (UnimplementedPageServiceHandler) Backend(context.Context, *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Backend is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {

@@ -23,7 +23,7 @@
  * - `{ type: "cf:store", id, key, value }`, value a JSON text or null to remove
  * - `{ type: "cf:cancel", id }`: the page gave up on a run, an action or a fetch (its timeout)
  * - `{ type: "cf:fetch", id, url, method, headers, body, timeout }`: an HTTP request the
- *   daemon makes (PageService.ProxyFetch), headers an object of strings, body a string,
+ *   daemon makes (PageService.Fetch), headers an object of strings, body a string,
  *   timeout ms; counted with the runs
  * - `{ type: "cf:read", id, name, args, select }` and `{ type: "cf:watch", id, name, args, select }`:
  *   a resource of pluginsdk/pageapi, args an object of JSON, select a list of paths or left

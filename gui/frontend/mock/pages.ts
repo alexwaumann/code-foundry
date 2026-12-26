@@ -351,7 +351,7 @@ export class MockPages {
     }
   }
 
-  /** Throws unless the page may fetch (PageService.ProxyFetch's trust errors). */
+  /** Throws unless the page may fetch (PageService.Fetch's trust errors). */
   checkFetch({ path, artifactId, documentId }: { path: string; artifactId: string; documentId: string }): void {
     if (!documentId) {
       this.allowed(path);

@@ -639,8 +639,19 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
   readArtifactResource: async (req, ctx) => ({ dataJson: await artifactResource(world, req.query, ctx.signal) }),
   holdArtifact: (req, ctx) => holdArtifact(world, req, ctx.signal),
   ...artifactActionHandlers(world),
-  pageStorage: (req) => world.pages.pageStorage(req.path),
-  setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
+  // What a page keeps: an HTML page's storage by its path, a plugin page's preferences (internal/api/page_bridge.go).
+  store: (req) => {
+    const page = req.page?.page, change = req.change;
+    if (page?.case === "plugin") {
+      if (change.case === "set") throw new ConnectError("a plugin's page keeps preferences, not keys", Code.InvalidArgument);
+      const set = change.case === "preferences" ? change.value : undefined;
+      return { values: {}, ...world.plugins.pagePreferences({ instance: page.value.instance, preferencesId: page.value.binding, stateJson: set?.stateJson, sharedJson: set?.sharedJson }) };
+    }
+    if (page?.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
+    if (change.case === "preferences") throw new ConnectError("only a plugin's page has this", Code.InvalidArgument);
+    const { path } = page.value;
+    return { stateJson: "", sharedJson: "", ...(change.case === "set" ? world.pages.setPageStorage(path, change.value.key, change.value.value) : world.pages.pageStorage(path)) };
+  },
   artifactCredential: (req) => world.pages.credential(req),
 });
 

@@ -23,19 +23,12 @@ service PluginService {
   // heartbeats while quiet. A surface that is not available in the context fails with
   // FailedPrecondition.
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
-  // Call an operation published by the current executable page.
-  rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
   // page that reads or watches the same, in a tab that the window is about to open (a pull
   // request's, from the tag the pointer rests on). Only the window may ask, as the user.
   rpc PrefetchResource(PrefetchResourceRequest) returns (PrefetchResourceResponse) {}
-  // Read or replace the preferences of a page delivered by WatchSurface.
-  rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
-  // The app tells what went wrong in a page that it shows, for the plugin's log and
-  // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
-  rpc ReportPageErrors(ReportPageErrorsRequest) returns (ReportPageErrorsResponse) {}
   // ShotSurface is a PNG of a surface instance as the app draws it (plugin check
   // --shot). The daemon hands the request to the app's host, which holds
   // UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -45,10 +38,6 @@ service PluginService {
   rpc ShotSurface(ShotSurfaceRequest) returns (ShotSurfaceResponse) {}
   // PageCredential checks one key or saves a value from the native editor.
   rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
-  // ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
-  // fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-  // wait). FailedPrecondition once the page is closed or replaced.
-  rpc ProxyFetch(PluginProxyFetchRequest) returns (PluginProxyFetchResponse) {}
 }
 
 enum PluginState {
@@ -403,16 +392,6 @@ message PageError {
   int32 count = 3;
 }
 
-message ReportPageErrorsRequest {
-  // The document, as WatchSurface gave it.
-  string instance = 1;
-  string preferences_id = 2;
-  uint64 version = 3;
-  repeated PageError errors = 4;
-}
-
-message ReportPageErrorsResponse {}
-
 // SurfaceView is one version of an instance's view: what its page may know and do.
 message SurfaceView {
   string instance = 1;
@@ -433,23 +412,6 @@ message SurfaceView {
   string page_json = 8;
 }
 
-message PagePreferencesRequest {
-  string instance = 1;
-  string preferences_id = 2;
-  // Omitted reads. JSON null removes the saved preferences.
-  optional string state_json = 3;
-  // Members to change in what every page of the surface shares, a JSON object: null removes
-  // one, and the others stay. Sent without state_json, which is then not read either.
-  optional string shared_json = 4;
-}
-
-message PagePreferencesResponse {
-  // Empty if nothing was saved, and after a change.
-  string state_json = 1;
-  // What every page of the surface shares, the same way.
-  string shared_json = 2;
-}
-
 message FrontendPage {
   string entry = 1;
   map<string, FrontendAsset> files = 2;
@@ -467,20 +429,6 @@ message FrontendPage {
   // Host-only plugin name. Empty unless this package declares
   // background.active. Never supplied by the page or its model.
   string background_owner = 9;
-}
-
-message RequestPageBackendRequest {
-  string instance = 1;
-  uint64 version = 2;
-  string binding = 3;
-  string name = 4;
-  string input_json = 5;
-  // What the tab that the page is in shows, as SurfaceActRequest.context.
-  UiContext context = 6;
-}
-
-message RequestPageBackendResponse {
-  string data_json = 1;
 }
 
 message CallFrontendRequest {
@@ -879,28 +827,3 @@ message PageCredentialResponse {
   map<string, string> headers = 11;
 }
 
-// The shell supplies the instance and binding. The rest comes from page code.
-message PluginProxyFetchRequest {
-  string instance = 1;
-  string binding = 2;
-  // An absolute http or https URL.
-  string url = 3;
-  // GET when empty.
-  string method = 4;
-  // Header name → value, as the page set them.
-  map<string, string> headers = 5;
-  bytes body = 6;
-  // 30 s when zero; at most 120 s.
-  uint32 timeout_ms = 7;
-}
-
-message PluginProxyFetchResponse {
-  uint32 status = 1;
-  // Lower-case header name → value, several values joined with ", "; no Set-Cookie.
-  map<string, string> headers = 2;
-  bytes body = 3;
-  // The URL answered, after redirects.
-  string url = 4;
-  // The status's text ("Not Found"), without the code.
-  string status_text = 5;
-}

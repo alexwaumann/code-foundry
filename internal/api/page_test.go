@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
@@ -248,9 +249,10 @@ func TestPageServiceTrust(t *testing.T) {
 		if !strings.HasPrefix(path, "~/") {
 			path = filepath.Join(e.root, path)
 		}
-		_, setErr := h.SetPageStorage(ctx, connect.NewRequest(&v1.SetPageFileStorageRequest{Path: path, Key: "k", Value: &val}))
-		got, getErr := h.PageStorage(ctx, connect.NewRequest(&v1.PageFileStorageRequest{Path: path}))
-		res, fetchErr := h.ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: path, Url: upstream.URL}))
+		window, ref := capability.WithCaller(ctx, capability.Caller{Window: true}), htmlRef(path, "", "")
+		_, setErr := h.Store(window, connect.NewRequest(&v1.StorePageRequest{Page: ref, Change: &v1.StorePageRequest_Set{Set: &v1.PageStorageSet{Key: "k", Value: &val}}}))
+		got, getErr := h.Store(window, connect.NewRequest(&v1.StorePageRequest{Page: ref}))
+		res, fetchErr := h.Fetch(window, connect.NewRequest(&v1.FetchPageRequest{Page: ref, Url: upstream.URL}))
 		for name, err := range map[string]error{"set": setErr, "get": getErr, "fetch": fetchErr} {
 			if code := connect.CodeOf(err); (tc.code == 0 && err != nil) || (tc.code != 0 && code != tc.code) {
 				t.Errorf("%s %s: %v, want code %v", tc.path, name, err, tc.code)
@@ -268,7 +270,8 @@ func TestPageServiceTrust(t *testing.T) {
 	if _, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: filepath.Join(e.root, ".ssh/key.html")})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("GetPage(guarded) = %v", err)
 	}
-	if _, err := NewPage(e.store, e.root, nil).ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: filepath.Join(e.root, "trusted.html"), Url: upstream.URL})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	window := capability.WithCaller(ctx, capability.Caller{Window: true})
+	if _, err := NewPage(e.store, e.root, nil).Fetch(window, connect.NewRequest(&v1.FetchPageRequest{Page: htmlRef(filepath.Join(e.root, "trusted.html"), "", ""), Url: upstream.URL})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("no client: %v", err)
 	}
 }

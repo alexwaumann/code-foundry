@@ -619,7 +619,14 @@ function routes(base: ConnectRouter): void {
   // A page fetches while it is trusted; the rest is the files area's (mock/areas/files.ts).
   router.service(PageService, {
     ...areaService(PageService, world, {
-      proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
+      fetch: (req, ctx) => {
+        const page = req.page?.page;
+        // A plugin's page fetches through its mounted document, and no mock plugin has one.
+        if (page?.case === "plugin") throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
+        if (page?.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
+        world.pages.checkFetch(page.value);
+        return mockProxyFetch(req, ctx.signal);
+      },
     }),
   });
   // A page's watches, of either kind, are counted here (internal/api/page_data.go).

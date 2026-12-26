@@ -10,6 +10,7 @@ import { ConnectError } from "@connectrpc/connect";
 import { invokeCommand, type UiContextView } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { ANSWER_GRACE_MS, type ProxyFetchAnswer, type ProxyFetchCall } from "./proxyFetch";
+import { htmlPageRef } from "./pageRef";
 
 /** Key → the value's JSON text. */
 export type PageStorageValues = Record<string, string>;
@@ -157,25 +158,25 @@ export async function getArtifactDocument(
   return artifactHtml;
 }
 
-/** PageService.PageStorage: the whole storage of a page file, whichever thread it acts for. */
+/** PageService.Store: the whole storage of a page file, whichever thread it acts for. */
 export async function getPageFileStorage(path: string, conn: DaemonConnection = daemon): Promise<PageStorageValues> {
   const c = await conn.client(PageService);
-  const res = await c.pageStorage({ path });
+  const res = await c.store({ page: htmlPageRef({ path }) });
   return { ...res.values };
 }
 
-/** PageService.SetPageStorage: sets key to value's JSON text, or removes it (null); the storage after. */
+/** PageService.Store: sets key to value's JSON text, or removes it (null); the storage after. */
 export async function setPageFileStorage(path: string, key: string, value: string | null, conn: DaemonConnection = daemon): Promise<PageStorageValues> {
   const c = await conn.client(PageService);
-  const res = await c.setPageStorage(value === null ? { path, key } : { path, key, value });
+  const res = await c.store({ page: htmlPageRef({ path }), change: { case: "set", value: value === null ? { key } : { key, value } } });
   return { ...res.values };
 }
 
-/** PageService.ProxyFetch: cf.fetch for a trusted page; aborting `signal` aborts the request in the daemon. */
+/** PageService.Fetch: cf.fetch for a trusted page; aborting `signal` aborts the request in the daemon. */
 export async function proxyPageFetch(path: string, call: ProxyFetchCall, opts: { signal?: AbortSignal } = {}, conn: DaemonConnection = daemon): Promise<ProxyFetchAnswer> {
   const c = await conn.client(PageService);
-  const res = await c.proxyFetch(
-    { path, url: call.url, method: call.method, headers: call.headers, body: new TextEncoder().encode(call.body), timeoutMs: call.timeoutMs },
+  const res = await c.fetch(
+    { page: htmlPageRef({ path }), url: call.url, method: call.method, headers: call.headers, body: new TextEncoder().encode(call.body), timeoutMs: call.timeoutMs },
     { signal: opts.signal, timeoutMs: call.timeoutMs + ANSWER_GRACE_MS },
   );
   return { status: res.status, statusText: res.statusText, headers: { ...res.headers }, body: new TextDecoder().decode(res.body), url: res.url };

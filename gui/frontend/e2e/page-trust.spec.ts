@@ -24,7 +24,7 @@ async function openBoard(page: Page): Promise<void> {
   await expect(page.getByTestId("file-html-frame")).toBeVisible();
 }
 
-/** What the daemon keeps for the page (PageService.PageStorage), or the error's message. */
+/** What the daemon keeps for the page (PageService.Store), or the error's message. */
 const stored = (page: Page) => page.evaluate(`__cfModule("/src/api/page.ts").then((m) => m.getPageFileStorage(${JSON.stringify(BOARD)})).then((v) => v["board:visits"] ?? "", (e) => e.message)`);
 
 test.beforeEach(async () => {
