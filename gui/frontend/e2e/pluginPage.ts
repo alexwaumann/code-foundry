@@ -29,14 +29,17 @@ export interface Served {
   answers: Record<string, unknown>;
 }
 
+/** A video or audio file: what the page is told it is, and the address it plays from. */
+export interface Media { media: "video" | "audio"; url: string; size: number }
+
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -56,22 +59,22 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       const data = args.commit ? given[`${command} ${args.commit}`] : (given[`${command} ${args.path ?? ""} ${args.etag ?? ""}`] ?? given[command]);
       return data === undefined ? { ok: false, error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
-    const disk = new Map<string, { text: string; revision: string }>();
+    const disk = new Map<string, { text: string; revision: string; media?: Media }>();
     const watches = new Map<number, string>();
     const marks = new Map<string, string>();
     const ok = { ok: true, message: "" };
     const full = ({ path, base }: { path: string; base?: string }) => (base && !path.startsWith("/") ? `${base}/${path}` : path);
     const stat = (path: string) => {
       const at = disk.get(path);
-      const media = /\.(?:svg|png)$/.test(path) ? "image" : undefined;
-      return { ...ok, data: { path, exists: !!at, dir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { etag: at.revision, modifiedAt: new Date().toISOString(), media }) } };
+      const media = at?.media?.media ?? (/\.(?:svg|png)$/.test(path) ? "image" : undefined);
+      return { ...ok, data: { path, exists: !!at, dir: false, size: at ? at.media?.size ?? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { etag: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
     const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean; after?: string }) => {
       const at = disk.get(full(args));
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
       // A page's read of file.stat has the address of the file.
-      if (command === "file.stat") return { ...ok, data: { ...stat(full(args)).data, url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml" } };
+      if (command === "file.stat") return { ...ok, data: { ...stat(full(args)).data, url: at.media?.url ?? `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml" } };
       // A mark is a short token, as the daemon's is, for all of the text up to it.
       const before = args.after === undefined ? undefined : marks.get(args.after);
       if (args.after && (before === undefined || !at.text.startsWith(before))) return { ok: false, error: "It was written anew.", code: "changed" };
@@ -81,9 +84,9 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       marks.set(mark, new TextDecoder().decode(bytes.slice(0, end)));
       return { ...ok, data: { etag: at.revision, size: bytes.length, offset, mark, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
     };
-    self.write = (path, text) => {
+    self.write = (path, text, media) => {
       if (text === null) disk.delete(path);
-      else disk.set(path, { text, revision: String(++seq) });
+      else disk.set(path, { text, revision: String(++seq), ...(media && { media }) });
       for (const [id, watched] of watches) if (watched === path) port.postMessage({ type: "cf:view:resource", id, result: stat(path) });
     };
     // Each file keeps its draft, as the app keeps one for each target. The old target's calls end first.
@@ -181,6 +184,11 @@ export async function setPluginTarget(page: Page, instance: string): Promise<voi
 /** Puts a file on the page's disk, or takes it away for null. A page that watches it hears. */
 export async function writeFile(page: Page, path: string, text: string | null): Promise<void> {
   await page.evaluate(([path, text]) => { (window as unknown as HostWindow).pluginHost.write?.(path, text); }, [path, text] as const);
+}
+
+/** Puts a video or audio file on the page's disk, which plays from `url`. */
+export async function writeMedia(page: Page, path: string, media: Media): Promise<void> {
+  await page.evaluate(([path, media]) => { (window as unknown as HostWindow).pluginHost.write?.(path, "", media); }, [path, media] as const);
 }
 
 /** The page is given a file, in place of the one it has. */

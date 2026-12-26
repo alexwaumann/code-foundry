@@ -28,9 +28,36 @@ header .row:empty { display: none }
 /* As the app's Mermaid tab: centred, scrolling when the diagram is taller or wider than the tab. */
 .diagram { flex: 1; min-height: 0; overflow: auto }
 .diagram > div { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 100%; padding: 24px 16px }
-.player { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; padding: 16px }
-.player video { max-width: 100%; max-height: 100% }
-.player audio { width: min(100%, 480px) }
+/* The player: the picture, or the audio's tile and name, over our own bar of controls. */
+.player { display: flex; flex: 1; flex-direction: column; min-height: 0; outline: none; background: var(--cf-surface) }
+.player:focus-visible { box-shadow: inset 0 0 0 2px var(--cf-focus) }
+.player .stage { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 0; padding: 24px; text-align: center }
+.player[data-kind="video"] .stage { padding: 16px; background: var(--cf-canvas) }
+.player .stage[hidden] { display: none }
+.player video { width: 100%; height: 100%; object-fit: contain }
+.player .tile { display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; border-radius: 16px; background: var(--cf-surface-sunken); color: var(--cf-text-muted) }
+.player .tile[data-playing] { color: var(--cf-text) }
+.player .tile svg { width: 36px; height: 36px }
+.player .stage p { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.player .state .actions { display: flex; gap: 8px }
+.controls { display: flex; flex: none; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-top: 1px solid var(--cf-divider); background: var(--cf-surface) }
+.controls .icon, .controls .speed { color: var(--cf-text-secondary) }
+.controls .icon:hover, .controls .speed:hover { color: var(--cf-text) }
+.controls .icon svg { width: 14px; height: 14px }
+.controls .filled { fill: currentColor }
+.controls .speed { flex: none; padding: 0 6px; font-variant-numeric: tabular-nums }
+.clock { flex: none; color: var(--cf-text-secondary); font-variant-numeric: tabular-nums }
+.scrubber { position: relative; display: flex; flex: 1; align-items: center; min-width: 48px; height: 24px }
+.scrubber .buffered { position: absolute; inset: 50% 0 auto; height: 4px; overflow: hidden; border-radius: 999px; transform: translateY(-50%); background: var(--cf-control-active); pointer-events: none }
+.scrubber .buffered div { height: 100%; background: color-mix(in srgb, var(--cf-text) 25%, transparent) }
+.controls .track { height: 4px; background: transparent }
+.volume-slider .track { background: var(--cf-control-active) }
+.controls .range { background: var(--cf-text) }
+.controls .thumb { width: 12px; height: 12px; border: 0; background: var(--cf-text); box-shadow: none }
+.volume { display: flex; flex: none; align-items: center }
+.volume-slider { width: 0; overflow: hidden; padding: 4px 0; transition: width 150ms }
+.volume:hover .volume-slider, .volume:focus-within .volume-slider, .volume[data-open] .volume-slider { width: 72px }
+.volume-slider > * { width: 60px; margin: 0 6px }
 .sheets { display: flex; flex-direction: column; gap: 16px; padding: 16px }
 .sheet { box-sizing: border-box; width: 100%; border: 1px solid var(--cf-border); background: var(--cf-surface-sunken) }
 

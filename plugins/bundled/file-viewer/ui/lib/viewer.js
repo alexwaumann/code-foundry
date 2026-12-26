@@ -24,12 +24,12 @@ function Watched({ model, path, location, onRetry }) {
     const { data: file, error } = useResource("file.stat", { path });
     if (!file)
         return error ? _jsx(CannotRead, { detail: error, onRetry: onRetry }) : null;
-    return _jsx(Shown, { model: model, path: path, location: location, file: file, error: error ?? "" });
+    return _jsx(Shown, { model: model, path: path, location: location, file: file, error: error ?? "", onRetry: onRetry });
 }
 function CannotRead({ detail, onRetry }) {
     return _jsx(State, { icon: TriangleAlert, title: "Cannot read the file", detail: detail, children: _jsx(Button, { size: "sm", variant: "outline", onClick: onRetry, children: "Retry" }) });
 }
-function Shown({ model, path, location, file, error }) {
+function Shown({ model, path, location, file, error, onRetry }) {
     const now = useNow();
     const named = useMemo(() => kindOf(file), [file]);
     const [wrap, setWrap] = useSharedPreference("wrap", false);
@@ -82,12 +82,12 @@ function Shown({ model, path, location, file, error }) {
             return _jsx(State, { icon: Folder, title: "This is a folder", detail: path });
         if (needs === "address" ? !address.data : !read) {
             const failed = text.error || address.error;
-            return failed ? _jsx(CannotRead, { detail: failed, onRetry: needs === "address" ? address.onError : text.reload }) : null;
+            return failed ? _jsx(CannotRead, { detail: failed, onRetry: needs === "address" ? onRetry : text.reload }) : null;
         }
         if (read?.binary)
             return _jsx(State, { icon: FileX, title: `Binary file · ${formatSize(file.size)}`, detail: path });
         if (!source)
-            return _jsx(kind.Body, { file: file, content: content, wrap: wrap, onDetails: onDetails, onBroken: address.onError, onSource: onSource, onProblem: setProblem, onCopy: onCopy }, refreshes);
+            return _jsx(kind.Body, { file: file, content: content, wrap: wrap, onDetails: onDetails, onBroken: address.onError, onSource: onSource, onRetry: onRetry, onProblem: setProblem, onCopy: onCopy }, refreshes);
         return _jsx(Code, { className: "code", onSelect: setSelected, onTop: onTop, name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location && { start: location.line, end: location.endLine ?? location.line }, ...(location && { reveal: location.seq }) });
     }
     return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: file.media ? icons[file.media] : kind ? FileText : fileName(path).includes(".") ? FileCode : File, name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, copy: whole ? () => !source && copies.current?.() || read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, onEdit: file.editable ? () => void act(open.edit(path, line())) : null, onEditor: () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), children: there && [told || (needs === "address" ? "" : lines), formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ") }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
