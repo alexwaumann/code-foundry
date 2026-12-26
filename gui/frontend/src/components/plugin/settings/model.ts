@@ -134,6 +134,8 @@ export function pluginMenu(
   // One made for another Code Foundry neither opens nor restarts until it is updated.
   if (p.enabled && p.state !== "incompatible") {
     for (const s of p.surfaces) {
+      // A view's built-in has no command of its own: the app's command for the view opens it.
+      if (!s.showCommand) continue;
       const on = o.available.has(s.showCommand);
       items.push({
         label: `Open ${s.title}`,

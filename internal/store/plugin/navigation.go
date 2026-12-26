@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // location is resolved before placing a tab and again when its watch
@@ -82,6 +84,12 @@ func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
 	// Before err, which without a target asks for one that no tab takes.
 	if l.spec.Scope == pluginsdk.ScopeFile {
 		return nil, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and file.open opens one", ErrFailedPrecondition)
+	}
+	// A view's built-in is the app's own view, in that view's tab, as showCommands has it. Before
+	// err too, which for a pull request's surface asks for a target.
+	if kind := m.builtIn[ref.Plugin][ref.Surface]; kind != "" {
+		role, _ := hostkit.ViewRoleNamed(kind)
+		return nil, fmt.Errorf("%w: %s.%s is the app's own %s, with no tab of its own: %s opens it", ErrFailedPrecondition, ref.Plugin, ref.Surface, strings.ToLower(role.Title), role.Opens)
 	}
 	if err != nil {
 		return nil, err

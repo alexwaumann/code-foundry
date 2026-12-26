@@ -250,7 +250,9 @@ selection supplies its scope and satisfies its `when` clause. The PR
 shortcut uses the first linked PR. That target stays fixed when
 the selection changes. Items need an explicit ID. A second call for the
 same target finds the existing tab within the space. Pass `--focus`
-only when the user asks to see it.
+only when the user asks to see it. A surface that is one of the app's
+own views (a bundled built-in) has none, and `plugin.open` refuses it:
+the app's command for that view opens it. A copy of it has both.
 
 ## Skills for agents
 

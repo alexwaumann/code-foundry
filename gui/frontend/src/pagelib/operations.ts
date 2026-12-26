@@ -4159,7 +4159,7 @@ export interface PluginSurface {
   scope: PluginScope;
   /** The condition under which it is offered. */
   when?: string;
-  /** The command that opens it. */
+  /** The command that opens it. None for a view's built-in, which the app's command for that view opens. */
   showCommand: string;
   /** Its whole name: plugin.<plugin>.<id>. */
   kind: string;

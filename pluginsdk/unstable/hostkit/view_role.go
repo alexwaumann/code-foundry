@@ -29,6 +29,9 @@ type ViewRole struct {
 	Setting string
 	// Title and Description are the setting's, as Settings shows them.
 	Title, Description string
+	// Opens is the app's command that opens the view. A surface that is the view's built-in has
+	// no tab or show command of its own: this command opens it.
+	Opens string
 	// Reuse: a page that draws the view can be given another target while it is open, and
 	// follows what reference/views.md of the plugin skill says about that. It is a promise of
 	// every page with this role, so a role gains it only in a breaking release.
@@ -58,22 +61,22 @@ func ViewRoles() []ViewRole {
 
 var viewRoles = []ViewRole{
 	{
-		Name: ViewPRs, Scopes: []pageapi.PluginScope{"global"}, Setting: "plugins.pull_requests_view",
+		Name: ViewPRs, Opens: "pr.dashboard.open", Scopes: []pageapi.PluginScope{"global"}, Setting: "plugins.pull_requests_view",
 		Title: "Pull requests dashboard", Description: "The queue of pull requests you authored or need to review.",
 	},
 	{
-		Name: ViewPR, Scopes: []pageapi.PluginScope{"pr"}, Setting: "plugins.pull_request_view",
+		Name: ViewPR, Opens: "pr.open", Scopes: []pageapi.PluginScope{"pr"}, Setting: "plugins.pull_request_view",
 		Title: "Pull request details", Description: "The overview and activity for an individual pull request.",
 		Reuse: true,
 	},
 	{
-		Name: ViewFile, Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
+		Name: ViewFile, Opens: "file.open", Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
 		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
 		// A page sets ask only to null: the user dismissed the thread's request (pageLocation.ts).
 		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"file": {"ask"}},
 	},
 	{
-		Name: ViewDiff, Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",
+		Name: ViewDiff, Opens: "diff.open", Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",
 		Title: "Diff viewer", Description: "How the changes in a checkout or a pull request are shown.",
 		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"worktree": {"base", "head", "path", "oldPath", "commit"}, "pr": {"path"}},
 	},

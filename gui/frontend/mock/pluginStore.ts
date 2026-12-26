@@ -669,7 +669,8 @@ export class MockPlugins {
           when: s.when ?? "",
           provides: s.provides ?? "",
           builtInFor: builtInOf(p.name)[s.id] ?? "",
-          showCommand: `plugin.${p.name}.show.${s.id}`,
+          // A view's built-in has no show command of its own (Manager.showCommands).
+          showCommand: builtInOf(p.name)[s.id] ? "" : `plugin.${p.name}.show.${s.id}`,
           kind: `plugin.${p.name}.${s.id}`,
           ...(a ? { available: a.ok, unavailableReason: a.ok ? "" : a.reason, unknown: a.unknown ?? false } : {}),
         };
@@ -2237,7 +2238,8 @@ export class MockPlugins {
           run: (ctx, a) => this.runCommand(p.name, c.name, ctx, a),
         });
       }
-      for (const s of p.manifest.surfaces) out.push(this.showCommand(p, s));
+      const builtIn = builtInOf(p.name);
+      for (const s of p.manifest.surfaces) if (!builtIn[s.id]) out.push(this.showCommand(p, s));
     }
     return out;
   }
@@ -2382,6 +2384,12 @@ export class MockPlugins {
     if (!p) throw notFound("no such plugin");
     const s = p.manifest.surfaces.find((view) => view.id === a.view);
     if (!s) throw notFound("no such surface");
+    // A view's built-in is the app's own view, in that view's tab (Manager.surfaceTab).
+    const kind = builtInOf(p.name)[s.id];
+    if (kind && kind in viewRoles) {
+      const role = viewRoles[kind as keyof typeof viewRoles];
+      throw precondition(`${p.name}.${s.id} is the app's own ${role.title.toLowerCase()}, with no tab of its own: ${role.opens} opens it`);
+    }
     if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("the mock daemon opens no tab for an item or a pull request");
     const available = this.surfaceAvailable(p, s, ctx);
     if (!available.ok) throw precondition(available.reason);

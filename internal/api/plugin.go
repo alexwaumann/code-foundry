@@ -256,8 +256,13 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		if scope == "" {
 			scope = pluginsdk.ScopeThread
 		}
+		// A view's built-in has no show command of its own (Manager.showCommands).
+		show := plugin.ShowCommand(p.Name, s.ID)
+		if p.BuiltIn[s.ID] != "" {
+			show = ""
+		}
 		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope),
-			Provides: s.Provides, When: s.When, ShowCommand: plugin.ShowCommand(p.Name, s.ID), Kind: plugin.SurfaceKind(p.Name, s.ID),
+			Provides: s.Provides, When: s.When, ShowCommand: show, Kind: plugin.SurfaceKind(p.Name, s.ID),
 			BuiltInFor: p.BuiltIn[s.ID]})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)

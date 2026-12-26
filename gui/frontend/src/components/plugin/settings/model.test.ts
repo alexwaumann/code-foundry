@@ -149,6 +149,8 @@ describe("the row's menu", () => {
     ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
     ["one made for another Code Foundry", plugin({ name: "p", state: "incompatible", needsUpdate: "plugin", surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
     ["a view's built-in, which stays", plugin({ name: "p", builtIn: true, install: { kind: "bundled", source: "Code Foundry", version: "1.0.0", sha256: "", installedAtMs: null } }), ["Restart", "Create editable copy…", "Logs", "Secrets"]],
+    // The built-in surface has no show command: the app's command for its view opens it.
+    ["a built-in's other surface", plugin({ name: "p", builtIn: true, surfaces: [{ ...surface("a"), showCommand: "", builtInFor: "prs" }, surface("b")] }), ["Open B", "Restart", "Logs", "Secrets"]],
   ])("%s", (_name, p, want) => {
     expect(labels(menu(p))).toEqual(want);
   });

@@ -120,7 +120,7 @@ type PluginSurface struct {
 	Icon        string      `json:"icon,omitempty"`
 	Scope       PluginScope `json:"scope" doc:"What each is about."`
 	When        string      `json:"when,omitempty" doc:"The condition under which it is offered."`
-	ShowCommand string      `json:"showCommand" doc:"The command that opens it."`
+	ShowCommand string      `json:"showCommand" doc:"The command that opens it. None for a view's built-in, which the app's command for that view opens."`
 	Kind        string      `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
 	Provides    string      `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
 	BuiltInFor  string      `json:"builtInFor,omitempty" doc:"The app's view that it draws unless the user chose another, as the app's own."`

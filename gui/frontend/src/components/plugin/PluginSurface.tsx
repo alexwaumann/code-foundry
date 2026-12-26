@@ -201,7 +201,9 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const failed = usePluginsStore((s) => s.byName[plugin]?.state === "failed");
   // Made for another Code Foundry: it waits for an update, whether it is on or off.
   const incompatible = usePluginsStore((s) => s.byName[plugin]?.state === "incompatible");
-  const coming = usePluginsStore((s) => s.byName[plugin]?.enabled === true) && !failed && !incompatible && !listed;
+  // A view's built-in has no show command to wait for (its view's own tab draws it): a tab of one
+  // from before it became the built-in is not coming.
+  const coming = usePluginsStore((s) => s.byName[plugin]?.enabled === true) && !failed && !incompatible && !listed && showCommand !== "";
 
   // One stream while the tab shows and the surface may show here.
   // The show command answers whether this selection has a shortcut.
