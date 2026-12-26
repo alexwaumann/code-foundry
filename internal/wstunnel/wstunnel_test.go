@@ -289,7 +289,10 @@ func TestPathAndOriginBeforeTheUpgrade(t *testing.T) {
 		{"unknown method", "/stream/codefoundry.v1.TerminalService/Nope", []string{origin}, http.StatusNotFound},
 		{"unknown service", "/stream/codefoundry.v1.Nope/Watch", []string{origin}, http.StatusNotFound},
 		{"a message, not a service", "/stream/codefoundry.v1.AttachRequest/id", []string{origin}, http.StatusNotFound},
-		{"bare prefix", "/stream/", []string{origin}, http.StatusNotFound},
+		// The waiting socket's, which names its stream in the head (TestWaitingNamesTheSameStreams).
+		{"bare prefix", "/stream/", []string{origin}, http.StatusUpgradeRequired},
+		{"bare prefix with a query", "/stream/?a=b", []string{origin}, http.StatusNotFound},
+		{"bare prefix encoded", "/stream%2F", []string{origin}, http.StatusNotFound},
 		{"service only", "/stream/codefoundry.v1.TerminalService", []string{origin}, http.StatusNotFound},
 		{"trailing slash", stream + "/", []string{origin}, http.StatusNotFound},
 		{"extra segment", stream + "/more", []string{origin}, http.StatusNotFound},

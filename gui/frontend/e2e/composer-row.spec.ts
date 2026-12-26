@@ -70,6 +70,8 @@ function layout(page: Page) {
 /** The layout once two reads a frame apart agree (the list has rendered and measured its rows). */
 async function settled(page: Page) {
   await expect(page.getByTestId("thread-timeline").locator("[data-row-type]").first()).toBeVisible();
+  // A path in a reply becomes a chip once the daemon has found the file, a line a little taller.
+  await expect(page.getByTestId("thread-timeline").getByTestId("path-plain")).toHaveCount(0);
   let prev = JSON.stringify(await layout(page));
   for (;;) {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

@@ -2,6 +2,7 @@ import { expect, test, type Page, type Request } from "@playwright/test";
 import { BACKGROUND, CF, emit, expectAttention, invocations, invoked, mockPost, openApp, openProjectPage, openStreams, resetMock, row } from "./fixtures";
 import { paletteRun } from "./shell";
 import { openRowThread } from "./shell-threads";
+import { onStream } from "./streams";
 
 const FIX_RESIZE = `${CF}.worktrees/fix-resize`;
 
@@ -190,8 +191,7 @@ test("the whole app runs on one events stream plus one thread Watch", async ({ p
   page.on("requestfinished", done);
   page.on("requestfailed", done);
   // The streams on the tunnel are sockets, which no request event shows.
-  page.on("websocket", (ws) => {
-    const n = /codefoundry\.v1\.(\w+\/\w+)$/.exec(ws.url())?.[1] ?? "";
+  onStream(page, (n, ws) => {
     started.set(n, (started.get(n) ?? 0) + 1);
     open.set(n, (open.get(n) ?? 0) + 1);
     ws.on("close", () => {

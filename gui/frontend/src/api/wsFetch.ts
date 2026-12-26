@@ -8,7 +8,11 @@
  * It fails the way fetch does, so runStream cannot tell them apart: a TypeError when the daemon
  * cannot be reached or the socket dies, and the signal's reason on an abort, from the promise
  * before the head and from the body after it. The wire is in internal/wstunnel's package comment.
+ *
+ * A window keeps a few sockets open ahead (keepWaitingSockets), and a stream takes one of those
+ * when it can: its head then names the procedure, and the stream waits for no handshake.
  */
+import { isPageAttended, onPageStateChange } from "./stream";
 
 /** The path the daemon serves the tunnel under (wstunnel.Prefix, without its last slash). */
 const STREAM_PREFIX = "/stream";
@@ -16,8 +20,26 @@ const STREAM_PREFIX = "/stream";
 /** A normal close: the handler returned, and the end of stream is already in the body. */
 const CLOSE_NORMAL = 1000;
 
-/** WebSocket.CLOSED, which a test's fake socket need not define. */
+/** WebSocket.OPEN and WebSocket.CLOSED, which a test's fake socket need not define. */
+const SOCKET_OPEN = 1;
 const SOCKET_CLOSED = 3;
+
+/**
+ * How many sockets wait for a stream: a page's first two (its surface and its watches) then
+ * start without a handshake, which took 6 to 12 ms each in the window.
+ */
+export const WAITING_SOCKETS = 2;
+
+/**
+ * How long a waiting socket is kept: then it is closed, and another opens in its place if the
+ * window is in front and in use. The daemon closes one at a minute (wstunnel's
+ * defaultWaitingTimeout), and a stream on a socket that closes under it fails: so one older than
+ * this by the clock is not taken either, since a hidden window's timers may fire late.
+ */
+export const WAITING_MS = 50_000;
+
+/** After a waiting socket that never opened (a daemon going away), the next try waits this long. */
+const WAITING_RETRY_MS = 10_000;
 
 /**
  * How often to tell the daemon how much has arrived: its flow control (internal/wstunnel) lets
@@ -51,9 +73,114 @@ export function openSocketCount(): number {
   return openSockets;
 }
 
-function socketUrl(input: Parameters<typeof fetch>[0]): string {
+/** The tunnel's path on input's daemon, and the procedure input names. */
+function socketUrl(input: Parameters<typeof fetch>[0]): { base: string; procedure: string } {
   const url = new URL(input instanceof Request ? input.url : input);
-  return `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}${STREAM_PREFIX}${url.pathname}`;
+  return { base: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}${STREAM_PREFIX}`, procedure: url.pathname };
+}
+
+interface Waiting {
+  ws: WebSocket;
+  open: boolean;
+  /** Date.now() when it was opened. */
+  since: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/** The sockets waiting for a stream, by the tunnel's path on their daemon; null while not kept. */
+let waiting: Map<string, Waiting[]> | null = null;
+let waitingFailedAt = 0;
+
+/**
+ * Keeps sockets waiting for this window's streams until the returned function: while the window
+ * is in front and in use, and none at all once it is not.
+ */
+export function keepWaitingSockets(): () => void {
+  const kept = new Map<string, Waiting[]>();
+  waiting = kept;
+  waitingFailedAt = 0;
+  const unwatch = onPageStateChange(() => {
+    for (const base of kept.keys()) fillWaiting(base);
+  });
+  return () => {
+    unwatch();
+    if (waiting === kept) waiting = null;
+    for (const list of kept.values()) for (const w of list.splice(0)) letGo(w);
+  };
+}
+
+function letGo(w: Waiting) {
+  clearTimeout(w.timer);
+  w.ws.close();
+}
+
+/** Opens sockets to wait at base, up to WAITING_SOCKETS, while the window is in use. */
+function fillWaiting(base: string) {
+  const kept = waiting;
+  if (!kept || !isPageAttended() || Date.now() - waitingFailedAt < WAITING_RETRY_MS) return;
+  let list = kept.get(base);
+  if (!list) kept.set(base, (list = []));
+  while (list.length < WAITING_SOCKETS) {
+    const w = openWaiting(base, list);
+    if (!w) return;
+    list.push(w);
+  }
+}
+
+function openWaiting(base: string, list: Waiting[]): Waiting | null {
+  let ws: WebSocket;
+  try {
+    ws = new WebSocket(base + "/");
+  } catch {
+    waitingFailedAt = Date.now();
+    return null;
+  }
+  ws.binaryType = "arraybuffer";
+  openSockets++;
+  const w: Waiting = { ws, open: false, since: Date.now(), timer: setTimeout(() => {
+    // Replaced before the daemon's minute while the window is in use, else let go.
+    drop();
+    ws.close();
+    fillWaiting(base);
+  }, WAITING_MS) };
+  let counted = true;
+  const drop = () => {
+    clearTimeout(w.timer);
+    const i = list.indexOf(w);
+    if (i >= 0) list.splice(i, 1);
+  };
+  const gone = () => {
+    if (!w.open) waitingFailedAt = Date.now();
+    drop();
+    if (counted) openSockets--;
+    counted = false;
+  };
+  ws.onopen = () => {
+    w.open = true;
+  };
+  ws.onerror = () => {
+    if (ws.readyState === SOCKET_CLOSED) gone();
+  };
+  ws.onclose = gone;
+  return w;
+}
+
+/** A waiting socket at base that is open and not near the daemon's minute, now the caller's (and its count with it), or null. */
+function takeWaiting(base: string): WebSocket | null {
+  const list = waiting?.get(base);
+  if (!list) return null;
+  const now = Date.now();
+  // Late timers: let those go now, and the fill after the take replaces them.
+  for (const w of list.filter((w) => now - w.since >= WAITING_MS)) {
+    list.splice(list.indexOf(w), 1);
+    letGo(w);
+  }
+  const i = list.findIndex((w) => w.open && w.ws.readyState === SOCKET_OPEN);
+  if (i < 0) return null;
+  const [w] = list.splice(i, 1) as [Waiting];
+  clearTimeout(w.timer);
+  w.ws.onopen = w.ws.onclose = w.ws.onerror = null;
+  return w.ws;
 }
 
 export const wsFetch: typeof fetch = (input, init) =>
@@ -70,16 +197,22 @@ export const wsFetch: typeof fetch = (input, init) =>
       reject(new TypeError("a WebSocket stream needs a binary request body"));
       return;
     }
+    const { base, procedure } = socketUrl(input);
     let ws: WebSocket;
-    try {
-      ws = new WebSocket(socketUrl(input));
-    } catch (cause) {
-      reject(new TypeError("could not open a WebSocket stream", { cause }));
-      return;
+    const taken = takeWaiting(base);
+    if (taken) ws = taken;
+    else {
+      try {
+        ws = new WebSocket(base + procedure);
+      } catch (cause) {
+        reject(new TypeError("could not open a WebSocket stream", { cause }));
+        return;
+      }
+      ws.binaryType = "arraybuffer";
+      openSockets++;
+      if (openSockets === OPEN_SOCKETS_WARNING + 1) console.warn(`more than ${String(OPEN_SOCKETS_WARNING)} WebSockets open`);
     }
-    ws.binaryType = "arraybuffer";
-    openSockets++;
-    if (openSockets === OPEN_SOCKETS_WARNING + 1) console.warn(`more than ${String(OPEN_SOCKETS_WARNING)} WebSockets open`);
+    fillWaiting(base);
 
     // Once per socket: a refused one can fire error and never close.
     let counted = true;
@@ -147,14 +280,17 @@ export const wsFetch: typeof fetch = (input, init) =>
       }
     };
 
-    ws.onopen = () => {
+    const request = () => {
       const headers: Record<string, string> = {};
       new Headers(init?.headers).forEach((value, name) => {
         headers[name] = value;
       });
-      ws.send(JSON.stringify({ headers }));
+      // A waiting socket names its stream: its path did not.
+      ws.send(JSON.stringify(taken ? { headers, procedure: procedure.slice(1) } : { headers }));
       ws.send(body);
     };
+    if (taken) request();
+    else ws.onopen = request;
     ws.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (finished) return;
       if (typeof e.data !== "string") {

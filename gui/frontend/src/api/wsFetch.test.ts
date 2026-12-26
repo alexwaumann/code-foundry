@@ -4,7 +4,10 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmberService } from "@/gen/codefoundry/v1/ember_pb";
 import { isUnreachable } from "./stream";
-import { MAX_QUEUED_BYTES, OPEN_SOCKETS_WARNING, openSocketCount, wsFetch } from "./wsFetch";
+import { keepWaitingSockets, MAX_QUEUED_BYTES, OPEN_SOCKETS_WARNING, openSocketCount, WAITING_MS, WAITING_SOCKETS, wsFetch } from "./wsFetch";
+
+let attended = true;
+vi.mock("./stream", async (load) => ({ ...await load<typeof import("./stream")>(), isPageAttended: () => attended }));
 
 /** What a browser's WebSocket does, driven by the test. */
 class FakeSocket {
@@ -71,6 +74,7 @@ async function opened(init: RequestInit = {}) {
 }
 
 beforeEach(() => {
+  attended = true;
   FakeSocket.all = [];
   vi.stubGlobal("WebSocket", FakeSocket);
 });
@@ -318,6 +322,137 @@ describe("an abort", () => {
     ctl.abort();
     expect((await reader.read()).done).toBe(true);
     expect(ws.closeCalls).toBe(0);
+  });
+});
+
+describe("waiting sockets", () => {
+  const WAITING_URL = "ws://127.0.0.1:4567/stream/";
+  const NAMED_URL = WAITING_URL + "codefoundry.v1.EmberService/WatchBoard";
+  const waitingSockets = () => FakeSocket.all.filter((ws) => ws.url === WAITING_URL);
+  let stop = () => {};
+  beforeEach(() => {
+    stop = keepWaitingSockets();
+  });
+  afterEach(() => {
+    stop();
+    vi.useRealTimers();
+  });
+
+  it("wait at /stream/ once a stream has gone to the daemon, and the next stream takes one, naming its procedure", async () => {
+    open();
+    expect(FakeSocket.all.map((ws) => ws.url)).toEqual([NAMED_URL, ...Array<string>(WAITING_SOCKETS).fill(WAITING_URL)]);
+    const [taken] = waitingSockets() as [FakeSocket];
+    taken.onopen?.();
+    expect(taken.binaryType).toBe("arraybuffer");
+    const res = wsFetch(URL_, { body: BODY, headers: new Headers({ Authorization: "Bearer secret" }) });
+    // Sent at once, with no handshake to wait for.
+    expect(JSON.parse(taken.sent[0] as string)).toEqual({ headers: { authorization: "Bearer secret" }, procedure: "codefoundry.v1.EmberService/WatchBoard" });
+    expect(taken.sent[1]).toBe(BODY);
+    // Another waits in its place.
+    expect(waitingSockets()).toHaveLength(WAITING_SOCKETS + 1);
+    taken.head();
+    taken.frame(0, 0, 0, 0, 0);
+    taken.closed(1000);
+    const body = await (await res).arrayBuffer();
+    expect(body.byteLength).toBe(5);
+  });
+
+  const named = () => FakeSocket.all.filter((ws) => ws.url === NAMED_URL);
+
+  it("are not taken before they have opened", () => {
+    open();
+    open();
+    expect(named()).toHaveLength(2);
+    for (const w of waitingSockets()) expect(w.sent).toEqual([]);
+  });
+
+  it("are counted until they close, and a taken one once", () => {
+    const before = openSocketCount();
+    open();
+    expect(openSocketCount()).toBe(before + 1 + WAITING_SOCKETS);
+    const [taken] = waitingSockets() as [FakeSocket];
+    taken.onopen?.();
+    open();
+    // The taken one is the stream's now, and another waits in its place.
+    expect(openSocketCount()).toBe(before + 2 + WAITING_SOCKETS);
+    taken.closed(1000);
+    expect(openSocketCount()).toBe(before + 1 + WAITING_SOCKETS);
+    for (const ws of [...named(), ...waitingSockets()]) ws.closed(1006);
+    expect(openSocketCount()).toBe(before);
+  });
+
+  it("are replaced before the daemon's minute while the window is in use, and let go when it is not", () => {
+    vi.useFakeTimers();
+    open();
+    const first = waitingSockets();
+    for (const w of first) w.onopen?.();
+    vi.advanceTimersByTime(WAITING_MS);
+    for (const w of first) expect(w.closeCalls).toBe(1);
+    const second = waitingSockets().filter((w) => !first.includes(w));
+    expect(second).toHaveLength(WAITING_SOCKETS);
+    attended = false;
+    vi.advanceTimersByTime(WAITING_MS);
+    for (const w of second) expect(w.closeCalls).toBe(1);
+    expect(waitingSockets()).toHaveLength(2 * WAITING_SOCKETS);
+  });
+
+  it("are tried again only a while after one never opened", () => {
+    vi.useFakeTimers();
+    open();
+    const [refused] = waitingSockets() as [FakeSocket];
+    refused.readyState = 3;
+    refused.onerror?.();
+    open();
+    expect(waitingSockets()).toHaveLength(WAITING_SOCKETS);
+    vi.advanceTimersByTime(10_000);
+    open();
+    expect(waitingSockets()).toHaveLength(WAITING_SOCKETS + 1);
+  });
+
+  it("are not taken once the clock passes WAITING_MS, though their timer has not fired: the next stream goes by its path", () => {
+    vi.useFakeTimers();
+    open();
+    const first = waitingSockets();
+    for (const w of first) w.onopen?.();
+    // A hidden window's timers run late; the clock does not.
+    vi.setSystemTime(Date.now() + WAITING_MS);
+    open();
+    expect(named()).toHaveLength(2);
+    for (const w of first) {
+      expect(w.sent).toEqual([]);
+      expect(w.closeCalls).toBe(1);
+    }
+    expect(waitingSockets().filter((w) => !first.includes(w))).toHaveLength(WAITING_SOCKETS);
+  });
+
+  it("on a daemon without them (404 at /stream/), fail, the stream opens by its path, and none are tried again within 10 s", () => {
+    vi.useFakeTimers();
+    open();
+    const [stream] = named() as [FakeSocket];
+    for (const w of waitingSockets()) {
+      w.readyState = 3;
+      w.onerror?.();
+      w.closed(1006);
+    }
+    stream.onopen?.();
+    expect(JSON.parse(stream.sent[0] as string)).toEqual({ headers: {} });
+    // Streams in the next 10 s go by their path and open no waiting socket.
+    vi.advanceTimersByTime(9_999);
+    open();
+    open();
+    expect(named()).toHaveLength(3);
+    expect(waitingSockets()).toHaveLength(WAITING_SOCKETS);
+    vi.advanceTimersByTime(1);
+    open();
+    expect(waitingSockets()).toHaveLength(2 * WAITING_SOCKETS);
+  });
+
+  it("all go when the window stops keeping them, and none open after", () => {
+    open();
+    stop();
+    for (const w of waitingSockets()) expect(w.closeCalls).toBe(1);
+    open();
+    expect(waitingSockets()).toHaveLength(WAITING_SOCKETS);
   });
 });
 

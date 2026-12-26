@@ -1,6 +1,7 @@
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, openStreams, resetMock, row } from "./fixtures";
 import { openRowThread } from "./shell-threads";
+import { onStream, routeStream, type RoutedStream } from "./streams";
 
 /**
  * The visible thread's Watch across a thread switch, and the "reconnecting…" chip when a
@@ -12,13 +13,11 @@ test.beforeEach(async () => {
   await resetMock();
 });
 
-const WATCH = /\/stream\/codefoundry\.v1\.ThreadService\/WatchThread$/;
-
 /** Counts ThreadService.WatchThread sockets and records whether the chip ever showed. */
 async function track(page: Page): Promise<{ watches: () => number }> {
   let watches = 0;
-  page.on("websocket", (ws) => {
-    if (WATCH.test(ws.url())) watches++;
+  onStream(page, (procedure) => {
+    if (procedure === "ThreadService/WatchThread") watches++;
   });
   await page.addInitScript(() => {
     const w = window as unknown as { __chipSeen: boolean };
@@ -53,11 +52,11 @@ test("a thread switch reopens the Watch without the reconnecting chip", async ({
 test("a Watch that cannot reconnect shows the chip over the log until it is back", async ({ page }) => {
   // Routed from the start: a Watch reaches the mock until `refuse`, then its socket dies.
   let refuse = false;
-  const live: WebSocketRoute[] = [];
-  await page.routeWebSocket(WATCH, (ws) => {
-    if (refuse) void ws.close({ code: 1011 });
+  const live: RoutedStream[] = [];
+  await routeStream(page, "ThreadService/WatchThread", (ws) => {
+    if (refuse) void ws.close(1011);
     else {
-      ws.connectToServer();
+      ws.pass();
       live.push(ws);
     }
   });
@@ -70,7 +69,7 @@ test("a Watch that cannot reconnect shows the chip over the log until it is back
 
   // The daemon is unreachable for the Watch, and the open one drops.
   refuse = true;
-  for (const ws of live.splice(0)) await ws.close({ code: 1011 });
+  for (const ws of live.splice(0)) await ws.close(1011);
   await expect(chip).toBeVisible();
   await expect(chip).toHaveText("catching up…");
   // The log stays on screen under it.
