@@ -5,8 +5,8 @@
  * (mock/areas/index.ts). The commands are the daemon's plugin.* verbs
  * (internal/command/commands_plugin*.go) on top of the store (mock/pluginStore.ts), plus
  * what the enabled plugins register (their own commands and Show commands). The RPCs are
- * PluginService as internal/api/plugin*.go serves it; WatchSurface stays in mock/server.ts,
- * where streams are counted.
+ * PluginService as internal/api/plugin*.go serves it; a plugin's view is PageService.Open's, in
+ * mock/server.ts, where streams are counted.
  */
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -607,7 +607,7 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
 });
 
 // -------------------------------------------------------------------------------------
-// PluginService (internal/api/plugin*.go); WatchSurface is mock/server.ts's
+// PluginService (internal/api/plugin*.go); a plugin's view is mock/server.ts's (PageService.Open)
 
 export const pluginService: AreaService<typeof PluginService> = (world) => {
   const plugins = world.plugins, act = pluginPageActions(world);

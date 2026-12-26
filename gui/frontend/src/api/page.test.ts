@@ -41,17 +41,18 @@ it("reads a page's saved keys only for the page asked about", async () => {
 describe("loading the verified HTML entry", () => {
   const identity = { path: "/h/a.html", artifactId: "a", documentId: "d" };
   const signal = new AbortController().signal;
-  function client(response: object) {
-    const getPage = vi.fn().mockResolvedValue(response);
-    const conn = { client: () => Promise.resolve({ getPage }) } as unknown as DaemonConnection;
-    return { getPage, conn };
+  // PageService.Open, whose one message is `opened`.
+  function client(opened: object) {
+    const open = vi.fn(async function* () { yield await Promise.resolve({ update: { case: "html", value: opened } }); });
+    const conn = { client: () => Promise.resolve({ open }) } as unknown as DaemonConnection;
+    return { open, conn };
   }
 
   it("requests a particular document and accepts even an empty entry", async () => {
     const artifactHtml = new Uint8Array();
-    const { getPage, conn } = client({ page: identity, artifactHtml });
+    const { open, conn } = client({ page: identity, artifactHtml });
     await expect(getArtifactDocument(identity, signal, conn)).resolves.toBe(artifactHtml);
-    expect(getPage).toHaveBeenCalledWith({ path: identity.path, documentId: "d" }, { signal });
+    expect(open).toHaveBeenCalledWith({ page: { case: "html", value: identity } }, { signal });
   });
 
   it.each([
@@ -65,9 +66,9 @@ describe("loading the verified HTML entry", () => {
   });
 
   it("never downgrades a missing document ID to a metadata request", async () => {
-    const { getPage, conn } = client({});
+    const { open, conn } = client({});
     await expect(getArtifactDocument({ ...identity, documentId: "" }, signal, conn)).rejects.toThrow(/identity/);
-    expect(getPage).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 });
 

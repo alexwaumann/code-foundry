@@ -1,5 +1,5 @@
 /**
- * A faked PluginService for surface component tests: WatchSurface as a stream the test
+ * A faked PluginService for surface component tests: a view's stream (watchSurface) the test
  * pushes updates into (what the mock's plugin host sends in e2e), and Act recorded.
  * Imports no store and no mocked module, so vi.mock factories may import it:
  *

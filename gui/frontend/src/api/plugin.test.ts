@@ -2,7 +2,6 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { PluginEventSchema, PluginSchema, PluginSecretSchema, PluginState, SurfacePhase, SurfaceUpdateSchema } from "@/gen/codefoundry/v1/plugin_pb";
-import { HEARTBEAT } from "./stream";
 import { callMs } from "./pageOperations";
 import { pageCallMs, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage } from "./plugin";
 
@@ -42,7 +41,7 @@ describe("mapping", () => {
         },
       },
     } } }));
-    expect(view !== HEARTBEAT && view?.kind === "view" && view.page).toEqual({
+    expect(view?.kind === "view" && view.page).toEqual({
       key: "ui/index.html", title: "Activity", details: { summary: "Pulse 1.0.0", labels: {} }, html: "<p>→</p>", model: { threadId: "s-1" }, actions: [],
       bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.list"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
@@ -62,7 +61,7 @@ describe("mapping", () => {
         pageJson: JSON.stringify({ key: "board", title: "Board", model: n, actions: [{ name: String(n), label: "Next" }] }),
         ...(pageAssets && { pageAssets }),
       } } }), previous);
-      return u && u !== HEARTBEAT && u.kind === "view" ? u.page ?? undefined : undefined;
+      return u?.kind === "view" ? u.page ?? undefined : undefined;
     };
     const first = frame(1, undefined, "a");
     expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { reads: ["thread.list"], commands: ["thread.pin"], assets: { "ui/app.js": { data: "YQ==" } } } });
@@ -94,7 +93,6 @@ describe("mapping", () => {
       text: "Note saved",
       description: "3 lines",
     });
-    expect(toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "heartbeat", value: {} } }))).toBe(HEARTBEAT);
   });
 });
 

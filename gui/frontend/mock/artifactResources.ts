@@ -3,7 +3,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { HtmlPageRef } from "../src/gen/codefoundry/v1/data_pb";
-import type { ArtifactResourceQuery, HoldArtifactRequest } from "../src/gen/codefoundry/v1/page_pb";
+import type { ArtifactResourceQuery, OpenHtmlPage } from "../src/gen/codefoundry/v1/page_pb";
+import { HOME } from "./filesystem";
 import { nowCalled, pageReadRefused } from "./pageReadFailed";
 import { pageResource, type PageCaller } from "./pageResources";
 import { watchPage } from "./pageWatches";
@@ -48,13 +49,15 @@ export async function* watchArtifactResources(world: World, q: HtmlPageRef, sess
 
 const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);
 
-/** PageService.HoldArtifact: until the window closes the view or the page's trust ends. */
-export async function* holdArtifact(world: World, q: HoldArtifactRequest, signal: AbortSignal) {
+/** PageService.Open of an HTML page's view: until the window closes the view or the page's trust ends. */
+export async function* holdArtifact(world: World, given: OpenHtmlPage, signal: AbortSignal) {
+  // Held by the resolved path, which the page's reads name (ExpandPagePath).
+  const q = { ...given, path: given.path.startsWith("~/") ? HOME + given.path.slice(1) : given.path };
   const refuse = () => { if (!q.viewId || !authorized(world, q)) throw refused(); };
   refuse();
   const release = world.pageLinks?.hold(viewKey(q, q.viewId));
   try {
-    yield {};
+    yield { update: { case: "html" as const, value: {} } };
     for await (const e of world.events.subscribe(signal, [{ source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } }])) {
       if (e.source === EventSource.PAGE) refuse();
     }

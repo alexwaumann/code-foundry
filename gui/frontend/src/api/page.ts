@@ -151,7 +151,12 @@ export async function getArtifactDocument(
   const { path, artifactId, documentId } = identity;
   if (!path || !artifactId || !documentId) throw new Error("Missing artifact identity");
   const client = await conn.client(PageService);
-  const { page, artifactHtml } = await client.getPage({ path, documentId }, { signal });
+  // Without a view, the page's one message is its document (PageService.Open).
+  let page: PageAccess | undefined, artifactHtml: Uint8Array | undefined;
+  for await (const { update } of client.open({ page: { case: "html", value: { path, artifactId, documentId } } }, { signal })) {
+    if (update.case === "html") ({ page, artifactHtml } = update.value);
+    break;
+  }
   if (page?.path !== path || page.artifactId !== artifactId || page.documentId !== documentId || !artifactHtml) {
     throw new Error("Could not verify the artifact document. Reload the page and try again.");
   }

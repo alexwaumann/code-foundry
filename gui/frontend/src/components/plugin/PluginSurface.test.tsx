@@ -43,7 +43,7 @@ vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/p
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
- * One plugin surface tab, its WatchSurface faked (src/test/pluginSurfaceFakes.ts): the page
+ * One plugin surface tab, its view's stream faked (src/test/pluginSurfaceFakes.ts): the page
  * and what it can ask for, its actions, the plugin going down, and the intents a plugin sends
  * (InvokeCommand, ShowView).
  */

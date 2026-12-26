@@ -91,7 +91,7 @@ describe("which transport a call takes", () => {
 
   it("finds the streams the GUI lives on", () => {
     const names = serverStreams().map(([procedure]) => procedure);
-    expect(names).toEqual(expect.arrayContaining(["codefoundry.v1.EventService/Watch", "codefoundry.v1.ThreadService/WatchThread", "codefoundry.v1.TerminalService/Attach", "codefoundry.v1.PluginService/WatchSurface"]));
+    expect(names).toEqual(expect.arrayContaining(["codefoundry.v1.EventService/Watch", "codefoundry.v1.ThreadService/WatchThread", "codefoundry.v1.TerminalService/Attach", "codefoundry.v1.PageService/Open"]));
   });
 
   it("is built in one place: nothing else can open a stream on another transport", () => {

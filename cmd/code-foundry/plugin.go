@@ -105,7 +105,7 @@ func (cl *cli) refuseFollowJSON(name string, flags []*argFlag) error {
 		fmt.Sprintf("--%s prints text as it comes, so it does not go with --json: leave one of them out", f.flagName()))
 }
 
-// watchSurface prints a surface instance's updates (PluginService.WatchSurface) until
+// watchSurface prints a surface instance's updates (PageService.Open) until
 // ctx ends: plugin check --watch, after the first view was printed.
 func watchSurface(ctx context.Context, cl *cli, c *client.Client, res *v1.InvokeCommandResponse) error {
 	var got command.PluginSurface
@@ -113,14 +113,14 @@ func watchSurface(ctx context.Context, cl *cli, c *client.Client, res *v1.Invoke
 		return fmt.Errorf("plugin.check: no instance to watch")
 	}
 	inst := got.Instance
-	stream, err := c.Plugin.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Instance: inst}}))
+	stream, err := c.Page.Open(ctx, connect.NewRequest(&v1.OpenPageRequest{Page: &v1.OpenPageRequest_Plugin{Plugin: &v1.SurfaceRef{Instance: inst}}}))
 	if err != nil {
 		return cl.invokeFailed("plugin.check", err)
 	}
 	defer func() { _ = stream.Close() }()
 	fmt.Fprintf(cl.stderr, "watching %s (Ctrl-C to stop)\n", inst)
 	for stream.Receive() {
-		if line := command.FormatSurfaceUpdate(stream.Msg()); line != "" {
+		if line := command.FormatSurfaceUpdate(stream.Msg().GetPlugin()); line != "" {
 			fmt.Fprintln(cl.stdout, line)
 		}
 	}

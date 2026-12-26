@@ -16,7 +16,7 @@ import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { artifactActionHandlers } from "../artifactActions";
-import { artifactResource, holdArtifact } from "../artifactResources";
+import { artifactResource } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { guarded as previewGuarded } from "../fsRules";
@@ -635,9 +635,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 });
 
 export const pageService: AreaService<typeof PageService> = (world) => ({
-  getPage: (req) => world.pages.getPage(req.path, req.documentId),
   readArtifactResource: async (req, ctx) => ({ dataJson: await artifactResource(world, req.query, ctx.signal) }),
-  holdArtifact: (req, ctx) => holdArtifact(world, req, ctx.signal),
   ...artifactActionHandlers(world),
   // What a page keeps: an HTML page's storage by its path, a plugin page's preferences (internal/api/page_bridge.go).
   store: (req) => {

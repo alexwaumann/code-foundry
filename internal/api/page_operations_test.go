@@ -145,11 +145,11 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 	}
 	mux := http.NewServeMux()
 	plugins, pages := NewPlugin(m).WithSurfaces(m), NewPage(p.pages.store, p.pages.root, nil).WithResources(m)
-	for _, r := range []Route{plugins.Route(), pages.Route()} {
-		mux.Handle(r.Path, r.Handler)
+	r := plugins.Route()
+	mux.Handle(r.Path, r.Handler)
+	for _, r := range []Route{pages.Route(), NewPageData(pages, plugins).Route()} {
+		mux.Handle(r.Path, asWindow(r.Handler))
 	}
-	data := NewPageData(pages, plugins).Route()
-	mux.Handle(data.Path, asWindow(data.Handler))
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()

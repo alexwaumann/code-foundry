@@ -21,10 +21,10 @@ import (
 // Plugin implements codefoundryv1connect.PluginServiceHandler over a plugin.Store.
 type Plugin struct {
 	store    plugin.Store
-	surfaces plugin.Surfaces    // nil: WatchSurface, GetSurface and Act are unimplemented
+	surfaces plugin.Surfaces    // nil: a plugin's view, GetSurface and Act are unimplemented
 	shots    *shot.Broker       // nil: ShotSurface is unimplemented (WithShots)
 	fetch    *proxyfetch.Client // ProxyFetch's client (WithFetch)
-	beat     time.Duration      // WatchSurface's heartbeat interval; zero is HeartbeatInterval
+	beat     time.Duration      // a plugin view's heartbeat interval; zero is HeartbeatInterval
 	// The plugins dir and the parent of the data dirs, as List reports them (WithDirs).
 	pluginsDir, dataDir string
 }

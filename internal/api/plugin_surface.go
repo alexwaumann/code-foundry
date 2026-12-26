@@ -15,8 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// WithSurfaces serves WatchSurface, GetSurface and Act from s (the plugin store) and
-// fills List's surface availability.
+// WithSurfaces serves a plugin's view on PageService.Open, GetSurface and Act from s (the plugin
+// store) and fills List's surface availability.
 func (h *Plugin) WithSurfaces(s plugin.Surfaces) *Plugin {
 	h.surfaces = s
 	return h
@@ -103,15 +103,15 @@ func (h *Plugin) needSurfaces() error {
 	return nil
 }
 
-// WatchSurface streams one surface instance.
-func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.WatchSurfaceRequest], stream *connect.ServerStream[v1.SurfaceUpdate]) error {
+// openSurface streams one surface instance (PageService.Open).
+func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *connect.ServerStream[v1.OpenPageResponse]) error {
 	if err := h.needSurfaces(); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // releases the watcher if Send fails
-	ref := surfaceRefFromProto(req.Msg.GetRef())
-	ref.Tab, ref.Window = windowTab(ctx, req.Msg.GetRef().GetTabId()), capability.CallerFromContext(ctx).Window
+	ref := surfaceRefFromProto(r)
+	ref.Tab, ref.Window = windowTab(ctx, r.GetTabId()), capability.CallerFromContext(ctx).Window
 	_, ch, err := h.surfaces.WatchSurface(ctx, ref)
 	if err != nil {
 		return notShown(err, pluginError(err))
@@ -128,7 +128,7 @@ func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.Watch
 			return nil
 		case <-beat.C():
 			beat.Reset()
-			if err := stream.Send(&v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_Heartbeat{Heartbeat: &v1.StreamHeartbeat{}}}); err != nil {
+			if err := stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Heartbeat{Heartbeat: &v1.StreamHeartbeat{}}}); err != nil {
 				return err
 			}
 		case u, ok := <-ch:
@@ -140,7 +140,7 @@ func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.Watch
 			}
 			beat.Reset()
 			if msg := surfaceUpdateToProto(u); msg != nil {
-				if err := stream.Send(msg); err != nil {
+				if err := stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Plugin{Plugin: msg}}); err != nil {
 					return err
 				}
 			}

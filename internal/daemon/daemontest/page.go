@@ -47,11 +47,11 @@ func openPage(t *testing.T, d *Daemon) *page {
 		t.Fatal(err)
 	}
 	d.command(t, true, "page.trust", map[string]any{"path": path, "etag": seen.ETag, "action": "trust"})
-	res, err := d.Page.GetPage(t.Context(), connect.NewRequest(&v1.GetPageRequest{Path: path}))
-	if err != nil {
+	var trusted command.PageView
+	if err := json.Unmarshal([]byte(d.command(t, true, "page.get", map[string]any{"path": path})), &trusted); err != nil {
 		t.Fatal(err)
 	}
-	p.doc = res.Msg.Page
+	p.doc = &v1.PageAccess{Path: trusted.Path, ArtifactId: trusted.ArtifactID, DocumentId: trusted.DocumentID}
 	stream, err := d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: session, Page: &v1.PageRef{Page: &v1.PageRef_Html{
 		Html: &v1.HtmlPageRef{Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId}}}}))
 	if err != nil {

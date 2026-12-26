@@ -102,11 +102,11 @@ func TestArtifactProxyFetch(t *testing.T) {
 	}
 	access := func(path string) *v1.PageAccess {
 		t.Helper()
-		got, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: path}))
+		got, err := e.store.Access(ctx, path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return got.Msg.GetPage()
+		return PageAccessProto(got)
 	}
 	trust := func(path, action string) *v1.PageAccess {
 		t.Helper()

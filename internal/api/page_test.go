@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +15,9 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
@@ -108,22 +111,56 @@ func TestPageCreatedByAThread(t *testing.T) {
 	if err := e.store.RecordCreation(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil)
-	r, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p}))
+	got, err := pageGet(t, e.store, p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.Msg.Page; got.ArtifactId == "" || !got.Trusted || got.TrustedByUser {
-		t.Fatalf("created: %v", got)
+	if got.ArtifactID == "" || !got.Trusted || got.TrustedByUser {
+		t.Fatalf("created: %+v", got)
 	}
 }
 
-func TestGetPageVerifiedDocument(t *testing.T) {
+// pageGet is the page.get command over store, as the CLI runs it.
+func pageGet(t *testing.T, store command.PageBackend, path string) (command.PageView, error) {
+	t.Helper()
+	reg := command.NewRegistry()
+	if err := command.RegisterPage(reg, store); err != nil {
+		t.Fatal(err)
+	}
+	var view command.PageView
+	res, err := reg.Invoke(t.Context(), command.Context{}, "page.get", map[string]string{"path": path})
+	if err == nil {
+		var b []byte
+		if b, err = json.Marshal(res.JSON); err == nil {
+			err = json.Unmarshal(b, &view)
+		}
+	}
+	return view, err
+}
+
+func TestOpenSendsTheVerifiedDocument(t *testing.T) {
 	e := newPageEnv(t)
 	ctx := t.Context()
-	h := NewPage(e.store, e.root, nil)
+	srv := httptest.NewServer(asWindow(NewPage(e.store, e.root, nil).Route().Handler))
+	t.Cleanup(srv.Close)
+	c := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+	document := func(path, id string) (*v1.OpenedHtmlPage, error) {
+		stream, err := c.Open(ctx, connect.NewRequest(&v1.OpenPageRequest{Page: &v1.OpenPageRequest_Html{Html: &v1.OpenHtmlPage{Path: path, DocumentId: id}}}))
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = stream.Close() }()
+		if !stream.Receive() {
+			return nil, stream.Err()
+		}
+		got := stream.Msg().GetHtml()
+		if stream.Receive() || stream.Err() != nil {
+			t.Errorf("the document's stream goes on after its one message: %v, %v", stream.Msg(), stream.Err())
+		}
+		return got, nil
+	}
 	path := filepath.Join(e.root, "new.html")
-	// Empty is a real document. Metadata-only responses omit the bytes.
+	// Empty is a real document.
 	for _, text := range []string{"\ufeff<p>résumé 🛠</p>\r\n", ""} {
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
@@ -131,23 +168,22 @@ func TestGetPageVerifiedDocument(t *testing.T) {
 		if err := e.store.RecordCreation(ctx, path); err != nil {
 			t.Fatal(err)
 		}
-		meta, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: "~/new.html"}))
+		p, err := pageGet(t, e.store, path)
+		if err != nil || p.DocumentID == "" {
+			t.Fatalf("page.get: %+v, %v", p, err)
+		}
+		res, err := document("~/new.html", p.DocumentID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := meta.Msg.Page
-		if p.DocumentId == "" || meta.Msg.ArtifactHtml != nil {
-			t.Fatalf("metadata: %v", meta.Msg)
+		if res.GetPage().GetDocumentId() != p.DocumentID || res.GetPage().GetArtifactId() != p.ArtifactID || res.ArtifactHtml == nil || string(res.ArtifactHtml) != text {
+			t.Fatalf("document: %v", res)
 		}
-		res, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p.Path, DocumentId: p.DocumentId}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res.Msg.Page.DocumentId != p.DocumentId || res.Msg.Page.ArtifactId != p.ArtifactId || res.Msg.ArtifactHtml == nil || string(res.Msg.ArtifactHtml) != text {
-			t.Fatalf("document: %v", res.Msg)
-		}
-		if _, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p.Path, DocumentId: "another"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if _, err := document(p.Path, "another"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("mismatch: %v", err)
+		}
+		if _, err := document(p.Path, ""); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("no document and no view: %v", err)
 		}
 	}
 }
@@ -262,13 +298,13 @@ func TestPageServiceTrust(t *testing.T) {
 			t.Errorf("%s: storage %v, fetch %v", tc.path, got.Msg.GetValues(), res.Msg)
 		}
 	}
-	// GetPage answers for any page, and refuses what the preview refuses.
-	got, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: "~/new.html"}))
-	if err != nil || got.Msg.GetPage().GetTrusted() || got.Msg.GetPage().GetPath() != filepath.Join(e.root, "new.html") {
-		t.Errorf("GetPage(new) = %v, %v", got.Msg.GetPage(), err)
+	// page.get answers for any page, and refuses what the preview refuses.
+	got, err := pageGet(t, e.store, filepath.Join(e.root, "new.html"))
+	if err != nil || got.Trusted || got.Path != filepath.Join(e.root, "new.html") {
+		t.Errorf("page.get(new) = %+v, %v", got, err)
 	}
-	if _, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: filepath.Join(e.root, ".ssh/key.html")})); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Errorf("GetPage(guarded) = %v", err)
+	if _, err := pageGet(t, e.store, filepath.Join(e.root, ".ssh/key.html")); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("page.get(guarded) = %v", err)
 	}
 	window := capability.WithCaller(ctx, capability.Caller{Window: true})
 	if _, err := NewPage(e.store, e.root, nil).Fetch(window, connect.NewRequest(&v1.FetchPageRequest{Page: htmlRef(filepath.Join(e.root, "trusted.html"), "", ""), Url: upstream.URL})); connect.CodeOf(err) != connect.CodeUnimplemented {

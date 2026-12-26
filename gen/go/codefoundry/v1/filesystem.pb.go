@@ -1052,7 +1052,7 @@ type PreviewFileResponse struct {
 	// config home, or is otherwise too broad to hand a page (so its relative links to other
 	// files do not load).
 	SingleFile bool `protobuf:"varint,3,opt,name=single_file,json=singleFile,proto3" json:"single_file,omitempty"`
-	// Who owns the page and whether it is trusted (PageService.GetPage's answer), read with
+	// Who owns the page and whether it is trusted (page.get's answer), read with
 	// the grant so the frame's host is made right from the start. With unavailable_reason
 	// for a file that is not such a page.
 	Page          *PageAccess `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`

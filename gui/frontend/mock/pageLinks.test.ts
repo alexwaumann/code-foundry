@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { ArtifactResourceQuerySchema, HoldArtifactRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { ArtifactResourceQuerySchema, OpenHtmlPageSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { FileInfo } from "../src/pagelib/operations";
 import { artifactResource, holdArtifact } from "./artifactResources";
@@ -34,7 +34,7 @@ it("gives an open page's read of file.stat an address that ends with it, as the 
   const code = (path: string, viewId?: string) => read(path, viewId).then(() => "", (err: unknown) => (err as ConnectError).findDetails(PageCallFailureSchema)[0]?.code);
 
   expect((await read("~/notes/one two.png")).url).toBeUndefined();
-  const view = holdArtifact(world, create(HoldArtifactRequestSchema, { ...page, documentId, viewId: "v" }), signal);
+  const view = holdArtifact(world, create(OpenHtmlPageSchema, { ...page, documentId, viewId: "v" }), signal);
   await view.next();
   expect((await read("~/notes/one two.png", "other")).url).toBeUndefined();
   expect((await read("~/notes")).url).toBeUndefined();
@@ -58,7 +58,7 @@ it("gives an open page's read of file.stat an address that ends with it, as the 
   const gone = await fetch(next.url);
   expect([gone.status, gone.headers.get("access-control-allow-origin")]).toEqual([404, null]);
 
-  const held = holdArtifact(world, create(HoldArtifactRequestSchema, { ...page, documentId, viewId: "v" }), signal);
+  const held = holdArtifact(world, create(OpenHtmlPageSchema, { ...page, documentId, viewId: "v" }), signal);
   await held.next();
   const { url } = await read("~/notes/one two.png");
   const ended = held.next();

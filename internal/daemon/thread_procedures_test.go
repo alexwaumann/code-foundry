@@ -79,10 +79,12 @@ func TestThreadTokenOpensWhatTheCLINeeds(t *testing.T) {
 	}
 	// Named one by one, so that putting one of them on the list is a decision: secrets, the
 	// user's terminals, files and dictation, what a page or the window does, and what says in the
-	// request who asks.
+	// request who asks. PageService.Open is on it for plugin check, which opens a plugin's view:
+	// its handler refuses a thread an HTML page (daemontest TestWhoOpensAPage).
 	for _, path := range all {
 		service, method, _ := strings.Cut(strings.TrimPrefix(path, "/codefoundry.v1."), "/")
 		switch {
+		case path == codefoundryv1connect.PageServiceOpenProcedure:
 		case slices.Contains([]string{"PageService", "DataService", "DictationService", "UiService", "TerminalService", "FilesystemService", "EmberService", "ThreadService"}, service),
 			service == "PluginService" && strings.HasSuffix(strings.TrimSuffix(method, "s"), "Secret"):
 			if err := capability.AllowThread(path); err == nil {

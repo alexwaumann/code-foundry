@@ -1,6 +1,6 @@
 /**
  * Plugins mapped to view models: the plugin list (PluginService.List, the EventService
- * plugin source), a surface's updates (PluginService.WatchSurface), acts, logs and the
+ * plugin source), a surface's updates (PageService.Open), acts, logs and the
  * session environment. The only file that uses the generated plugin types.
  */
 import type {
@@ -428,7 +428,7 @@ const phases: Record<SurfacePhase, SurfacePhaseView> = {
 export type ToastLevel = "success" | "info" | "attention" | "error";
 const toastLevels: readonly string[] = ["success", "info", "attention", "error"] satisfies ToastLevel[];
 
-/** One update of WatchSurface. */
+/** One update of a plugin's view (PageService.Open). */
 export type SurfaceUpdateView =
   | { kind: "state"; instance: string; phase: SurfacePhaseView; message: string; pluginState: PluginStateView }
   /** page null: its JSON or its files did not arrive (never from a sane daemon). */
@@ -557,7 +557,7 @@ export async function reportPageErrors(page: { instance: string; preferencesId: 
   await c.report({ page: pluginPageRef({ instance: page.instance, binding: page.preferencesId, version: page.version }), errors: [...errors] }, { timeoutMs: 15000 });
 }
 
-export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | Heartbeat | null {
+export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | null {
   const e = u.update;
   switch (e.case) {
     case "state":
@@ -572,8 +572,6 @@ export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): Su
         text: e.value.text,
         ...(e.value.description ? { description: e.value.description } : {}),
       };
-    case "heartbeat":
-      return HEARTBEAT;
     default:
       return null;
   }
@@ -602,12 +600,14 @@ export function isFileNotShown(err: unknown): boolean {
 
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */
 export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<SurfaceUpdateView | Heartbeat> {
-  const c = await conn.client(PluginService);
+  const c = await conn.client(PageService);
   // Never reuse files across subscriptions, including reconnects.
   let previous: PluginPage | undefined;
-  for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "", tabId: ref.tabId ?? "" } }, { signal })) {
-    const v = toSurfaceUpdateView(u, previous);
-    if (v && v !== HEARTBEAT && v.kind === "view") previous = v.page ?? undefined;
+  const value = { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "", tabId: ref.tabId ?? "" };
+  for await (const { update: u } of c.open({ page: { case: "plugin", value } }, { signal })) {
+    if (u.case === "heartbeat") yield HEARTBEAT;
+    const v = u.case === "plugin" ? toSurfaceUpdateView(u.value, previous) : null;
+    if (v?.kind === "view") previous = v.page ?? undefined;
     if (v) yield v;
   }
 }

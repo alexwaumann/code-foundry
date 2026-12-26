@@ -248,7 +248,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend, lay layoutstore.
 					return Result{}, err
 				}
 				if a.Bool("watch") {
-					// The CLI streams PluginService.WatchSurface itself.
+					// The CLI streams PageService.Open itself.
 					return Result{JSON: SurfaceOf(res, true)}, nil
 				}
 				return Result{Message: FormatSurface(res), JSON: SurfaceOf(res, true)}, nil
@@ -464,8 +464,8 @@ func FormatSurface(res *GetSurfaceResult) string {
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-// FormatSurfaceUpdate is one WatchSurface update as plugin.check --watch prints it;
-// "" for a heartbeat.
+// FormatSurfaceUpdate is one update of a plugin's view as plugin.check --watch prints it;
+// "" for none, such as the stream's heartbeat.
 func FormatSurfaceUpdate(u *v1.SurfaceUpdate) string {
 	switch {
 	case u.GetState() != nil:

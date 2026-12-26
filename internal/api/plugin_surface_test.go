@@ -51,6 +51,22 @@ func pageBridge(t *testing.T, h *Plugin) codefoundryv1connect.PageServiceClient 
 	return codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 }
 
+// surfaceViews is PageService for h's views, as the CLI calls it: not the window.
+func surfaceViews(t *testing.T, h *Plugin) codefoundryv1connect.PageServiceClient {
+	t.Helper()
+	route := NewPage(nil, "", nil).WithPlugins(h).Route()
+	srv := httptest.NewUnstartedServer(route.Handler)
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+}
+
+// openView is the request that opens a plugin's view.
+func openView(ref *v1.SurfaceRef) *connect.Request[v1.OpenPageRequest] {
+	return connect.NewRequest(&v1.OpenPageRequest{Page: &v1.OpenPageRequest_Plugin{Plugin: ref}})
+}
+
 // pluginRef names a plugin's page as the window does.
 func pluginRef(instance, binding string, version uint64) *v1.PageRef {
 	return &v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: instance, Binding: binding, Version: version}}}
@@ -85,15 +101,16 @@ func TestPluginListSurfaceAvailability(t *testing.T) {
 	}
 }
 
-func TestWatchSurface(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+func TestOpenAPluginsView(t *testing.T) {
+	h, surfaces, _ := newSurfaceServer(t)
+	c := surfaceViews(t, h)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := c.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: helloRef})); err != nil {
+	if _, err := c.Open(ctx, openView(helloRef)); err != nil {
 		t.Fatal(err)
 	}
 	surfaces.Available["hello/main"] = true
-	stream, err := c.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: helloRef}))
+	stream, err := c.Open(ctx, openView(helloRef))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +127,7 @@ func TestWatchSurface(t *testing.T) {
 	var got []string
 	beats := 0
 	for (len(got) < 3 || beats == 0) && stream.Receive() {
-		m := stream.Msg()
+		m := stream.Msg().GetPlugin()
 		switch {
 		case m.GetState() != nil:
 			got = append(got, "state "+m.GetState().GetPhase().String())
@@ -118,7 +135,7 @@ func TestWatchSurface(t *testing.T) {
 			got = append(got, fmt.Sprintf("view %d %s", m.GetView().GetVersion(), m.GetView().GetPageJson()))
 		case m.GetToast() != nil:
 			got = append(got, "toast "+m.GetToast().GetText())
-		case m.GetHeartbeat() != nil:
+		case stream.Msg().GetHeartbeat() != nil:
 			beats++
 		}
 	}
@@ -536,9 +553,9 @@ func TestPrefetchResourceIsTheWindows(t *testing.T) {
 
 // The window's watch of a view names its tab, which nobody else's does, and the refusal of a
 // file that the user has not shown there says so, for the window to offer it.
-func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
+func TestOpenAViewOfAFileNotShown(t *testing.T) {
 	surfaces := plugintest.NewSurfaces()
-	route := NewPlugin(plugintest.New(bus.New())).WithSurfaces(surfaces).Route()
+	route := NewPage(nil, "", nil).WithPlugins(NewPlugin(plugintest.New(bus.New())).WithSurfaces(surfaces)).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Test-Window") != "" {
@@ -550,7 +567,7 @@ func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	c := codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
+	c := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 
 	var tabs []string
 	surfaces.Refuse = func(ref plugin.SurfaceRef) error {
@@ -562,11 +579,11 @@ func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
 	}
 	watch := func(target string, window bool) error {
 		t.Helper()
-		req := connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Plugin: "viewer", Surface: "file", Target: target, TabId: "t-1"}})
+		req := openView(&v1.SurfaceRef{Plugin: "viewer", Surface: "file", Target: target, TabId: "t-1"})
 		if window {
 			req.Header().Set("X-Test-Window", "1")
 		}
-		stream, err := c.WatchSurface(t.Context(), req)
+		stream, err := c.Open(t.Context(), req)
 		if err != nil {
 			return err
 		}
@@ -602,12 +619,13 @@ func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
 // A watch that its instance refuses when it goes on to it again (plugin.SurfaceUpdate.Err) ends with
 // that refusal: for a file no longer shown in its tab with FileNotShown, so that the window draws
 // its Show button without opening the view again.
-func TestWatchSurfaceEndsWithItsRefusal(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+func TestAViewEndsWithItsRefusal(t *testing.T) {
+	h, surfaces, _ := newSurfaceServer(t)
+	c := surfaceViews(t, h)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
-	stream, err := c.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: helloRef}))
+	stream, err := c.Open(ctx, openView(helloRef))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -163,7 +163,7 @@ function useTabSelection(linked: string): Selection {
 
 /**
  * One plugin surface tab: holds the instance open while the tab shows or is retained (one
- * WatchSurface) and draws its body (PluginSurfaceBody) for its linked thread or the window's
+ * PageService.Open) and draws its body (PluginSurfaceBody) for its linked thread or the window's
  * selection, or says the surface is gone.
  */
 export function PluginSurface({ tab }: { tab: Tab }) {
