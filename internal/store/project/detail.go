@@ -156,6 +156,9 @@ func (g *Git) WorktreeDetail(ctx context.Context, projectID, path string) (Workt
 			return WorktreeDetail{}, err
 		}
 	}
+	// Asked for its detail, the worktree is on screen: its status, and so the detail, is
+	// refreshed if it is older than LookFresh (look.go).
+	g.look(jobKey{kind: jobStatus, projectID: projectID, path: path})
 	k := wtKey{projectID, path}
 	now := g.now()
 	ds := &g.details

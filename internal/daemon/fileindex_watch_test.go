@@ -161,3 +161,25 @@ func TestFileIndexWatchEvents(t *testing.T) {
 	bus.Publish[project.Event](b, project.ProjectRemoved{ID: "p1"})
 	waitCond(t, "removed project unwatched", func() bool { return !idx.isWatched("/repo/a") && idx.invalidationCount("/repo/a") == 3 })
 }
+
+// A look at a worktree (project.Looked) drops its listing: an event that was lost may have
+// been the one that told of a file made or removed. A plain project's folder has no listing
+// kept to drop.
+func TestFileIndexWatchLooked(t *testing.T) {
+	b := bus.New()
+	idx := newFakeFileIndex()
+	snap := &project.Snapshot{Projects: []project.Project{
+		{ID: "p1", Path: "/repo/a", Git: true, Worktrees: []project.Worktree{{ProjectID: "p1", Path: "/repo/a", Head: "h1", IsMain: true}}},
+		{ID: "plain", Path: "/notes", Worktrees: []project.Worktree{{ProjectID: "plain", Path: "/notes", IsMain: true}}},
+	}}
+	stop := startFileIndexWatch(context.Background(), slog.New(slog.DiscardHandler), func() *project.Snapshot { return snap }, idx, b)
+	defer stop()
+	waitCond(t, "the git worktree watched", func() bool { return idx.isWatched("/repo/a") })
+
+	bus.Publish(b, project.Looked{ProjectID: "plain", Path: "/notes"})
+	bus.Publish(b, project.Looked{ProjectID: "p1", Path: "/repo/a"})
+	waitCond(t, "the look's invalidation", func() bool { return idx.invalidationCount("/repo/a") == 1 })
+	if n := idx.invalidationCount("/notes"); n != 0 {
+		t.Fatalf("a plain folder was invalidated %d times", n)
+	}
+}
