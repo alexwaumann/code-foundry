@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ansiLine } from "../src/ansi";
 import { parseRows, readTable } from "../src/csv";
-import { ago, countLines, fitting, formatSize, lineCounts } from "../src/format";
+import { ago, countLines, fitting, formatChord, formatSize, lineCounts } from "../src/format";
 import { fileIcon, homeShort, shownFolder } from "../src/paths";
 import { staged } from "../src/quote";
 
@@ -78,4 +78,13 @@ test("homeShort writes the home folder as ~, and nothing for a file outside it",
   expect(homeShort("/Users/ann/src/a.webm", false)).toBe("~/src/a.webm");
   expect(homeShort("/Users/ann/src/a.webm", true)).toBe("/Users/ann/src/a.webm");
   expect(homeShort("/tmp/a.webm", false)).toBe("/tmp/a.webm");
+});
+
+test("a chord as the app's menus show it, from a keybinding's setting", () => {
+  expect(formatChord("cmd+s")).toBe("⌘S");
+  expect(formatChord("cmd+ctrl+alt+shift+arrowup")).toBe("⌃⌥⇧⌘↑");
+  expect(formatChord("cmd++")).toBe("⌘+");
+  expect(formatChord("cmd+f5")).toBe("⌘F5");
+  // Unbound, or what is no chord: nothing to show.
+  for (const none of ["", "none", "hyper+s", "cmd+"]) expect(formatChord(none)).toBe("");
 });

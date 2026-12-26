@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The requests to edit a file (file.open --edit) that a save of the user's answers. A request
@@ -100,9 +101,14 @@ func (d FileWriteDeps) answer(ctx context.Context, res Result, asks []fileAsk, t
 	return res
 }
 
-// untold is res with the warning that the thread was not told, and why.
+// untold is res with the warning that the thread was not told, and why: also in its JSON, since
+// a page is given that alone.
 func untold(res Result, why string) Result {
 	res.Warnings = append(res.Warnings, UntoldWarning+why)
+	if w, ok := res.JSON.(pageapi.FileWritten); ok {
+		w.Untold = why
+		res.JSON = w
+	}
 	return res
 }
 

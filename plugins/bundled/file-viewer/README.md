@@ -29,13 +29,15 @@ numbers or their text to comment on them: **Add to message** puts the place, the
 your words in the composer of the tab's thread and sends nothing. Wrap and the choice of source
 are kept for all files, your place in each file for its tab.
 
-**Edit** turns the text into the app's editor in place, for text of up to 1 MiB. ⌘S saves. What
+**Edit** turns the text into the app's editor in place, for text of up to 1 MiB. ⌘S, or the
+chord you gave Save File, saves. What
 is not saved gives the tab its dot and is asked about before the tab closes. Code Foundry holds
 it in memory only, never on disk: the window reloading or the page crashing loses nothing but
 the last moment's typing. A change on disk under it offers **Reload** or **Overwrite**, and only
 **Overwrite** when the file became one the editor does not take, such as a binary file. When a thread asks you to edit a
-file, or to make one, its note shows above the text: **Save and tell thread** saves and lets the
-thread know, and **Dismiss** puts the request away.
+file, or to make one, its note shows above the text, after what you should know before you save:
+where a link really leads, and who else can read the file. **Save and tell thread** saves and lets
+the thread know, or says why it could not, and **Dismiss** puts the request away.
 
 ⌘F finds in all of the file that was read, drawn or not: a long file's lines, a log, every row
 of a table, and what is closed in a JSON tree, which opens for a match. It does not find in a PDF.

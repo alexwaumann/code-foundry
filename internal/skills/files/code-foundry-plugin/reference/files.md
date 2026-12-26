@@ -10,7 +10,7 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone), and in a page's read, not a watch, `url` (below). |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `mode` (the permission bits as a number: `(mode & 0o044) !== 0` when others than its owner may read it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone), and in a page's read, not a watch, `url` (below). |
 | "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). Also an image or a PDF sent to a thread, by the path in its message, in parts of 1 MiB. |
 
 In React, use [the hooks](#a-file-in-react), which do all that follows.
@@ -330,7 +330,9 @@ function Editor({ path }) {
   With nothing typed, `edit` is null then, and `Code` only shows the file. With text typed,
   `conflict` is "uneditable": `overwrite()` takes it, and `discard()` leaves no editor.
 - `save({ tell: location.ask.id })` answers a thread's request in the tab once the save stood,
-  and `save({ tell, saved: true })` when the user saved since, which writes nothing.
+  and `save({ tell, saved: true })` when the user saved since, which writes nothing. When the
+  thread could not be told, as the request had ended, the file is saved all the same, and the
+  result's `untold` says why: tell the user, since the thread is still waiting.
 - While `edit.revision` stays, the document is the user's, and a new `text` does not replace it.
   Another revision starts it over from `text`, with no undo: after `discard()`, `takeNewer()`, or a
   new version of a file with nothing typed in it.

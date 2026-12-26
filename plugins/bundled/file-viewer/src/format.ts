@@ -51,3 +51,24 @@ export function fitting(widths: readonly number[], drop: readonly number[], sep:
 
 /** The text around each count of lines added or taken away, "+3" and "−1": the counts are at odd places. */
 export const lineCounts = (text: string): string[] => text.split(/(?<![\w+\u2212])([+\u2212][\d,]+)(?![\w,])/);
+
+/** What a chord's keys are drawn as. */
+const KEY_GLYPHS: Record<string, string> = {
+  enter: "↵", escape: "Esc", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→",
+  backspace: "⌫", delete: "⌦", tab: "⇥", space: "Space",
+};
+
+/**
+ * A chord as the app's menus show it, "⌃⌥⇧⌘S", from the spelling a keybinding's setting has
+ * ("cmd+s"). "" for none, and for what is no chord.
+ */
+export function formatChord(chord: string): string {
+  const s = chord.trim().toLowerCase();
+  if (!s || s === "none") return "";
+  // "cmd++" is cmd and the "+" key.
+  const parts = s.endsWith("++") ? [...s.slice(0, -2).split("+"), "+"] : s.split("+");
+  const key = parts.pop() ?? "";
+  if (!key || parts.some((m) => !["cmd", "ctrl", "alt", "shift"].includes(m))) return "";
+  const shown = KEY_GLYPHS[key] ?? (key.length === 1 ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1));
+  return `${parts.includes("ctrl") ? "⌃" : ""}${parts.includes("alt") ? "⌥" : ""}${parts.includes("shift") ? "⇧" : ""}${parts.includes("cmd") ? "⌘" : ""}${shown}`;
+}

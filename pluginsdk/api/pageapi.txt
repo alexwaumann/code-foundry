@@ -1104,6 +1104,7 @@ FileInfo.Etag string `json:"etag,omitempty"`
 FileInfo.Exists bool `json:"exists"`
 FileInfo.MIME string `json:"mime,omitempty"`
 FileInfo.Media MediaKind `json:"media,omitempty"`
+FileInfo.Mode *int `json:"mode,omitempty"`
 FileInfo.ModifiedAt time.Time `json:"modifiedAt,omitzero"`
 FileInfo.OutsideHome bool `json:"outsideHome"`
 FileInfo.Path string `json:"path"`
@@ -1183,6 +1184,7 @@ FileWritten.Etag string `json:"etag"`
 FileWritten.Path string `json:"path"`
 FileWritten.Size int `json:"size"`
 FileWritten.Unsaved bool `json:"unsaved"`
+FileWritten.Untold string `json:"untold,omitempty"`
 type FolderRepository struct
 FolderRepository.Name string `json:"name"`
 FolderRepository.Path string `json:"path"`

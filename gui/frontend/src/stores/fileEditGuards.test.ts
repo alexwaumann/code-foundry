@@ -397,6 +397,15 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
     await expect(remove).resolves.toBe(true);
     unmark();
   });
+
+  it("asks before its space is removed, also when the removal only puts its linked tab away", async () => {
+    await unheld();
+    expect(guardRemoveSpace("sp-review", false)).toBe(true);
+    const removal = guardRemoveSpace("sp-main", false);
+    expect(asking()).toMatchObject(question);
+    answerConfirm(false);
+    await expect(removal).resolves.toBe(false);
+  });
 });
 
 describe("the update dialog's restart", () => {

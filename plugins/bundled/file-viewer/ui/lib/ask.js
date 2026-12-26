@@ -27,12 +27,28 @@ export function askerOf(name, unnamed = "A thread") {
     const shown = plainName(name);
     return shown ? `Thread "${shown}"` : unnamed;
 }
-/** What the user should know about where a save lands, as facts: a link's real file, with ~ for `home` only. */
+/**
+ * What the user should know about where a save lands, as facts: a link's real file, with ~ for
+ * `home` only, and who else may read the file.
+ */
 export function factsOf(file, home) {
-    if (!file.realPath || file.realPath === file.path)
-        return [];
-    const real = tilde(file.realPath, home);
-    return [`This path is a link: the file is really ${plainPath(real)}${plainLine(real) === real ? "" : " (its name has characters not shown here)"}.`];
+    const facts = [];
+    if (file.realPath && file.realPath !== file.path) {
+        const real = tilde(file.realPath, home);
+        facts.push(`This path is a link: the file is really ${plainPath(real)}${plainLine(real) === real ? "" : " (its name has characters not shown here)"}.`);
+    }
+    const mode = file.mode ?? 0;
+    const group = (mode & 0o040) !== 0;
+    const others = (mode & 0o004) !== 0;
+    if (group || others)
+        facts.push(`${group && others ? "Group and others" : group ? "Group" : "Others"} can read this file (${mode.toString(8).padStart(4, "0")}).`);
+    return facts;
+}
+/** The most of why a thread was not told that the note says: a removed thread's answer holds its name. */
+const MAX_WHY = 200;
+/** Save and tell wrote the file, and the thread that asked did not hear of it: why, for the user. */
+export function untoldNote(threadName, why) {
+    return `Saved, but ${askerOf(threadName, "the thread")} was not told: ${plainName(why, MAX_WHY)}`;
 }
 /**
  * Whether Save and tell can answer the request now: with what was typed, or with nothing typed

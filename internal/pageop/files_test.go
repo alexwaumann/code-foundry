@@ -142,6 +142,20 @@ func TestFileStat(t *testing.T) {
 	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.Dir || got.Size != 0 || got.MIME != "" || got.Etag == "" || got.Editable || got.Viewable {
 		t.Errorf("a folder: %+v, %v", got, err)
 	}
+	// The permission bits, of where a symlink leads.
+	for path, mode := range map[string]os.FileMode{"src/a.md": 0o640, "src": 0o750} {
+		if err := os.Chmod(p.at(path), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(p.at("src/a.md"), p.at("src/link.md")); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{"~/src/a.md": 0o640, "~/src/link.md": 0o640, "~/src": 0o750} {
+		if got, err := p.stat(target(path)); err != nil || got.Mode == nil || *got.Mode != want {
+			t.Errorf("the mode of %s: %+v, %v", path, got, err)
+		}
+	}
 	if got, err := p.stat(target("~/src/none")); err != nil || got != (pageapi.FileInfo{Path: p.at("src/none")}) {
 		t.Errorf("nothing: %+v, %v", got, err)
 	}
@@ -484,6 +498,14 @@ func TestFileStatWatch(t *testing.T) {
 		p.write("app/a.txt", "again")
 		time.Sleep(time.Second)
 		fresh("made again", next("made again"), 5)
+		// Who may read it is no new etag, but it is news.
+		if err := os.Chmod(p.at("app/a.txt"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		if i := next("chmod"); !i.Exists || i.Mode == nil || *i.Mode != 0o600 || !seen[i.Etag] {
+			t.Errorf("chmod: %+v", i)
+		}
 
 		// In a checkout the project store's event is faster than the second.
 		files := func(root, path string, truncated bool) {

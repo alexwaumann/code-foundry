@@ -94,6 +94,35 @@ test("a thread's request opens the editor under its band, and Save and tell writ
   await expect(status(page)).toHaveText("Editing");
 });
 
+test("the request says who else can read the file, Save and tell has the Save chord, and a thread that was not told is said", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  // Another thread asks in the same tab, so that the tab stays s-r1's once the asker is gone.
+  const asked = await invokeAs("s-1", "file.open", { path: FILE, edit: "true", note: "Set the port" });
+  expect(asked.ok, asked.message).toBe(true);
+  await expect(request(page).locator(".fact")).toHaveText("Group and others can read this file (0644).");
+  // While a request stands, the chord is on its Save and tell, as it presses that.
+  const tell = request(page).getByRole("button", { name: "Save and tell thread" });
+  await expect(tell.locator(".chord")).toHaveText("⌘S");
+  await expect(viewer(page).locator(".edit-buttons .chord")).toHaveCount(0);
+  await mockPost("settings/external?keybindings.file.write=cmd%2Bshift%2Bs");
+  await expect(tell.locator(".chord")).toHaveText("⇧⌘S");
+
+  await typeAt(page, 1, "0");
+  await mockPost("thread/forget?id=s-1");
+  // The page has heard that the thread is gone once the band no longer names it.
+  await expect(request(page).locator(".asker")).toHaveText("A thread asked you to edit this file");
+  await tell.click();
+  await expect(request(page)).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  // The thread is gone, and its name with it: the note says why it was not told.
+  await expect(viewer(page).locator(".band.error")).toHaveText(/^Saved, but the thread was not told: thread .* \(s-1\) was removed/);
+  // Without a request, Save has the chord.
+  await expect(viewer(page).locator(".edit-buttons .chord")).toHaveText("⇧⌘S");
+  await typeAt(page, 1, "0");
+  await expect(viewer(page).locator(".band.error")).toHaveCount(0);
+});
+
 test("Dismiss ends a request and leaves the editor; a file to make opens empty and is made", async ({ page }) => {
   await opened(page);
   await fromThread("file.open", { path: FILE, edit: "true", note: "Check it" });
@@ -200,6 +229,31 @@ test("text typed while another tab's is newer keeps the tab's dot, and the tab a
   await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
   // Nothing was written, and the other tab's text is still Code Foundry's.
   expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
+});
+
+// Which snoozes, closes and moves ask, and which keep the page: src/stores/unheldGuards.test.ts.
+test("such text asks before a snooze puts its tab away, and Keep editing keeps it in the page", async ({ page }) => {
+  await typed(page);
+  await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+  await typeAt(page, 2, " # mine");
+  await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+  // A snooze from the thread's row, while its File tab is in front.
+  const snooze = async () => {
+    const r = row(page, "s:s-r1");
+    await r.hover();
+    await r.getByTestId("row-snooze").click();
+    await page.getByTestId("row-snooze-menu").getByTestId("snooze-preset").first().click();
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+  };
+  const snoozes = async () => (await invocations()).filter((c) => c.name === "thread.snooze").length;
+  await snooze();
+  await page.getByTestId("confirm-cancel").click();
+  await expect(line(page, 2)).toHaveText("host = \"a\" # mine");
+  expect(await snoozes()).toBe(0);
+  await snooze();
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  await expect.poll(snoozes).toBe(1);
 });
 
 test.describe("the text typed in the page is taken up again", () => {

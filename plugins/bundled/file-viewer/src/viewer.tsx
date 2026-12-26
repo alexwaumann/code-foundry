@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { File, FileArchive, FileAudio, FileCode, FileDiff, FileImage, FileJson, FileQuestion, FileTerminal, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { Code, useDraft, useFile, useFileUrl, useResource, useSharedPreference, useUnsavedText, view, type CodeEdit, type CodeEditor, type FileInfo, type FileState, type FileText as TextRead, type LineRange, type UnsavedTextState, type ViewContext, type ViewLocation } from "@cf/view";
-import { canTell, factsOf } from "./ask.js";
+import { canTell, factsOf, untoldNote } from "./ask.js";
 import { Comment } from "./comment.js";
 import { BehindBand, ConflictBand, EditButtons, EditStatus, FailedBand, RequestBand } from "./edit.js";
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
@@ -147,10 +147,12 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
   }
   // What the document has now, for Copy contents.
   const doc = useRef<{ revision: number; text: string } | null>(null);
+  // Save and tell wrote the file, and the thread did not hear of it: said until the user goes on.
+  const [untold, setUntold] = useState("");
   const typedEdit = typed?.edit;
   const code = useMemo<CodeEdit | null>(() => typedEdit ? {
     revision: typedEdit.revision,
-    onChange: (t: string) => { doc.current = { revision: typedEdit.revision, text: t }; typedEdit.onChange(t); },
+    onChange: (t: string) => { doc.current = { revision: typedEdit.revision, text: t }; typedEdit.onChange(t); setUntold(""); },
     ref: onEditor,
   } : null, [typedEdit, onEditor]);
   const docText = () => typed?.edit && doc.current?.revision === typed.edit.revision ? doc.current.text : typed?.text ?? "";
@@ -162,8 +164,18 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
     setPencil({ on: !editing, for: reason });
   };
   const tellable = editing && !!ask && canTell({ ...typed, creating }, ask, file.etag);
-  const save = () => { if (typed) void typed.save().then(back); };
-  const tell = () => { if (typed && ask && tellable) void typed.save({ tell: ask.id, ...(!typed.unsaved && { saved: true }) }).then(back); };
+  const save = () => { if (typed) { setUntold(""); void typed.save().then(back); } };
+  const tell = () => {
+    if (!typed || !ask || !tellable) return;
+    // With nothing typed, the user's save since the request is told of: it stands, told or not.
+    const saved = !typed.unsaved;
+    setUntold("");
+    void typed.save({ tell: ask.id, ...(saved && { saved: true }) }).then((r) => {
+      const why = r.ok ? r.data?.untold : saved ? r.error : undefined;
+      if (why) setUntold(untoldNote(ask.threadName, why));
+      back();
+    });
+  };
   // cmd+S, and the app's Save File while the tab is in front: Save and tell while a request stands.
   const saveKey = useRef(() => {});
   useLayoutEffect(() => { saveKey.current = ask ? tell : save; });
@@ -221,8 +233,8 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
       wrap={editing || there && !read?.binary && (source || kind.wraps) ? wrap : null} longLine={longLine} onWrap={setWrap} onRefresh={needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload}
       edit={pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null}
       status={editing && <EditStatus unsaved={typed.unsaved} creating={creating} />}
-      actions={editing && <EditButtons unsaved={typed.unsaved} gone={typed.conflict === "deleted"} busy={typed.busy} onSave={save}
-        onDiscard={() => { void typed.discard().then(back); }} />}
+      actions={editing && <EditButtons unsaved={typed.unsaved} gone={typed.conflict === "deleted"} busy={typed.busy} chord={!ask} onSave={save}
+        onDiscard={() => { setUntold(""); void typed.discard().then(back); }} />}
       onEditor={kind?.editor === false ? null : () => void act(open.editor(path, line()))} onFinder={() => void act(open.finder(path))} details={parts} drop={drop} />
     {readOnly && <Notice>{location.readOnlyReason}</Notice>}
     {editing && ask && <RequestBand ask={ask} facts={factsOf(file, home)} canTell={tellable} onTell={tell}
@@ -230,7 +242,7 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
     {editing && typed.behind && <BehindBand busy={typed.busy} onTake={() => { void typed.takeNewer().then(back); }} onKeep={() => { void typed.keepMine().then(back); }} />}
     {editing && typed.conflict && <ConflictBand conflict={typed.conflict} busy={typed.busy}
       onReload={() => { void typed.discard().then(back); }} onOverwrite={() => { void typed.overwrite().then(back); }} />}
-    {editing && typed.failure && <FailedBand message={typed.failure} />}
+    {editing && (typed.failure || untold) && <FailedBand message={typed.failure || untold} />}
     {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {there && (error || read && text.error) && <Notice>{error || text.error}</Notice>}
     {!editing && there && read && !read.binary && !whole && <Notice>

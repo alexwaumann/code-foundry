@@ -3550,6 +3550,12 @@
           "type": "boolean"
         },
         {
+          "name": "mode",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
           "name": "outsideHome",
           "type": "boolean"
         },
@@ -3683,6 +3689,11 @@
         {
           "name": "unsaved",
           "type": "boolean"
+        },
+        {
+          "name": "untold",
+          "type": "string",
+          "optional": true
         },
         {
           "name": "cancelled",

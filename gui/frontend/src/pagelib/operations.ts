@@ -1019,7 +1019,7 @@ export interface CommandTypes {
     create?: boolean;
     /** Let the user pick the place in the Mac's save dialog, in the window in front. The dialog opens in path's folder with its name filled in, and asks the user before it replaces a file, so give no etag and no create. With text or contents only. Refused with no window open, and in a browser, which has no such dialog. */
     saveAs?: boolean;
-    /** The id of a thread's request to edit the file, the one in the tab's location (ask.id): once the save stood, its thread is told that the file was saved, and the request ends. With neither text nor contents. When it had ended, or the thread could not be told, the file is saved all the same and the result's warning says why. */
+    /** The id of a thread's request to edit the file, the one in the tab's location (ask.id): once the save stood, its thread is told that the file was saved, and the request ends. With neither text nor contents. When it had ended, or the thread could not be told, the file is saved all the same and the result's untold says why. */
     tell?: string;
     /** With tell: write nothing, since the user saved the file after the request (ask.saved), and tell while the file is still what that save left. Otherwise the error is changed, and nobody is told. */
     saved?: boolean;
@@ -3505,6 +3505,8 @@ export interface FileInfo {
   media?: MediaKind;
   /** The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder. */
   viewable: boolean;
+  /** Who may read, write and run it: the permission bits of where its symlinks lead, as a number, such as 420 (0644 in octal) for a file that its owner may read and write and everybody else read. Left out when nothing is there. */
+  mode?: number;
   /** It is in a temp folder or was reached through one, where other programs may replace it. */
   outsideHome: boolean;
   /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
@@ -3558,6 +3560,8 @@ export interface FileWritten {
   created: boolean;
   /** The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost. */
   unsaved: boolean;
+  /** With tell: why the thread that asked was not told, such as that its request had ended or the thread was archived. The file is saved all the same. Left out when it was told. */
+  untold?: string;
   /** With saveAs: the user closed the save dialog without saving. Nothing was written, and the rest is empty. */
   cancelled?: boolean;
 }

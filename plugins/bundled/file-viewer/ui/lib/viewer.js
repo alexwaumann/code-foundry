@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { File, FileArchive, FileAudio, FileCode, FileDiff, FileImage, FileJson, FileQuestion, FileTerminal, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { Code, useDraft, useFile, useFileUrl, useResource, useSharedPreference, useUnsavedText, view } from "@cf/view";
-import { canTell, factsOf } from "./ask.js";
+import { canTell, factsOf, untoldNote } from "./ask.js";
 import { Comment } from "./comment.js";
 import { BehindBand, ConflictBand, EditButtons, EditStatus, FailedBand, RequestBand } from "./edit.js";
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
@@ -140,10 +140,12 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
     }
     // What the document has now, for Copy contents.
     const doc = useRef(null);
+    // Save and tell wrote the file, and the thread did not hear of it: said until the user goes on.
+    const [untold, setUntold] = useState("");
     const typedEdit = typed?.edit;
     const code = useMemo(() => typedEdit ? {
         revision: typedEdit.revision,
-        onChange: (t) => { doc.current = { revision: typedEdit.revision, text: t }; typedEdit.onChange(t); },
+        onChange: (t) => { doc.current = { revision: typedEdit.revision, text: t }; typedEdit.onChange(t); setUntold(""); },
         ref: onEditor,
     } : null, [typedEdit, onEditor]);
     const docText = () => typed?.edit && doc.current?.revision === typed.edit.revision ? doc.current.text : typed?.text ?? "";
@@ -157,10 +159,23 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
         setPencil({ on: !editing, for: reason });
     };
     const tellable = editing && !!ask && canTell({ ...typed, creating }, ask, file.etag);
-    const save = () => { if (typed)
-        void typed.save().then(back); };
-    const tell = () => { if (typed && ask && tellable)
-        void typed.save({ tell: ask.id, ...(!typed.unsaved && { saved: true }) }).then(back); };
+    const save = () => { if (typed) {
+        setUntold("");
+        void typed.save().then(back);
+    } };
+    const tell = () => {
+        if (!typed || !ask || !tellable)
+            return;
+        // With nothing typed, the user's save since the request is told of: it stands, told or not.
+        const saved = !typed.unsaved;
+        setUntold("");
+        void typed.save({ tell: ask.id, ...(saved && { saved: true }) }).then((r) => {
+            const why = r.ok ? r.data?.untold : saved ? r.error : undefined;
+            if (why)
+                setUntold(untoldNote(ask.threadName, why));
+            back();
+        });
+    };
     // cmd+S, and the app's Save File while the tab is in front: Save and tell while a request stands.
     const saveKey = useRef(() => { });
     useLayoutEffect(() => { saveKey.current = ask ? tell : save; });
@@ -206,5 +221,5 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
         }
         return _jsx(Code, { className: "code", onSelect: editing ? undefined : setSelected, onTop: onTop, name: path, text: editing ? typed.text : read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), edit: editing ? code : null, marked: marks ? { start: location.line, end: location.endLine ?? location.line } : null, ...(location?.line && { reveal: location.seq }) });
     }
-    return _jsxs("main", { className: editing || source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: icons[fileIcon(path, file.mime, kind?.id)], name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome, home), path: path, copy: editing && !creating ? docText : whole && !creating ? () => !source && copies.current?.() || read.text : null, look: there && !typed?.unsaved && !creating ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: editing || there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, edit: pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null, status: editing && _jsx(EditStatus, { unsaved: typed.unsaved, creating: creating }), actions: editing && _jsx(EditButtons, { unsaved: typed.unsaved, gone: typed.conflict === "deleted", busy: typed.busy, onSave: save, onDiscard: () => { void typed.discard().then(back); } }), onEditor: kind?.editor === false ? null : () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), details: parts, drop: drop }), readOnly && _jsx(Notice, { children: location.readOnlyReason }), editing && ask && _jsx(RequestBand, { ask: ask, facts: factsOf(file, home), canTell: tellable, onTell: tell, onDismiss: () => { view.setLocation?.({ ask: null }); back(); } }), editing && typed.behind && _jsx(BehindBand, { busy: typed.busy, onTake: () => { void typed.takeNewer().then(back); }, onKeep: () => { void typed.keepMine().then(back); } }), editing && typed.conflict && _jsx(ConflictBand, { conflict: typed.conflict, busy: typed.busy, onReload: () => { void typed.discard().then(back); }, onOverwrite: () => { void typed.overwrite().then(back); } }), editing && typed.failure && _jsx(FailedBand, { message: typed.failure }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), !editing && there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), !editing && source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
+    return _jsxs("main", { className: editing || source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: icons[fileIcon(path, file.mime, kind?.id)], name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome, home), path: path, copy: editing && !creating ? docText : whole && !creating ? () => !source && copies.current?.() || read.text : null, look: there && !typed?.unsaved && !creating ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: editing || there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, edit: pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null, status: editing && _jsx(EditStatus, { unsaved: typed.unsaved, creating: creating }), actions: editing && _jsx(EditButtons, { unsaved: typed.unsaved, gone: typed.conflict === "deleted", busy: typed.busy, chord: !ask, onSave: save, onDiscard: () => { setUntold(""); void typed.discard().then(back); } }), onEditor: kind?.editor === false ? null : () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), details: parts, drop: drop }), readOnly && _jsx(Notice, { children: location.readOnlyReason }), editing && ask && _jsx(RequestBand, { ask: ask, facts: factsOf(file, home), canTell: tellable, onTell: tell, onDismiss: () => { view.setLocation?.({ ask: null }); back(); } }), editing && typed.behind && _jsx(BehindBand, { busy: typed.busy, onTake: () => { void typed.takeNewer().then(back); }, onKeep: () => { void typed.keepMine().then(back); } }), editing && typed.conflict && _jsx(ConflictBand, { conflict: typed.conflict, busy: typed.busy, onReload: () => { void typed.discard().then(back); }, onOverwrite: () => { void typed.overwrite().then(back); } }), editing && (typed.failure || untold) && _jsx(FailedBand, { message: typed.failure || untold }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), !editing && there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), !editing && source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
 }

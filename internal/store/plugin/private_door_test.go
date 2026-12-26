@@ -212,8 +212,11 @@ func undeclared(file, source string) []string {
 		name := literal[1]
 		isFile := slices.ContainsFunc(fileSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
 		// Finder's bundle id is a value that file.open-in takes as its app. "log.level" is the key of
-		// a line's level in the JSON logs that ECS loggers write, which the file viewer reads.
-		if _, ok := kinds[name]; !ok && !isFile && !fields[name] && name != pageapi.Finder && name != "log.level" {
+		// a line's level in the JSON logs that ECS loggers write, which the file viewer reads. A
+		// "keybindings." key is the setting of a command's chord, a value that settings.get takes,
+		// as the file viewer reads Save File's to show it on its Save button.
+		chord := strings.HasPrefix(name, "keybindings.")
+		if _, ok := kinds[name]; !ok && !isFile && !fields[name] && !chord && name != pageapi.Finder && name != "log.level" {
 			out = append(out, name)
 		}
 	}

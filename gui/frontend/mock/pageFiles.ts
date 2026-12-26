@@ -53,7 +53,7 @@ export function fileStat(files: MockFiles, args: Record<string, unknown>, grant?
   const media = f.mime === "application/pdf" ? "pdf" : kind === "image" || kind === "audio" || kind === "video" ? kind : undefined;
   return {
     path: f.path, realPath: f.realPath, exists: true, dir: !!f.isDir, size: f.data?.length ?? 0,
-    modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), etag: revisionOf(f),
+    modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), etag: revisionOf(f), ...(f.mode === undefined ? {} : { mode: f.mode }),
     ...(f.mime ? { mime: f.mime } : {}), ...(media ? { media } : {}), outsideHome: f.outsideHome,
     editable: !f.isDir && takesEdit(files, f.path), viewable: probe(files, f.path) === "viewable", unsaved,
   };

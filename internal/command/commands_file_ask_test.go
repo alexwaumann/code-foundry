@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // askHome is a writeHome whose saves answer requests to edit a file: File tabs in a layout, and
@@ -211,6 +212,9 @@ func TestAViewOfTheFileTells(t *testing.T) {
 	if len(res.Warnings) != 0 || len(a.sends()) != 1 || a.sends()[0].ThreadID != "s-1" || a.read(t, rows) != "key=secret\n" {
 		t.Fatalf("warnings %q, sent %+v, file %q", res.Warnings, a.sends(), a.read(t, rows))
 	}
+	if w, ok := res.JSON.(pageapi.FileWritten); !ok || w.Untold != "" {
+		t.Fatalf("JSON %+v", res.JSON)
+	}
 	if _, ok := a.params(t, asked)["askId"]; ok {
 		t.Error("the request still stands")
 	}
@@ -264,6 +268,10 @@ func TestSavedButUntold(t *testing.T) {
 			}
 			if strings.Contains(res.Warnings[0], "secret") {
 				t.Fatalf("the warning holds the text: %q", res.Warnings[0])
+			}
+			// A page is given the JSON alone, so it says so too.
+			if w, ok := res.JSON.(pageapi.FileWritten); !ok || w.Untold == "" || !strings.HasSuffix(res.Warnings[0], w.Untold) {
+				t.Fatalf("JSON %+v, warning %q", res.JSON, res.Warnings[0])
 			}
 			_, standing := a.params(t, asked)["askId"]
 			if standing != (tt.tell != "a-1") {

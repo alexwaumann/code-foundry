@@ -46,7 +46,8 @@ func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileI
 	if c.NotFound {
 		return out, nil
 	}
-	out.Exists, out.RealPath, out.Dir, out.ModifiedAt, out.Etag = true, c.RealPath, c.IsDir, c.ModifiedAt, c.Revision
+	mode := int(c.Mode.Perm())
+	out.Exists, out.RealPath, out.Dir, out.ModifiedAt, out.Etag, out.Mode = true, c.RealPath, c.IsDir, c.ModifiedAt, c.Revision, &mode
 	if !c.IsDir {
 		out.Size, out.MIME, out.Media = int(c.Size), c.MIMEType, mediaKind(c.MIMEType)
 		out.Viewable, _ = files.Roots.Probe("", c.Path)

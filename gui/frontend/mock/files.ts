@@ -596,6 +596,8 @@ export interface PageFile {
   outsideHome: boolean;
   realPath?: string;
   modifiedAt?: number;
+  /** The permission bits of where its symlinks lead. */
+  mode?: number;
   isDir?: boolean;
   data?: Uint8Array;
   mime?: string;
@@ -1080,7 +1082,7 @@ export class MockFiles {
     if (r.notFound) return base;
     const real = r.realPath ?? abs;
     check(real, abs);
-    const at = { ...base, realPath: real, modifiedAt: Number(r.modifiedAt) };
+    const at = { ...base, realPath: real, modifiedAt: Number(r.modifiedAt), mode: r.mode };
     const e = this.onDisk(real);
     return !e || e.dir ? { ...at, isDir: true } : { ...at, data: e.data, mime: r.mimeType ?? "", binary: r.binary ?? false };
   }

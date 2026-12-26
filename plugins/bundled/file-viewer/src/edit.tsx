@@ -1,22 +1,34 @@
 import type { ReactNode } from "react";
 import { MessageSquareText, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
-import type { FileAsk, UnsavedTextState } from "@cf/view";
+import { useResource, type FileAsk, type UnsavedTextState } from "@cf/view";
 import { askerOf, plainLine } from "./ask.js";
+import { formatChord } from "./format.js";
 
 /** The header's word for the editor: "Unsaved" with a dot, "Editing", or "New file" while no file is behind it. */
 export function EditStatus({ unsaved, creating }: { unsaved: boolean; creating: boolean }) {
   return <span className="edit-status text-caption-sm">{unsaved && <span className="dot" aria-hidden />}{creating ? "New file" : unsaved ? "Unsaved" : "Editing"}</span>;
 }
 
+/** The setting that holds the app's Save File chord, which the user can change. */
+const SAVE_CHORD = { keys: ["keybindings.file.write"] };
+
+/** The Save File chord, on the button that it presses. Nothing while it is unbound. Not part of the button's name, which stays what it does. */
+function SaveChord() {
+  const value = useResource("settings.get", SAVE_CHORD, { select: ["items.value"] }).data?.items[0]?.value;
+  const chord = typeof value === "string" ? formatChord(value) : "";
+  return chord ? <span className="chord" aria-hidden>{chord}</span> : null;
+}
+
 /**
  * Discard and Save, off while there is nothing to drop or save, or a save is on its way. A file
- * that went can be dropped with nothing typed too: there is nothing else to do with it.
+ * that went can be dropped with nothing typed too: there is nothing else to do with it. Save
+ * shows the chord, unless a thread's request has it (`chord` off).
  */
-export function EditButtons({ unsaved, gone, busy, onDiscard, onSave }: { unsaved: boolean; gone: boolean; busy: boolean; onDiscard: () => void; onSave: () => void }) {
+export function EditButtons({ unsaved, gone, busy, chord, onDiscard, onSave }: { unsaved: boolean; gone: boolean; busy: boolean; chord: boolean; onDiscard: () => void; onSave: () => void }) {
   return <span className="edit-buttons">
     <Button variant="ghost" size="xs" disabled={!(unsaved || gone) || busy} onClick={onDiscard}>Discard</Button>
-    <Button size="xs" disabled={!unsaved || busy} onClick={onSave}>Save</Button>
+    <Button size="xs" disabled={!unsaved || busy} onClick={onSave}>Save{chord && <SaveChord />}</Button>
   </span>;
 }
 
@@ -69,7 +81,7 @@ export function RequestBand({ ask, facts, canTell, onTell, onDismiss }: { ask: F
       </div>}
       <div className="actions">
         <Button variant="ghost" size="xs" onClick={onDismiss}>Dismiss</Button>
-        <Button size="xs" disabled={!canTell} onClick={onTell}>Save and tell thread</Button>
+        <Button size="xs" disabled={!canTell} onClick={onTell}>Save and tell thread<SaveChord /></Button>
       </div>
     </div>
   </div>;
