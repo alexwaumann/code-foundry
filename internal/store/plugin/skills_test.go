@@ -186,7 +186,10 @@ func TestPluginLogLineIsPublishedAtOnce(t *testing.T) {
 	}
 	logged := false
 	for len(sub.C()) > 0 {
-		logged = logged || (<-sub.C()).Name == "teach"
+		// Received before the ||: a receive on its right would stop once one matched, and the
+		// loop would never empty the channel.
+		l := <-sub.C()
+		logged = logged || l.Name == "teach"
 	}
 	lines, err := m.Logs("teach", 1)
 	if err != nil {
