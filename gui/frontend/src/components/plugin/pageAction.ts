@@ -1,10 +1,11 @@
-import { cancelled, declined, failed } from "@/api/pageFailure";
+import { cancelled, declined, failed, restartedBeforeAnswer } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
 import type { PageQuestion, PageReply } from "@/api/pageActRun";
 import type { TaskKind } from "@/lib/pr/readiness";
 import type { PageFailure, PageResult } from "@/pagelib/result";
+import { onDaemonLost } from "@/stores/health";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { confirmAction, unanswered } from "./confirmAction";
+import { confirmAction } from "./confirmAction";
 
 type ThreadIntent = { caller: string; pr: PrRef } & (
   | { operation: "ask" | "explain" | "fix" | "link" }
@@ -12,7 +13,7 @@ type ThreadIntent = { caller: string; pr: PrRef } & (
 );
 /** Passes a question on to the user, which gives null for a yes, or refuses it as one too many. */
 export type QuestionGate = (ask: () => Promise<PageFailure | null>) => Promise<PageFailure | null>;
-export type ThreadOutcome = "done" | "declined" | "timeout" | "cancelled" | "failed";
+export type ThreadOutcome = "done" | "declined" | "cancelled" | "failed";
 /** Asks which thread a pull request is for and takes it there, after `agree` has told the daemon. */
 export type ThreadPrompt = (intent: ThreadIntent, signal: AbortSignal, agree: () => Promise<void>) => Promise<ThreadOutcome>;
 
@@ -45,7 +46,7 @@ async function pickThread(question: PageQuestion, signal: AbortSignal, agree: ()
   if (!prompt) throw new Error("Invalid thread action");
   const outcome = await prompt(intent, signal, agree);
   if (outcome === "done") return null;
-  return { timeout: unanswered, declined, cancelled, failed: failed("unavailable", "the app could not ask which thread this is for") }[outcome];
+  return { declined, cancelled, failed: failed("unavailable", "the app could not ask which thread this is for") }[outcome];
 }
 
 /** The tab that an operation opens, or where it takes the user (an action with focus, which a
@@ -76,7 +77,11 @@ export async function endAction(command: string, reply: PageReply, life: AbortSi
     const { question } = done;
     if (!question.id || !done.asked) throw new Error("Invalid action confirmation");
     let agreed: PageReply | undefined;
+    // From the yes on, the act is the daemon's: a daemon that goes then ends it with the call's
+    // own failure, which must not say that nothing ran.
+    let yesGiven = false;
     const agree = () => {
+      yesGiven = true;
       onAgreed?.();
       return answer.agree(question);
     };
@@ -88,11 +93,23 @@ export async function endAction(command: string, reply: PageReply, life: AbortSi
       yes = undefined;
       throw err;
     });
+    const gone = new AbortController();
+    const stopWatching = onDaemonLost(() => { if (!yesGiven) gone.abort(); });
+    const asking = either(signal, gone.signal);
     const ask = () => question.thread
-      ? pickThread(question, signal, async () => { agreed = await agreeOnce(); }, prompt)
-      : confirmAction(command, question, signal);
+      ? pickThread(question, asking, async () => { agreed = await agreeOnce(); }, prompt)
+      : confirmAction(command, question, asking);
     // Nobody is asked for a page that has gone meanwhile. Asked again after a yes, it is no new question to count.
-    const stopped = signal.aborted ? cancelled : await (again ? ask() : gate(ask));
+    let stopped: PageFailure | null;
+    try {
+      stopped = signal.aborted ? cancelled : await (again ? ask() : gate(ask));
+    } finally {
+      stopWatching();
+    }
+    if (gone.signal.aborted && !agreed) {
+      answer.withdraw(question);
+      return restartedBeforeAnswer;
+    }
     if (!agreed && (stopped || signal.aborted)) answer.withdraw(question);
     if (stopped) return stopped;
     if (!agreed && signal.aborted) return cancelled;

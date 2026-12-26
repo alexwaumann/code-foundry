@@ -10,6 +10,7 @@ import type { ThreadView } from "@/api/threads";
 import { NOT_TRUSTED } from "@/lib/bridge";
 import * as notices from "@/lib/notify";
 import { answerConfirm, registerConfirmPresenter, requestConfirm, useConfirmStore } from "./confirm";
+import { useHealthStore } from "./health";
 import { useThreadsStore } from "./threads";
 
 const listCommands = vi.hoisted(() => vi.fn());
@@ -285,6 +286,21 @@ describe("bridge host", () => {
     });
     expect(useConfirmStore.getState().pending).toBeNull();
     expect(answersGiven()).toEqual([["pq-1", false]]);
+  });
+
+  it("takes the question down when the daemon goes before the user answers, and says nothing ran", async () => {
+    useHealthStore.setState({ status: "ok", health: { pid: 1, version: "", uptimeSeconds: 1 }, error: null });
+    asking();
+    const { h, posts } = host();
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    useHealthStore.setState({ status: "error" });
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toEqual({ type: "cf:result", id: "a", result: { ok: false, code: "unavailable", error: "Code Foundry restarted before the user answered; nothing ran" } });
+    });
+    expect(useConfirmStore.getState().pending).toBeNull();
   });
 
   it("quotes a thread's name, which a page can set, apart from the app's words", async () => {

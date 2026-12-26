@@ -91,7 +91,7 @@ import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, 
 import { actPage, answerPage, settledReply, type PageActView, type PageAskView } from "@/api/pageAct";
 import { htmlPageRef } from "@/api/pageRef";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
-import { failed, pageFailure } from "@/api/pageFailure";
+import { failed, pageFailure, restartedBeforeAnswer } from "@/api/pageFailure";
 import type { PageErrorCode } from "@/pagelib/operations";
 import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { FramedResources, ResourceCall } from "@/components/page/framedResources";
@@ -131,6 +131,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
 import { commandTitle } from "./commands";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
+import { onDaemonLost } from "./health";
 import { isAbort } from "@/api/stream";
 import { emptyContext } from "./context";
 import { tellEnd } from "./leftAction";
@@ -553,20 +554,27 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       guarded: true, caller: "a page", callerDetail: callerDetail(path),
       ...(q.tone === "success" || q.tone === "neutral" ? { tone: q.tone } : {}),
     };
-    // The daemon lets go of it then, as a no.
-    const until = { expired: false };
+    // The daemon lets go of it then, as a no; and with itself, when it goes before the user answers.
+    const until = { expired: false, lost: false };
     const timer = setTimeout(() => {
       until.expired = true;
       withdrawConfirm(req);
     }, Math.max(0, q.expiresAtMs - Date.now()));
+    const stopWatching = onDaemonLost(() => {
+      until.lost = true;
+      withdrawConfirm(req);
+    });
     try {
-      if (await confirm(forDoc, id, req)) {
+      const yes = await confirm(forDoc, id, req);
+      if (until.lost) return restartedBeforeAnswer;
+      if (yes) {
         post(forDoc, { type: "cf:resume", id });
         return null;
       }
       return until.expired ? failed("timeout", "the user did not answer in time") : declinedRun(null);
     } finally {
       clearTimeout(timer);
+      stopWatching();
     }
   };
 
