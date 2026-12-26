@@ -52,7 +52,7 @@ func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, a Args, focu
 	if err != nil {
 		return nil, err
 	}
-	c, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
+	c, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread(), Own: uctx.ViewTab}, !focus)
 	if err != nil {
 		return nil, fmt.Errorf("could not open its tab: %w", err)
 	}

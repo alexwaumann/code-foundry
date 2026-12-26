@@ -1113,6 +1113,10 @@ FileInfo.Size int `json:"size"`
 FileInfo.URL string `json:"url,omitempty"`
 FileInfo.Unsaved bool `json:"unsaved"`
 FileInfo.Viewable bool `json:"viewable"`
+type FileLook string
+FileLook has "rendered"
+FileLook has "source"
+func (FileLook) Values() []string
 type FileMatch struct
 FileMatch.Checkout string `json:"checkout"`
 FileMatch.Dir bool `json:"dir"`
@@ -1142,6 +1146,7 @@ FileOpenArgs embeds FileTarget
 FileOpenArgs.Edit bool `json:"edit,omitempty"`
 FileOpenArgs.EndLine int `json:"endLine,omitempty" min:"1"`
 FileOpenArgs.Line int `json:"line,omitempty" min:"1"`
+FileOpenArgs.Look FileLook `json:"look,omitempty"`
 type FileOpenInArgs struct
 FileOpenInArgs.App string `json:"app,omitempty"`
 FileOpenInArgs.Base string `json:"base,omitempty"`

@@ -132,6 +132,45 @@ func TestNavigationToATab(t *testing.T) {
 	}
 }
 
+// A page that opens what its own tab shows, from the window, has that tab, where it is: also in
+// a space that is not its thread's, where another would open. For a caller that the window does
+// not relay it is the thread's.
+func TestNavigationToItsOwnTab(t *testing.T) {
+	var found int
+	e, store := wayEnv(t, &found)
+	two := `{"id":"sp-b","name":"Two","focus":"p-2","root":{"t":"pane","id":"p-2","active":"t-own","tabs":[{"id":"t-own","kind":"pullrequest","thread":"s-1","key":"pr:near#1","params":{"slug":"near","number":"1"}}]}}`
+	store.Put(stateOf(t, `{"v":1,"current_space":"sp-b","default_space":"sp-a","spaces":[{"id":"sp-a","name":"Main","focus":"p-1","root":{"t":"pane","id":"p-1","active":"t-1","tabs":[{"id":"t-1","kind":"thread","thread":"s-1"}]}},`+two+`]}`))
+	_, detail, _, call := e.frontendCalls()
+	click := detail
+	click.Interactive, click.Window, click.Tab = true, true, "t-own"
+	if r := call(click, false, toTab.Name, `{"to":"near"}`, nil); string(r.JSON) != `{"existing":true,"focused":true}` {
+		t.Errorf("from its own tab: %s", r.JSON)
+	}
+	count := func() int {
+		n := 0
+		for _, sp := range store.Snapshot().State.Spaces {
+			for _, pane := range layout.Panes(sp.Root) {
+				for _, tb := range pane.Tabs {
+					if tb.Kind == "pullrequest" {
+						n++
+					}
+				}
+			}
+		}
+		return n
+	}
+	if n := count(); n != 1 {
+		t.Fatalf("%d pull request tabs, want its own alone", n)
+	}
+	click.Window = false
+	if r := call(click, false, toTab.Name, `{"to":"near"}`, nil); string(r.JSON) != `{"existing":false,"focused":true}` {
+		t.Errorf("for somebody else: %s", r.JSON)
+	}
+	if n := count(); n != 2 {
+		t.Errorf("%d pull request tabs, want one in the thread's space too", n)
+	}
+}
+
 // What the window ends is told to the window alone, after the user's yes if there is a
 // question. Without a window nothing is even looked up.
 func TestNavigationInTheWindow(t *testing.T) {

@@ -40,7 +40,8 @@ function isWeb(url: string): boolean {
 
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
-  "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
+  "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) ? "endLine is the last line of a range, and line is its first"
+    : !!a.look && !!a.edit && "look goes without edit, which opens the file to edit",
   "diff.open": (a) => diffRefused(a),
   "file.open-in": (a) =>
     a.app === "com.apple.finder" && !!a.line ? "line is for an editor: Finder shows the file" : !!String(a.workspace ?? "").trim() && !!a.base && "workspace is the base: give no other",
@@ -94,10 +95,10 @@ export function checkedArgs(name: string, json: string, thread?: string, plugin?
 
 /**
  * Who calls: the context the command runs with, the file of the File tab of a plugin's view
- * (Context.ViewFile), and whether the page's click started the act (Context.AfterClick), which
- * only the plugin store says.
+ * (Context.ViewFile) and the tab the window shows the page in (Context.ViewTab), and whether the
+ * page's click started the act (Context.AfterClick), which only the plugin store says.
  */
-export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string; afterClick?: boolean };
+export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string; viewTab?: string; afterClick?: boolean };
 const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {}, by.afterClick ? { afterClick: true } : {});
 
 /** An action that is done, or that asks first: what it says, its result as JSON, and its exit code. */
@@ -112,9 +113,9 @@ const dataJson = (name: string, value: unknown) => {
   return data === null ? {} : { dataJson: JSON.stringify(data) };
 };
 
-function navigation(world: World, name: string, args: Args): Run {
+function navigation(world: World, name: string, args: Args, by: By): Run {
   return (yes) => {
-    const { data, question } = navigations[name]?.(world, args) ?? {};
+    const { data, question } = navigations[name]?.(world, args, by.viewTab ?? "") ?? {};
     return Promise.resolve(question && !yes ? { question } : { result: dataJson(name, data) });
   };
 }
@@ -193,7 +194,7 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
 export function running(world: World, name: string, args: Args, by: By, said: boolean): Run {
   return name === "plugin.menu.run" ? byMenu(world, args, by, said)
     : isOwnTab(name) ? ownTab(world, name, args, by)
-    : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
+    : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args, by)
     : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
 }
 

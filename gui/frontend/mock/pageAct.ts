@@ -117,7 +117,7 @@ export function pageActs(world: World) {
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
       // The window's page act comes after the page's click (pageGesture).
-      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), afterClick: true }, req.yes);
+      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true }, req.yes);
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
       return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);

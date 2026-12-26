@@ -41,6 +41,9 @@ type Placement struct {
 	// Merge: the tab has only the params that were asked for, and an open one keeps its others
 	// (layout.OpenSurface.Merge).
 	Merge bool
+	// Own is the tab of the page that asks: one with the same identity is that tab, where it is
+	// (layout.OpenSurface.Own).
+	Own string
 }
 
 // ShowResult is a show command's JSON when it opened a tab, as plugin.open prints it.

@@ -8,7 +8,9 @@
  * of it, --thread, --others, and pane.close of its pane), which puts its linked tabs away, moving
  * a thread to another space (thread.space.move, and pane.move --space for the threads whose tabs
  * the pane holds), moving a tab out of its pane (tab.move into another pane or space, a split, an
- * edge) and merging a pane into another (pane.move --into). The tabs these close themselves ask
+ * edge), merging a pane into another (pane.move --into), and an HTML file's tab shown Rendered
+ * (file.open --look rendered), as the app's page then takes the place of the one that draws its
+ * Source. The tabs these close themselves ask
  * through their own surface (shell/closeTab.ts). Not asked, as the page stays: a pane moved whole
  * (beside a pane, to an edge, trading places, to another space with its own tabs), a tab moved
  * within its strip or split off a pane it is alone in, a space switch, and a thread run in another
@@ -31,6 +33,8 @@
  */
 import type { UiContextView } from "@/api/command";
 import type { LineageData } from "@/lib/lineage";
+import { resolvePath } from "@/lib/filePath";
+import { tildify } from "@/lib/path";
 import { threadTargets } from "@/lib/threadBatch";
 import { THREADS_OPEN_AS_KEY, threadLikeKind, threadsOpenAsOf } from "@/shell/threadsOpenAs";
 import { registerCommandGuard } from "./commandGuards";
@@ -234,6 +238,22 @@ export function paneMoveTakes(args: Args, l: Layout): (tab: TabEntry) => boolean
   return (tab) => tab.paneId !== pane.id && tab.kind !== "thread" && threads.has(tab.thread) && spaceOfTab(l, tab) === pane.spaceId;
 }
 
+/**
+ * file.open --look rendered: the File tabs of its file, asked broadly, as the daemon resolves a
+ * relative path against the thread's or the project's checkout: a tab of that path, or of one
+ * that ends in it.
+ */
+export function lookTakes(args: Args): Takes {
+  const path = (args.path ?? "").replace(/^\.\//, "");
+  if (args.look !== "rendered" || path === "") return NOTHING;
+  const named = path.startsWith("/") || path.startsWith("~/");
+  return (tab) => {
+    if (tab.kind !== "file") return false;
+    const shown = tildify(resolvePath(tab.params.base ?? "", tab.params.path ?? ""));
+    return named ? shown === tildify(path) : shown.endsWith(`/${path}`);
+  };
+}
+
 /** Threads open as Panes or Single: a thread or composer that opens takes the place of a pane's thread. */
 const replaces = (): boolean => threadsOpenAsOf(useSettingsStore.getState().snapshot?.values[THREADS_OPEN_AS_KEY]) !== "tabs";
 
@@ -275,6 +295,7 @@ const TAKES: Readonly<Record<string, (args: Args, ctx: UiContextView, l: Layout)
   "pane.close": (args, _ctx, l) => paneCloseTakes(args, l),
   "tab.move": (args, _ctx, l) => tabMoveTakes(args, l),
   "pane.move": (args, _ctx, l) => paneMoveTakes(args, l),
+  "file.open": (args) => lookTakes(args),
 };
 
 /** Registers the guards; returns their removal. */

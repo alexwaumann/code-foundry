@@ -34,10 +34,11 @@ export interface FileTarget {
    */
   page?: { title: string };
   /**
-   * How an HTML file shows, which the user picked in this tab with its Rendered / Source switch:
-   * rendered, the app's own page (components/files/HtmlFile.tsx), or source, in the view chosen
-   * for File tabs. Absent until picked: then the tab shows Rendered, but Source for a file opened at a
-   * line or to edit, or whose unsaved text Code Foundry holds. Opening the file again leaves it out.
+   * How an HTML file shows, which the user picked in this tab with its Rendered / Source switch,
+   * or file.open's look, which changes it in place (internal/layout reopenFile): rendered, the
+   * app's own page (components/files/HtmlFile.tsx), or source, in the view chosen for File tabs.
+   * Absent until picked: then the tab shows Rendered, but Source for a file opened at a line or to
+   * edit, or whose unsaved text Code Foundry holds. Opening the file again without a look leaves it out.
    */
   look?: FileLook;
   /** The tab opens with its editor on, when the file is one it can edit. */

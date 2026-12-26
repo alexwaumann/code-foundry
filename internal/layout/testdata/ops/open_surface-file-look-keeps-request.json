@@ -1,0 +1,152 @@
+{
+  "doc": "A file opened again with a look keeps everything else it is in the middle of, a thread's request to edit it too, and only the look changes: Rendered does not end a request that stands.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {
+                  "id": "t-a",
+                  "kind": "thread",
+                  "thread": "th-a"
+                }
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-b",
+                  "kind": "prs"
+                },
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "title": "p.html",
+                  "thread": "th-a",
+                  "params": {
+                    "project": "pj",
+                    "base": "/w",
+                    "path": "/w/p.html",
+                    "line": "3",
+                    "seq": "2",
+                    "edit": "1",
+                    "askId": "aa",
+                    "asker": "th-a",
+                    "note": "The key"
+                  }
+                }
+              ],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [
+            0.6,
+            0.4
+          ]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {
+      "kind": "file",
+      "title": "p.html",
+      "thread": "th-a",
+      "params": {
+        "project": "",
+        "base": "/w",
+        "path": "/w/p.html",
+        "look": "rendered"
+      }
+    },
+    "focus": false
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {
+                  "id": "t-a",
+                  "kind": "thread",
+                  "thread": "th-a"
+                }
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-b",
+                  "kind": "prs"
+                },
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "thread": "th-a",
+                  "params": {
+                    "askId": "aa",
+                    "asker": "th-a",
+                    "base": "/w",
+                    "edit": "1",
+                    "line": "3",
+                    "look": "rendered",
+                    "note": "The key",
+                    "path": "/w/p.html",
+                    "project": "pj",
+                    "seq": "2"
+                  },
+                  "title": "p.html"
+                }
+              ],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [
+            0.6,
+            0.4
+          ]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-b",
+    "tab": "t-f",
+    "existing": true,
+    "rule": "1"
+  }
+}

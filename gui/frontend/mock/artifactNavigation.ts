@@ -13,8 +13,9 @@ export interface Destination {
 /** The arguments of an action or a navigation, which are plain values. */
 export type Args = Record<string, string | number | boolean | undefined>;
 
-// The mock has no plugin's page: a trusted file's tab has no thread.
-function openTab(world: World, kind: string, title: string, params: Record<string, string>, into: { merge?: boolean } = {}): Destination {
+// The mock has no plugin's page: a trusted file's tab has no thread. own is the tab of the page
+// that asks, where a tab of the same identity is used (layout.OpenSurface.Own).
+function openTab(world: World, kind: string, title: string, params: Record<string, string>, into: { merge?: boolean; own?: string } = {}): Destination {
   const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into });
   return { data: { existing: !!result.existing, focused: true } };
 }
@@ -24,9 +25,9 @@ const toThread = (operation: string) => (_world: World, a: Args): Destination =>
   ({ question: { thread: { repo: String(a.repo), number: Number(a.number), operation, task: String(a.kind ?? "") } } });
 
 // file.open declares no result: the page hears that the file has opened, and no more.
-function openFile(world: World, a: Args): Destination {
+function openFile(world: World, a: Args, own: string): Destination {
   const { title, params } = fileTabOf(world, a);
-  openTab(world, "file", title, params);
+  openTab(world, "file", title, params, own ? { own } : {});
   return {};
 }
 
@@ -41,7 +42,7 @@ function showDiff(world: World, a: Args): Destination {
 }
 
 /** What answers each navigation (internal/pageop file_open.go, diff_open.go, pr_navigation.go). */
-export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
+export const navigations: Readonly<Record<string, (world: World, args: Args, own: string) => Destination>> = {
   "file.open": openFile,
   "diff.open": showDiff,
   "pr.open": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),

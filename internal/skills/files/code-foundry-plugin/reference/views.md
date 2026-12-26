@@ -81,7 +81,9 @@ that pages may not read, it is shown to the built-in, and your page cannot read 
 `*.html` is allowed, but an HTML file's Rendered look stays the app's: it is a page with its own
 trust and bridge. Your view gets the file for its Source: when the user picks Source in the tab,
 and until they pick a look, when it is opened at a line or to edit, a thread asks them to edit it,
-or Code Foundry holds unsaved text of it.
+or Code Foundry holds unsaved text of it. To offer its Rendered look, call "file.open" with your
+`path` and `look: "rendered"`: the app's page then takes your page's place in the tab, and its
+Source brings your page back.
 
 Install refuses a glob with a `/` (it matches a name, not a path), `[`, `{` or `\`, which globs
 do not have, `*` alone, `**`, or more than two `*`, and says which one and why.

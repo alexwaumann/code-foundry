@@ -3,8 +3,10 @@ package pageop
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -26,7 +28,18 @@ func (p fileOpen) Normalize(a *pageapi.FileOpenArgs) error {
 	if a.EndLine > 0 && (a.Line == 0 || a.EndLine < a.Line) {
 		return errors.New("endLine is the last line of a range, and line is its first")
 	}
-	return p.fileTarget(&a.FileTarget)
+	if a.Look != "" && a.Edit {
+		return errors.New("look goes without edit, which opens the file to edit")
+	}
+	if err := p.fileTarget(&a.FileTarget); err != nil {
+		return err
+	}
+	// As the command file.open --look has it (internal/command htmlFile).
+	if ext := strings.ToLower(filepath.Ext(a.Path)); a.Look != "" && ext != ".html" && ext != ".htm" {
+		return fmt.Errorf("%s is not an .html or .htm file: the app shows only an HTML page as it is itself, "+
+			"and how any other file looks, Markdown too, is the business of the viewer chosen for files", a.Path)
+	}
+	return nil
 }
 
 // openedNow is a tab's seq, which makes the same place asked for again another request
@@ -56,6 +69,10 @@ func (p fileOpen) Find(_ context.Context, a pageapi.FileOpenArgs) (*layout.Tab, 
 	}
 	if a.Edit {
 		tb.Params["edit"] = "1"
+	}
+	// An open tab of the file changes its look alone (layout reopenFile).
+	if a.Look != "" {
+		tb.Params["look"] = string(a.Look)
 	}
 	return tb, nil
 }

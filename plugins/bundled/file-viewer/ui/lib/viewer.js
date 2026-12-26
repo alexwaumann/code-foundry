@@ -9,6 +9,7 @@ import { BehindBand, ConflictBand, EditButtons, EditStatus, FailedBand, RequestB
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
 import { Header } from "./header.js";
 import { kindIn, kindOf } from "./kinds/index.js";
+import { endsIn } from "./kinds/kind.js";
 import { fileIcon, fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
@@ -16,6 +17,8 @@ import { useNow } from "./useNow.js";
 const icons = { video: FileVideo, audio: FileAudio, diff: FileDiff, image: FileImage, text: FileText, archive: FileArchive, json: FileJson, terminal: FileTerminal, code: FileCode, file: File };
 /** The kinds whose source the reader chose, for every file. */
 const none = {};
+/** An HTML page, whose Rendered is the app's own: the app shows the page in the tab in place of the view. */
+const appPage = endsIn("html", "htm");
 /** A save makes a file that is not there only when the text began on none, so this holds for every file. */
 const CREATE = { create: true };
 /** One file. It is drawn anew for another one. */
@@ -101,8 +104,19 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
     const read = text.data;
     const sniffed = useMemo(() => !named && read && !read.binary ? kindIn(file, read.text) : null, [named, read, file]);
     const kind = named ?? sniffed;
-    const source = editing || !kind || !!kind.look && (toLine || !!sources[kind.id]);
+    // An HTML page is the app's to draw: here it is its source, and the switch's Rendered asks the
+    // app for the page in this tab (file.open's look), which comes back here for Source.
+    const page = appPage(file);
+    const source = page || editing || !kind || !!kind.look && (toLine || !!sources[kind.id]);
+    const { act, problem, setProblem } = useAct();
     const showSource = useCallback((on) => {
+        if (page) {
+            // The page leaves the editor too, once the app shows it.
+            if (!on)
+                void act(view.invoke("file.open", { path, look: "rendered" })).then((r) => { if (r.ok)
+                    setPencil((p) => ({ ...p, on: false })); });
+            return;
+        }
         if (!kind)
             return;
         // The look leaves the editor: one with text typed in it offers no look.
@@ -110,8 +124,7 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
             setPencil((p) => ({ ...p, on: false }));
         setLeft(location?.seq ?? null);
         setSources((all) => ({ ...all, [kind.id]: on }));
-    }, [kind, editing, location, setLeft, setSources]);
-    const { act, problem, setProblem } = useAct();
+    }, [page, act, path, kind, editing, location, setLeft, setSources]);
     const [selected, setSelected] = useState(null);
     // Where an editor opens: at the selection, else where the reader is.
     const top = useRef(1);
@@ -221,5 +234,5 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }) {
         }
         return _jsx(Code, { className: "code", onSelect: editing ? undefined : setSelected, onTop: onTop, name: path, text: editing ? typed.text : read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), edit: editing ? code : null, marked: marks ? { start: location.line, end: location.endLine ?? location.line } : null, ...(location?.line && { reveal: location.seq }) });
     }
-    return _jsxs("main", { className: editing || source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: icons[fileIcon(path, file.mime, kind?.id)], name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome, home), path: path, copy: editing && !creating ? docText : whole && !creating ? () => !source && copies.current?.() || read.text : null, look: there && !typed?.unsaved && !creating ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: editing || there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, edit: pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null, status: editing && _jsx(EditStatus, { unsaved: typed.unsaved, creating: creating }), actions: editing && _jsx(EditButtons, { unsaved: typed.unsaved, gone: typed.conflict === "deleted", busy: typed.busy, chord: !ask, onSave: save, onDiscard: () => { setUntold(""); void typed.discard().then(back); } }), onEditor: kind?.editor === false ? null : () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), details: parts, drop: drop }), readOnly && _jsx(Notice, { children: location.readOnlyReason }), editing && ask && _jsx(RequestBand, { ask: ask, facts: factsOf(file, home), canTell: tellable, onTell: tell, onDismiss: () => { view.setLocation?.({ ask: null }); back(); } }), editing && typed.behind && _jsx(BehindBand, { busy: typed.busy, onTake: () => { void typed.takeNewer().then(back); }, onKeep: () => { void typed.keepMine().then(back); } }), editing && typed.conflict && _jsx(ConflictBand, { conflict: typed.conflict, busy: typed.busy, onReload: () => { void typed.discard().then(back); }, onOverwrite: () => { void typed.overwrite().then(back); } }), editing && (typed.failure || untold) && _jsx(FailedBand, { message: typed.failure || untold }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), !editing && there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), !editing && source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
+    return _jsxs("main", { className: editing || source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: icons[fileIcon(path, file.mime, kind?.id)], name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome, home), path: path, copy: editing && !creating ? docText : whole && !creating ? () => !source && copies.current?.() || read.text : null, look: there && !typed?.unsaved && !creating ? page ? "Rendered" : kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: editing || there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, edit: pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null, status: editing && _jsx(EditStatus, { unsaved: typed.unsaved, creating: creating }), actions: editing && _jsx(EditButtons, { unsaved: typed.unsaved, gone: typed.conflict === "deleted", busy: typed.busy, chord: !ask, onSave: save, onDiscard: () => { setUntold(""); void typed.discard().then(back); } }), onEditor: kind?.editor === false ? null : () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), details: parts, drop: drop }), readOnly && _jsx(Notice, { children: location.readOnlyReason }), editing && ask && _jsx(RequestBand, { ask: ask, facts: factsOf(file, home), canTell: tellable, onTell: tell, onDismiss: () => { view.setLocation?.({ ask: null }); back(); } }), editing && typed.behind && _jsx(BehindBand, { busy: typed.busy, onTake: () => { void typed.takeNewer().then(back); }, onKeep: () => { void typed.keepMine().then(back); } }), editing && typed.conflict && _jsx(ConflictBand, { conflict: typed.conflict, busy: typed.busy, onReload: () => { void typed.discard().then(back); }, onOverwrite: () => { void typed.overwrite().then(back); } }), editing && (typed.failure || untold) && _jsx(FailedBand, { message: typed.failure || untold }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), !editing && there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), !editing && source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
 }

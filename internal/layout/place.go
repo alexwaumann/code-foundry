@@ -74,6 +74,10 @@ func viewport(w, h float64) (float64, float64) {
 // tab then opens once its thread, or that one, is on screen (opened.go). The daemon's commands
 // set it; it is not in the proto.
 //
+// Own is the tab of the page that asks, which the window shows it in: when it has Tab's
+// identity it is the open one, in whatever space it is, so that a page that opens what it shows
+// stays where it is. Daemon-only, as the window names the tab.
+//
 // Merge says that Tab has only the params that were asked for, "" for one to take away. An open
 // tab of its identity keeps the others, and its title (mergeTab).
 //
@@ -85,6 +89,7 @@ type OpenSurface struct {
 	// ResumeCompanion is a daemon-only selector. Resolve an existing task
 	// instead of passing a snapshot of a possibly moved or reset terminal.
 	ResumeCompanion string `json:"-"`
+	Own             string `json:"-"`
 
 	Space  string  `json:"space,omitempty"`
 	Pane   string  `json:"pane,omitempty"`
@@ -119,6 +124,8 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 	var pane *Node
 	var err error
 	switch {
+	case o.Pane == "" && o.Space == "" && t.ownHas(o.Own, tb):
+		sp, _, _ = t.st.FindTab(o.Own)
 	case o.Pane != "":
 		if sp, pane, err = t.pane(o.Pane); err != nil {
 			return Result{}, err
@@ -208,6 +215,19 @@ func (t *tx) moveOpened(res Result, o *OpenSurface) (Result, error) {
 	}
 	t.show(to, pane, res.Tab, false)
 	return res, nil
+}
+
+// ownHas reports whether the open tab own has tb's identity.
+func (t *tx) ownHas(own string, tb *Tab) bool {
+	if own == "" {
+		return false
+	}
+	_, _, open := t.st.FindTab(own)
+	if open == nil || open.Kind != tb.Kind {
+		return false
+	}
+	_, key, err := Identify(tb)
+	return err == nil && key == open.Key
 }
 
 // Kind is the kind of the tab that it opens, "" for none.

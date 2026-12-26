@@ -30,6 +30,8 @@ export interface PageCaller {
   by?: ChatAsker;
   /** The file of the File tab whose plugin's view reads or acts, where its links lead (Manager.viewFile); "" for anybody else. */
   file?: string;
+  /** The tab the window shows the page in, for a call it relays: what its act opens of that tab's own uses it (Context.ViewTab). */
+  tab?: string;
   /** The file of that tab that the user showed to the view, which pages may not read (pageCaller.grant). */
   grant?: MockGrant;
 }

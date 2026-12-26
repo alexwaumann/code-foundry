@@ -52,7 +52,7 @@ func toTab[A any, R pageapi.None | pageapi.NavigationResult](op pageapi.Navigati
 
 // openedTab places tb for a page, with the user's focus if they clicked.
 func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by actionCaller, tb *layout.Tab, merge bool) (stepResult, error) {
-	out, err := m.placeTab(ctx, tb, Placement{Focus: by.window, Merge: merge})
+	out, err := m.placeTab(ctx, tb, Placement{Focus: by.window, Merge: merge, Own: by.context.ViewTab})
 	if err != nil {
 		return stepResult{}, err
 	}

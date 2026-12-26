@@ -52,6 +52,7 @@ export function openSurface(t: Tx, o: Op): Result {
     pane = p.pane;
     if (str(o, "space") && sp.id !== str(o, "space")) fail("invalid_argument", `pane ${str(o, "pane")} is not in space ${str(o, "space")}`);
   } else if (str(o, "space")) sp = t.space(str(o, "space"));
+  else if (ownHas(t, str(o, "own"), tb)) sp = findTab(t.st, str(o, "own"))?.sp ?? t.space("");
   else if (isLinked(tb)) sp = t.space(t.spaceOf(tb.thread));
   else sp = t.space("");
   const index = typeof o.index === "number" ? o.index : undefined;
@@ -79,6 +80,12 @@ export function openSurface(t: Tx, o: Op): Result {
   if (placed && !seated) res = moveOpened(t, res, o);
   if (keep && res.pane === keep.id && tabIndex(keep, behind) >= 0) keep.active = behind;
   return res;
+}
+
+/** ownHas: the open tab own (the tab of the page that asks, OpenSurface.Own) has tb's identity. */
+function ownHas(t: Tx, own: string, tb: Tab): boolean {
+  const open = own ? findTab(t.st, own)?.tab : undefined;
+  return !!open && open.kind === tb.kind && open.key === identify(tb).key;
 }
 
 /** moveOpened: the tab just placed (res) moved where o's index and edge say, as move_tab does, the user's focus left where it was unless o takes it. */
@@ -228,11 +235,32 @@ export function mergeTab(same: Tab | null, req: Tab): void {
 // fileKept (file.go): what a File tab is in the middle of, each after the param it belongs to.
 const FILE_KEPT = [["asker", "askId", "note", "askSaved", "edit"], ["page", "title"], ["heldFor"]];
 
-/** reopenFile: an open File tab keeps what it is in the middle of. */
+// fileAt (file.go): the place in the file that a File tab goes to.
+const FILE_AT = ["line", "endLine", "seq"];
+
+/** reopenFile: an open File tab keeps what it is in the middle of; a request with a look changes that alone, and the line it names. */
 function reopenFile(same: Tab, req: Tab): void {
   const { params } = req;
   const was = same.params;
-  if (same.kind !== "file" || !params || !was) return;
+  if (same.kind !== "file" || !params) return;
+  const look = params.look;
+  if (look) {
+    // A line asked for takes the place of the tab's whole place in the file.
+    const next: Record<string, string> = Object.fromEntries(Object.entries(was ?? {}).filter(([name]) => !params.line || !FILE_AT.includes(name)));
+    if (params.line) {
+      for (const name of FILE_AT) {
+        const v = params[name];
+        if (v) next[name] = v;
+      }
+    }
+    next.look = look;
+    // withLook: Rendered ends the tab's being open to edit, but not a thread's request to edit it.
+    if (look === "rendered" && !next.askId) delete next.edit;
+    req.params = next;
+    req.title = same.title;
+    return;
+  }
+  if (!was) return;
   if (was.page && !params.page) req.title = same.title;
   for (const kept of FILE_KEPT) {
     const first = kept[0] ?? "";
