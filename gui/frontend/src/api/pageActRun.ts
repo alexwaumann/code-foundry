@@ -1,6 +1,6 @@
 import { actPage, answerPage, settledReply, type PageActView, type SettledReply } from "./pageAct";
 import type { PageRefInit } from "./pageRef";
-import { failed } from "./pageFailure";
+import { declined, failed } from "./pageFailure";
 import type { PageResult } from "@/pagelib/result";
 
 /** A question that a page's act asks, for the window and never for the page. */
@@ -20,11 +20,16 @@ export type EndAct = (reply: PageReply, signal: AbortSignal, answer: { agree: (q
  * `settle`: the stream of the page's watches that the reply is to bring the number of
  * (PageWatches.settleSession), and what hears the number of the reply that ends the act.
  * `timeoutMs`: how long the window waits for the act, and again for a yes, if it is to give up
- * before the daemon does. */
+ * before the daemon does. `before`: what the window asks the user before the act is sent, such as
+ * about text that only a page holds (stores/unheldGuards.ts pageActFirst); a no ends the act as
+ * the user's no to a question does, and the daemon hears nothing of it. Its question is about the
+ * window's own text, so a daemon that goes meanwhile leaves it open: the act goes after the yes,
+ * and fails by itself if the daemon is still gone. */
 export interface PageAct {
   command: string; argsJson: string; yes: boolean; threadId: string;
   settle?: { session: string | undefined; got: (reply: SettledReply | undefined) => void };
   timeoutMs?: number;
+  before?: () => true | Promise<boolean>;
 }
 
 /** An act's answer as a page's call's reply, with its question for the window. */
@@ -46,6 +51,12 @@ const unanswered = failed("timeout", "the user did not answer in time");
  * save for a plugin page's hand-in of the text typed in it (file.edit). */
 export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: AbortSignal, end: EndAct): Promise<PageResult<unknown>> {
   lifetime.throwIfAborted();
+  const go = act.before?.() ?? true;
+  if (go !== true) {
+    if (!(await go)) return declined;
+    // The page may have gone while the user answered.
+    lifetime.throwIfAborted();
+  }
   const controller = new AbortController();
   const { signal } = controller;
   const cancel = () => { controller.abort(); };

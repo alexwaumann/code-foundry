@@ -1176,7 +1176,7 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: true, data: { number: 7 }, message: "Closed" } }]);
     });
-    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true, threadId: "t-1" }]);
+    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true, threadId: "t-1", before: expect.any(Function) as unknown }]);
   });
 
   it("hands an action that succeeded, and only that, to the app's notice for saved files, when the page has a thread", async () => {
@@ -1211,7 +1211,7 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
     });
-    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false, threadId: "t-1" });
+    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false, threadId: "t-1", before: expect.any(Function) as unknown });
   });
 
   it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {

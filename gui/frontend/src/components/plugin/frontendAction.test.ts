@@ -4,7 +4,9 @@ import { pageCallMs, readPluginPage } from "@/api/plugin";
 import { callMs } from "@/api/pageOperations";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
 import { useHealthStore } from "@/stores/health";
+import { isUnheld, markUnheld } from "@/stores/pageUnheld";
 import { asks, did } from "@/test/pageActFake";
+import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import type { ThreadPrompt } from "./pageAction";
 
@@ -65,6 +67,48 @@ it("withdraws a queued prompt without dismissing another window action", async (
   expect(await other).toBe(true);
   expect(useConfirmStore.getState().pending).toBeNull();
   expect(answers()).toEqual([["once", false]]);
+});
+
+it("asks first about text that only a page holds in the tab its act closes, its own too: Keep editing ends it unsent", async () => {
+  await seedLayout(layoutOf([space(pane("p-1", [tab("t-v", "plugin.fv.file", "", { name: "notes.txt" })]), "p-1", { id: "sp-a", name: "Main" })], 1));
+  const unmark = markUnheld("t-v");
+  try {
+    const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
+    const kept = runFrontendCall(close, new AbortController().signal);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    answerConfirm(false);
+    expect(await kept).toMatchObject({ ok: false, code: "declined" });
+    expect(act).not.toHaveBeenCalled();
+    act.mockResolvedValue(did("closed"));
+    const closed = runFrontendCall(close, new AbortController().signal);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    answerConfirm(true);
+    expect(await closed).toMatchObject({ ok: true });
+    expect(act).toHaveBeenCalledOnce();
+  } finally {
+    unmark();
+  }
+});
+
+// That question is about text in the window, which a daemon that goes does not take with it. The
+// act is sent only after the yes: a daemon still gone fails it by itself, and nothing was dropped.
+it("keeps the question about text that only a page holds when the daemon goes, and a yes then fails with the call, the text kept", async () => {
+  await seedLayout(layoutOf([space(pane("p-1", [tab("t-v", "plugin.fv.file", "", { name: "notes.txt" })]), "p-1", { id: "sp-a", name: "Main" })], 1));
+  const unmark = markUnheld("t-v");
+  try {
+    act.mockReset().mockRejectedValue(new TypeError("Load failed"));
+    const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
+    const action = runFrontendCall(close, new AbortController().signal);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    useHealthStore.setState({ status: "error" });
+    expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?");
+    expect(act).not.toHaveBeenCalled();
+    answerConfirm(true);
+    await expect(action).rejects.toThrow("Load failed");
+    expect(isUnheld("t-v")).toBe(true);
+  } finally {
+    unmark();
+  }
 });
 
 it("asks again when what the yes was about changed, and runs on the second yes", async () => {

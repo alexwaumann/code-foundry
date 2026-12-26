@@ -101,4 +101,44 @@ test.describe("with the bundled viewer chosen", () => {
     await expect(viewer(page).locator('[data-content][contenteditable="true"] [data-line="1"]')).toHaveText("<h1>Hello</h1>");
     await expect(page.getByTestId("file-html-frame")).toHaveCount(0);
   });
+
+  // Which acts of a page ask, about which tabs: src/stores/unheldGuards.test.ts.
+  test("the page's own act asks first about text that only it holds: Keep editing ends it, Discard runs it", async ({ page }) => {
+    await nativePages(page);
+    await openApp(page);
+    await row(page, "s:s-r1").click();
+    expect(await invokeAs("s-r1", "file.open", { path: FILE, look: "source" })).toMatchObject({ ok: true });
+    await viewer(page).getByRole("button", { name: "Edit", exact: true }).click();
+    const first = viewer(page).locator('[data-content][contenteditable="true"] [data-line="1"]');
+    await first.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" mine");
+    await expect(viewer(page).locator(".edit-status")).toHaveText("Unsaved");
+    // Another tab's newer text: what is typed here from now on is the page's alone.
+    await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+    await viewer(page).locator('[data-content][contenteditable="true"] [data-line="2"]').click();
+    await page.keyboard.type("x");
+    await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+    // A page acts after the user's press in it.
+    const askRendered = async () => {
+      await first.click();
+      // The page's own SDK, which only the page resolves.
+      return viewer(page).locator("body").evaluate(async (_b, [path, sdk]) => {
+        const { view } = await import(sdk) as { view: { invoke: (n: string, a: object) => Promise<{ ok: boolean; code?: string }> } };
+        return view.invoke("file.open", { path, look: "rendered" });
+      }, [FILE, "@cf/view"] as const);
+    };
+    const kept = askRendered();
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in page.html?");
+    await page.getByTestId("confirm-cancel").click();
+    expect(await kept).toMatchObject({ ok: false, code: "declined" });
+    await expect(first).toHaveText("<h1>Hello</h1> mine");
+    await expect(page.getByTestId("file-html-frame")).toHaveCount(0);
+    // The app's page takes the viewer's place, whose frame goes before the answer can come to it.
+    const shown = askRendered().catch(() => null);
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in page.html?");
+    await page.getByTestId("confirm-ok").click();
+    await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
+    await shown;
+  });
 });

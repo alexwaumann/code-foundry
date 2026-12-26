@@ -9,7 +9,7 @@ import { markUnheld } from "./pageUnheld";
 import { useSettingsStore } from "./settings";
 import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
-import { spaceByRef, startUnheldGuards } from "./unheldGuards";
+import { guardArgs, pageActFirst, spaceByRef, startUnheldGuards } from "./unheldGuards";
 
 // Main: threads s-1 and s-3 in p-1; in p-2 s-1's file (f-1), one of s-1's that stays (f-2), s-3's
 // (f-3) and one of s-2's (f-c), a thread s-1 made, whose own tab is not open; an unlinked file in
@@ -49,8 +49,16 @@ afterEach(() => {
 
 /** The questions a command asks, in turn, answered with Keep editing at `keepAt` (else Discard each); then whether it ran. */
 async function questions(name: string, args: Record<string, string>, keepAt = -1): Promise<{ titles: string[]; ran: boolean }> {
+  return answered(guardCommand(name, args, ctx), keepAt);
+}
+
+/** The questions before a page's act of the thread s-1, as questions has them. */
+function pageQuestions(name: string, args: object, keepAt = -1): Promise<{ titles: string[]; ran: boolean }> {
+  return answered(pageActFirst(name, JSON.stringify(args), "s-1"), keepAt);
+}
+
+async function answered(answer: true | Promise<boolean>, keepAt = -1): Promise<{ titles: string[]; ran: boolean }> {
   const titles: string[] = [];
-  const answer = guardCommand(name, args, ctx);
   if (answer === true) return { titles, ran: true };
   let last: unknown = null;
   const take = () => {
@@ -232,6 +240,44 @@ describe("showing an HTML file Rendered", () => {
     for (const args of [{ path: "index.html", look: "source" }, { path: "index.html" }, { path: "dex.html", look: "rendered" }, { path: "/elsewhere/index.html", look: "rendered" }] as Record<string, string>[]) {
       expect(guardCommand("file.open", args, ctx), JSON.stringify(args)).toBe(true);
     }
+  });
+});
+
+describe("a page's act", () => {
+  it("asks what the window's own call asks, also about the tabs that tab.close and pane.close close themselves", async () => {
+    unheld("f-1", "f-3");
+    expect(await pageQuestions("tab.close", { tab: ["f-1"] })).toEqual({ titles: [ask("f-1")], ran: true });
+    expect(await pageQuestions("tab.close", { tab: ["t-s1", "f-3"] })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+    expect(await pageQuestions("tab.close", { tab: ["f-2"], others: true })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+    expect(await pageQuestions("tab.close", { thread: "active" })).toEqual({ titles: [ask("f-1")], ran: true }); // its own thread's tab
+    expect(await pageQuestions("pane.close", { pane: "p-2" })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+    expect(await pageQuestions("thread.snooze", { thread: ["s-1"], at: "2h" }, 0)).toEqual({ titles: [ask("f-1")], ran: false });
+    expect(await pageQuestions("tab.move", { tab: "f-3", space: "Other" })).toEqual({ titles: [ask("f-3")], ran: true });
+  });
+
+  it("asks nothing where the daemon refuses a page the user's focus as a default, nor for text Code Foundry holds", () => {
+    unheld("f-1");
+    for (const [name, args] of [["tab.close", {}], ["tab.close", { others: true }], ["tab.move", { pane: "p-1" }], ["pane.close", {}], ["pane.move", { into: "p-1" }], ["terminal.quick", {}]] as const) {
+      expect(pageActFirst(name, JSON.stringify(args), "s-1"), name).toBe(true);
+    }
+    expect(pageActFirst("tab.close", JSON.stringify({ tab: ["f-3"] }), "s-1")).toBe(true);
+    expect(pageActFirst("thread.snooze", JSON.stringify({ thread: ["s-1"], snoozed: false }), "s-1")).toBe(true);
+    expect(pageActFirst("pr.merge", "{}", "s-1")).toBe(true);
+    expect(pageActFirst("tab.close", "[]", "s-1")).toBe(true);
+  });
+
+  it("asks about an HTML file's tab shown Rendered by the path that the page gives, with its base", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [tab("f-1", "file", "", { name: "f-1.txt", params: { base: "/Users/me/repo", path: "site/index.html" } })]), "p-1", { id: "sp-a", name: "Main" })], 4));
+    unheld("f-1");
+    expect(await pageQuestions("file.open", { path: "site/index.html", base: "/Users/me/repo", look: "rendered" })).toEqual({ titles: [ask("f-1")], ran: true });
+    expect(pageActFirst("file.open", JSON.stringify({ path: "site/index.html", base: "/Users/me/other", look: "rendered" }), "")).toBe(true);
+  });
+});
+
+describe("guardArgs", () => {
+  it("gives a page's arguments as a command's flags: lists with commas, numbers and booleans as text, objects left out", () => {
+    expect(guardArgs(JSON.stringify({ tab: ["a", "b"], others: true, index: 2, endLine: 5, quote: { file: "x" }, mixed: ["a", 1] }))).toEqual({ tab: "a,b", others: "true", index: "2", "end-line": "5" });
+    expect([guardArgs("[]"), guardArgs("null"), guardArgs("{")]).toEqual([null, null, null]);
   });
 });
 

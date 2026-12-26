@@ -20,6 +20,7 @@ import { maxWatches, PageWatches } from "@/components/plugin/pageWatches";
 import { fileName } from "@/lib/filePath";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { tellEnd } from "@/stores/leftAction";
+import { pageActFirst } from "@/stores/unheldGuards";
 import { endAction, opensTab, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
 import { PageGesture } from "@/components/plugin/pageGesture";
 import type { PageHandle } from "./NativePage";
@@ -195,7 +196,7 @@ export class ArtifactResources {
     const session = invoke ? this.settleSession() : undefined;
     const settle = session && { settle: { session, got: (reply: SettledReply | undefined) => { replied = reply; } } };
     void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "", ...settle }, signal,
+      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "", before: () => pageActFirst(command, query.argsJson, this.asks.thread ?? ""), ...settle }, signal,
         (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
       : needsOpenPage(command)
         ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
