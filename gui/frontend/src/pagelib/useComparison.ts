@@ -116,6 +116,9 @@ function openComparison(key: string) {
   /** Something changed while the list was read. */
   let missed = false;
   let tookMs = 0;
+  /** The checkout's etag as the watch last told it, and as the last list that was read had it. */
+  let seen: string | undefined;
+  let answered: string | undefined;
   /** What is wrong with the watch, while the checkout can still be compared. */
   let unwatched: Pick<ComparisonState, "error" | "code"> = {};
   const set = (next: typeof state) => { state = next; tell(); };
@@ -170,7 +173,8 @@ function openComparison(key: string) {
     const items = [...held.values()].map(({ file }) => file);
     const { items: before, ...last } = state.data ?? { items: [] };
     const all = { ...rest };
-    const same = items.length === before.length && items.every((file, i) => file === before[i]) && JSON.stringify(all) === JSON.stringify(last);
+    // The etag moves with changes that leave this comparison as it was: that alone keeps the list.
+    const same = items.length === before.length && items.every((file, i) => file === before[i]) && JSON.stringify({ ...all, etag: "" }) === JSON.stringify({ ...last, etag: "" });
     set({ loading: false, data: same ? state.data : { items, ...all }, ...unwatched });
   }
 
@@ -186,6 +190,7 @@ function openComparison(key: string) {
     const shown = () => (!state.data || state.data.more ? state.data?.items.length ?? -1 : Infinity);
     try {
       const compared: ComparedFile[] = [];
+      let etag: string | undefined;
       for (let after: string | undefined, more = true; more; more = after !== undefined) {
         const { project, worktree, base, head, paths } = target;
         const page = await ask("diff.get", {
@@ -193,9 +198,13 @@ function openComparison(key: string) {
         }, signal);
         if (signal.aborted) return;
         compared.push(...page.items);
+        etag = page.etag;
         after = page.next;
         if (after === undefined || compared.length > shown()) show(compared, page);
       }
+      answered = etag;
+      // The list was read beside the watch's first answer: another state than that one's is read again.
+      if (seen !== undefined && etag !== seen) missed = true;
     } catch (e) {
       if (signal.aborted || e instanceof Cancelled) return;
       if (e instanceof Failure && e.code === "changed") missed = true;
@@ -222,22 +231,28 @@ function openComparison(key: string) {
       if (!target) return () => {};
       tell = notify;
       open = new AbortController();
-      let seen: string | undefined;
+      seen = undefined;
       let first = true;
       /** The watch has an answer, if only the last one. */
       let known = false;
       const { project, worktree } = target;
-      // What the watch says first is from before the list is read, so no change is between them.
+      // The list is read at once, beside the watch rather than after its first answer: a list of
+      // another state than that answer names is read again. The checkout's etag in diff.get's
+      // answer is the watch's (taken before the comparison), so the two can be told apart.
       // Its etag alone costs no comparison: the list is read again here, at the pace of the checkout.
-      const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("diff.get", { project, worktree }, (changes) => {
+      void read();
+      const unwatch = isFixed(target.base) && isFixed(target.head) ? undefined : client.watch("diff.get", { project, worktree }, (changes) => {
         unwatched = changes.ok ? {} : { error: changes.error, code: changes.code };
         const last = seen;
         if (changes.ok) seen = changes.data.etag;
         // The checkout is gone, or not for the page to read any more.
         const lost = changes.data === undefined && (known || (!changes.ok && changes.code === "untrusted"));
         known = changes.data !== undefined;
-        if (first) void read();
-        else if (lost) {
+        if (first) {
+          // A list that is in already, or that failed: what the watch says goes with it now.
+          if (!reading && changes.ok && answered !== seen) later();
+          else if (!reading && !changes.ok) set({ ...state, loading: false, ...unwatched });
+        } else if (lost) {
           reading?.abort();
           reading = undefined;
           clearTimeout(timer);

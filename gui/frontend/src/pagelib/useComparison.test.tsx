@@ -22,6 +22,10 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
   let revision = 0;
   const page = {
     ...sdk, watches, asked, ms: 10, hidden: false, fail: null as { error: string; code: string } | null,
+    /** When the watch's first answer comes; `lagging`: a list has the checkout's etag of when it was asked, as the daemon's does. */
+    watchMs: 0, lagging: false,
+    /** The checkout changes, and no watch is told yet. */
+    bump() { revision++; },
     count: (command: string) => asked.filter((one) => one.command === command).length,
     change(next: Record<string, Entry | null>) {
       for (const [path, entry] of Object.entries(next)) {
@@ -33,11 +37,11 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
     },
   };
   const at = (text: string | null) => (text === null ? "none" : `r:${text}`);
-  const compare = ({ after = "0:0" }: Ask) => {
+  const compare = ({ after = "0:0" }: Ask, asked: number) => {
     const [from = 0, of] = after.split(":").map(Number);
     if (from > 0 && of !== revision) return { ok: false, error: "The comparison is another one by now.", code: "changed" };
     const all = Object.entries(files).map(([path, { base, head, status = "modified", oldPath, binary = false }]): ComparedFile => ({ path, ...(oldPath && { oldPath }), status, added: 1, deleted: 1, binary, submodule: false, baseEtag: at(base), headEtag: at(head) }));
-    return { ok: true, data: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: all.slice(from, from + pageSize), more: from + pageSize < all.length, ...(from + pageSize < all.length && { next: `${String(from + pageSize)}:${String(revision)}` }), totals: { files: all.length, added: all.length, deleted: all.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [] } };
+    return { ok: true, data: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: all.slice(from, from + pageSize), more: from + pageSize < all.length, ...(from + pageSize < all.length && { next: `${String(from + pageSize)}:${String(revision)}` }), totals: { files: all.length, added: all.length, deleted: all.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: String(page.lagging ? asked : revision) } };
   };
   const file = ({ path, side: asked, etag: wanted }: Ask) => {
     const side = asked === "working" ? "head" : "base";
@@ -51,7 +55,7 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
     if (type === "cf:view:unwatchResource") watches.delete(id);
     for (const watch of type === "cf:view:watchResources" ? (data as { watches: { id: number }[] }).watches : []) {
       watches.add(watch.id);
-      setTimeout(() => { sdk.deliver("resource", { id: watch.id, result: { ok: true, data: { etag: String(revision) } } }); });
+      setTimeout(() => { sdk.deliver("resource", { id: watch.id, result: { ok: true, data: { etag: String(revision) } } }); }, page.watchMs);
     }
     if (type !== "cf:view:read" || !args) return;
     if (page.hidden) {
@@ -59,8 +63,9 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
       return;
     }
     asked.push({ ...args, command });
+    const then = revision;
     setTimeout(() => {
-      const result = page.fail ? { ok: false, ...page.fail } : command === "diff.get" ? compare(args) : file(args);
+      const result = page.fail ? { ok: false, ...page.fail } : command === "diff.get" ? compare(args, then) : file(args);
       sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result });
     }, page.ms);
   });
@@ -114,6 +119,37 @@ describe("useComparison", () => {
     expect(result.current.data?.items[0]?.load).toBeUndefined();
     // The other side is still the same.
     expect(page.count("diff.file")).toBe(reads + 1);
+  });
+
+  it("reads the list without waiting for the watch, and once when the watch names the same state", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    page.watchMs = 30;
+    const result = compare(page);
+    await pass(1);
+    expect(page.count("diff.get")).toBe(1);
+    await pass(15);
+    expect(result.current).toMatchObject({ loading: false, data: { items: [{ path: "a.ts" }] } });
+    await pass(400);
+    expect(page.count("diff.get")).toBe(1);
+  });
+
+  it("reads the list again when the watch's first answer names another state than the list has", async () => {
+    // The list is in before the watch's first answer.
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    page.watchMs = 30;
+    compare(page);
+    await pass(15);
+    page.bump();
+    await pass(400);
+    expect(page.count("diff.get")).toBe(2);
+    // The watch's first answer comes while the list is read, which is of the state before it.
+    const late = await openPage({ "a.ts": { base: "1", head: "2" } });
+    Object.assign(late, { watchMs: 10, ms: 30, lagging: true });
+    compare(late);
+    await pass(5);
+    late.bump();
+    await pass(400);
+    expect(late.count("diff.get")).toBe(2);
   });
 
   it("compares at the pace of the repository while it changes all the time", async () => {
