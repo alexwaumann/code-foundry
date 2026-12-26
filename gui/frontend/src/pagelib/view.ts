@@ -144,6 +144,19 @@ export interface DiffLocation {
 /** What a page with the role "diff" shows of a pull request, its target. */
 export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq" | "line" | "endLine" | "side">;
 
+/** Which page a page with the role "projects" shows: a project's, a workspace's, or the index
+ * with neither. */
+export interface ProjectsLocation {
+  /** The project whose page it is: its id, as "project.list" gives it. */
+  project?: string;
+  /** The workspace whose page it is: its id, as "workspace.list" gives it. */
+  workspace?: string;
+  /** With `project`: the checkout ("worktree.list" `path`) whose row takes the cursor once the page
+   * lists it, as "project.open" with `worktree` asked. Set it to null then, so that the same row can
+   * be asked for again. */
+  worktree?: string;
+}
+
 /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
  * view has is its role's. */
 export interface LocationChange {
@@ -160,6 +173,12 @@ export interface LocationChange {
   /** "file": only null, when the user dismissed the thread's request. Nobody is told, and the
    * editor stays. To answer it, save with `tell`. */
   ask?: null;
+  /** "projects": another page. A project's page or a workspace's, which leaves the other and the
+   * worktree; both null for the index. */
+  project?: string | null;
+  workspace?: string | null;
+  /** "projects": only null, once the cursor is on the row. */
+  worktree?: null;
 }
 
 export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
@@ -179,7 +198,8 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
    * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
    * a ViewLocation, or null for a file opened with nothing more; in a Gallery tab a
    * GalleryLocation, the image open, or null for the grid. "diff": a DiffLocation
-   * of a checkout, a PullRequestDiffLocation of a pull request. It changes while `instance` stays, and the
+   * of a checkout, a PullRequestDiffLocation of a pull request. "projects": a ProjectsLocation, or
+   * null for the index. It changes while `instance` stays, and the
    * same object comes back until it does. A page behind another tab hears of the last change once
    * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
    * plugin's own, and for a page that the CLI draws.

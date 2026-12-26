@@ -1876,17 +1876,14 @@ function viewCommands(world: World): CommandEntry[] {
         const worktree = a.worktree ?? "";
         if (project && ws) invalid("give --project or --workspace, not both");
         if (worktree && !project) invalid("give --project with --worktree: the project whose page has its row");
-        if (project) {
-          const res = await showPageTab(ctx, a, "projects", { project }, true);
-          // The page is open: each window moves its cursor to the worktree's row.
-          if (worktree) world.emitTo({ intent: { case: "focusProject", value: { projectId: project, worktreePath: worktree } } });
-          return res;
-        }
+        // The row to pick goes in the tab with its project, and whatever draws the tab clears it.
+        if (project) return showPageTab(ctx, a, "projects", { project, ...(worktree && { worktree }) }, true);
         if (ws) {
           const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
           if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
           return showPageTab(ctx, a, "projects", { workspace: w.id }, true);
         }
+        // The empty params replace the tab's, so a row that an earlier call asked for goes too.
         return showPageTab(ctx, a, "projects", {}, true);
       },
     }),

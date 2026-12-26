@@ -61,7 +61,7 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
 function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; threadId: string }) {
   const { tabId, target = "" } = props;
   const watchKey = watchKeyOf([view, panel.kind, threadId, target].join("/"), tabId);
-  const builtIn = useMemo(() => ({ elsewhere: elsewhereOf(view, target) }), [view, target]);
+  const builtIn = useMemo(() => ({ elsewhere: elsewhereOf(view, target, props.location) }), [view, target, props.location]);
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 

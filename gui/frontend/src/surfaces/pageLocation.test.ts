@@ -3,7 +3,7 @@ import { viewCommit } from "@/components/diff/commits";
 import type { DiffSource } from "@/pagelib/operations";
 import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, diffOfTab, diffTab, EMPTY_TREE, type DiffTarget } from "./diffTarget";
 import type { FileTarget } from "./fileTarget";
-import { checkedChange, diffLocation, diffViewTarget, fileLocation, movedDiff, movedPrDiff, prDiffLocation } from "./pageLocation";
+import { checkedChange, diffLocation, diffViewTarget, fileLocation, movedDiff, movedPrDiff, movedProjects, prDiffLocation, projectsLocation } from "./pageLocation";
 
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: "/w", base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: false, ...o });
 
@@ -195,5 +195,43 @@ describe("what a page sets", () => {
 
   it.each(["main..HEAD", "-p", "^main", "a b", "a:b", "a*", "a\u0000", "a".repeat(257)])("is refused: the ref %j", (ref) => {
     expect(checkedChange("diff", W, { head: { kind: "ref", ref } })).toMatch(/^head has a ref/);
+  });
+});
+
+describe("the Projects tab's location", () => {
+  it("is its page, with the row asked for on a project's page, and null on the index", () => {
+    expect(projectsLocation({})).toBeNull();
+    expect(projectsLocation({ project: "p1", worktree: "/w/x" })).toEqual({ project: "p1", worktree: "/w/x" });
+    expect(projectsLocation({ workspace: "w-1", worktree: "/w/x" })).toEqual({ workspace: "w-1" });
+  });
+
+  it("moves to another page, which leaves the row asked for", () => {
+    const asked = { project: "p1", worktree: "/w/x" };
+    expect(movedProjects(asked, { worktree: null })).toEqual({ project: "p1" });
+    expect(movedProjects(asked, { project: "p2" })).toEqual({ project: "p2" });
+    expect(movedProjects(asked, { workspace: "w-1" })).toEqual({ workspace: "w-1" });
+    expect(movedProjects(asked, { project: null })).toEqual({});
+    expect(movedProjects({ workspace: "w-1" }, { project: null })).toEqual({ workspace: "w-1" });
+    expect(movedProjects({ workspace: "w-1" }, { project: "p1", workspace: null })).toEqual({ project: "p1" });
+  });
+
+  it("takes a page by id, and the row only to let it go", () => {
+    expect(checkedChange("projects", undefined, { project: "p1" })).toEqual({ project: "p1" });
+    expect(checkedChange("projects", undefined, { project: null, workspace: null })).toEqual({ project: null, workspace: null });
+    expect(checkedChange("projects", undefined, { worktree: null })).toEqual({ worktree: null });
+  });
+
+  it.each<[string, unknown, RegExp]>([
+    ["a row", { worktree: "/w/x" }, /only be set to null/],
+    ["both pages", { project: "p1", workspace: "w-1" }, /not both/],
+    ["no id", { project: "../p" }, /id of a project/],
+    ["a number", { workspace: 3 }, /id of a workspace/],
+    ["another member", { path: "a.ts" }, /not for the page to set/],
+  ])("is refused: %s", (_, change, why) => {
+    expect(checkedChange("projects", undefined, change)).toMatch(why);
+  });
+
+  it("is no location of the dashboard, the other global view", () => {
+    expect(checkedChange("prs", undefined, { project: "p1" })).toMatch(/cannot set/);
   });
 });

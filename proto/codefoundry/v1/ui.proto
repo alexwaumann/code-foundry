@@ -136,9 +136,12 @@ message UiIntent {
   // sound in the window itself.
   reserved 7;
   reserved "play_alert_sound";
+  // 2 was FocusProject: project.open --worktree puts the row to pick in the
+  // Projects tab's params, which a plugin's view reads too.
+  reserved 2;
+  reserved "focus_project";
   oneof intent {
     FocusTerminal focus_terminal = 1;
-    FocusProject focus_project = 2;
     OpenPalette open_palette = 3;
     Notify notify = 4;
     FocusThread focus_thread = 5;
@@ -225,11 +228,6 @@ message UiIntent {
 
   message FocusTerminal {
     string terminal_id = 1;
-  }
-
-  message FocusProject {
-    string project_id = 1;
-    string worktree_path = 2;
   }
 
   message OpenPalette {

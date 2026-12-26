@@ -7,7 +7,7 @@ import type { CompareSource } from "@/api/compare";
 import { viewRoles } from "@/api/viewRoles";
 import { comparedPath, isRepoPath, type CheckedPath } from "@/lib/repoPath";
 import type { DiffSource } from "@/pagelib/operations";
-import type { DiffCommit, DiffLocation, LocationChange, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
+import type { DiffCommit, DiffLocation, LocationChange, ProjectsLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, sourceOfParam, type DiffTarget } from "./diffTarget";
 import type { FileTarget } from "./fileTarget";
 import type { PrDiffTarget } from "./prDiffTarget";
@@ -105,6 +105,24 @@ export function movedPrDiff(t: PrDiffTarget, { path }: LocationChange): PrDiffTa
   return { ...rest, file: path ?? "" };
 }
 
+/** A Projects tab's location: the page that its params name, and on a project's page the row to
+ * pick (project.open --worktree). Null on the index. */
+export function projectsLocation({ project = "", workspace = "", worktree = "" }: Readonly<Record<string, string>>): ProjectsLocation | null {
+  if (project) return { project, ...(worktree && { worktree }) };
+  return workspace ? { workspace } : null;
+}
+
+/** A Projects tab's params after what a page set (checked by then): another page leaves the row asked for. */
+export function movedProjects(params: Readonly<Record<string, string>>, { project, workspace, worktree }: LocationChange): Record<string, string> {
+  let next: Record<string, string> = { ...params };
+  if (project) next = { project };
+  else if (project === null) delete next.project;
+  if (workspace) next = { workspace };
+  else if (workspace === null) delete next.workspace;
+  if (worktree === null || !next.project) delete next.worktree;
+  return next;
+}
+
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
 /** Why a side is not one of a Diff tab, as the daemon says it (internal/store/project/compare.go checkRef). */
@@ -120,8 +138,11 @@ function sideProblem(value: unknown): string {
 
 type Role = keyof typeof viewRoles;
 
-/** The kind of a target, its scope: "pr" of "pr:owner/name#42". */
-const kindOf = (target: string) => target.slice(0, Math.max(0, target.indexOf(":")));
+/** The kind of a target, its scope: "pr" of "pr:owner/name#42", and "global" for a view of none. */
+const kindOf = (target: string) => (target ? target.slice(0, Math.max(0, target.indexOf(":"))) : "global");
+
+/** A project's or a workspace's id, as "project.list" and "workspace.list" give them. */
+const PLACE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** A file as the view's read "diff.file" takes it, in a checkout or of a pull request. */
 function fileOf(kind: string, value: unknown): CheckedPath {
@@ -164,6 +185,13 @@ function checkedMembers(kind: string, change: Readonly<Record<string, unknown>>,
       // The page ends the request when the user dismisses it; a thread makes one, never a page.
       if (value !== null) return "ask can only be set to null, when the user dismissed the request";
       out.ask = null;
+    } else if (name === "project" || name === "workspace") {
+      if (value !== null && (typeof value !== "string" || !PLACE_ID.test(value))) return `${name} expected the id of a ${name}, or null`;
+      out[name] = value;
+    } else if (name === "worktree") {
+      // A thread or the CLI names the row (project.open); the page says only that its cursor is there.
+      if (value !== null) return "worktree can only be set to null, once the cursor is on its row";
+      out.worktree = null;
     }
   }
   return out;
@@ -188,6 +216,7 @@ export function checkedChange(view: Role, target: string | undefined, change: un
     out.commit = checked;
   }
   if (out.oldPath && !(out.path === undefined ? now.path : out.path)) return "oldPath goes with a path, and the tab is at no file";
+  if (out.project && out.workspace) return "give a project or a workspace, not both: one page shows";
   if (keeps.includes("oldPath") && "path" in out && !("oldPath" in out)) out.oldPath = null;
   return out;
 }

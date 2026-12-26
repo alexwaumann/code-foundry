@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { startComposerDrafts } from "@/shell/composerDrafts";
 import "@/shell/firstDraw";
 import { startSelectionBridge } from "@/stores/selectionBridge";
+import { startProjectsAskTidy } from "@/stores/projectsAsk";
 import { startFocusHistory } from "@/stores/focusHistory";
 import { startFileRequests } from "@/stores/fileRequestArrivals";
 import { useLayoutStore } from "@/stores/layout";
@@ -36,6 +37,8 @@ export function Shell() {
     };
   }, [loaded]);
   useEffect(() => (mode === "shell" ? startSelectionBridge() : undefined), [mode]);
+  // A row that project.open --worktree asked a Projects tab for goes once it is past (stores/projectsAsk.ts).
+  useEffect(() => (mode === "shell" ? startProjectsAskTidy() : undefined), [mode]);
   // Composer drafts' text back from storage, kept there, dropped with the draft (shell/composerDrafts.ts).
   useEffect(() => (mode === "shell" ? startComposerDrafts() : undefined), [mode]);
   useEffect(() => (mode === "shell" ? startFocusHistory() : undefined), [mode]);

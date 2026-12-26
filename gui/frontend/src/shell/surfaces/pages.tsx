@@ -1,5 +1,5 @@
 import { ChartColumn, Folders, GitPullRequest } from "lucide-react";
-import { ProjectsPageAt } from "@/components/projects/ProjectsPage";
+import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { PullRequestsPage } from "@/components/prs/PullRequestsPage";
 import { UsagePage } from "@/components/usage/UsagePage";
@@ -19,13 +19,14 @@ export const prsSurface: ShellSurface = {
 
 /**
  * The Projects pages as a tab (one per space): the index, or a project's or workspace's page as
- * the tab's `project` or `workspace` param says (stores/selectionBridge.ts moves it).
+ * the tab's `project` or `workspace` param says (stores/selectionBridge.ts moves it), and the row
+ * that project.open --worktree asked for, which goes once the page's cursor is on it.
  */
 export const projectsSurface: ShellSurface = {
   kind: "projects",
   icon: Folders,
   useTitle: () => "Projects",
-  render: (tab) => <ProjectsPageAt projectId={tab.params.project ?? ""} workspaceId={tab.params.workspace ?? ""} />,
+  render: (tab) => <ProjectsTab tabId={tab.id} params={tab.params} />,
 };
 
 /** The Usage page as a tab (one per space), as the Pull Requests page is: its header holds the range. */

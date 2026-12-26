@@ -190,6 +190,8 @@ func TestProvidedViews(t *testing.T) {
 		{hostkit.ViewDiff, ScopeWorktree, "", true},
 		{hostkit.ViewDiff, ScopeThread, "", false},
 		{hostkit.ViewDiff, ScopePR, "", true},
+		{hostkit.ViewProjects, ScopeGlobal, "", true},
+		{hostkit.ViewProjects, ScopeProject, "", false},
 		{"pr-diff", ScopePR, "", false},
 		{"", ScopeItem, "", true},
 		{"unknown", ScopeGlobal, "", false},

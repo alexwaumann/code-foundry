@@ -47,7 +47,7 @@ import { landReader, loadPreferences, rememberTab, savePreferences, tabState } f
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
 import type { PageResult } from "@/pagelib/result";
-import type { DiffLocation, GalleryLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
+import type { DiffLocation, GalleryLocation, ProjectsLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
 import type { LocationWrite } from "./locationWrites";
 import { retitleTab } from "@/shell/host";
 import { tabTitleOf } from "./tabTitle";
@@ -897,7 +897,7 @@ function PageDetails({ page, version }: { page: PluginPage; version: number }) {
 }
 
 /** What a role's page is told of the part its tab shows (Snapshot.location). */
-export type PageLocation = ViewLocation | GalleryLocation | DiffLocation | PullRequestDiffLocation | null;
+export type PageLocation = ViewLocation | GalleryLocation | DiffLocation | PullRequestDiffLocation | ProjectsLocation | null;
 
 export interface PageBodyProps {
   tabId: string;

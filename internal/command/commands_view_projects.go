@@ -15,10 +15,13 @@ type WorkspaceLister interface {
 	List(context.Context) ([]*v1.Workspace, error)
 }
 
-// The Projects tab's params on one page: the project's or the workspace's id.
+// The Projects tab's params on one page: the project's or the workspace's id, and with a project
+// the checkout whose row takes the cursor once the page lists it. Whatever draws the tab clears
+// that one then (pageLocation.ts), so that the same row can be asked for again.
 const (
 	ViewProjectsProjectParam   = "project"
 	ViewProjectsWorkspaceParam = "workspace"
+	ViewProjectsWorktreeParam  = "worktree"
 )
 
 // projectsCommand is project.open: the Projects page (the index, or the page the window
@@ -41,7 +44,7 @@ func (d ViewDeps) projectsCommand() Command {
 			// No Context: without one, the palette and a pane's + show the index.
 			{Name: ViewProjectsProjectParam, Type: String, ID: ProjectID, Description: "Open this project's page: " + ProjectRefHelp},
 			{Name: ViewProjectsWorkspaceParam, Type: String, Description: "Open this workspace's page: its id or name"},
-			{Name: "worktree", Type: Path, Description: "With --project: pick this worktree's row on the project's page"},
+			{Name: ViewProjectsWorktreeParam, Type: Path, Description: "With --project: pick this worktree's row on the project's page"},
 			notForPages(openPaneArg),
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -55,18 +58,14 @@ func (d ViewDeps) runProjectOpen(ctx context.Context, uctx Context, a Args) (Res
 	switch {
 	case project != "" && ws != "":
 		return Result{}, InvalidArg(ViewProjectsWorkspaceParam, "give --project or --workspace, not both")
-	case a.Path("worktree") != "" && project == "":
-		return Result{}, InvalidArg("worktree", "give --project with --worktree: the project whose page has its row")
+	case a.Path(ViewProjectsWorktreeParam) != "" && project == "":
+		return Result{}, InvalidArg(ViewProjectsWorktreeParam, "give --project with --worktree: the project whose page has its row")
 	case project != "":
-		res, err := d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsProjectParam: project})
-		if err != nil || a.Path("worktree") == "" {
-			return res, err
+		params := map[string]string{ViewProjectsProjectParam: project}
+		if wt := a.Path(ViewProjectsWorktreeParam); wt != "" {
+			params[ViewProjectsWorktreeParam] = wt
 		}
-		// The page is open: each window moves its cursor to the worktree's row.
-		EmitTo(d.Emitter, &v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{
-			ProjectId: project, WorktreePath: a.Path("worktree"),
-		}}})
-		return res, nil
+		return d.showPageTab(ctx, uctx, a, tabProjs, params)
 	case ws != "":
 		if d.Workspaces == nil {
 			return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsWorkspaceParam: ws})
@@ -78,6 +77,7 @@ func (d ViewDeps) runProjectOpen(ctx context.Context, uctx Context, a Args) (Res
 		return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsWorkspaceParam: w.GetId()})
 	}
 	// The index: an open tab on a project's page goes back to it. The window did so on
-	// this verb's ShowView until the tab became its whole effect.
+	// this verb's ShowView until the tab became its whole effect. The empty params replace the
+	// tab's, so a row that an earlier call asked for goes too.
 	return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{})
 }

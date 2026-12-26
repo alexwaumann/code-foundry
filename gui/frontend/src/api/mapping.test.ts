@@ -63,7 +63,6 @@ describe("ui intent mapping", () => {
     [{ case: "focusThread" as const, value: { threadId: "s1", explicit: true } }, { kind: "focusThread", threadId: "s1", explicit: true }],
     [{ case: "showView" as const, value: { name: "help" } }, { kind: "showView", name: "help" }],
     [{ case: "showView" as const, value: { name: "thread.goto.text", params: { id: "q-1" } } }, { kind: "showView", name: "thread.goto.text", params: { id: "q-1" } }],
-    [{ case: "focusProject" as const, value: { projectId: "r", worktreePath: "/w" } }, { kind: "focusProject", projectId: "r", worktreePath: "/w" }],
     [{ case: "openPalette" as const, value: { query: "new" } }, { kind: "openPalette", query: "new" }],
     [
       { case: "notify" as const, value: { level: UiIntent_Notify_Level.ERROR, title: "x", body: "y" } },

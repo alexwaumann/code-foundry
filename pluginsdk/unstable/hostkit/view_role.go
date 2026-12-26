@@ -9,10 +9,11 @@ import (
 
 // Views which can be provided by a surface without a when clause: what its provides says.
 const (
-	ViewPRs  = "prs"
-	ViewPR   = "pr"
-	ViewFile = "file"
-	ViewDiff = "diff"
+	ViewPRs      = "prs"
+	ViewPR       = "pr"
+	ViewFile     = "file"
+	ViewDiff     = "diff"
+	ViewProjects = "projects"
 )
 
 // ViewRole is one of the app's own views that a surface can draw in place of the original,
@@ -99,6 +100,14 @@ var viewRoles = []ViewRole{
 		Name: ViewDiff, Opens: "diff.open", Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",
 		Title: "Diff viewer", Description: "How the changes in a checkout or a pull request are shown.",
 		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"worktree": {"base", "head", "path", "oldPath", "commit"}, "pr": {"path"}},
+	},
+	{
+		Name: ViewProjects, Opens: "project.open", Scopes: []pageapi.PluginScope{"global"}, Setting: "plugins.projects_view",
+		Title: "Projects", Description: "The projects and workspaces, and each one's page.",
+		// One tab per space moves between the index and the pages by its location, so it is no
+		// other target. A page sets worktree only to null: its cursor reached the row that
+		// project.open --worktree asked for (pageLocation.ts).
+		Keeps: map[pageapi.PluginScope][]string{"global": {"project", "workspace", "worktree"}},
 	},
 }
 
