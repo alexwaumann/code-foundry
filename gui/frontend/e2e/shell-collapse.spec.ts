@@ -14,20 +14,20 @@ type Node = { t: "pane"; id: string; tabs: Tab[]; active: string; collapsed?: bo
 
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
-const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
 const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
 const collapsed = (n: Node): Node => ({ ...n, collapsed: true }) as Node;
 
-/** Pull Requests and Projects, s-1's thread, s-1's diff, in a row. */
-const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [prs, projects]), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
+/** Usage and Projects, s-1's thread, s-1's diff, in a row. */
+const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [usage, projects]), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
 
-/** s-1's thread beside a column of Pull Requests over s-1's diff. */
+/** s-1's thread beside a column of the Usage page over s-1's diff. */
 const COL: Node = {
   t: "split",
   id: "s-r",
   dir: "row",
-  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [pane("p-a", [prs, projects]), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
+  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [pane("p-a", [usage, projects]), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
   sizes: [0.5, 0.5],
 };
 
@@ -87,7 +87,7 @@ test.beforeEach(async () => {
 });
 
 test("cmd+shift+m collapses the focused pane to a rail, its neighbours take its room by their proportions, and it opens again", async ({ page }) => {
-  await seed(ROW, "p-l", ["t-prs", "t-s-1", "t-diff-s-1"]);
+  await seed(ROW, "p-l", ["t-usage", "t-s-1", "t-diff-s-1"]);
   await openShell(page);
   await expect(paneEl(page, "p-l")).toHaveAttribute("data-focused", "true");
   const before = { m: await box(page, '[data-testid="shell-pane"][data-pane-id="p-m"]'), r: await box(page, '[data-testid="shell-pane"][data-pane-id="p-r"]') };
@@ -110,7 +110,7 @@ test("cmd+shift+m collapses the focused pane to a rail, its neighbours take its 
   // A direction key reaches it and leaves it collapsed: its border is the focused one, the keyboard on its selected icon.
   await page.keyboard.press("Control+Meta+h");
   await expect(railEl(page, "p-l")).toHaveAttribute("data-focused", "true");
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-tab-id"))).toBe("t-prs");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-tab-id"))).toBe("t-usage");
   expect(await storedCollapsed()).toEqual(["p-l"]);
 
   // cmd+shift+m with the focus on it opens it: every pane back at its old size.
@@ -122,7 +122,7 @@ test("cmd+shift+m collapses the focused pane to a rail, its neighbours take its 
 });
 
 test("in a column the strip's button collapses a pane to a strip, the column keeps its width, and the strip's open control opens it", async ({ page }) => {
-  await seed(COL, "p-m", ["t-s-1", "t-prs"]);
+  await seed(COL, "p-m", ["t-s-1", "t-usage"]);
   await openShell(page);
   const col = await box(page, '[data-testid="shell-pane"][data-pane-id="p-b"]');
   const controls = { collapse: await box(page, '[data-pane-id="p-a"] [data-testid="shell-collapse"]'), full: await box(page, '[data-pane-id="p-a"] [data-testid="shell-fullscreen"]') };
@@ -144,7 +144,7 @@ test("in a column the strip's button collapses a pane to a strip, the column kee
 });
 
 test("the last open pane cannot be collapsed: the button is disabled and the chord changes nothing", async ({ page }) => {
-  await seed({ ...ROW, kids: [collapsed(pane("p-l", [prs, projects])), pane("p-m", [thread("s-1")]), collapsed(pane("p-r", [diff("s-1")]))] }, "p-m");
+  await seed({ ...ROW, kids: [collapsed(pane("p-l", [usage, projects])), pane("p-m", [thread("s-1")]), collapsed(pane("p-r", [diff("s-1")]))] }, "p-m");
   await openShell(page);
   await expect(paneEl(page, "p-m").getByTestId("shell-collapse")).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Meta+Shift+m");
@@ -154,7 +154,7 @@ test("the last open pane cannot be collapsed: the button is disabled and the cho
 });
 
 test("a tab dropped on a collapsed pane opens it, and the highlight is where it lands", async ({ page }) => {
-  await seed({ ...ROW, kids: [collapsed(pane("p-l", [prs, projects])), pane("p-m", [thread("s-1"), thread("s-3")]), pane("p-r", [diff("s-1")])] }, "p-m");
+  await seed({ ...ROW, kids: [collapsed(pane("p-l", [usage, projects])), pane("p-m", [thread("s-1"), thread("s-3")]), pane("p-r", [diff("s-1")])] }, "p-m");
   await openShell(page);
   const from = await page.locator('[data-testid="shell-tab"][data-tab-id="t-s-3"]').boundingBox();
   const to = await railEl(page, "p-l").boundingBox();
@@ -213,7 +213,7 @@ test("a divider's cursor says which ways it can move, and it stops at the minimu
 
 test("a gutter between two collapsed panes drags the open panes on either side, and the rails ride along", async ({ page }) => {
   const sizes = [0.3, 0.2, 0.2, 0.3];
-  await seed({ ...ROW, kids: [pane("p-l", [prs]), collapsed(pane("p-m", [thread("s-1")])), collapsed(pane("p-x", [projects])), pane("p-r", [diff("s-1")])], sizes }, "p-l");
+  await seed({ ...ROW, kids: [pane("p-l", [usage]), collapsed(pane("p-m", [thread("s-1")])), collapsed(pane("p-x", [projects])), pane("p-r", [diff("s-1")])], sizes }, "p-l");
   await openShell(page);
   const gutter = page.locator('[data-testid="shell-gutter"][data-split="s-r"][data-index="1"]');
   const g = await gutter.boundingBox();

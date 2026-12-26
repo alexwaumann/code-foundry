@@ -269,6 +269,40 @@ describe("the Pull Requests page", () => {
     expect([...screen.getByTestId("prs-cards").querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
   });
 
+  describe("on mount it takes the keyboard", () => {
+    /** A menu holding the keyboard, as Radix marks one: open, or closing once an item was picked. */
+    function menuWithFocus(state: "open" | "closed"): { item: HTMLElement; remove: () => void } {
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "menu");
+      menu.setAttribute("data-state", state);
+      const item = document.createElement("button");
+      menu.append(item);
+      document.body.append(menu);
+      item.focus();
+      return {
+        item,
+        remove: () => {
+          menu.remove();
+        },
+      };
+    }
+
+    it("from a menu that closes as it opens (the pick that opened it)", async () => {
+      const menu = menuWithFocus("closed");
+      await openPage();
+      expect(document.activeElement).toBe(screen.getByTestId("prs-list"));
+      menu.remove();
+    });
+
+    it("but not from a menu the user opened before it drew (it stood in late for a view that could not draw)", async () => {
+      const menu = menuWithFocus("open");
+      await openPage();
+      expect(screen.getByTestId("prs-list")).toBeTruthy();
+      expect(document.activeElement).toBe(menu.item);
+      menu.remove();
+    });
+  });
+
   it("a card shows only its section; a second click or Escape shows them all; the keyboard follows; it clears when the section empties", async () => {
     await openPage();
     const list = screen.getByTestId("prs-list");

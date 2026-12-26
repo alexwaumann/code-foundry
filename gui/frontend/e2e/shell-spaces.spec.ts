@@ -23,17 +23,17 @@ interface SpaceState {
 
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
-const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
 const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
 const row = (id: string, kids: Node[], sizes = kids.map(() => 1 / kids.length)): Node => ({ t: "split", id, dir: "row", kids, sizes });
 const col = (id: string, kids: Node[], sizes = kids.map(() => 1 / kids.length)): Node => ({ t: "split", id, dir: "col", kids, sizes });
 
-/** Main: two threads, s-1's diff, and the Pull Requests page; Release: Projects, s-2 lives there; Reviews: empty. */
+/** Main: two threads, s-1's diff, and the Usage page; Release: Projects, s-2 lives there; Reviews: empty. */
 const MAIN: SpaceState = {
   id: "sp-main",
   name: "Shell redesign",
-  root: row("s-r", [pane("p-1", [thread("s-1"), thread("s-3")]), col("s-c", [pane("p-2", [diff("s-1")]), pane("p-3", [prs])])], [0.55, 0.45]),
+  root: row("s-r", [pane("p-1", [thread("s-1"), thread("s-3")]), col("s-c", [pane("p-2", [diff("s-1")]), pane("p-3", [usage])])], [0.55, 0.45]),
   focus: "p-1",
 };
 const RELEASE: SpaceState = { id: "sp-rel", name: "Release 0.22", root: row("s-r2", [pane("p-8", [thread("s-2")]), pane("p-9", [projects])]), focus: "p-8" };
@@ -165,7 +165,7 @@ test("a tab and a pane dropped on a space tab move to that space", async ({ page
   await lift(page, await stripGrip(page, "p-3"), centre(await boxOf(page, '[data-testid="space-tab"][data-space-id="sp-rel"]')));
   await expect(spaceTab(page, "sp-rel")).toHaveAttribute("data-drop-target", "true");
   await drop(page);
-  await expect.poll(() => tabsIn("sp-rel")).toEqual(["t-prs", "t-projects", "t-s-2"].sort());
+  await expect.poll(() => tabsIn("sp-rel")).toEqual(["t-usage", "t-projects", "t-s-2"].sort());
   await expect(paneEl(page, "p-3")).toHaveCount(0);
 
   // A thread's own tab moves the thread (thread.space.move).
@@ -194,7 +194,7 @@ test("a pane holding two threads dropped on a space tab moves whole in one comma
   await expect.poll(() => tabsIn("sp-rev")).toEqual(["t-diff-s-1", "t-s-1", "t-s-3"]);
   const st = await stored();
   expect([st.threads?.["s-1"]?.space, st.threads?.["s-3"]?.space]).toEqual(["sp-rev", "sp-rev"]);
-  expect(await tabsIn("sp-main")).toEqual(["t-prs"]);
+  expect(await tabsIn("sp-main")).toEqual(["t-usage"]);
   const ran = (await invocations()).map((i) => i.name).filter((n) => /^(tab|pane|thread\.space)\.move$/.test(n));
   expect(ran).toEqual(["pane.move"]);
 });
@@ -205,7 +205,7 @@ test("back and forward go through the focus across panes and spaces", async ({ p
   const grid = page.getByTestId("shell-grid");
   await expect(paneEl(page, "p-1")).toHaveAttribute("data-focused", "true");
 
-  // Focus the Pull Requests pane, then switch space by ctrl+cmd+2 and focus Projects there.
+  // Focus the Usage pane, then switch space by ctrl+cmd+2 and focus Projects there.
   await paneEl(page, "p-3").getByTestId("shell-tab-strip").click({ position: { x: 200, y: 20 } });
   await expect(paneEl(page, "p-3")).toHaveAttribute("data-focused", "true");
   await page.keyboard.press("Control+Meta+2");
@@ -213,7 +213,7 @@ test("back and forward go through the focus across panes and spaces", async ({ p
   await tabEl(page, "t-projects").click();
   await expect(paneEl(page, "p-9")).toHaveAttribute("data-focused", "true");
 
-  // cmd+[ : back to Release's thread pane, then across to Main's Pull Requests pane, then its first pane.
+  // cmd+[ : back to Release's thread pane, then across to Main's Usage pane, then its first pane.
   await page.keyboard.press("Meta+BracketLeft");
   await expect(paneEl(page, "p-8")).toHaveAttribute("data-focused", "true");
   await page.keyboard.press("Meta+BracketLeft");
@@ -239,7 +239,7 @@ test("back and forward go through the focus across panes and spaces", async ({ p
  * clearing as the daemon sees the thread.
  */
 test("cmd+shift+b goes to the thread that finished last, in its space, then to the next", async ({ page }) => {
-  const main: SpaceState = { id: "sp-main", name: "Shell redesign", root: pane("p-1", [prs]), focus: "p-1" };
+  const main: SpaceState = { id: "sp-main", name: "Shell redesign", root: pane("p-1", [usage]), focus: "p-1" };
   const release: SpaceState = { id: "sp-rel", name: "Release 0.22", root: pane("p-8", [thread("s-2")]), focus: "p-8" };
   await seed([main, release], "sp-main", { "s-1": { space: "sp-main" }, "s-2": { space: "sp-rel" } });
   await openShell(page);

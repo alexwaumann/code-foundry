@@ -332,15 +332,15 @@ async function step(page: Page, r: Rng): Promise<string> {
     if (size) await page.setViewportSize(size);
     return `window ${String(size?.width)}x${String(size?.height)}`;
   }
-  await run(page, "pr.dashboard.open", {});
-  return "the Pull Requests page";
+  await run(page, "project.open", {});
+  return "the Projects page";
 }
 
 for (const seed of SEEDS) {
   test(`the grid holds through ${String(STEPS)} random steps (seed ${String(seed)})`, async ({ page }) => {
     test.setTimeout(120_000);
     await resetMock();
-    await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1"), threadTab("s-3")]), paneNode("p-2", [{ id: "t-prs", kind: "prs" }])]), "p-1");
+    await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1"), threadTab("s-3")]), paneNode("p-2", [{ id: "t-proj", kind: "projects", title: "Projects" }])]), "p-1");
     await page.setViewportSize(SIZES[0] ?? { width: 1400, height: 900 });
     await page.goto(appPath);
     await expect(page.locator('[data-testid="shell"][data-shell-mode="shell"]')).toBeVisible();

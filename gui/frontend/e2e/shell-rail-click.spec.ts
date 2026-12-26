@@ -14,20 +14,20 @@ type Node = { t: "pane"; id: string; tabs: Tab[]; active: string; collapsed?: bo
 
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
-const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
 const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
 const collapsed = (n: Node): Node => ({ ...n, collapsed: true }) as Node;
 
-/** Pull Requests and Projects (Projects selected), s-1's thread, s-1's diff, in a row. */
-const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [prs, projects], "t-projects"), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
+/** Usage and Projects (Projects selected), s-1's thread, s-1's diff, in a row. */
+const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [usage, projects], "t-projects"), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
 
-/** s-1's thread beside a column of Pull Requests and Projects (collapsed) over s-1's diff. */
+/** s-1's thread beside a column of Usage and Projects (collapsed) over s-1's diff. */
 const COL: Node = {
   t: "split",
   id: "s-r",
   dir: "row",
-  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [collapsed(pane("p-a", [prs, projects], "t-projects")), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
+  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [collapsed(pane("p-a", [usage, projects], "t-projects")), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
   sizes: [0.5, 0.5],
 };
 
@@ -83,7 +83,7 @@ test("a click on the empty part of a collapsed rail in a row, and of a collapsed
   await page.mouse.click(at.x, at.y);
   await expect(paneEl(page, "p-l")).toHaveAttribute("data-focused", "true");
   await expect(activeTab(page, "p-l")).toHaveAttribute("data-tab-id", "t-projects");
-  expect((await storedPanes())["p-l"]).toBe("t-prs,t-projects");
+  expect((await storedPanes())["p-l"]).toBe("t-usage,t-projects");
 
   await seed(COL, "p-m");
   await page.reload();
@@ -92,12 +92,12 @@ test("a click on the empty part of a collapsed rail in a row, and of a collapsed
   await page.mouse.click(s.x, s.y);
   await expect(paneEl(page, "p-a")).toHaveAttribute("data-focused", "true");
   await expect(activeTab(page, "p-a")).toHaveAttribute("data-tab-id", "t-projects");
-  expect((await storedPanes())["p-a"]).toBe("t-prs,t-projects");
+  expect((await storedPanes())["p-a"]).toBe("t-usage,t-projects");
 });
 
 test("a click on the empty part of a rail folded for lack of room unfolds it on its selected tab", async ({ page }) => {
   await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1"]);
-  // Room for two panes only: Pull Requests' pane folds first.
+  // Room for two panes only: the Usage pane folds first.
   await openShell(page, 1400);
   await expect(railEl(page, "p-l")).toBeVisible();
   await expect(railEl(page, "p-l")).not.toHaveAttribute("data-collapsed", "true");
@@ -110,7 +110,7 @@ test("a click on the empty part of a rail folded for lack of room unfolds it on 
 test("a tab dragged out of a collapsed rail moves, and the rail stays collapsed", async ({ page }) => {
   await seed({ ...ROW, kids: [collapsed(ROW.kids[0] as Node), ROW.kids[1] as Node, ROW.kids[2] as Node] }, "p-m");
   await openShell(page);
-  const from = await railEl(page, "p-l").locator('[data-testid="shell-rail-tab"][data-tab-id="t-prs"]').boundingBox();
+  const from = await railEl(page, "p-l").locator('[data-testid="shell-rail-tab"][data-tab-id="t-usage"]').boundingBox();
   const to = await paneEl(page, "p-r").boundingBox();
   if (!from || !to) throw new Error("no boxes");
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -120,6 +120,6 @@ test("a tab dragged out of a collapsed rail moves, and the rail stays collapsed"
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
-  await expect.poll(storedPanes).toEqual({ "p-l": "t-projects *", "p-m": "t-s-1", "p-r": "t-diff-s-1,t-prs" });
+  await expect.poll(storedPanes).toEqual({ "p-l": "t-projects *", "p-m": "t-s-1", "p-r": "t-diff-s-1,t-usage" });
   await expect(railEl(page, "p-l")).toHaveAttribute("data-collapsed", "true");
 });
