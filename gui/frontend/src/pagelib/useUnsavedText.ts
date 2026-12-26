@@ -19,8 +19,12 @@ export interface UnsavedTextState {
   loading: boolean;
   /** What the editor starts from: what the user typed and Code Foundry holds, else the file. */
   text: string;
-  /** For `Code`, which is then the editor of `text`. */
-  edit: CodeEdit;
+  /**
+   * For `Code`, which is then the editor of `text`. Null while the file is no text to start an
+   * edit on and nothing typed is held: a part of a larger file, a binary file, or one that is not
+   * UTF-8, whose � would be written back over it. `Code` then only shows `text`.
+   */
+  edit: CodeEdit | null;
   /** What the user typed is not the file as it was where they began: the tab has a dot. */
   unsaved: boolean;
   /**
@@ -31,8 +35,10 @@ export interface UnsavedTextState {
   /**
    * The file changed on disk ("changed") or went ("deleted") since the text was typed over it:
    * a save answers so until the user writes over it (`overwrite`) or takes the file (`discard`).
+   * "uneditable" when it changed into what no edit starts on, as `edit` is null for: `overwrite`
+   * still writes the text over it, and `discard` leaves no editor.
    */
-  conflict: "changed" | "deleted" | null;
+  conflict: "changed" | "deleted" | "uneditable" | null;
   /** Why the last hand-in, save or discard failed, as a sentence, until one goes through. */
   failure: string | null;
   /** A save, a discard or the text of another tab is on its way. */
@@ -59,9 +65,14 @@ export interface UnsavedTextState {
 interface Disk {
   etag: string;
   text: string;
+  /**
+   * The text is the whole file as it is, so that an edit may start on it: not a part, not a binary
+   * file, no � for what is not UTF-8. Nothing at the path is, as empty text.
+   */
+  whole: boolean;
 }
 
-type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number };
+type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number; editor: boolean };
 
 const failure = (error: string): PageResult<never> => ({ ok: false, code: "failed", error });
 
@@ -73,7 +84,7 @@ const failure = (error: string): PageResult<never> => ({ ok: false, code: "faile
 class Edit {
   readonly #target: FileTarget;
   readonly #create: boolean;
-  #shown: Shown = { loading: true, text: "", unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: 0 };
+  #shown: Shown = { loading: true, text: "", unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: 0, editor: false };
   #tell = () => {};
   #disk: Disk | null = null;
   /** What Code Foundry held when the view started, null for nothing, undefined until it answered. */
@@ -95,6 +106,10 @@ class Edit {
   #ended = false;
   /** The file changed while a save, a discard or the other text was on its way: it is followed once that ends. */
   #missed = false;
+  /** Whether the file's version `etag` is text that may be edited, as "file.stat" said last; "failed" when it could not say. */
+  #stat: { etag: string; editable: boolean } | "failed" | null = null;
+  /** A read with � in it, until "file.stat" says whether they are the file's own. */
+  #unsure: FileState<FileText> | null = null;
 
   constructor(target: FileTarget, create: boolean) {
     this.#target = target;
@@ -115,10 +130,12 @@ class Edit {
     // it restarted, or the answer to a hand-in was lost on the way and it never had it. It is
     // handed in again at once.
     const unwatch = client.watch("file.stat", this.#target, (r) => {
+      this.#stat = r.ok ? { etag: r.data.etag ?? "", editable: r.data.editable } : "failed";
+      if (this.#unsure) this.file(this.#unsure);
       if (!r.ok || r.data.unsaved || !this.#shown.unsaved || this.#shown.behind || this.#shown.busy || (r.data.etag ?? "") !== this.#base) return;
       this.#sent = null;
       void this.#inTurn(() => this.#handIn());
-    }, { select: ["unsaved", "etag"] });
+    }, { select: ["unsaved", "etag", "editable"] });
     return () => {
       live = false;
       unwatch();
@@ -128,8 +145,10 @@ class Edit {
 
   /** The file as `useFile` has it now. */
   file(state: FileState<FileText>): void {
-    const disk = state.data && state.code !== "not-found" ? { etag: state.data.etag, text: state.data.text } : state.code === "not-found" ? { etag: "", text: "" } : null;
-    if (!disk || (this.#disk?.etag === disk.etag && this.#disk.text === disk.text)) return;
+    this.#unsure = null;
+    const disk = this.#diskOf(state);
+    if (disk === undefined) this.#unsure = state;
+    if (!disk || (this.#disk?.etag === disk.etag && this.#disk.text === disk.text && this.#disk.whole === disk.whole)) return;
     this.#disk = disk;
     if (!this.#started) {
       this.#start();
@@ -142,11 +161,26 @@ class Edit {
     this.#follow();
   }
 
+  /** The file in `state`: null until it is known, undefined until "file.stat" says whether its � are its own. */
+  #diskOf(state: FileState<FileText>): Disk | null | undefined {
+    if (state.code === "not-found") return { etag: "", text: "", whole: true };
+    const data = state.data;
+    if (!data) return null;
+    let whole = data.whole && !data.binary;
+    // What is not UTF-8 reads as �, which a file may hold as text too. Only such a file is
+    // editable (internal/fsx/editable.go), so that the save does not write � over what it was.
+    if (whole && data.text.includes("\uFFFD")) {
+      const stat = this.#stat;
+      if (stat === null || (stat !== "failed" && stat.etag !== data.etag)) return undefined;
+      whole = stat !== "failed" && stat.editable;
+    }
+    return { etag: data.etag, text: data.text, whole };
+  }
+
   /** The file is #disk now: nothing typed follows it, and what was typed says that it moved on. */
   #follow(): void {
-    const disk = this.#disk;
-    if (!disk) return;
-    if (!this.#shown.unsaved) this.#over(disk.text, disk.etag, disk.text);
+    if (!this.#disk) return;
+    if (!this.#shown.unsaved) this.#onDisk();
     else this.#set({ conflict: this.#conflictOver() });
   }
 
@@ -171,6 +205,7 @@ class Edit {
   };
 
   readonly change = (text: string) => {
+    if (!this.#shown.editor) return;
     this.#doc = text;
     this.#set({ unsaved: this.#baseText === null || text !== this.#baseText });
     if (this.#shown.behind) return;
@@ -194,8 +229,7 @@ class Edit {
         return { ok: false, code: r.code, error: r.error };
       }
       this.#etag = this.#sent = null;
-      const disk = this.#disk ?? { etag: "", text: "" };
-      this.#over(disk.text, disk.etag, disk.text);
+      this.#onDisk();
       return { ok: true, data: null };
     });
   };
@@ -209,12 +243,11 @@ class Edit {
         this.#etag = r.data.etag;
         this.#sent = r.data.text;
         const base = r.data.base ?? "";
-        this.#over(r.data.text, base, this.#disk?.etag === base ? this.#disk.text : null);
+        this.#over(r.data.text, base, this.#disk?.whole && this.#disk.etag === base ? this.#disk.text : null);
       } else if (r.code === "not-found") {
         // The other text went meanwhile: the file is what there is.
         this.#etag = this.#sent = null;
-        const disk = this.#disk ?? { etag: "", text: "" };
-        this.#over(disk.text, disk.etag, disk.text);
+        this.#onDisk();
       } else this.#idle({ failure: `Could not take the other text: ${r.error}` });
     });
   };
@@ -244,15 +277,29 @@ class Edit {
       this.#etag = held.etag;
       this.#sent = held.text;
       this.#base = held.base ?? "";
-      this.#baseText = disk.etag === this.#base ? disk.text : null;
+      this.#baseText = disk.whole && disk.etag === this.#base ? disk.text : null;
       this.#doc = held.text;
-      this.#set({ loading: false, text: held.text, unsaved: true, conflict: this.#conflictOver() });
+      this.#set({ loading: false, editor: true, text: held.text, unsaved: true, conflict: this.#conflictOver() });
     } else {
       this.#base = disk.etag;
-      this.#baseText = disk.text;
+      this.#baseText = disk.whole ? disk.text : null;
       this.#doc = disk.text;
-      this.#set({ loading: false, text: disk.text, unsaved: false });
+      this.#set({ loading: false, editor: disk.whole, text: disk.text, unsaved: false });
     }
+  }
+
+  /** The document starts over on the file as it is now, or is none while that is no text to edit. */
+  #onDisk(): void {
+    const disk = this.#disk ?? { etag: "", text: "", whole: true };
+    if (disk.whole) {
+      this.#over(disk.text, disk.etag, disk.text);
+      return;
+    }
+    this.#base = disk.etag;
+    this.#baseText = null;
+    this.#doc = disk.text;
+    this.#missed = false;
+    this.#set({ editor: false, text: disk.text, unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: this.#shown.revision + 1 });
   }
 
   /** The document starts over on `text`, typed over the file's version `base`. */
@@ -263,14 +310,14 @@ class Edit {
     const unsaved = baseText === null || text !== baseText;
     // It starts on the file as it is now, or says that it moved on.
     this.#missed = false;
-    this.#set({ text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, revision: this.#shown.revision + 1 });
+    this.#set({ editor: true, text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, revision: this.#shown.revision + 1 });
   }
 
   /** Whether the file moved on from the version the text is typed over. */
   #conflictOver(): Shown["conflict"] {
     const disk = this.#disk;
     if (!disk || disk.etag === this.#base) return null;
-    return disk.etag === "" ? "deleted" : "changed";
+    return disk.etag === "" ? "deleted" : disk.whole ? "changed" : "uneditable";
   }
 
   #cancel(): void {
@@ -354,7 +401,11 @@ class Edit {
       if (!r.ok && r.code === "changed") {
         // The file is not the version the text is typed over any more: the user says what wins.
         const stat = await client.read("file.stat", this.#target);
-        if (stat.ok) this.#disk = { etag: stat.data.exists ? (stat.data.etag ?? "") : "", text: this.#disk?.text ?? "" };
+        if (stat.ok) {
+          // A version that is not yet read is no text to start over on, until file() has it.
+          const etag = stat.data.exists ? (stat.data.etag ?? "") : "";
+          if (this.#disk?.etag !== etag) this.#disk = { etag, text: "", whole: etag === "" };
+        }
         const conflict = this.#conflictOver();
         if (conflict) {
           this.#idle({ conflict });
@@ -376,7 +427,7 @@ class Edit {
         this.#etag = this.#sent = null;
         this.#base = etag;
         this.#baseText = text;
-        this.#disk = after ?? { etag, text };
+        this.#disk = after ?? { etag, text, whole: true };
         this.#missed = after !== null;
         // What was typed while it saved goes in over the saved version.
         const unsaved = this.#doc !== text;
@@ -413,7 +464,7 @@ export function useUnsavedText(target: FileTarget, file: FileState<FileText>, op
   const shown = useSyncExternalStore(now.subscribe, now.get);
   useEffect(() => { now.file(file); }, [now, file]);
   useEffect(() => now.mount(), [now]);
-  const code = useMemo<CodeEdit>(() => ({ onChange: now.change, revision: shown.revision }), [now, shown.revision]);
+  const code = useMemo<CodeEdit | null>(() => shown.editor ? { onChange: now.change, revision: shown.revision } : null, [now, shown.revision, shown.editor]);
   return useMemo(() => ({
     loading: shown.loading, text: shown.text, edit: code, unsaved: shown.unsaved, behind: shown.behind, conflict: shown.conflict, failure: shown.failure, busy: shown.busy,
     save: now.save, overwrite: now.overwrite, discard: now.discard, takeNewer: now.takeNewer, keepMine: now.keepMine,
