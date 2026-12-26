@@ -1043,8 +1043,12 @@ declare module "@cf/view" {
       loading: boolean;
       /** What the editor starts from: what the user typed and Code Foundry holds, else the file. */
       text: string;
-      /** For `Code`, which is then the editor of `text`. */
-      edit: CodeEdit;
+      /**
+       * For `Code`, which is then the editor of `text`. Null while the file is no text to start an
+       * edit on and nothing typed is held: a part of a larger file, a binary file, or one that is not
+       * UTF-8, whose � would be written back over it. `Code` then only shows `text`.
+       */
+      edit: CodeEdit | null;
       /** What the user typed is not the file as it was where they began: the tab has a dot. */
       unsaved: boolean;
       /**
@@ -1055,8 +1059,10 @@ declare module "@cf/view" {
       /**
        * The file changed on disk ("changed") or went ("deleted") since the text was typed over it:
        * a save answers so until the user writes over it (`overwrite`) or takes the file (`discard`).
+       * "uneditable" when it changed into what no edit starts on, as `edit` is null for: `overwrite`
+       * still writes the text over it, and `discard` leaves no editor.
        */
-      conflict: "changed" | "deleted" | null;
+      conflict: "changed" | "deleted" | "uneditable" | null;
       /** Why the last hand-in, save or discard failed, as a sentence, until one goes through. */
       failure: string | null;
       /** A save, a discard or the text of another tab is on its way. */

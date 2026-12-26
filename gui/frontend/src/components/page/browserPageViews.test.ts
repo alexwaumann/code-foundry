@@ -182,6 +182,16 @@ describe("a page's document in a browser", () => {
     expect(frame.isConnected).toBe(false);
   });
 
+  it("ends the documents on screen as a crash does, for a test, and leaves the others", async () => {
+    const shown = await mount("d1");
+    const behind = await mount("d2");
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    views().crash();
+    expect(heard.map((d) => [d.id, d.packet])).toEqual([["d1", { type: "failed", reason: "The page's process ended" }]]);
+    expect(shown.frame.isConnected).toBe(false);
+    expect(behind.frame.isConnected).toBe(true);
+  });
+
   it("is under the shell while blocked, so the shell's layers are over it, and keeps the pixels of what floats over it", async () => {
     const { frame } = await mount();
     views().postMessage({ type: "layout", id: "d1", x: 10, y: 20, w: 300, h: 200, blocked: true, exclude: [] });

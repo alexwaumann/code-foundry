@@ -771,7 +771,9 @@ export class MockFiles {
     const existed = this.kindAt(path) === "file";
     // Writing under a removed folder makes it again (mkdir -p).
     for (const t of [...this.removedTrees]) if (systemReal(path) === t || systemReal(path).startsWith(`${t}/`)) this.removedTrees.delete(t);
-    this.disk.set(path, { ...text(s, was?.mime ?? "text/plain; charset=utf-8"), modifiedAt });
+    const entry = text(s, was?.mime ?? "text/plain; charset=utf-8");
+    // A NUL makes it binary, as the daemon reads it (fsx.ReadSlice).
+    this.disk.set(path, { ...entry, ...(binaryData(entry.data) && { binary: true }), modifiedAt });
     this.touched(systemReal(path), existed);
     this.afterWrite(systemReal(path), c);
   }
@@ -1175,7 +1177,9 @@ export class MockFiles {
     const was = this.disk.get(real);
     const committed = this.beforeWrite(real);
     const existed = this.kindAt(real) === "file";
-    this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
+    const data = Uint8Array.from(req.contents);
+    // What is written is binary by its own bytes, as the daemon reads it again, not by what it replaced.
+    this.disk.set(real, { data, mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(binaryData(data) && { binary: true }), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
     this.touched(systemReal(real), existed);
     this.afterWrite(real, committed);
     this.onFileWritten(this.worktreeOf(systemReal(real))?.worktree ?? "");

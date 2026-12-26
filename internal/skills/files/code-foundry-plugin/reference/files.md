@@ -233,8 +233,8 @@ exportButton.onclick = async () => {
 
 A view of the role "file" that edits its file hands what the user types to Code Foundry, as
 the app's own editor does. It is held in memory only, so a view that is unloaded or crashes,
-or that the user turns off, loses nothing: the tab's dot, the question before a close or a
-restart, and the app's own viewer have it. It is the user's, and often a secret, so these
+or that the user turns off, loses nothing but what was typed after the last hand-in: the tab's
+dot, the question before a close or a restart, and the app's own viewer have it. It is the user's, and often a secret, so these
 take only the file of the view's own tab, the path in its model. Any other is `invalid`.
 
 | Operation | Arguments | Data |
@@ -325,6 +325,10 @@ function Editor({ path }) {
   with `takeNewer()`, or put this one over it with `keepMine()`. `conflict` is "changed" or
   "deleted" while the file moved on since; a save answers so until `overwrite()` or
   `discard()`. `failure` says why the last hand-in, save or discard did not go through.
+- An edit starts only on the whole file as text: not on the part of a larger file that
+  `useFile` read, a binary file, or one that is not UTF-8, whose � a save would write over it.
+  With nothing typed, `edit` is null then, and `Code` only shows the file. With text typed,
+  `conflict` is "uneditable": `overwrite()` takes it, and `discard()` leaves no editor.
 - `save({ tell: location.ask.id })` answers a thread's request in the tab once the save stood,
   and `save({ tell, saved: true })` when the user saved since, which writes nothing.
 - While `edit.revision` stays, the document is the user's, and a new `text` does not replace it.
@@ -335,6 +339,9 @@ function Editor({ path }) {
 - A page that the user typed in stays loaded behind other tabs while Code Foundry holds what was
   typed, so the editor comes back as it was, with its undo. A page that hands text in by itself
   does not stay.
+- While what was typed is only in the page (`behind`, or a hand-in that failed), its tab has the
+  dot and asks Keep editing or Discard before it closes, or before a restart or the end of its
+  thread closes it. The page tells the window that there is such text, never what it is.
 
 ## Drawing code
 

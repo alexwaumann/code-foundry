@@ -121,7 +121,7 @@ test("a file that goes away says so, and comes back where the reader was", async
   await expect(row(page, 600)).toBeInViewport();
 });
 
-test("a range is marked whole, and an editor opens where the reader is or at the selection", async ({ page }) => {
+test("a range is marked whole, and the user's editor opens where the reader is or at the selection", async ({ page }) => {
   await showFile(page, { path: "/r/a.ts", line: 600, endLine: 603 });
   await expect(row(page, 600)).toBeInViewport();
   await expect(page.locator("[data-content] [data-selected-line]")).toHaveCount(4);
@@ -129,10 +129,10 @@ test("a range is marked whole, and an editor opens where the reader is or at the
   // The place is kept once the scroll rests.
   const kept = () => page.evaluate(() => JSON.stringify((window as unknown as { pluginHost: { draft: unknown } }).pluginHost.draft));
   await expect.poll(kept).toContain('"line":299');
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Open in editor" }).click();
   await page.locator('[data-column-number="305"]').click();
   await page.getByRole("button", { name: "Open in editor" }).click();
-  expect(await invoked(page)).toEqual([["file.open", { path: "/r/a.ts", edit: true, line: 299 }], ["file.open-in", { path: "/r/a.ts", line: 305 }]]);
+  expect(await invoked(page)).toEqual([["file.open-in", { path: "/r/a.ts", line: 299 }], ["file.open-in", { path: "/r/a.ts", line: 305 }]]);
 });
 
 test("a comment on selected lines goes to the message with the place and the lines", async ({ page }) => {

@@ -13,7 +13,6 @@ export function useAct() {
 }
 /** The actions on the file itself, for the header. */
 export const open = {
-    edit: (path, line) => view.invoke("file.open", { path, edit: true, ...(line && { line }) }),
     editor: (path, line) => view.invoke("file.open-in", { path, ...(line && { line }) }),
     finder: (path) => view.invoke("file.open-in", { path, app: "com.apple.finder" }),
 };

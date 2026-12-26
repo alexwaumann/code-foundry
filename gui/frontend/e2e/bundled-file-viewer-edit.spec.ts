@@ -1,0 +1,247 @@
+import { expect, test, type Page } from "@playwright/test";
+import { bundledPlugin, devPlugin } from "./devPlugin";
+import { CF, invocations, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { nativePages } from "./page-port";
+
+/**
+ * The bundled file viewer as the File tabs' view, editing, for what only the whole app shows: the
+ * editor in the page, what it hands Code Foundry and writes, a thread's request and its answer,
+ * and the text typed there taken up again after the window reloads, the page crashes and the
+ * daemon restarts. What the hook hands in and when is src/pagelib/useUnsavedText.test.tsx's.
+ */
+
+const FILE = `${CF}/config.toml`;
+
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
+const line = (page: Page, n: number) => viewer(page).locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
+const status = (page: Page) => viewer(page).locator(".edit-status");
+const request = (page: Page) => viewer(page).locator(".request");
+const dot = (page: Page, name = "config.toml") => page.getByRole("tab", { name }).getByTestId("tab-unsaved");
+
+async function disk(path: string): Promise<string | null> {
+  const res = await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(path)}`);
+  return ((await res.json()) as { text: string | null }).text;
+}
+
+async function writeDisk(path: string, text: string): Promise<void> {
+  await mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
+}
+
+async function fromThread(name: string, args: Record<string, string>): Promise<void> {
+  const { ok, message } = await invokeAs("s-r1", name, args);
+  expect(ok, message).toBe(true);
+}
+
+/** The app with the bundled viewer chosen for File tabs, and thread s-r1's tab in front. */
+async function opened(page: Page): Promise<void> {
+  await mockPost("thread?state=idle"); // s-r1, in the project
+  await writeDisk(FILE, "port = 1\nhost = \"a\"\n");
+  await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
+  await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
+  await nativePages(page);
+  await openApp(page);
+  await row(page, "s:s-r1").click();
+}
+
+/** Types at the end of line `n`, in the page. */
+async function typeAt(page: Page, n: number, text: string): Promise<void> {
+  await line(page, n).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(text);
+}
+
+/** The file open in the viewer with the pencil on and ` = 2` typed on its first line, which Code Foundry holds. */
+async function typed(page: Page): Promise<void> {
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  await viewer(page).getByRole("button", { name: "Edit", exact: true }).click();
+  await typeAt(page, 1, "0");
+  await expect(status(page)).toHaveText("Unsaved");
+  await expect(dot(page)).toBeVisible();
+}
+
+test.beforeEach(async () => { await resetMock(); });
+
+test("the pencil edits in place; cmd+S and Save write the file, and the pencil goes back to reading", async ({ page }) => {
+  await typed(page);
+  await page.keyboard.press("Meta+s");
+  await expect(status(page)).toHaveText("Editing");
+  await expect(dot(page)).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+
+  await typeAt(page, 2, " # b");
+  await viewer(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(status(page)).toHaveText("Editing");
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\" # b\n");
+
+  await viewer(page).getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(status(page)).toHaveCount(0);
+  await expect(viewer(page).locator('[data-content][contenteditable="true"]')).toHaveCount(0);
+  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 10");
+});
+
+test("a thread's request opens the editor under its band, and Save and tell writes, tells and ends it", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE, edit: "true", line: "2", note: "Set the host on line 2" });
+  await expect(request(page)).toContainText("asked you to edit this file");
+  await expect(request(page).locator("blockquote")).toHaveText("Set the host on line 2");
+  await expect(request(page).getByRole("button", { name: "Save and tell thread" })).toBeDisabled();
+  await typeAt(page, 2, " # set");
+  await request(page).getByRole("button", { name: "Save and tell thread" }).click();
+  await expect(request(page)).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 1\nhost = \"a\" # set\n");
+  // The editor stays, with nothing unsaved.
+  await expect(status(page)).toHaveText("Editing");
+});
+
+test("Dismiss ends a request and leaves the editor; a file to make opens empty and is made", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE, edit: "true", note: "Check it" });
+  await request(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(request(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText("Editing");
+
+  const made = `${CF}/made.env.example`;
+  await fromThread("file.open", { path: made, edit: "true", note: "Write the example" });
+  await page.getByRole("tab", { name: "made.env.example" }).click();
+  await expect(viewer(page).locator("header strong")).toHaveText("made.env.example");
+  await expect(status(page)).toHaveText("New file");
+  await typeAt(page, 1, "KEY=");
+  await request(page).getByRole("button", { name: "Save and tell thread" }).click();
+  await expect(request(page)).toHaveCount(0);
+  expect(await disk(made)).toBe("KEY=");
+});
+
+test("a file changed on disk under the text: Overwrite writes the text over it", async ({ page }) => {
+  await typed(page);
+  await writeDisk(FILE, "port = 3\n");
+  await page.keyboard.press("Meta+s");
+  await expect(viewer(page).locator(".band")).toHaveText(/Changed on disk/);
+  expect(await disk(FILE)).toBe("port = 3\n");
+  await viewer(page).getByRole("button", { name: "Overwrite" }).click();
+  await expect(viewer(page).locator(".band")).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+});
+
+test("a file that stops being text to edit: the editor goes with nothing typed, and with text typed only Overwrite takes it", async ({ page }) => {
+  const pencil = () => viewer(page).getByRole("button", { name: "Edit", exact: true });
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  await pencil().click();
+  await expect(status(page)).toHaveText("Editing");
+  await writeDisk(FILE, "port\0 = 1\n");
+  await expect(viewer(page).getByText(/^Binary file/)).toBeVisible();
+  await expect(status(page)).toHaveCount(0);
+  await expect(pencil()).toHaveCount(0);
+  // Text again: the pencil is back, and off.
+  await writeDisk(FILE, "port = 1\nhost = \"a\"\n");
+  await expect(pencil()).toBeVisible();
+  await expect(status(page)).toHaveCount(0);
+
+  await pencil().click();
+  await typeAt(page, 1, "0");
+  await expect(status(page)).toHaveText("Unsaved");
+  await writeDisk(FILE, "port\0 = 1\n");
+  await expect(viewer(page).locator(".band")).toHaveText("Changed on disk: now too large or not textOverwrite");
+  await expect(viewer(page).getByRole("button", { name: "Reload" })).toHaveCount(0);
+  await viewer(page).getByRole("button", { name: "Overwrite" }).click();
+  await expect(viewer(page).locator(".band")).toHaveCount(0);
+  await expect(status(page)).toHaveText("Editing");
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  // What Overwrite wrote is text again when it is read anew.
+  await page.reload();
+  await expect(pencil()).toBeVisible();
+  await expect(viewer(page).getByText(/^Binary file/)).toHaveCount(0);
+});
+
+test("a narrow pane keeps the pencil, the dot, Unsaved, Discard and Save in view", async ({ page }) => {
+  await typed(page);
+  // The window at its narrowest (gui/windowframe.go windowMinWidth), the file beside its thread.
+  await page.setViewportSize({ width: 940, height: 700 });
+  const header = viewer(page).locator("header");
+  const parts = [
+    header.getByRole("button", { name: "Editing: save or discard to stop" }),
+    status(page).locator(".dot"),
+    status(page),
+    header.getByRole("button", { name: "Discard", exact: true }),
+    header.getByRole("button", { name: "Save", exact: true }),
+  ];
+  expect(await header.evaluate(() => innerWidth)).toBeLessThan(340);
+  for (const part of parts) {
+    // All of it inside the page, and nothing drawn over its middle.
+    const seen = await part.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return { inside: r.left >= 0 && r.right <= innerWidth && r.width > 0, top: !!at && (el === at || el.contains(at)) };
+    });
+    expect(seen).toEqual({ inside: true, top: true });
+  }
+});
+
+test("text typed while another tab's is newer keeps the tab's dot, and the tab asks before it closes", async ({ page }) => {
+  await typed(page);
+  // Another tab or window hands in over the same text.
+  await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+  await typeAt(page, 2, " # mine");
+  await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+  await expect(dot(page)).toBeVisible();
+  const close = async () => {
+    await line(page, 2).click();
+    await page.keyboard.press("Meta+w");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+  };
+  await close();
+  await page.getByTestId("confirm-cancel").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(dot(page)).toBeVisible();
+  await expect(line(page, 2)).toHaveText("host = \"a\" # mine");
+  await close();
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  // Nothing was written, and the other tab's text is still Code Foundry's.
+  expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
+});
+
+test.describe("the text typed in the page is taken up again", () => {
+  test("after the window reloads", async ({ page }) => {
+    await typed(page);
+    await page.reload();
+    await expect(status(page)).toHaveText("Unsaved");
+    await expect(line(page, 1)).toHaveText("port = 10");
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+s");
+    await expect(status(page)).toHaveText("Editing");
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  });
+
+  test("after the page crashes, by the app's viewer that takes its place", async ({ page }) => {
+    await typed(page);
+    await page.evaluate(() => { (window as unknown as { webkit: { messageHandlers: { pageViews: { crash: () => void } } } }).webkit.messageHandlers.pageViews.crash(); });
+    // The page cannot be shown, so the app's own viewer stands in, on the text Code Foundry holds.
+    const file = page.getByTestId("file-tab");
+    const first = file.locator('[data-content][contenteditable="true"] [data-line="1"]');
+    await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
+    await expect(first).toHaveText("port = 10");
+    await first.click();
+    await page.keyboard.press("Meta+s");
+    await expect(file.getByTestId("file-edit-status")).toHaveText("Editing");
+    await expect(dot(page)).toHaveCount(0);
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  });
+
+  test("after the daemon restarts, which held it in memory only", async ({ page }) => {
+    await typed(page);
+    const handIns = async () => (await invocations()).filter((i) => i.name === "file.edit").length;
+    const before = await handIns();
+    await mockPost("daemon/restart");
+    // The page hands it in again by itself once its watch says that none of it is held. (A save
+    // that comes first hands it in then: useUnsavedText.test.tsx.)
+    await expect.poll(handIns).toBeGreaterThan(before);
+    await expect(dot(page)).toBeVisible();
+    await expect(status(page)).toHaveText("Unsaved");
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+s");
+    await expect(status(page)).toHaveText("Editing");
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  });
+});

@@ -26,9 +26,11 @@ async function openPage(disk: Record<string, FakeFile>) {
   /** Hand-ins whose answers are lost: Code Foundry takes them, and the page hears of no answer. */
   // next: the hand-in is taken and its answer lost; untaken: neither reaches Code Foundry.
   const lose = { next: 0, untaken: 0 };
+  /** How long Code Foundry takes to answer a command, by name (ms). */
+  const slow: Record<string, number> = {};
   let texts = 0;
   const fileEtag = (path: string) => disk[path]?.etag() ?? "";
-  const stat = (path: string) => ({ ok: true, data: { path, exists: path in disk, dir: false, unsaved: held.has(path), ...(disk[path] && { etag: disk[path].etag(), size: disk[path].size() }) } });
+  const stat = (path: string) => ({ ok: true, data: { path, exists: path in disk, dir: false, unsaved: held.has(path), editable: disk[path]?.editable() ?? false, ...(disk[path] && { etag: disk[path].etag(), size: disk[path].size() }) } });
   const tell = (path: string) => { for (const [id, at] of watches) if (at === path) sdk.deliver("resource", { id, result: stat(path) }); };
   const changed = (error: string) => ({ ok: false, code: "changed", error });
   const textOf = (path: string) => disk[path]?.read({ path }).data?.text;
@@ -88,7 +90,7 @@ async function openPage(disk: Record<string, FakeFile>) {
         setTimeout(() => { sdk.deliver("response", { id, result: { ok: false, code: "unavailable", error: "Code Foundry is not running" } }); });
         return;
       }
-      setTimeout(() => { sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result }); });
+      setTimeout(() => { sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result }); }, slow[command] ?? 0);
     }
     if (type !== "cf:view:read") return;
     const h = held.get(target.path);
@@ -100,9 +102,9 @@ async function openPage(disk: Record<string, FakeFile>) {
   });
   sdk.deliver("snapshot", snap);
   return {
-    ...sdk, held, invoked, lose, tell,
+    ...sdk, held, invoked, lose, slow, tell,
     /** Something else writes the file on disk. */
-    write(path: string, text: string) { if (disk[path]) disk[path].write(text); else disk[path] = fakeFile(text); tell(path); },
+    write(path: string, text: string | Uint8Array) { if (disk[path]) disk[path].write(text); else disk[path] = fakeFile(text); tell(path); },
     edits: () => invoked.filter(([c]) => c === "file.edit").map(([, a]) => a.text),
     /** The file's text on disk. */
     text: (path: string) => textOf(path),
@@ -113,11 +115,16 @@ type Page = Awaited<ReturnType<typeof openPage>>;
 const soon = (check: () => void) => act(() => vi.waitFor(check));
 const rest = () => act(() => new Promise((done) => { setTimeout(done, 400); }));
 
-function editor(page: Page, options?: { create?: boolean }) {
-  return renderHook(() => page.useUnsavedText({ path: "/a" }, page.useFile({ path: "/a" }), options));
+/** The hook over `useFile` of the same file, which reads at most `limit` bytes of it. */
+function editor(page: Page, { create = false, limit }: { create?: boolean; limit?: number } = {}) {
+  return renderHook(() => page.useUnsavedText({ path: "/a" }, page.useFile({ path: "/a" }, limit ? { limit } : {}), { create }));
 }
 type Shown = ReturnType<typeof editor>["result"];
-const type = (result: Shown, text: string) => { act(() => { result.current.edit.onChange(text); }); };
+const type = (result: Shown, text: string) => {
+  const edit = result.current.edit;
+  if (!edit) throw new Error("there is no editor to type in");
+  act(() => { edit.onChange(text); });
+};
 const started = (result: Shown) => soon(() => { expect(result.current.loading).toBe(false); });
 
 describe("useUnsavedText", () => {
@@ -202,6 +209,43 @@ describe("useUnsavedText", () => {
     expect(page.held.get("/a")?.text).toBe("theirs again, and mine");
   });
 
+  it("marks its tab while Code Foundry does not hold what was typed: behind, or not taken", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result, unmount } = editor(page);
+    await started(result);
+    // The mark the page gives the window, never with the text.
+    const marks = () => page.sent("unheld").map(({ type, ...rest }) => { expect(type).toBe("cf:view:unheld"); return rest.on; });
+    type(result, "mine");
+    await rest();
+    expect(marks()).toEqual([]);
+    page.held.set("/a", { text: "theirs", etag: "1~99", base: "1" });
+    type(result, "mine!");
+    await rest();
+    expect(marks()).toEqual([true]);
+    expect(JSON.stringify(page.sent("unheld"))).not.toContain("mine");
+    await act(() => result.current.keepMine());
+    expect(marks()).toEqual([true, false]);
+    // A hand-in that never reached Code Foundry leaves the text here only, until one is taken.
+    page.lose.untaken = 1;
+    type(result, "mine!!");
+    await rest();
+    expect(marks()).toEqual([true, false, true]);
+    type(result, "mine!!+");
+    await rest();
+    expect(page.held.get("/a")?.text).toBe("mine!!+");
+    expect(marks()).toEqual([true, false, true, false]);
+    // Text typed back to the file is no loss.
+    page.held.set("/a", { text: "theirs", etag: "1~120", base: "1" });
+    type(result, "mine!!!");
+    await rest();
+    expect(marks()).toEqual([true, false, true, false, true]);
+    type(result, "one\n");
+    expect(marks()).toEqual([true, false, true, false, true, false]);
+    type(result, "mine?");
+    unmount();
+    expect(marks()).toEqual([true, false, true, false, true, false, true, false]);
+  });
+
   it("saves what is on screen, also what was typed in the last moment, and answers a request", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);
@@ -215,7 +259,7 @@ describe("useUnsavedText", () => {
     expect(result.current).toMatchObject({ unsaved: false, busy: false });
     // The file the save wrote is no new version to start over on.
     await rest();
-    expect(result.current.edit.revision).toBe(0);
+    expect(result.current.edit?.revision).toBe(0);
     await act(() => result.current.save({ tell: "r-2", saved: true }));
     expect(page.invoked.at(-1)).toEqual(["file.write", { path: "/a", tell: "r-2", saved: true }]);
   });
@@ -249,6 +293,55 @@ describe("useUnsavedText", () => {
     expect(result.current.behind).toBe(false);
   });
 
+  it("saves after Code Foundry restarted before the page heard, by handing the text in again", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    // A restart that the watch has not told of yet: nothing is held.
+    page.held.clear();
+    expect(await act(() => result.current.save())).toMatchObject({ ok: true, data: { unsaved: false } });
+    expect(page.text("/a")).toBe("two\n");
+    expect(page.invoked.map(([c]) => c).slice(-3)).toEqual(["file.write", "file.edit", "file.write"]);
+    expect(result.current).toMatchObject({ unsaved: false, failure: null, conflict: null });
+  });
+
+  it("follows a version of the file that came after its save while the save was on its way", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    page.slow["file.write"] = 1500;
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => { saving = result.current.save(); });
+    await soon(() => { expect(page.text("/a")).toBe("two\n"); });
+    // Somebody else writes the file after this save, before its answer comes.
+    page.write("/a", "theirs\n");
+    await rest();
+    expect(result.current.busy).toBe(true);
+    await act(() => saving);
+    expect(result.current).toMatchObject({ text: "theirs\n", unsaved: false, conflict: null, busy: false });
+  });
+
+  it("says that the file moved on when it changed during a save and something was typed meanwhile", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    page.slow["file.write"] = 1500;
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => { saving = result.current.save(); });
+    await soon(() => { expect(page.text("/a")).toBe("two\n"); });
+    type(result, "two\nthree\n");
+    page.write("/a", "theirs\n");
+    await rest();
+    await act(() => saving);
+    expect(result.current).toMatchObject({ unsaved: true, conflict: "changed", busy: false });
+  });
+
   it("hands in again a first text that never reached Code Foundry, once it is back", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);
@@ -268,6 +361,92 @@ describe("useUnsavedText", () => {
     type(result, "two");
     unmount();
     await soon(() => { expect(page.held.get("/a")?.text).toBe("two"); });
+  });
+});
+
+// Text that is not the file as a whole, which a save would write over it: the first part of a
+// larger file, a binary file (read as no text), and one that is not UTF-8 (read with �). The
+// view reads at most LIMIT bytes, and the app edits no file larger than that.
+const LIMIT = 16;
+const BINARY = new Uint8Array([0x6f, 0x6e, 0x65, 0, 0x0a]);
+const notWhole = [
+  { what: "a part of a larger file", bytes: "0123456789\n".repeat(4), text: "0123456789\n01234" },
+  { what: "a binary file", bytes: BINARY, text: "" },
+  { what: "a file that is not UTF-8", bytes: new Uint8Array([0x6f, 0x6e, 0xe9, 0x0a]), text: "on\uFFFD\n" },
+];
+
+describe("useUnsavedText over what is not the file as a whole", () => {
+  it.each(notWhole)("gives no editor of $what, and hands nothing in", async ({ bytes, text }) => {
+    const page = await openPage({ "/a": fakeFile(bytes, LIMIT) });
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    expect(result.current).toMatchObject({ text, edit: null, unsaved: false, conflict: null });
+    await rest();
+    expect(page.invoked).toEqual([]);
+  });
+
+  it("gives an editor of a file that holds � as its own text", async () => {
+    const page = await openPage({ "/a": fakeFile("on\uFFFD\n", LIMIT) });
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    expect(result.current).toMatchObject({ text: "on\uFFFD\n", edit: { revision: 0 }, unsaved: false });
+  });
+
+  it.each(notWhole)("with nothing typed, takes the editor away once the file is $what, and gives it back once it is text again", async ({ bytes, text }) => {
+    const page = await openPage({ "/a": fakeFile("one\n", LIMIT) });
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    page.write("/a", bytes);
+    await soon(() => { expect(result.current).toMatchObject({ text, edit: null, unsaved: false, conflict: null }); });
+    // Nothing the page could still call starts an edit on it.
+    act(() => { result.current.save().catch(() => {}); });
+    await rest();
+    expect(page.invoked).toEqual([]);
+    page.write("/a", "two\n");
+    await soon(() => { expect(result.current).toMatchObject({ text: "two\n", edit: { revision: 2 }, unsaved: false }); });
+  });
+
+  it.each(notWhole)("with text typed, says that the file is now $what, which only overwrite takes", async ({ bytes }) => {
+    const page = await openPage({ "/a": fakeFile("one\n", LIMIT) });
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    type(result, "one\ntwo");
+    await rest();
+    page.write("/a", bytes);
+    await soon(() => { expect(result.current.conflict).toBe("uneditable"); });
+    expect(result.current).toMatchObject({ text: "one\n", edit: { revision: 0 }, unsaved: true });
+    // A save is not over the version the text was typed over.
+    expect((await act(() => result.current.save())).ok).toBe(false);
+    expect(result.current.conflict).toBe("uneditable");
+    expect((await act(() => result.current.overwrite())).ok).toBe(true);
+    expect(page.text("/a")).toBe("one\ntwo");
+    expect(result.current).toMatchObject({ unsaved: false, conflict: null, edit: { revision: 0 } });
+  });
+
+  it.each(notWhole)("with text typed, drops it and gives no editor when the user takes the file that is now $what", async ({ bytes, text }) => {
+    const page = await openPage({ "/a": fakeFile("one\n", LIMIT) });
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    type(result, "one\ntwo");
+    await rest();
+    page.write("/a", bytes);
+    await soon(() => { expect(result.current.conflict).toBe("uneditable"); });
+    await act(() => result.current.discard());
+    expect(page.held.has("/a")).toBe(false);
+    expect(result.current).toMatchObject({ text, edit: null, unsaved: false, conflict: null });
+  });
+
+  it("starts on the text Code Foundry holds over a file that is no text to edit now", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n", LIMIT) });
+    const first = editor(page, { limit: LIMIT });
+    await started(first.result);
+    type(first.result, "mine");
+    await rest();
+    first.unmount();
+    page.write("/a", BINARY);
+    const { result } = editor(page, { limit: LIMIT });
+    await started(result);
+    expect(result.current).toMatchObject({ text: "mine", edit: { revision: 0 }, unsaved: true, conflict: "uneditable" });
   });
 });
 

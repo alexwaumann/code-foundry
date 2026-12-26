@@ -22,13 +22,20 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | JSON Lines | `.jsonl`, `.ndjson` | A row for each record and a column for each key, sorted as a table is. A row opens into its tree, and a line that is no JSON says why |
 | Patches | `.patch`, `.diff` | As the app draws a diff, unified or split, or source |
 
-HTML pages, folders and files being edited stay with the app's own viewer.
+HTML pages and folders stay with the app's own viewer.
 
 A text opens with its first 4 MiB. **Show more** adds as much again. Select lines by their
 numbers or their text to comment on them: **Add to message** puts the place, the lines and
-your words in the composer of the tab's thread and sends nothing. **Edit** opens the app's
-editor in the same tab, for text of up to 1 MiB. Wrap and the choice of source are kept for
-all files, your place in each file for its tab.
+your words in the composer of the tab's thread and sends nothing. Wrap and the choice of source
+are kept for all files, your place in each file for its tab.
+
+**Edit** turns the text into the app's editor in place, for text of up to 1 MiB. ⌘S saves. What
+is not saved gives the tab its dot and is asked about before the tab closes. Code Foundry holds
+it in memory only, never on disk: the window reloading or the page crashing loses nothing but
+the last moment's typing. A change on disk under it offers **Reload** or **Overwrite**, and only
+**Overwrite** when the file became one the editor does not take, such as a binary file. When a thread asks you to edit a
+file, or to make one, its note shows above the text: **Save and tell thread** saves and lets the
+thread know, and **Dismiss** puts the request away.
 
 ⌘F finds in all of the file that was read, drawn or not: a long file's lines, a log, every row
 of a table, and what is closed in a JSON tree, which opens for a match. It does not find in a PDF.

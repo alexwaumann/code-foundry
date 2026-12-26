@@ -11,8 +11,10 @@
  * nothing; so do the window's own relaunch (app.restart --window) and daemon.stop, which end the
  * window or the daemon and not both: the daemon holds every text, and a window that stays hands
  * them in again when it comes back (stores/fileEdit.ts startUnsavedSync). The daemon asks itself
- * about the text it holds before it stops or restarts (command.UnsavedNote). With nothing dirty
- * every guard answers true at once. A thread's model or the CLI asks nobody: the edits are kept,
+ * about the text it holds before it stops or restarts (command.UnsavedNote). A tab whose page has
+ * text typed in it that Code Foundry does not hold asks first in each of these that closes it, the
+ * window's relaunch too; snoozing or moving its thread does not ask, and loses it. With nothing
+ * dirty every guard answers true at once. A thread's model or the CLI asks nobody: the edits are kept,
  * in the daemon, and come back when the file is opened again.
  */
 import type { UiContextView } from "@/api/command";
@@ -23,8 +25,29 @@ import { registerCommandGuard } from "./commandGuards";
 import { requestConfirm } from "./confirm";
 import { dirtyEdits, fileEditKeyOfTab, fileEditOf, flushUnsaved, hasEdits, heldFiles } from "./fileEdit";
 import { confirmEndEdits } from "./fileRequest";
-import { spaceOfThread, useLayoutStore, type LayoutState } from "./layout";
+import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { confirmDropUnheld, isUnheld } from "./pageUnheld";
 import { useThreadsStore } from "./threads";
+
+/**
+ * Asks first about each tab that `closes` takes away whose page has text typed in it that Code
+ * Foundry does not hold (stores/pageUnheld.ts): nothing else has that text, so even the window's
+ * own relaunch loses it. Then the guard's own questions. Keep editing at any stops the command.
+ */
+function unheldFirst(closes: (tab: TabEntry) => boolean, then: () => Promise<boolean> | true): Promise<boolean> | true {
+  const tabs = Object.values(useLayoutStore.getState().tabs).filter((t) => isUnheld(t.id) && closes(t));
+  if (tabs.length === 0) return then();
+  return (async () => {
+    for (const t of tabs) if (!(await confirmDropUnheld(t.name || t.title))) return false;
+    return then();
+  })();
+}
+
+/** The tabs that go with these threads when they are archived or removed: their linked tabs, but those that stay. */
+function closedWith(ids: readonly string[]): (tab: TabEntry) => boolean {
+  const of = new Set(ids);
+  return (tab) => of.has(tab.thread) && tab.stays !== true;
+}
 
 const ARCHIVE = "thread.archive";
 const REMOVE = "thread.remove";
@@ -63,10 +86,12 @@ function threadName(id: string): string {
 /** Asks about the dirty files of the threads a thread.archive would archive; true when it may run. */
 export function guardArchive(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): Promise<boolean> | true {
   const ids = threadsArchived(args, ctx);
-  const keys = dirtyEditsOfThreads(ids);
-  if (keys.length === 0) return true;
-  const why = ids.length === 1 ? `Archiving ${threadName(ids[0] ?? "")} closes this file for good.` : "Archiving these threads closes this file for good.";
-  return confirmEndEdits(keys, why, tabsOfThreads(ids));
+  return unheldFirst(closedWith(ids), () => {
+    const keys = dirtyEditsOfThreads(ids);
+    if (keys.length === 0) return true;
+    const why = ids.length === 1 ? `Archiving ${threadName(ids[0] ?? "")} closes this file for good.` : "Archiving these threads closes this file for good.";
+    return confirmEndEdits(keys, why, tabsOfThreads(ids));
+  });
 }
 
 /** Remove follows the creator tree, including archived children (Manager.removeCascadeTargets).
@@ -82,10 +107,12 @@ export function threadsRemoved(args: Readonly<Record<string, string>>, ctx: Pick
 /** Asks about the dirty files of the threads a thread.remove would remove; true when it may run. */
 export function guardRemove(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): Promise<boolean> | true {
   const ids = threadsRemoved(args, ctx);
-  const keys = dirtyEditsOfThreads(ids);
-  if (keys.length === 0) return true;
-  const why = ids.length === 1 ? `Removing ${threadName(ids[0] ?? "")} closes this file for good.` : "Removing these threads closes this file for good.";
-  return confirmEndEdits(keys, why, tabsOfThreads(ids));
+  return unheldFirst(closedWith(ids), () => {
+    const keys = dirtyEditsOfThreads(ids);
+    if (keys.length === 0) return true;
+    const why = ids.length === 1 ? `Removing ${threadName(ids[0] ?? "")} closes this file for good.` : "Removing these threads closes this file for good.";
+    return confirmEndEdits(keys, why, tabsOfThreads(ids));
+  });
 }
 
 /**
@@ -115,12 +142,20 @@ export function guardRemoveSpace(space: string, archive: boolean): Promise<boole
   if (!(space in layout.spaces) || layout.spaceOrder.length < 2) return true;
   let threadKeys: string[] = [];
   let archived: (key: string) => boolean = () => false;
+  let archivedTab: (tab: TabEntry) => boolean = () => false;
   if (archive) {
     const threads = useThreadsStore.getState();
     const ids = threads.order.filter((id) => threads.byId[id]?.archivedAtMs === null && spaceOfThread(layout, id) === space);
     threadKeys = dirtyEditsOfThreads(ids);
     archived = tabsOfThreads(ids);
+    archivedTab = closedWith(ids);
   }
+  // The tabs it closes rather than puts away, as closedFileEdits has them, and its archived threads'.
+  const closesTab = (t: TabEntry) => archivedTab(t) || (layout.panes[t.paneId]?.spaceId === space && (t.thread === "" || t.stays === true));
+  return unheldFirst(closesTab, () => endSpaceEdits(layout, space, threadKeys, archived));
+}
+
+function endSpaceEdits(layout: Pick<LayoutState, "panes" | "tabs">, space: string, threadKeys: string[], archived: (key: string) => boolean): Promise<boolean> | true {
   const asked = new Set(threadKeys);
   const closed = new Set(closedFileEdits(layout, space));
   const closedKeys = [...closed].filter((key) => fileEditOf(key)?.dirty === true && !asked.has(key));
@@ -157,6 +192,10 @@ export function guardSpaceRemoveCommand(args: Readonly<Record<string, string>>):
  * own question names only what is still held.
  */
 export function guardRestart(args: Readonly<Record<string, string>> = {}): Promise<boolean> | true {
+  return unheldFirst(() => true, () => restartEdits(args));
+}
+
+function restartEdits(args: Readonly<Record<string, string>>): Promise<boolean> | true {
   if (!hasEdits()) return true;
   if (args.window === "true") return flushUnsaved().then(() => true);
   const keys = dirtyEdits(() => true);

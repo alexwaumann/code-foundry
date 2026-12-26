@@ -6,8 +6,8 @@ import { nativePages } from "./page-port";
 /**
  * A plugin chosen as the file viewer, for what only the whole app shows: its document drawn in a
  * File tab, moved to a line by a transcript link without a reload, given the file of the next
- * tab, and the original in its place when the plugin fails or a thread asks for an edit. Which
- * tabs stay with the original, what a page is told and what it keeps are
+ * tab, the original in its place while the plugin fails, and a thread's request to edit in the
+ * page's location. Which tabs stay with the original, what a page is told and what it keeps are
  * src/components/files/FileView.test.tsx's, src/components/plugin/PluginPageBody.test.tsx's and
  * src/pagelib/target.test.tsx's.
  */
@@ -21,7 +21,7 @@ const MANIFEST = JSON.stringify({
   protocol: 2,
   surfaces: [{ id: "file", title: "File", icon: "file", scope: "file", provides: "file", entry: "ui/index.html" }],
 });
-const PAGE = `<p id="path"></p><p id="thread"></p><p id="place"></p><script>
+const PAGE = `<p id="path"></p><p id="thread"></p><p id="place"></p><p id="ask"></p><script>
   let followed = null, jumps = 0;
   const say = (id, text) => { document.getElementById(id).textContent = text; };
   cfView.subscribe(({ model, location }) => {
@@ -30,6 +30,7 @@ const PAGE = `<p id="path"></p><p id="thread"></p><p id="place"></p><script>
     say("thread", model.threadId || "none");
     if (location && location.seq !== followed) { followed = location.seq; jumps++; }
     say("place", (location ? "line " + location.line : "no line") + ", jumps " + jumps);
+    say("ask", location && location.ask ? "asked: " + location.ask.note + (location.edit ? ", to edit" : "") : "no request");
     parent.postMessage({ shows: model.path }, "*");
   });
 </script>`;
@@ -73,7 +74,7 @@ test("the chosen plugin draws a file, and a transcript link moves it to a line i
   expect(await pages.documents()).toBe(documents);
 });
 
-test("the original takes the tab while the plugin fails and for a thread's edit request", async ({ page }) => {
+test("the original takes the tab while the plugin fails, and a thread's edit request goes to the page", async ({ page }) => {
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
@@ -91,8 +92,9 @@ test("the original takes the tab while the plugin fails and for a thread's edit 
   await expect(file(page)).toHaveCount(0);
 
   await run("s-r1", "file.open", { path: FILE, edit: "true", line: "3", note: "Name it" });
-  await expect(page.getByTestId("file-request")).toContainText("Name it");
-  await expect(page.getByTestId("native-page")).toHaveCount(0);
+  await expect(viewer(page).locator("#ask")).toHaveText("asked: Name it, to edit");
+  await expect(viewer(page).locator("#place")).toHaveText("line 3, jumps 2");
+  await expect(file(page)).toHaveCount(0);
 });
 
 /**

@@ -32,12 +32,14 @@ test("the header's words", () => {
   expect(["", "a", "a\n", "a\nb"].map(countLines)).toEqual(["0 lines", "1 line", "1 line", "2 lines"]);
   expect(["2026-01-01T10:00:00Z", "2026-01-01T09:15:00Z", "2025-12-31T10:00:00Z", "2025-12-01T10:00:00Z"].map((t) => ago(t, Date.parse("2026-01-01T10:00:20Z"))))
     .toEqual(["saved just now", "saved 45m ago", "saved 24h ago", "saved 31d ago"]);
-  expect(shownFolder("/r/x/src/a.ts", "src/a.ts", false)).toBe("src/");
-  expect(shownFolder("/r/x/a.ts", "a.ts", false)).toBe("");
-  expect(shownFolder("/Users/me/notes/a.md", undefined, false)).toBe("~/notes/");
-  expect(shownFolder("/Users/me/a.md", undefined, false)).toBe("~/");
-  expect(shownFolder("/tmp/a.md", undefined, true)).toBe("/tmp/");
-  expect(shownFolder("/a.md", undefined, true)).toBe("/");
+  expect(shownFolder("/r/x/src/a.ts", "src/a.ts", false, "/Users/me")).toBe("src/");
+  expect(shownFolder("/r/x/a.ts", "a.ts", false, "/Users/me")).toBe("");
+  expect(shownFolder("/Users/me/notes/a.md", undefined, false, "/Users/me")).toBe("~/notes/");
+  expect(shownFolder("/Users/me/a.md", undefined, false, "/Users/me")).toBe("~/");
+  expect(shownFolder("/Users/other/a.md", undefined, false, "/Users/me")).toBe("/Users/other/");
+  expect(shownFolder("/Users/me/notes/a.md", undefined, false, "")).toBe("/Users/me/notes/");
+  expect(shownFolder("/tmp/a.md", undefined, true, "/Users/me")).toBe("/tmp/");
+  expect(shownFolder("/a.md", undefined, true, "/Users/me")).toBe("/");
 });
 
 test("a table has every cell: of a row that is longer than the first, and of a .TSV", () => {

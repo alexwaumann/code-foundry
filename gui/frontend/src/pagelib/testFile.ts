@@ -15,6 +15,8 @@ export function fakeFile(first: string | Uint8Array, most = 1024 * 1024) {
     onRead: () => {},
     etag: () => String(etag),
     size: () => bytes.length,
+    /** Whether the app's editor takes it (internal/fsx/editable.go): text, whole in one read, all of it UTF-8. */
+    editable: () => !bytes.includes(0) && bytes.length <= most && (() => { try { text.decode(bytes); return true; } catch { return false; } })(),
     write(next: string | Uint8Array) {
       bytes = new Uint8Array(typeof next === "string" ? new TextEncoder().encode(next) : next);
       etag++;
