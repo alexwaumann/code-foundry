@@ -11,7 +11,19 @@
  * edge) and merging a pane into another (pane.move --into). The tabs these close themselves ask
  * through their own surface (shell/closeTab.ts). Not asked, as the page stays: a pane moved whole
  * (beside a pane, to an edge, trading places, to another space with its own tabs), a tab moved
- * within its strip, a space switch, and a thread run in another checkout (thread.move).
+ * within its strip or split off a pane it is alone in, a space switch, and a thread run in another
+ * checkout (thread.move).
+ *
+ * Under Threads open as Panes or Single a pane shows one thread, and a thread or composer that
+ * opens takes the place of one, which closes with its linked tabs (internal/layout modes.go); in
+ * every mode a preview takes the place of the space's last one (preview.go). Which thread that is,
+ * the daemon decides, and a copy of its rules here would go wrong unseen when they change. So these
+ * ask broadly, about every tab with such text that closes with its thread: thread.open (unless its
+ * thread's tab is open), composer.open, thread.next (not among waiting, which opens a popup),
+ * thread.diff, terminal.open, terminal.quick and terminal.cycle (unless the thread of their tab or
+ * terminal is open), and a thread's tab or a composer moved into another pane. Under Tabs only a
+ * preview's open asks, about the last preview's tabs. A Discard that then discards nothing leaves
+ * the tab and its text.
  *
  * Text Code Foundry holds asks nothing here: it comes back with the tab. Only the window's own
  * calls ask (stores/commandGuards.ts); the daemon's own snoozes (threads.auto_save_after), and a
@@ -20,13 +32,18 @@
 import type { UiContextView } from "@/api/command";
 import type { LineageData } from "@/lib/lineage";
 import { threadTargets } from "@/lib/threadBatch";
+import { THREADS_OPEN_AS_KEY, threadLikeKind, threadsOpenAsOf } from "@/shell/threadsOpenAs";
 import { registerCommandGuard } from "./commandGuards";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { confirmDropUnheld, isUnheld } from "./pageUnheld";
+import { useSettingsStore } from "./settings";
+import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
 
 type Args = Readonly<Record<string, string>>;
 type Layout = Pick<LayoutState, "currentSpaceId" | "spaceOrder" | "spaces" | "panes" | "tabs" | "threads" | "defaultSpaceId">;
+type Takes = (tab: TabEntry) => boolean;
+const NOTHING: Takes = () => false;
 
 /**
  * Asks first about each tab that `goes` takes out of its pane whose page has such text; then
@@ -175,15 +192,23 @@ function closedAlongside(l: Layout, closed: readonly TabEntry[], keep = ""): (ta
 export function tabMoveTakes(args: Args, l: Layout): (tab: TabEntry) => boolean {
   const moved = args.tab ? l.tabs[args.tab] : focusedTab(l);
   if (!moved) return () => false;
-  return (tab) => tab.id === moved.id && leavesPane(args, moved, l);
+  const joins = args.beside || args.edge || args.outer ? NOTHING : joinTakes(moved, args.pane ?? "");
+  return (tab) => (tab.id === moved.id && leavesPane(args, moved, l)) || joins(tab);
 }
 
 function leavesPane(args: Args, tab: TabEntry, l: Layout): boolean {
-  if (["beside", "edge", "outer"].some((k) => (args[k] ?? "") !== "")) return true;
+  if (args.outer) return true;
+  // A pane's only tab split off its own pane (--edge alone, or --beside that pane) is refused.
+  if (args.beside || args.edge) return (l.panes[tab.paneId]?.tabIds.length ?? 0) > 1 || (!!args.beside && paneOfRef(args.beside, l) !== tab.paneId);
   if (args.pane) return args.pane !== tab.paneId;
   if (!args.space) return false; // no place: the daemon refuses it
   const to = spaceByRef(args.space, l);
   return to !== "" && !(to === spaceOfTab(l, tab) && l.spaces[to]?.focus === tab.paneId);
+}
+
+/** The pane a --beside names, as the daemon reads it (internal/command paneOf): a pane, a tab's, or an open thread's. */
+function paneOfRef(ref: string, l: Layout): string {
+  return l.panes[ref] ? ref : (l.tabs[ref]?.paneId ?? threadTab(l, ref)?.paneId ?? "");
 }
 
 /**
@@ -195,7 +220,10 @@ function leavesPane(args: Args, tab: TabEntry, l: Layout): boolean {
 export function paneMoveTakes(args: Args, l: Layout): (tab: TabEntry) => boolean {
   const pane = l.panes[args.pane || (l.spaces[l.currentSpaceId]?.focus ?? "")];
   if (!pane) return () => false;
-  if (args.into) return (tab) => args.into !== pane.id && tab.paneId === pane.id;
+  if (args.into) {
+    const joins = joinTakes(pane.tabIds.map((id) => l.tabs[id]).find((t) => threadLikeKind(t?.kind)), args.into);
+    return (tab) => (args.into !== pane.id && tab.paneId === pane.id) || joins(tab);
+  }
   if (!args.space) return () => false;
   const to = spaceByRef(args.space, l);
   if (!to || to === pane.spaceId) return () => false;
@@ -206,8 +234,41 @@ export function paneMoveTakes(args: Args, l: Layout): (tab: TabEntry) => boolean
   return (tab) => tab.paneId !== pane.id && tab.kind !== "thread" && threads.has(tab.thread) && spaceOfTab(l, tab) === pane.spaceId;
 }
 
+/** Threads open as Panes or Single: a thread or composer that opens takes the place of a pane's thread. */
+const replaces = (): boolean => threadsOpenAsOf(useSettingsStore.getState().snapshot?.values[THREADS_OPEN_AS_KEY]) !== "tabs";
+
+/** A tab that goes when its thread's tab closes: linked, with "Closes with thread" on. */
+const closesWithThread: Takes = (tab) => tab.thread !== "" && tab.kind !== "thread" && tab.stays !== true;
+
+/**
+ * What an open of thread `id` may put away, asked broadly (see the top): nothing when its tab is
+ * open; under Panes and Single every tab that closes with its thread; under Tabs, for a preview,
+ * the tabs of the last preview. "" is a composer, or a thread the command does not name.
+ */
+function opensTakes(l: Layout, id: string, preview = false): Takes {
+  if (id !== "" && threadTab(l, id)) return NOTHING;
+  if (replaces()) return closesWithThread;
+  return preview ? goesWith(l, Object.values(l.tabs).flatMap((t) => (t.kind === "thread" && t.preview ? [t.thread] : [])), closesFrom(l)) : NOTHING;
+}
+
+/** A thread's tab or a composer moved into another pane, which under Panes and Single then closes its thread (modes.go conform). */
+function joinTakes(moved: TabEntry | undefined, into: string): Takes {
+  return moved && threadLikeKind(moved.kind) && into !== "" && into !== moved.paneId && replaces() ? closesWithThread : NOTHING;
+}
+
+/** An open of the thread of the command's tab or terminal; nothing for none, which the daemon refuses. */
+const ofThread = (l: Layout, id: string | undefined): Takes => (id ? opensTakes(l, id) : NOTHING);
+const tabThread = (args: Args, l: Layout): string | undefined => (args.tab ? l.tabs[args.tab] : focusedTab(l))?.thread;
+
 /** Each command, and what it would take out of its pane; asked only when such a tab is among them. */
 const TAKES: Readonly<Record<string, (args: Args, ctx: UiContextView, l: Layout) => (tab: TabEntry) => boolean>> = {
+  "thread.open": (args, ctx, l) => opensTakes(l, threadTargets({ thread: args.thread ?? "" }, ctx, lineage())[0] ?? "", args.preview === "true"),
+  "composer.open": (_args, _ctx, l) => opensTakes(l, ""),
+  "thread.next": (args, _ctx, l) => (args.among === "waiting" ? NOTHING : opensTakes(l, "")),
+  "thread.diff": (args, _ctx, l) => ofThread(l, tabThread(args, l)),
+  "terminal.cycle": (args, _ctx, l) => ofThread(l, tabThread(args, l)),
+  "terminal.quick": (args, ctx, l) => ofThread(l, args.thread ? threadTargets({ thread: args.thread }, ctx, lineage())[0] : tabThread({}, l)),
+  "terminal.open": (args, _ctx, l) => ofThread(l, useTerminalsStore.getState().byId[args.terminal ?? ""]?.labels.thread),
   "thread.snooze": snoozeTakes,
   "thread.space.move": spaceMoveTakes,
   "tab.close": tabCloseTakes,

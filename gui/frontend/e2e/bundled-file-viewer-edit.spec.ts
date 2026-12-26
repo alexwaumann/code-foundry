@@ -256,6 +256,28 @@ test("such text asks before a snooze puts its tab away, and Keep editing keeps i
   await expect.poll(snoozes).toBe(1);
 });
 
+// Which opens ask, and under which mode: src/stores/unheldGuards.test.ts.
+test("such text asks before another thread opens in its thread's place, and Keep editing keeps it", async ({ page }) => {
+  // A reset is a new home, which opens threads as Panes: a click replaces the thread shown.
+  await typed(page);
+  await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+  await typeAt(page, 2, " # mine");
+  await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+  const click = async () => {
+    await row(page, "s:s-1").click();
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+  };
+  const opens = async () => (await invocations()).filter((c) => c.name === "thread.open" && c.args.thread === "s-1").length;
+  await click();
+  await page.getByTestId("confirm-cancel").click();
+  await expect(line(page, 2)).toHaveText("host = \"a\" # mine");
+  expect(await opens()).toBe(0);
+  await click();
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  await expect.poll(opens).toBe(1);
+});
+
 test.describe("the text typed in the page is taken up again", () => {
   test("after the window reloads", async ({ page }) => {
     await typed(page);
