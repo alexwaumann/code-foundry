@@ -231,6 +231,31 @@ test("text typed while another tab's is newer keeps the tab's dot, and the tab a
   expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
 });
 
+// Which snoozes, closes and moves ask, and which keep the page: src/stores/unheldGuards.test.ts.
+test("such text asks before a snooze puts its tab away, and Keep editing keeps it in the page", async ({ page }) => {
+  await typed(page);
+  await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+  await typeAt(page, 2, " # mine");
+  await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+  // A snooze from the thread's row, while its File tab is in front.
+  const snooze = async () => {
+    const r = row(page, "s:s-r1");
+    await r.hover();
+    await r.getByTestId("row-snooze").click();
+    await page.getByTestId("row-snooze-menu").getByTestId("snooze-preset").first().click();
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+  };
+  const snoozes = async () => (await invocations()).filter((c) => c.name === "thread.snooze").length;
+  await snooze();
+  await page.getByTestId("confirm-cancel").click();
+  await expect(line(page, 2)).toHaveText("host = \"a\" # mine");
+  expect(await snoozes()).toBe(0);
+  await snooze();
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  await expect.poll(snoozes).toBe(1);
+});
+
 test.describe("the text typed in the page is taken up again", () => {
   test("after the window reloads", async ({ page }) => {
     await typed(page);

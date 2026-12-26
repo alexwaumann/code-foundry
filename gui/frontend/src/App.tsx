@@ -42,6 +42,7 @@ import { useUiStore, type FocusRegion } from "@/stores/ui";
 import { startViewSync } from "@/stores/views";
 import { startUnsavedSync } from "@/stores/fileEdit";
 import { startFileEditGuards } from "@/stores/fileEditGuards";
+import { startUnheldGuards } from "@/stores/unheldGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startEmberResetSync } from "@/stores/emberReset";
 import { startNextThread } from "@/stores/nextThread";
@@ -90,6 +91,8 @@ function startApp(): () => void {
     // The sidebar's order for the daemon, which chooses thread.next by it.
     startSidebarReport(),
     startFileEditGuards(),
+    // Text only a page has asks before a snooze or a move takes its tab out of its pane.
+    startUnheldGuards(),
     // The unsaved text of File tabs, which the daemon holds: handed in again after it restarts.
     startUnsavedSync(),
     startWelcomeSync(),

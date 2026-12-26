@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { UiContextView } from "@/api/command";
+import type { LayoutTabView } from "@/api/layout";
+import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
+import { guardCommand } from "./commandGuards";
+import { answerConfirm, useConfirmStore } from "./confirm";
+import { markUnheld } from "./pageUnheld";
+import { useThreadsStore } from "./threads";
+import { spaceByRef, startUnheldGuards } from "./unheldGuards";
+
+// Main: threads s-1 and s-3 in p-1; in p-2 s-1's file (f-1), one of s-1's that stays (f-2), s-3's
+// (f-3) and one of s-2's (f-c), a thread s-1 made, whose own tab is not open; an unlinked file in
+// p-3. Other: thread s-4 in p-b.
+const file = (id: string, thread: string, stays = false): LayoutTabView => tab(id, "file", thread, { name: `${id}.txt`, stays });
+const MAIN = () =>
+  space(row("r-1", [pane("p-1", [tab("t-s1", "thread", "s-1"), tab("t-s3", "thread", "s-3")]), pane("p-2", [file("f-1", "s-1"), file("f-2", "s-1", true), file("f-3", "s-3"), file("f-c", "s-2")]), pane("p-3", [file("f-u", "")])]), "p-2", { id: "sp-a", name: "Main" });
+const OTHER = (tabs: LayoutTabView[] = [tab("t-s4", "thread", "s-4")]) => space(pane("p-b", tabs), "p-b", { id: "sp-b", name: "Other" });
+
+async function seed(other?: LayoutTabView[]): Promise<void> {
+  const l = layoutOf([MAIN(), OTHER(other)], 3);
+  const home = (threadId: string, spaceId: string) => ({ threadId, spaceId, quick: null, remembered: [], rememberedPaneId: "", info: null });
+  await seedLayout({ ...l, threads: [home("s-1", "sp-a"), home("s-2", "sp-a"), home("s-3", "sp-a"), home("s-4", "sp-b")] });
+}
+
+const thread = (id: string, createdBy = "") => ({ id, name: `Thread ${id}`, archivedAtMs: null, createdBy });
+const ctx = { activeThreadId: "s-1" } as UiContextView;
+const marks: (() => void)[] = [];
+/** These tabs' pages hold text Code Foundry does not. */
+const unheld = (...ids: string[]) => {
+  for (const id of ids) marks.push(markUnheld(id));
+};
+
+let stop = () => {};
+beforeEach(async () => {
+  await seed();
+  useThreadsStore.setState({ order: ["s-1", "s-3", "s-4"], byId: { "s-1": thread("s-1"), "s-2": thread("s-2", "s-1"), "s-3": thread("s-3"), "s-4": thread("s-4") } as never });
+  stop = startUnheldGuards();
+});
+
+afterEach(() => {
+  stop();
+  for (const unmark of marks.splice(0)) unmark();
+  useConfirmStore.setState({ pending: null });
+});
+
+/** The questions a command asks, in turn, answered with Keep editing at `keepAt` (else Discard each); then whether it ran. */
+async function questions(name: string, args: Record<string, string>, keepAt = -1): Promise<{ titles: string[]; ran: boolean }> {
+  const titles: string[] = [];
+  const answer = guardCommand(name, args, ctx);
+  if (answer === true) return { titles, ran: true };
+  let last: unknown = null;
+  const take = () => {
+    const p = useConfirmStore.getState().pending;
+    if (!p || p === last) return;
+    last = p;
+    titles.push(p.title);
+    const yes = titles.length - 1 !== keepAt;
+    queueMicrotask(() => {
+      answerConfirm(yes);
+    });
+  };
+  const unsub = useConfirmStore.subscribe(take);
+  take();
+  try {
+    return { titles, ran: await answer };
+  } finally {
+    unsub();
+  }
+}
+
+const ask = (id: string) => `Discard the edits in ${id}.txt?`;
+
+describe("snoozing a thread", () => {
+  it("asks about its linked tabs that hold such text, not those that stay or another thread's; Keep editing stops it", async () => {
+    unheld("f-1", "f-2", "f-u");
+    expect(await questions("thread.snooze", { thread: "s-1", at: "2h" })).toEqual({ titles: [ask("f-1")], ran: true });
+    expect(await questions("thread.snooze", { save: "true" }, 0)).toEqual({ titles: [ask("f-1")], ran: false });
+    expect(await questions("thread.snooze", { thread: "s-3" })).toEqual({ titles: [], ran: true });
+  });
+
+  it("asks nothing for text Code Foundry holds, nor when a snooze ends", () => {
+    expect(guardCommand("thread.snooze", { thread: "s-1" }, ctx)).toBe(true);
+    unheld("f-1");
+    expect(guardCommand("thread.snooze", { thread: "s-1", snoozed: "false" }, ctx)).toBe(true);
+  });
+
+  it("asks about each of several threads' tabs in turn", async () => {
+    unheld("f-1", "f-3");
+    expect(await questions("thread.snooze", { thread: "s-1,s-3" })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+  });
+
+  it("takes a child's linked tab with its lead, unless the child's own tab stays open in the space", async () => {
+    unheld("f-c");
+    expect(await questions("thread.snooze", { thread: "s-1" })).toEqual({ titles: [ask("f-c")], ran: true });
+    await seedLayout(layoutOf([space(row("r-1", [pane("p-1", [tab("t-s1", "thread", "s-1"), tab("t-s2", "thread", "s-2")]), pane("p-2", [file("f-c", "s-2")])]), "p-1", { id: "sp-a", name: "Main" })], 4));
+    expect(guardCommand("thread.snooze", { thread: "s-1" }, ctx)).toBe(true);
+  });
+});
+
+describe("closing a thread's tab", () => {
+  it("asks about the linked tabs it puts away: by its tab, --thread, --others and its pane's close", async () => {
+    unheld("f-1");
+    for (const args of [{ tab: "t-s1" }, { thread: "s-1" }, { thread: "active" }, { tab: "t-s3", others: "true" }] as Record<string, string>[]) {
+      expect(await questions("tab.close", args), JSON.stringify(args)).toEqual({ titles: [ask("f-1")], ran: true });
+    }
+    expect(await questions("pane.close", { pane: "p-1" })).toEqual({ titles: [ask("f-1")], ran: true });
+  });
+
+  it("leaves the tabs it closes itself to their own question, and asks nothing for a close of no thread", () => {
+    unheld("f-1", "f-u");
+    expect(guardCommand("tab.close", { tab: "f-1" }, ctx)).toBe(true);
+    expect(guardCommand("tab.close", { tab: "f-2", others: "true" }, ctx)).toBe(true);
+    expect(guardCommand("tab.close", {}, ctx)).toBe(true); // the focused tab: f-1
+    expect(guardCommand("pane.close", { pane: "p-2" }, ctx)).toBe(true);
+    expect(guardCommand("tab.close", { tab: "t-s3" }, ctx)).toBe(true);
+  });
+});
+
+describe("moving a thread to another space", () => {
+  it("asks about the linked tabs it takes along; to its own space or one that is not, nothing", async () => {
+    unheld("f-1");
+    expect(await questions("thread.space.move", { thread: "s-1", space: "Other" }, 0)).toEqual({ titles: [ask("f-1")], ran: false });
+    expect(await questions("thread.space.move", { thread: "s-1,s-3", space: "sp-b" })).toEqual({ titles: [ask("f-1")], ran: true });
+    expect(guardCommand("thread.space.move", { thread: "s-1", space: "Main" }, ctx)).toBe(true);
+    expect(guardCommand("thread.space.move", { thread: "s-1", space: "Nowhere" }, ctx)).toBe(true);
+  });
+});
+
+describe("moving a tab", () => {
+  it("asks when it leaves its pane: into another, a split, an edge, another space", async () => {
+    unheld("f-1");
+    for (const args of [{ tab: "f-1", pane: "p-1" }, { tab: "f-1", beside: "p-1", edge: "left" }, { tab: "f-1", edge: "right" }, { tab: "f-1", outer: "top" }, { tab: "f-1", space: "Other" }, { edge: "bottom" }] as Record<string, string>[]) {
+      expect(await questions("tab.move", args), JSON.stringify(args)).toEqual({ titles: [ask("f-1")], ran: true });
+    }
+  });
+
+  it("asks nothing when it stays in its pane's strip, or for another tab", () => {
+    unheld("f-1");
+    expect(guardCommand("tab.move", { tab: "f-1", pane: "p-2", index: "2" }, ctx)).toBe(true);
+    expect(guardCommand("tab.move", { tab: "f-1", space: "Main" }, ctx)).toBe(true); // its space's focused pane is its own
+    expect(guardCommand("tab.move", { tab: "f-3", pane: "p-1" }, ctx)).toBe(true);
+  });
+});
+
+describe("moving a pane", () => {
+  it("asks when its tabs join another pane, and for the threads' linked tabs a move to another space takes along", async () => {
+    unheld("f-1", "f-3");
+    expect(await questions("pane.move", { pane: "p-2", into: "p-1" })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+    expect(await questions("pane.move", { pane: "p-1", space: "Other" })).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+  });
+
+  it("asks nothing when it moves whole: beside a pane, to an edge, trading places, to a space with its own tabs", () => {
+    unheld("f-1");
+    for (const args of [{ pane: "p-2", beside: "p-3", edge: "right" }, { pane: "p-2", outer: "left" }, { pane: "p-2", direction: "left" }, { pane: "p-2", space: "Other" }, { space: "Other" }] as Record<string, string>[]) {
+      expect(guardCommand("pane.move", args, ctx), JSON.stringify(args)).toBe(true);
+    }
+  });
+});
+
+describe("spaceByRef", () => {
+  it("resolves an id, a name in any case, and a unique id suffix of four or more", async () => {
+    await seedLayout(layoutOf([space(null, "", { id: "sp-a1b2c3", name: "Main" }), space(null, "", { id: "sp-zzz9", name: "Review" })], 5));
+    const { useLayoutStore } = await import("./layout");
+    const l = useLayoutStore.getState();
+    expect([spaceByRef("sp-zzz9", l), spaceByRef("review", l), spaceByRef("b2c3", l), spaceByRef("zz9", l), spaceByRef("Nope", l)]).toEqual(["sp-zzz9", "sp-zzz9", "sp-a1b2c3", "", ""]);
+  });
+});
+
+describe("startUnheldGuards", () => {
+  it("its removal lets every command through", () => {
+    unheld("f-1");
+    stop();
+    for (const [name, args] of [["thread.snooze", { thread: "s-1" }], ["tab.move", { tab: "f-1", pane: "p-1" }], ["tab.close", { tab: "t-s1" }]] as const) {
+      expect(guardCommand(name, args, ctx), name).toBe(true);
+    }
+  });
+});
