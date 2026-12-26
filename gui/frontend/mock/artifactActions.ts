@@ -1,8 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { pageOperations } from "../src/api/pageOperations";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import type { CallFrontendRequest, CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { diffRefused } from "./diffShow";
@@ -102,8 +100,8 @@ export function checkedArgs(name: string, json: string, thread?: string, plugin?
 export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string; afterClick?: boolean };
 const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {}, by.afterClick ? { afterClick: true } : {});
 
-/** An action that is done, or that asks first. */
-export interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
+/** An action that is done, or that asks first: what it says, its result as JSON, and its exit code. */
+export interface Outcome extends Pick<Destination, "question"> { result?: { message?: string; dataJson?: string; exitCode?: number } }
 
 // One call as internal/store/plugin runs it: yes is the user's answer to the question it had.
 // The page's own (said) answers a command's question alone.
@@ -199,29 +197,14 @@ export function running(world: World, name: string, args: Args, by: By, said: bo
     : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
 }
 
-/** CallFrontend for the actions of plugins' pages: what one asks is an answer, and the user's comes with a second call. */
-export function pluginPageActions(world: World) {
-  const questions = new Map<string, { of: string; run: Run }>();
-  return async ({ view, thread, file }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved"> & Partial<Pick<CallFrontendRequest, "interactive">>, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
-    const args = checkedArgs(req.command, req.argsJson, thread, view.split("/")[0]);
-    const of = JSON.stringify([view, req.command, args]);
-    const answered = questions.get(req.confirmationId);
-    if (req.confirmationId) {
-      if (answered?.of !== of) throw pageReadFailed("approval expired or does not match this action");
-      questions.delete(req.confirmationId);
-      if (!req.approved) return {};
-    }
-    // The window says whether the user's click started it (CallFrontendRequest.interactive).
-    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "", ...(file && { viewFile: file }), ...(req.interactive && { afterClick: true }) }, req.yes);
-    // One that has begun runs to its end and says how that was, though its page has gone.
-    try {
-      const { question, result = {} } = await run(req.approved, signal);
-      if (!question) return result;
-      const id = randomUUID();
-      questions.set(id, { of, run });
-      return { asked: true, confirmation: { ...question, id, caller: view.split("/")[0] ?? "" } };
-    } catch (err) {
-      throw pageCallError(err);
-    }
-  };
+/** plugin check's invoke (internal/api plugin_inspect.go): a plugin page's action run once, as the
+ * plugin store runs it for the page, whose question is told and kept by nobody. */
+export async function checkAct(world: World, { view, thread, file }: PageCaller, command: string, argsJson: string, signal: AbortSignal): Promise<{ asked: boolean; message?: string; dataJson?: string }> {
+  const args = checkedArgs(command, argsJson, thread, view.split("/")[0]);
+  try {
+    const { question, result = {} } = await running(world, command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "", ...(file && { viewFile: file }) }, false)(false, signal);
+    return question ? { asked: true } : { asked: false, ...result };
+  } catch (err) {
+    throw pageCallError(err);
+  }
 }

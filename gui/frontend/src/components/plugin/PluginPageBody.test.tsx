@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import * as notices from "@/lib/notify";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
+import { readPluginPage, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
+import { pageCall } from "@/test/pageActFake";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
 import { resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
@@ -17,7 +18,8 @@ import { useCacheablePage } from "@/shell/pageCache";
 import { useFileEditStore } from "@/stores/fileEdit";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), requestPageBackend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), readPluginPage: (await import("@/test/pageActFake")).pageCall, requestPageBackend: vi.fn() }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), ...(await import("@/test/pageActFake")).pageActFakes }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell/host")>()), retitleTab: vi.fn() }));
 vi.mock("@/shell/pageCache", async (orig) => {
@@ -85,7 +87,7 @@ beforeEach(() => {
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.mocked(reportPageErrors).mockReset().mockResolvedValue();
   vi.mocked(pagePreferences).mockReset().mockImplementation((instance) => Promise.resolve({ state: JSON.stringify({ of: instance }), shared: "" }));
-  for (const api of [callFrontend, documentFetch]) vi.mocked(api).mockReset();
+  for (const api of [readPluginPage, documentFetch]) vi.mocked(api).mockReset();
   watchDaemon.reset();
 });
 afterEach(() => {
@@ -242,12 +244,12 @@ it("runs no late call for the new target, whose version is the same, and answers
     { type: "cf:view:response", id: 5, result: cancelled },
     { type: "cf:view:response", id: 7, result: cancelled },
   ]);
-  for (const api of [callFrontend, documentFetch]) expect(api).not.toHaveBeenCalled();
+  for (const api of [readPluginPage, documentFetch]) expect(api).not.toHaveBeenCalled();
   expect(watchDaemon.streams).toEqual([]);
-  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
   receive(B, { ...call, type: "cf:view:read", id: 6, command: "diff.file" });
   await tick();
-  expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
+  expect(readPluginPage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
 });
 
 // A page that reads what it acts on for longer than the 2 s the window gives a message after the
@@ -259,13 +261,13 @@ it("lets a page act after a read of 3 s that the click started, and not after on
   for (const [n, present] of [[1, true], [3, false]] as const) {
     vi.advanceTimersByTime(2001);
     let done!: () => void;
-    vi.mocked(callFrontend).mockReturnValueOnce(new Promise((resolve) => { done = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: "text" }); }; }));
+    pageCall.mockReturnValueOnce(new Promise((resolve) => { done = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: "text" }); }; }));
     receive(A, { version: 1, type: "cf:view:read", id: n, command: "diff.file", args: {} }, { present });
     vi.advanceTimersByTime(3000);
     done();
     await tick();
     expect(answer(n)).toMatchObject({ ok: true });
-    vi.mocked(callFrontend).mockResolvedValueOnce({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+    pageCall.mockResolvedValueOnce({ ok: true, asked: false, exitCode: 0, message: "", data: null });
     receive(A, { version: 1, type: "cf:view:invoke", id: n + 1, command: "thread.pin", args: { pinned: true } }, { present: false });
     await tick();
   }
@@ -279,7 +281,7 @@ it("lets a page act after a read of 3 s that the click started, and not after on
 it("lets a view hand in its text without a click, and nothing after it", async () => {
   await opened();
   const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
-  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
   const call = { version: 1, type: "cf:view:invoke" };
   receive(A, { ...call, id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "e1" } }, { present: false });
   await tick();
@@ -290,14 +292,14 @@ it("lets a view hand in its text without a click, and nothing after it", async (
   await tick();
   expect(answer(1)).toMatchObject({ ok: true, data: { etag: "e2" } });
   for (const n of [2, 3, 4]) expect(answer(n)).toMatchObject({ ok: false, code: "gesture" });
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit"]);
+  expect(pageCall.mock.calls.map(([req]) => req.command)).toEqual(["file.edit"]);
   expect(requestPageBackend).not.toHaveBeenCalled();
   // After a click, the hand-in lets the save follow it, as the save of the skill's example does.
   receive(A, { ...call, id: 5, command: "file.edit", args: { path: "/w/a.ts", text: "more", etag: "e2" } });
   await tick();
   receive(A, { ...call, id: 6, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
   await tick();
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit", "file.write"]);
+  expect(pageCall.mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit", "file.write"]);
 });
 
 // What was typed just before the tab went behind another still reaches the daemon, which holds it
@@ -306,7 +308,7 @@ it("lets a view behind another tab hand in its text, and goes on with one on its
   const tab = await opened();
   const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
   let answered!: () => void;
-  vi.mocked(callFrontend).mockReturnValueOnce(new Promise((resolve) => { answered = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } }); }; }));
+  pageCall.mockReturnValueOnce(new Promise((resolve) => { answered = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } }); }; }));
   const call = { version: 1, type: "cf:view:invoke" };
   receive(A, { ...call, id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "e1" } });
   await tick();
@@ -315,13 +317,13 @@ it("lets a view behind another tab hand in its text, and goes on with one on its
   answered();
   await tick();
   expect(answer(1)).toMatchObject({ ok: true, data: { etag: "e2" } });
-  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e3" } });
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e3" } });
   receive(A, { ...call, id: 2, command: "file.edit", args: { path: "/w/a.ts", text: "typed more", etag: "e2" } }, { present: false });
   receive(A, { ...call, id: 3, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
   await tick();
   expect(answer(2)).toMatchObject({ ok: true, data: { etag: "e3" } });
   expect(answer(3)).toMatchObject({ ok: false, code: "unavailable" });
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit"]);
+  expect(pageCall.mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit"]);
 });
 
 // Its editor comes back as it was, with its undo. A page cannot keep itself loaded: only the user's
@@ -329,7 +331,7 @@ it("lets a view behind another tab hand in its text, and goes on with one on its
 it("keeps a document loaded while what the user typed in it is unsaved", async () => {
   await opened();
   const kept = () => vi.mocked(useCacheablePage).mock.lastCall?.[4];
-  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
   const edit = (id: number) => ({ version: 1, type: "cf:view:invoke", id, command: "file.edit", args: { path: "/w/a.ts", text: "typed " + String(id) } });
   // With no input, and after a click.
   receive(A, edit(1), { present: false });
@@ -367,7 +369,7 @@ it("hands a page the result of an action, a request or an element after what the
   watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
   receive(A, { type: "cf:view:watchResources", watches: [{ ...call, id: 1, command: "diff.file" }] });
   await vi.waitFor(() => { expect(posts("resource")).toHaveLength(1); });
-  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
   vi.mocked(requestPageBackend).mockResolvedValue({ ok: true, data: 1 });
   watchDaemon.settle = ({ number }) => number + 1;
   const calls = [
@@ -391,7 +393,7 @@ it("hands a page the result of an action, a request or an element after what the
 
   // A refused one says so at once.
   watchDaemon.settle = () => new Promise(() => {});
-  vi.mocked(callFrontend).mockRejectedValue(new Error("no"));
+  pageCall.mockRejectedValue(new Error("no"));
   receive(A, { ...call, type: "cf:view:invoke", id: 5, command: "thread.pin" });
   await vi.waitFor(() => { expect(posts("response").at(-1)).toMatchObject({ id: 5, result: { ok: false, error: "no" } }); });
   tab.unmount();
@@ -400,33 +402,33 @@ it("hands a page the result of an action, a request or an element after what the
 it("prefetches for the target in view, and ends that with it", async () => {
   const tab = await opened();
   vi.useFakeTimers();
-  vi.mocked(callFrontend).mockResolvedValue({} as never);
+  pageCall.mockResolvedValue({} as never);
   const sent = posts().length;
   // A hover's, which waits for the dwell.
   const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: String(id) } }, { present: false }); };
   ask(A, 1);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true, tabId: `tab ${A}` }]);
+  expect(pageCall.mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', prefetch: true, tabId: `tab ${A}` }]);
   ask(A, 2);
   tab.rerender(view(B));
   ask(A, 3);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(callFrontend).toHaveBeenCalledOnce();
+  expect(readPluginPage).toHaveBeenCalledOnce();
   expect(posts().slice(sent).filter((m) => m.type !== "cf:view:snapshot" && m.type !== "cf:view:enter")).toEqual([]);
 });
 
 it("prefetches at once what a pointer press asked for, and after the dwell what a key press did", async () => {
   await opened();
   vi.useFakeTimers();
-  vi.mocked(callFrontend).mockResolvedValue({} as never);
+  pageCall.mockResolvedValue({} as never);
   // Other commits than the test before's, which are still kept (PREFETCH_KEPT_MS).
   const ask = (id: number, key: boolean) => { receive(A, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: "pressed " + String(id) } }, { key }); };
   ask(1, false);
-  expect(callFrontend).toHaveBeenCalledOnce();
+  expect(readPluginPage).toHaveBeenCalledOnce();
   ask(2, true);
-  expect(callFrontend).toHaveBeenCalledOnce();
+  expect(readPluginPage).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(1000);
-  expect(callFrontend).toHaveBeenCalledTimes(2);
+  expect(readPluginPage).toHaveBeenCalledTimes(2);
 });
 
 it.each(["another target", "nothing"])("tells the user that the plugin's backend refused a request of a page that shows %s by now", async next => {
@@ -449,10 +451,10 @@ it.each(["another target", "nothing"])("tells the user that the plugin's backend
 
 it("ends what the old target has running", async () => {
   const tab = await opened();
-  vi.mocked(callFrontend).mockReturnValue(new Promise(() => {}));
+  pageCall.mockReturnValue(new Promise(() => {}));
   receive(A, { type: "cf:view:read", id: 1, version: 1, command: "diff.file", args: {} });
   await tick();
-  const signal = vi.mocked(callFrontend).mock.calls[0]?.[1];
+  const signal = pageCall.mock.calls[0]?.[1];
   expect(signal?.aborted).toBe(false);
   tab.rerender(view(B));
   await tick();

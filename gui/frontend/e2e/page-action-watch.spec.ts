@@ -63,12 +63,11 @@ async function openPage(page: Page, kind: string, params: Record<string, string>
 
 /**
  * Lets the values of the page's watches come last of all: once it is called, the stream is held
- * until what tells the window how far they must be has gone to it, so after the action's own reply.
- * For a plugin's page, whose acts go through PluginService.CallFrontend, that is the daemon's answer
- * about them (DataService/Settle). An HTML file's act is CommandService/Invoke with the gesture, and
- * its reply brings the number itself: then the page asks no Settle (`settles` stays 0).
+ * until the action's own reply has gone to the window. A page's act is CommandService/Invoke with
+ * the gesture, for a plugin's page and an HTML file alike, and its reply brings how far the watches
+ * must be: the page asks no Settle (`settles` stays 0).
  */
-async function valuesLast(page: Page, after: "settle" | "act") {
+async function valuesLast(page: Page) {
   let held: (() => void)[] | undefined;
   const release = () => {
     for (const send of held ?? []) send();
@@ -84,16 +83,13 @@ async function valuesLast(page: Page, after: "settle" | "act") {
   await page.route(/\.DataService\/Settle$/, async (route) => {
     asked.settles++;
     await route.fulfill({ response: await route.fetch() });
-    if (after === "settle") release();
   });
-  if (after === "act") {
-    await page.route(/\.CommandService\/Invoke$/, async (route) => {
-      const body = route.request().postDataBuffer();
-      if (!body || !fromBinary(InvokeCommandRequestSchema, body).gesture) return route.continue();
-      await route.fulfill({ response: await route.fetch() });
-      release();
-    });
-  }
+  await page.route(/\.CommandService\/Invoke$/, async (route) => {
+    const body = route.request().postDataBuffer();
+    if (!body || !fromBinary(InvokeCommandRequestSchema, body).gesture) return route.continue();
+    await route.fulfill({ response: await route.fetch() });
+    release();
+  });
   return { hold: () => { held = []; }, asked };
 }
 
@@ -119,16 +115,16 @@ test("a plugin's page has drawn what its action changed once the action resolves
     "ui/index.html": PLUGIN,
     "plugin.json": JSON.stringify({ name: "renamer", displayName: "Renamer", version: "0.1.0", protocol: 2, surfaces: [{ id: "name", title: "Name", scope: "thread", entry: "ui/index.html" }] }),
   });
-  // Settle until PR 10 puts a plugin page's acts on Command.Invoke.
-  const { hold } = await valuesLast(page, "settle");
+  const { hold, asked } = await valuesLast(page);
   await openPage(page, "plugin.renamer.name", {});
   await renames(page.frameLocator('[data-testid="native-page"]'), hold);
+  expect(asked.settles).toBe(0);
 });
 
 test("a trusted HTML file has drawn what its action changed once the action resolves", async ({ page }) => {
   const path = "/Users/dev/notes/rename.html";
   await mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(FILE)}`);
-  const { hold, asked } = await valuesLast(page, "act");
+  const { hold, asked } = await valuesLast(page);
   await openPage(page, "file", { project: "repo-cf", base: CF, path });
   await page.getByTestId("page-trust").click();
   await page.getByRole("button", { name: "Trust page", exact: true }).click();

@@ -65,20 +65,28 @@ func TestInvokeWithYes(t *testing.T) {
 
 // A plugin page's yes reaches the store as the page said it, and the CLI's --yes does.
 func TestPluginPageWithYes(t *testing.T) {
+	heard := 0
 	said := func(want bool) func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error) {
 		return func(_ context.Context, c plugin.FrontendCall) (plugin.FrontendResult, error) {
+			heard++
 			if c.Yes != want || c.Approved || c.Command != "pr.merge" {
 				t.Errorf("call %+v, want yes = %v", c, want)
 			}
 			return plugin.FrontendResult{}, nil
 		}
 	}
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
+	cmd := NewCommand(command.NewRegistry()).WithPageReads(NewPage(nil, "", nil).WithPlugins(h))
+	window := capability.WithCaller(t.Context(), capability.Caller{Window: true})
 	for _, yes := range []bool{true, false} {
 		surfaces.Call = said(yes)
-		if _, err := c.CallFrontend(t.Context(), connect.NewRequest(&v1.CallFrontendRequest{Instance: "board", Command: "pr.merge", Interactive: true, Yes: yes})); err != nil {
+		req := &v1.InvokeCommandRequest{Name: "pr.merge", Page: pluginRef("board", "b", 1), ArgsJson: "{}", Gesture: true, Yes: yes}
+		if _, err := cmd.Invoke(window, connect.NewRequest(req)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if heard != 2 {
+		t.Fatalf("the store heard %d of the page's two acts", heard)
 	}
 
 	const key = "demo/main/thread:s-1"

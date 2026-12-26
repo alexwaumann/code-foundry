@@ -8,7 +8,8 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { isOwnTab, ownRuns, pluginPageActions } from "./artifactActions";
+import { isOwnTab, ownRuns } from "./artifactActions";
+import { pageActs } from "./pageAct";
 import { launches } from "./artifactApps";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
@@ -59,13 +60,16 @@ function fixture() {
   async function approve(requestId: string, allow = true) {
     return await invokeForPage(world, create(InvokeCommandRequestSchema, { page: page(), answer: { requestId, allow } }), ctx.signal);
   }
-  /** The same action from a plugin's page in the thread s-2. */
-  const act = pluginPageActions(world);
-  const plugin = (confirmationId = "", approved = false) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
-    { command: "pr.revert", argsJson: '{"repo":"org/repo","number":7}', yes: false, confirmationId, approved }, ctx.signal);
-  const open = (args: object) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
-    { command: "plugin.open", argsJson: JSON.stringify(args), yes: false, confirmationId: "", approved: false }, ctx.signal);
-  return { run, invoke, decide, approve, events, apply, submit, plugin, open };
+  /** The same action from a plugin's page in the thread s-2, and the window's answer to its question. */
+  const acts = pageActs(world);
+  const board = { instance: "prs/board", binding: "b" };
+  const plugin = () => acts.actPlugin({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
+    board, { name: "pr.revert", argsJson: '{"repo":"org/repo","number":7}', yes: false }, ctx.signal);
+  const open = (args: object) => acts.actPlugin({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
+    board, { name: "plugin.open", argsJson: JSON.stringify(args), yes: false }, ctx.signal);
+  const answerPlugin = (requestId: string, allow: boolean) =>
+    acts.answer(create(PageRefSchema, { page: { case: "plugin", value: { ...board, version: 1n } } }), requestId, allow, "", ctx.signal);
+  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open };
 }
 
 /** The question of a reply that asks one. */
@@ -141,15 +145,18 @@ it("says how an action ended whose page has changed meanwhile, and nothing more"
   await expect(during(() => { throw new CommandError("unavailable", "the branch is protected"); })).rejects.toMatchObject({ code: Code.FailedPrecondition });
 });
 
-it("asks for a plugin's page with one call, and takes the answer with the next", async () => {
-  const { plugin, invoke } = fixture();
-  const asks = await plugin();
-  expect(asks).toEqual({ asked: true, confirmation: expect.objectContaining({ title: "Revert", caller: "prs" }) as object });
-  expect(await plugin(asks.confirmation?.id)).toEqual({});
-  await expect(plugin(asks.confirmation?.id, true)).rejects.toMatchObject({ code: Code.FailedPrecondition });
+it("asks for a plugin's page with its act, and takes the window's answer", async () => {
+  const { plugin, answerPlugin, invoke } = fixture();
+  const q = asked(await plugin());
+  expect(q).toMatchObject({ title: "Revert", caller: "prs" });
+  expect(await answerPlugin(q.id, false)).toEqual({});
+  await expect(answerPlugin(q.id, true)).rejects.toMatchObject({ code: Code.NotFound });
   expect(invoke).toHaveBeenCalledTimes(1);
-  expect(await plugin((await plugin()).confirmation?.id, true)).toEqual({ message: "private", dataJson: '{"number":8}' });
-  expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2" }), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
+  // A plugin's page asks again right after a no: it asks only after a press that the no ended.
+  const again = asked(await plugin());
+  expect(await answerPlugin(again.id, true)).toEqual(done("private", '{"number":8}'));
+  // The window's act comes after the page's click, so the command may open the app's dialogs.
+  expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2", afterClick: true }), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
 });
 
 it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {

@@ -16,13 +16,16 @@ import { goQuote } from "./invoke";
 import { isPluginCommand, pageCommandArgs, pluginCommand } from "./pageCommand";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { actSettled } from "./pageWatches";
+import type { PageCaller } from "./pageResources";
 import type { World } from "./world";
 
 type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
 
 const ASK_TIME = 120_000, GAP = 5_000, NOES = 3;
 
-interface Ask { page: string; who: string; caller: string; name: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
+/** `page` is whose count it is in, `who` the page that may answer it. `pressed`: a plugin's page, which asks
+ * only after a press that a no ends, so its noes hold nothing back (internal/api pageAsker). */
+interface Ask { page: string; who: string; pressed: boolean; caller: string; name: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
 
 /** The acts of pages and their questions, in memory as the daemon keeps them. */
 export function pageActs(world: World) {
@@ -45,12 +48,12 @@ export function pageActs(world: World) {
     if (c?.open === id) c.open = "";
   };
   const said = (a: Ask) => {
-    count(a.page).noes.push(Date.now());
+    if (!a.pressed) count(a.page).noes.push(Date.now());
     a.end();
   };
 
   /** What the act did, or its question as asked; end lets go of what it held, once it is done. */
-  function settle({ page, who, caller, name, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
+  function settle({ page, who, pressed, caller, name, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
     const q = out.question;
     if (!q) {
       end();
@@ -67,7 +70,7 @@ export function pageActs(world: World) {
       throw pageCallError(pageReadFailed(why, "unavailable"));
     }
     const id = "pq-" + randomUUID();
-    const a: Ask = { page, who, caller, name, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
+    const a: Ask = { page, who, pressed, caller, name, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
     a.timer.unref();
     asks.set(id, a);
     c.open = id;
@@ -107,19 +110,21 @@ export function pageActs(world: World) {
       counts.clear();
       active.clear();
     },
+    /** A plugin's page's act, as the caller that the plugin store says it is: in its mount's context. A refusal is
+     * a rejection, as the RPC's is. */
+    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { settle?: string }, signal: AbortSignal): Promise<Response> {
+      if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
+      const plugin = caller.view.split("/")[0] ?? "";
+      const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
+      // The window's page act comes after the page's click (pageGesture).
+      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), afterClick: true }, req.yes);
+      // One open question for each mount, and no wait after a no.
+      const who = instance + "\0" + binding;
+      return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
+    },
     async act(ref: PageRef, req: InvokeCommandRequest, signal: AbortSignal): Promise<Response> {
       const page = ref.page;
-      if (page.case === "plugin") {
-        const thread = req.context?.activeThreadId ?? "";
-        if (thread) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
-        const caller = world.plugins.pageCaller(page.value, req.name, false, true);
-        const plugin = caller.view.split("/")[0] ?? "";
-        const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
-        // The window's page act comes after the page's click (pageGesture).
-        const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), afterClick: true }, req.yes);
-        const { instance, binding } = page.value;
-        return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle, signal);
-      }
+      if (page.case === "plugin") return this.actPlugin(world.plugins.pageCaller(page.value, req.name, false, true), page.value, req, signal);
       if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
       const doc = resolvedPage(page.value);
       const spec = pageOperations.get(req.name);
@@ -150,7 +155,7 @@ export function pageActs(world: World) {
         if (!calls.size) active.delete(document);
       };
       const caller = "Page " + JSON.stringify(basename(doc.path));
-      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), caller, name: req.name, run, check, end }, false, req.settle, signal);
+      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, name: req.name, run, check, end }, false, req.settle, signal);
     },
 
     async answer(ref: PageRef, requestId: string, allow: boolean, session: string, signal: AbortSignal): Promise<Response> {

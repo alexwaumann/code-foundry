@@ -79,8 +79,13 @@ func (q *question) step() pageStep {
 	}
 }
 
+// open asks q for the HTML page page, as who.
 func (q *question) open(s *pageAsks, page, who string, afterYes bool, gone ...context.Context) (string, error) {
-	id, _, err := s.open(page, who, afterYes, q.step(), func() { q.end.Add(1) }, gone...)
+	return q.openBy(s, pageAsker{page: page, who: who}, afterYes, gone...)
+}
+
+func (q *question) openBy(s *pageAsks, by pageAsker, afterYes bool, gone ...context.Context) (string, error) {
+	id, _, err := s.open(by, afterYes, q.step(), func() { q.end.Add(1) }, gone...)
 	return id, err
 }
 
@@ -184,6 +189,44 @@ func TestPageAsksThreeNoesAMinute(t *testing.T) {
 	}
 }
 
+// A plugin's page asks only after a press of the user's that a no ends, so no no holds its next
+// question back: not the user's, nor the time's, nor the page's end. It still has one open at a
+// time.
+func TestAPressedPageAsksAfterANo(t *testing.T) {
+	s, c := testAsks()
+	mount := pageAsker{page: "m", who: "m", pressed: true}
+	var q question
+	for n := range 4 {
+		id, err := q.openBy(s, mount, false)
+		if err != nil {
+			t.Fatalf("the question after %d noes: %v", n, err)
+		}
+		_, err = q.openBy(s, mount, false)
+		wantTooOften(t, err, "already has a question open")
+		if err := answer(t, s, id, "m", false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := q.openBy(s, mount, false); err != nil {
+		t.Fatal(err)
+	}
+	c.move(pageAskTime)
+	if q.no.Load() != 5 {
+		t.Fatalf("noes: %d, want the time's too", q.no.Load())
+	}
+	page, leave := context.WithCancel(t.Context())
+	if _, err := q.openBy(s, mount, false, page); err != nil {
+		t.Fatalf("the question after the time's no: %v", err)
+	}
+	leave()
+	for q.end.Load() != 6 {
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := q.openBy(s, mount, false); err != nil {
+		t.Fatalf("the question after the page's end: %v", err)
+	}
+}
+
 func TestPageAsksEndUnanswered(t *testing.T) {
 	s, c := testAsks()
 	var timed question
@@ -209,7 +252,7 @@ func TestPageAsksEndUnanswered(t *testing.T) {
 	var gone question
 	page, leave := context.WithCancel(t.Context())
 	ended := make(chan struct{})
-	id, _, err = s.open("p", "w", false, gone.step(), func() { close(ended) }, page)
+	id, _, err = s.open(pageAsker{page: "p", who: "w"}, false, gone.step(), func() { close(ended) }, page)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +275,7 @@ func TestPageAsksEndWithTheirYes(t *testing.T) {
 	var q question
 	step := q.step()
 	step.question.Expires = c.Now().Add(pageAskTime - 10*time.Second)
-	id, expires, err := s.open("p", "w", false, step, func() { q.end.Add(1) })
+	id, expires, err := s.open(pageAsker{page: "p", who: "w"}, false, step, func() { q.end.Add(1) })
 	if err != nil || !expires.Equal(step.question.Expires) {
 		t.Fatalf("shows %v, want %v: %v", expires, step.question.Expires, err)
 	}

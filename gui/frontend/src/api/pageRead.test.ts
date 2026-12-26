@@ -1,8 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { prefetchArtifactResource, readArtifactResource } from "./artifactResources";
-import { callFrontend } from "./plugin";
+import { actPage } from "./pageAct";
+import { pluginPageRef } from "./pageRef";
+import { readPluginPage } from "./plugin";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), prefetchResource: vi.fn(), callFrontend: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), prefetchResource: vi.fn() }));
 vi.mock("./endpoint", () => ({ daemon: { client: () => mocks } }));
 const signal = new AbortController().signal;
 
@@ -17,18 +19,18 @@ it("reads for an HTML page by the operation's name, with the page in the view th
   expect(mocks.prefetchResource).toHaveBeenLastCalledWith({ resource: "pr.list", argsJson: "{}", page: { page: { case: "html", value: { ...doc, viewId: "" } } } }, { signal });
 });
 
-it("reads for a plugin's page by the operation's name, and acts through CallFrontend", async () => {
+it("reads for a plugin's page by the operation's name, and acts as the page with the gesture", async () => {
   const page = { instance: "i", binding: "b", version: 3, tabId: "t" };
-  const ref = { page: { case: "plugin", value: { ...page, version: 3n } } };
+  const ref = pluginPageRef(page);
   mocks.invoke.mockResolvedValueOnce({ resultJson: '"text"' });
-  await expect(callFrontend({ ...page, command: "file.read", argsJson: "{}", readOnly: true }, signal))
-    .resolves.toEqual({ ok: true, message: "", data: "text", exitCode: 0, asked: false });
+  await expect(readPluginPage({ ...page, command: "file.read", argsJson: "{}" }, signal))
+    .resolves.toEqual({ message: "", data: "text" });
   expect(mocks.invoke).toHaveBeenLastCalledWith({ name: "file.read", page: ref, argsJson: "{}", select: [] }, expect.objectContaining({ signal }));
-  await expect(callFrontend({ ...page, command: "file.read", argsJson: "{}", readOnly: true, prefetch: true }, signal))
-    .resolves.toMatchObject({ ok: true, data: null });
+  await expect(readPluginPage({ ...page, command: "file.read", argsJson: "{}", prefetch: true }, signal))
+    .resolves.toEqual({ message: "", data: null });
   expect(mocks.prefetchResource).toHaveBeenLastCalledWith({ resource: "file.read", argsJson: "{}", page: ref }, { signal });
-  mocks.callFrontend.mockResolvedValueOnce({ message: "Archived", dataJson: "", exitCode: 0, asked: false });
-  await callFrontend({ ...page, command: "thread.archive", argsJson: "{}", readOnly: false, yes: true }, signal);
-  expect(mocks.callFrontend).toHaveBeenLastCalledWith(
-    { instance: "i", binding: "b", version: 3n, command: "thread.archive", argsJson: "{}", interactive: true, yes: true, tabId: "t" }, expect.objectContaining({ signal }));
+  mocks.invoke.mockResolvedValueOnce({ message: "Archived", resultJson: "", exitCode: 0 });
+  await expect(actPage(ref, "thread.archive", "{}", { threadId: "", yes: true, signal, timeoutMs: 30_000 })).resolves.toEqual({ asked: null, message: "Archived", resultJson: "", exitCode: 0 });
+  expect(mocks.invoke).toHaveBeenLastCalledWith(
+    { name: "thread.archive", page: ref, argsJson: "{}", gesture: true, yes: true, context: { activeThreadId: "" } }, { signal, timeoutMs: 30_000 });
 });

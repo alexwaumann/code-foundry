@@ -36,9 +36,6 @@ const (
 	// PluginServiceFollowLogsProcedure is the fully-qualified name of the PluginService's FollowLogs
 	// RPC.
 	PluginServiceFollowLogsProcedure = "/codefoundry.v1.PluginService/FollowLogs"
-	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
-	// CallFrontend RPC.
-	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
 	// PluginServicePrefetchResourceProcedure is the fully-qualified name of the PluginService's
 	// PrefetchResource RPC.
 	PluginServicePrefetchResourceProcedure = "/codefoundry.v1.PluginService/PrefetchResource"
@@ -51,8 +48,6 @@ const (
 type PluginServiceClient interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error)
-	// Run an action on behalf of a mounted frontend.
-	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// A read for the next page that reads or watches the same, whose value the daemon keeps for a
 	// while: the window's own, in a tab that it is about to open (a pull request's, from the tag
 	// the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
@@ -85,12 +80,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
 			connect.WithClientOptions(opts...),
 		),
-		callFrontend: connect.NewClient[v1.CallFrontendRequest, v1.CallFrontendResponse](
-			httpClient,
-			baseURL+PluginServiceCallFrontendProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
-			connect.WithClientOptions(opts...),
-		),
 		prefetchResource: connect.NewClient[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse](
 			httpClient,
 			baseURL+PluginServicePrefetchResourceProcedure,
@@ -109,7 +98,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
 	followLogs       *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	callFrontend     *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	prefetchResource *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
 	shotSurface      *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
 }
@@ -117,11 +105,6 @@ type pluginServiceClient struct {
 // FollowLogs calls codefoundry.v1.PluginService.FollowLogs.
 func (c *pluginServiceClient) FollowLogs(ctx context.Context, req *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error) {
 	return c.followLogs.CallServerStream(ctx, req)
-}
-
-// CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
-func (c *pluginServiceClient) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
-	return c.callFrontend.CallUnary(ctx, req)
 }
 
 // PrefetchResource calls codefoundry.v1.PluginService.PrefetchResource.
@@ -138,8 +121,6 @@ func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Requ
 type PluginServiceHandler interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error
-	// Run an action on behalf of a mounted frontend.
-	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
 	// A read for the next page that reads or watches the same, whose value the daemon keeps for a
 	// while: the window's own, in a tab that it is about to open (a pull request's, from the tag
 	// the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
@@ -168,12 +149,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceCallFrontendHandler := connect.NewUnaryHandler(
-		PluginServiceCallFrontendProcedure,
-		svc.CallFrontend,
-		connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServicePrefetchResourceHandler := connect.NewUnaryHandler(
 		PluginServicePrefetchResourceProcedure,
 		svc.PrefetchResource,
@@ -190,8 +165,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case PluginServiceFollowLogsProcedure:
 			pluginServiceFollowLogsHandler.ServeHTTP(w, r)
-		case PluginServiceCallFrontendProcedure:
-			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
 		case PluginServicePrefetchResourceProcedure:
 			pluginServicePrefetchResourceHandler.ServeHTTP(w, r)
 		case PluginServiceShotSurfaceProcedure:
@@ -207,10 +180,6 @@ type UnimplementedPluginServiceHandler struct{}
 
 func (UnimplementedPluginServiceHandler) FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.FollowLogs is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.CallFrontend is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error) {

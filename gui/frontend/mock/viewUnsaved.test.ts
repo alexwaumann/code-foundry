@@ -4,8 +4,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { pluginPageActions } from "./artifactActions";
 import { MockFiles } from "./files";
+import { pageActs } from "./pageAct";
 import { HOME } from "./filesystem";
 import { pageResource, type PageCaller } from "./pageResources";
 import { operationsOf } from "./pluginPages";
@@ -24,8 +24,9 @@ function fixture() {
   for (const path of [own, other]) files.writeFile({ path, baseDir: "", contents: new TextEncoder().encode("A=1\n"), modifiedAt: 0n, size: 0n, force: true, create: false });
   const signal = new AbortController().signal;
   const caller = (file: string): PageCaller => ({ path: "", view: "viewer/file/x", check: () => undefined, ...(file && { file }) });
-  const act = pluginPageActions(world);
-  const invoke = (command: string, args: object, file = own) => act(caller(file), { command, argsJson: JSON.stringify(args), yes: false, confirmationId: "", approved: false }, signal);
+  const acts = pageActs(world);
+  const invoke = (command: string, args: object, file = own) =>
+    acts.actPlugin(caller(file), { instance: "x", binding: "b" }, { name: command, argsJson: JSON.stringify(args), yes: false }, signal);
   const read = (args: object, file = own) => pageResource(world, caller(file), { resource: "file.unsaved", argsJson: JSON.stringify(args) }, signal);
   return { files, world, invoke, read };
 }
@@ -46,7 +47,7 @@ it("hands in, reads back, saves and drops the text of its own file", async () =>
   const { files, invoke, read } = fixture();
   // Typed over the version the view read.
   const base = files.readFile("", own, 0n).etag ?? "";
-  const { dataJson = "" } = await invoke("file.edit", { path: own, text: "A=2\n", etag: base });
+  const { resultJson: dataJson = "" } = await invoke("file.edit", { path: own, text: "A=2\n", etag: base });
   const { etag } = JSON.parse(dataJson) as { etag: string };
   expect(JSON.parse(await read({ path: own }))).toEqual({ path: own, text: "A=2\n", etag, base });
   // Two tabs on one file: a hand-in over an older text is refused.
@@ -56,7 +57,7 @@ it("hands in, reads back, saves and drops the text of its own file", async () =>
   expect(files.textOf(own)).toBe("A=3\n");
   expect(await failure(read({ path: own }))).toMatchObject({ page: "not-found" });
   await invoke("file.edit", { path: own, text: "A=5\n" });
-  expect(JSON.parse((await invoke("file.discard", { path: own })).dataJson ?? "")).toEqual({ path: own, discarded: true });
+  expect(JSON.parse((await invoke("file.discard", { path: own })).resultJson ?? "")).toEqual({ path: own, discarded: true });
   expect(files.unsaved.has(own)).toBe(false);
 });
 

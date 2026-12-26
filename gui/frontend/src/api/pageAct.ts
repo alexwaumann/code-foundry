@@ -57,14 +57,14 @@ function actView(res: InvokeCommandResponse): PageActView {
  * ("" for none), with the page's own yes. Only the window's credential names a page. `settle` is
  * the session of the page's watches that the reply is to bring the number of (PageWatches.settleSession).
  */
-export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; signal: AbortSignal; settle?: string | undefined }): Promise<PageActView> {
+export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
   const c = await daemon.client(CommandService);
-  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }) }, { signal: opts.signal });
+  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }) }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
   return actView(res);
 }
 
 /** The user's answer to the question that a page's act asked: a yes answers what the act answers then, which may ask again. `settle` as for actPage. */
-export async function answerPage(page: PageRefInit, requestId: string, allow: boolean, opts: { signal?: AbortSignal; settle?: string | undefined } = {}): Promise<PageActView> {
+export async function answerPage(page: PageRefInit, requestId: string, allow: boolean, opts: { signal?: AbortSignal; settle?: string | undefined; timeoutMs?: number } = {}): Promise<PageActView> {
   const c = await daemon.client(CommandService);
-  return actView(await c.invoke({ page, answer: { requestId, allow }, ...(allow && opts.settle && { settle: opts.settle }) }, { ...(opts.signal && { signal: opts.signal }) }));
+  return actView(await c.invoke({ page, answer: { requestId, allow }, ...(allow && opts.settle && { settle: opts.settle }) }, { ...(opts.signal && { signal: opts.signal }), ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) }));
 }
