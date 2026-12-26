@@ -93,13 +93,20 @@ test("taking a project out drops its skill tags after a confirm; the rest stays"
   await page.getByTestId("composer-add-project").click();
   await page.getByTestId("composer-add-project-list").getByRole("option").filter({ hasText: "sketches" }).click();
   await page.getByTestId("composer-input").click();
-  // code-foundry's /deploy, sketches' /deploy (second in the card), the user's /commit.
+  // code-foundry's /deploy, sketches' /deploy (second in the card), the user's /commit. Until
+  // sketches' skills are read the card shows code-foundry's alone and Enter waits: each key
+  // waits for the card a person would see.
+  const groups = page.getByTestId("completion-group");
+  const labels = page.getByTestId("completion-label");
   await page.keyboard.type("/deploy");
+  await expect(groups).toHaveText(["code-foundry", "sketches"]);
   await page.keyboard.press("Enter");
   await page.keyboard.type("/deploy");
+  await expect(groups).toHaveText(["code-foundry", "sketches"]);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.keyboard.type("/commit");
+  await expect(labels.first()).toHaveText("/commit");
   await page.keyboard.press("Enter");
   const CF = "[/deploy](cf-skill://repo-cf/deploy)";
   const SK = "[/deploy](cf-skill://repo-sk/deploy)";

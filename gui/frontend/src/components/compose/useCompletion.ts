@@ -39,6 +39,11 @@ export interface CompletionSource {
   query: string | null;
   /** The answer for the trigger's query is taking long: the card says "Searching…". */
   searching: boolean;
+  /**
+   * `groups` are a list read for other sources than the composer's now (a project was added
+   * to the draft or taken out, and its list is being read): shown, but Enter and Tab wait.
+   */
+  settling?: boolean;
   /** "No skills match". */
   emptyText: string;
   /**
@@ -68,8 +73,7 @@ export interface CompletionSource {
  * alias), so the card waits as for a file search; a failed scan goes on without it.
  */
 export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string, members: readonly string[]): CompletionSource {
-  const scanned = useSkills(sourcesKey);
-  const loading = useSkillsLoading(sourcesKey);
+  const { skills: scanned, loading, settling } = useScan(sourcesKey);
   const builtins = useBuiltinCommands();
   const query = trigger?.char === "/" && loading === null ? trigger.query : null;
   const skills = useMemo(() => {
@@ -101,8 +105,26 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
     groups,
     query,
     searching: trigger?.char === "/" && loading === "slow",
+    settling,
     emptyText: commands ? "No commands match" : "No skills match",
   };
+}
+
+/**
+ * The disk scan of `sourcesKey` as a composer offers it, and whether it has not answered
+ * yet. While the list of new sources is read (a project added to the draft or taken out), the
+ * list the composer had stays, settling: groupSkills keeps the rows of the projects still in
+ * the draft, and Enter and Tab wait for the new list, whose rows may rank another first. A
+ * composer that never had a list waits with the card closed.
+ */
+function useScan(sourcesKey: string): { skills: readonly SkillView[]; loading: "loading" | "slow" | null; settling: boolean } {
+  const scanned = useSkills(sourcesKey);
+  const loading = useSkillsLoading(sourcesKey);
+  const [kept, setKept] = useState(scanned);
+  // The last answered list, derived during render.
+  if (loading === null && kept !== scanned) setKept(scanned);
+  const settling = loading !== null && kept.length > 0;
+  return settling ? { skills: kept, loading: null, settling } : { skills: scanned, loading, settling };
 }
 
 /**
@@ -115,8 +137,7 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
  * project's group, and makes its row a tag.
  */
 function useCommandSource(trigger: EditorTrigger | null, commands: readonly SlashCommandView[], sourcesKey: string, members: readonly string[]): CompletionSource {
-  const skills = useSkills(sourcesKey);
-  const loading = useSkillsLoading(sourcesKey);
+  const { skills, loading, settling } = useScan(sourcesKey);
   const query = trigger?.char === "/" && loading === null ? trigger.query : null;
   const groups = useMemo<CompletionGroup[]>(() => (query === null ? [] : commandItems(commands, skills, query, members)), [commands, skills, query, members]);
   return {
@@ -126,6 +147,7 @@ function useCommandSource(trigger: EditorTrigger | null, commands: readonly Slas
     groups,
     query,
     searching: trigger?.char === "/" && loading === "slow",
+    settling,
     emptyText: "No commands match",
   };
 }
@@ -248,9 +270,10 @@ function enterRowOf(rows: readonly CompletionItem[], c: Pick<CardState, "selecte
  * An asynchronous source may answer an earlier query than the trigger's: while this
  * trigger has been answered before, the card goes on showing the latest answer, but Enter
  * and Tab pick nothing from it (the answer for what was typed may rank another row first) and
- * do nothing until it lands; a click picks the row it is on. A trigger nothing has answered
- * yet waits with the card closed and Enter does nothing (it would send the half-typed
- * reference) until Escape dismisses the trigger. A slow answer shows "Searching…". Rows that
+ * do nothing until it lands; a click picks the row it is on. So for a source that is
+ * `settling`. A trigger nothing has answered yet waits with the card closed and Enter does
+ * nothing (it would send the half-typed reference) until Escape dismisses the trigger. A slow
+ * answer shows "Searching…", and Enter does nothing there either. Rows that
  * change under the same query keep the highlighted row highlighted. A source with
  * `enterPicks` (the `#` card) takes Enter only on intent.
  */
@@ -281,14 +304,15 @@ export function useCompletion(
   const show: CompletionShow = live && source.searching && !dismissed ? "searching" : source.quietEmpty && cur.show === "empty" ? "none" : cur.show;
   // Nothing has answered this trigger yet: Enter must not send what is about to be completed.
   const waiting = live !== null && answered === null && !dismissed;
-  // The rows answer an earlier query than the one typed: Enter and Tab wait for its answer.
-  const stale = live !== null && answered !== null && answered.query !== live.query;
+  // The rows answer an earlier query than the one typed, or other sources: Enter and Tab wait for the answer.
+  const settling = live !== null && answered !== null && source.settling === true && !dismissed;
+  const stale = settling || (live !== null && answered !== null && answered.query !== live.query);
 
   // The editor calls onKey from its own handlers: it reads the latest render through this.
   const enterPicks = source.enterPicks;
-  const latest = useRef({ show, waiting, stale, cur, items, trigger, live, enterPicks });
+  const latest = useRef({ show, waiting, stale, settling, cur, items, trigger, live, enterPicks });
   useLayoutEffect(() => {
-    latest.current = { show, waiting, stale, cur, items, trigger, live, enterPicks };
+    latest.current = { show, waiting, stale, settling, cur, items, trigger, live, enterPicks };
   });
 
   const insert = (index: number) => {
@@ -306,8 +330,11 @@ export function useCompletion(
   };
 
   const onKey = (k: CompletionKey): boolean => {
-    const { show: sh, waiting: w, stale: old, cur: c, items: rows, live: l, enterPicks: picks } = latest.current;
-    if (sh === "none" && w && k === "enter") return true;
+    const { show: sh, waiting: w, stale: old, settling: st, cur: c, items: rows, live: l, enterPicks: picks } = latest.current;
+    // The answer for what was typed is still to come (none yet, "Searching…", or the rows are
+    // other sources'): Enter waits. Closing the card here would make the next Enter send the
+    // half-typed reference as text.
+    if (k === "enter" && (w || sh === "searching" || st)) return true;
     // Escape before the first answer dismisses the trigger too (the card must not open
     // when the answer lands, and Enter sends again).
     if (!l || (sh === "none" && !(w && k === "escape"))) return false;

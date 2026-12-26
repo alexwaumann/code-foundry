@@ -101,9 +101,20 @@ describe("useCompletion with an asynchronous source: keys before and after the a
       "none",
     ],
     [
-      "a slow answer says Searching…: Enter closes it, the next one passes through",
-      [{ answer: { searching: true } }, { key: "enter", handled: true }, { key: "enter", handled: false }],
+      // Closing it would make the next Enter send the half-typed reference.
+      "a slow answer says Searching…: Enter waits there too; the answer opens the list",
+      [{ answer: { searching: true } }, { key: "enter", handled: true }, { key: "enter", handled: true }, { answer: { query: "READ", groups: rows(1) } }],
+      "list",
+    ],
+    [
+      "rows read for other sources (settling): shown, Enter and Tab wait; Escape dismisses as ever",
+      [{ answer: { query: "READ", groups: rows(2), settling: true } }, { key: "enter", handled: true }, { key: "tab", handled: true }, { key: "escape", handled: true }, { key: "enter", handled: false }],
       "none",
+    ],
+    [
+      "rows read for other sources with no match: Enter waits rather than close the card",
+      [{ answer: { query: "READ", groups: [], settling: true } }, { key: "enter", handled: true }, { answer: { query: "READ", groups: rows(1) } }],
+      "list",
     ],
     ["a source that offers nothing: no card, Enter passes through at once", [{ answer: { available: false } }, { key: "enter", handled: false }], "none"],
     ["Tab and the arrows before the first answer pass through", [{ key: "tab", handled: false }, { key: "down", handled: false }], "none"],
