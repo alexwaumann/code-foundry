@@ -218,7 +218,10 @@ test("the draft survives switching away; Esc on an empty draft shows the project
   await page.getByTestId("composer-input").click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("composer")).toBeVisible();
-  await page.getByTestId("composer-input").fill("");
+  // Emptied as a user does: fill("") selects through the DOM and then sends Delete, which the
+  // editor can take before it has read that selection, deleting nothing at the caret.
+  await page.getByTestId("composer-input").press("Meta+a");
+  await page.getByTestId("composer-input").press("Backspace");
   await expect(draft).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("composer")).toHaveCount(0);
