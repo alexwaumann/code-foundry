@@ -69,7 +69,7 @@ export class ArtifactResources {
 
   constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { prompt?: ThreadPrompt; gate?: QuestionGate; thread?: string } = {}) {
     this.watches = new PageWatches(this.feeds, {
-      open: (session, signal) => watchArtifactResources(identity, session, signal),
+      open: (session, start, signal) => watchArtifactResources(identity, session, start, signal),
       tell: values => { port.post({ type: "cf:view:resource", values }, "*"); },
       lost: err => {
         if (!artifactAccessLost(err)) return null;

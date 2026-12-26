@@ -18,6 +18,8 @@ export const watchDaemon = {
   streams: [] as WatchStream[],
   /** What each change started and ended. */
   changes: [] as { start: number[]; end: number[] }[],
+  /** What each stream started with, in the order they opened. */
+  opened: [] as number[][],
   answer: undefined as ((watch: PageWatch) => Omit<PageWatchValue, "id"> | undefined) | undefined,
   /** The message that has what an action did, of the stream that the page has then. Without it, the last one that was said. */
   settle: undefined as ((stream: WatchStream) => number | Promise<number>) | undefined,
@@ -26,6 +28,7 @@ export const watchDaemon = {
   reset() {
     this.streams = [];
     this.changes = [];
+    this.opened = [];
     this.answer = undefined;
     this.settle = undefined;
     started = [];
@@ -35,7 +38,19 @@ export const watchDaemon = {
 let started: PageWatch[] = [];
 const sessions = new Map<string, WatchStream>();
 
-async function* open(page: object, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
+/** Starts watches on a stream, and says the first values of those that have one. */
+function begin(stream: WatchStream, watches: PageWatch[]) {
+  const values: PageWatchValue[] = [];
+  for (const watch of watches) {
+    started.push(watch);
+    stream.watches.set(watch.id, watch);
+    const value = watchDaemon.answer?.(watch);
+    if (value) values.push({ id: watch.id, ...value });
+  }
+  if (values.length) stream.say(values);
+}
+
+async function* open(page: object, session: string, start: PageWatch[], signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
   const queue: (() => PageWatchUpdate)[] = [];
   let wake: () => void = () => {};
   const put = (next: () => PageWatchUpdate) => { queue.push(next); wake(); };
@@ -50,7 +65,10 @@ async function* open(page: object, session: string, signal: AbortSignal): AsyncG
   };
   signal.addEventListener("abort", () => { wake(); });
   watchDaemon.streams.push(stream);
+  watchDaemon.opened.push(start.map(w => w.id));
   sessions.set(session, stream);
+  // Said after the first message, which the queue comes after.
+  begin(stream, start);
   try {
     yield { values: [], later: [] };
     while (!signal.aborted) {
@@ -72,14 +90,7 @@ export const watchFakes = {
     if (!stream) return Promise.reject(new Error("the page's watches are over"));
     watchDaemon.changes.push({ start: start.map(w => w.id), end });
     for (const id of end) stream.watches.delete(id);
-    const values: PageWatchValue[] = [];
-    for (const watch of start) {
-      started.push(watch);
-      stream.watches.set(watch.id, watch);
-      const value = watchDaemon.answer?.(watch);
-      if (value) values.push({ id: watch.id, ...value });
-    }
-    if (values.length) stream.say(values);
+    begin(stream, start);
     return Promise.resolve();
   }),
   settlePageWatches: vi.fn<(session: string, signal?: AbortSignal, began?: number, action?: string) => Promise<number>>(async session => {

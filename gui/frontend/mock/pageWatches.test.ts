@@ -16,7 +16,7 @@ async function open() {
   const world = new World();
   const page = { trusted: true };
   const check = () => { if (!page.trusted) throw new Error("untrusted"); };
-  const stream = watchPage(world, "s", resource => {
+  const stream = watchPage(world, "s", [], resource => {
     if (resource === "pr.merge") throw pageReadRefused("unavailable artifact resource");
     return { path: HOME + "/a.html", view: "v", check };
   }, stop.at.signal);

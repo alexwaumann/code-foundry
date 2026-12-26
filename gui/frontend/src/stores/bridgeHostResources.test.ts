@@ -133,6 +133,7 @@ it("asks for the grant when the daemon refuses the page, and tells the page", as
   const h = start(false);
   h.receive(call("read", "r1", "pr.list"));
   h.receive(call("watch", "w1", "pr.list"));
+  await vi.waitFor(() => { expect(watchDaemon.streams).toHaveLength(1); });
   watchDaemon.streams[0]?.end(new ConnectError("refused", Code.PermissionDenied));
   await vi.waitFor(() => { expect(posts).toHaveLength(2); });
   for (const post of posts) expect(post.values).toMatchObject([{ result: { ok: false, code: "untrusted" } }]);

@@ -24,7 +24,7 @@ beforeEach(() => {
   later.length = 0;
   feeds = new PageStreams();
   watches = new PageWatches(feeds, {
-    open: (session, signal) => watchFakes.watchFrontendResources({}, session, signal),
+    open: (session, start, signal) => watchFakes.watchFrontendResources({}, session, start, signal),
     tell: (values, coming) => {
       told.push(values);
       if (coming.length) later.push(coming);
@@ -38,7 +38,9 @@ it("has one stream for all watches, and tells what came together together", asyn
   watchDaemon.answer = ({ id }) => ok(id);
   add(1, 2, 3);
   await settled();
-  expect(watchDaemon.changes).toEqual([{ start: [1, 2, 3], end: [] }]);
+  // Asked for together, they start with the stream.
+  expect(watchDaemon.opened).toEqual([[1, 2, 3]]);
+  expect(watchDaemon.changes).toEqual([]);
   expect(told).toEqual([[1, 2, 3].map(id => ({ id, result: { ok: true, data: id } }))]);
   // While one change is on its way the next ones wait, and go as one.
   add(4);
@@ -47,7 +49,7 @@ it("has one stream for all watches, and tells what came together together", asyn
   watches.remove(5);
   add(6);
   await settled();
-  expect(watchDaemon.changes.slice(1)).toEqual([{ start: [4], end: [] }, { start: [6], end: [1] }]);
+  expect(watchDaemon.changes).toEqual([{ start: [4], end: [] }, { start: [6], end: [1] }]);
   expect(watchDaemon.streams).toHaveLength(1);
   // What was under way for one that has ended goes no further.
   told.length = 0;
@@ -57,6 +59,26 @@ it("has one stream for all watches, and tells what came together together", asyn
   expect(told).toEqual([[{ id: 3, result: { ok: true, data: "new" } }]]);
   for (const id of [3, 4, 6]) watches.remove(id);
   expect(watchDaemon.streams[0]?.signal.aborted).toBe(true);
+});
+
+it("changes a stream that is opening by what the page asked for or ended meanwhile", async () => {
+  watchDaemon.answer = ({ id }) => ok(id);
+  const open = watchFakes.watchFrontendResources.getMockImplementation();
+  let go = () => {};
+  const opening = new Promise<void>(resolve => { go = resolve; });
+  watchFakes.watchFrontendResources.mockImplementationOnce(async function* (page, session, start, signal) {
+    await opening;
+    if (open) yield* open(page, session, start, signal);
+  });
+  add(1, 2);
+  await settled();
+  add(3);
+  watches.remove(1);
+  go();
+  await settled();
+  expect(watchDaemon.opened).toEqual([[1, 2]]);
+  expect(watchDaemon.changes).toEqual([{ start: [3], end: [1] }]);
+  expect(told.flat().map(({ id }) => id)).toEqual([2, 3]);
 });
 
 it("starts every watch again on another stream", async () => {
@@ -270,9 +292,11 @@ it("opens another stream when a change fails, and says nothing of it", async () 
   watchFakes.changePageWatches.mockRejectedValueOnce(new Error("gone"));
   watchDaemon.answer = ({ id }) => ok(id);
   add(1);
+  await settled();
+  add(2);
   await vi.advanceTimersByTimeAsync(5000);
-  expect(watchDaemon.streams).toHaveLength(2);
-  expect(told).toEqual([[{ id: 1, result: { ok: true, data: 1 } }]]);
+  expect(watchDaemon.opened).toEqual([[1], [1, 2]]);
+  expect(told).toEqual([[{ id: 1, result: { ok: true, data: 1 } }], [1, 2].map(id => ({ id, result: { ok: true, data: id } }))]);
 });
 
 it("ends a watch that is refused, and tries one that is unavailable again", async () => {
@@ -288,7 +312,7 @@ it("ends a watch that is refused, and tries one that is unavailable again", asyn
   watchDaemon.answer = ({ id }) => ok(id);
   await vi.advanceTimersByTimeAsync(5000);
   expect(told.slice(1)).toEqual([[{ id: 2, result: { ok: true, data: 2 } }]]);
-  expect(watchDaemon.changes.slice(1)).toEqual([{ start: [2], end: [] }]);
+  expect(watchDaemon.changes).toEqual([{ start: [2], end: [] }]);
   // One that the page ends meanwhile is not tried again.
   watchDaemon.answer = () => failed("unavailable");
   add(4);

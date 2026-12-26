@@ -108,6 +108,14 @@ func (m *Manager) ChangePageWatches(session string, start []PageWatch, end []uin
 		w.end(id)
 	}
 	p.mu.Unlock()
+	w.Start(start)
+	return nil
+}
+
+// Start starts watches of the page, as ChangePageWatches does: one that cannot start says so with
+// its first value, and the rest go on.
+func (w *PageWatches) Start(start []PageWatch) {
+	p := w.pool
 	for _, watch := range start {
 		// A provider's Normalize may read the disk.
 		r, err := w.open(watch)
@@ -115,7 +123,6 @@ func (m *Manager) ChangePageWatches(session string, start []PageWatch, end []uin
 		w.start(watch.ID, r, err)
 		p.mu.Unlock()
 	}
-	return nil
 }
 
 // open is the open page called session, or nil. One that is over is not, though the pool may still

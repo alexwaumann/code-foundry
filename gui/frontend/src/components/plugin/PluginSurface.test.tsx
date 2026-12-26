@@ -1476,6 +1476,8 @@ describe("custom plugin pages", () => {
       act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs); });
       expect(streams[0]?.signal.aborted).toBe(true);
       view.rerender(show(false));
+      // The next stream opens a task later, with all that the page watches.
+      await act(() => vi.advanceTimersByTimeAsync(0));
     } finally {
       vi.useRealTimers();
     }
@@ -1595,6 +1597,7 @@ describe("custom plugin pages", () => {
       expect(api).toHaveBeenCalledOnce();
       expect(lastPost()?.data).toEqual({ type: "cf:view:held", id: 13 });
       view.rerender(<Dashboard hidden />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
       expect(streams).toHaveLength(2);
       expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:resume" });
       view.unmount();

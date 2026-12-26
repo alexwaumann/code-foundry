@@ -65,10 +65,11 @@ func (h *PageData) Watch(ctx context.Context, req *connect.Request[v1.WatchDataR
 	send := func(m pageWatchMessage) error {
 		return stream.Send(&v1.WatchDataResponse{Values: m.values, Heartbeat: m.beat, Number: m.number, Later: m.later})
 	}
+	start := pageWatches(req.Msg.GetStart())
 	if doc != nil {
-		return h.pages.watchData(ctx, *doc, req.Msg.GetSession(), send)
+		return h.pages.watchData(ctx, *doc, req.Msg.GetSession(), start, send)
 	}
-	return h.plugins.watchData(ctx, *mounted, req.Msg.GetSession(), send)
+	return h.plugins.watchData(ctx, *mounted, req.Msg.GetSession(), start, send)
 }
 
 // Change serves both kinds of page: the session is the stream's, which the window opened for the
@@ -80,14 +81,19 @@ func (h *PageData) Change(ctx context.Context, req *connect.Request[v1.ChangeDat
 	if err := h.plugins.needSurfaces(); err != nil {
 		return nil, err
 	}
-	start := make([]plugin.PageWatch, len(req.Msg.Start))
-	for i, w := range req.Msg.Start {
-		start[i] = plugin.PageWatch{ID: w.Id, Resource: w.Resource, ArgsJSON: w.ArgsJson, Select: w.Select}
-	}
-	if err := h.plugins.surfaces.ChangePageWatches(req.Msg.Session, start, req.Msg.End); err != nil {
+	if err := h.plugins.surfaces.ChangePageWatches(req.Msg.Session, pageWatches(req.Msg.Start), req.Msg.End); err != nil {
 		return nil, pluginError(err)
 	}
 	return connect.NewResponse(&v1.ChangeDataResponse{}), nil
+}
+
+// pageWatches are the watches that a request starts, in the store's words.
+func pageWatches(ws []*v1.PageWatch) []plugin.PageWatch {
+	start := make([]plugin.PageWatch, len(ws))
+	for i, w := range ws {
+		start[i] = plugin.PageWatch{ID: w.Id, Resource: w.Resource, ArgsJSON: w.ArgsJson, Select: w.Select}
+	}
+	return start
 }
 
 // Settle serves both kinds of page, as Change does.
@@ -116,7 +122,7 @@ func pageCallError(err error) error {
 }
 
 // watchData is what one view of an HTML page watches, while the page is trusted and the same.
-func (h *Page) watchData(ctx context.Context, doc page.ArtifactDocument, session string, send func(pageWatchMessage) error) error {
+func (h *Page) watchData(ctx context.Context, doc page.ArtifactDocument, session string, start []plugin.PageWatch, send func(pageWatchMessage) error) error {
 	if h.resources == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
@@ -132,6 +138,7 @@ func (h *Page) watchData(ctx context.Context, doc page.ArtifactDocument, session
 	if err != nil {
 		return pageCallError(err)
 	}
+	w.Start(start)
 	return sendPageWatches(w, 0, func() error {
 		if cause := context.Cause(active); cause != nil {
 			return pageError(cause)
@@ -144,7 +151,7 @@ func (h *Page) watchData(ctx context.Context, doc page.ArtifactDocument, session
 }
 
 // watchData is what one mounted page of a plugin watches.
-func (h *Plugin) watchData(ctx context.Context, call plugin.FrontendCall, session string, send func(pageWatchMessage) error) error {
+func (h *Plugin) watchData(ctx context.Context, call plugin.FrontendCall, session string, start []plugin.PageWatch, send func(pageWatchMessage) error) error {
 	if err := h.needSurfaces(); err != nil {
 		return err
 	}
@@ -154,6 +161,7 @@ func (h *Plugin) watchData(ctx context.Context, call plugin.FrontendCall, sessio
 	if err != nil {
 		return pageCallError(err)
 	}
+	w.Start(start)
 	return sendPageWatches(w, h.beat, func() error { return nil }, send)
 }
 

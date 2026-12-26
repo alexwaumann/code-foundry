@@ -25,7 +25,7 @@ beforeEach(() => {
   heard.length = 0;
   feeds = new PageStreams();
   watches = new PageWatches(feeds, {
-    open: (session, signal) => watchFakes.watchFrontendResources({}, session, signal),
+    open: (session, start, signal) => watchFakes.watchFrontendResources({}, session, start, signal),
     tell: values => { heard.push(...values.map(({ id, result }) => `${String(id)}: ${String(result.ok ? result.data : result.error)}`)); },
   });
 });

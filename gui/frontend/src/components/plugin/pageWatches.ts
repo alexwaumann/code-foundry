@@ -34,7 +34,8 @@ type Result = PageWatchValue["result"];
 export interface WatchTold { id: number; result: Result; ended?: true; cleared?: true }
 
 interface Source {
-  open: (session: string, signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
+  /** A stream that begins with the watches in `start`, which need no change. */
+  open: (session: string, start: PageWatch[], signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
   /**
    * All that one message of the daemon says goes to the page in one, so that it shows it in one
    * frame. `later` are the watches whose value for what changed is still to come, as the page may
@@ -178,8 +179,13 @@ export class PageWatches {
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
     const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); }, number: 0 };
+    // A page asks for each watch in a message of its own, and those of one render come one after
+    // another: after them, the stream opens with all of them and needs no change.
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    // What the stream starts with: the first change is only what the page asked for or ended since.
+    const opened = new Set(this.watches.keys());
     try {
-      for await (const update of this.source.open(session, signal)) {
+      for await (const update of this.source.open(session, [...this.watches.values()], signal)) {
         if (update !== HEARTBEAT && "number" in update) {
           live.number = update.number;
           this.wake();
@@ -187,8 +193,10 @@ export class PageWatches {
         }
         if (update !== HEARTBEAT && !update.values.length && !update.later.length) {
           this.live = live;
+          this.start.clear();
           this.end.clear();
-          for (const id of this.watches.keys()) this.start.add(id);
+          for (const id of this.watches.keys()) if (!opened.has(id)) this.start.add(id);
+          for (const id of opened) if (!this.watches.has(id)) this.end.add(id);
           this.restarted();
           this.change();
           this.wake();

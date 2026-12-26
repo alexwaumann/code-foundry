@@ -244,7 +244,10 @@ type WatchDataRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Page  *PageRef               `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	// Made by the window, another one for every stream it opens.
-	Session       string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	Session string `protobuf:"bytes,2,opt,name=session,proto3" json:"session,omitempty"`
+	// Watches to start with, as a Change would at once: their values follow the empty first message
+	// without another call. One that cannot start says so with its first value.
+	Start         []*PageWatch `protobuf:"bytes,3,rep,name=start,proto3" json:"start,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -291,6 +294,13 @@ func (x *WatchDataRequest) GetSession() string {
 		return x.Session
 	}
 	return ""
+}
+
+func (x *WatchDataRequest) GetStart() []*PageWatch {
+	if x != nil {
+		return x.Start
+	}
+	return nil
 }
 
 // The watches with another value than before. What one revision of a resource changes is in one
@@ -760,10 +770,11 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x15\n" +
-	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"Y\n" +
+	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\x8a\x01\n" +
 	"\x10WatchDataRequest\x12+\n" +
 	"\x04page\x18\x01 \x01(\v2\x17.codefoundry.v1.PageRefR\x04page\x12\x18\n" +
-	"\asession\x18\x02 \x01(\tR\asession\"\xb8\x01\n" +
+	"\asession\x18\x02 \x01(\tR\asession\x12/\n" +
+	"\x05start\x18\x03 \x03(\v2\x19.codefoundry.v1.PageWatchR\x05start\"\xb8\x01\n" +
 	"\x11WatchDataResponse\x126\n" +
 	"\x06values\x18\x01 \x03(\v2\x1e.codefoundry.v1.PageWatchValueR\x06values\x12=\n" +
 	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x16\n" +
@@ -830,21 +841,22 @@ var file_codefoundry_v1_data_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.PageRef.html:type_name -> codefoundry.v1.HtmlPageRef
 	2,  // 1: codefoundry.v1.PageRef.plugin:type_name -> codefoundry.v1.PluginPageRef
 	0,  // 2: codefoundry.v1.WatchDataRequest.page:type_name -> codefoundry.v1.PageRef
-	10, // 3: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
-	11, // 4: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	9,  // 5: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
-	12, // 6: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
-	3,  // 7: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
-	5,  // 8: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
-	7,  // 9: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
-	4,  // 10: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
-	6,  // 11: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
-	8,  // 12: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
-	10, // [10:13] is the sub-list for method output_type
-	7,  // [7:10] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	9,  // 3: codefoundry.v1.WatchDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	10, // 4: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
+	11, // 5: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	9,  // 6: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	12, // 7: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
+	3,  // 8: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
+	5,  // 9: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
+	7,  // 10: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
+	4,  // 11: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
+	6,  // 12: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
+	8,  // 13: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_data_proto_init() }

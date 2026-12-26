@@ -632,7 +632,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         resources.current ??= new PageWatches(feeds, {
-          open: (session, signal) => watchFrontendResources(mounted.current, session, signal),
+          open: (session, start, signal) => watchFrontendResources(mounted.current, session, start, signal),
           tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
         });
         resources.current.add({ id: seq, resource: command, argsJson, ...fields });
