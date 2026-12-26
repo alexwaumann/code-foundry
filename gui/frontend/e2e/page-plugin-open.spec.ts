@@ -23,9 +23,16 @@ async function openFile(page: Page) {
   await mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(FILE)}`);
   await seedLayout(paneNode("p-1", [threadTab("s-1"), { id: "t-page", kind: "file", thread: "s-1", title: "Links", params: { project: "repo-cf", base: CF, path } }], "t-page"));
   await openShellApp(page);
+  // Trusting it loads the page again, and a click on the first load is answered untrusted. Mark
+  // the untrusted load, and wait until the trusted one has taken its place.
+  const frame = page.frameLocator('[data-testid="file-html-frame"]');
+  await frame.locator("body").evaluate((b) => {
+    b.setAttribute("data-untrusted-load", "");
+  });
   await page.getByTestId("page-trust").click();
   await page.getByRole("button", { name: "Trust page", exact: true }).click();
-  return page.frameLocator('[data-testid="file-html-frame"]');
+  await expect(frame.locator("body:not([data-untrusted-load])")).toHaveCount(1);
+  return frame;
 }
 
 test.beforeEach(async () => {
