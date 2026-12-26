@@ -251,7 +251,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (!page || self.pages[page.pageID] != page) return;
     BOOL present = !self.capture && page.entered && !page.hidden && !page.blocked &&
                    page.window.keyWindow && hasKeyboard(page);
-    // The real input that an action of a direct page came just after. Which
+    // The real input that an action or a read of a direct page came just after. Which
     // others may follow it without one is the shell's to say (pageGesture.ts).
     NSTimeInterval press = 0;
     if (page.direct && [packet[@"input"] boolValue]) {

@@ -536,7 +536,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       return;
     }
-    if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"))) return;
+    if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"), () => gesture.hold(port.press()))) return;
     const windowPrompt = msg.type === "cf:view:dialog";
     const dictate = msg.type === "cf:view:dictate";
     const backend = msg.type === "cf:view:request";
@@ -606,6 +606,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command) };
       calls.current.set(seq, call);
       const acts = readOnly || !allows() ? undefined : gesture.start();
+      // A read (a watch has returned above) holds the press it came within until it answers.
+      const held = readOnly ? gesture.hold(port.press()) : undefined;
       let declined = false;
       // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
       const began = Date.now();
@@ -645,6 +647,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         })
         .finally(() => {
           acts?.end(declined);
+          held?.end();
           if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
         });
       return;

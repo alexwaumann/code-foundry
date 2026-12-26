@@ -14,7 +14,8 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
 
   - `gesture`: called over 5 s after a click or key press: start it in the handler, before slow awaits.
     An older self-contained page (first line `<!-- cf:artifact v1 -->`) and a plugin's have 2 s, and 2 s
-    again from the end of each action, up to a minute after the click.
+    again from the end of each action, read or fetch that it started in that time, up to a minute after the
+    click.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
   - `confirmation-required`: only at the command line, where nobody was asked: a page's user is.
   - `cancelled`: the page ended the call itself (its `signal`): show nothing.

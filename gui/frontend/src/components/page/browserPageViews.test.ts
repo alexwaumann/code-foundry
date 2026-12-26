@@ -102,6 +102,21 @@ describe("a page's document in a browser", () => {
     expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(1);
   });
 
+  // As pageHost.js marks them in the window: a read that comes with the press holds it (pageGesture.ts).
+  it("gives a read and a fetch the press only within two seconds of input, as an action", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const { frame, relay } = await mount();
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    frame.focus();
+    relay("input", { pointer: true });
+    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResource"]) relay("message", { json: message(type) });
+    vi.advanceTimersByTime(2001);
+    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResource"]) relay("message", { json: message(type) });
+    const messages = heard.filter((d) => d.packet.type === "message");
+    expect(messages.map((d) => d.present)).toEqual([true, true, true, false, false, true]);
+    expect(messages.map((d) => d.press > 0)).toEqual([true, true, true, false, false, true]);
+  });
+
   it("is left by a press in the shell, and needs another in it", async () => {
     const { frame, relay } = await mount();
     views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });

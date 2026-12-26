@@ -4,7 +4,9 @@
  * (PageHandle.press). That lets it start actions, as many as it likes, and so does each of them
  * while it runs and for a moment after, so one can follow another. A page that goes on like that
  * has to stop a minute after the click. The user's yes in a dialog that an action opened is as
- * good as a click, and a no ends it all.
+ * good as a click, and a no ends it all. A call that only reads (a read, a fetch, a credential's
+ * status) and came while the page could act holds that too, so that a page can read what it acts
+ * on: it gains nothing that the minute does not bound. A watch holds nothing, as it never ends.
  */
 
 /** How long after the end of an action the next can start. The native view has the same for an input. */
@@ -56,6 +58,14 @@ export class PageGesture {
         if (declined && clicks === state.clicks) state.over = true;
       },
     };
+  }
+
+  /** A call that only reads, which holds the press until it answers if the press allows it now (allows). */
+  hold(press: number): Pick<GestureAction, "end"> | undefined {
+    if (!this.allows(press)) return undefined;
+    const { end } = this.start();
+    // Its answer is no yes, and it cannot be declined.
+    return { end: () => { end(); } };
   }
 
   /** The user chose something of the page's in the app's own menu, which is a click in the page. */

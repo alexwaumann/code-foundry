@@ -127,11 +127,14 @@ it("marks input independently of plugin fields and limits the serialized envelop
     native.mockClear();
     port.onmessage?.({ data });
   }
-  for (const type of ["cf:chord", "cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential"]) {
+  // What may act, and the one-shot reads and fetches that hold its press (pageGesture.ts).
+  for (const type of ["cf:chord", "cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential",
+    "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]) {
     send({ type, input: false });
     expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: true, origin: "null" }));
   }
-  send({ type: "cf:view:credentialStatus", input: true });
+  // A watch never ends, so it holds nothing.
+  send({ type: "cf:view:watchResource", input: true });
   expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
   const state = "x".repeat(17000);
   send({ type: "cf:view:remember", state });

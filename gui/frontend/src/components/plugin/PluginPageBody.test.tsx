@@ -244,6 +244,29 @@ it("runs no late call for the new target, whose version is the same, and answers
   expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
 });
 
+// A page that reads what it acts on for longer than the 2 s the window gives a message after the
+// click acts all the same: the read held the press (PageGesture.hold). One read without it holds nothing.
+it("lets a page act after a read of 3 s that the click started, and not after one without the click", async () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  await opened();
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  for (const [n, present] of [[1, true], [3, false]] as const) {
+    vi.advanceTimersByTime(2001);
+    let done!: () => void;
+    vi.mocked(callFrontend).mockReturnValueOnce(new Promise((resolve) => { done = () => { resolve({ ok: true, asked: false, exitCode: 0, message: "", data: "text" }); }; }));
+    receive(A, { version: 1, type: "cf:view:read", id: n, command: "diff.file", args: {} }, { present });
+    vi.advanceTimersByTime(3000);
+    done();
+    await tick();
+    expect(answer(n)).toMatchObject({ ok: true });
+    vi.mocked(callFrontend).mockResolvedValueOnce({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+    receive(A, { version: 1, type: "cf:view:invoke", id: n + 1, command: "thread.pin", args: { pinned: true } }, { present: false });
+    await tick();
+  }
+  expect(answer(2)).toMatchObject({ ok: true });
+  expect(answer(4)).toMatchObject({ ok: false, code: "gesture" });
+});
+
 // After a restart of the daemon a view hands its text in again by itself, with nobody at the keys.
 // That one action needs no input, and lets no other follow it; the daemon takes it only for the
 // view's own file (internal/command TestTextOfTheFileHoldsNothing).

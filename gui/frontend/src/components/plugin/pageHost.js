@@ -10,7 +10,10 @@
   const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void, leave: () => Promise<void> }} */ (/** @type {unknown} */ (window));
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields, documentURL }); };
-  const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord"]);
+  // The messages that the window gives the input they came just after: what may act, and the
+  // one-shot reads and fetches that keep that while they run (pageGesture.ts).
+  const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord",
+    "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
 
   // Leave room for the envelope. The shell and daemon enforce the actual
   // UTF-8 limits and verify each operation against the current binding.
