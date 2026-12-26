@@ -339,3 +339,33 @@ it("has room for a thousand, and says so to one more", async () => {
   await settled();
   expect(watchDaemon.streams[0]?.watches.size).toBe(1000);
 });
+
+describe("the number that an action's reply brought", () => {
+  async function watching() {
+    watchDaemon.answer = ({ id }) => ok(id);
+    add(1);
+    await settled();
+    const session = watches.settleSession();
+    if (!session) throw new Error("no stream to settle");
+    return session;
+  }
+
+  it("is waited for in place of asking, and within what is left of the page's wait", async () => {
+    const session = await watching();
+    let done = false;
+    void watches.settled(Date.now(), undefined, { session, number: (watchDaemon.streams[0]?.number ?? 0) + 1 }).then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(499);
+    expect(done).toBe(false);
+    // The daemon has spent up to a second of it already: the page waits the rest, not all of it.
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toBe(true);
+    expect(watchFakes.settlePageWatches).not.toHaveBeenCalled();
+  });
+
+  it("holds only for its own stream: for another the daemon is asked, as without one", async () => {
+    await watching();
+    watchDaemon.settle = ({ number }) => number;
+    await watches.settled(Date.now(), undefined, { session: "another", number: 99 });
+    expect(watchFakes.settlePageWatches).toHaveBeenCalledOnce();
+  });
+});

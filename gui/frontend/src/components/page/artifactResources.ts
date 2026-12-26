@@ -8,6 +8,7 @@ import {
   artifactAccessLost, holdArtifact, prefetchArtifactResource, readArtifactResource,
 } from "@/api/artifactResources";
 import { watchArtifactResources, type PageWatch } from "@/api/pageWatches";
+import type { SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
 import { LISTED } from "@/lib/bridge";
@@ -189,12 +190,16 @@ export class ArtifactResources {
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args), ...fields };
     const shown = invoke ? new AbortController() : undefined;
+    // The number that the act's reply brought for the page's watches, which they wait for in place of asking Settle.
+    let replied: SettledReply | undefined;
+    const session = invoke ? this.settleSession() : undefined;
+    const settle = session && { settle: { session, got: (reply: SettledReply | undefined) => { replied = reply; } } };
     void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "" }, signal,
+      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "", ...settle }, signal,
         (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
       : needsOpenPage(command)
         ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
-        : readArtifactResource(query, signal), shown, invoke ? command : undefined);
+        : readArtifactResource(query, signal), shown, invoke ? command : undefined, () => replied);
   }
 
   /** One watch of a page's list once it has passed the checks of a read, else null: a refused one hears why. `ids` are the list's so far. */
@@ -241,9 +246,12 @@ export class ArtifactResources {
   }
 
   /** PageWatches.settled, for an action of the page that another than this one runs. */
-  settled(began?: number, action?: string) { return this.watches.settled(began, action); }
+  settled(began?: number, action?: string, reply?: SettledReply) { return this.watches.settled(began, action, reply); }
 
-  private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
+  /** PageWatches.settleSession, for the act of such an action. */
+  settleSession() { return this.watches.settleSession(); }
+
+  private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string, replied?: () => SettledReply | undefined) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks, navigates: !!action && opensTab(action) };
     const respond = (result: PageResult<unknown>) => {
@@ -262,7 +270,7 @@ export class ArtifactResources {
       if (kind === "credential" && result.ok) acts?.agreed();
       if (kind === "invoke" && result.ok && !call.left) {
         call.done = true;
-        await this.settled(began, action);
+        await this.settled(began, action, replied?.());
       }
       respond(result);
     } catch (err) {

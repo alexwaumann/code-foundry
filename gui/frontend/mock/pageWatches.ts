@@ -24,6 +24,8 @@ interface Feed extends Marks { key: string; resource: string; area: string; stop
 interface Group { feeds: Set<Feed>; timer: ReturnType<typeof setTimeout> }
 
 const sessions = new WeakMap<World, Map<string, Session>>();
+/** The page that each session is of, as an act's reply names it (internal/api page_settled.go). */
+const whose = new WeakMap<Session, string>();
 const sessionsOf = (world: World) => {
   const of = sessions.get(world) ?? new Map<string, Session>();
   sessions.set(world, of);
@@ -238,11 +240,12 @@ class Session {
   }
 }
 
-/** `caller` says who asks for a resource, or throws when the page may not have it. */
-export async function* watchPage(world: World, name: string, start: PageWatch[], caller: (resource: string) => PageCaller, signal: AbortSignal) {
+/** `caller` says who asks for a resource, or throws when the page may not have it. `who` is the page, as its act names it. */
+export async function* watchPage(world: World, name: string, start: PageWatch[], caller: (resource: string) => PageCaller, who: string, signal: AbortSignal) {
   const open = sessionsOf(world);
   if (!name || open.has(name)) throw new ConnectError("a page's watches need a name of their own", Code.InvalidArgument);
   const session = new Session(world, caller);
+  whose.set(session, who);
   // As a change at once: their values follow the empty first message.
   session.change({ start, end: [] });
   const end = () => { session.finish(); };
@@ -255,6 +258,17 @@ export async function* watchPage(world: World, name: string, start: PageWatch[],
     open.delete(name);
     end();
   }
+}
+
+/**
+ * The number for the reply of an act of the page `who` that ran from `began` (InvokeCommandResponse.settled):
+ * what Settle answers for it, by the watches of `name`. Undefined for no session, or one of another page.
+ */
+export async function actSettled(world: World, name: string, who: string, began: number, action: string): Promise<bigint | undefined> {
+  const session = name ? sessionsOf(world).get(name) : undefined;
+  if (!session || whose.get(session) !== who) return undefined;
+  const op = pageOperations.get(action);
+  return session.settled(began, op?.kind === "read" ? undefined : op?.changes);
 }
 
 /** DataService.Change */

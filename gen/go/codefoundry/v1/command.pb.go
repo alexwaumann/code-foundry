@@ -863,7 +863,12 @@ type InvokeCommandRequest struct {
 	// call that was asked about, as it was then, and answers what that call answers; a no ends it.
 	// A question is answered once: an id that is not open, or that another page asked, is
 	// NotFound.
-	Answer        *PageAnswer `protobuf:"bytes,10,opt,name=answer,proto3" json:"answer,omitempty"`
+	Answer *PageAnswer `protobuf:"bytes,10,opt,name=answer,proto3" json:"answer,omitempty"`
+	// With gesture or answer: the session of the page's watches (DataService.Watch) that the
+	// window holds the act's result for, so that the reply says how far that stream must be
+	// first (InvokeCommandResponse.settled) and the window need not ask DataService.Settle. A
+	// session of another page, or one that is over, gives no number, and the act runs as without.
+	Settle        string `protobuf:"bytes,11,opt,name=settle,proto3" json:"settle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -966,6 +971,13 @@ func (x *InvokeCommandRequest) GetAnswer() *PageAnswer {
 		return x.Answer
 	}
 	return nil
+}
+
+func (x *InvokeCommandRequest) GetSettle() string {
+	if x != nil {
+		return x.Settle
+	}
+	return ""
 }
 
 // PageAnswer is the user's answer to a page's question.
@@ -1186,7 +1198,12 @@ type InvokeCommandResponse struct {
 	LayoutTab string `protobuf:"bytes,6,opt,name=layout_tab,json=layoutTab,proto3" json:"layout_tab,omitempty"`
 	// A page's act that waits for the user's answer (InvokeCommandRequest.gesture): nothing has
 	// run, and every field above is empty. The window answers it with InvokeCommandRequest.answer.
-	Asked         *PageQuestion `protobuf:"bytes,7,opt,name=asked,proto3" json:"asked,omitempty"`
+	Asked *PageQuestion `protobuf:"bytes,7,opt,name=asked,proto3" json:"asked,omitempty"`
+	// For InvokeCommandRequest.settle, when the page's act ran: what DataService.Settle answers
+	// for it (SettleDataResponse.number), from the moment the act ran, after a yes if it asked
+	// first. Unset for an act that failed or asked, a no, or no session of the page's: the
+	// window then asks Settle. It is in no public answer.
+	Settled       *uint64 `protobuf:"varint,8,opt,name=settled,proto3,oneof" json:"settled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1268,6 +1285,13 @@ func (x *InvokeCommandResponse) GetAsked() *PageQuestion {
 		return x.Asked
 	}
 	return nil
+}
+
+func (x *InvokeCommandResponse) GetSettled() uint64 {
+	if x != nil && x.Settled != nil {
+		return *x.Settled
+	}
+	return 0
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -1532,7 +1556,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xbc\x03\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xd4\x03\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1544,7 +1568,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06select\x18\b \x03(\tR\x06select\x12\x18\n" +
 	"\agesture\x18\t \x01(\bR\agesture\x122\n" +
 	"\x06answer\x18\n" +
-	" \x01(\v2\x1a.codefoundry.v1.PageAnswerR\x06answer\x1a7\n" +
+	" \x01(\v2\x1a.codefoundry.v1.PageAnswerR\x06answer\x12\x16\n" +
+	"\x06settle\x18\v \x01(\tR\x06settle\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +
@@ -1565,7 +1590,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12=\n" +
 	"\theartbeat\x18\x04 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x18\n" +
-	"\acleared\x18\x05 \x01(\bR\acleared\"\x87\x02\n" +
+	"\acleared\x18\x05 \x01(\bR\acleared\"\xb2\x02\n" +
 	"\x15InvokeCommandResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1f\n" +
 	"\vresult_json\x18\x02 \x01(\tR\n" +
@@ -1575,7 +1600,10 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x0flayout_revision\x18\x05 \x01(\x03R\x0elayoutRevision\x12\x1d\n" +
 	"\n" +
 	"layout_tab\x18\x06 \x01(\tR\tlayoutTab\x122\n" +
-	"\x05asked\x18\a \x01(\v2\x1c.codefoundry.v1.PageQuestionR\x05asked\"\xd6\x03\n" +
+	"\x05asked\x18\a \x01(\v2\x1c.codefoundry.v1.PageQuestionR\x05asked\x12\x1d\n" +
+	"\asettled\x18\b \x01(\x04H\x00R\asettled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_settled\"\xd6\x03\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +
@@ -1691,6 +1719,7 @@ func file_codefoundry_v1_command_proto_init() {
 	}
 	file_codefoundry_v1_data_proto_init()
 	file_codefoundry_v1_heartbeat_proto_init()
+	file_codefoundry_v1_command_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

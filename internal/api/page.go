@@ -44,6 +44,8 @@ type Page struct {
 	shots     *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
 	// asks are the questions that pages' acts wait on (page_act.go).
 	asks *pageAsks
+	// sessions are the pages' watches that an act's reply may settle (page_settled.go).
+	sessions pageSessions
 }
 
 var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)

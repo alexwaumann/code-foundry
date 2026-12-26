@@ -1,4 +1,5 @@
 import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchMessage, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
+import type { SettledReply } from "@/api/pageAct";
 import { failed, pageFailure } from "@/api/pageFailure";
 import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
 import { frameNonce } from "@/lib/bridge";
@@ -14,6 +15,13 @@ const restartWait = 250;
  * lost meanwhile: the page has to hear of its action all the same.
  */
 const settleLimit = 1500;
+/**
+ * What of settleLimit the daemon may already have spent when an action's reply brings the number
+ * (InvokeCommandResponse.settled): it waited for the reads in the reply, for settleWait at most. The
+ * page then waits the rest, so that from the action's end it waits settleLimit at most, as when it
+ * asks Settle.
+ */
+const settleWait = 1000;
 /**
  * How long a page is not told that its watches are cut off. A restart of the daemon takes about two
  * seconds, in which a page keeps what it shows, and would only print an error over it that nobody
@@ -127,29 +135,44 @@ export class PageWatches {
    * began) until the call, so that the result of its action can follow. A watch that the action did
    * not change is not waited for, nor, for a declared `action` (pageapi), one of a read that it does
    * not declare it changes. Whoever calls it posts that result next: both go through one port,
-   * which keeps their order. It never fails, and takes settleLimit at most.
+   * which keeps their order. It never fails, and takes settleLimit at most. `reply` is the number
+   * that the action's reply brought for a stream (settleSession): while that stream is still the
+   * one, it is waited for, and the daemon is not asked again.
    */
-  async settled(began?: number, action?: string): Promise<void> {
+  async settled(began?: number, action?: string, reply?: SettledReply): Promise<void> {
     if (!this.watches.size) return;
+    // The reply's number holds for its own stream only, and only one that takes no change now.
+    const given = this.live && !this.changing && reply?.session === this.live.session ? reply.number : undefined;
     const late = new AbortController();
     const timer = setTimeout(() => {
       late.abort();
       this.wake();
-    }, settleLimit);
-    await Promise.race([this.upToDate(late.signal, began, action), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
+    }, given === undefined ? settleLimit : settleLimit - settleWait);
+    await Promise.race([this.upToDate(late.signal, began, action, given), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
     clearTimeout(timer);
   }
 
-  private async upToDate(late: AbortSignal, began: number | undefined, action: string | undefined) {
+  /**
+   * The stream whose number an action's reply may bring (InvokeCommandRequest.settle): the open
+   * one, while the daemon takes its changes and none is under way, as for asking Settle. None
+   * otherwise, and settled asks.
+   */
+  settleSession(): string | undefined {
+    return this.watches.size && this.live && !this.changing ? this.live.session : undefined;
+  }
+
+  private async upToDate(late: AbortSignal, began: number | undefined, action: string | undefined, given: number | undefined) {
     const inTime = () => !late.aborted;
     while (this.watches.size && inTime()) {
       const { live } = this;
       // The next stream begins with what is true then, so only a page that shows something
       // already has to wait for it.
       if (!live && !this.shown.size) return;
-      const number = live && !this.changing
+      // The reply's number is for the stream that it was given for: once, and if that is still the one.
+      const number = given ?? (live && !this.changing
         ? await settlePageWatches(live.session, live.signal, began, action).catch(() => undefined)
-        : undefined;
+        : undefined);
+      given = undefined;
       if (live && number !== undefined) {
         while (this.live === live && inTime() && (live.number < number || this.restart)) await this.another();
         if (this.live === live) return;

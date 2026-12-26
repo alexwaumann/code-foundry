@@ -19,7 +19,7 @@ async function open() {
   const stream = watchPage(world, "s", [], resource => {
     if (resource === "pr.merge") throw pageReadRefused("unavailable artifact resource");
     return { path: HOME + "/a.html", view: "v", check };
-  }, stop.at.signal);
+  }, "page", stop.at.signal);
   const next = async () => ((await stream.next()).value?.values ?? []).map(({ id, dataJson, ...rest }) => ({ id: Number(id), ...rest, ...(dataJson !== undefined && { data: JSON.parse(dataJson) as Record<string, unknown> }) }));
   expect(await next()).toEqual([]);
   const change = (start: [id: number, resource: string, select?: string[], args?: string][], end: number[] = []) => changePageWatches(world, create(ChangeDataRequestSchema, {

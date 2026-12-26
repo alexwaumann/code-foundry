@@ -68,6 +68,8 @@ type pageAskCount struct {
 // pageStep is one step of a page's act: what it did, or its question.
 type pageStep struct {
 	result plugin.ActionResult
+	// ran is the act that gave result, for the reply's settled number (page_settled.go).
+	ran *actRun
 	// question, when set, is what the user is asked first: nothing has run. yes is the call
 	// that they are asked about, and no tells that they did not want it.
 	question *plugin.FrontendConfirmation

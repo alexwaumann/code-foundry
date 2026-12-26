@@ -1,6 +1,6 @@
 import type { ArtifactDocument } from "./page";
 import { pageOperations } from "./pageOperations";
-import { actPage, answerPage, type PageActView } from "./pageAct";
+import { actPage, answerPage, settledReply, type PageActView, type SettledReply } from "./pageAct";
 import { htmlPageRef } from "./pageRef";
 import type { PageQuestion, PageReply } from "./plugin";
 import { failed } from "./pageFailure";
@@ -14,8 +14,13 @@ export const artifactActions: readonly string[] = [...pageOperations]
 type End = (reply: PageReply, signal: AbortSignal, answer: { agree: (question: PageQuestion) => Promise<PageReply>; withdraw: (question: PageQuestion) => void }) => Promise<PageResult<unknown>>;
 
 /** `yes`: the page's own to the question the command asks first. `threadId`: the thread the
- * page belongs to, from the window and never from the page, "" for none. */
-interface ArtifactAction { command: string; argsJson: string; yes: boolean; threadId: string }
+ * page belongs to, from the window and never from the page, "" for none. `settle`: the stream of
+ * the page's watches that the reply is to bring the number of (PageWatches.settleSession), and
+ * what hears the number of the reply that ends the act. */
+interface ArtifactAction {
+  command: string; argsJson: string; yes: boolean; threadId: string;
+  settle?: { session: string | undefined; got: (reply: SettledReply | undefined) => void };
+}
 
 /** An act's answer as a page's call's reply (pageReply), with its question for the window. */
 function replyOf(view: PageActView): PageReply {
@@ -43,13 +48,15 @@ export async function runArtifactAction(doc: ArtifactDocument, action: ArtifactA
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Set by the timer, which the type checker does not follow into.
   const ended = { expired: false };
+  const settle = action.settle?.session;
   try {
-    const first = await actPage(page, action.command, action.argsJson, { threadId: action.threadId, yes: action.yes, signal });
+    const first = await actPage(page, action.command, action.argsJson, { threadId: action.threadId, yes: action.yes, signal, settle });
     signal.throwIfAborted();
     // The daemon lets go of a question unanswered at its time, as a no: its dialog goes then.
     const until = (view: PageActView) => {
       clearTimeout(timer);
       if (view.asked) timer = setTimeout(() => { ended.expired = true; cancel(); }, Math.max(0, view.asked.expiresAtMs - Date.now()));
+      else action.settle?.got(settledReply(settle, view));
       return replyOf(view);
     };
     const result = await end(until(first), signal, {
@@ -57,7 +64,7 @@ export async function runArtifactAction(doc: ArtifactDocument, action: ArtifactA
       // must not stop it halfway.
       agree: async (q) => {
         clearTimeout(timer);
-        return until(await answerPage(page, q.id, true, { signal }));
+        return until(await answerPage(page, q.id, true, { signal, settle }));
       },
       // A no, or the page that went: the daemon lets go of it now rather than at its time.
       withdraw: (q) => { if (!ended.expired) void answerPage(page, q.id, false).catch(() => undefined); },

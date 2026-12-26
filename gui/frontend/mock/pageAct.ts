@@ -15,13 +15,14 @@ import { authorized, resolvedPage } from "./artifactResources";
 import { goQuote } from "./invoke";
 import { isPluginCommand, pageCommandArgs, pluginCommand } from "./pageCommand";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { actSettled } from "./pageWatches";
 import type { World } from "./world";
 
 type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
 
 const ASK_TIME = 120_000, GAP = 5_000, NOES = 3;
 
-interface Ask { page: string; who: string; caller: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
+interface Ask { page: string; who: string; caller: string; name: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
 
 /** The acts of pages and their questions, in memory as the daemon keeps them. */
 export function pageActs(world: World) {
@@ -49,7 +50,7 @@ export function pageActs(world: World) {
   };
 
   /** What the act did, or its question as asked; end lets go of what it held, once it is done. */
-  function settle({ page, who, caller, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
+  function settle({ page, who, caller, name, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
     const q = out.question;
     if (!q) {
       end();
@@ -66,15 +67,17 @@ export function pageActs(world: World) {
       throw pageCallError(pageReadFailed(why, "unavailable"));
     }
     const id = "pq-" + randomUUID();
-    const a: Ask = { page, who, caller, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
+    const a: Ask = { page, who, caller, name, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
     a.timer.unref();
     asks.set(id, a);
     c.open = id;
     return { asked: { ...q, id, caller, expiresAt: timestampFromDate(new Date(now + ASK_TIME)) } };
   }
 
-  async function step(a: Omit<Ask, "timer">, yes: boolean, signal: AbortSignal): Promise<Response> {
+  /** What the act did, with what the watches of `session` must show first (page_settled.go), or its question. */
+  async function step(a: Omit<Ask, "timer">, yes: boolean, session: string, signal: AbortSignal): Promise<Response> {
     let out: Outcome;
+    const began = Date.now();
     try {
       out = await a.run(yes, signal);
       if (out.question) a.check();
@@ -90,7 +93,10 @@ export function pageActs(world: World) {
         out = { result: { ...out.result, dataJson: "" } };
       }
     }
-    return settle(a, out, yes);
+    const res = settle(a, out, yes);
+    if (res.asked) return res;
+    const settled = await actSettled(world, session, a.who, began, a.name);
+    return settled === undefined ? res : { ...res, settled };
   }
 
   return {
@@ -111,7 +117,7 @@ export function pageActs(world: World) {
         const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
         const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }) }, req.yes);
         const { instance, binding } = page.value;
-        return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, run, check: caller.check, end: () => {} }, false, signal);
+        return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle, signal);
       }
       if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
       const doc = resolvedPage(page.value);
@@ -143,10 +149,10 @@ export function pageActs(world: World) {
         if (!calls.size) active.delete(document);
       };
       const caller = "Page " + JSON.stringify(basename(doc.path));
-      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), caller, run, check, end }, false, signal);
+      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), caller, name: req.name, run, check, end }, false, req.settle, signal);
     },
 
-    async answer(ref: PageRef, requestId: string, allow: boolean, signal: AbortSignal): Promise<Response> {
+    async answer(ref: PageRef, requestId: string, allow: boolean, session: string, signal: AbortSignal): Promise<Response> {
       const page = ref.page;
       const who = page.case === "plugin" ? page.value.instance + "\0" + page.value.binding
         : page.case === "html" ? (({ path, artifactId, documentId }) => [path, artifactId, documentId].join("\0"))(resolvedPage(page.value)) : "";
@@ -165,7 +171,7 @@ export function pageActs(world: World) {
         said(a);
         return {};
       }
-      return step(a, true, signal);
+      return step(a, true, session, signal);
     },
   };
 }

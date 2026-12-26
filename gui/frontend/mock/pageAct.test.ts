@@ -97,7 +97,7 @@ it("takes of an act and of an answer only what is theirs", async () => {
   ]) {
     await expect(call(req)).rejects.toMatchObject({ code: Code.InvalidArgument });
   }
-  expect(() => { pageArgsWithoutPage(create(InvokeCommandRequestSchema, { name: "pr.revert", gesture: true })); }).toThrow("gesture and answer are a page's");
+  expect(() => { pageArgsWithoutPage(create(InvokeCommandRequestSchema, { name: "pr.revert", gesture: true })); }).toThrow("gesture, answer and settle are a page's");
 });
 
 it("runs a plugin's command by its name after a click, its JSON as it is, and nothing without one", async () => {

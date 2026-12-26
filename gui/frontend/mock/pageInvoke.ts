@@ -53,7 +53,7 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
       throw new ConnectError("an answer names the page and its question, and nothing else", Code.InvalidArgument);
     }
     if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
-    return of.answer(req.page, req.answer.requestId, req.answer.allow, signal);
+    return of.answer(req.page, req.answer.requestId, req.answer.allow, req.settle, signal);
   }
   const read = () => readFor(world, req.page, { resource: req.name, argsJson: req.argsJson, select: req.select }, signal);
   if (req.gesture) {
@@ -66,8 +66,8 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
     if (pageOperations.get(req.name)?.kind === "read") return { message: "", resultJson: await read() };
     return of.act(req.page, req, signal);
   }
-  if (args || req.context || req.confirmed || req.yes) {
-    throw new ConnectError("a page's read takes its arguments in args_json and its context from its page", Code.InvalidArgument);
+  if (args || req.context || req.confirmed || req.yes || req.settle) {
+    throw new ConnectError("a page's read takes its arguments in args_json and its context from its page, and settles nothing", Code.InvalidArgument);
   }
   // An HTML page's plugin command with no click runs nothing: refused after its trust (page_act.go withoutGesture).
   const page = req.page?.page;
@@ -80,8 +80,8 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
 
 /** Invoke with a page's arguments and no page. */
 export function pageArgsWithoutPage(req: InvokeCommandRequest): void {
-  if (req.argsJson !== "" || req.select.length > 0 || req.gesture || req.answer) {
-    throw new ConnectError("args_json, select, gesture and answer are a page's, which names its page", Code.InvalidArgument);
+  if (req.argsJson !== "" || req.select.length > 0 || req.gesture || req.answer || req.settle) {
+    throw new ConnectError("args_json, select, gesture, answer and settle are a page's, which names its page", Code.InvalidArgument);
   }
 }
 

@@ -68,8 +68,10 @@ func (h *PageData) Watch(ctx context.Context, req *connect.Request[v1.WatchDataR
 	}
 	start := pageWatches(req.Msg.GetStart())
 	if doc != nil {
+		defer h.pages.sessions.hold(req.Msg.GetSession(), htmlWho(*doc))()
 		return h.pages.watchData(ctx, *doc, req.Msg.GetSession(), start, send)
 	}
+	defer h.pages.sessions.hold(req.Msg.GetSession(), pluginWho(*mounted))()
 	return h.plugins.watchData(ctx, *mounted, req.Msg.GetSession(), start, send)
 }
 
