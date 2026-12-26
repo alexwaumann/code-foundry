@@ -41,6 +41,7 @@ func (g *Git) FollowCheckout(projectID, path string) (release func()) {
 	f.mu.Unlock()
 	if first {
 		g.nudgeTiers() // what was read of it may be as old as the idle interval
+		g.look(k)      // a page opened on it: the user looks at it now (look.go)
 	}
 	return sync.OnceFunc(func() {
 		f.mu.Lock()

@@ -47,9 +47,13 @@ func fileStateOf(w project.Worktree) wtFileState {
 func startFileIndexWatch(ctx context.Context, log *slog.Logger, projects func() *project.Snapshot, index fileIndexWatchTarget, b *bus.Bus) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	sub := bus.Subscribe[project.Event](b, 512)
+	// A look refreshed a worktree's status because an event may have been lost: the same
+	// lost event may have been what would have told of a file made or removed (project look.go).
+	looked := bus.Subscribe[project.Looked](b, 64)
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		defer sub.Close()
+		defer looked.Close()
 		tracked := map[string]wtFileState{} // worktree path -> last seen state
 
 		syncProject := func(p project.Project) {
@@ -118,6 +122,13 @@ func startFileIndexWatch(ctx context.Context, log *slog.Logger, projects func() 
 			select {
 			case <-ctx.Done():
 				return
+			case e, open := <-looked.C():
+				if !open {
+					return
+				}
+				if _, ok := tracked[e.Path]; ok {
+					index.Invalidate(e.Path)
+				}
 			case ev, open := <-sub.C():
 				if !open {
 					return

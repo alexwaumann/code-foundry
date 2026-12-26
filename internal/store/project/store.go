@@ -243,6 +243,7 @@ type Git struct {
 	// fetchWake wakes the fetch loop immediately on system wake (sleepwake.go).
 	live       liveSet
 	followed   followers // the worktrees that pages show (followed.go)
+	looks      looks     // when each worktree was last looked at (look.go)
 	pollNudge  chan struct{}
 	fetchNudge chan struct{}
 	fetchWake  chan struct{}

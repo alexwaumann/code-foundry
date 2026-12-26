@@ -137,6 +137,8 @@ type stores struct {
 	// stopProjectActivity stops the glue that tells project which worktrees have live
 	// threads and when a thread edited files (projectactivity.go).
 	stopProjectActivity func()
+	// stopProjectLook stops the glue that refreshes what the user looks at (project_look.go).
+	stopProjectLook func()
 	// unsaved holds the text the user typed in the app's editor and has not saved, in memory
 	// only: it outlives the window and dies with the daemon. It holds no resources.
 	unsaved *unsaved.Store
@@ -475,6 +477,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.stopWake = startWakeRuns(ctx, log.With("store", "thread"), s.thread, s.bus)
 	s.stopWakePRs = startWakePullRequests(ctx, log.With("store", "thread"), s.thread, s.bus)
 	s.stopProjectActivity = startProjectActivity(ctx, log.With("store", "project"), s.thread.Snapshot, s.project, s.bus)
+	s.stopProjectLook = startProjectLook(ctx, log.With("store", "project"), s.thread, s.thread.Snapshot, pres, s.project)
 	s.stopWorkspaceContents = startWorkspaceContents(ctx, log.With("store", "workspace"), s.thread.Snapshot, s.workspace, s.bus)
 	s.stopWorkspaceProjects = startWorkspaceProjects(ctx, log.With("store", "workspace"), s.workspace, s.project.Snapshot, s.bus)
 	// Once thread, action and gitops exist: they decide what a scheduled fetch's auto
@@ -601,6 +604,9 @@ func (s *stores) close() error {
 	}
 	if s.stopWakePRs != nil {
 		s.stopWakePRs()
+	}
+	if s.stopProjectLook != nil {
+		s.stopProjectLook()
 	}
 	if s.stopProjectActivity != nil {
 		s.stopProjectActivity()

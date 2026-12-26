@@ -159,6 +159,14 @@ func (s *scheduler) requestPrio(k jobKey, p priority) <-chan struct{} {
 	return ch
 }
 
+// running reports whether a run of k is under way.
+func (s *scheduler) running(k jobKey) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.jobs[k]
+	return st != nil && st.running
+}
+
 // wait requests every key at prioHigh and blocks until all have run or ctx is done.
 func (s *scheduler) wait(ctx context.Context, keys ...jobKey) error {
 	return s.waitPrio(ctx, prioHigh, keys...)

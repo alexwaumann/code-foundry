@@ -446,6 +446,7 @@ var private = map[reason]map[string]string{
 		"topic update.RestartRequested":  "tells the windows that the daemon restarts",
 	},
 	noView: {
+		"topic project.Looked":       "has the file finder's index list a checkout the user looks at again. What the look finds arrives as project.GitStatusChanged and project.CheckoutChanged",
 		"topic search.Activity":      "the row of the sidebar, summed up from the searches that search.list has",
 		"verb ember.reset.prepare":   "what a reset would clear, with the token for it. Only the user resets Ember, in Settings",
 		"verb thread.snooze-options": "the window's Until menu, summed up from pr.list (the open pull requests' events) and plugin.list (the plugins' wake sources) for thread.snooze",
