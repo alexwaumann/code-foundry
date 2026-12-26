@@ -6,7 +6,7 @@ import { changeStatuses, emptyGroups, MAX_WORDS, parseFinderQuery, searchRows, t
 import { INCLUDED_CAPPED_NOTE } from "@/lib/textSearch";
 import { useFirstRowSelection } from "@/lib/useFirstRowSelection";
 import { cn } from "@/lib/utils";
-import { openFoundFile, tagFoundFile } from "@/stores/fileFinder";
+import { openFoundFile, pressFoundFile, tagFoundFile } from "@/stores/fileFinder";
 import { threadTarget } from "@/shell/host";
 import { useRecentFiles } from "@/stores/recentFiles";
 import { useUiStore } from "@/stores/ui";
@@ -39,10 +39,13 @@ function Runs({ runs }: { runs: readonly Run[] }) {
  * name in a thread with several (matched letters bold), and its git status letter in a
  * fixed column (always reserved with several projects, so the names line up).
  */
-function FinderItem({ row, multi, onOpen }: { row: FinderRow; multi: boolean; onOpen: (r: FinderRow) => void }) {
+function FinderItem({ row, multi, onOpen, onPress }: { row: FinderRow; multi: boolean; onOpen: (r: FinderRow) => void; onPress: (r: FinderRow) => void }) {
   return (
     <CommandItem
       value={row.key}
+      onPointerDown={() => {
+        onPress(row);
+      }}
       onSelect={() => {
         onOpen(row);
       }}
@@ -210,6 +213,9 @@ function FilesMode({
   const open = (r: FinderRow) => {
     openFoundFile(threadId, r, parsed.line);
   };
+  const press = (r: FinderRow) => {
+    pressFoundFile(threadId, r);
+  };
   const tag = (r: FinderRow) => {
     tagFoundFile(threadId, r, parsed.line);
   };
@@ -289,7 +295,7 @@ function FilesMode({
         {groups.map((g) => (
           <CommandGroup key={g.key} heading={g.heading || undefined} data-testid={`finder-group-${g.key}`}>
             {g.rows.map((r) => (
-              <FinderItem key={r.key} row={r} multi={multi} onOpen={open} />
+              <FinderItem key={r.key} row={r} multi={multi} onOpen={open} onPress={press} />
             ))}
           </CommandGroup>
         ))}

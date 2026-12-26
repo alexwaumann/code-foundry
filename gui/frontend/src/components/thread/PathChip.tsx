@@ -5,7 +5,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { fileName, normalizePath } from "@/lib/filePath";
 import { chipTarget, type PathMatch, type PathPlace } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
-import { openFileInPanel } from "@/stores/filePanel";
+import { openFileInPanel, pressFile } from "@/stores/filePanel";
 import { useThreadsStore } from "@/stores/threads";
 import { useFinderCheckouts } from "@/components/palette/useFileFinder";
 import { FileChoices } from "./FileChoices";
@@ -36,6 +36,9 @@ function fileOpen(target: ReturnType<typeof chipTarget>) {
   return {
     resolved: target.path,
     handlers: {
+      onPointerDown: () => {
+        pressFile("current", target);
+      },
       onClick: (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();

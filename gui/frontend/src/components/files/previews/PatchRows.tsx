@@ -5,7 +5,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { notify } from "@/lib/notify";
 import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
-import { openFileInPanel } from "@/stores/filePanel";
+import { openFileInPanel, pressFile } from "@/stores/filePanel";
 import type { FilePlace } from "@/components/viewer/fileActions";
 import { commitDate, shortSha, type PatchCommitHeader, type PatchFile } from "@/pagelib/code/patch";
 
@@ -146,6 +146,9 @@ export function FileRow({ f, collapsed, onToggle, place }: { f: PatchFile; colla
             size="icon-xs"
             className="shrink-0 text-cf-text-muted hover:text-cf-text"
             aria-label="Open file"
+            onPointerDown={() => {
+              pressFile("current", { project: place.project, base: place.dir, path: f.path });
+            }}
             onClick={(e) => {
               e.stopPropagation();
               openInCheckout(place, f.path);

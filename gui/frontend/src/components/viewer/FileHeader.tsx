@@ -61,7 +61,8 @@ export function FileHeader({
 }
 
 /** One icon button of the header's actions; the label is its tooltip and accessible name. */
-export function HeaderAction({ icon: Icon, label, onClick, testId, pressed, disabled = false, reason }: { icon: LucideIcon | ComponentType<AppIconSlotProps>; label: string; onClick: () => void; testId?: string; pressed?: boolean; disabled?: boolean; reason?: string }) {
+/** `onPress`: the pointer went down on it, before its click (stores/filePanel.ts pressFile). */
+export function HeaderAction({ icon: Icon, label, onClick, onPress, testId, pressed, disabled = false, reason }: { icon: LucideIcon | ComponentType<AppIconSlotProps>; label: string; onClick: () => void; onPress?: () => void; testId?: string; pressed?: boolean; disabled?: boolean; reason?: string }) {
   // Disabled by aria-disabled, not `disabled`: a disabled button takes no pointer events, so
   // its tooltip, which says why (`reason`), would never open.
   return (
@@ -75,6 +76,7 @@ export function HeaderAction({ icon: Icon, label, onClick, testId, pressed, disa
         aria-disabled={disabled || undefined}
         data-testid={testId}
         onClick={disabled ? undefined : onClick}
+        onPointerDown={disabled ? undefined : onPress}
       >
         <Icon aria-hidden />
       </Button>

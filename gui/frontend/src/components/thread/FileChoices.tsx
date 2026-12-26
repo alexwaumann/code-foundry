@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { normalizePath } from "@/lib/filePath";
 import { chipTarget, type PathMatch } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
-import { openFileInPanel } from "@/stores/filePanel";
+import { openFileInPanel, pressFile } from "@/stores/filePanel";
 
 interface Props {
   match: PathMatch;
@@ -71,7 +71,9 @@ function ChoiceList({ match, sources, names }: Props) {
       {failed || !ready || !page.matches.length ? (
         <DropdownMenuItem disabled>{failed ? "Couldn’t load files" : ready ? "No matching files" : "Loading files…"}</DropdownMenuItem>
       ) : page.matches.map((file) => (
-        <DropdownMenuItem key={file.base + "/" + file.path} onSelect={() => {
+        <DropdownMenuItem key={file.base + "/" + file.path} onPointerDown={() => {
+          pressFile("current", chipTarget({ ...match, path: file.path }, file));
+        }} onSelect={() => {
           openFileInPanel("current", chipTarget({ ...match, path: file.path }, file));
         }}>
           <FileText aria-hidden />

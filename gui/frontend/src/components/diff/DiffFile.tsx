@@ -8,7 +8,7 @@ import { firstChangeLine } from "@/components/code/fileKind";
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
 import { useFileChanges, useOnWindowVisible, useTabRead, useThrottled, useWorktreeChanges } from "@/components/viewer/useTabRead";
 import { Button } from "@/components/ui/button";
-import { openFileInPanel } from "@/stores/filePanel";
+import { openFileInPanel, pressFile } from "@/stores/filePanel";
 import { useCodeViewStore } from "@/stores/codeView";
 import { sourceParam, type DiffMark } from "@/surfaces/diffTarget";
 import { compareFileCache } from "./diffCaches";
@@ -124,6 +124,9 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
               icon={FileText}
               label="Open file"
               testId="diff-open-file"
+              onPress={() => {
+                pressFile("current", { project: projectId, base: worktree, path: row.path, line });
+              }}
               onClick={() => {
                 openFileInPanel("current", { project: projectId, base: worktree, path: row.path, line });
               }}

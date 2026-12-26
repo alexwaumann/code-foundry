@@ -10,7 +10,7 @@ import { fileTab } from "@/surfaces/fileTarget";
 import { insertTagInto, visibleThreadDraftKey } from "./cite";
 import { fileEditKey } from "./fileEdit";
 import { openFileFind, setFileFindCurrent, setFileFindQuery } from "./fileFind";
-import { openFileInPanel } from "./filePanel";
+import { openFileInPanel, pressFile } from "./filePanel";
 import { threadTarget } from "@/shell/host";
 import { useProjectsStore } from "./projects";
 import { useThreadsStore } from "./threads";
@@ -50,6 +50,11 @@ export function presentFileFinder(mode: FileFinderMode = "files", query = ""): b
 /** file.goto --text in this window: the finder in its Text mode (presentFileFinder's rules). */
 export function presentTextFinder(): boolean {
   return presentFileFinder("text");
+}
+
+/** The pointer pressed a row that openFoundFile opens: its view's document loads from now (pressFile). */
+export function pressFoundFile(threadId: string, f: FinderFile): void {
+  pressFile(threadTarget(threadId), { project: f.projectId, base: f.checkout, path: f.path });
 }
 
 /**

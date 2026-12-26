@@ -7,11 +7,13 @@ const showFileAgain = vi.hoisted(() => vi.fn());
 vi.mock("./fileShows", () => ({ showFileAgain }));
 const pressComparison = vi.hoisted(() => vi.fn());
 vi.mock("./diffPrefetch", () => ({ pressComparison }));
+const preloadFor = vi.hoisted(() => vi.fn());
+vi.mock("@/components/page/pagePreload", () => ({ preloadFor }));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { setTabParams, shownTab, tabPlace } = await import("@/shell/host");
 const { useLayoutStore } = await import("./layout");
-const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLooseFile, pressCheckoutDiff } = await import("./filePanel");
+const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLooseFile, pressCheckoutDiff, pressFile } = await import("./filePanel");
 const { useProjectsStore } = await import("./projects");
 const { HOME, useUiStore } = await import("./ui");
 
@@ -88,6 +90,22 @@ describe("pressCheckoutDiff", () => {
     await layoutSettled();
     pressCheckoutDiff("current", "repo-cf", W, true);
     expect(pressComparison).toHaveBeenCalledOnce();
+  });
+});
+
+describe("pressFile", () => {
+  it("loads the file view's document for what the click opens, and nothing for a tab that is open or an HTML page", async () => {
+    preloadFor.mockClear();
+    const file = { project: "repo-cf", base: W, path: "src/a.ts" };
+    pressFile("current", file);
+    expect(preloadFor.mock.calls).toEqual([["file.open"]]);
+    // The app shows an HTML page itself.
+    pressFile("current", { ...file, path: "docs/index.html" });
+    openFileInPanel("current", file);
+    await layoutSettled();
+    // At another line, it is the same tab.
+    pressFile("current", { ...file, line: 9 });
+    expect(preloadFor).toHaveBeenCalledOnce();
   });
 });
 
