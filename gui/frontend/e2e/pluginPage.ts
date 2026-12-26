@@ -35,13 +35,13 @@ export interface Served {
 export interface Media { media: "video" | "audio"; url: string; size: number }
 
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; statsHeld: (() => void)[] | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined, statsHeld: null as (() => void)[] | null };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -146,7 +146,11 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
           port.postMessage({ type: "cf:view:resource", id: watch.id, result: answer(watch.command, watch.args) });
         } else {
           watches.set(watch.id, full(watch.args));
-          port.postMessage({ type: "cf:view:resource", id: watch.id, result: stat(full(watch.args)) });
+          // While `holdStats` holds them, a watch's first answer waits, and is then of the disk as it is.
+          const path = full(watch.args);
+          const tell = () => { port.postMessage({ type: "cf:view:resource", id: watch.id, result: stat(path) }); };
+          if (self.statsHeld) self.statsHeld.push(tell);
+          else tell();
         }
       }
       if (data.type === "cf:view:ready") snapshot(theme);
@@ -228,6 +232,21 @@ export async function threadOffScreen(page: Page): Promise<void> {
 /** The page's calls of `command` get no answer until `releaseInvoke`: what the page shows while one runs. */
 export async function holdInvokes(page: Page, command: string): Promise<void> {
   await page.evaluate((name) => { (window as unknown as HostWindow).pluginHost.held.push(name); }, command);
+}
+
+/** The first answer of each watch of a file waits until `releaseStats`: what the page does before it knows what the file is. */
+export async function holdStats(page: Page): Promise<void> {
+  await page.evaluate(() => { (window as unknown as HostWindow).pluginHost.statsHeld = []; });
+}
+
+/** Gives the watches that `holdStats` held their answers, of the disk as it is now, and answers the next ones at once. */
+export async function releaseStats(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const host = (window as unknown as HostWindow).pluginHost;
+    const held = host.statsHeld ?? [];
+    host.statsHeld = null;
+    for (const tell of held) tell();
+  });
 }
 
 /** Answers the call that `holdInvokes` held. */

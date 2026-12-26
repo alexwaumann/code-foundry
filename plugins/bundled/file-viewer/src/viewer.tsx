@@ -7,7 +7,7 @@ import { Comment } from "./comment.js";
 import { BehindBand, ConflictBand, EditButtons, EditStatus, FailedBand, RequestBand } from "./edit.js";
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
 import { Header } from "./header.js";
-import { kindIn, kindOf } from "./kinds/index.js";
+import { kindIn, kindOf, readsStart, readsStartByName } from "./kinds/index.js";
 import { endsIn } from "./kinds/kind.js";
 import { fileIcon, fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
@@ -26,25 +26,30 @@ const CREATE = { create: true } as const;
 export function Viewer(props: { model: ViewContext; path: string; location: ViewLocation | null }) {
   // Another watch of the file, once the reader asks for it.
   const [tries, setTries] = useState(0);
-  const home = useHome();
+  const home = useHome(props.model.home);
   return <Watched key={tries} {...props} home={home} onRetry={() => setTries((n) => n + 1)} />;
 }
 
 /**
- * The user's home folder, which paths show as ~: asked once, beside the file, so that it is
- * there when the file is. Undefined until then, "" when it cannot be known.
+ * The user's home folder, which paths show as ~: the tab's, else asked once, beside the file, so
+ * that it is there when the file is. Undefined until then, "" when it cannot be known.
  */
-function useHome(): string | undefined {
-  const [home, setHome] = useState<string>();
+function useHome(given: string | undefined): string | undefined {
+  const [asked, setAsked] = useState<string>();
   useEffect(() => {
+    if (given !== undefined) return;
     let live = true;
-    void view.read("file.stat", { path: "~" }).then((r) => { if (live) setHome(r.ok ? r.data.path : ""); });
+    void view.read("file.stat", { path: "~" }).then((r) => { if (live) setAsked(r.ok ? r.data.path : ""); });
     return () => { live = false; };
-  }, []);
-  return home;
+  }, [given]);
+  return given ?? asked;
 }
 
-interface ShownProps { model: ViewContext; path: string; location: ViewLocation | null; file: FileInfo; error: string; home: string; onRetry: () => void }
+interface ShownProps {
+  model: ViewContext; path: string; location: ViewLocation | null; file: FileInfo; error: string; home: string; onRetry: () => void;
+  /** The text from the file's start, read beside its stat; null when the file is not read so. */
+  start: FileState<TextRead> | null;
+}
 
 /** The app's editor takes it: a text the user can write, or one that a thread's request lets them make. Not in a tab that waits for its thread's checkout. */
 const mayEdit = (file: FileInfo, location: ViewLocation | null) => !location?.readOnlyReason && (file.editable || (!!location?.create && !file.exists && !file.dir));
@@ -55,8 +60,13 @@ function Watched({ model, path, location, home, onRetry }: { model: ViewContext;
   // grew too large, can still be saved. With nothing typed, the pencil goes with `editable`.
   const [edits, setEdits] = useState(false);
   if (!edits && file && mayEdit(file, location)) setEdits(true);
+  // The text from its start, which the editor and most kinds show, is asked for at once by the
+  // file's name, beside the stat rather than a round trip after it. The stat decides: a file that
+  // is no such text drops the read, and its watch reads again when the stat's version is another.
+  const starts = edits || (file ? mayEdit(file, location) || readsStart(file) : readsStartByName(path));
+  const start = useFile(starts ? { path } : null, { line: location?.endLine ?? location?.line ?? 0 });
   if (!file || home === undefined) return error ? <CannotRead detail={error} onRetry={onRetry} /> : null;
-  const props = { model, path, location, file, error: error ?? "", home, onRetry };
+  const props = { model, path, location, file, error: error ?? "", home, onRetry, start: starts ? start : null };
   return edits ? <Editable {...props} /> : <Shown {...props} edits={null} />;
 }
 
@@ -66,7 +76,8 @@ interface Edits { whole: FileState<TextRead>; typed: UnsavedTextState }
 /** A file the editor takes. Code Foundry may hold text typed in it, which it opens on. */
 function Editable(props: ShownProps) {
   const target = useMemo(() => ({ path: props.path }), [props.path]);
-  const whole = useFile(target);
+  const own = useFile(props.start ? null : target);
+  const whole = props.start ?? own;
   const typed = useUnsavedText(target, whole, CREATE);
   return <Shown {...props} edits={{ whole, typed }} />;
 }
@@ -75,7 +86,7 @@ function CannotRead({ detail, onRetry }: { detail: string; onRetry: () => void }
   return <State icon={TriangleAlert} title="Cannot read the file" detail={detail}><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></State>;
 }
 
-function Shown({ model, path, location, file, error, home, onRetry, edits }: ShownProps & { edits: Edits | null }) {
+function Shown({ model, path, location, file, error, home, onRetry, start, edits }: ShownProps & { edits: Edits | null }) {
   const now = useNow();
   const named = useMemo(() => kindOf(file), [file]);
   const [wrap, setWrap] = useSharedPreference("wrap", false);
@@ -106,9 +117,10 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
   const needs = !there ? null : !named || named.look && (editing || toLine || sources[named.id]) ? "text" : named.read;
   // The editor's read of all of the file is the viewer's too.
   const shared = !!edits && needs === "text";
-  const own = useFile(!shared && (needs === "text" || needs === "end") ? { path } : null,
+  const started = !shared && needs === "text" && start !== null;
+  const own = useFile(!shared && !started && (needs === "text" || needs === "end") ? { path } : null,
     { from: needs === "end" ? "end" : "start", line: location?.endLine ?? location?.line ?? 0 });
-  const text = shared ? edits.whole : own;
+  const text = shared ? edits.whole : started ? start : own;
   const address = useFileUrl(needs === "address" ? { path } : null);
   const read = text.data;
   const sniffed = useMemo(() => !named && read && !read.binary ? kindIn(file, read.text) : null, [named, read, file]);

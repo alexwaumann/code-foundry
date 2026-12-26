@@ -38,3 +38,15 @@ export function fileIcon(path: string, mime: string | undefined, kind: string | 
   if (PROSE.has(ext)) return "text";
   return ext ? "code" : "file";
 }
+
+/** Names that are seldom text: pictures, media, documents, archives, fonts, programs, databases. */
+const NOT_TEXT = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "heic", "bmp", "ico", "tif", "tiff", "mp4", "mov", "m4v", "webm", "mkv", "avi",
+  "mp3", "wav", "m4a", "aac", "flac", "ogg", "opus", "pdf", "zip", "gz", "tgz", "tar", "bz2", "xz", "7z", "dmg", "woff", "woff2", "ttf", "otf",
+  "wasm", "dylib", "so", "a", "o", "class", "jar", "exe", "bin", "sqlite", "db", "docx", "xlsx", "pptx", "key", "pages", "numbers"]);
+
+/** The file's name says it is seldom text, so it is not read before its stat says what it is. */
+export function seldomText(path: string): boolean {
+  const name = fileName(path);
+  const dot = name.lastIndexOf(".");
+  return NOT_TEXT.has(dot > 0 ? name.slice(dot + 1).toLowerCase() : "");
+}

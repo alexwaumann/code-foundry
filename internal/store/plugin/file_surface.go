@@ -21,10 +21,11 @@ func parseFile(path string) (pluginsdk.UiContext, error) {
 }
 
 // placeFile adds the registered checkout that holds the file (whatever the tab was opened
-// from, so a file of one project never says it is another's) and the tab's thread. The path in
-// the checkout is spelled as the file's is.
+// from, so a file of one project never says it is another's), the tab's thread and the home
+// folder. The path in the checkout is spelled as the file's is. The home folder is the
+// daemon's for its life, so the scope leaves it out.
 func (m *Manager) placeFile(path string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext) {
-	model.ThreadID = thread
+	model.ThreadID, model.Home = thread, m.opts.Home
 	if m.opts.Facts != nil {
 		model.ProjectID, model.WorktreePath, model.PathInWorktree = m.opts.Facts.Checkout(path)
 	}

@@ -754,6 +754,8 @@ ToastParams.Text string `json:"text"`
 	Text is the toast's title: short ("Note saved", "Build #42 queued again").
 type UiContext struct
 	UiContext is what the user was looking at when a command ran or a surface opened.
+UiContext.Home string `json:"home,omitempty"`
+	Home is the daemon's home folder, symlinks resolved, on a file surface: what "~" leads to in a path, so that a view can write the file's folder as the app does without asking.
 UiContext.Item string `json:"item,omitempty"`
 	The stable target of an item or pull request surface, independent of selection.
 UiContext.Number int32 `json:"number,omitempty"`
