@@ -37,6 +37,12 @@ func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) 
 // actionsOver is the plugin store with the app's actions and navigations, over reg.
 func actionsOver(t *testing.T, reg *command.Registry) *plugin.Manager {
 	t.Helper()
+	return actionsTaking(t, reg, 0)
+}
+
+// actionsTaking is actionsOver whose pages' calls may take callTime, 0 for the default.
+func actionsTaking(t *testing.T, reg *command.Registry, callTime time.Duration) *plugin.Manager {
+	t.Helper()
 	root, deps := t.TempDir(), pageoptest.Deps()
 	providers, err := pageop.Providers(deps)
 	if err != nil {
@@ -45,6 +51,7 @@ func actionsOver(t *testing.T, reg *command.Registry) *plugin.Manager {
 	m, err := plugin.New(plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
 		DB: dbtest.Open(t), Commands: reg, Secrets: plugintest.NewSecrets(), Bus: deps.Bus, Providers: providers, Tabs: openTabs{},
+		CallTime: callTime,
 	})
 	if err != nil {
 		t.Fatal(err)

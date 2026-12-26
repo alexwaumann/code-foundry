@@ -57,6 +57,38 @@ message PluginPageRef {
   string tab_id = 4;
 }
 
+// PageQuestion is what a page's act asks the user before it runs (CommandService.Invoke with a
+// page and a gesture). Only the window that called gets it, and draws the app's dialog over the
+// page from it; the page hears how its act ended and never the question.
+message PageQuestion {
+  // The id that the window's answer names (InvokeCommandRequest.answer).
+  string id = 1;
+  // What the user knows the page by.
+  string caller = 2;
+  string title = 3;
+  string message = 4;
+  // The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
+  // a warning.
+  string label = 5;
+  string tone = 6;
+  // Set instead of the texts above: the window asks which thread is to have this, does that with
+  // the app's own commands, and then answers yes.
+  ThreadWork thread = 7;
+  // When the question ends unanswered, as a no: the window takes its dialog down by then.
+  google.protobuf.Timestamp expires_at = 8;
+}
+
+// ThreadWork is a pull request for a thread that the user picks, or for a new one.
+message ThreadWork {
+  string repo = 1;
+  int32 number = 2;
+  // link (thread.pr.link) or task (pr.task)
+  string operation = 3;
+  // For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+  // conversations, conflicts or behind).
+  string task = 4;
+}
+
 message WatchDataRequest {
   PageRef page = 1;
   // Made by the window, another one for every stream it opens.

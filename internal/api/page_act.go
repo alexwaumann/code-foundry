@@ -1,0 +1,282 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/page"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// A page's act (CommandService.Invoke with a page and a gesture) is one way for both kinds of
+// page. The window says which page it shows (windowPage) and that the user just clicked or typed
+// in it; the daemon runs the action or the navigation, as that page may, or keeps it as a
+// question (pageAsks) and answers the window with that. The user's yes is the window's next call
+// (answerPage), which runs what they were asked about and nothing else.
+//
+// An HTML page acts while it is trusted and the same, for the thread that the window names when
+// that thread is one of its owners and live, and else for none. A thread is not checked for being
+// sandboxed here: the command's own questions are (command.Registry.ask), and a call for no
+// thread is judged as a sandboxed one's. A plugin's page acts in its instance's context, in its
+// mount.
+
+// actPage is the page's act of the operation called name. thread is the one that an HTML page acts
+// for, as the window names it. view is an HTML page's view that Open holds, "" for none.
+func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, yes bool) (*v1.InvokeCommandResponse, error) {
+	if op, ok := pageapi.Lookup(name); ok && op.Kind == pageapi.Read {
+		// What the page reads needs no gesture, and takes nothing from one: it is the page's read.
+		data, err := h.readPage(ctx, doc, mounted, view, name, args, nil)
+		if err != nil {
+			return nil, err
+		}
+		return &v1.InvokeCommandResponse{ResultJson: data}, nil
+	}
+	if mounted != nil {
+		return h.actPlugin(ctx, *mounted, name, args, yes)
+	}
+	return h.actHTML(ctx, *doc, view, name, args, thread, yes)
+}
+
+// htmlAct is the act of an HTML page, which lasts while the page is trusted (active).
+type htmlAct struct {
+	doc               page.ArtifactDocument
+	active            context.Context
+	name, args, named string
+	yes               bool
+	// thread is the one it acts for: named, if it was one of the page's owners and live.
+	thread string
+}
+
+func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, yes bool) (*v1.InvokeCommandResponse, error) {
+	if !plugin.ArtifactAction(name) {
+		return nil, pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, name))
+	}
+	if h.actions.actor == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, nil)
+	}
+	// The trust is held while the question waits, past this call: its end ends the question.
+	active, release, err := h.store.BeginArtifactUse(context.WithoutCancel(ctx), doc)
+	if err != nil {
+		return nil, pageError(err)
+	}
+	act := htmlAct{doc: doc, active: active, name: name, args: args, named: named, yes: yes, thread: h.actingThread(active, doc, named)}
+	action, err := h.htmlAction(act)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	// One call of the same at a time, and 8 of a document, as for the page's other actions.
+	_, finish, err := h.actions.begin(cmp.Or(doc.DocumentID, doc.Path), action.Key())
+	if err != nil {
+		release()
+		return nil, err
+	}
+	end := func() { finish(); release() }
+	step, err := h.htmlStep(ctx, act, action)
+	if err != nil {
+		end()
+		return nil, err
+	}
+	gone := []context.Context{active}
+	if held, ok := h.store.HeldArtifact(doc, view); ok {
+		gone = append(gone, held)
+	}
+	// A page in a frame that holds no view (it read no file.stat) has no stream whose end the
+	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the time.
+	return h.settle(htmlAsker(doc), htmlWho(doc), step, end, false, gone...)
+}
+
+// actingThread is the thread that the page doc acts for: named, while it is one of the page's
+// owners and live, and else none.
+func (h *Page) actingThread(ctx context.Context, doc page.ArtifactDocument, named string) string {
+	if named == "" || h.actions.live == nil || !h.actions.live(ctx, named) {
+		return ""
+	}
+	access, err := h.store.Access(ctx, doc.Path)
+	if err != nil {
+		return ""
+	}
+	for _, o := range access.Owners {
+		if o.Thread == named {
+			return named
+		}
+	}
+	return ""
+}
+
+func (h *Page) htmlAction(act htmlAct) (*plugin.PageAction, error) {
+	action, err := h.actions.actor.PageAct(act.name, act.args, fmt.Sprintf("Page %q", filepath.Base(act.doc.Path)), act.thread, act.yes)
+	if err != nil {
+		return nil, pageCallError(err)
+	}
+	return action, nil
+}
+
+// htmlStep runs action for act, while the page is trusted and the caller waits.
+func (h *Page) htmlStep(ctx context.Context, act htmlAct, action *plugin.PageAction) (pageStep, error) {
+	run, stop := context.WithCancelCause(act.active)
+	defer stop(context.Canceled)
+	defer context.AfterFunc(ctx, func() { stop(context.Cause(ctx)) })()
+	res, err := action.Run(run)
+	if cause := context.Cause(act.active); err != nil && cause != nil {
+		return pageStep{}, pageError(cause) // the end of the page's trust stopped it
+	}
+	if err != nil {
+		return pageStep{}, pageCallError(err)
+	}
+	if q := res.Question; q != nil {
+		if err := h.store.CheckArtifactUse(act.active, act.doc); err != nil {
+			return pageStep{}, pageError(err)
+		}
+		return pageStep{question: q, no: func() {}, yes: func(ctx context.Context) (pageStep, error) {
+			if err := h.store.CheckArtifactUse(act.active, act.doc); err != nil {
+				return pageStep{}, pageError(err)
+			}
+			// The yes was for the page acting as act.thread. If that thread is no longer one of
+			// its live owners, or became one, the call is another one: it runs as it would now,
+			// and asks what it asks now.
+			if now := h.actingThread(act.active, act.doc, act.named); now != act.thread {
+				again := act
+				again.thread = now
+				action, err := h.htmlAction(again)
+				if err != nil {
+					return pageStep{}, err
+				}
+				return h.htmlStep(ctx, again, action)
+			}
+			return h.htmlStep(ctx, act, q.Yes)
+		}}, nil
+	}
+	if h.store.CheckArtifactUse(act.active, act.doc) != nil {
+		// It is done, and the user is told so. The page that asked is not there any more, or not
+		// trusted, and what it would have got is for no other.
+		res.Data = nil
+	}
+	return pageStep{result: res}, nil
+}
+
+func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, yes bool) (*v1.InvokeCommandResponse, error) {
+	if err := h.needPlugins(); err != nil {
+		return nil, err
+	}
+	page, open, err := h.plugins.surfaces.MountedPage(mounted)
+	if err != nil {
+		return nil, pageCallError(err)
+	}
+	call := mounted
+	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Reask = name, args, true, yes, true
+	step, err := h.pluginStep(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	return h.settle("plugin\x00"+page, pluginWho(mounted), step, func() {}, false, open)
+}
+
+// pluginStep runs call, the act of a plugin's page or the yes to its question, in its mount. The
+// bound yes waits in the mounted page (plugin.frontendActions), which ends with it.
+func (h *Page) pluginStep(ctx context.Context, call plugin.FrontendCall) (pageStep, error) {
+	res, err := h.plugins.surfaces.CallFrontend(ctx, call)
+	if err != nil {
+		return pageStep{}, pageCallError(err)
+	}
+	q := res.Confirmation
+	if q == nil {
+		return pageStep{result: plugin.ActionResult{Message: res.Message, Data: res.JSON, ExitCode: res.ExitCode}}, nil
+	}
+	answer := call
+	answer.ConfirmationID = q.ID
+	return pageStep{question: q,
+		yes: func(ctx context.Context) (pageStep, error) {
+			yes := answer
+			yes.Approved = true
+			return h.pluginStep(ctx, yes)
+		},
+		no: func() {
+			// The mounted page lets go of the bound yes: it is told the no as the window told it.
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_, _ = h.plugins.surfaces.CallFrontend(ctx, answer)
+		},
+	}, nil
+}
+
+// settle answers the window with what step did, or puts its question before the user: page is
+// whose count of questions it is in, who the page that may answer it.
+func (h *Page) settle(page, who string, step pageStep, end func(), afterYes bool, gone ...context.Context) (*v1.InvokeCommandResponse, error) {
+	if step.question == nil {
+		end()
+		r := step.result
+		return &v1.InvokeCommandResponse{Message: r.Message, ResultJson: string(r.Data), ExitCode: int32(r.ExitCode)}, nil
+	}
+	id, expires, err := h.asks.open(page, who, afterYes, step, end, gone...)
+	if err != nil {
+		step.no()
+		end()
+		return nil, err
+	}
+	return &v1.InvokeCommandResponse{Asked: pageQuestion(step.question, id, expires)}, nil
+}
+
+// answerPage is the user's answer to the page's question, as the window gives it: a yes runs
+// what they were asked about and answers what that answers, or asks again when what it was about
+// has changed since.
+func (h *Page) answerPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, answer *v1.PageAnswer) (*v1.InvokeCommandResponse, error) {
+	who := htmlWho(ptrOr(doc))
+	if mounted != nil {
+		who = pluginWho(*mounted)
+	}
+	a, err := h.asks.take(answer.GetRequestId(), who)
+	if err != nil {
+		return nil, err
+	}
+	if !answer.GetAllow() {
+		h.asks.said(a)
+		return &v1.InvokeCommandResponse{}, nil
+	}
+	step, err := a.yes(ctx)
+	if err != nil {
+		a.end()
+		return nil, err
+	}
+	return h.settle(a.page, a.who, step, a.end, true, a.gone...)
+}
+
+func pageQuestion(q *plugin.FrontendConfirmation, id string, expires time.Time) *v1.PageQuestion {
+	out := &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone, ExpiresAt: timestamppb.New(expires)}
+	if t := q.Thread; t != nil {
+		out.Thread = &v1.ThreadWork{Repo: t.Repo, Number: t.Number, Operation: t.Operation, Task: t.Task}
+	}
+	return out
+}
+
+// htmlAsker is whose count an HTML page's questions are in: its path, whichever document or tab.
+func htmlAsker(doc page.ArtifactDocument) string { return "html\x00" + doc.Path }
+
+// htmlWho is the HTML page that may answer its question: the same document.
+func htmlWho(doc page.ArtifactDocument) string {
+	return "html\x00" + doc.Path + "\x00" + doc.ArtifactID + "\x00" + doc.DocumentID
+}
+
+// pluginWho is the plugin's page that may answer its question: the same mount.
+func pluginWho(call plugin.FrontendCall) string {
+	return "plugin\x00" + call.Instance + "\x00" + call.Binding
+}
+
+func ptrOr[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
+
+var errPageAnswer = connect.NewError(connect.CodeInvalidArgument, errors.New("an answer names the page and its question, and nothing else"))

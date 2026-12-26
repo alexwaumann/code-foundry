@@ -171,19 +171,22 @@ func (p *page) act(t *testing.T, name string, args map[string]any) (result strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := p.d.Page.InvokeArtifactAction(t.Context(), connect.NewRequest(&v1.InvokeArtifactActionRequest{
-		Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId, Command: name, ArgsJson: string(b), Yes: true}))
+	// As the window acts for the page on a click: with the gesture, and with the yes of a page
+	// that has asked already.
+	res, err := p.d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{
+		Name: name, Page: p.ref(), ArgsJson: string(b), Gesture: true, Yes: true}))
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = stream.Close() }()
-	if !stream.Receive() {
-		return "", stream.Err()
+	if q := res.Msg.GetAsked(); q != nil {
+		t.Fatalf("%s asks though the page has said yes: %v", name, q)
 	}
-	if c := stream.Msg().GetResult().GetConfirmation(); c != nil {
-		t.Fatalf("%s asks though the page has said yes: %v", name, c)
-	}
-	return stream.Msg().GetResult().GetDataJson(), stream.Err()
+	return res.Msg.GetResultJson(), nil
+}
+
+// ref names the page as the window does.
+func (p *page) ref() *v1.PageRef {
+	return &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: p.doc.Path, ArtifactId: p.doc.ArtifactId, DocumentId: p.doc.DocumentId}}}
 }
 
 // settle takes what the page has when an action of it resolves now.

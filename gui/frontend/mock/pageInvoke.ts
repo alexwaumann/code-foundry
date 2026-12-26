@@ -1,11 +1,15 @@
 /**
- * A page's one-shot read by its name, CommandService.Invoke with the page, and its read ahead,
- * PluginService.PrefetchResource with the page (internal/api command.go invokePage, page_resources.go).
+ * A page's one-shot read by its name, CommandService.Invoke with the page, its act and the answer
+ * to its question (pageAct.ts), and its read ahead, PluginService.PrefetchResource with the page
+ * (internal/api command.go invokePage, page_resources.go).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { PageRef } from "../src/gen/codefoundry/v1/data_pb";
-import type { InvokeCommandRequest } from "../src/gen/codefoundry/v1/command_pb";
+import { create, equals } from "@bufbuild/protobuf";
+import { pageOperations } from "../src/api/pageOperations";
+import { type InvokeCommandRequest, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { artifactResource, resolvedPage } from "./artifactResources";
+import { pageActs } from "./pageAct";
 import { pageResource } from "./pageResources";
 import type { World } from "./world";
 
@@ -18,17 +22,42 @@ function readFor(world: World, ref: PageRef | undefined, query: Query, signal: A
   throw new ConnectError("no page named", Code.InvalidArgument);
 }
 
+const acts = new WeakMap<World, ReturnType<typeof pageActs>>();
+
 /** Invoke with a page: refused anything that is not the page's, as the daemon refuses it. */
 export async function invokeForPage(world: World, req: InvokeCommandRequest, signal: AbortSignal) {
-  if (Object.keys(req.args).length > 0 || req.context || req.confirmed || req.yes) {
+  const of = acts.get(world) ?? pageActs(world);
+  acts.set(world, of);
+  const args = Object.keys(req.args).length > 0;
+  if (req.answer) {
+    if (req.name || args || req.argsJson || req.select.length > 0 || req.context || req.confirmed || req.yes || req.gesture) {
+      throw new ConnectError("an answer names the page and its question, and nothing else", Code.InvalidArgument);
+    }
+    if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
+    return of.answer(req.page, req.answer.requestId, req.answer.allow, signal);
+  }
+  const read = () => readFor(world, req.page, { resource: req.name, argsJson: req.argsJson, select: req.select }, signal);
+  if (req.gesture) {
+    const c = req.context;
+    if (args || req.select.length > 0 || req.confirmed || (c && !equals(UiContextSchema, c, create(UiContextSchema, { activeThreadId: c.activeThreadId })))) {
+      throw new ConnectError("a page's act takes its arguments in args_json, and of a context only the thread it acts for", Code.InvalidArgument);
+    }
+    if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
+    // A read with the gesture is the page's read: it takes nothing from the gesture.
+    if (pageOperations.get(req.name)?.kind === "read") return { message: "", resultJson: await read() };
+    return of.act(req.page, req, signal);
+  }
+  if (args || req.context || req.confirmed || req.yes) {
     throw new ConnectError("a page's read takes its arguments in args_json and its context from its page", Code.InvalidArgument);
   }
-  return { message: "", resultJson: await readFor(world, req.page, { resource: req.name, argsJson: req.argsJson, select: req.select }, signal) };
+  return { message: "", resultJson: await read() };
 }
 
 /** Invoke with a page's arguments and no page. */
 export function pageArgsWithoutPage(req: InvokeCommandRequest): void {
-  if (req.argsJson !== "" || req.select.length > 0) throw new ConnectError("args_json and select are a page's, which names its page", Code.InvalidArgument);
+  if (req.argsJson !== "" || req.select.length > 0 || req.gesture || req.answer) {
+    throw new ConnectError("args_json, select, gesture and answer are a page's, which names its page", Code.InvalidArgument);
+  }
 }
 
 /** PrefetchResource with a page: the page's own read ahead, in its own thread. */

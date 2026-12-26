@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/data.proto.
  */
 export const file_codefoundry_v1_data: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9kYXRhLnByb3RvEg5jb2RlZm91bmRyeS52MSJvCgdQYWdlUmVmEisKBGh0bWwYASABKAsyGy5jb2RlZm91bmRyeS52MS5IdG1sUGFnZVJlZkgAEi8KBnBsdWdpbhgCIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlBsdWdpblBhZ2VSZWZIAEIGCgRwYWdlIlYKC0h0bWxQYWdlUmVmEgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHdmlld19pZBgEIAEoCSJTCg1QbHVnaW5QYWdlUmVmEhAKCGluc3RhbmNlGAEgASgJEg8KB2JpbmRpbmcYAiABKAkSDwoHdmVyc2lvbhgDIAEoBBIOCgZ0YWJfaWQYBCABKAkidAoQV2F0Y2hEYXRhUmVxdWVzdBIlCgRwYWdlGAEgASgLMhcuY29kZWZvdW5kcnkudjEuUGFnZVJlZhIPCgdzZXNzaW9uGAIgASgJEigKBXN0YXJ0GAMgAygLMhkuY29kZWZvdW5kcnkudjEuUGFnZVdhdGNoIpYBChFXYXRjaERhdGFSZXNwb25zZRIuCgZ2YWx1ZXMYASADKAsyHi5jb2RlZm91bmRyeS52MS5QYWdlV2F0Y2hWYWx1ZRIyCgloZWFydGJlYXQYAiABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSDgoGbnVtYmVyGAMgASgEEg0KBWxhdGVyGAQgAygEIlsKEUNoYW5nZURhdGFSZXF1ZXN0Eg8KB3Nlc3Npb24YASABKAkSCwoDZW5kGAIgAygEEigKBXN0YXJ0GAMgAygLMhkuY29kZWZvdW5kcnkudjEuUGFnZVdhdGNoIhQKEkNoYW5nZURhdGFSZXNwb25zZSJfChFTZXR0bGVEYXRhUmVxdWVzdBIPCgdzZXNzaW9uGAEgASgJEikKBWJlZ2FuGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YAyABKAkiJAoSU2V0dGxlRGF0YVJlc3BvbnNlEg4KBm51bWJlchgBIAEoBCJMCglQYWdlV2F0Y2gSCgoCaWQYASABKAQSEAoIcmVzb3VyY2UYAiABKAkSEQoJYXJnc19qc29uGAMgASgJEg4KBnNlbGVjdBgEIAMoCSJuCg5QYWdlV2F0Y2hWYWx1ZRIKCgJpZBgBIAEoBBIRCglkYXRhX2pzb24YAiABKAkSDQoFZXJyb3IYAyABKAkSDAoEY29kZRgEIAEoCRIPCgdyZWZ1c2VkGAUgASgIEg8KB2NsZWFyZWQYBiABKAgyhQIKC0RhdGFTZXJ2aWNlElAKBVdhdGNoEiAuY29kZWZvdW5kcnkudjEuV2F0Y2hEYXRhUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLldhdGNoRGF0YVJlc3BvbnNlIgAwARJRCgZDaGFuZ2USIS5jb2RlZm91bmRyeS52MS5DaGFuZ2VEYXRhUmVxdWVzdBoiLmNvZGVmb3VuZHJ5LnYxLkNoYW5nZURhdGFSZXNwb25zZSIAElEKBlNldHRsZRIhLmNvZGVmb3VuZHJ5LnYxLlNldHRsZURhdGFSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuU2V0dGxlRGF0YVJlc3BvbnNlIgBCwQEKEmNvbS5jb2RlZm91bmRyeS52MUIJRGF0YVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS9kYXRhLnByb3RvEg5jb2RlZm91bmRyeS52MSJvCgdQYWdlUmVmEisKBGh0bWwYASABKAsyGy5jb2RlZm91bmRyeS52MS5IdG1sUGFnZVJlZkgAEi8KBnBsdWdpbhgCIAEoCzIdLmNvZGVmb3VuZHJ5LnYxLlBsdWdpblBhZ2VSZWZIAEIGCgRwYWdlIlYKC0h0bWxQYWdlUmVmEgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHdmlld19pZBgEIAEoCSJTCg1QbHVnaW5QYWdlUmVmEhAKCGluc3RhbmNlGAEgASgJEg8KB2JpbmRpbmcYAiABKAkSDwoHdmVyc2lvbhgDIAEoBBIOCgZ0YWJfaWQYBCABKAkiwwEKDFBhZ2VRdWVzdGlvbhIKCgJpZBgBIAEoCRIOCgZjYWxsZXIYAiABKAkSDQoFdGl0bGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRINCgVsYWJlbBgFIAEoCRIMCgR0b25lGAYgASgJEioKBnRocmVhZBgHIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFdvcmsSLgoKZXhwaXJlc19hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSwoKVGhyZWFkV29yaxIMCgRyZXBvGAEgASgJEg4KBm51bWJlchgCIAEoBRIRCglvcGVyYXRpb24YAyABKAkSDAoEdGFzaxgEIAEoCSJ0ChBXYXRjaERhdGFSZXF1ZXN0EiUKBHBhZ2UYASABKAsyFy5jb2RlZm91bmRyeS52MS5QYWdlUmVmEg8KB3Nlc3Npb24YAiABKAkSKAoFc3RhcnQYAyADKAsyGS5jb2RlZm91bmRyeS52MS5QYWdlV2F0Y2gilgEKEVdhdGNoRGF0YVJlc3BvbnNlEi4KBnZhbHVlcxgBIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLlBhZ2VXYXRjaFZhbHVlEjIKCWhlYXJ0YmVhdBgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIOCgZudW1iZXIYAyABKAQSDQoFbGF0ZXIYBCADKAQiWwoRQ2hhbmdlRGF0YVJlcXVlc3QSDwoHc2Vzc2lvbhgBIAEoCRILCgNlbmQYAiADKAQSKAoFc3RhcnQYAyADKAsyGS5jb2RlZm91bmRyeS52MS5QYWdlV2F0Y2giFAoSQ2hhbmdlRGF0YVJlc3BvbnNlIl8KEVNldHRsZURhdGFSZXF1ZXN0Eg8KB3Nlc3Npb24YASABKAkSKQoFYmVnYW4YAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFjdGlvbhgDIAEoCSIkChJTZXR0bGVEYXRhUmVzcG9uc2USDgoGbnVtYmVyGAEgASgEIkwKCVBhZ2VXYXRjaBIKCgJpZBgBIAEoBBIQCghyZXNvdXJjZRgCIAEoCRIRCglhcmdzX2pzb24YAyABKAkSDgoGc2VsZWN0GAQgAygJIm4KDlBhZ2VXYXRjaFZhbHVlEgoKAmlkGAEgASgEEhEKCWRhdGFfanNvbhgCIAEoCRINCgVlcnJvchgDIAEoCRIMCgRjb2RlGAQgASgJEg8KB3JlZnVzZWQYBSABKAgSDwoHY2xlYXJlZBgGIAEoCDKFAgoLRGF0YVNlcnZpY2USUAoFV2F0Y2gSIC5jb2RlZm91bmRyeS52MS5XYXRjaERhdGFSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuV2F0Y2hEYXRhUmVzcG9uc2UiADABElEKBkNoYW5nZRIhLmNvZGVmb3VuZHJ5LnYxLkNoYW5nZURhdGFSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuQ2hhbmdlRGF0YVJlc3BvbnNlIgASUQoGU2V0dGxlEiEuY29kZWZvdW5kcnkudjEuU2V0dGxlRGF0YVJlcXVlc3QaIi5jb2RlZm91bmRyeS52MS5TZXR0bGVEYXRhUmVzcG9uc2UiAELBAQoSY29tLmNvZGVmb3VuZHJ5LnYxQglEYXRhUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
 
 /**
  * PageRef names a page that the window shows, as the window has it. Only the window's own
@@ -126,6 +126,113 @@ export const PluginPageRefSchema: GenMessage<PluginPageRef> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_data, 2);
 
 /**
+ * PageQuestion is what a page's act asks the user before it runs (CommandService.Invoke with a
+ * page and a gesture). Only the window that called gets it, and draws the app's dialog over the
+ * page from it; the page hears how its act ended and never the question.
+ *
+ * @generated from message codefoundry.v1.PageQuestion
+ */
+export type PageQuestion = Message<"codefoundry.v1.PageQuestion"> & {
+  /**
+   * The id that the window's answer names (InvokeCommandRequest.answer).
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * What the user knows the page by.
+   *
+   * @generated from field: string caller = 2;
+   */
+  caller: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string message = 4;
+   */
+  message: string;
+
+  /**
+   * The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
+   * a warning.
+   *
+   * @generated from field: string label = 5;
+   */
+  label: string;
+
+  /**
+   * @generated from field: string tone = 6;
+   */
+  tone: string;
+
+  /**
+   * Set instead of the texts above: the window asks which thread is to have this, does that with
+   * the app's own commands, and then answers yes.
+   *
+   * @generated from field: codefoundry.v1.ThreadWork thread = 7;
+   */
+  thread?: ThreadWork | undefined;
+
+  /**
+   * When the question ends unanswered, as a no: the window takes its dialog down by then.
+   *
+   * @generated from field: google.protobuf.Timestamp expires_at = 8;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.PageQuestion.
+ * Use `create(PageQuestionSchema)` to create a new message.
+ */
+export const PageQuestionSchema: GenMessage<PageQuestion> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_data, 3);
+
+/**
+ * ThreadWork is a pull request for a thread that the user picks, or for a new one.
+ *
+ * @generated from message codefoundry.v1.ThreadWork
+ */
+export type ThreadWork = Message<"codefoundry.v1.ThreadWork"> & {
+  /**
+   * @generated from field: string repo = 1;
+   */
+  repo: string;
+
+  /**
+   * @generated from field: int32 number = 2;
+   */
+  number: number;
+
+  /**
+   * link (thread.pr.link) or task (pr.task)
+   *
+   * @generated from field: string operation = 3;
+   */
+  operation: string;
+
+  /**
+   * For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+   * conversations, conflicts or behind).
+   *
+   * @generated from field: string task = 4;
+   */
+  task: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.ThreadWork.
+ * Use `create(ThreadWorkSchema)` to create a new message.
+ */
+export const ThreadWorkSchema: GenMessage<ThreadWork> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_data, 4);
+
+/**
  * @generated from message codefoundry.v1.WatchDataRequest
  */
 export type WatchDataRequest = Message<"codefoundry.v1.WatchDataRequest"> & {
@@ -155,7 +262,7 @@ export type WatchDataRequest = Message<"codefoundry.v1.WatchDataRequest"> & {
  * Use `create(WatchDataRequestSchema)` to create a new message.
  */
 export const WatchDataRequestSchema: GenMessage<WatchDataRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 3);
+  messageDesc(file_codefoundry_v1_data, 5);
 
 /**
  * The watches with another value than before. What one revision of a resource changes is in one
@@ -199,7 +306,7 @@ export type WatchDataResponse = Message<"codefoundry.v1.WatchDataResponse"> & {
  * Use `create(WatchDataResponseSchema)` to create a new message.
  */
 export const WatchDataResponseSchema: GenMessage<WatchDataResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 4);
+  messageDesc(file_codefoundry_v1_data, 6);
 
 /**
  * @generated from message codefoundry.v1.ChangeDataRequest
@@ -226,7 +333,7 @@ export type ChangeDataRequest = Message<"codefoundry.v1.ChangeDataRequest"> & {
  * Use `create(ChangeDataRequestSchema)` to create a new message.
  */
 export const ChangeDataRequestSchema: GenMessage<ChangeDataRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 5);
+  messageDesc(file_codefoundry_v1_data, 7);
 
 /**
  * @generated from message codefoundry.v1.ChangeDataResponse
@@ -239,7 +346,7 @@ export type ChangeDataResponse = Message<"codefoundry.v1.ChangeDataResponse"> & 
  * Use `create(ChangeDataResponseSchema)` to create a new message.
  */
 export const ChangeDataResponseSchema: GenMessage<ChangeDataResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 6);
+  messageDesc(file_codefoundry_v1_data, 8);
 
 /**
  * @generated from message codefoundry.v1.SettleDataRequest
@@ -274,7 +381,7 @@ export type SettleDataRequest = Message<"codefoundry.v1.SettleDataRequest"> & {
  * Use `create(SettleDataRequestSchema)` to create a new message.
  */
 export const SettleDataRequestSchema: GenMessage<SettleDataRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 7);
+  messageDesc(file_codefoundry_v1_data, 9);
 
 /**
  * @generated from message codefoundry.v1.SettleDataResponse
@@ -295,7 +402,7 @@ export type SettleDataResponse = Message<"codefoundry.v1.SettleDataResponse"> & 
  * Use `create(SettleDataResponseSchema)` to create a new message.
  */
 export const SettleDataResponseSchema: GenMessage<SettleDataResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 8);
+  messageDesc(file_codefoundry_v1_data, 10);
 
 /**
  * @generated from message codefoundry.v1.PageWatch
@@ -331,7 +438,7 @@ export type PageWatch = Message<"codefoundry.v1.PageWatch"> & {
  * Use `create(PageWatchSchema)` to create a new message.
  */
 export const PageWatchSchema: GenMessage<PageWatch> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 9);
+  messageDesc(file_codefoundry_v1_data, 11);
 
 /**
  * @generated from message codefoundry.v1.PageWatchValue
@@ -386,7 +493,7 @@ export type PageWatchValue = Message<"codefoundry.v1.PageWatchValue"> & {
  * Use `create(PageWatchValueSchema)` to create a new message.
  */
 export const PageWatchValueSchema: GenMessage<PageWatchValue> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_data, 10);
+  messageDesc(file_codefoundry_v1_data, 12);
 
 /**
  * DataService is everything that a page on screen watches, for an HTML page and a plugin's page

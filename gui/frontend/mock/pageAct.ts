@@ -1,0 +1,156 @@
+/**
+ * A page's act, CommandService.Invoke with the page and the gesture, and the answer to its
+ * question, Invoke with the page and an answer (internal/api page_act.go, page_asks.go).
+ */
+import { randomUUID } from "node:crypto";
+import { basename } from "node:path";
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { pageOperations } from "../src/api/pageOperations";
+import { CallOrigin, type InvokeCommandRequest, type InvokeCommandResponseSchema } from "../src/gen/codefoundry/v1/command_pb";
+import type { PageRef } from "../src/gen/codefoundry/v1/data_pb";
+import { checkedArgs, running, type Outcome, type Run } from "./artifactActions";
+import { authorized, resolvedPage } from "./artifactResources";
+import { goQuote } from "./invoke";
+import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import type { World } from "./world";
+
+type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
+
+const ASK_TIME = 120_000, GAP = 5_000, NOES = 3;
+
+interface Ask { page: string; who: string; caller: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
+
+/** The acts of pages and their questions, in memory as the daemon keeps them. */
+export function pageActs(world: World) {
+  const asks = new Map<string, Ask>();
+  const counts = new Map<string, { open: string; noes: number[] }>();
+  // One call of the same at a time, and 8 of a document (internal/api artifactActions.begin).
+  const active = new Map<string, Set<string>>();
+
+  const count = (page: string) => {
+    const c = counts.get(page) ?? { open: "", noes: [] };
+    counts.set(page, c);
+    const now = Date.now();
+    c.noes = c.noes.filter((at) => now - at < 60_000);
+    return c;
+  };
+  const close = (id: string, a: Ask) => {
+    asks.delete(id);
+    clearTimeout(a.timer);
+    const c = counts.get(a.page);
+    if (c?.open === id) c.open = "";
+  };
+  const said = (a: Ask) => {
+    count(a.page).noes.push(Date.now());
+    a.end();
+  };
+
+  /** What the act did, or its question as asked; end lets go of what it held, once it is done. */
+  function settle({ page, who, caller, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
+    const q = out.question;
+    if (!q) {
+      end();
+      const { message = "", dataJson = "", exitCode = 0 } = out.result ?? {};
+      return { message, resultJson: dataJson, exitCode };
+    }
+    const c = count(page), now = Date.now();
+    const last = c.noes.at(-1), third = c.noes.at(-NOES);
+    const wait = Math.max(last === undefined ? 0 : last + GAP - now, c.noes.length >= NOES && third !== undefined ? third + 60_000 - now : 0);
+    const why = c.open ? "this page already has a question open; wait for the answer"
+      : wait > 0 && !afterYes ? `this page is asking too often; ask again in ${String(Math.ceil(wait / 1000))} s` : "";
+    if (why) {
+      end();
+      throw pageCallError(pageReadFailed(why, "unavailable"));
+    }
+    const id = "pq-" + randomUUID();
+    const a: Ask = { page, who, caller, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
+    a.timer.unref();
+    asks.set(id, a);
+    c.open = id;
+    return { asked: { ...q, id, caller, expiresAt: timestampFromDate(new Date(now + ASK_TIME)) } };
+  }
+
+  async function step(a: Omit<Ask, "timer">, yes: boolean, signal: AbortSignal): Promise<Response> {
+    let out: Outcome;
+    try {
+      out = await a.run(yes, signal);
+      if (out.question) a.check();
+    } catch (err) {
+      a.end();
+      throw pageCallError(err);
+    }
+    return settle(a, out, yes);
+  }
+
+  return {
+    async act(ref: PageRef, req: InvokeCommandRequest, signal: AbortSignal): Promise<Response> {
+      const page = ref.page;
+      if (page.case === "plugin") {
+        const thread = req.context?.activeThreadId ?? "";
+        if (thread) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
+        const caller = world.plugins.pageCaller(page.value, req.name, false, true);
+        const args = checkedArgs(req.name, req.argsJson, caller.thread);
+        const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }) }, req.yes);
+        const { instance, binding } = page.value;
+        const plugin = caller.view.split("/")[0] ?? "";
+        return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, run, check: caller.check, end: () => {} }, false, signal);
+      }
+      if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
+      const doc = resolvedPage(page.value);
+      const spec = pageOperations.get(req.name);
+      if (!spec || spec.kind === "read" || spec.pluginPagesOnly) throw pageReadRefused(`${goQuote(req.name)} is no action that a page has`);
+      const check = () => { if (!authorized(world, doc)) throw new ConnectError("refused", Code.PermissionDenied); };
+      check();
+      const args = checkedArgs(req.name, req.argsJson);
+      const run = running(world, req.name, args, { origin: CallOrigin.PAGE, pagePath: doc.path, activeThreadId: actingThread(world, doc.path, req.context?.activeThreadId ?? "") }, req.yes);
+      const document = doc.documentId || doc.path;
+      const key = req.name + JSON.stringify(args, Object.keys(args).sort());
+      const calls = active.get(document) ?? new Set<string>();
+      if (calls.has(key)) throw pageReadFailed("this action is already in progress", "unavailable");
+      if (calls.size >= 8) throw pageReadFailed("too many pending actions", "too-many");
+      active.set(document, calls);
+      calls.add(key);
+      const end = () => {
+        calls.delete(key);
+        if (!calls.size) active.delete(document);
+      };
+      const caller = "Page " + JSON.stringify(basename(doc.path));
+      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), caller, run, check, end }, false, signal);
+    },
+
+    async answer(ref: PageRef, requestId: string, allow: boolean, signal: AbortSignal): Promise<Response> {
+      const page = ref.page;
+      const who = page.case === "plugin" ? page.value.instance + "\0" + page.value.binding
+        : page.case === "html" ? (({ path, artifactId, documentId }) => [path, artifactId, documentId].join("\0"))(resolvedPage(page.value)) : "";
+      const a = asks.get(requestId);
+      const gone = () => new ConnectError("this page has no question open with that id: it was answered, or it ended", Code.NotFound);
+      if (!a || a.who !== who) throw gone();
+      close(requestId, a);
+      // The daemon ends a question when the page's trust does; the mock finds that out here.
+      try {
+        a.check();
+      } catch {
+        said(a);
+        throw gone();
+      }
+      if (!allow) {
+        said(a);
+        return {};
+      }
+      return step(a, true, signal);
+    },
+  };
+}
+
+/** The thread an HTML page acts for: named, while it is one of the page's owners and live, and else none. */
+function actingThread(world: World, path: string, named: string): string {
+  const thread = named ? world.threads.get(named) : undefined;
+  if (!thread || thread.archivedAt !== null) return "";
+  try {
+    return world.pages.getPage(path).page.owners?.some((o) => o.threadId === named) ? named : "";
+  } catch {
+    return "";
+  }
+}
