@@ -187,6 +187,10 @@ type resourceFeed struct {
 	// overtaken leaves what it read unsaid.
 	reads uint64
 	stop  context.CancelFunc
+	// ended closes when the read under way ends, for whom waits for it (take). since is the
+	// pool's count of changes when it began: it has each of them.
+	ended chan struct{}
+	since uint64
 
 	// Only the read under way uses these.
 	listens bool
@@ -469,6 +473,8 @@ func (f *resourceFeed) plan() {
 }
 
 func (f *resourceFeed) begin() {
+	f.end() // an overtaken read ends here
+	f.ended, f.since = make(chan struct{}), f.pool.changes
 	f.reads++
 	f.reading, f.waits, f.began = true, false, time.Now()
 	if f.answered {
@@ -491,6 +497,14 @@ func (f *resourceFeed) overtake() {
 	f.stop()
 	f.must = true
 	f.begin()
+}
+
+// end tells who waits for the read under way that it is over. Caller holds the pool lock.
+func (f *resourceFeed) end() {
+	if f.ended != nil {
+		close(f.ended)
+		f.ended = nil
+	}
 }
 
 // outdated: something changed since the last read began. Caller holds the pool lock.
@@ -525,6 +539,7 @@ func (f *resourceFeed) run(ctx context.Context, n uint64, stop context.CancelFun
 		return // overtaken by the read under way, which is for everything that this one was
 	}
 	f.reading, f.answered = false, true
+	f.end() // who waits has the pool's lock only after what follows
 	if f.ctx.Err() != nil {
 		return
 	}

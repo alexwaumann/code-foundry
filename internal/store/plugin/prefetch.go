@@ -76,6 +76,13 @@ func (p *resourcePool) read(ctx context.Context, r pageRead) ResourceSnapshot {
 	return r.selection.of(r.run(ctx))
 }
 
+// take is what was prefetched of r. The feed reads again after a change, and a read owes the
+// caller what of the value had changed when it asked: the first value of the feed whose read began after
+// that is the answer, also one under way, which the caller waits for rather than reading a
+// second time. A change that comes while it waits is for the watches, or the next read. So a page
+// reads its own write, and is never held up by later ones. If none under way has every change
+// the caller's read must have, or the value is a failure, the caller reads itself. The caller's
+// end ends only its waiting: the feed reads on for whoever else follows it.
 func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, bool) {
 	p.hear()
 	p.mu.Lock()
@@ -84,9 +91,10 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		p.mu.Unlock()
 		return ResourceSnapshot{}, false
 	}
-	ch := make(mail, 1)
-	l := k.feed.join(r.selection, ch)
-	current := !l.feed.outdated() && (l.feed.latest.Data == nil || !l.feed.reading)
+	// The last change that concerns the value. The pool counts every value's, and the count a
+	// read began at holds each of them that came before.
+	need := k.feed.changed
+	l := k.feed.join(r.selection, make(mail, 1))
 	p.drop(k)
 	p.mu.Unlock()
 	defer func() {
@@ -94,14 +102,25 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		defer p.mu.Unlock()
 		p.leave(l)
 	}()
-	if !current {
-		return ResourceSnapshot{}, false
-	}
-	select {
-	case s := <-ch:
-		return s, s.Err == nil
-	case <-ctx.Done():
-		return ResourceSnapshot{}, false
+	for {
+		p.mu.Lock()
+		f := l.feed
+		switch {
+		case f.answered && f.has >= need:
+			s := l.view.latest
+			p.mu.Unlock()
+			return s, s.Data != nil && s.Err == nil
+		case !f.reading || max(f.asked, f.since) < need:
+			p.mu.Unlock()
+			return ResourceSnapshot{}, false
+		}
+		ended := f.ended
+		p.mu.Unlock()
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			return ResourceSnapshot{}, false
+		}
 	}
 }
 
