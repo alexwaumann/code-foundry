@@ -284,7 +284,7 @@ for (const [name, w, h, stacked, listed, code] of [
     await page.setViewportSize({ width: w, height: h });
     if (stacked) {
       await builtIn(page);
-      const column: LayoutNode = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-proj", kind: "projects", title: "Projects" }])], sizes: [0.5, 0.5] };
+      const column: LayoutNode = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-usage", kind: "usage", title: "Usage" }])], sizes: [0.5, 0.5] };
       await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), column], [0.55, 0.45]), "p-1");
       await openShellApp(page);
       await setPaneSize(page, "p-2", 480);

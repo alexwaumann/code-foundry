@@ -340,7 +340,7 @@ for (const seed of SEEDS) {
   test(`the grid holds through ${String(STEPS)} random steps (seed ${String(seed)})`, async ({ page }) => {
     test.setTimeout(120_000);
     await resetMock();
-    await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1"), threadTab("s-3")]), paneNode("p-2", [{ id: "t-proj", kind: "projects", title: "Projects" }])]), "p-1");
+    await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1"), threadTab("s-3")]), paneNode("p-2", [{ id: "t-usage", kind: "usage", title: "Usage" }])]), "p-1");
     await page.setViewportSize(SIZES[0] ?? { width: 1400, height: 900 });
     await page.goto(appPath);
     await expect(page.locator('[data-testid="shell"][data-shell-mode="shell"]')).toBeVisible();

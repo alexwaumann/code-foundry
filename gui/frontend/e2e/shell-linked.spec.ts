@@ -55,7 +55,7 @@ test.beforeEach(async () => {
 
 test("the + menu's thread submenu opens on hover, and the whole path works from the keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
-  await seed(two(pane("p-1", [thread("s-1"), thread("s-3")]), pane("p-2", [{ id: "t-proj", kind: "projects", title: "Projects" }, diff])), "p-1");
+  await seed(two(pane("p-1", [thread("s-1"), thread("s-3")]), pane("p-2", [{ id: "t-usage", kind: "usage", title: "Usage" }, diff])), "p-1");
   await openShell(page);
 
   // The pointer: hovering the thread's item opens its surfaces; the open diff is focused where it is.
@@ -71,7 +71,7 @@ test("the + menu's thread submenu opens on hover, and the whole path works from 
   // The keyboard: Enter on "+", down to the thread, right into its submenu, Enter on the diff.
   await paneEl(page, "p-1").getByRole("tab", { name: "Refactor sidebar tree" }).click();
   await expect(paneEl(page, "p-1")).toHaveAttribute("data-focused", "true");
-  await paneEl(page, "p-2").locator('[data-tab-id="t-proj"] [role="tab"]').click();
+  await paneEl(page, "p-2").locator('[data-tab-id="t-usage"] [role="tab"]').click();
   await paneEl(page, "p-1").getByTestId("pane-plus").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("pane-plus-menu")).toBeVisible();

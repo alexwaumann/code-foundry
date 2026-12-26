@@ -15,6 +15,8 @@ export const SLUG = "alexwaumann/code-foundry";
 export const PRS_TAB: Record<string, unknown> = { id: "t-prs", kind: "prs", title: "Pull Requests" };
 /** The Projects tab (the index; `params.project` or `params.workspace` for a page). */
 export const PROJECTS_TAB: Record<string, unknown> = { id: "t-proj", kind: "projects", title: "Projects" };
+/** The Usage page's tab: the app's own view that a spec puts beside what it tests. */
+export const USAGE_TAB: Record<string, unknown> = { id: "t-usage", kind: "usage", title: "Usage" };
 /** A pull request's tab, linked to no thread (as one opened from the Pull Requests page), or to `thread`. */
 export const prTab = (n: number, thread?: string): Record<string, unknown> => ({
   id: `t-pr-${String(n)}`,

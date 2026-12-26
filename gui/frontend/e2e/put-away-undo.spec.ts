@@ -33,7 +33,7 @@ async function margins(page: Page, toast: Locator): Promise<{ left: number; bott
 
 /** s-3 alone in the left pane (focused), s-4 and the pull requests in the right one. */
 async function twoPanes(): Promise<void> {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-3")]), paneNode("p-2", [threadTab("s-4"), { id: "t-proj", kind: "projects", title: "Projects" }])]), "p-1");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-3")]), paneNode("p-2", [threadTab("s-4"), { id: "t-usage", kind: "usage", title: "Usage" }])]), "p-1");
 }
 
 test("the toast sits in the window's bottom-left corner, 20px in, with the sidebar open and as a rail", async ({ page }) => {

@@ -15,19 +15,19 @@ type Node = { t: "pane"; id: string; tabs: Tab[]; active: string; collapsed?: bo
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
 const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
-const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
+const terminal: Tab = { id: "t-term", kind: "terminal", thread: "s-1", params: { terminal: "t-s1-shell" } };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
 const collapsed = (n: Node): Node => ({ ...n, collapsed: true }) as Node;
 
-/** Usage and Projects (Projects selected), s-1's thread, s-1's diff, in a row. */
-const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [usage, projects], "t-projects"), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
+/** Usage and a terminal (the terminal selected), s-1's thread, s-1's diff, in a row. */
+const ROW: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [usage, terminal], "t-term"), pane("p-m", [thread("s-1")]), pane("p-r", [diff("s-1")])], sizes: [0.3, 0.4, 0.3] };
 
-/** s-1's thread beside a column of Usage and Projects (collapsed) over s-1's diff. */
+/** s-1's thread beside a column of Usage and a terminal (collapsed) over s-1's diff. */
 const COL: Node = {
   t: "split",
   id: "s-r",
   dir: "row",
-  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [collapsed(pane("p-a", [usage, projects], "t-projects")), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
+  kids: [pane("p-m", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [collapsed(pane("p-a", [usage, terminal], "t-term")), pane("p-b", [diff("s-1")])], sizes: [0.5, 0.5] }],
   sizes: [0.5, 0.5],
 };
 
@@ -82,8 +82,8 @@ test("a click on the empty part of a collapsed rail in a row, and of a collapsed
   const at = await emptyPoint(page, "p-l");
   await page.mouse.click(at.x, at.y);
   await expect(paneEl(page, "p-l")).toHaveAttribute("data-focused", "true");
-  await expect(activeTab(page, "p-l")).toHaveAttribute("data-tab-id", "t-projects");
-  expect((await storedPanes())["p-l"]).toBe("t-usage,t-projects");
+  await expect(activeTab(page, "p-l")).toHaveAttribute("data-tab-id", "t-term");
+  expect((await storedPanes())["p-l"]).toBe("t-usage,t-term");
 
   await seed(COL, "p-m");
   await page.reload();
@@ -91,8 +91,8 @@ test("a click on the empty part of a collapsed rail in a row, and of a collapsed
   const s = await emptyPoint(page, "p-a");
   await page.mouse.click(s.x, s.y);
   await expect(paneEl(page, "p-a")).toHaveAttribute("data-focused", "true");
-  await expect(activeTab(page, "p-a")).toHaveAttribute("data-tab-id", "t-projects");
-  expect((await storedPanes())["p-a"]).toBe("t-usage,t-projects");
+  await expect(activeTab(page, "p-a")).toHaveAttribute("data-tab-id", "t-term");
+  expect((await storedPanes())["p-a"]).toBe("t-usage,t-term");
 });
 
 test("a click on the empty part of a rail folded for lack of room unfolds it on its selected tab", async ({ page }) => {
@@ -104,7 +104,7 @@ test("a click on the empty part of a rail folded for lack of room unfolds it on 
   const at = await emptyPoint(page, "p-l");
   await page.mouse.click(at.x, at.y);
   await expect(paneEl(page, "p-l")).toHaveAttribute("data-focused", "true");
-  await expect(activeTab(page, "p-l")).toHaveAttribute("data-tab-id", "t-projects");
+  await expect(activeTab(page, "p-l")).toHaveAttribute("data-tab-id", "t-term");
 });
 
 test("a tab dragged out of a collapsed rail moves, and the rail stays collapsed", async ({ page }) => {
@@ -120,6 +120,6 @@ test("a tab dragged out of a collapsed rail moves, and the rail stays collapsed"
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
-  await expect.poll(storedPanes).toEqual({ "p-l": "t-projects *", "p-m": "t-s-1", "p-r": "t-diff-s-1,t-usage" });
+  await expect.poll(storedPanes).toEqual({ "p-l": "t-term *", "p-m": "t-s-1", "p-r": "t-diff-s-1,t-usage" });
   await expect(railEl(page, "p-l")).toHaveAttribute("data-collapsed", "true");
 });

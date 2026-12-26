@@ -65,14 +65,14 @@ async function expectTiled(page: Page, ids: string[]): Promise<void> {
   expect(area).toBeGreaterThan(grid.width * grid.height - 13 * (grid.width + grid.height) * (ids.length - 1));
 }
 
-// A thread beside a column of its diff and the Projects page.
+// A thread beside a column of its diff and the Usage page.
 const THREE: Node = {
   t: "split",
   id: "s-r",
   dir: "row",
   kids: [
     pane("p-1", [thread("s-1"), thread("s-3")]),
-    { t: "split", id: "s-c", dir: "col", kids: [pane("p-2", [diff("s-1", "/Users/dev/src/code-foundry")]), pane("p-3", [{ id: "t-proj", kind: "projects", title: "Projects" }])], sizes: [0.5, 0.5] },
+    { t: "split", id: "s-c", dir: "col", kids: [pane("p-2", [diff("s-1", "/Users/dev/src/code-foundry")]), pane("p-3", [{ id: "t-usage", kind: "usage", title: "Usage" }])], sizes: [0.5, 0.5] },
   ],
   sizes: [0.55, 0.45],
 };
@@ -164,10 +164,10 @@ test("ctrl+cmd+l goes back to the pane ctrl+cmd+h came from", async ({ page }) =
   // so h then l from b never came back. Which pane wins, the stale frame and quick moves are
   // vitest's (shell/keyPresenters.test.ts).
   const usage = (id: string) => ({ id: `t-${id}`, kind: "usage", title: "Usage" });
-  const projects = (id: string) => ({ id: `t-${id}`, kind: "projects", title: "Projects" });
+  const composer = (id: string) => ({ id: `t-${id}`, kind: "compose", params: {} });
   await page.setViewportSize({ width: 1400, height: 900 });
   await seed(
-    { t: "split", id: "s-r", dir: "row", kids: [pane("p-a", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [pane("p-b", [usage("b")]), pane("p-d", [projects("d")])], sizes: [0.3, 0.7] }], sizes: [0.5, 0.5] },
+    { t: "split", id: "s-r", dir: "row", kids: [pane("p-a", [thread("s-1")]), { t: "split", id: "s-c", dir: "col", kids: [pane("p-b", [usage("b")]), pane("p-d", [composer("d")])], sizes: [0.3, 0.7] }], sizes: [0.5, 0.5] },
     "p-b",
   );
   await openShell(page);

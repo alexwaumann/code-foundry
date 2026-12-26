@@ -22,7 +22,7 @@ async function seed(root: Node, focus = "p-1"): Promise<void> {
   expect(res.ok).toBe(true);
 }
 
-/** The space's stored tree by what its tabs show: `row([s-1] [projects])`. */
+/** The space's stored tree by what its tabs show: `row([s-1] [usage])`. */
 async function outline(): Promise<string> {
   const res = await fetch(`${mockUrl}/__mock/layout`);
   const spaces = ((await res.json()) as { state: { spaces: { id: string; root: Node | null }[] } }).state.spaces;
@@ -69,7 +69,7 @@ test("under Panes a thread pane draws one 44px row, and its conversation gains t
 
 test("dragging a thread pane's row moves the pane", async ({ page }) => {
   await openAs("panes");
-  await seed(split("s-r", [pane("p-1", [thread("s-1")]), pane("p-2", [{ id: "t-proj", kind: "projects", title: "Projects" }])]));
+  await seed(split("s-r", [pane("p-1", [thread("s-1")]), pane("p-2", [{ id: "t-usage", kind: "usage", title: "Usage" }])]));
   await openShell(page);
   const grip = await page.getByTestId("thread-pane-header").boundingBox();
   const target = await page.locator('[data-testid="shell-pane"][data-pane-id="p-2"]').boundingBox();
@@ -81,7 +81,7 @@ test("dragging a thread pane's row moves the pane", async ({ page }) => {
   await page.mouse.move(target.x + target.width - 30, target.y + target.height / 2, { steps: 10 });
   await expect(page.getByTestId("shell-drop-preview")).toHaveAttribute("data-kind", "edge");
   await page.mouse.up();
-  await expect.poll(outline).toBe("row([projects] [s-1])");
+  await expect.poll(outline).toBe("row([usage] [s-1])");
 });
 
 test("under Panes three sidebar clicks leave one thread pane, showing the last", async ({ page }) => {

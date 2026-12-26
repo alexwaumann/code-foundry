@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { composeProject, infoCardOff, invocations, leaveSidebar, mockPost, openApp, openStreams, resetMock, row, testPdf, threadCalls, threadsOpenAsTabs } from "./fixtures";
-import { openPageTab } from "./shell";
 import { openRowThread } from "./shell-threads";
 
 /**
@@ -580,8 +579,9 @@ test("only the visible thread holds a Watch; a page holds none", async ({ page }
   await openThread(page, "idle");
   await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"] ?? 0).toBe(1);
   expect((await openStreams())["TerminalService/Attach"] ?? 0).toBe(0);
-  // The Projects page as a tab of the same pane, in front of the thread's.
-  await openPageTab(page, "projects");
+  // The Usage page as a tab of the same pane, in front of the thread's.
+  await page.getByTestId("status-usage").click();
+  await expect(page.getByTestId("usage-page")).toBeVisible();
   await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"] ?? 0).toBe(0);
   await row(page, "s:s-r1").click();
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-r1");
