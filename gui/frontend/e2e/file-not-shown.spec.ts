@@ -28,7 +28,7 @@ async function openedByThread(page: Page) {
   await mockPost(`fs/write?path=${encodeURIComponent(NPMRC)}&text=${encodeURIComponent("registry=https://registry.npmjs.org/\n")}`);
   await devPlugin("/Users/dev/src/file-viewer", files);
   await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
-  await nativePages(page, files);
+  await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
   expect(await invokeAs("s-r1", "file.open", { path: NPMRC })).toMatchObject({ ok: true });
