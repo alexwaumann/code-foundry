@@ -248,12 +248,12 @@ func (h *Page) answerPage(ctx context.Context, doc *page.ArtifactDocument, mount
 	if mounted != nil {
 		who = pluginWho(*mounted)
 	}
-	a, err := h.asks.take(answer.GetRequestId(), who)
+	a, err := h.asks.take(answer.GetRequestId(), who, answer.GetAllow())
 	if err != nil {
 		return nil, err
 	}
 	if !answer.GetAllow() {
-		h.asks.said(a)
+		a.declined()
 		return &v1.InvokeCommandResponse{}, nil
 	}
 	step, err := a.yes(ctx)

@@ -2027,6 +2027,7 @@ PluginOffer.Version string `json:"version"`
 type PluginOpenArgs struct
 PluginOpenArgs.Item string `json:"item,omitempty"`
 PluginOpenArgs.Number int32 `json:"number,omitempty"`
+PluginOpenArgs.Plugin string `json:"plugin,omitempty"`
 PluginOpenArgs.Repo string `json:"repo,omitempty"`
 PluginOpenArgs.View string `json:"view"`
 type PluginRegistry struct
@@ -4264,7 +4265,7 @@ var PluginInstall = action[PluginInstallArgs, *PluginInstalled]("plugin.install"
 var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)
 var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
-var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin)
+var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", AnyPage)
 var PluginRestart = action[PluginRestartArgs, *PluginDetails]("plugin.restart", AnyPage)
 var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)
 var PluginUninstall = action[PluginUninstallArgs, *PluginUninstalled]("plugin.uninstall", AnyPage)
@@ -4383,7 +4384,6 @@ Enum
 ErrorCode.Retried
 Field
 Fields
-InstalledPlugin
 Kind
 LinkedThread
 Lookup

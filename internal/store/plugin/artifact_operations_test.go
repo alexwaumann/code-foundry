@@ -28,7 +28,7 @@ func TestArtifactOperations(t *testing.T) {
 			t.Errorf("%s can be followed and not read", name)
 		}
 	}
-	if want := []string{"file.discard", "file.edit", "file.unsaved", "plugin.open"}; !slices.Equal(plugins, want) {
+	if want := []string{"file.discard", "file.edit", "file.unsaved"}; !slices.Equal(plugins, want) {
 		t.Errorf("only for plugins: %v, want %v", plugins, want)
 	}
 	for _, name := range []string{"", "plugin.new", "plugin.act", "pr.merge "} {

@@ -64,8 +64,16 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "thread.pr.link": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
 };
 
-export function checkedArgs(name: string, json: string, thread?: string): Args {
+/** plugin is whose page calls, none for an HTML page. */
+export function checkedArgs(name: string, json: string, thread?: string, plugin?: string): Args {
   const args = declaredArgs(name, json, thread) as Args;
+  // plugin.open (internal/store/plugin openSurface): a plugin's page opens a view of its own, an
+  // HTML page the one of the plugin that it names.
+  if (name === "plugin.open") {
+    if (plugin && args.plugin !== undefined) throw pageReadRefused("a plugin's page opens its own views: leave plugin out");
+    if (!plugin && !args.plugin) throw pageReadRefused("plugin is required: the plugin whose view it opens");
+    args.plugin ??= plugin;
+  }
   const declared = pageOperations.get(name)?.args ?? {};
   const why = refused[name]?.(args);
   if (why) throw pageReadRefused(why);
@@ -197,7 +205,7 @@ export function running(world: World, name: string, args: Args, by: By, said: bo
 export function pluginPageActions(world: World) {
   const questions = new Map<string, { of: string; run: Run }>();
   return async ({ view, thread, file }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
-    const args = checkedArgs(req.command, req.argsJson, thread);
+    const args = checkedArgs(req.command, req.argsJson, thread, view.split("/")[0]);
     const of = JSON.stringify([view, req.command, args]);
     const answered = questions.get(req.confirmationId);
     if (req.confirmationId) {

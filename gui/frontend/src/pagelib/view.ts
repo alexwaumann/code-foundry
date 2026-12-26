@@ -201,11 +201,12 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
 type ReviewArgs = { head: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
 type AutoMergeArgs = { on: false } | { on?: true; method: MergeMethod; head: string };
 
-/** What plugin.open opens: one of the plugin's views, and the target of its scope. */
-export type SurfaceTarget =
-  | { view: string; item?: never; repo?: never; number?: never }
-  | { view: string; item: string; repo?: never; number?: never }
-  | ({ view: string; item?: never } & PullRequestTarget);
+/** What plugin.open opens: a plugin's view, and the target of its scope. An HTML page names the
+ * plugin; a plugin's page opens a view of its own, and leaves it out. */
+export type SurfaceTarget = { plugin?: string; view: string } & (
+  | { item?: never; repo?: never; number?: never }
+  | { item: string; repo?: never; number?: never }
+  | ({ item?: never } & PullRequestTarget));
 
 type Declared = ReadTypes & CommandTypes;
 type KeysOf<T> = T extends unknown ? keyof T : never;

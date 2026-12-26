@@ -27,14 +27,18 @@ function fixture() {
     return { message: "done", resultJson: name.startsWith("plugin.") ? '{"runs":1,"note":"hi"}' : '{"number":8}' };
   });
   const listCommands = () => [{ name: "plugin.demo.hello" }, { name: "plugin.demo.wipe" }];
-  const world = { pages, events: new EventHub(), invoke, listCommands, threads: new Map() } as unknown as World;
+  // A plugin's page of prs, in no thread (MockPlugins.pageCaller).
+  const plugins = { pageCaller: () => ({ view: "prs/main", check: () => {} }) };
+  const world = { pages, events: new EventHub(), invoke, listCommands, threads: new Map(), plugins } as unknown as World;
   const signal = new AbortController().signal;
   const page = (doc = documentId) => create(PageRefSchema, { page: { case: "html", value: { path, artifactId, documentId: doc ?? "" } } });
   const call = (req: MessageInitShape<typeof InvokeCommandRequestSchema>) => invokeForPage(world, create(InvokeCommandRequestSchema, { page: page(), ...req }), signal);
   const act = (yes = false, number = 7) => call({ name: "pr.revert", argsJson: JSON.stringify({ repo: "org/repo", number }), gesture: true, yes });
   const answer = (requestId: string, allow = true, doc = documentId) => call({ page: page(doc), answer: { requestId, allow } });
   const untrust = () => ({ documentId } = pages.script(path, { trusted: "false" }));
-  return { act, answer, call, invoke, untrust };
+  const fromPlugin = (req: MessageInitShape<typeof InvokeCommandRequestSchema>) =>
+    invokeForPage(world, create(InvokeCommandRequestSchema, { page: create(PageRefSchema, { page: { case: "plugin", value: { instance: "i-1", binding: "b-1" } } }), ...req }), signal);
+  return { act, answer, call, fromPlugin, invoke, untrust };
 }
 
 it("asks, and runs exactly what it asked about on the window's yes, once", async () => {
@@ -123,4 +127,12 @@ it("tells a page whose trust ended what its trust is now, for the window to redr
   const err = ConnectError.from(await act().catch((e: unknown) => e));
   expect(err.code).toBe(Code.PermissionDenied);
   expect(err.findDetails(PageAccessSchema)).toMatchObject([{ path: HOME + "/dashboard.html", trusted: false }]);
+});
+
+it("opens a view of its own plugin for a plugin's page, which names no plugin", async () => {
+  const { fromPlugin, invoke } = fixture();
+  const open = (args: object) => fromPlugin({ name: "plugin.open", argsJson: JSON.stringify(args), gesture: true });
+  await expect(open({ plugin: "other", view: "main" })).rejects.toMatchObject({ code: Code.InvalidArgument });
+  await open({ view: "main" });
+  expect(invoke).toHaveBeenLastCalledWith("plugin.open", expect.anything(), expect.objectContaining({ plugin: "prs", view: "main" }), false, expect.anything(), expect.anything());
 });

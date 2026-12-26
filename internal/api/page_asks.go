@@ -112,25 +112,22 @@ func (s *pageAsks) open(page, who string, afterYes bool, q pageStep, end func(),
 	return a.id, a.expires, nil
 }
 
-// take is question id for its answer, once: who must be the page that asked it.
-func (s *pageAsks) take(id, who string) (*pageAsk, error) {
+// take is question id for its answer, once: who must be the page that asked it. allow is the
+// answer: a no counts as the question ends, so that no question of the page's opens in between
+// without its wait.
+func (s *pageAsks) take(id, who string, allow bool) (*pageAsk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.asks[id]
 	if a == nil || a.who != who {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("this page has no question open with that id: it was answered, or it ended"))
 	}
-	s.closeLocked(a)
+	s.closeLocked(a, !allow)
 	return a, nil
 }
 
-// said is the user's no to a, which take gave.
-func (s *pageAsks) said(a *pageAsk) {
-	s.mu.Lock()
-	now := s.now()
-	c := s.countLocked(a.page, now)
-	c.noes = append(c.noes, now)
-	s.mu.Unlock()
+// declined tells a's command that the user did not want it, after take or withdraw.
+func (a *pageAsk) declined() {
 	a.no()
 	a.end()
 }
@@ -143,18 +140,24 @@ func (s *pageAsks) withdraw(id string) {
 		s.mu.Unlock()
 		return
 	}
-	s.closeLocked(a)
+	s.closeLocked(a, true)
 	s.mu.Unlock()
-	s.said(a)
+	a.declined()
 }
 
-// closeLocked takes a out of the open questions. Callers hold s.mu.
-func (s *pageAsks) closeLocked(a *pageAsk) {
+// closeLocked takes a out of the open questions, counting it as a no when no is set. Callers hold
+// s.mu.
+func (s *pageAsks) closeLocked(a *pageAsk, no bool) {
 	delete(s.asks, a.id)
+	if no {
+		now := s.now()
+		c := s.countLocked(a.page, now)
+		c.noes = append(c.noes, now)
+	}
 	if c := s.pages[a.page]; c != nil && c.open == a.id {
 		c.open = ""
 		if len(c.noes) == 0 {
-			delete(s.pages, a.page) // a no makes it again
+			delete(s.pages, a.page)
 		}
 	}
 	for _, stop := range a.stop {

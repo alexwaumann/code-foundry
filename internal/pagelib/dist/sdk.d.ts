@@ -576,21 +576,22 @@ declare module "@cf/view" {
       method: MergeMethod;
       head: string;
   };
-  /** What plugin.open opens: one of the plugin's views, and the target of its scope. */
+  /** What plugin.open opens: a plugin's view, and the target of its scope. An HTML page names the
+   * plugin; a plugin's page opens a view of its own, and leaves it out. */
   export type SurfaceTarget = {
+      plugin?: string;
       view: string;
+  } & ({
       item?: never;
       repo?: never;
       number?: never;
   } | {
-      view: string;
       item: string;
       repo?: never;
       number?: never;
   } | ({
-      view: string;
       item?: never;
-  } & PullRequestTarget);
+  } & PullRequestTarget));
   type Declared = ReadTypes & CommandTypes;
   type KeysOf<T> = T extends unknown ? keyof T : never;
   /** T accepts only what is declared, and names every declared argument: one that a declaration
@@ -2978,9 +2979,10 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Opens another view of this plugin, for an item or a pull request if it has that scope. The result waits for the page's watches of layout.get. */
+      /** Opens a view of a plugin, for an item or a pull request if it has that scope: another of its own from a plugin's page, the one named from an HTML page. The result waits for the page's watches of layout.get. */
       "plugin.open": [
           {
+              plugin?: string;
               view: string;
               repo?: string;
               number?: number;

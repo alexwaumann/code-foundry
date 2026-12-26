@@ -151,8 +151,10 @@ func TestAPageActs(t *testing.T) {
 	// is asked or run.
 	res, err := p.act(ref, "page.trust", "{}", "", false)
 	refused(res, err, connect.CodeInvalidArgument, "no action that a page has")
-	res, err = p.act(ref, "plugin.open", `{"view":"main"}`, "", false) // a plugin's page's alone
+	res, err = p.act(ref, "file.discard", `{}`, "", false) // a plugin's page's alone
 	refused(res, err, connect.CodeInvalidArgument, "no action that a page has")
+	res, err = p.act(ref, "plugin.open", `{"view":"main"}`, "", false) // an HTML page names the plugin
+	refused(res, err, connect.CodeInvalidArgument, "plugin is required")
 	res, err = p.act(ref, "pr.revert", `{"repo":"org/repo","number":7,"digest":"forged"}`, "", false)
 	refused(res, err, connect.CodeInvalidArgument, "")
 	res, err = p.act(ref, "pr.revert", `{"repo":"org/repo","number":"seven"}`, "", false)
@@ -506,9 +508,8 @@ func TestAPluginPageActs(t *testing.T) {
 	mounts["two"]()
 	mu.Unlock()
 	p.settled()
-	if c := last(); c.ConfirmationID != "slot-two" || c.Approved {
-		t.Fatalf("the mount was not told: %+v", c)
-	}
+	// The question ends before its command hears the no (pageAsks.withdraw).
+	eventually(t, "the mount told of the no", func() bool { c := last(); return c.ConfirmationID == "slot-two" && !c.Approved })
 	if _, err := p.answer(two, q.GetId(), true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a yes after the page went: %v", err)
 	}

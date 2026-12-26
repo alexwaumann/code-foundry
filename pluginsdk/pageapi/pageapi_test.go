@@ -57,8 +57,6 @@ func checkArgs(op Operation) error {
 		if len(threads) != 1 || threads[0].Optional || threads[0].Name != "thread" {
 			return fmt.Errorf("an operation on a thread embeds OnThread, not %+v", threads)
 		}
-	case len(threads) > 0 && op.Needs == InstalledPlugin:
-		return fmt.Errorf("an operation on the plugin has a thread")
 	case len(threads) > 1:
 		return fmt.Errorf("more than one thread: %+v", threads)
 	}
@@ -204,7 +202,6 @@ func TestThreadArguments(t *testing.T) {
 		{NewRead[None, None]("test", LinkedThread).Operation, false, nil, nil},
 		{NewRead[may, None]("test", LinkedThread).Operation, false, nil, nil},
 		{NewRead[must, None]("test", AnyPage).Operation, true, []string{"note", "thread"}, []string{"note", "thread"}},
-		{NewRead[may, None]("test", InstalledPlugin).Operation, false, nil, nil},
 	} {
 		if err := checkArgs(tc.op); (err == nil) != tc.ok {
 			t.Errorf("%s with %q: %v", tc.op.args, tc.op.Needs, err)

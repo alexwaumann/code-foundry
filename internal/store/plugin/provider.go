@@ -645,9 +645,6 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 		if t := p.op.Result(); p.command && p.op.Kind != pageapi.Navigation && t != reflect.TypeFor[pageapi.None]() && t.Kind() != reflect.Pointer {
 			return nil, fmt.Errorf("the command %s may have no such result to give: declare it as a pointer", p.op.Name)
 		}
-		if p.op.Needs == pageapi.InstalledPlugin {
-			return nil, fmt.Errorf("a provider for %s, which is about the plugin that calls: no provider is told which", p.op.Name)
-		}
 		if _, ok := out[p.op.Name]; ok {
 			return nil, fmt.Errorf("two providers for %s", p.op.Name)
 		}
@@ -661,7 +658,7 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 	return out, nil
 }
 
-// ownProviders answer what is about the plugin that calls and not about one of its processes.
+// ownProviders are the store's own answers, about a plugin's views and not one of its processes.
 var ownProviders = []Provider{openSurface()}
 
 // CheckProviders reports a declared operation that none of these providers answers, or
@@ -678,13 +675,8 @@ func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 		return err
 	}
 	for _, op := range ops {
-		_, provided := all[op.Name]
-		switch {
-		case provided:
-		case op.Needs != pageapi.InstalledPlugin:
+		if _, provided := all[op.Name]; !provided {
 			return fmt.Errorf("%s has no provider", op.Name)
-		default:
-			return fmt.Errorf("%s is about the plugin that calls, and the store does not answer it", op.Name)
 		}
 	}
 	return nil

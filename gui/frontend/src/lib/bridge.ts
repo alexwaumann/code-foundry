@@ -422,7 +422,9 @@ export function runsAsOperation(name: string): PageFailure<never> | null {
   if (!op || op.pluginPagesOnly) return null;
   const call = (method: string) => `cf.${method}(${JSON.stringify(name)}, …)`;
   const how = op.kind !== "read" ? call("invoke") : op.watch ? `${call("read")} or ${call("watch")}` : call("read");
-  return failed("invalid", `${name} is an operation of the app and no verb for cf.run: call ${how}, with its arguments in camelCase`);
+  // A plugin's own operation (plugin.open) names the plugin, which its command takes as its first word.
+  const plugin = name.startsWith("plugin.") && "plugin" in op.args ? " naming the plugin in its plugin argument," : "";
+  return failed("invalid", `${name} is an operation of the app and no verb for cf.run: call ${how},${plugin} with its arguments in camelCase`);
 }
 
 /** What a page uses instead of a command of the app's that cf.run ran before 1.0.0, where there is more to say than that. */

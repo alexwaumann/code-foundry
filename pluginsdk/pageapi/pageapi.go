@@ -86,9 +86,6 @@ const (
 	// does not get the operation. A trusted HTML file has no tab of its own and names the
 	// thread itself.
 	LinkedThread Needs = "thread"
-	// InstalledPlugin works on the plugin itself, so a trusted HTML file does not get it. The
-	// plugin store answers it, never a provider.
-	InstalledPlugin Needs = "plugin"
 	// OwnFile works on the file of the File tab that a plugin's view draws, and on no other: what
 	// the user typed there and did not save. The host knows the file from the tab, never from the
 	// page, and refuses a call that names another. A view of no file does not get it, and
@@ -96,9 +93,9 @@ const (
 	OwnFile Needs = "file"
 )
 
-// PluginPagesOnly reports that only a plugin's page may call the operation: one about the plugin
-// itself or about its tab's file. A trusted HTML file and a caller without a page do not get it.
-func (o Operation) PluginPagesOnly() bool { return o.Needs == InstalledPlugin || o.Needs == OwnFile }
+// PluginPagesOnly reports that only a plugin's page may call the operation: one about its tab's
+// file. A trusted HTML file and a caller without a page do not get it.
+func (o Operation) PluginPagesOnly() bool { return o.Needs == OwnFile }
 
 // None is the arguments or the result of an operation that has none.
 type None struct{}
