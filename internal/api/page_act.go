@@ -46,6 +46,20 @@ func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted 
 	return h.actHTML(ctx, *doc, view, name, args, thread, yes)
 }
 
+// withoutGesture refuses an HTML page's plugin command that comes with no click or key press:
+// after the page's trust, so that an untrusted page hears that first.
+func (h *Page) withoutGesture(ctx context.Context, doc page.ArtifactDocument, name string) error {
+	if h.actions.actor == nil {
+		return connect.NewError(connect.CodeUnimplemented, nil)
+	}
+	_, release, err := h.store.BeginArtifactUse(ctx, doc)
+	if err != nil {
+		return pageError(err)
+	}
+	release()
+	return pageCallError(h.actions.actor.WithoutGesture(name))
+}
+
 // htmlAct is the act of an HTML page, which lasts while the page is trusted (active).
 type htmlAct struct {
 	doc               page.ArtifactDocument
@@ -57,7 +71,7 @@ type htmlAct struct {
 }
 
 func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, yes bool) (*v1.InvokeCommandResponse, error) {
-	if !plugin.ArtifactAction(name) {
+	if !plugin.ArtifactAction(name) && !plugin.PluginCommand(name) {
 		return nil, pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, name))
 	}
 	if h.actions.actor == nil {

@@ -75,6 +75,9 @@ func (h *Page) readPage(ctx context.Context, doc *page.ArtifactDocument, mounted
 		}
 		return string(res.JSON), nil
 	}
+	if plugin.PluginCommand(name) {
+		return "", h.withoutGesture(ctx, *doc, name) // a plugin's command, which is no read
+	}
 	active, release, err := h.beginResource(ctx, *doc, name)
 	if err != nil {
 		return "", err

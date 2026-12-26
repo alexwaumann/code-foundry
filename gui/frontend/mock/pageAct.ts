@@ -13,6 +13,7 @@ import type { PageRef } from "../src/gen/codefoundry/v1/data_pb";
 import { checkedArgs, running, type Outcome, type Run } from "./artifactActions";
 import { authorized, resolvedPage } from "./artifactResources";
 import { goQuote } from "./invoke";
+import { isPluginCommand, pageCommandArgs, pluginCommand } from "./pageCommand";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
 
@@ -100,11 +101,21 @@ export function pageActs(world: World) {
       if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
       const doc = resolvedPage(page.value);
       const spec = pageOperations.get(req.name);
-      if (!spec || spec.kind === "read" || spec.pluginPagesOnly) throw pageReadRefused(`${goQuote(req.name)} is no action that a page has`);
+      const command = isPluginCommand(req.name);
+      if (!command && (!spec || spec.kind === "read" || spec.pluginPagesOnly)) throw pageReadRefused(`${goQuote(req.name)} is no action that a page has`);
       const check = () => { if (!authorized(world, doc)) throw new ConnectError("refused", Code.PermissionDenied); };
       check();
-      const args = checkedArgs(req.name, req.argsJson);
-      const run = running(world, req.name, args, { origin: CallOrigin.PAGE, pagePath: doc.path, activeThreadId: actingThread(world, doc.path, req.context?.activeThreadId ?? "") }, req.yes);
+      const thread = actingThread(world, doc.path, req.context?.activeThreadId ?? "");
+      let args: object, run: Run;
+      if (command) {
+        const given = pageCommandArgs(req.name, req.argsJson);
+        args = given;
+        run = pluginCommand(world, req.name, given, thread, req.yes);
+      } else {
+        const checked = checkedArgs(req.name, req.argsJson);
+        args = checked;
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, pagePath: doc.path, activeThreadId: thread }, req.yes);
+      }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(document) ?? new Set<string>();

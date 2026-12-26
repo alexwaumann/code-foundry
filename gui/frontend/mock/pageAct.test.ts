@@ -8,6 +8,7 @@ import { EventHub } from "./eventHub";
 import { HOME } from "./filesystem";
 import { MockPages } from "./pages";
 import { invokeForPage, pageArgsWithoutPage } from "./pageInvoke";
+import { CommandError } from "./errors";
 import { ConfirmNeeded, type World } from "./world";
 
 afterEach(() => { vi.useRealTimers(); });
@@ -19,10 +20,13 @@ function fixture() {
   const path = HOME + "/dashboard.html", artifactId = "board";
   let { documentId } = pages.script(path, { artifact: artifactId });
   const invoke = vi.fn((name: string, _ctx: unknown, _args: unknown, yes: boolean | "yes") => {
-    if (name === "pr.revert" && !yes) throw new ConfirmNeeded(name, "Revert", "Revert?", "Revert", {}, "", { digest: "bound" });
-    return { message: "done", resultJson: '{"number":8}' };
+    if ((name === "pr.revert" || name === "plugin.demo.wipe") && !yes) throw new ConfirmNeeded(name, "Revert", "Revert?", "Revert", {}, "", { digest: "bound" });
+    if (name === "plugin.demo.dump") return { message: "dumped", resultJson: JSON.stringify({ all: "x".repeat(3 << 20) }) };
+    if (name === "plugin.ghost.hello") throw new CommandError("notfound", 'unknown command "plugin.ghost.hello"');
+    return { message: "done", resultJson: name.startsWith("plugin.") ? '{"runs":1,"note":"hi"}' : '{"number":8}' };
   });
-  const world = { pages, events: new EventHub(), invoke, threads: new Map() } as unknown as World;
+  const listCommands = () => [{ name: "plugin.demo.hello" }, { name: "plugin.demo.wipe" }];
+  const world = { pages, events: new EventHub(), invoke, listCommands, threads: new Map() } as unknown as World;
   const signal = new AbortController().signal;
   const page = (doc = documentId) => create(PageRefSchema, { page: { case: "html", value: { path, artifactId, documentId: doc ?? "" } } });
   const call = (req: MessageInitShape<typeof InvokeCommandRequestSchema>) => invokeForPage(world, create(InvokeCommandRequestSchema, { page: page(), ...req }), signal);
@@ -89,4 +93,25 @@ it("takes of an act and of an answer only what is theirs", async () => {
     await expect(call(req)).rejects.toMatchObject({ code: Code.InvalidArgument });
   }
   expect(() => { pageArgsWithoutPage(create(InvokeCommandRequestSchema, { name: "pr.revert", gesture: true })); }).toThrow("gesture and answer are a page's");
+});
+
+it("runs a plugin's command by its name after a click, its JSON as it is, and nothing without one", async () => {
+  const { call, invoke, untrust } = fixture();
+  const run = (name: string, gesture: boolean, argsJson = '{"note":"hi","dryRun":true,"tags":["a","b"],"ids":[1,2],"gone":null,"none":[]}') => call({ name, argsJson, gesture });
+  await expect(run("plugin.demo.hello", false)).rejects.toMatchObject({ code: Code.FailedPrecondition, rawMessage: expect.stringContaining("click or key press") as unknown });
+  await expect(run("plugin.ghost.hello", false)).rejects.toThrow('unknown command "plugin.ghost.hello"');
+  await expect(run("plugin.ghost.hello", true)).rejects.toThrow('unknown command "plugin.ghost.hello"');
+  await expect(run("plugin.new", true)).rejects.toThrow("no action that a page has");
+  await expect(run("plugin.demo.hello", true, '["hi"]')).rejects.toMatchObject({ code: Code.InvalidArgument });
+  await expect(run("plugin.demo.hello", true, '{"quote":{"file":"x"}}')).rejects.toThrow("quote is a text, a number, a boolean or a list of these");
+  await expect(run("plugin.demo.dump", true, "{}")).rejects.toMatchObject({ code: Code.FailedPrecondition, rawMessage: expect.stringContaining("plugin.demo.dump ran") as unknown });
+  expect(await run("plugin.demo.hello", true)).toEqual({ message: "done", resultJson: '{"runs":1,"note":"hi"}', exitCode: 0 });
+  expect(invoke).toHaveBeenLastCalledWith("plugin.demo.hello", expect.objectContaining({ activeThreadId: "" }), { note: "hi", "dry-run": "true", tags: "a\nb", ids: "1\n2" }, false, true, expect.anything());
+  const { asked } = await run("plugin.demo.wipe", true);
+  expect(asked?.message).toBe("Revert?");
+  untrust();
+  invoke.mockClear();
+  await expect(run("plugin.demo.hello", false)).rejects.toMatchObject({ code: Code.PermissionDenied });
+  await expect(run("plugin.demo.hello", true)).rejects.toMatchObject({ code: Code.PermissionDenied });
+  expect(invoke).not.toHaveBeenCalled();
 });

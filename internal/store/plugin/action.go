@@ -216,6 +216,9 @@ type namedCommand struct {
 	focuses bool
 	// result is the declared result of the command's JSON; nil for an action without one.
 	result func(any) (any, error)
+	// raw: the page gets the command's JSON as it is, a plugin's command that no operation
+	// declares (pageCommand).
+	raw bool
 }
 
 func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed bool) actionStep {
@@ -248,7 +251,13 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 			return stepResult{}, &pageapi.Error{Code: CommandErrorCode(err), Err: invokeError(err)}
 		}
 		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
-		if res.ExitCode == 0 && res.JSON != nil && c.result != nil {
+		switch {
+		case res.JSON == nil:
+		case c.raw: // as CommandService.Invoke gives it, whatever the exit code
+			if out.Data, err = m.commandData(c.name, res); err != nil {
+				return stepResult{}, err
+			}
+		case res.ExitCode == 0 && c.result != nil:
 			out.Data = m.actionData(c.op, func() (any, error) { return c.result(res.JSON) })
 		}
 		return stepResult{ActionResult: out}, nil

@@ -8,7 +8,8 @@ import type { PageRef } from "../src/gen/codefoundry/v1/data_pb";
 import { create, equals } from "@bufbuild/protobuf";
 import { pageOperations } from "../src/api/pageOperations";
 import { type InvokeCommandRequest, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import { artifactResource, resolvedPage } from "./artifactResources";
+import { artifactResource, authorized, refused, resolvedPage } from "./artifactResources";
+import { isPluginCommand, withoutGesture } from "./pageCommand";
 import { pageActs } from "./pageAct";
 import { pageResource } from "./pageResources";
 import type { World } from "./world";
@@ -49,6 +50,12 @@ export async function invokeForPage(world: World, req: InvokeCommandRequest, sig
   }
   if (args || req.context || req.confirmed || req.yes) {
     throw new ConnectError("a page's read takes its arguments in args_json and its context from its page", Code.InvalidArgument);
+  }
+  // An HTML page's plugin command with no click runs nothing: refused after its trust (page_act.go withoutGesture).
+  const page = req.page?.page;
+  if (page?.case === "html" && isPluginCommand(req.name)) {
+    if (!authorized(world, resolvedPage(page.value))) throw refused();
+    throw withoutGesture(world, req.name);
   }
   return { message: "", resultJson: await read() };
 }
