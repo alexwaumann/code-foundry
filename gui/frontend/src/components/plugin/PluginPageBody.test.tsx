@@ -393,7 +393,8 @@ it("prefetches for the target in view, and ends that with it", async () => {
   vi.useFakeTimers();
   vi.mocked(callFrontend).mockResolvedValue({} as never);
   const sent = posts().length;
-  const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: String(id) } }); };
+  // A hover's, which waits for the dwell.
+  const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: String(id) } }, { present: false }); };
   ask(A, 1);
   await vi.advanceTimersByTimeAsync(1000);
   expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true, tabId: `tab ${A}` }]);
@@ -403,6 +404,20 @@ it("prefetches for the target in view, and ends that with it", async () => {
   await vi.advanceTimersByTimeAsync(1000);
   expect(callFrontend).toHaveBeenCalledOnce();
   expect(posts().slice(sent).filter((m) => m.type !== "cf:view:snapshot" && m.type !== "cf:view:enter")).toEqual([]);
+});
+
+it("prefetches at once what a pointer press asked for, and after the dwell what a key press did", async () => {
+  await opened();
+  vi.useFakeTimers();
+  vi.mocked(callFrontend).mockResolvedValue({} as never);
+  // Other commits than the test before's, which are still kept (PREFETCH_KEPT_MS).
+  const ask = (id: number, key: boolean) => { receive(A, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: "pressed " + String(id) } }, { key }); };
+  ask(1, false);
+  expect(callFrontend).toHaveBeenCalledOnce();
+  ask(2, true);
+  expect(callFrontend).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(callFrontend).toHaveBeenCalledTimes(2);
 });
 
 it.each(["another target", "nothing"])("tells the user that the plugin's backend refused a request of a page that shows %s by now", async next => {

@@ -27,7 +27,7 @@ const { pullRequestDetailResource, usePollStore } = await import("./gh");
 const { applyPluginEvent, usePluginsStore } = await import("./plugins");
 const { useSettingsStore } = await import("./settings");
 const { viewRoles } = await import("@/api/viewRoles");
-const { armPrefetch, disarmPrefetch, resetPrefetch } = await import("./prPrefetch");
+const { armPrefetch, disarmPrefetch, pressPrefetch, resetPrefetch } = await import("./prPrefetch");
 const { PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, PREFETCH_WINDOW_MS } = await import("./prefetch");
 
 const key = (n: number) => `o/r#${String(n)}`;
@@ -99,6 +99,16 @@ describe("the dwell", () => {
     }
     await dwell(31);
     expect(asked()).toEqual([key(31)]);
+  });
+
+  it("a press reads at once, ends the dwell of its row, and stays within the caps", async () => {
+    armPrefetch(key(1));
+    pressPrefetch(key(1));
+    expect(asked()).toEqual([key(1)]);
+    await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
+    expect(asked()).toEqual([key(1)]);
+    for (let n = 2; n <= 10; n++) pressPrefetch(key(n));
+    expect(asked()).toHaveLength(PREFETCH_MAX_CONCURRENT);
   });
 
   it("leaving a row does not end the dwell of the one after it", async () => {

@@ -15,8 +15,8 @@ function page() {
   const read = vi.fn<(command: string, argsJson: string) => Promise<unknown>>(() => Promise.resolve());
   const prefetches = new PagePrefetches();
   let id = 0;
-  const ask = (command: string, args: object = {}, may = true) => {
-    prefetches.receive({ type: "cf:view:prefetch", id: ++id, command, args }, { post }, may ? read : null);
+  const ask = (command: string, args: object = {}, may = true, pressed = false) => {
+    prefetches.receive({ type: "cf:view:prefetch", id: ++id, command, args }, { post }, may ? read : null, pressed);
     return id;
   };
   return {
@@ -45,6 +45,29 @@ it("reads after a dwell that nothing ended: the page, its way out of view, or th
   await p.rest("pr.get", pr(3), false);
   expect(p.read).toHaveBeenCalledOnce();
   expect(p.refused()).toEqual([]);
+});
+
+it("reads at once when the pointer has just pressed in the page, within the same limits", () => {
+  const p = page();
+  p.ask("pr.get", pr(1), true, true);
+  expect(p.read.mock.calls).toEqual([["pr.get", '{"repo":"o/r","number":1}']]);
+  // One that may not prefetch now (out of view) is not read at a press either.
+  p.ask("pr.get", pr(2), false, true);
+  expect(p.read).toHaveBeenCalledOnce();
+  for (let n = 3; n < 30; n++) p.ask("pr.get", pr(n), true, true);
+  expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_CONCURRENT);
+});
+
+it("starts at a press what a hover asked for before it, once", async () => {
+  const p = page();
+  p.ask("pr.get", pr(1));
+  const left = p.ask("pr.get", pr(2));
+  p.end(left);
+  // The click's own message, an invoke, comes with the press.
+  p.prefetches.receive({ type: "cf:view:invoke", id: 9 }, { post: vi.fn() }, p.read, true);
+  expect(p.read.mock.calls).toEqual([["pr.get", '{"repo":"o/r","number":1}']]);
+  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
+  expect(p.read).toHaveBeenCalledOnce();
 });
 
 it("tells the page's author what cannot be prefetched, and asks for none of it", async () => {
