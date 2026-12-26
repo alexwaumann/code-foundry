@@ -236,6 +236,21 @@ test("Explain this PR starts a thread and selects it; the pull request's tab sta
   await expect((await previewIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
 });
 
+test("a readiness task's dialog opens with the place its button names chosen", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145);
+  // The page's words and the window's choice both come from pr.get's work for the page's thread.
+  const button = frame.locator(".requirements button.control").first();
+  await expect(button).toHaveText("Fix in new thread");
+  await button.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Fix the failing checks");
+  await expect(dialog.getByRole("radio", { name: "In a new thread" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "In Fix resize race" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Start thread" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
+});
+
 test("#142 merges from its page after one question, and the dashboard moves it to recently merged", async ({ page }) => {
   const frame = await openPreviewPrBesidePage(page, 142);
   await frame.locator(".review-header").getByRole("button", { name: /merge/i }).first().click();

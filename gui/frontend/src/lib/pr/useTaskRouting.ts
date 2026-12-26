@@ -34,10 +34,11 @@ export function rowRouting(w: PrWorkView, names: Readonly<Record<string, string>
 
 /**
  * The routings of ref's task buttons for the thread that asks: the selected one in the window, a
- * page's own in its dialog. Null until the daemon has answered for ref.
+ * page's own in its dialog. Null until the daemon has answered for ref, or with `exact` for thread
+ * (usePrWork).
  */
-export function useTaskRouting(ref: PrRef, thread: string | null): RowRouting | null {
-  const work = usePrWork(ref, thread);
+export function useTaskRouting(ref: PrRef, thread: string | null, exact = false): RowRouting | null {
+  const work = usePrWork(ref, thread, exact);
   const ids = useMemo(() => workThreads(work), [work]);
   const names = useThreadsStore(useShallow((s) => ids.map((id) => s.byId[id]?.name ?? "")));
   return useMemo(() => (work ? rowRouting(work, Object.fromEntries(ids.map((id, i) => [id, names[i] ?? ""]))) : null), [work, ids, names]);

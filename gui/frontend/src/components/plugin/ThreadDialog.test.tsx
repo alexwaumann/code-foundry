@@ -4,25 +4,34 @@ import { CONFIRM_ARM_MS } from "@/components/confirm/useArmed";
 import { useThreadPrompt, type ThreadRequest } from "./useThreadPrompt";
 import type { ThreadOutcome } from "./pageAction";
 
-const services = vi.hoisted(() => ({
-  start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
-  review: { state: "current", thread: { id: "old", name: "Current review" },
-    default: { kind: "open", threadId: "old", name: "Current review" },
-    targets: [{ kind: "open", threadId: "old", name: "Current review" }, { kind: "new", threadId: null, clones: "" }] },
-}));
+const services = vi.hoisted(() => {
+  const fresh = { kind: "new", threadId: null, clones: "" };
+  // A fix goes to a new thread, listed after the other thread that links the pull request.
+  const tasks: { default: object; targets: object[] } = { default: fresh, targets: [{ kind: "other", threadId: "old", name: "Fix resize race" }, fresh] };
+  return {
+    start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
+    review: { state: "current", thread: { id: "old", name: "Current review" },
+      default: { kind: "open", threadId: "old", name: "Current review" },
+      targets: [{ kind: "open", threadId: "old", name: "Current review" }, fresh] },
+    tasks,
+    /** False: the daemon has not answered for the dialog's thread yet. */
+    answered: true,
+  };
+});
 vi.mock("@/stores/prThreads", () => ({ startPrThread: services.start }));
 vi.mock("@/stores/prPanel", () => ({ linkPullRequestToThread: services.link }));
 vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
 vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
-vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" } }), useViewerLogin: () => "aria" }));
+vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" }, viewerCanUpdate: true }), useViewerLogin: () => "aria" }));
 vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
 vi.mock("@/lib/pr/useTaskRouting", () => ({
-  useTaskRouting: (_pr: unknown, thread: string | null) => {
+  useTaskRouting: (_pr: unknown, thread: string | null, exact: boolean) => {
     services.asked.push(thread);
-    return { review: services.review };
+    if (!exact) throw new Error("the dialog chooses from its own thread's answer only");
+    return services.answered ? { review: services.review, tasks: services.tasks } : null;
   },
 }));
-vi.mock("@/lib/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }] }) }));
+vi.mock("@/lib/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }, { task: "checks" }] }) }));
 vi.mock("@/lib/pr/useSpaceThreads", () => ({
   useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
 }));
@@ -121,6 +130,36 @@ it("asks where a task goes for the page's own thread, and for none from a page o
   services.asked.length = 0;
   mount({ ...ask, operation: "task", kind: "review" });
   expect(new Set(services.asked)).toEqual(new Set([null]));
+});
+
+it("opens a task with the place chosen that pr.get's work names, where the page's button says it goes", async () => {
+  services.task.mockResolvedValue("new-id");
+  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "checks" });
+  // Listed second, chosen: the daemon sends it to a new thread when nobody picks.
+  expect(screen.getAllByRole("radio").map(r => r.closest("label")?.textContent)).toEqual(["In Fix resize race", "In a new thread"]);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "In a new thread" }).checked).toBe(true);
+  arm();
+  await act(async () => {
+    submit("Start thread");
+    expect(await answer).toBe("done");
+  });
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "checks", { kind: "new", threadId: null, clones: "" });
+});
+
+it("chooses the place once the daemon answers for the page's thread, and not again", () => {
+  services.answered = false;
+  const { request, ui } = mount({ ...ask, operation: "task", kind: "checks" }, undefined, "s-page");
+  expect(screen.queryByRole("radio")).toBeNull();
+  services.answered = true;
+  ui.rerender(<ThreadDialog {...request} thread="s-page" />);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "In a new thread" }).checked).toBe(true);
+  // The place went (the daemon now sends to the other thread): nothing is chosen, not the new place.
+  const tasks = services.tasks;
+  services.tasks = { default: { kind: "other", threadId: "old", name: "Fix resize race" }, targets: [{ kind: "other", threadId: "old", name: "Fix resize race" }] };
+  ui.rerender(<ThreadDialog {...request} thread="s-page" />);
+  services.tasks = tasks;
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "In Fix resize race" }).checked).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send task" }).disabled).toBe(true);
 });
 
 it("sends a new review only after explicitly choosing it", async () => {
