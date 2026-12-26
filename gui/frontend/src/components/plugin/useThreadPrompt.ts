@@ -20,15 +20,13 @@ export function useThreadPrompt() {
     active.current = true;
     let closed = false;
     let checking = false;
-    // The user has 90 s to pick. A pick stops the time, since its yes and what it runs take their
-    // own; a chooser left open for another pick has it afresh.
-    const arm = () => setTimeout(() => { finish("timeout"); }, 90_000);
-    let timer = arm();
+    // The chooser keeps no time of its own. Before a pick it ends with the daemon's question,
+    // which ends signal at the daemon's time (runPageAct); after one, its yes and what it runs
+    // take their own, and a chooser left open for another pick waits for the user.
     const abort = () => { finish("cancelled"); };
     signal.addEventListener("abort", abort, { once: true });
     function close() {
       closed = true;
-      clearTimeout(timer);
       signal.removeEventListener("abort", abort);
       active.current = false;
       show(null);
@@ -42,14 +40,12 @@ export function useThreadPrompt() {
     function accept(run: () => Promise<boolean>, retry?: () => void) {
       if (checking || closed) return;
       checking = true;
-      clearTimeout(timer);
       void agree().then(async () => {
         if (closed) return;
         if (retry && intent.operation === "ask") {
           if (await run().catch(() => false)) finish("done");
           else if (isOpen()) {
             checking = false;
-            timer = arm();
             retry();
           }
           return;

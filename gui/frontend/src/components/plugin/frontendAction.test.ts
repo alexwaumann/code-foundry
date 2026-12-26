@@ -3,6 +3,7 @@ import { actPage, answerPage } from "@/api/pageAct";
 import { pageCallMs, readPluginPage } from "@/api/plugin";
 import { callMs } from "@/api/pageOperations";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
+import { useHealthStore } from "@/stores/health";
 import { asks, did } from "@/test/pageActFake";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import type { ThreadPrompt } from "./pageAction";
@@ -18,6 +19,7 @@ const question = { id: "once", caller: "Review board", title: "Merge", message: 
 const answers = () => answer.mock.calls.map(([, id, allow]) => [id, allow]);
 
 beforeEach(() => {
+  useHealthStore.setState({ status: "ok", health: { pid: 1, version: "", uptimeSeconds: 1 }, error: null });
   act.mockReset().mockResolvedValue(asks(question));
   answer.mockReset().mockImplementation((_page, _id, allow) => Promise.resolve(allow ? did("Merged") : did()));
   read.mockReset();
@@ -89,6 +91,71 @@ it("tells the page that its question ended at the daemon's time, and does not an
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
+const work = { repo: "org/repo", number: 2, operation: "task", task: "review" };
+const forThread = (thread = work) => asks({ id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread });
+
+it("keeps the question for the daemon's whole time, and keeps none of its own", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  act.mockResolvedValue(asks(question, 120_000));
+  let ended = false;
+  const action = runFrontendCall(req, new AbortController().signal).finally(() => { ended = true; });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  await vi.advanceTimersByTimeAsync(100_000);
+  expect(ended).toBe(false);
+  expect(useConfirmStore.getState().pending).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(await action).toEqual({ ok: false, code: "timeout", error: "the user did not answer in time" });
+});
+
+// The daemon keeps a page's questions in memory only: one that went took them with it.
+it.each([
+  ["stops answering", { status: "error" as const }],
+  ["comes back as another process", { health: { pid: 2, version: "", uptimeSeconds: 0 } }],
+])("closes the question when the daemon %s, and tells the page that nothing ran", async (_name, gone) => {
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  useHealthStore.setState(gone);
+  expect(await action).toEqual({ ok: false, code: "unavailable", error: "Code Foundry restarted before the user answered; nothing ran" });
+  expect(useConfirmStore.getState().pending).toBeNull();
+});
+
+it("leaves a yes that is running when the daemon goes to its own answer", async () => {
+  let fail!: (err: Error) => void;
+  answer.mockReset().mockImplementation(() => new Promise((_resolve, reject) => { fail = reject; }));
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  answerConfirm(true);
+  await vi.waitFor(() => { expect(answer).toHaveBeenCalled(); });
+  useHealthStore.setState({ status: "error" });
+  // What the page then hears is what the call's own failure says (pageFailure): not that nothing ran.
+  fail(new TypeError("Load failed"));
+  await expect(action).rejects.toThrow("Load failed");
+});
+
+it("leaves a chooser's yes that is running when the daemon goes to its own answer", async () => {
+  act.mockResolvedValue(forThread());
+  let ran!: () => void;
+  answer.mockReset().mockImplementation(() => new Promise(resolve => { ran = () => { resolve(did()); }; }));
+  const result = runFrontendCall(req, new AbortController().signal, async (_intent, signal, agree) => {
+    const yes = agree();
+    await vi.waitFor(() => { expect(answer).toHaveBeenCalled(); });
+    useHealthStore.setState({ status: "error" });
+    ran();
+    await yes;
+    return signal.aborted ? "cancelled" : "done";
+  });
+  expect(await result).toEqual({ ok: true, data: null });
+});
+
+it("closes a chooser when the daemon goes before the user picked", async () => {
+  act.mockResolvedValue(forThread());
+  const result = runFrontendCall(req, new AbortController().signal, (_intent, signal) => new Promise(resolve => {
+    signal.addEventListener("abort", () => { resolve("cancelled"); }, { once: true });
+    useHealthStore.setState({ status: "error" });
+  }));
+  expect(await result).toEqual({ ok: false, code: "unavailable", error: "Code Foundry restarted before the user answered; nothing ran" });
+});
+
 it("surfaces a failure after the yes without replaying", async () => {
   answer.mockReset().mockRejectedValue(new Error("head changed"));
   const action = runFrontendCall(req, new AbortController().signal);
@@ -106,9 +173,6 @@ it("reads with no question and no act", async () => {
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
-const work = { repo: "org/repo", number: 2, operation: "task", task: "review" };
-const forThread = (thread = work) => asks({ id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread });
-
 it("lets the user pick the thread, tells the daemon before anything runs and the page nothing", async () => {
   act.mockResolvedValue(forThread());
   answer.mockReset().mockResolvedValue(did());
@@ -121,7 +185,7 @@ it("lets the user pick the thread, tells the daemon before anything runs and the
   expect(result).toEqual({ ok: true, data: null });
 });
 
-it.each([["declined", "declined"], ["timeout", "timeout"], ["cancelled", "cancelled"], ["failed", "unavailable"]] as const)("releases a chooser that ended as %s", async (outcome, code) => {
+it.each([["declined", "declined"], ["cancelled", "cancelled"], ["failed", "unavailable"]] as const)("releases a chooser that ended as %s", async (outcome, code) => {
   act.mockResolvedValue(forThread());
   expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, code });
   expect(answers()).toEqual([["once", false]]);

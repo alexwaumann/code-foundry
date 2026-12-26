@@ -32,7 +32,6 @@ async function pasteImage(page: Page, name: string): Promise<void> {
   );
 }
 
-/** The keyboard is in the selected thread's prompt (its composer). */
 /**
  * An arrow on a radio track, held until the next radio has the focus. Radix's roving focus moves
  * the focus in a timeout after the keydown, and the radio picks itself on that focus only while an
@@ -45,6 +44,7 @@ async function arrowTo(page: Page, key: "ArrowLeft" | "ArrowRight", radio: Locat
   await page.keyboard.up(key);
 }
 
+/** The keyboard is in the selected thread's prompt (its composer). */
 function promptFocused(page: Page): Promise<boolean> {
   return page.evaluate(() => document.activeElement?.closest('[data-testid="thread-composer"]') != null);
 }

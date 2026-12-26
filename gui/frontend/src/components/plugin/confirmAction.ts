@@ -1,24 +1,19 @@
 import { confirmButtonLabel } from "@/api/command";
-import { cancelled, declined, failed } from "@/api/pageFailure";
+import { cancelled, declined } from "@/api/pageFailure";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
 
-/** The question stood for 90 s. */
-export const unanswered = failed("timeout", "the user did not answer in 90 s");
-
+// The dialog keeps no time of its own: a page's question ends at the daemon's time, which
+// runPageAct follows (PageAskView.expiresAtMs) and which ends the dialog through signal.
 async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
-  const timeout = new AbortController();
   const cancel = () => { withdrawConfirm(pending); };
-  const timer = setTimeout(() => { timeout.abort(); cancel(); }, 90000);
   signal.addEventListener("abort", cancel, { once: true });
   let yes: boolean;
   try {
     yes = !signal.aborted && await requestConfirm(pending);
   } finally {
-    clearTimeout(timer);
     signal.removeEventListener("abort", cancel);
   }
 
-  if (timeout.signal.aborted) return unanswered;
   if (signal.aborted) return cancelled;
   if (!yes) return declined;
   return null;

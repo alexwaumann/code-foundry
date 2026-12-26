@@ -49,6 +49,9 @@ export function failed(code: PageErrorCode, error: string): PageFailure<never> {
 
 export const cancelled = failed("cancelled", "this call was cancelled");
 export const declined = failed("declined", "the user declined");
+/** A page's question whose daemon went before the user answered. The daemon keeps questions in
+ * memory only, so no yes can reach it, and nothing that it asked about ran. */
+export const restartedBeforeAnswer = failed("unavailable", "Code Foundry restarted before the user answered; nothing ran");
 /** To a plugin's page and a self-contained one (pageGesture.ts). A page in a frame has other rules
  * (lib/bridge.ts). */
 export const noGesture = failed("gesture", "this runs only within 2 s of a click or key press in the page, or of the end of an action, read or fetch that it started, up to a minute after it, while the page is on screen: start it in the handler, or after reads that the handler started");

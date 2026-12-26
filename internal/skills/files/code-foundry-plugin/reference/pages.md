@@ -152,7 +152,7 @@ The host supplies the linked thread. A page cannot set the linked thread ID or p
 `timeout` no answer, `running` goes on by itself, `failed` anything else.
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the action to finish.
-A confirmation times out after 90 seconds. `{ signal }` as the third
+A confirmation times out after 2 minutes. `{ signal }` as the third
 argument withdraws it; `{ yes: true }` there
 [answers it up front](navigation.md#saying-yes-up-front). Cancelling after
 submission may leave a completed change. Never retry automatically: what

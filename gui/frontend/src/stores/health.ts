@@ -29,6 +29,19 @@ export const useHealthStore = create<HealthState>()((set, get) => ({
   },
 }));
 
+/**
+ * Calls `lost` when the window loses the daemon it was talking to: it stops answering, or it
+ * answers as another process (a restart between two polls). What only that daemon held, such as
+ * a page's open question, is gone then. Returns a stop function.
+ */
+export function onDaemonLost(lost: () => void): () => void {
+  return useHealthStore.subscribe((now, before) => {
+    const stopped = before.status === "ok" && now.status === "error";
+    const replaced = !!before.health && !!now.health && before.health.pid !== now.health.pid;
+    if (stopped || replaced) lost();
+  });
+}
+
 /** Polls HealthService.Ping every intervalMs. Returns a stop function. */
 export function startHealthPolling(intervalMs = 2000): () => void {
   const { refresh } = useHealthStore.getState();

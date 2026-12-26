@@ -149,15 +149,18 @@ it("does not dispatch a second chooser, a cancelled action or a detached approva
   expect(run).not.toHaveBeenCalled();
 });
 
-it("expires a chooser without sending or leaving the slot occupied", async () => {
-  const { result, answer, recheck } = mount(ask);
-  act(() => { vi.advanceTimersByTime(90_000); });
-  expect(await answer).toBe("timeout");
+// The daemon's question has the only clock (runPageAct), and ends the chooser through its signal.
+it("keeps no time of its own, and ends with its signal without sending or leaving the slot occupied", async () => {
+  const { result, answer, recheck, controller } = mount(ask);
+  act(() => { vi.advanceTimersByTime(3 * 60_000); });
+  expect(result.current.request).not.toBeNull();
+  act(() => { controller.abort(); });
+  expect(await answer).toBe("cancelled");
   expect(result.current.request).toBeNull();
   expect(recheck).not.toHaveBeenCalled();
 });
 
-it("gives a pick's yes and what it runs their own time, past the chooser's 90 s", async () => {
+it("gives a pick's yes and what it runs their own time", async () => {
   services.start.mockResolvedValue("new-thread");
   let agreed!: () => void;
   const recheck = vi.fn(() => new Promise<void>(resolve => { agreed = resolve; }));
