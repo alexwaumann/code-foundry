@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockUrl, resetMock } from "./fixtures";
+import { mockUrl, originalPrViews, resetMock } from "./fixtures";
 import { openPrsTab } from "./shell-pages";
 
 /**
@@ -11,6 +11,7 @@ import { openPrsTab } from "./shell-pages";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalPrViews();
 });
 
 /** Detail reads the mock has answered. */

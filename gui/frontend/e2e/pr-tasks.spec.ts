@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resetMock } from "./fixtures";
+import { originalPrViews, resetMock } from "./fixtures";
 import { openShellApp } from "./shell";
 import { openPrBesidePage } from "./shell-pages";
 
@@ -14,6 +14,7 @@ const MANUAL = "resize a thread while it prints (manual)";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalPrViews();
 });
 
 /** #145 in its tab beside the Pull Requests page. */

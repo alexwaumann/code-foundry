@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockPost, resetMock } from "./fixtures";
+import { mockPost, originalPrViews, resetMock } from "./fixtures";
 import { openPrBesidePage } from "./shell-pages";
 
 /**
@@ -12,6 +12,7 @@ const SLUG = "alexwaumann/code-foundry";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalPrViews();
 });
 
 test("the fetch landing behind a stale copy leaves the panel where it was scrolled", async ({ page }) => {

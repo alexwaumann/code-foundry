@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invocations, mockPost, resetMock, row, threadsOpenAsTabs } from "./fixtures";
+import { CF, invocations, mockPost, originalPrViews, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 import { layoutState, paneNode, paneOf, rowNode, threadTab } from "./shell";
 import { openLayout, openPrBesidePage, PR_PANE, prTab, showPr, sizePane, SLUG, tabIn } from "./shell-pages";
 
@@ -14,6 +14,7 @@ import { openLayout, openPrBesidePage, PR_PANE, prTab, showPr, sizePane, SLUG, t
 
 test.beforeEach(async ({ page }) => {
   await resetMock();
+  await originalPrViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
   // Record copies: the async Clipboard API needs a permission (Chromium) or a gesture (WebKit).
