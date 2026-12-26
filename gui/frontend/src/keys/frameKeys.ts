@@ -73,18 +73,18 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
 const ESCAPE_COMMANDS: ReadonlySet<string> = new Set(["thread.agent.up"]);
 
 /**
- * The tabs cmd+w may close from a frame: the page's own File tab, the thread tab its card is in, or
- * a Diff tab, of a checkout or a pull request, which its built-in draws as a page. Never a terminal's.
+ * tab.close from the frame in pane `paneId`: that pane is in the current space and has the focus,
+ * and its tab is not a terminal's. The tab closed is the one in front in the page's own pane (a
+ * page behind is hidden and never present, and a card in a thread is in that thread's tab).
+ * Closing it asks about unsaved text as it does for the user, and a closed tab opens again. A
+ * terminal's would end what runs in it.
  */
-const CLOSABLE_KINDS: ReadonlySet<string> = new Set(["file", "thread", "diff", "prdiff"]);
-
-/** tab.close from the frame in pane `paneId`: only that pane has the focus, and its tab is a file's or a thread's. */
 function tabCloseAllowed(paneId: string): boolean {
   const s = useLayoutStore.getState();
   const pane = s.panes[paneId];
   if (!pane || pane.spaceId !== s.currentSpaceId || s.spaces[pane.spaceId]?.focus !== paneId) return false;
   const tab = s.tabs[pane.active];
-  return tab !== undefined && CLOSABLE_KINDS.has(tab.kind);
+  return tab !== undefined && tab.kind !== "terminal";
 }
 
 function commandAllowed(name: string, paneId: string): boolean {

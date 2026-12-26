@@ -132,8 +132,18 @@ test("shift+cmd+c copies the link once while the page has the keyboard", async (
   await expect.poll(() => copied(page)).toEqual([`https://github.com/${SLUG}/pull/145`]);
 });
 
-// cmd+w and the other window chords in a page are the window's menus (gui/menu.go), which only the
-// native host has: the browser's pages cannot show them.
+// Which tabs cmd+w may close from a page is src/keys/frameKeys.test.ts.
+test("cmd+w in a pull request's page closes its tab, then in the Pull Requests page closes that one", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  await frame.locator(".review-header h1").click();
+  await page.keyboard.press("Meta+w");
+  await expect(tabIn(page, PR_PANE, "t-pr-145")).toHaveCount(0);
+  // A press on its tab hands the list's page the keyboard, which its first row shows.
+  await tabIn(page, "p-1", "t-prs").click();
+  await expect((await pageIn(page, "p-1")).locator(".queue-row").first()).toBeFocused();
+  await page.keyboard.press("Meta+w");
+  await expect(tabIn(page, "p-1", "t-prs")).toHaveCount(0);
+});
 
 test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay inside the page, and the review dialog fits the window", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145, 280);

@@ -89,16 +89,23 @@ describe("frameChordAllowed", () => {
     expect(frameChordAllowed(chord, "p-1")).toBe(want);
   });
 
-  it.each(["diff", "prdiff"])("closes a %s tab, which the Diff Viewer draws as a page", async (kind) => {
+  it.each<[string, boolean]>([
+    ["file", true],
+    ["thread", true],
+    ["diff", true],
+    ["prdiff", true],
+    ["prs", true],
+    ["pullrequest", true],
+    ["gallery", true],
+    ["projects", true],
+    ["plugin.acme.board", true],
+    ["terminal", false],
+  ])("cmd+w in the front tab of kind %s: %s", async (kind, want) => {
     await layout(kind);
-    expect(frameChordAllowed("cmd+w", "p-1")).toBe(true);
+    expect(frameChordAllowed("cmd+w", "p-1")).toBe(want);
   });
 
-  it("closes no terminal's tab, and no tab of a pane without the focus or in another space", async () => {
-    await layout("terminal");
-    expect(frameChordAllowed("cmd+w", "p-1")).toBe(false);
-    await layout("thread");
-    expect(frameChordAllowed("cmd+w", "p-1")).toBe(true);
+  it("closes no tab of a pane without the focus or in another space", async () => {
     await layout("file", "p-2");
     expect(frameChordAllowed("cmd+w", "p-1")).toBe(false);
     await layout("file", "p-1", "sp-2");
