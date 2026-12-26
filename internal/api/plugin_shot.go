@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 )
 
@@ -29,6 +30,12 @@ func (h *Plugin) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSu
 	}
 	if m.GetInstance() == "" && (m.GetRef().GetPlugin() == "" || m.GetRef().GetSurface() == "") {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name the surface: an instance or a ref"))
+	}
+	// The window draws it for whoever asked, by its key: the asker must be able to attach to it.
+	if inst := m.GetInstance(); inst != "" && h.surfaces != nil {
+		if err := h.surfaces.Attachable(inst, capability.CallerFromContext(ctx).Window); err != nil {
+			return nil, notShown(err, pluginError(err))
+		}
 	}
 	w, err := shotSize("width", m.GetWidth(), shot.DefaultWidth, shot.MinWidth, shot.MaxWidth)
 	if err != nil {

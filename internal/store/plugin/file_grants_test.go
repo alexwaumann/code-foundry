@@ -366,3 +366,66 @@ func TestALapsedTabIsAskedAgain(t *testing.T) {
 		}
 	}
 }
+
+// Attaching to an instance by its key is checked as opening it is. The view of a File tab whose
+// file pages may not read is the window's alone: in the tab the file is shown in, or in one that
+// shows the view now when the window names none. Another caller is refused it, though the file
+// is shown, and so is a shot of it or an action on it. A file that pages may read is everybody's.
+func TestAttachingIsCheckedAsOpening(t *testing.T) {
+	e := newGrantEnv(t)
+	e.shown.show("t-1", e.secret)
+	shown := e.watchRef(fileRef(e.secret, "t-1"))
+	view, _ := e.next(shown)
+	key := view.Instance
+	byKey := func(window bool, tab string) error {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		_, _, err := e.m.WatchSurface(ctx, plugin.SurfaceRef{Instance: key, Window: window, Tab: tab})
+		return err
+	}
+	for _, c := range []struct {
+		name   string
+		window bool
+		tab    string
+		want   error
+	}{
+		{"the window, in the tab", true, "t-1", nil},
+		{"the window, naming no tab, while the tab shows it", true, "", nil},
+		{"the window, in another tab", true, "t-2", plugin.ErrNotShown},
+		{"another caller", false, "", plugin.ErrNotShown},
+		{"another caller, naming the tab", false, "t-1", plugin.ErrNotShown},
+	} {
+		if err := byKey(c.window, c.tab); !errors.Is(err, c.want) || c.want == nil && err != nil {
+			t.Errorf("%s: %v, want %v", c.name, err, c.want)
+		}
+	}
+	if err := e.m.Attachable(key, false); !errors.Is(err, plugin.ErrNotShown) {
+		t.Errorf("a shot for another caller: %v", err)
+	}
+	if err := e.m.Attachable(key, true); err != nil {
+		t.Errorf("a shot for the window: %v", err)
+	}
+	if _, err := e.m.Act(t.Context(), plugin.ActRequest{Instance: key, Action: "any"}); !errors.Is(err, plugin.ErrNotShown) {
+		t.Errorf("an action of another caller: %v", err)
+	}
+
+	plain := filepath.Join(filepath.Dir(e.secret), "notes.md")
+	if err := os.WriteFile(plain, []byte("notes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	open, _ := e.next(e.watchRef(fileRef(plain, "t-2")))
+	if err := e.m.Attachable(open.Instance, false); err != nil {
+		t.Errorf("a file that pages may read: %v", err)
+	}
+
+	// Once no tab shows it, a tab that the window does not name stands in for none.
+	shown.cancel()
+	for deadline := time.Now().Add(5 * time.Second); e.shown.onScreen("t-1") != 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the tab's view is still on screen")
+		}
+	}
+	if err := byKey(true, ""); !errors.Is(err, plugin.ErrNotShown) {
+		t.Errorf("the window, naming no tab, once none shows it: %v", err)
+	}
+}

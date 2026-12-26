@@ -102,6 +102,8 @@ type SurfaceRef struct {
 	// Tab is the layout tab that the window opens it for, which only the window says: a File
 	// tab's file that the user showed there opens in it (FileGrants).
 	Tab string
+	// Window is a call of the window's own credential, which alone has tabs (reopen).
+	Window bool
 }
 
 // SurfaceState is an instance's state.
@@ -158,6 +160,8 @@ type ActRequest struct {
 	// Context is what the acting panel shows (the plugin's SurfaceAct.Context); when it
 	// is empty and Ref names the instance, Ref's context.
 	Context command.Context
+	// Window is a call of the window's own credential, which alone has tabs (reopen).
+	Window bool
 }
 
 // Surfaces is the surface half of the plugin store. *Manager implements it.
@@ -170,6 +174,9 @@ type Surfaces interface {
 	// WatchSurface opens (or joins) the instance ref names and streams its updates until
 	// ctx ends; it returns the instance key. The channel closes when ctx ends.
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
+	// Attachable reports, as nil or why not, whether a caller may attach to the instance by its
+	// key, as it could open it (reopen): before the window draws a shot of it for another.
+	Attachable(instance string, window bool) error
 	// WatchFrontendResources is what a page watches, all of it, and ChangePageWatches says what
 	// that is.
 	WatchFrontendResources(ctx context.Context, req FrontendCall, session string) (*PageWatches, error)
@@ -589,6 +596,9 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 			return nil, fmt.Errorf("%w: specify one of instance or target", ErrInvalidArgument)
 		}
 		if in := h.lookup(ref.Instance); in != nil {
+			if err := h.m.reopen(in, ref.Window, ref.Tab); err != nil {
+				return nil, err
+			}
 			return in, nil
 		}
 		return nil, fmt.Errorf("%w: no surface instance %q (open it by plugin, surface and context first)", ErrNotFound, ref.Instance)
@@ -620,6 +630,49 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 	in.facts, in.uctx, in.target, in.pctx = facts, ref.Context, ref.Target, pctx
 	in.mu.Unlock()
 	return in, nil
+}
+
+// reopen checks that a caller may attach to in by its key, as it could open it: in's own target
+// and context are opened again, for the caller's tab. Only the window has tabs, so another
+// caller is refused an instance that opens only in one, as a File tab's file that pages may not
+// read does. A tab that the window does not name is one that shows in now (a watcher of the
+// window's), so that a click in the page it shows is checked against the tab it is drawn in.
+func (m *Manager) reopen(in *instance, window bool, tab string) error {
+	in.mu.Lock()
+	ref := SurfaceRef{Plugin: in.plugin, Surface: in.surfaceID, Target: in.target, Context: in.uctx}
+	var tabs []string
+	switch {
+	case !window:
+	case tab != "":
+		tabs = append(tabs, tab)
+	default:
+		for w := range in.watchers {
+			if w.tab != "" && !w.left {
+				tabs = append(tabs, w.tab)
+			}
+		}
+	}
+	in.mu.Unlock()
+	if len(tabs) == 0 {
+		tabs = append(tabs, "")
+	}
+	var err error
+	for _, t := range tabs {
+		ref.Tab = t
+		if _, err = m.locate(ref); err == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+// Attachable implements Surfaces.
+func (m *Manager) Attachable(key string, window bool) error {
+	in := m.surf.lookup(key)
+	if in == nil {
+		return fmt.Errorf("%w: no surface instance %q (open it by plugin, surface and context first)", ErrNotFound, key)
+	}
+	return m.reopen(in, window, "")
 }
 
 // evictLocked forgets the oldest closed instances beyond maxClosed. h.mu held.
