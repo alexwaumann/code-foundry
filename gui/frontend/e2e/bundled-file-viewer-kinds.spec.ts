@@ -56,8 +56,10 @@ test("JSON Lines: a row for each record, one that opens into its tree, and a lin
   await first.click();
   await expect(first).toHaveAttribute("aria-expanded", "true");
   const tree = page.locator(".grid-opened .json");
-  await tree.getByRole("button", { name: "user: {1}" }).click();
-  await expect(tree).toContainText('name: "ann"');
+  // A record opens as deep as the app's does, and a click closes what is open.
+  await expect(tree).toContainText('name : "ann"');
+  await tree.getByRole("button", { name: "user {1}" }).click();
+  await expect(tree).not.toContainText("ann");
   await page.getByRole("columnheader", { name: "id" }).click();
   await expect.poll(() => cells(page, 0)).toEqual(["3", "1", "4"]);
   expect(await copied(page)).toBe('id\tuser\tok\n1\t\ttrue\n2\t"{""name"":""ann""}"\t\nnot json\n');

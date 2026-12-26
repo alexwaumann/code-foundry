@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
-import { ClipboardCopy, Copy, FolderOpen, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type IconComponent } from "@cf/icons";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ClipboardCopy, Copy, Folder, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type IconComponent } from "@cf/icons";
 import { RadioGroup, RadioGroupChoice, Tip } from "@cf/ui";
 import { CopyButton, IconButton } from "./buttons.js";
-import { WRAP_MAX_LINE } from "./format.js";
+import { fitting, lineCounts, WRAP_MAX_LINE } from "./format.js";
 
 interface HeaderProps {
   icon: IconComponent;
@@ -26,22 +26,29 @@ interface HeaderProps {
   onRefresh: () => void;
   /** Null for a file that the app's editor does not take. */
   onEdit: (() => void) | null;
-  onEditor: () => void;
+  /** Null: no Open in editor. */
+  onEditor: (() => void) | null;
   onFinder: () => void;
-  children: ReactNode;
+  /** The line beside the switch: "6 lines", "397 B", "saved 2m ago". */
+  details: readonly string[];
+  /** Which of them give way first where there is no room, by index. */
+  drop: readonly number[];
 }
 
-export function Header({ icon: Icon, name, folder, path, copy, look, source, onSource, controls, below, wrap, longLine, onWrap, onRefresh, onEdit, onEditor, onFinder, children }: HeaderProps) {
+export function Header({ icon: Icon, name, folder, path, copy, look, source, onSource, controls, below, wrap, longLine, onWrap, onRefresh, onEdit, onEditor, onFinder, details, drop }: HeaderProps) {
   return <header>
     <div className="row">
       <Icon className="file-icon" />
-      <Tip label={path} align="start"><span className="path"><strong className="text-body">{name}</strong><span className="text-caption-sm">{folder}</span></span></Tip>
-      <CopyButton icon={Copy} label="Copy path" text={path} />
-      {copy && <CopyButton icon={ClipboardCopy} label="Copy contents" text={copy} />}
-      {onEdit && <IconButton icon={Pencil} label="Edit" onClick={onEdit} />}
-      <IconButton icon={SquareArrowOutUpRight} label="Open in editor" onClick={onEditor} />
-      <IconButton icon={FolderOpen} label="Show in Finder" onClick={onFinder} />
-      <IconButton icon={RefreshCw} label="Refresh" onClick={onRefresh} />
+      {/* The folder is cut at its start, so that the part beside the name stays; the marks keep its slashes in place. */}
+      <Tip label={path} align="start"><span className="path"><strong className="text-heading">{name}</strong>{folder && <span className="folder text-caption">{`\u200e${folder}\u200e`}</span>}</span></Tip>
+      <div className="file-actions">
+        {onEdit && <IconButton icon={Pencil} label="Edit" onClick={onEdit} />}
+        <CopyButton icon={Copy} label="Copy path" text={path} />
+        {copy && <CopyButton icon={ClipboardCopy} label="Copy contents" text={copy} />}
+        {onEditor && <IconButton icon={SquareArrowOutUpRight} label="Open in editor" onClick={onEditor} />}
+        <IconButton icon={Folder} label="Open in Finder" onClick={onFinder} />
+        <IconButton icon={RefreshCw} label="Refresh" onClick={onRefresh} />
+      </div>
     </div>
     <div className="row">
       {look && <RadioGroup variant="segmented" size="sm" aria-label="Show as" value={source ? "source" : "look"} onValueChange={(v) => onSource(v === "source")}>
@@ -49,11 +56,44 @@ export function Header({ icon: Icon, name, folder, path, copy, look, source, onS
         <RadioGroupChoice value="source">Source</RadioGroupChoice>
       </RadioGroup>}
       {controls}
-      <span className="details text-caption-sm">{children}</span>
+      <Details parts={details} drop={drop} />
       {wrap !== null && (longLine
         ? <IconButton icon={WrapText} label={`Wrap lines (off here: a line is over ${WRAP_MAX_LINE.toLocaleString("en-US")} characters)`} pressed={false} disabled onClick={() => {}} />
         : <IconButton icon={WrapText} label="Wrap lines" pressed={wrap} onClick={() => onWrap(!wrap)} />)}
     </div>
-    {below && <div className="row">{below}</div>}
+    {below && <div className="row below">{below}</div>}
   </header>;
+}
+
+/** Lines added and taken away, "+3 −1", in the diff's colours. */
+function tinted(text: string): ReactNode[] {
+  return lineCounts(text).map((piece, i) =>
+    i % 2 ? <span key={i} className={piece.startsWith("+") ? "added" : "removed"}>{piece}</span> : piece);
+}
+
+/** The parts that fit, in their order, the least useful given up first: never cut in the middle of one but the last. */
+function Details({ parts, drop }: { parts: readonly string[]; drop: readonly number[] }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const ruler = useRef<HTMLSpanElement>(null);
+  const [shown, setShown] = useState<boolean[] | null>(null);
+  const key = parts.join("\n");
+  useLayoutEffect(() => {
+    const el = box.current;
+    const measure = ruler.current;
+    if (!el || !measure) return;
+    const fit = () => {
+      const [sep, ...widths] = [...measure.children].map((child) => child.getBoundingClientRect().width);
+      const next = fitting(widths, drop, sep ?? 0, el.getBoundingClientRect().width);
+      setShown((now) => (now && now.join() === next.join() ? now : next));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [key, drop]);
+  const visible = parts.filter((_, i) => shown?.[i] !== false);
+  return <span ref={box} className="details text-caption-sm">
+    {tinted(visible.join(" \u00b7 "))}
+    <span ref={ruler} className="ruler" aria-hidden><span>{" \u00b7 "}</span>{parts.map((part, i) => <span key={i}>{part}</span>)}</span>
+  </span>;
 }

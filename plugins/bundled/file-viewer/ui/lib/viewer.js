@@ -1,17 +1,17 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { File, FileAudio, FileCode, FileImage, FileQuestion, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
+import { File, FileArchive, FileAudio, FileCode, FileDiff, FileImage, FileJson, FileQuestion, FileTerminal, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { Code, useDraft, useFile, useFileUrl, useResource, useSharedPreference } from "@cf/view";
 import { Comment } from "./comment.js";
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
 import { Header } from "./header.js";
 import { kindIn, kindOf } from "./kinds/index.js";
-import { fileName, shownFolder } from "./paths.js";
+import { fileIcon, fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useNow } from "./useNow.js";
-const icons = { image: FileImage, pdf: FileText, audio: FileAudio, video: FileVideo };
+const icons = { video: FileVideo, audio: FileAudio, diff: FileDiff, image: FileImage, text: FileText, archive: FileArchive, json: FileJson, terminal: FileTerminal, code: FileCode, file: File };
 /** The kinds whose source the reader chose, for every file. */
 const none = {};
 /** One file. It is drawn anew for another one. */
@@ -70,6 +70,13 @@ function Shown({ model, path, location, file, error, onRetry }) {
     const content = useMemo(() => ({ text: read?.text ?? "", whole, url: address.data?.url ?? "" }), [read, whole, address.data]);
     const meta = useMemo(() => !source && kind?.meta && read ? kind.meta(content, file) : "", [source, kind, read, content, file]);
     const told = source ? "" : details.of === shown && details.text || meta;
+    // The look's words, the size, then when it was saved, which says the most: the size gives way first where there is no room, then the look's words from their end.
+    const said = (there && (told || (needs === "address" ? "" : String(lines)))) || "";
+    const parts = useMemo(() => [...(said ? said.split(" \u00b7 ") : []), ...(there ? [formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean) : [])], [said, there, file.size, file.modifiedAt, now]);
+    const drop = useMemo(() => {
+        const words = said ? said.split(" \u00b7 ").length : 0;
+        return [words, ...Array.from({ length: words }, (_, i) => words - 1 - i)].filter((i) => i < parts.length - 1);
+    }, [said, parts.length]);
     // What Copy contents copies in a look that says, such as a table in the order shown.
     const copies = useRef(null);
     const onCopy = useCallback((copy) => { copies.current = copy; }, []);
@@ -90,5 +97,5 @@ function Shown({ model, path, location, file, error, onRetry }) {
             return _jsx(kind.Body, { file: file, content: content, wrap: wrap, onDetails: onDetails, onBroken: address.onError, onSource: onSource, onRetry: onRetry, onProblem: setProblem, onCopy: onCopy }, refreshes);
         return _jsx(Code, { className: "code", onSelect: setSelected, onTop: onTop, name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location?.line ? { start: location.line, end: location.endLine ?? location.line } : null, ...(location?.line && { reveal: location.seq }) });
     }
-    return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: file.media ? icons[file.media] : kind ? FileText : fileName(path).includes(".") ? FileCode : File, name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, copy: whole ? () => !source && copies.current?.() || read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, onEdit: file.editable ? () => void act(open.edit(path, line())) : null, onEditor: () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), children: there && [told || (needs === "address" ? "" : lines), formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ") }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
+    return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: icons[fileIcon(path, file.mime, kind?.id)], name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, copy: whole ? () => !source && copies.current?.() || read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, controls: !kind?.controlsBelow && controls, below: !!kind?.controlsBelow && controls, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, longLine: longLine, onWrap: setWrap, onRefresh: needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload, onEdit: file.editable ? () => void act(open.edit(path, line())) : null, onEditor: kind?.editor === false ? null : () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), details: parts, drop: drop }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), there && (error || read && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
 }

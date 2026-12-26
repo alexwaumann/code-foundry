@@ -67,11 +67,11 @@ test("audio plays to its end", async ({ page }) => {
   await expect(player(page)).not.toHaveAttribute("data-playing");
 });
 
-test("a file WebKit cannot decode says so, with Show in Finder, and no controls", async ({ page }) => {
+test("a file WebKit cannot decode says so, with Open in Finder, and no controls", async ({ page }) => {
   await showFile(page, { path: "/r/broken.webm" });
   const state = page.getByRole("status");
   await expect(state).toContainText("This video format cannot be played here");
   await expect(player(page).locator(".controls")).toHaveCount(0);
-  await state.getByRole("button", { name: "Show in Finder" }).click();
+  await state.getByRole("button", { name: "Open in Finder" }).click();
   await expect.poll(() => invoked(page)).toContainEqual(["file.open-in", { path: "/r/broken.webm", app: "com.apple.finder" }]);
 });

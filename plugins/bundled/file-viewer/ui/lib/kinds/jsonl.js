@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useMemo, useState } from "react";
 import { FileJson, TriangleAlert } from "@cf/icons";
 import { useDraft } from "@cf/view";
-import { shown } from "../json.js";
+import { opening, shown } from "../json.js";
 import { cellText, readRecords, recordOrder, recordsTsv } from "../jsonl.js";
 import { State } from "../states.js";
 import { nextSort, plural } from "../table.js";
@@ -34,8 +34,9 @@ function Across({ record }) {
 }
 /** An open record: its tree, or why it is no JSON. */
 function Opened({ record }) {
+    // As deep as 80 rows allow, as the app opens a record.
     if (record.value)
-        return _jsx("ul", { className: "json text-code", children: _jsx(Node, { name: "", value: record.value, open: true }) });
+        return _jsx("ul", { className: "json", children: _jsx(Node, { name: "", value: record.value, bare: true, opens: opening(record.value, Infinity, 80) }) });
     return _jsxs("div", { className: "json-error", children: [_jsxs("p", { children: ["Not JSON: ", record.error] }), _jsx("pre", { children: record.raw })] });
 }
 /** JSON Lines: a row for each line, a column for each key of the objects. A row opens into its tree. */

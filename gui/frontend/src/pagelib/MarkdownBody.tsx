@@ -2,6 +2,7 @@ import { createContext, memo, useContext, useLayoutEffect, useRef, useState, typ
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { isMermaidFence } from "@/components/mermaid/diagramInfo";
+import { matchPath } from "@/lib/pathChips";
 import { rehypePluginsFor } from "@/lib/markdownPlugins";
 import { fitScrollbar } from "@/lib/scrollbarFit";
 import { rehypeTaskItems, remarkTaskItems, taskItemOf } from "@/lib/taskItems";
@@ -13,7 +14,7 @@ import { MermaidFence } from "./Mermaid";
 export interface BodyProps extends MarkdownProps {
   copy?: CopyText;
   /** What `base` needs of the page. */
-  folder?: Pick<typeof import("./markdownLinks"), "localPath" | "openLink"> & { Image: typeof import("./markdownFolder").FolderImage };
+  folder?: Pick<typeof import("./markdownLinks"), "localPath" | "openLink"> & { Image: typeof import("./markdownFolder").FolderImage } & Pick<typeof import("./markdownPaths"), "PathCode" | "PathsOf">;
 }
 /** `document`: inside `cf-markdown`, where the parts of a text are the app's and not bare elements. */
 const Actions = createContext<Omit<BodyProps, "text"> & { document?: boolean }>({});
@@ -68,6 +69,13 @@ const components: Components = {
       open(url);
     }}>{children}</LinkTo>;
   },
+  code: function InlineCode({ node: _node, className, children, ...props }) {
+    const { base, checkout, folder, onLinkError } = useContext(Actions);
+    // A code block's text ends in a newline, and a fence with a language has its class.
+    const match = base !== undefined && folder && typeof children === "string" && !className && !children.includes("\n") ? matchPath(children.trim(), "code") : null;
+    if (match && base !== undefined && folder) return <folder.PathCode match={match} base={base} checkout={checkout} onError={onLinkError} />;
+    return <code className={className} {...props}>{children}</code>;
+  },
   pre: function Pre({ node, ...props }) {
     const { document, copy } = useContext(Actions);
     const el = node?.children.find((c) => c.type === "element" && c.tagName === "code");
@@ -108,5 +116,7 @@ export default function MarkdownBody(props: BodyProps) {
   const place = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => { setDocument(!!place.current?.closest(".cf-markdown")); }, []);
   if (document === null) return <span ref={place} hidden />;
-  return <Actions.Provider value={{ ...props, document }}><Content text={props.text} html={props.base !== undefined || !!(props.image ?? props.resolveImage)} anchors={props.base !== undefined} /></Actions.Provider>;
+  const content = <Content text={props.text} html={props.base !== undefined || !!(props.image ?? props.resolveImage)} anchors={props.base !== undefined} />;
+  const Paths = props.base !== undefined ? props.folder?.PathsOf : undefined;
+  return <Actions.Provider value={{ ...props, document }}>{Paths ? <Paths>{content}</Paths> : content}</Actions.Provider>;
 }

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@cf/icons";
 import { VirtualList } from "@cf/view";
-import type { Column, Sort } from "../table.js";
+import { MAX_COLUMN_CH, type Column, type Sort } from "../table.js";
 
 /** Rows that open under themselves, as a record into its tree. */
 export interface Opening {
@@ -32,8 +32,11 @@ interface GridProps {
 /** A table that scrolls with the page: a header that stays, whose names sort the rows, and a
  * column of numbers that stays at the left. */
 export function Grid({ label, columns, order, number, cell, text, across, flagged, sort, onSort, opening }: GridProps) {
-  // Wide enough for the values, and for the name with its sort arrow beside it.
-  const template = ["6ch", ...columns.map((column, i) => `calc(${Math.max(column.width, (column.name || `column ${i + 1}`).length + 2) + 1}ch + 24px)`)].join(" ");
+  // As the app's grid: the numbers as wide as the last one, and a column wide enough for its
+  // values and for its name with the sort arrow beside it, a character more, with its padding and
+  // border (12 + 12 + 1).
+  const digits = Math.max(2, String(order.reduce((most, row) => Math.max(most, number(row)), 0)).length);
+  const template = [`calc(${digits}ch + 20px)`, ...columns.map((column, i) => `calc(${Math.min(MAX_COLUMN_CH, Math.max(column.width, (column.name || `column ${i + 1}`).length + 2)) + 1}ch + 25px)`)].join(" ");
   const keys = order.map(String);
   const row = (row: number) => {
     const whole = across?.(row);

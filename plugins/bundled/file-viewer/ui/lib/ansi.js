@@ -1,9 +1,16 @@
-// The theme has no terminal colours for a page, so these are its own that come nearest.
-const basic = ["--cf-text-muted", "--cf-error-text", "--cf-success-text", "--cf-warning-text", "--cf-info-text", "--cf-chart-5", "--cf-chart-2", "--cf-text"];
-/** One of the 256 numbered colours: 16 of the theme, a cube of 6 × 6 × 6, and greys. */
+/** The theme's terminal colours, which a page has as the app does. Written out, so that the check of
+ * the names a page may use sees them. */
+const TERMINAL = [
+    "var(--terminal-ansi-0)", "var(--terminal-ansi-1)", "var(--terminal-ansi-2)", "var(--terminal-ansi-3)",
+    "var(--terminal-ansi-4)", "var(--terminal-ansi-5)", "var(--terminal-ansi-6)", "var(--terminal-ansi-7)",
+    "var(--terminal-ansi-8)", "var(--terminal-ansi-9)", "var(--terminal-ansi-10)", "var(--terminal-ansi-11)",
+    "var(--terminal-ansi-12)", "var(--terminal-ansi-13)", "var(--terminal-ansi-14)", "var(--terminal-ansi-15)",
+];
+/** One of the 256 numbered colours: the theme's 16, then a cube of 6 × 6 × 6 and greys as xterm
+ * computes them. */
 function numbered(n) {
     if (n < 16)
-        return `var(${basic[n % 8]})`;
+        return TERMINAL[n];
     if (n > 231)
         return `rgb(${Array(3).fill(8 + (n - 232) * 10).join()})`;
     return `rgb(${[36, 6, 1].map((d) => Math.floor((n - 16) / d) % 6).map((v) => v && 55 + v * 40).join()})`;
@@ -42,7 +49,7 @@ function apply(style, codes) {
             }
         }
         else if (code >= 30 && code < 48 || code >= 90 && code < 108)
-            next[place] = numbered(code % 10);
+            next[place] = numbered(code % 10 + (code >= 90 ? 8 : 0));
     }
     return next;
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { TaskItem } from "@/lib/taskItems";
 import { FolderImage } from "./markdownFolder";
 import { localPath, openLink } from "./markdownLinks";
+import { PathCode, PathsOf } from "./markdownPaths";
 import { MarkdownText } from "./MarkdownText";
 
 export interface MarkdownProps {
@@ -39,11 +40,18 @@ export interface MarkdownProps {
    * anchor after "user-content-". What the other properties decide goes before this.
    */
   base?: string;
-  /** Why a link that `base` follows did not open, such as a file that is gone. "" when another one is pressed. */
+  /**
+   * With `base`, the checkout the document is in, absolute or with ~, such as a file view's
+   * `worktreePath`. Inline code that is a path, as `src/main.go:12`, is a chip that opens the
+   * file at its line, once the app has said that it shows what is there: a relative one beside
+   * the document, else from here. Only spans on screen are asked about, many in one call.
+   */
+  checkout?: string;
+  /** Why a link or a path that `base` follows did not open, such as a file that is gone. "" when another one is pressed. */
   onLinkError?: (error: string) => void;
 }
 
-const folder = { Image: FolderImage, localPath, openLink };
+const folder = { Image: FolderImage, localPath, openLink, PathCode, PathsOf };
 
 /**
  * GFM for packaged pages: bare elements, for the page's own style. In an element with the class

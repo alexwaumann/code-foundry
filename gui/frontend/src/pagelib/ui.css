@@ -13,6 +13,7 @@
 @source "../lib/RowList.tsx";
 @source "../lib/NavRow.tsx";
 @source "./MarkdownFence.tsx";
+@source "./markdownPaths.tsx";
 @source "./code/Cut.tsx";
 @source "./code/DiffFileRow.tsx";
 @source "./code/DiffBody.tsx";

@@ -1,4 +1,6 @@
 /* The app's look comes from ui.css and the --cf- colours. This is the layout. */
+/* The app's code font, which ui.css brings, for what reads as the file's Source does: a log, terminal output. */
+:root { --code-font: "JetBrainsMono Nerd Font Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace }
 body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
 main { display: flex; flex-direction: column; min-height: 100dvh }
 main.fills { height: 100dvh }
@@ -9,9 +11,18 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .path { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap }
 .path strong, .path span, .details { min-width: 0; overflow: hidden; text-overflow: ellipsis }
 /* The folder gives way first. */
-.path strong { flex: none; max-width: 100%; font-weight: 500 }
+.path strong { flex: none; max-width: 100% }
+.path .folder { direction: rtl; text-align: left; font-family: var(--font-mono) }
 .path span, .details { color: var(--cf-text-muted) }
-.details { flex: 1; white-space: nowrap; font-variant-numeric: tabular-nums }
+.details { position: relative; flex: 1; white-space: nowrap; font-variant-numeric: tabular-nums }
+.details .added { color: var(--cf-diff-addition) }
+.details .removed { color: var(--cf-diff-deletion) }
+/* Where each of its parts is measured, to give up those that do not fit. */
+.details .ruler { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; white-space: pre } /* pre: the separator keeps its spaces */
+/* The file's buttons, close together as the app's are. */
+.file-actions { display: flex; flex: none; align-items: center; gap: 2px }
+/* A band of its own under the header's line, as the app's log levels are. */
+header .row.below { height: auto; margin: 6px -12px 0; padding: 8px 12px 2px; border-top: 1px solid var(--cf-divider) }
 /* A look's controls that have nothing to show, such as the levels of a log that says none. */
 header .row:empty { display: none }
 
@@ -61,13 +72,15 @@ header .row:empty { display: none }
 .sheets { display: flex; flex-direction: column; gap: 16px; padding: 16px }
 .sheet { box-sizing: border-box; width: 100%; border: 1px solid var(--cf-border); background: var(--cf-surface-sunken) }
 
-.log, .widest { font-size: 12px; line-height: 20px }
-.log code, .widest code { display: block; padding: 0 12px; white-space: pre }
+.log, .widest { font-family: var(--code-font); font-size: 12px; line-height: 20px; tab-size: 4 }
+.log code, .widest code { display: block; padding: 0 12px; font: inherit; white-space: pre }
+/* Room above the first line and below the last, as the app's log has. */
+.log-edge { flex: none; height: 6px }
 /* The rows of a long list take no width of their own, so its longest line does. */
 .widest { height: 0; overflow: hidden; visibility: hidden }
 .log.wraps code { white-space: pre-wrap; overflow-wrap: anywhere }
 /* A .log's line: its time and level in columns of their own, and its fields dimmed. */
-.log-row { display: flex; column-gap: 10px; padding: 0 12px; font-family: var(--t-mono) }
+.log-row { display: flex; column-gap: 10px; padding: 0 12px }
 :is(.log, .widest) .log-row code { flex: 1; min-width: 0; padding: 0 }
 .log-time { flex: none; color: var(--cf-text-muted) }
 .log-level { flex: none; width: 5ch; font-weight: 600 }
@@ -79,24 +92,28 @@ header .row:empty { display: none }
 .log-row[data-level="warn"] .log-level { color: var(--cf-warning-text) }
 .log-row:is([data-level="error"], [data-level="fatal"]) { background: var(--cf-error-surface) }
 .log-row:is([data-level="error"], [data-level="fatal"]) .log-level { color: var(--cf-error-text) }
-.count { margin-left: 4px; opacity: 0.7; font-variant-numeric: tabular-nums }
+.count { opacity: 0.7; font-variant-numeric: tabular-nums }
 
 /* The row numbers' column, which stays: what is under it is not in view. */
 html:has(.grid-table) { scroll-padding-left: 48px }
-.grid-table { width: max-content; min-width: 100%; font-size: 12px; line-height: 20px }
-.grid-head { position: sticky; top: 75px; z-index: 1; background: var(--cf-surface-raised) }
-.grid-head .grid-row > .number { background: var(--cf-surface-raised) }
+/* The app's grid: monospace at 0.92em of the app's 13px, rows of 26px with their border. */
+.grid-table { width: max-content; min-width: 100%; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.96px; line-height: 25px }
+.grid-head { position: sticky; top: 75px; z-index: 1; background: var(--cf-surface-sunken) }
+.grid-head .grid-row > .number { background: var(--cf-surface-sunken) }
 /* Not on the row: its columns are in ch, which is wider in a heavier font. */
-.grid-head span { font-weight: 500 }
-.grid-row { display: grid; border-bottom: 1px solid var(--cf-divider) }
-.grid-row > span { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
+.grid-head span { font-weight: 600 }
+/* 26px with the border whatever a cell holds, as the app's rows are. */
+.grid-row { display: grid; box-sizing: border-box; height: 26px; border-bottom: 1px solid var(--cf-divider) }
+.grid-row > span { padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
 .grid-row > .numeric { text-align: right; font-variant-numeric: tabular-nums }
 .grid-row > .across { grid-column: 2 / -1 }
 .grid-row .empty { color: var(--cf-text-muted) }
 .grid-row[data-flagged] { background: var(--cf-error-surface) }
+/* The number's column is opaque, for what goes under it, and has the tint over that. */
+.grid-row[data-flagged] > .number { background: linear-gradient(var(--cf-error-surface), var(--cf-error-surface)), var(--cf-surface) }
 /* A name sorts by its column: up, down, then the file's order. */
 .grid-head .grid-row > span:not(.number) { padding: 0 }
-.grid-head button { display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left }
+.grid-head button { display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; padding: 0 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left }
 .grid-head button.numeric { flex-direction: row-reverse }
 .grid-head button:hover { background: var(--cf-control-hover) }
 .grid-head button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
@@ -109,23 +126,34 @@ html:has(.grid-table) { scroll-padding-left: 48px }
 .grid-opened { position: sticky; left: 0; width: 100vw; box-sizing: border-box; border-bottom: 1px solid var(--cf-divider); border-left: 2px solid var(--cf-accent); background: var(--cf-surface-sunken) }
 .json-true { color: var(--cf-success-text) }
 .json-false { color: var(--cf-error-text) }
-.json-invalid { display: inline-flex; align-items: center; gap: 6px; color: var(--cf-text-secondary) }
+.json-invalid { display: inline-flex; align-items: center; gap: 6px; height: 100%; vertical-align: top; color: var(--cf-text-secondary) }
 .json-invalid svg { flex: none; width: 12px; height: 12px; color: var(--cf-error-text) }
 .json-error { padding: 8px 12px }
 .json-error p { margin: 0 0 4px; color: var(--cf-error-text) }
 .json-error pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cf-text-secondary) }
 /* It stays while the other columns go under it, also a hidden sort arrow, which opacity lifts. */
-.grid-row > .number { position: sticky; left: 0; z-index: 1; background: var(--cf-surface); -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
+.grid-row > .number { position: sticky; left: 0; z-index: 1; padding: 0 10px; background: var(--cf-surface); -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
 
 .json, .json ul { margin: 0; padding: 0; list-style: none }
-.json { padding: 12px }
-.json ul { padding-left: 20px }
+/* The app's tree: monospace at 0.92em of its 13px, rows of 20px, 18px for each level, and the
+   chevron's place (12px and a gap of 6) before every name. */
+.json { padding: 4px 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.96px; line-height: 20px }
+.json ul { padding-left: 18px }
+.json-top > ul { padding-left: 0 }
 .json li { overflow-wrap: anywhere }
-.json-node { display: inline-flex; align-items: center; margin-left: -16px; padding: 0; border: 0; background: none; color: inherit; font: inherit }
-.json > li > .json-node { margin-left: 0 }
-.json-node svg { width: 12px; height: 12px; margin-right: 4px; color: var(--cf-text-muted) }
+.json-leaf { padding-left: 18px }
+.json-node { display: flex; align-items: center; gap: 6px; width: 100%; height: 20px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: pre }
+.json-leaf:hover, .json-node:hover { background: var(--cf-control-hover) }
+.json-node svg { flex: none; width: 12px; height: 12px; color: var(--cf-text-muted) }
 .json-node[aria-expanded="true"] svg { transform: rotate(90deg) }
-.json-name { white-space: pre }
-.json-size, .json-null { color: var(--cf-text-muted) }
+.json-name { white-space: pre; color: var(--syn-fn) }
+.json-index, .json-colon, .json-size { color: var(--cf-text-muted) }
+.json-colon { white-space: pre }
 .json-string { color: var(--syn-str) }
-.json-number, .json-boolean { color: var(--syn-num) }
+.json-number { color: var(--syn-num) }
+.json-boolean, .json-null { color: var(--syn-kw) }
+
+/* A patch's file rows as the app's preview of a patch has them: a sunken tint over the row, and Open file in the muted colour. */
+.code [data-diff-file] { --row-tint: light-dark(color-mix(in oklab, var(--cf-surface-sunken) 40%, transparent), color-mix(in oklab, var(--cf-surface-sunken) 30%, transparent)); background-image: linear-gradient(var(--row-tint), var(--row-tint)) }
+.code [data-diff-file] .icon { color: var(--cf-text-muted) }
+.code [data-diff-file] .icon:hover { color: var(--cf-text) }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allNodes, hasComments, parseJson, pathTo, shown, type Json } from "../src/json";
+import { allNodes, hasComments, opening, parseJson, pathTo, rowText, shown, type Json } from "../src/json";
 
 /** As text again, with nothing between. */
 const written = (value: Json): string => "text" in value ? value.text
@@ -33,4 +33,18 @@ test("every value has its place, for a find in what is closed", () => {
   expect(nodes.map(({ name, value }, i) => [pathTo(nodes, i).join("."), name, shown(value)])).toEqual([
     ["", "", "{2}"], ["0", "a", "[2]"], ["0.0", "0", "1"], ["0.1", "1", "{1}"], ["0.1.0", "b", '"x\\n"'], ["1", "a", "null"],
   ]);
+});
+
+test("a tree opens as the app's does: the top level within its rows, a record as deep as they allow", () => {
+  const value = parseJson('{"a":{"b":{"c":1}},"list":[1,2,3],"empty":{},"n":1}');
+  const names = (open: Set<Json>) => allNodes(value).filter((node) => open.has(node.value)).map((node) => node.name);
+  expect(names(opening(value, 0, 400))).toEqual(["a", "list"]);
+  expect(names(opening(value, Infinity, 80))).toEqual(["a", "b", "list"]);
+  // What would pass the rows stays closed, and the rest still opens.
+  expect(names(opening(value, 0, 7))).toEqual(["a"]);
+});
+
+test("a row's text is what it shows", () => {
+  const [, ...nodes] = allNodes(parseJson('{"name":"fruit","tags":["a"]}'));
+  expect(nodes.map(rowText)).toEqual(['name : "fruit"', "tags [1]", '0 : "a"']);
 });

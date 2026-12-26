@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileJson, TriangleAlert } from "@cf/icons";
 import { useDraft } from "@cf/view";
-import { shown, type Json } from "../json.js";
+import { opening, shown, type Json } from "../json.js";
 import { cellText, readRecords, recordOrder, recordsTsv, type JsonRecord, type Records } from "../jsonl.js";
 import { State } from "../states.js";
 import { nextSort, plural, type Sort } from "../table.js";
@@ -32,7 +32,8 @@ function Across({ record }: { record: JsonRecord }) {
 
 /** An open record: its tree, or why it is no JSON. */
 function Opened({ record }: { record: JsonRecord }) {
-  if (record.value) return <ul className="json text-code"><Node name="" value={record.value} open /></ul>;
+  // As deep as 80 rows allow, as the app opens a record.
+  if (record.value) return <ul className="json"><Node name="" value={record.value} bare opens={opening(record.value, Infinity, 80)} /></ul>;
   return <div className="json-error"><p>Not JSON: {record.error}</p><pre>{record.raw}</pre></div>;
 }
 

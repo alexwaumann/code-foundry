@@ -223,12 +223,12 @@ test.describe("each kind that draws some of a file", () => {
   const log = Array.from({ length: 600 }, (_, i) => i === 99 ? "\u001b[31mheron\u001b[0m down" : `tick ${String(i)}`).join("\n");
   const csv = ["name,count", ...Array.from({ length: 400 }, (_, i) => i === 349 ? "heron,77" : `bird ${String(i)},0`)].join("\n");
   const json = JSON.stringify({ birds: Array.from({ length: 450 }, (_, i) => ({ id: i, ...(i === 444 && { name: "heron" }) })) });
-  for (const [file, text, found] of [["run.log", log, "heron down"], ["birds.csv", csv, /heron/], ["birds.json", json, /name: "heron"/]] as const) {
+  for (const [file, text, found] of [["run.log", log, "heron down"], ["birds.csv", csv, /heron/], ["birds.json", json, /name : "heron"/]] as const) {
     test(file, async ({ page }) => {
       const path = `${CF}/${file}`;
       await writeFile(path, text);
       await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
-      await viewer(page).getByText(/tick 5\d\d|bird 1$|birds:/).first().click();
+      await viewer(page).getByText(/tick 5\d\d|bird 1$|birds \[/).first().click();
       await page.keyboard.press("Meta+f");
       await page.keyboard.type("heron");
       await expect(count(page)).toHaveText("1 of 1");

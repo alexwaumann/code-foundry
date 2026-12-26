@@ -20,7 +20,8 @@ const TYPES: Record<string, string> = { ".js": "text/javascript", ".mjs": "text/
 const MODULES: Record<string, string> = { react: "react", "react-dom": "react-dom", "react-dom/client": "react-dom-client", "react/jsx-runtime": "jsx-runtime", "@cf/ui": "ui", "@cf/icons": "icons", "@cf/view": "view" };
 
 /** What a page of the role "file" is given: the file, and the lines it is opened at. */
-export interface FileTarget { path: string; line?: number; endLine?: number }
+/** `worktreePath`: the checkout the app says the file is in. */
+export interface FileTarget { path: string; line?: number; endLine?: number; worktreePath?: string }
 
 /** What `serve` gives a page. */
 export interface Served {
@@ -52,7 +53,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let file: { model: object; location: object | null } | null = null;
     let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.viewable"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
     const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};
@@ -70,7 +71,9 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       const media = at?.media?.media ?? (/\.(?:svg|png)$/.test(path) ? "image" : undefined);
       return { ...ok, data: { path, exists: !!at, dir: false, size: at ? at.media?.size ?? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { etag: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
-    const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean; after?: string }) => {
+    const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean; after?: string; paths?: string[] }) => {
+      // Every path asked, with the answers, as the page's batches went.
+      if (command === "file.viewable") return { ...ok, data: { items: (args.paths ?? []).map((path) => ({ path, viewable: disk.has(path), missing: !disk.has(path) })) } };
       const at = disk.get(full(args));
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
@@ -92,11 +95,11 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     };
     // Each file keeps its draft, as the app keeps one for each target. The old target's calls end first.
     const drafts = new Map<string, unknown>();
-    self.show = ({ path, line, endLine }) => {
+    self.show = ({ path, line, endLine, worktreePath }) => {
       drafts.set(instance, self.draft);
       instance = `viewer/file/file:${path}`;
       Object.assign(self, { draft: drafts.get(instance) ?? null });
-      file = { model: { path, threadId: "s-1" }, location: line ? { line, ...(endLine && { endLine }), seq: ++seq } : null };
+      file = { model: { path, threadId: "s-1", ...(worktreePath && { worktreePath }) }, location: line ? { line, ...(endLine && { endLine }), seq: ++seq } : null };
       snapshot(theme);
     };
     self.serve = (next) => {
@@ -113,7 +116,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string }; watches?: { id: number; command: string; args?: { path: string; base?: string } }[] }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string; paths?: string[] }; watches?: { id: number; command: string; args?: { path: string; base?: string; paths?: string[] } }[] }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
