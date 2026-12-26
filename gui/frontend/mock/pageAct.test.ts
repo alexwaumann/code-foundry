@@ -66,6 +66,21 @@ it("holds one question a page at a time, and waits 5 s after a no", async () => 
   expect((await act()).asked).toBeDefined();
 });
 
+it("lets a plugin's page ask right after a no, with one question open in each mount", async () => {
+  const { fromPlugin } = fixture();
+  const revert = (number = 7) => ({ name: "pr.revert", argsJson: JSON.stringify({ repo: "org/repo", number }), gesture: true });
+  const mount = (instance: string) => create(PageRefSchema, { page: { case: "plugin", value: { instance, binding: "b-1" } } });
+  for (let n = 0; n < 4; n++) {
+    const { asked } = await fromPlugin(revert());
+    expect(asked, `the question after ${String(n)} noes`).toBeDefined();
+    expect(await fromPlugin({ answer: { requestId: asked?.id ?? "", allow: false } })).toEqual({});
+  }
+  expect((await fromPlugin(revert())).asked).toBeDefined();
+  await expect(fromPlugin(revert(8))).rejects.toThrow("this page already has a question open");
+  // Two windows on two pull requests of one view ask apart.
+  expect((await fromPlugin({ ...revert(8), page: mount("i-2") })).asked).toBeDefined();
+});
+
 it("ends an unanswered question after 2 minutes, as a no", async () => {
   vi.useFakeTimers();
   const { act, answer } = fixture();

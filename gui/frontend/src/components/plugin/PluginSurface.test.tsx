@@ -8,8 +8,9 @@ import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { wakeAllStreams } from "@/api/stream";
-import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
+import { readPluginPage, pagePreferences, reportPageErrors, requestPageBackend, type PluginPage, type PluginStateView, type PluginView, type SurfacePhaseView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
+import { pageCall } from "@/test/pageActFake";
 import * as notices from "@/lib/notify";
 import { useCommandsStore } from "@/stores/commands";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
@@ -41,7 +42,8 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, requestPageBackend: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, requestPageBackend: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), readPluginPage: (await import("@/test/pageActFake")).pageCall }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), ...(await import("@/test/pageActFake")).pageActFakes }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -650,7 +652,7 @@ describe("custom plugin pages", () => {
     const theme = { id: "day", scheme: "light" as const, vars: { "--cf-surface": "#fafafa" } };
     await openDemo({ theme, publish });
     vi.mocked(pagePreferences).mockClear().mockResolvedValue({ state: '{"pins":["a"]}', shared: "" });
-    vi.mocked(callFrontend).mockClear();
+    pageCall.mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
       bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, reads: ["pr.list"], commands: ["thread.pin"] },
@@ -665,7 +667,7 @@ describe("custom plugin pages", () => {
     receive(doc, { type: "cf:view:invoke", version: 2, id: 1, command: "thread.pin", args: {} }, true);
     receive(doc, { type: "cf:view:act", version: 2, id: 2, command: "click" }, true);
     expect(pagePreferences).toHaveBeenCalledTimes(1);
-    expect(callFrontend).not.toHaveBeenCalled();
+    expect(readPluginPage).not.toHaveBeenCalled();
     expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "unavailable" } });
     receive(doc, asWatch({ version: 2, id: 3, command: "pr.list", args: {} }));
     await tick();
@@ -688,7 +690,7 @@ describe("custom plugin pages", () => {
     enable();
     const tab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend);
+    const api = pageCall;
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
@@ -722,7 +724,7 @@ describe("custom plugin pages", () => {
     const tab = await openDemo();
     useCommandsStore.setState(({ commands }) => ({ commands: [...commands, { ...command("file.write", "Save File"), keybindings: ["cmd+s"] }] }));
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend);
+    const api = pageCall;
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
@@ -807,7 +809,7 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(confirm.hasAttribute("disabled")).toBe(false); });
     fireEvent.click(confirm);
     await waitFor(() => { expect(answer(3)).toMatchObject({ ok: true }); });
-    const api = vi.mocked(callFrontend);
+    const api = pageCall;
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const invoke = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
     receive(doc, { ...invoke, id: 4 });
@@ -841,7 +843,7 @@ describe("custom plugin pages", () => {
     let now = 10_000;
     const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
     const ends: (() => void)[] = [];
-    const api = vi.mocked(callFrontend);
+    const api = pageCall;
     api.mockReset().mockImplementation(() => new Promise(resolve => {
       ends.push(() => { resolve({ ok: true, asked: false, exitCode: 0, message: "done", data: null }); });
     }));
@@ -955,7 +957,7 @@ describe("custom plugin pages", () => {
 
   it.each([["files", {}], ["an executable", { packaged: true }]])("keeps the page of a plugin that is %s while its stream retries, and goes on with it in the next run", async (_kind, kind) => {
     const preferences = vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
+    const api = pageCall.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     enable();
     await openDemo();
     await send(pageOfRun("1", 2, kind));
@@ -1388,7 +1390,7 @@ describe("custom plugin pages", () => {
     expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2, tabId: "t-n1" });
     expect(watchDaemon.started()).toEqual([{ id: 6, resource: "pr.list", argsJson: "{}" }]);
     expect(lastPost()?.data).toEqual({ type: "cf:view:resource", values: [{ id: 6, result: { ok: true, data: { authenticated: false } } }] });
-    const read = vi.mocked(callFrontend);
+    const read = pageCall;
     read.mockClear().mockImplementationOnce(() => new Promise(() => {}));
     receive(doc, { ...msg, type: "cf:view:read", id: 7 });
     receive(doc, { type: "cf:view:cancelRead", id: 7 });
@@ -1439,7 +1441,7 @@ describe("custom plugin pages", () => {
     await tick();
     expect(document.querySelector("section[data-pane-id]")?.hasAttribute("data-page-standing")).toBe(true);
     expect(messages.filter((m) => m.type === "layout" && m.id === doc).at(-1)).toMatchObject({ w: box.width, blocked: true });
-    const api = vi.mocked(callFrontend).mockClear();
+    const api = pageCall.mockClear();
     // Even said as with the user's click: it is not on screen.
     const packet = { type: "message", origin: "null", json: JSON.stringify({ instance, type: "cf:view:invoke", id: 1, version: 2, command: "thread.pin", args: { pinned: true } }) };
     act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet, present: true, press: 9 } })); });
@@ -1471,7 +1473,7 @@ describe("custom plugin pages", () => {
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     const changed = new ConnectError("failed precondition: head changed", Code.InvalidArgument, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]);
-    vi.mocked(callFrontend).mockReset().mockRejectedValue(changed);
+    pageCall.mockReset().mockRejectedValue(changed);
     watchDaemon.answer = () => ({ refused: false, result: { ok: false, error: "offline", code: "unavailable" } });
     interface Answer { id?: number; result?: object }
     const answers = () => messages.filter(m => m.id === doc && m.type === "post").flatMap(m => { const data = m.data as Answer & { values?: Answer[] }; return data.values ?? [data]; });
@@ -1488,7 +1490,7 @@ describe("custom plugin pages", () => {
     await call("read", 7, "pr.list", select);
     await call("watchResource", 8, "pr.list", select);
     await call("invoke", 9, "thread.pin", select);
-    expect(vi.mocked(callFrontend).mock.calls.map(([request]) => request.select)).toEqual([undefined, undefined, select, undefined]);
+    expect(pageCall.mock.calls.map(([request]) => request.select)).toEqual([undefined, undefined, select, undefined]);
     expect(watchDaemon.started().map(watch => watch.select)).toEqual([undefined, select]);
     const unread = { ok: false, code: "invalid", error: "select is a list of paths to fields" };
     expect(await call("read", 10, "pr.list", "headSha")).toEqual([unread]);
@@ -1503,7 +1505,7 @@ describe("custom plugin pages", () => {
     enable();
     await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+    const api = pageCall.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
     const model = (version: number) => pageAt(version, { key: "board", html, preferencesId: "bound", packaged: true, model: version,
       actions: ["next"], details: { labels: {}, requests: ["save"] },
@@ -1564,7 +1566,7 @@ describe("custom plugin pages", () => {
       view.rerender(show(true));
       expect(screen.getByTestId("plugin-document").hasAttribute("data-native-page")).toBe(false);
       expect(messages.filter(m => m.type === "layout").at(-1)).toMatchObject({ id, w: 0, h: 0, blocked: true });
-      const api = vi.mocked(callFrontend).mockClear();
+      const api = pageCall.mockClear();
       receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 7 }, true);
       vi.mocked(pageCredential).mockClear();
       receive(id, { ...msg, type: "cf:view:credential", command: "tracker", id: 9 }, true);
@@ -1603,8 +1605,8 @@ describe("custom plugin pages", () => {
     const view = render(show(false));
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    let answer!: (result: Awaited<ReturnType<typeof callFrontend>>) => void;
-    const api = vi.mocked(callFrontend).mockReset().mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    let answer!: (result: Awaited<ReturnType<typeof pageCall>>) => void;
+    const api = pageCall.mockReset().mockImplementation(() => new Promise(resolve => { answer = resolve; }));
     vi.mocked(credentialFetch).mockClear();
     vi.mocked(pageCredential).mockClear();
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
@@ -1660,7 +1662,7 @@ describe("custom plugin pages", () => {
     const view = render(<Dashboard hidden={false} />);
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
+    const api = pageCall.mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
     const { streams } = watchDaemon;
     const page = { key: "custom", title: "Dashboard", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: ["pr.list"], commands: ["thread.pin"] } };
@@ -1720,7 +1722,7 @@ describe("custom plugin pages", () => {
     const done = { ok: true, exitCode: 0, asked: false, message: "", data: null };
     let answer!: (result: typeof done) => void;
     const answered = new Promise<typeof done>(resolve => { answer = resolve; });
-    const api = vi.mocked(callFrontend).mockClear().mockReturnValue(answered);
+    const api = pageCall.mockClear().mockReturnValue(answered);
     const page = { key: "custom", title: "Queue", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: [opens, "thread.pin"] } };
     await send(
@@ -1762,7 +1764,7 @@ describe("custom plugin pages", () => {
       const done = { ok: true, exitCode: 0, asked: false, message: text, data: null };
       const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
       let end!: () => void;
-      const api = vi.mocked(callFrontend).mockReset().mockResolvedValueOnce({ ...done, message: "", asked: true, question })
+      pageCall.mockReset().mockResolvedValueOnce({ ...done, message: "", asked: true, question })
         .mockReturnValueOnce(new Promise((resolve, reject) => {
           end = () => { if (how === "refused") reject(new ConnectError(text, Code.FailedPrecondition)); else resolve(done); };
         }));
@@ -1787,10 +1789,45 @@ describe("custom plugin pages", () => {
       const sent = messages.length;
       end();
       await tick();
-      await waitFor(() => { expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: how !== "not answered yet" }); });
+      await waitFor(() => { expect(pageCall.mock.calls[1]?.[2]).toEqual({ id: "once", allow: how !== "not answered yet" }); });
       expect(notice.mock.calls).toEqual(told ? [[told]] : []);
       expect(messages.slice(sent).filter(m => m.type === "post")).toEqual([]);
     });
+  });
+
+  // The daemon holds a plugin's page to no wait after a no (internal/api pageAsker.pressed): the
+  // window's press is what keeps the page from asking again on its own.
+  it("ends what a click allowed with the user's no to an act's question, and asks again on the next click", async () => {
+    enable();
+    useCommandsStore.setState(({ commands }) => ({ commands: [...commands, command("pr.merge", "Merge Pull Request")] }));
+    render(<ShellPaneContext.Provider value={{ paneId: "pane", focused: true, background: false }}><PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} /><ConfirmDialog /></ShellPaneContext.Provider>);
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
+    pageCall.mockReset().mockImplementation((_call, _signal, answer) =>
+      Promise.resolve(answer ? { ok: true, exitCode: 0, asked: false, message: "", data: null } : { ok: true, exitCode: 0, asked: true, message: "", data: null, question }));
+    const page = { key: "custom", title: "Queue", html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: [], commands: ["pr.merge"] } };
+    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, pageAt(2, page));
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const answerTo = (seq: number) => messages.map(m => m.data as { type: string; id: number; result: unknown } | undefined)
+      .find(data => data?.type === "cf:view:response" && data.id === seq)?.result;
+    const merge = { type: "cf:view:invoke", command: "pr.merge", version: 2, args: {} };
+    receive(id, { ...merge, id: 1 }, true);
+    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+    act(() => { answerConfirm(false); });
+    await waitFor(() => { expect(answerTo(1)).toMatchObject({ code: "declined" }); });
+    expect(pageCall.mock.calls.map(([, , answer]) => answer)).toEqual([undefined, { id: "once", allow: false }]);
+    // Without a click since, the page asks nothing more.
+    receive(id, { ...merge, id: 2 });
+    await waitFor(() => { expect(answerTo(2)).toMatchObject({ code: "gesture" }); });
+    expect(pageCall).toHaveBeenCalledTimes(2);
+    // The next click asks again, at once.
+    receive(id, { ...merge, id: 3 }, true);
+    await waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+    act(() => { answerConfirm(false); });
+    await waitFor(() => { expect(answerTo(3)).toMatchObject({ code: "declined" }); });
   });
 
   it("says once what an action did whose page closed before it heard", async () => {
@@ -1798,7 +1835,7 @@ describe("custom plugin pages", () => {
     await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const notice = vi.spyOn(notices, "notify");
-    vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "Archived", data: null });
+    pageCall.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "Archived", data: null });
     await send(pageAt(2, { html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.list"], commands: ["thread.archive"] } }));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -1821,7 +1858,7 @@ describe("custom plugin pages", () => {
     enable();
     const demoTab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const api = vi.mocked(callFrontend);
+    const api = pageCall;
     const result = { ok: true, asked: false, exitCode: 0, message: "found", data: { id: "s-3" } };
     api.mockResolvedValue(result);
     const page = {

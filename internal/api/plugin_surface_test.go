@@ -460,67 +460,32 @@ func TestReportPageErrors(t *testing.T) {
 	}
 }
 
-func TestCallFrontendConfirmation(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
-	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
-		if !r.Interactive || r.ReadOnly || r.Command != "pr.close" || r.Binding != "bound" {
-			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
-		}
-		if r.ConfirmationID == "" && !r.Approved {
-			return plugin.FrontendResult{Asked: true, Confirmation: &plugin.FrontendConfirmation{
-				ID: "once", Caller: "Board", Question: plugin.Question{Title: "Close", Message: "Close #7?", Label: "Close pull request"},
-			}}, nil
-		}
-		if r.ConfirmationID != "once" || !r.Approved {
-			return plugin.FrontendResult{}, fmt.Errorf("%w: the question is no longer open", plugin.ErrFailedPrecondition)
-		}
-		var out plugin.FrontendResult
-		out.Message = "Closed"
-		return out, nil
-	}
-	req := &v1.CallFrontendRequest{Instance: "board", Binding: "bound", Version: 4, Command: "pr.close", Interactive: true}
-	prompt, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := prompt.Msg.Confirmation
-	if !prompt.Msg.Asked || q == nil || q.Caller != "Board" || q.Message != "Close #7?" || q.Label != "Close pull request" || q.Id == "" {
-		t.Fatal(prompt)
-	}
-	req.ConfirmationId, req.Approved = q.Id, true
-	done, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
-	if err != nil || done.Msg.Confirmation != nil || done.Msg.Asked || done.Msg.Message != "Closed" {
-		t.Fatal(done, err)
-	}
-	req.ConfirmationId = "twice"
-	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); err == nil || err.Error() != "failed_precondition: the question is no longer open" {
-		t.Errorf("a failed action: %v, want the sentence alone", err)
-	}
-}
-
-// Only the window relays its pages' calls, so only its call is of a view on screen, whose File
-// tab's file is the one it edits. The same call from a thread or a process on the socket is not
-// (FrontendCall.Window).
-func TestCallFrontendKnowsTheWindow(t *testing.T) {
+// Only the window relays its pages' calls, so only its act is of a view on screen, whose File tab's
+// file is the one it edits (FrontendCall.Window). The same act from a thread or a process on the
+// socket is refused before the mount hears of it.
+func TestAPluginPageActIsTheWindows(t *testing.T) {
 	h, surfaces, _ := newSurfaceServer(t)
+	cmd := NewCommand(command.NewRegistry()).WithPageReads(NewPage(nil, "", nil).WithPlugins(h))
 	var window []string
 	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
 		window = append(window, fmt.Sprint(r.Window, " ", r.Tab))
 		return plugin.FrontendResult{}, nil
 	}
-	// The tab that the call names is heard from the window alone.
-	req := connect.NewRequest(&v1.CallFrontendRequest{Instance: "viewer/file/file:/a", Binding: "bound", Version: 1,
-		Command: "file.write", ArgsJson: `{"path":"/a"}`, TabId: "t-1"})
+	ref := pluginRef("viewer/file/file:/a", "bound", 1)
+	ref.GetPlugin().TabId = "t-1"
+	req := connect.NewRequest(&v1.InvokeCommandRequest{Name: "file.write", Page: ref, ArgsJson: `{"path":"/a"}`, Gesture: true})
 	for _, by := range []context.Context{
-		capability.WithCaller(t.Context(), capability.Caller{Window: true}),
 		capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}),
 		t.Context(),
 	} {
-		if _, err := h.CallFrontend(by, req); err != nil {
-			t.Fatal(err)
+		if _, err := cmd.Invoke(by, req); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("not the window: %v", err)
 		}
 	}
-	if want := []string{"true t-1", "false ", "false "}; !slices.Equal(window, want) {
+	if _, err := cmd.Invoke(capability.WithCaller(t.Context(), capability.Caller{Window: true}), req); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"true t-1"}; !slices.Equal(window, want) {
 		t.Errorf("the calls were the window's: %v, want %v", window, want)
 	}
 }
@@ -645,11 +610,11 @@ func TestAViewEndsWithItsRefusal(t *testing.T) {
 	}
 }
 
-// A plugin page's read is Invoke's with its page, its read ahead PrefetchResource's, and its action
-// CallFrontend's, each as the call that the mount checks (FrontendCall): only the read is
-// ReadOnly, only the read ahead Prefetch, and only the window's read or read ahead has its tab.
-func TestCallFrontend(t *testing.T) {
-	h, surfaces, c := newSurfaceServer(t)
+// A plugin page's read is Invoke's with its page, and its read ahead PrefetchResource's, each as
+// the call that the mount checks (FrontendCall): only the read ahead is Prefetch, and both are
+// the window's, with its tab. Its act is TestAPluginPageActs's.
+func TestAPluginPageReads(t *testing.T) {
+	h, surfaces, _ := newSurfaceServer(t)
 	const key = "demo/main/global"
 	var calls []string
 	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
@@ -674,14 +639,9 @@ func TestCallFrontend(t *testing.T) {
 	if _, err := ahead.PrefetchResource(t.Context(), connect.NewRequest(&v1.PrefetchResourceRequest{Resource: "thread.list", ArgsJson: `{"limit":1}`, Page: ref})); err != nil {
 		t.Fatal(err)
 	}
-	act, err := c.CallFrontend(t.Context(), connect.NewRequest(&v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.archive", ArgsJson: `{"limit":1}`}))
-	if err != nil || act.Msg.DataJson != `{"threads":[]}` || act.Msg.Message != "none" || act.Msg.Asked {
-		t.Fatal(act, err)
-	}
 	want := []string{
 		"thread.list read true ahead false window true tab t-1 select [threads]",
 		"thread.list read true ahead true window true tab t-1 select []",
-		"thread.archive read false ahead false window false tab  select []",
 	}
 	if !slices.Equal(calls, want) {
 		t.Errorf("the calls:\n%s\nwant\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))

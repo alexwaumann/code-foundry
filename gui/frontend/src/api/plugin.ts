@@ -22,7 +22,6 @@ import {
   PluginUpdateNeed,
   SurfacePhase,
   type BrowsePluginsResponse,
-  type CallFrontendResponse,
   type Plugin,
   type PluginHostNeed,
   type PluginIndexEntry,
@@ -492,28 +491,13 @@ export interface FrontendCall {
   tabId?: string;
 }
 
-/** What an action of a page did, the same for a plugin's page and a trusted HTML file. */
-export type PageReply = ReturnType<typeof pageReply>;
-export type PageQuestion = NonNullable<PageReply["question"]>;
+/** A plugin page's read, as the window names it: FrontendCall without what only an act has. */
+export type PluginRead = Omit<FrontendCall, "readOnly" | "yes">;
 
-/** With a question nothing has run yet. That is for the window, never for the page. */
-export function pageReply({ message, dataJson, exitCode, asked, confirmation }: CallFrontendResponse) {
-  const question = confirmation && {
-    id: confirmation.id, title: confirmation.title, message: confirmation.message,
-    label: confirmation.label, caller: confirmation.caller, tone: confirmation.tone,
-    ...(confirmation.thread && { thread: {
-      repo: confirmation.thread.repo, number: confirmation.thread.number,
-      operation: confirmation.thread.operation, task: confirmation.thread.task,
-    } }),
-  };
-  return {
-    ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked,
-    ...(question && { question }),
-  };
-}
+/** What a plugin page's read answered: the value alone, null for none. */
+export interface PluginReadReply { data: unknown; message: string }
 
-/** A read's answer as an action's reply has it: the value alone, null for none. */
-const readReply = (dataJson: string): PageReply => ({ ok: true, message: "", data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode: 0, asked: false });
+const readReply = (dataJson: string): PluginReadReply => ({ message: "", data: dataJson ? JSON.parse(dataJson) as unknown : null });
 
 /** How long the daemon's own answer at an action's limit may take to come back: the window waits that long past it. */
 const answerMs = 5000;
@@ -528,22 +512,16 @@ export function pageCallMs(command: string, usualMs: number): number {
   return takesMs ? usualMs + takesMs - callMs + answerMs : usualMs;
 }
 
-/** A plugin page's call: a read is CommandService.Invoke with the page (a read ahead
- * PrefetchResource with it), and an action CallFrontend. */
-export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
-  const { instance, binding, version, command, argsJson, tabId, yes } = req;
-  if (req.readOnly) {
-    const page = pluginPageRef({ instance, binding, version, tabId: tabId ?? "" });
-    if (req.prefetch) {
-      await prefetchPage(page, command, argsJson, signal);
-      return readReply("");
-    }
-    return readReply(await readPage(page, command, argsJson, req.select, { signal, timeoutMs: pageCallMs(command, callMs) }));
+/** A plugin page's read: CommandService.Invoke with the page, or a read ahead (PrefetchResource
+ * with it). Its acts are runPageAct's. */
+export async function readPluginPage(req: PluginRead, signal: AbortSignal): Promise<PluginReadReply> {
+  const { instance, binding, version, command, argsJson, tabId } = req;
+  const page = pluginPageRef({ instance, binding, version, tabId: tabId ?? "" });
+  if (req.prefetch) {
+    await prefetchPage(page, command, argsJson, signal);
+    return readReply("");
   }
-  const c = await daemon.client(PluginService);
-  return pageReply(await c.callFrontend({
-    instance, binding, version: BigInt(version), command, argsJson, interactive: true, yes: yes ?? false, tabId: tabId ?? "", ...answer,
-  }, { signal, timeoutMs: pageCallMs(command, callMs) }));
+  return readReply(await readPage(page, command, argsJson, req.select, { signal, timeoutMs: pageCallMs(command, callMs) }));
 }
 
 /**

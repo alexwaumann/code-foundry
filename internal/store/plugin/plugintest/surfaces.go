@@ -29,7 +29,7 @@ type Surfaces struct {
 	Backend  func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	Call     func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	// Mount is MountedPage; nil keeps every page mounted.
-	Mount       func(plugin.FrontendCall) (string, context.Context, error)
+	Mount       func(plugin.FrontendCall) (context.Context, error)
 	Prefetch    func(context.Context, plugin.DataCall) error
 	Preferences func(string, string, *string) (string, error)
 	Shared      func(string, string, *string) (string, error)
@@ -255,13 +255,12 @@ func (s *Surfaces) PrefetchData(ctx context.Context, c plugin.DataCall) error {
 	return s.Prefetch(ctx, c)
 }
 
-// MountedPage implements plugin.Surfaces: Mounted, or every page mounted for good, its tabs
-// counted as its instance.
-func (s *Surfaces) MountedPage(req plugin.FrontendCall) (string, context.Context, error) {
+// MountedPage implements plugin.Surfaces: Mount, or every page mounted for good.
+func (s *Surfaces) MountedPage(req plugin.FrontendCall) (context.Context, error) {
 	if s.Mount != nil {
 		return s.Mount(req)
 	}
-	return req.Instance, context.Background(), nil
+	return context.Background(), nil
 }
 
 // CallFrontend implements plugin.Surfaces.

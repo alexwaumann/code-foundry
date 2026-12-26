@@ -1,50 +1,60 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { callFrontend } from "@/api/plugin";
+import { actPage, answerPage } from "@/api/pageAct";
+import { pageCallMs, readPluginPage } from "@/api/plugin";
+import { callMs } from "@/api/pageOperations";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
+import { asks, did } from "@/test/pageActFake";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import type { ThreadPrompt } from "./pageAction";
 
-vi.mock("@/api/plugin", () => ({ callFrontend: vi.fn() }));
-const api = vi.mocked(callFrontend);
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), readPluginPage: vi.fn() }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: vi.fn(), answerPage: vi.fn() }));
+const act = vi.mocked(actPage), answer = vi.mocked(answerPage), read = vi.mocked(readPluginPage);
 const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
-// What the daemon answers, and what the page is told of it.
-const done = { ok: true, asked: false, message: "Merged", data: null, exitCode: 0 };
+const page = { page: { case: "plugin", value: { instance: "board", binding: "bound", version: 2n, tabId: "" } } };
 const told = { ok: true, message: "Merged", data: null };
 const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", label: "Merge this", tone: "success" };
+// The answers the window sent, as [id, allow].
+const answers = () => answer.mock.calls.map(([, id, allow]) => [id, allow]);
 
 beforeEach(() => {
-  api.mockReset().mockResolvedValueOnce({ ...done, asked: true, question }).mockResolvedValue(done);
+  act.mockReset().mockResolvedValue(asks(question));
+  answer.mockReset().mockImplementation((_page, _id, allow) => Promise.resolve(allow ? did("Merged") : did()));
+  read.mockReset();
 });
 afterEach(() => {
   answerConfirm(false);
   vi.useRealTimers();
 });
 
-it("returns only the completion and sends the answer for the exact originating request", async () => {
-  const signal = new AbortController().signal;
-  const action = runFrontendCall(req, signal);
-  await Promise.resolve();
-  expect(useConfirmStore.getState().pending).toMatchObject({
-    guarded: true, caller: question.caller, message: question.message, confirmLabel: question.label, tone: "success",
+it("acts for the page it names, and answers the question that the act asked, each within the act's time", async () => {
+  const action = runFrontendCall({ ...req, yes: true }, new AbortController().signal);
+  await vi.waitFor(() => {
+    expect(useConfirmStore.getState().pending).toMatchObject({
+      guarded: true, caller: question.caller, message: question.message, confirmLabel: question.label, tone: "success",
+    });
   });
-  expect(api).toHaveBeenCalledTimes(1);
+  // The window gives up where the daemon's limit is, for a command that does not heed it, and the yes has the whole time again.
+  const timeoutMs = pageCallMs("pr.merge", callMs);
+  expect(act).toHaveBeenCalledExactlyOnceWith(page, "pr.merge", "{}", expect.objectContaining({ threadId: "", yes: true, timeoutMs }));
   answerConfirm(true);
   expect(await action).toEqual(told);
-  expect(api).toHaveBeenLastCalledWith(req, signal, { confirmationId: "once", approved: true });
+  expect(answer).toHaveBeenCalledExactlyOnceWith(page, "once", true, expect.objectContaining({ timeoutMs }));
 });
 
-it("reports a declined confirmation and consumes the question", async () => {
+it("reports a declined confirmation and lets go of the question", async () => {
   const action = runFrontendCall(req, new AbortController().signal);
-  await Promise.resolve();
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
   answerConfirm(false);
   expect(await action).toMatchObject({ ok: false, code: "declined" });
-  expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
+  expect(answers()).toEqual([["once", false]]);
 });
 
 it("withdraws a queued prompt without dismissing another window action", async () => {
   const other = requestConfirm({ title: "Other", message: "Keep?", confirmLabel: "Keep" });
   const controller = new AbortController();
   const action = runFrontendCall(req, controller.signal);
+  await vi.waitFor(() => { expect(act).toHaveBeenCalled(); });
   await Promise.resolve();
   controller.abort();
   expect(await action).toMatchObject({ ok: false, code: "cancelled" });
@@ -52,86 +62,82 @@ it("withdraws a queued prompt without dismissing another window action", async (
   answerConfirm(true);
   expect(await other).toBe(true);
   expect(useConfirmStore.getState().pending).toBeNull();
-  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+  expect(answers()).toEqual([["once", false]]);
 });
 
-it("cancels a yes if the page disappears before submit", async () => {
-  const controller = new AbortController();
-  const action = runFrontendCall(req, controller.signal);
-  await Promise.resolve();
-  answerConfirm(true);
-  controller.abort();
-  expect(await action).toMatchObject({ ok: false, code: "cancelled" });
-  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
-});
-
-it("expires a question without running it", async () => {
-  vi.useFakeTimers();
+it("asks again when what the yes was about changed, and runs on the second yes", async () => {
+  answer.mockReset()
+    .mockResolvedValueOnce(asks({ ...question, id: "again", message: "Merge #2 now?" }))
+    .mockResolvedValueOnce(did("Merged"));
   const action = runFrontendCall(req, new AbortController().signal);
-  await Promise.resolve();
-  await vi.advanceTimersByTimeAsync(90000);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" }); });
+  answerConfirm(true);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2 now?" }); });
+  answerConfirm(true);
+  expect(await action).toEqual(told);
+  expect(answers()).toEqual([["once", true], ["again", true]]);
+});
+
+it("tells the page that its question ended at the daemon's time, and does not answer it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  act.mockResolvedValue(asks(question, 1000));
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  await vi.advanceTimersByTimeAsync(1000);
   expect(await action).toMatchObject({ ok: false, code: "timeout" });
-  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+  expect(answer).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
-it("surfaces a changed head after confirmation without replaying", async () => {
-  api.mockRejectedValueOnce(new Error("head changed"));
+it("surfaces a failure after the yes without replaying", async () => {
+  answer.mockReset().mockRejectedValue(new Error("head changed"));
   const action = runFrontendCall(req, new AbortController().signal);
-  await Promise.resolve();
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
   answerConfirm(true);
   await expect(action).rejects.toThrow("head changed");
-  expect(api).toHaveBeenCalledTimes(2);
+  expect(act).toHaveBeenCalledOnce();
+  expect(answers()).toEqual([["once", true]]);
 });
 
-it("withdraws the question of a page that has gone", async () => {
-  const controller = new AbortController();
-  const action = runFrontendCall(req, controller.signal);
-  await Promise.resolve();
-  controller.abort();
-  expect(await action).toMatchObject({ ok: false, code: "cancelled" });
-  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
-});
-
-it("takes no question for a read", async () => {
-  await expect(runFrontendCall({ ...req, readOnly: true }, new AbortController().signal)).rejects.toThrow("Invalid");
+it("reads with no question and no act", async () => {
+  read.mockResolvedValue({ message: "", data: { n: 1 } });
+  expect(await runFrontendCall({ ...req, readOnly: true }, new AbortController().signal)).toEqual({ ok: true, data: { n: 1 } });
+  expect(act).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
 const work = { repo: "org/repo", number: 2, operation: "task", task: "review" };
-const forThread = (thread = work) => ({ ...done, asked: true, message: "", question: { id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread } });
-const nothing = { ...done, message: "" };
+const forThread = (thread = work) => asks({ id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread });
 
 it("lets the user pick the thread, tells the daemon before anything runs and the page nothing", async () => {
-  const signal = new AbortController().signal;
-  api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
-  const result = await runFrontendCall(req, signal, async (intent, original, agree) => {
-    expect(original).toBe(signal);
+  act.mockResolvedValue(forThread());
+  answer.mockReset().mockResolvedValue(did());
+  const result = await runFrontendCall(req, new AbortController().signal, async (intent, _signal, agree) => {
     expect(intent).toEqual({ operation: "task", kind: "review", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
     await agree();
     return "done";
   });
-  expect(api.mock.calls).toEqual([[req, signal], [req, signal, { confirmationId: "once", approved: true }]]);
+  expect(answers()).toEqual([["once", true]]);
   expect(result).toEqual({ ok: true, data: null });
 });
 
 it.each([["declined", "declined"], ["timeout", "timeout"], ["cancelled", "cancelled"], ["failed", "unavailable"]] as const)("releases a chooser that ended as %s", async (outcome, code) => {
-  api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
+  act.mockResolvedValue(forThread());
   expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, code });
-  expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
+  expect(answers()).toEqual([["once", false]]);
 });
 
 it("opens no chooser for work it does not know", async () => {
   const prompt = vi.fn<ThreadPrompt>();
   for (const thread of [{ ...work, task: "other" }, { ...work, operation: "send" }, { ...work, repo: "" }, { ...work, number: 0 }]) {
-    api.mockReset().mockResolvedValueOnce(forThread(thread));
+    act.mockResolvedValue(forThread(thread));
     await expect(runFrontendCall(req, new AbortController().signal, prompt)).rejects.toThrow("Invalid thread action");
   }
   expect(prompt).not.toHaveBeenCalled();
 });
 
 it("tells a command that ended with an exit code as a failure, with what it printed", async () => {
-  api.mockReset().mockResolvedValue({ ...done, exitCode: 2, message: "2 of 3 failed", data: { failed: 2 } });
+  act.mockResolvedValue(did("2 of 3 failed", { failed: 2 }, 2));
   expect(await runFrontendCall(req, new AbortController().signal)).toEqual({ ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } });
 });
 
@@ -140,15 +146,28 @@ it("only follows the returned revert for the pinned PR, with a fresh pr.open che
   const reverted = { repo: "Org/Repo", number: 7 };
   const shown = (scope: string) => ({ ...req, instance: "review/detail/" + scope });
   const tab = shown("pr:0123456789ab:org/repo#7");
-  api.mockReset().mockRejectedValue(new Error("grant lost"));
+  act.mockRejectedValue(new Error("grant lost"));
   await followRevert(tab, { ...reverted, number: 42 }, { number: 8 }, signal);
   await followRevert(tab, reverted, null, signal);
   await followRevert(tab, reverted, { number: 8 }, AbortSignal.abort());
   await followRevert(shown("thread:s-1"), reverted, { number: 8 }, signal);
-  expect(api).not.toHaveBeenCalled();
+  expect(act).not.toHaveBeenCalled();
   for (const at of [tab, shown("pr:org/repo#7")]) {
-    api.mockClear();
+    act.mockClear();
     await followRevert(at, reverted, { repo: "other/repo", number: 8 }, signal);
-    expect(api).toHaveBeenCalledExactlyOnceWith({ ...at, command: "pr.open", argsJson: '{"repo":"org/repo","number":8}' }, signal);
+    const opened = { page: { case: "plugin", value: { instance: at.instance, binding: "bound", version: 2n, tabId: "" } } };
+    expect(act).toHaveBeenCalledExactlyOnceWith(opened, "pr.open", '{"repo":"org/repo","number":8}', { threadId: "", yes: false, signal });
   }
+  // A question that nobody asked for is let go of at once.
+  act.mockReset().mockResolvedValue(asks({ ...question, id: "open" }));
+  await followRevert(tab, reverted, { number: 8 }, signal);
+  await vi.waitFor(() => { expect(answers()).toEqual([["open", false]]); });
+});
+
+it("names the page's watches, and hands on the number that the act's reply brought for them", async () => {
+  act.mockResolvedValue({ asked: null, message: "Merged", resultJson: "", exitCode: 0, settled: 7 });
+  const got = vi.fn();
+  expect(await runFrontendCall(req, new AbortController().signal, undefined, undefined, undefined, { session: "w-1", got })).toEqual(told);
+  expect(act).toHaveBeenCalledExactlyOnceWith(page, "pr.merge", "{}", expect.objectContaining({ settle: "w-1" }));
+  expect(got).toHaveBeenCalledExactlyOnceWith({ session: "w-1", number: 7 });
 });

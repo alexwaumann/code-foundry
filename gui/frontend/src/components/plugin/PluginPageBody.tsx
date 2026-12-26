@@ -18,7 +18,8 @@ import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
-import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
+import { readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
+import type { SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
@@ -600,7 +601,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (prefetches.receive(msg, port, !id || capture || hidden || (msg.version !== version && !page.packaged) ? null
-      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true, tabId }, AbortSignal.timeout(15000)),
+      : (command, argsJson) => readPluginPage({ instance, binding: id, version, command, argsJson, prefetch: true, tabId }, AbortSignal.timeout(15000)),
     // A key press is no sign: arrow keys sweep a list as a pointer passing over it does.
     port.press() > 0 && !port.keyed())) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
@@ -693,6 +694,10 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       let declined = false;
       // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
       const began = Date.now();
+      // The number that an act's reply brought for the page's watches, which they wait for in place of asking Settle.
+      let replied: SettledReply | undefined;
+      const session = readOnly ? undefined : resources.current?.settleSession();
+      const settle = session ? { session, got: (reply: SettledReply | undefined) => { replied = reply; } } : undefined;
       const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
@@ -700,7 +705,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
-        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed);
+        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle);
       void promise
         .then(async result => {
           declined = !result.ok && result.code === "declined";
@@ -712,7 +717,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
             call.done = true;
             // A request to the plugin's backend may have done anything; an action says what it changes.
-            await resources.current?.settled(began, backend ? undefined : command);
+            await resources.current?.settled(began, backend ? undefined : command, replied);
           }
           if (call.left) {
             tellEnd(command, provider ?? caller ?? page.title, result);

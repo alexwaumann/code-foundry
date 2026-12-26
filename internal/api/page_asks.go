@@ -14,11 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// How long a page's question waits for the user, and how often a page may ask. A question that
-// ends without a yes (a no, or no answer in time, or the page gone) holds the page's next one
-// back pageAskGap, and pageAskNoes of them in a minute until the oldest is a minute old. A yes
-// holds nothing back. The window's dialogs had these limits; here they hold for every window and
-// for both kinds of page.
+// How long a page's question waits for the user, and how often a page may ask. A question of an
+// HTML page that ends without a yes (a no, or no answer in time, or the page gone) holds the
+// page's next one back pageAskGap, and pageAskNoes of them in a minute until the oldest is a
+// minute old. A yes holds nothing back. A plugin's page has no such wait (pageAsker.pressed).
 const (
 	pageAskTime = 2 * time.Minute
 	pageAskGap  = 5 * time.Second
@@ -39,14 +38,24 @@ type pageAsks struct {
 	pages map[string]*pageAskCount
 }
 
+// pageAsker is the page that asks: page is whose count its questions are in, who the page that
+// may answer them.
+type pageAsker struct {
+	page, who string
+	// pressed: the page asks only after a press of the user's that the window saw and that a no
+	// ends (PageGesture), as a plugin's page does, so its noes hold nothing back: a page cannot
+	// nag without the user. An HTML page in a frame has only what bridge.js says of its press,
+	// and keeps the wait.
+	pressed bool
+}
+
 // pageAsk is one question of a page.
 type pageAsk struct {
 	id string
-	// page is whose count it is in: an HTML page's resolved path, or a plugin's view, the same in
-	// each of its tabs. who is the page that may answer it: also the document, or the mounted
-	// instance.
-	page, who string
-	expires   time.Time
+	// by is the page that asked it: for an HTML page its count is the resolved path's, the same in
+	// each of its tabs, and who also names the document. A plugin's page counts by its mount.
+	by      pageAsker
+	expires time.Time
 	// yes runs what the user was asked about and no tells that they did not want it. end lets go
 	// of what the question held, after either.
 	yes func(context.Context) (pageStep, error)
@@ -83,10 +92,10 @@ func newPageAsks() *pageAsks {
 
 // open puts the question q of page before the user. afterYes: the user said yes to it a moment
 // ago, and what it was about has changed since, so that it is asked again however soon.
-func (s *pageAsks) open(page, who string, afterYes bool, q pageStep, end func(), gone ...context.Context) (string, time.Time, error) {
+func (s *pageAsks) open(by pageAsker, afterYes bool, q pageStep, end func(), gone ...context.Context) (string, time.Time, error) {
 	s.mu.Lock()
 	now := s.now()
-	c := s.countLocked(page, now)
+	c := s.countLocked(by.page, now)
 	if c.open != "" {
 		s.mu.Unlock()
 		return "", time.Time{}, asksTooOften("this page already has a question open; wait for the answer")
@@ -100,7 +109,7 @@ func (s *pageAsks) open(page, who string, afterYes bool, q pageStep, end func(),
 	if e := q.question.Expires; !e.IsZero() && e.Before(expires) {
 		expires = e
 	}
-	a := &pageAsk{id: "pq-" + rand.Text(), page: page, who: who, expires: expires, yes: q.yes, no: q.no, end: end, gone: gone}
+	a := &pageAsk{id: "pq-" + rand.Text(), by: by, expires: expires, yes: q.yes, no: q.no, end: end, gone: gone}
 	c.open = a.id
 	if s.asks == nil {
 		s.asks = map[string]*pageAsk{}
@@ -121,7 +130,7 @@ func (s *pageAsks) take(id, who string, allow bool) (*pageAsk, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.asks[id]
-	if a == nil || a.who != who {
+	if a == nil || a.by.who != who {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("this page has no question open with that id: it was answered, or it ended"))
 	}
 	s.closeLocked(a, !allow)
@@ -151,15 +160,15 @@ func (s *pageAsks) withdraw(id string) {
 // s.mu.
 func (s *pageAsks) closeLocked(a *pageAsk, no bool) {
 	delete(s.asks, a.id)
-	if no {
+	if no && !a.by.pressed {
 		now := s.now()
-		c := s.countLocked(a.page, now)
+		c := s.countLocked(a.by.page, now)
 		c.noes = append(c.noes, now)
 	}
-	if c := s.pages[a.page]; c != nil && c.open == a.id {
+	if c := s.pages[a.by.page]; c != nil && c.open == a.id {
 		c.open = ""
 		if len(c.noes) == 0 {
-			delete(s.pages, a.page)
+			delete(s.pages, a.by.page)
 		}
 	}
 	for _, stop := range a.stop {

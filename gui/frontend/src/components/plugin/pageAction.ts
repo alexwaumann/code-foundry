@@ -1,6 +1,6 @@
 import { cancelled, declined, failed } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
-import type { PageQuestion, PageReply } from "@/api/plugin";
+import type { PageQuestion, PageReply } from "@/api/pageActRun";
 import type { TaskKind } from "@/lib/pr/readiness";
 import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { PrRef } from "@/surfaces/pullrequestTarget";

@@ -489,7 +489,6 @@ var changes = []string{
 	"rpc Event.SetClientState",
 	"rpc Layout.Apply",
 	"rpc Page.Backend", "rpc Page.Credential", "rpc Page.Report", "rpc Page.Store",
-	"rpc Plugin.CallFrontend",
 	"rpc Project.Clone",
 	"rpc Terminal.Resize", "rpc Terminal.Write",
 	"rpc Thread.StageAttachment",

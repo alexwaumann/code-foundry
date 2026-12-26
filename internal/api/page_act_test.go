@@ -454,12 +454,12 @@ func TestAPluginPageActs(t *testing.T) {
 	p := &actingPages{t: t, h: pages, client: codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL), clock: clock}
 	mounts := map[string]context.CancelFunc{}
 	var mu sync.Mutex
-	surfaces.Mount = func(c plugin.FrontendCall) (string, context.Context, error) {
+	surfaces.Mount = func(c plugin.FrontendCall) (context.Context, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		ctx, unmount := context.WithCancel(t.Context())
 		mounts[c.Instance] = unmount
-		return "board/main", ctx, nil
+		return ctx, nil
 	}
 	var calls []plugin.FrontendCall
 	surfaces.Call = func(_ context.Context, c plugin.FrontendCall) (plugin.FrontendResult, error) {
@@ -489,22 +489,29 @@ func TestAPluginPageActs(t *testing.T) {
 	if q.GetCaller() != "Board" || q.GetTitle() != "Merge?" {
 		t.Fatalf("question %v", q)
 	}
-	_, err := p.act(two, "pr.merge", `{"number":7}`, "", false)
+	// Each mount has one question open: another mount of the view asks on its own.
+	q2 := p.asked(p.act(two, "pr.merge", `{"number":7}`, "", false))
+	_, err := p.act(one, "pr.merge", `{"number":7}`, "", false)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "already has a question open") {
-		t.Fatalf("another tab of the view while one asks: %v", err)
+		t.Fatalf("the same mount while it asks: %v", err)
 	}
-	if c := last(); c.Instance != "two" || c.ConfirmationID != "slot-two" || c.Approved {
-		t.Fatalf("the other tab's question was not let go: %+v", c)
+	if c := last(); c.Instance != "one" || c.ConfirmationID != "slot-one" || c.Approved {
+		t.Fatalf("the refused question was not let go: %+v", c)
 	}
 	if _, err := p.answer(two, q.GetId(), true); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("another tab's answer: %v", err)
+		t.Fatalf("another mount's answer: %v", err)
+	}
+	if _, err := p.answer(two, q2.GetId(), false); err != nil {
+		t.Fatal(err)
 	}
 	res, err := p.answer(one, q.GetId(), true)
 	if c := last(); err != nil || res.GetResultJson() != `{"merged":true}` || res.GetMessage() != "Merged" || c.ConfirmationID != "slot-one" || !c.Approved || !c.Window || c.Tab != "t-1" {
 		t.Fatalf("yes: %v %v, the store got %+v", res, err, c)
 	}
 
-	// The page's end ends its question as a no, which the mount is told.
+	// The page's end ends its question as a no, which the mount is told. The question opens right
+	// after the mount's no: a plugin's page asks only after a press that a no ends, and no no holds
+	// its next question back.
 	q = p.asked(p.act(two, "pr.merge", `{"number":7}`, "", false))
 	mu.Lock()
 	mounts["two"]()
@@ -514,9 +521,6 @@ func TestAPluginPageActs(t *testing.T) {
 	eventually(t, "the mount told of the no", func() bool { c := last(); return c.ConfirmationID == "slot-two" && !c.Approved })
 	if _, err := p.answer(two, q.GetId(), true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a yes after the page went: %v", err)
-	}
-	if _, err := p.act(one, "pr.merge", `{"number":7}`, "", false); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("the view's next question within the gap: %v", err)
 	}
 }
 

@@ -16,8 +16,6 @@ import "google/protobuf/timestamp.proto";
 service PluginService {
   // FollowLogs sends the tail, then every new line until the client goes away.
   rpc FollowLogs(FollowPluginLogsRequest) returns (stream PluginLogLine) {}
-  // Run an action on behalf of a mounted frontend.
-  rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // A read for the next page that reads or watches the same, whose value the daemon keeps for a
   // while: the window's own, in a tab that it is about to open (a pull request's, from the tag
   // the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
@@ -431,29 +429,6 @@ message FrontendPage {
   string background_owner = 9;
 }
 
-message CallFrontendRequest {
-  string instance = 1;
-  uint64 version = 2;
-  // The opaque page binding from SurfaceView, supplied by the shell.
-  string binding = 3;
-  string command = 4;
-  // JSON object with typed scalar arguments, never a caller context.
-  string args_json = 5;
-  // Only the shell handles these fields. Resolve a question once with
-  // the original request and the answer from the initiating window.
-  bool interactive = 7;
-  string confirmation_id = 8;
-  bool approved = 9;
-  // The page says yes to the command's question up front (InvokeCommandRequest.yes).
-  bool yes = 10;
-  // The layout tab that the page is in, as SurfaceRef.tab_id.
-  string tab_id = 13;
-  // A page's reads are CommandService.Invoke with the page, and its prefetch PrefetchResource
-  // with the page.
-  reserved 6, 11, 12;
-  reserved "read_only", "prefetch", "select";
-}
-
 message PrefetchResourceRequest {
   string resource = 1;
   // JSON object, as a page would send it.
@@ -467,29 +442,6 @@ message PrefetchResourceRequest {
 }
 
 message PrefetchResourceResponse {}
-
-message FrontendConfirmation {
-  string id = 1;
-  string caller = 2;
-  string title = 3;
-  string message = 4;
-  string label = 5;
-  string tone = 6;
-  // Set instead of the texts above: the window asks which thread is to have this, and approves
-  // once the user has picked one.
-  ThreadWork thread = 7;
-}
-
-message CallFrontendResponse {
-  string message = 1;
-  string data_json = 2;
-  int32 exit_code = 3;
-  // Handed to the app for confirmation. No action has run yet.
-  bool asked = 4;
-  FrontendConfirmation confirmation = 5;
-  reserved 6;
-  reserved "handover";
-}
 
 // FileNotShown is the error detail of PageService.Open for a File tab whose file pages may not read,
 // such as ~/.npmrc, and the user has not shown in that tab: the window shows a Show button in

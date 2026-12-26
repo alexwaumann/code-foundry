@@ -32,7 +32,7 @@ import { prefetchForTab } from "./data";
 import { prefetchForPage } from "../pageInvoke";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
-import { pluginPageActions } from "../artifactActions";
+import { checkAct } from "../artifactActions";
 import { watchPage } from "../pageWatches";
 import {
   enabledMessage,
@@ -277,7 +277,7 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
       const data = await pageResource(world, caller, { resource: name, argsJson, prefetch: false, select: a.select?.split(",") ?? [] }, signal);
       return done({ ...said, read: name, data: JSON.parse(data) as unknown });
     }
-    const { asked, message, dataJson } = await pluginPageActions(world)(caller, { command: name, argsJson, yes: false, confirmationId: "", approved: false }, signal);
+    const { asked, message, dataJson } = await checkAct(world, caller, name, argsJson, signal);
     return done({ ...said, invoke: name, ...(asked && { asked }), ...(message && { message }), ...(dataJson && { data: JSON.parse(dataJson) as unknown }) });
   }
   const page = JSON.parse(pageJson) as MockPage;
@@ -611,12 +611,10 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
 // PluginService (internal/api/plugin*.go); a plugin's view is mock/server.ts's (PageService.Open)
 
 export const pluginService: AreaService<typeof PluginService> = (world) => {
-  const plugins = world.plugins, act = pluginPageActions(world);
+  const plugins = world.plugins;
   return {
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
-    // A page's action; its reads are CommandService.Invoke's with the page (mock/pageInvoke.ts).
-    callFrontend: (req, ctx) => act(plugins.pageCaller(req, req.command, false, true), req, ctx.signal),
     prefetchResource: async (req, ctx) => {
       await (req.page ? prefetchForPage(world, req, ctx.signal) : prefetchForTab(world, req, ctx.signal));
       return {};
