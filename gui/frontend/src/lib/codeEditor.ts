@@ -9,6 +9,7 @@
  * follows the text as it changes subscribes here (`subscribeDraft`, `draftSnapshot`): every
  * editor made through `createCodeEditor` reports its changes by its key.
  */
+import { getSharedHighlighter, type DiffsHighlighter } from "@pierre/diffs";
 import type { EditorFactory } from "@pierre/diffs/react";
 
 type EditModule = typeof import("@pierre/diffs/edit");
@@ -66,7 +67,33 @@ let edit: EditModule | null = null;
 
 /** Loads the editor. Call before a CodeFile turns `edit.active` on. */
 export async function loadCodeEditor(): Promise<void> {
-  edit ??= await import("@pierre/diffs/edit");
+  if (edit) return;
+  // The highlighter that File gives the editor: one for the whole window, with this engine.
+  const [module, highlighter] = await Promise.all([import("@pierre/diffs/edit"), getSharedHighlighter({ themes: [], langs: [] })]);
+  keepThemeColours(highlighter);
+  edit ??= module;
+}
+
+const kept = new WeakSet<DiffsHighlighter>();
+
+/**
+ * The editor colours a line it highlights again, as it is typed, from `setTheme`'s colorMap.
+ * There shiki has a placeholder (#0000000N) for each colour of a theme that is not a hex, such
+ * as a page's `var(--syn-kw)` (pagelib/code/slotTheme.ts), and maps it back through the theme's
+ * colorReplacements where it draws. @pierre/diffs 1.5.2's editor/tokenizer.js does not, and typed
+ * code came out all but transparent. So the highlighter's own setTheme, which only the editor
+ * calls (shiki draws through its internal context), gives the colours mapped back. A theme of
+ * hexes has nothing to map.
+ */
+function keepThemeColours(highlighter: DiffsHighlighter): void {
+  if (kept.has(highlighter)) return;
+  kept.add(highlighter);
+  const setTheme = highlighter.setTheme.bind(highlighter);
+  highlighter.setTheme = (name) => {
+    const set = setTheme(name);
+    const back = set.theme.colorReplacements;
+    return back ? { ...set, colorMap: set.colorMap.map((colour) => back[colour.toLowerCase()] ?? colour) } : set;
+  };
 }
 
 /** Whether loadCodeEditor has finished. */
