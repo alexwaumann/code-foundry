@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { invokeAs, mockPost, mockUrl } from "./fixtures";
 import { nativePages } from "./page-port";
+import { paneNode, rowNode } from "./shell";
+import { openLayout, PR_PANE, PRS_TAB, prTab, sizePane } from "./shell-pages";
 
 /**
  * The pull requests preview (plugins/bundled/pull-requests-preview) in the whole app: its files
@@ -48,4 +50,27 @@ export async function previewIn(page: Page, paneId: string): Promise<FrameLocato
   const boxes = await pages.evaluateAll((frames) => frames.map((f) => f.getBoundingClientRect().toJSON() as DOMRect));
   const index = boxes.findIndex((b) => !!pane && b.width > 0 && b.left >= pane.x - 1 && b.left + b.width <= pane.x + pane.width + 1);
   return pages.nth(index).contentFrame();
+}
+
+/** The preview's dashboard as the space's one tab (pane p-1), its rows drawn. */
+export async function openPreviewPrs(page: Page): Promise<FrameLocator> {
+  await choosePreview(page);
+  await openLayout(page, paneNode("p-1", [PRS_TAB]), "p-1");
+  const frame = await previewIn(page, "p-1");
+  await expect(frame.locator(".queue-row").first()).toBeVisible();
+  return frame;
+}
+
+/**
+ * The preview's dashboard (pane p-1) with pull request `n` in a pane to its right (PR_PANE), that
+ * pane focused and `width` wide when given: the pull request's page, its title drawn.
+ */
+export async function openPreviewPrBesidePage(page: Page, n: number, width?: number): Promise<FrameLocator> {
+  await choosePreview(page);
+  await openLayout(page, rowNode([paneNode("p-1", [PRS_TAB]), paneNode(PR_PANE, [prTab(n)])], [0.55, 0.45]), PR_PANE);
+  if (width !== undefined) await sizePane(page, PR_PANE, width);
+  const frame = await previewIn(page, PR_PANE);
+  // The whole read, not the row's first paint: the Diff button counts the files.
+  await expect(frame.locator(".detail-nav .diff")).toBeVisible();
+  return frame;
 }
