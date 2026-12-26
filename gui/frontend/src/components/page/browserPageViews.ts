@@ -9,6 +9,7 @@ import type { Port } from "./pagePort";
  *
  * A page has what it has in the window and no more:
  * - Its frame is sandboxed to scripts alone, so its origin is opaque, as is a WKWebView's of its own.
+ *   It may put an element in full screen only where the window's view may (NativePage's fullscreen).
  * - Its document is at an address of its own, and its frame sends no referrer: the shell's address
  *   carries the daemon's token in a browser.
  * - Its calls reach the daemon as in the window, through NativePage and the shell's own checks.
@@ -36,7 +37,7 @@ function messageLimit(type: string): number {
 }
 
 type Assets = Record<string, { mime: string; data: string }>;
-type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
+type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; fullscreen?: boolean; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
 type Doc = {
   id: string;
   key: string;
@@ -101,6 +102,8 @@ export function installBrowserPageViews(): void {
     const { frame } = doc;
     frame.setAttribute("sandbox", "allow-scripts");
     frame.setAttribute("referrerpolicy", "no-referrer");
+    // Any origin: the sandbox makes the document's opaque, which is not the address's ('src').
+    if (p.fullscreen) frame.setAttribute("allow", "fullscreen *");
     frame.dataset.testid = "native-page";
     frame.setAttribute("aria-label", p.name ?? "");
     frame.style.cssText = "position:fixed;border:0;left:0;top:0;width:0px;height:0px";

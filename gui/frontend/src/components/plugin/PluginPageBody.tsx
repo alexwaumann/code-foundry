@@ -842,6 +842,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         srcDoc={srcDoc}
         assets={page.bundle?.assets}
         packageSession={!capture && id && !page.packaged ? session : undefined}
+        fullscreen
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}

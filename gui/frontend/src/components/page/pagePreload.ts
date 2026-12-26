@@ -138,6 +138,8 @@ export function preloadFor(command: string, argsJson?: string) {
   const dark = document.documentElement.classList.contains("dark");
   port.postMessage({
     type: "mount", id: doc.id, srcDoc: source.srcDoc, name: "", assets: source.assets, packageSession: source.session,
+    // A plugin's page, as NativePage's fullscreen says.
+    fullscreen: true,
     scheme: dark ? "dark" : "light",
     background: getComputedStyle(document.documentElement).getPropertyValue("--cf-surface").trim() || "Canvas",
     ...(spare && { take: true }),

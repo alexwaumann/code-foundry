@@ -218,6 +218,7 @@ export function NativePage(props: ({
   group?: never;
   fresh?: never;
   assets?: never;
+  fullscreen?: never;
 } | {
   srcDoc: string;
   packageSession?: string | undefined;
@@ -226,6 +227,12 @@ export function NativePage(props: ({
   /** Not with a document that another tab left. */
   fresh?: boolean | undefined;
   assets?: Record<string, { mime: string; data: string }> | undefined;
+  /**
+   * The document may put an element in full screen, as the File Viewer's media player does. Only a
+   * plugin's page: another document could cover the screen with what looks like the app. The
+   * spare and the press's documents, which only a plugin's page takes, may too.
+   */
+  fullscreen?: boolean | undefined;
   src?: never;
   previewID?: never;
   onNavigate?: never;
@@ -250,7 +257,7 @@ export function NativePage(props: ({
   /** The document asked for a file that its package does not have. */
   onMissing?: ((url: string) => void) | undefined;
 }) {
-  const { attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, scheme, background } = props;
+  const { attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -368,7 +375,7 @@ export function NativePage(props: ({
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
     const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
-      srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
+      srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }), ...(fullscreen && { fullscreen }),
     };
     const given = left ?? preloaded;
     if (!given) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background, ...(spare && { take: true }) });
@@ -390,7 +397,7 @@ export function NativePage(props: ({
       else if (box && !current.current.backgrounded && leavesFor(group, doc)) standIn(place.current.paneId, place.current.tabId, id, box);
       leaveDocument(group, doc);
     };
-  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID]);
+  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, fullscreen]);
   useLayoutEffect(() => {
     const el = slot.current;
     const write = send.current;

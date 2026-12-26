@@ -90,6 +90,8 @@ describe("direct artifact documents", () => {
     expect(mount.srcDoc).toContain("<main>Verified entry</main>");
     expect(mount.src).toBeUndefined();
     expect(mount.packageSession).toBeUndefined();
+    // Only a plugin's page may cover the screen.
+    expect(mount.fullscreen).toBeUndefined();
     deliver(mount.id, { ...ask, origin });
     deliver("retired", ask);
     expect(read).not.toHaveBeenCalled();

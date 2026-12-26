@@ -468,6 +468,12 @@ const retry = () => { fireEvent.click(screen.getByRole("button", { name: "Retry 
 const broken = { type: "cf:view:failed", kind: "error", message: "TypeError: no <b>rows</b>", where: "cf-package://bundle/ui/app.js:4:28" };
 const unloaded = { type: "cf:view:failed", kind: "load", message: "cf-package://bundle/ui/app.js", where: "" };
 
+// Its view is made for it (gui/pageview_darwin.m); an HTML page's or an artifact's is not (NativePage.test.tsx).
+it("lets a plugin's page put an element in full screen", () => {
+  render(view(A));
+  expect(messages.find((m) => m.type === "mount")).toMatchObject({ fullscreen: true });
+});
+
 it("says why a page failed, as text under the line, and tells the daemon", async () => {
   render(view(A));
   expect(messages.find((m) => m.type === "mount")?.srcDoc).toContain('<base href="cf-package://bundle/ui/">');

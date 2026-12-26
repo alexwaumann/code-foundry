@@ -71,6 +71,8 @@ export function createSpare(host: SpareHost): Spare {
     spare = { doc, ready: false };
     port.postMessage({
       type: "mount", id: doc.id, spare: true, srcDoc: SPARE_DOCUMENT, name: "", assets: {}, packageSession: `spare:${doc.id}`,
+      // Only a plugin's page takes it, as NativePage's fullscreen says. A view's settings are its own from the start.
+      fullscreen: true,
       ...host.theme(),
     });
   };

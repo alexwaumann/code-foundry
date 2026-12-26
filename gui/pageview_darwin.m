@@ -135,6 +135,10 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property uintptr_t credentialToken;
 @property BOOL darkScheme;
 @property(retain) NSColor *canvas;
+// May put an element in full screen (NativePage's fullscreen), and is watched for it.
+@property BOOL fullscreenable;
+// The layout that came while it was in WebKit's full-screen window, for when it is back.
+@property(retain) NSDictionary *laidOut;
 - (void)cancelCredential;
 - (void)paintCanvas:(NSString *)surface;
 @end
@@ -185,9 +189,12 @@ static void tellMissing(WKWebView *view, NSString *url);
     [_mount release];
     [_exclusions release];
     [_canvas release];
+    [_laidOut release];
     [super dealloc];
 }
 @end
+
+static char fullscreenContext;
 
 // A non-drawing view above the shell. Hit testing happens entirely in AppKit:
 // a slow page can't hold the main thread up waiting for a script reply.
@@ -231,6 +238,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 @implementation CFPageRouter
 - (void)dealloc {
     if (_monitor) [NSEvent removeMonitor:_monitor];
+    for (CFPageView *page in _pages.allValues) {
+        if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
+    }
     [_monitor release];
     [_handoff release];
     [_pageStore release];
@@ -303,13 +313,20 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 
 - (void)closePage:(CFPageView *)page {
     if (!page) return;
+    if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
+    page.laidOut = nil;
     [page cancelCredential];
     if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     page.navigationDelegate = nil;
     [page.configuration.userContentController removeScriptMessageHandlerForName:@"pagePort"
         contentWorld:(page.direct ? pluginWorld() : WKContentWorld.pageWorld)];
     [page stopLoading];
-    [page removeFromSuperview];
+    // In WebKit's full-screen window it goes once that has put it back here.
+    if (page.fullscreenState != WKFullscreenStateNotInFullscreen) {
+        [page closeAllMediaPresentationsWithCompletionHandler:^{ [page removeFromSuperview]; }];
+    } else {
+        [page removeFromSuperview];
+    }
     [self.pages removeObjectForKey:page.pageID];
     // A spare takes no input: the monitor goes with the last page that does.
     BOOL inputs = NO;
@@ -382,7 +399,13 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         if (!self.pageStore) self.pageStore = [WKWebsiteDataStore nonPersistentDataStore];
         config.websiteDataStore = self.pageStore;
     }
+    // A plugin's page only: its media player puts itself in full screen with the Fullscreen API,
+    // which WebKit refuses a view unless it was made with this. Another document could cover the
+    // screen with what looks like the app.
+    BOOL fullscreen = direct && !preview && [packet[@"fullscreen"] boolValue];
+    if (fullscreen) config.preferences.elementFullscreenEnabled = YES;
     CFPageView *page = [[CFPageView alloc] initWithFrame:NSZeroRect configuration:config];
+    page.fullscreenable = fullscreen;
     page.source = source;
     page.packageFiles = packageFiles;
     page.direct = direct;
@@ -404,7 +427,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         page.packageSession = packet[@"packageSession"];
         page.packageFiles.files = packet[@"assets"];
         reused = YES;
-    } else if (packet[@"srcDoc"] && [self.handoff.packageSession isEqual:packet[@"packageSession"]]) {
+    } else if (packet[@"srcDoc"] && [self.handoff.packageSession isEqual:packet[@"packageSession"]] &&
+               self.handoff.fullscreenable == [packet[@"fullscreen"] boolValue]) {
         page = [[self.handoff retain] autorelease];
         page.recycled = YES;
         reused = YES;
@@ -428,6 +452,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     page.hidden = YES;
     page.navigationDelegate = self;
     self.pages[page.pageID] = page;
+    if (page.fullscreenable) [page addObserver:self forKeyPath:@"fullscreenState" options:0 context:&fullscreenContext];
     [self.superview addSubview:page positioned:NSWindowBelow relativeTo:self.shell];
     if (self.capture && !cfIgnoreOcclusion(page)) {
         [self tellShell:page packet:@{@"type":@"failed"}];
@@ -474,7 +499,28 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
 }
 
+// A page back from WebKit's full-screen window takes the layout that came meanwhile.
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    if (context != &fullscreenContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    CFPageView *page = object;
+    if (page.fullscreenState != WKFullscreenStateNotInFullscreen || !page.laidOut || self.pages[page.pageID] != page) return;
+    NSDictionary *packet = [[page.laidOut retain] autorelease];
+    page.laidOut = nil;
+    [self layoutPage:page packet:packet];
+}
+
 - (void)layoutPage:(CFPageView *)page packet:(NSDictionary *)packet {
+    // In WebKit's full-screen window its place here is a stand-in until it comes back, laid out
+    // anew then (observeValueForKeyPath:). What hides it, or puts something of the app's over it,
+    // ends full screen, so that the user sees that.
+    if (page.fullscreenState != WKFullscreenStateNotInFullscreen) {
+        page.laidOut = packet;
+        if (NSIsEmptyRect(boundsOf(packet, 1)) || [packet[@"blocked"] boolValue]) [page closeAllMediaPresentationsWithCompletionHandler:nil];
+        return;
+    }
     CGFloat zoom = self.shell.pageZoom;
     NSRect box = boundsOf(packet, zoom);
     if (!self.shell.isFlipped) box.origin.y = NSHeight(self.shell.bounds) - NSMaxY(box);
@@ -514,8 +560,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         CFPageView *page = self.pages[key];
         if ([type isEqual:@"mount"]) {
             // The spare goes to the page's own document, as a view that another tab of the package left does.
+            // A view is made able to take the screen or not (newViewForPacket:): it goes only to a page that may.
             CFPageView *spare = [packet[@"take"] boolValue] && page.spare && packet[@"srcDoc"] &&
-                [packet[@"packageSession"] length] && !self.capture ? [[page retain] autorelease] : nil;
+                [packet[@"packageSession"] length] && !self.capture &&
+                page.fullscreenable == [packet[@"fullscreen"] boolValue] ? [[page retain] autorelease] : nil;
             [self closePage:page];
             if (!self.capture || packet[@"srcDoc"]) [self mountPage:packet spare:spare];
         } else if (page) {
