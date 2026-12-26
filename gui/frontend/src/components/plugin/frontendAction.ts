@@ -4,6 +4,8 @@ import { runPageAct, type PageAct } from "@/api/pageActRun";
 import { callMs } from "@/api/pageOperations";
 import { pluginPageRef } from "@/api/pageRef";
 import type { PageResult } from "@/pagelib/result";
+import { useLayoutStore } from "@/stores/layout";
+import { pageActFirst } from "@/stores/unheldGuards";
 import { endAction, type ThreadPrompt } from "./pageAction";
 
 /** The page of a call as the window names it to the daemon. */
@@ -18,8 +20,11 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
     return { ok: true, data, ...(message && { message }) };
   }
   // The daemon gives an act its limit by its context, which a command that does not heed it
-  // outlives: the window gives up at the limit too, and the page hears `timeout`.
-  return runPageAct(pageOf(req), { command: req.command, argsJson: req.argsJson, yes: req.yes ?? false, threadId: "", timeoutMs: pageCallMs(req.command, callMs), ...(settle && { settle }) }, signal,
+  // outlives: the window gives up at the limit too, and the page hears `timeout`. What the act
+  // takes away of text that only a page holds is asked about first, by its tab's thread, which the
+  // daemon runs it for.
+  const before = () => pageActFirst(req.command, req.argsJson, useLayoutStore.getState().tabs[req.tabId ?? ""]?.thread ?? "");
+  return runPageAct(pageOf(req), { command: req.command, argsJson: req.argsJson, yes: req.yes ?? false, threadId: "", timeoutMs: pageCallMs(req.command, callMs), before, ...(settle && { settle }) }, signal,
     (reply, life, answer) => endAction(req.command, reply, life, answer, { prompt, shown: asks, agreed }));
 }
 

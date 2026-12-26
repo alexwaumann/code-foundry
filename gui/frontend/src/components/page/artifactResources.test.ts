@@ -7,8 +7,11 @@ import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { PageResult } from "@/pagelib/result";
 import { pageCachePolicy } from "@/shell/pageCache";
+import { answerConfirm, useConfirmStore } from "@/stores/confirm";
+import { markUnheld } from "@/stores/pageUnheld";
 import { ArtifactResources } from "./artifactResources";
 import { watchDaemon } from "@/test/pageWatchFakes";
+import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import type { PageHandle } from "./NativePage";
 
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
@@ -150,6 +153,24 @@ it.each([
     expect(runArtifactAction).toHaveBeenCalledOnce();
     if (!click) expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "gesture" } });
     client.close();
+  }
+});
+
+it("asks before its act about text that only a page holds in a tab the act takes away", async () => {
+  await seedLayout(layoutOf([space(pane("p-1", [tab("t-v", "plugin.fv.file", "", { name: "notes.txt" })]), "p-1", { id: "sp-a", name: "Main" })], 1));
+  const unmark = markUnheld("t-v");
+  try {
+    vi.mocked(runArtifactAction).mockReturnValue(new Promise(() => {}));
+    const client = new ArtifactResources(doc, { id: "view", post: vi.fn(), press: () => 7 }, vi.fn());
+    client.receive({ type: "cf:view:invoke", id: 2, version: 1, command: "tab.close", args: { tab: ["t-v"] } });
+    await vi.waitFor(() => { expect(runArtifactAction).toHaveBeenCalledOnce(); });
+    const asked = vi.mocked(runArtifactAction).mock.calls[0]?.[1].before?.();
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    answerConfirm(false);
+    expect(await asked).toBe(false);
+    client.close();
+  } finally {
+    unmark();
   }
 });
 

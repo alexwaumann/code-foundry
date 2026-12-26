@@ -176,6 +176,10 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
   `"source"` its text in the viewer chosen for files. A tab of the file that is open changes where
   it is, and so does your own when your view shows the file. `"rendered"` ends its being open to
   edit, but not a thread's request to edit it. Any other file, and `look` with `edit`, is refused.
+- Before an action of your page takes a tab away, its own too, as "file.open" with `look`,
+  "tab.close" or "tab.move" may, the window asks the user about text typed in that tab's page
+  that Code Foundry does not hold, and a no ends the action as `declined`: hand the text in first
+  with "file.edit", and nobody is asked.
 - Nothing at the path, and for "file.open" a folder, is an error. Only ["file.write"](#writing-a-file)
   makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since

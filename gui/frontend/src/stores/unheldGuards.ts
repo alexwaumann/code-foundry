@@ -27,9 +27,10 @@
  * preview's open asks, about the last preview's tabs. A Discard that then discards nothing leaves
  * the tab and its text.
  *
- * Text Code Foundry holds asks nothing here: it comes back with the tab. Only the window's own
- * calls ask (stores/commandGuards.ts); the daemon's own snoozes (threads.auto_save_after), and a
- * thread's, a page's or the CLI's calls, ask nobody.
+ * Text Code Foundry holds asks nothing here: it comes back with the tab. The window's own calls
+ * ask (stores/commandGuards.ts), and so does a page's act, which comes after the user's press in
+ * it (pageActFirst), also about the page's own tab; the daemon's own snoozes
+ * (threads.auto_save_after), and a thread's or the CLI's calls, ask nobody.
  */
 import type { UiContextView } from "@/api/command";
 import type { LineageData } from "@/lib/lineage";
@@ -244,7 +245,7 @@ export function paneMoveTakes(args: Args, l: Layout): (tab: TabEntry) => boolean
  * that ends in it.
  */
 export function lookTakes(args: Args): Takes {
-  const path = (args.path ?? "").replace(/^\.\//, "");
+  const path = resolvePath(args.base ?? "", (args.path ?? "").replace(/^\.\//, ""));
   if (args.look !== "rendered" || path === "") return NOTHING;
   const named = path.startsWith("/") || path.startsWith("~/");
   return (tab) => {
@@ -297,6 +298,72 @@ const TAKES: Readonly<Record<string, (args: Args, ctx: UiContextView, l: Layout)
   "pane.move": (args, _ctx, l) => paneMoveTakes(args, l),
   "file.open": (args) => lookTakes(args),
 };
+
+/**
+ * What a page must name for the verbs above whose default is the user's focus: from a page, as
+ * from inside a thread, the daemon refuses such a default (internal/command implicit), and the
+ * act takes nothing.
+ */
+const PAGE_NAMES: Readonly<Record<string, (args: Args) => boolean>> = {
+  "tab.close": (args) => !!args.tab || args.thread !== undefined,
+  "pane.close": (args) => !!args.pane,
+  "tab.move": (args) => !!args.tab,
+  "pane.move": (args) => !!args.pane,
+  "terminal.quick": (args) => !!args.thread,
+};
+
+/**
+ * The tabs that tab.close and pane.close close themselves, which the window's own close asks
+ * about through their surfaces (shell/closeTab.ts), and a page's act here: the named ones, the
+ * others of the one named with --others, or the pane's.
+ */
+function closesItself(command: string, args: Args, l: Layout): Takes {
+  if (command === "pane.close") return (tab) => tab.paneId === args.pane;
+  if (command !== "tab.close" || args.thread !== undefined) return NOTHING;
+  const named = (args.tab ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  const kept = l.tabs[named[0] ?? ""];
+  if (args.others !== "true") return (tab) => named.includes(tab.id);
+  return (tab) => named.length === 1 && !!kept && tab.paneId === kept.paneId && tab.id !== kept.id;
+}
+
+/**
+ * A page's arguments as the guards read a command's: each by its flag's name, a list's items
+ * between commas as the window gives several, and a number, true or false as text. An object,
+ * which no guard reads, is left out. Null for no object, which the daemon refuses.
+ */
+export function guardArgs(argsJson: string): Args | null {
+  let given: unknown;
+  try {
+    given = JSON.parse(argsJson);
+  } catch {
+    return null;
+  }
+  if (!given || typeof given !== "object" || Array.isArray(given)) return null;
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(given)) {
+    const flag = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") out[flag] = String(value);
+    else if (Array.isArray(value) && value.every((v) => typeof v === "string")) out[flag] = value.join(",");
+  }
+  return out;
+}
+
+/**
+ * Before a page's act (api/pageActRun.ts PageAct.before), which comes after the user's press in
+ * the page: what the same command would ask from the window, about the tabs it takes out of their
+ * panes, and those that tab.close and pane.close close themselves, the asking page's own tab
+ * among them. Only text a page holds is asked about: the File tab's own edits the daemon keeps.
+ * `thread` is the page's, which the daemon runs the act for: its "active" thread.
+ */
+export function pageActFirst(command: string, argsJson: string, thread: string): true | Promise<boolean> {
+  const takes = TAKES[command];
+  const args = takes ? guardArgs(argsJson) : null;
+  if (!takes || !args || PAGE_NAMES[command]?.(args) === false) return true;
+  const l = useLayoutStore.getState();
+  const ctx: UiContextView = { activeThreadId: thread, activeView: "", activeTerminalId: "", activeProjectId: "", activeWorktreePath: "", activeWorkspaceId: "", origin: "page" };
+  const goes = takes(args, ctx, l), closes = closesItself(command, args, l);
+  return unheldFirst((tab) => goes(tab) || closes(tab));
+}
 
 /** Registers the guards; returns their removal. */
 export function startUnheldGuards(): () => void {
