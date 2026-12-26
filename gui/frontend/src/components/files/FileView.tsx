@@ -40,7 +40,8 @@ import { useFileHold } from "./useFileHold";
 export function FileView({ tabId, target }: { tabId: string; target: FileTarget }) {
   const pane = useShellPane();
   const panelKey = usePanelKey();
-  const chosen = useChosenSurface("file") !== null;
+  // A viewer for some files only (its manifest's files) is no choice for the others.
+  const chosen = useChosenSurface("file", resolvePath(target.base, target.path)) !== null;
   const editKey = fileEditKey(panelKey, fileTab(target).id);
   const session = useFileEdit(editKey);
   const editing = session !== undefined;

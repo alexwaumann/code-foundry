@@ -19,7 +19,8 @@ export default defineConfig({
     // too (src/lib/markdownText.test.tsx), and the task items test the cases the daemon's
     // parser checks (src/lib/taskItems.test.tsx), and the shell geometry test the layout
     // package's rectangles (src/shell/geometry/rects.test.ts), and the path rules the project
-    // store's (src/lib/repoPath.test.ts), and the keys the commands' (src/keys/shellKeys.test.ts).
+    // store's (src/lib/repoPath.test.ts), and the keys the commands' (src/keys/shellKeys.test.ts),
+    // and what draws a File tab the plugin store's (src/stores/pluginViews.test.ts).
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
@@ -27,6 +28,7 @@ export default defineConfig({
         path.resolve(import.meta.dirname, "../../internal/store/thread/testdata"),
         path.resolve(import.meta.dirname, "../../internal/store/gh/testdata"),
         path.resolve(import.meta.dirname, "../../internal/store/project/testdata"),
+        path.resolve(import.meta.dirname, "../../internal/store/plugin/testdata"),
         path.resolve(import.meta.dirname, "../../internal/bridge"),
         path.resolve(import.meta.dirname, "../../internal/command/testdata"),
         path.resolve(import.meta.dirname, "../../internal/layout/testdata"),

@@ -30,9 +30,11 @@ internal/skills/files/code-foundry-pages/reference/
 internal/skills/files/code-foundry-plugin/reference/
 internal/skills/icons.go
 internal/store/gh/testdata/task_items.json
+internal/store/plugin/testdata/drawn_by.json
 internal/store/project/testdata/compared_paths.json
 internal/store/thread/testdata/rendered_text.json
 internal/theme/
+pluginsdk/unstable/hostkit/testdata/file_globs.json
 plugins/bundled/
 plugins/examples/hello/plugin.json
 plugins/examples/hello/skills/

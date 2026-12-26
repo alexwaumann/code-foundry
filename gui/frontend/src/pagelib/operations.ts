@@ -4167,6 +4167,8 @@ export interface PluginSurface {
   provides?: string;
   /** The app's view that it draws unless the user chose another, as the app's own. */
   builtInFor?: string;
+  /** With provides file: globs on a file's name, such as *.csv, for the files it draws. Others are drawn as if it were not chosen. Empty: every file. */
+  files: string[];
 }
 
 /** PluginScope is what one tab or page of a plugin is about. */

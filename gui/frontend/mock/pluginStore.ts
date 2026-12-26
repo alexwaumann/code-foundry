@@ -46,6 +46,8 @@ import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
+import { drawnBy } from "./drawnBy";
+import { fileGlobsPattern } from "./fileGlobs";
 import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
@@ -620,16 +622,14 @@ export class MockPlugins {
     return `${this.dirs().pluginsDir}/${name}`;
   }
 
-  /** Snapshot.DrawnBy (drawn_by.go): the kind of the surface that draws `view` now, `chosen` being
-   * the setting's kind: it while its plugin is on and runs and its surface provides the view,
-   * else the view's built-in, else "" for the original. */
-  drawnBy(view: string, chosen: string): string {
-    const [, name = "", id = ""] = /^plugin\.([^.]+)\.([^.]+)$/.exec(chosen) ?? [];
-    const p = this.plugins.get(name);
-    const s = p?.manifest.surfaces.find((x) => x.id === id);
-    const role = (viewRoles as Record<string, { scopes: readonly string[] } | undefined>)[view];
-    if (p && s && role && p.enabled && !this.needs(p) && p.state === PluginState.RUNNING && s.provides === view && role.scopes.includes(s.scope || "thread") && !s.when) return chosen;
-    return this.builtInKind(view);
+  /** Snapshot.DrawnBy (mock/drawnBy.ts): the kind of the surface that draws `view` now, `chosen`
+   * being the setting's kind and `path` the file a File tab shows. */
+  drawnBy(view: string, chosen: string, path?: string): string {
+    const pluginOf = (name: string) => {
+      const p = this.plugins.get(name);
+      return p && { runs: p.enabled && !this.needs(p) && p.state === PluginState.RUNNING, surfaces: p.manifest.surfaces };
+    };
+    return drawnBy(pluginOf, this.builtInKind(view), view, chosen, path);
   }
 
   /** Snapshot.BuiltInOf: the kind of the surface that draws `view` as the app's own, "" for none. */
@@ -704,6 +704,8 @@ export class MockPlugins {
           when: s.when ?? "",
           provides: s.provides ?? "",
           builtInFor: builtInOf(p.name)[s.id] ?? "",
+          files: [...(s.files ?? [])],
+          filesPattern: fileGlobsPattern(s.files ?? []),
           // A view's built-in has no show command of its own (Manager.showCommands).
           showCommand: builtInOf(p.name)[s.id] ? "" : `plugin.${p.name}.show.${s.id}`,
           kind: `plugin.${p.name}.${s.id}`,
@@ -1877,7 +1879,7 @@ export class MockPlugins {
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
     // tabThread (target.go): a pull request surface that draws none of the app's views is told of no thread.
     const thread = s.scope === "pr" && !s.provides ? "" : (this.env(ref.context).thread?.id ?? "");
-    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps, { tab: ref.tabId, kind: `plugin.${ref.plugin}.${ref.surface}` }) : undefined;
+    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps, { tab: ref.tabId, kind: `plugin.${ref.plugin}.${ref.surface}` }, s.files ? { id: s.id, globs: s.files } : undefined) : undefined;
     const { scope, why, threadId } = target ? { scope: target.scope, why: "", threadId: target.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);

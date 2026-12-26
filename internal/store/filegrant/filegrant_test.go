@@ -436,6 +436,26 @@ func TestTheBuiltInStandsIn(t *testing.T) {
 	})
 }
 
+// TestAFileTheViewIsNotFor: a view chosen for some files only does not draw the others, so what the
+// user shows in their tabs is the built-in's, which draws them.
+func TestAFileTheViewIsNotFor(t *testing.T) {
+	e := newEnv(t, withBuiltIn)
+	e.change("files", func(p *plugin.Plugin) { p.Manifest.Surfaces[0].Files = []string{"*.csv"} })
+	npmrc, csv := e.write(".npmrc"), e.write(".data.csv")
+	npmrcTab, csvTab := e.open(npmrc), e.open(csv)
+	for _, f := range []struct{ tab, path string }{{npmrcTab, npmrc}, {csvTab, csv}} {
+		if err := e.s.Show(f.tab, f.path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.s.Grant(npmrcTab, files, npmrc) != nil || e.s.Grant(npmrcTab, builtIn, npmrc) == nil {
+		t.Error("the view reads a file it is not for, or the built-in that draws it does not")
+	}
+	if e.s.Grant(csvTab, files, csv) == nil {
+		t.Error("the view does not read a file it is for")
+	}
+}
+
 // TestTheBuiltInsOwn: what the user showed the built-in, as the view chosen, is its own: a plugin
 // chosen later asks again.
 func TestTheBuiltInsOwn(t *testing.T) {

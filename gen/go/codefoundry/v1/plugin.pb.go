@@ -559,7 +559,12 @@ type PluginSurface struct {
 	Provides string `protobuf:"bytes,12,opt,name=provides,proto3" json:"provides,omitempty"`
 	// The view (one of provides') that it is the built-in of: what draws that view when the user
 	// chose no other, or the chosen one cannot draw it. Only the app makes a surface built-in.
-	BuiltInFor    string `protobuf:"bytes,13,opt,name=built_in_for,json=builtInFor,proto3" json:"built_in_for,omitempty"`
+	BuiltInFor string `protobuf:"bytes,13,opt,name=built_in_for,json=builtInFor,proto3" json:"built_in_for,omitempty"`
+	// With provides "file": the globs on a file's name that it is for, as the manifest has them
+	// (none for every file), and files_pattern, the regular expression that the window runs on a
+	// name for them, with the flags "isu" (hostkit.FileGlobsPattern).
+	Files         []string `protobuf:"bytes,14,rep,name=files,proto3" json:"files,omitempty"`
+	FilesPattern  string   `protobuf:"bytes,15,opt,name=files_pattern,json=filesPattern,proto3" json:"files_pattern,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -674,6 +679,20 @@ func (x *PluginSurface) GetProvides() string {
 func (x *PluginSurface) GetBuiltInFor() string {
 	if x != nil {
 		return x.BuiltInFor
+	}
+	return ""
+}
+
+func (x *PluginSurface) GetFiles() []string {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *PluginSurface) GetFilesPattern() string {
+	if x != nil {
+		return x.FilesPattern
 	}
 	return ""
 }
@@ -4682,7 +4701,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\vPluginSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xe1\x02\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\x9c\x03\n" +
 	"\rPluginSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -4697,7 +4716,9 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\aunknown\x18\v \x01(\bR\aunknown\x12\x1a\n" +
 	"\bprovides\x18\f \x01(\tR\bprovides\x12 \n" +
 	"\fbuilt_in_for\x18\r \x01(\tR\n" +
-	"builtInForJ\x04\b\x05\x10\x06R\n" +
+	"builtInFor\x12\x14\n" +
+	"\x05files\x18\x0e \x03(\tR\x05files\x12#\n" +
+	"\rfiles_pattern\x18\x0f \x01(\tR\ffilesPatternJ\x04\b\x05\x10\x06R\n" +
 	"placements\"\xed\v\n" +
 	"\x06Plugin\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +

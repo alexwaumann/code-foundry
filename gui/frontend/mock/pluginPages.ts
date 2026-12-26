@@ -11,7 +11,9 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { FileNotShownSchema, type SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
+import { fileMatcher } from "../src/api/fileGlobs";
 import { viewRoles } from "../src/api/viewRoles";
+import { fileGlobsPattern } from "./fileGlobs";
 import type { FileGrants } from "./fileGrants";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
@@ -111,13 +113,18 @@ export function targetKinds({ scope, provides }: { scope: string; provides?: str
 }
 
 /** Manager.target: the scope id of a surface with a target, and what its page is told. `kinds`: the
- * scopes of the targets it takes (targetKinds), its own and those of the view it draws. */
-export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps, at?: TabView): Placed {
+ * scopes of the targets it takes (targetKinds), its own and those of the view it draws. `files`:
+ * the manifest's, of a file view that is for some files only. */
+export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps, at?: TabView, files?: { id: string; globs: readonly string[] }): Placed {
   const cut = target.indexOf(":");
   if (cut < 0 || !kinds.includes(target.slice(0, cut))) throw invalid(`target does not match ${scope} surface`);
   const place = targetScopes[target.slice(0, cut)];
   if (!place) throw invalid(`a ${scope} surface takes no target`);
-  return place(target.slice(cut + 1), threadId, deps, at);
+  const value = target.slice(cut + 1);
+  if (target.startsWith("file:") && files?.globs.length && isCleanPath(value) && !fileMatcher(fileGlobsPattern(files.globs))(value)) {
+    throw invalid(`${files.id} is for ${files.globs.join(", ")}: ${posix.basename(value)} is not one of them`);
+  }
+  return place(value, threadId, deps, at);
 }
 
 /** What a page may read or do here (page_open.go offers): what needs a thread only if it has one, and what is about the file of a File tab only in one. */

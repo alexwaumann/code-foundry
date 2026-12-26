@@ -59,6 +59,31 @@ file whose project or worktree is added or removed while it is open is another i
 A `file` surface has no tab of its own, so `plugin open` refuses it. Inspect it with
 `plugin check <name> <id> --file <absolute path> --thread <id> --model`.
 
+## A viewer for some files
+
+```json
+{ "id": "table", "title": "Table", "entry": "ui/table.html", "scope": "file", "provides": "file", "files": ["*.csv", "*.tsv"] }
+```
+
+`files` are globs on a file's name, never its folders: `*` is any run of characters, `?` is one
+character, the rest stands for itself, and case does not count. `*.md` matches `README.MD` and
+`.notes.md`. A glob has at most two `*`, and a surface at most 32 globs. Without `files` the
+surface is for every file.
+
+Chosen in Settings, your page draws only the files that match. Every other file is drawn as if
+nothing were chosen: by the built-in view, with no notice, exactly as before. Only one file
+viewer is chosen at a time, so the other files cannot go to a second plugin. Settings shows your
+globs after the surface's name, such as "CSV Tools · Table (*.csv, *.tsv)", and says under it
+who draws the other files. The app never gives your page a file that does not match, also when
+the tab goes to another file: that one gets the built-in view. When the user shows such a file
+that pages may not read, it is shown to the built-in, and your page cannot read it.
+
+`*.html` is allowed, but an HTML file's Rendered look stays the app's: it is a page with its own
+trust and bridge, and your view gets no HTML file, whatever `files` says.
+
+Install refuses a glob with a `/` (it matches a name, not a path), `[`, `{` or `\`, which globs
+do not have, `*` alone, `**`, or more than two `*`, and says which one and why.
+
 ## Go to the line
 
 A link, the file finder, the CLI and agents can open a file at a line, also when it is already

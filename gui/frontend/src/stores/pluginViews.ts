@@ -69,9 +69,12 @@ export interface ViewChoice {
   standIn: string;
 }
 
-export function viewChoice(state: PluginsState, view: ProvidedView, kind: string | undefined, onScreen = false): ViewChoice {
+/** `path`: the file that a File tab shows. A file view that is for some files only (its manifest's
+ * files) leaves the others to be drawn as if nothing were chosen, with no stand-in. */
+export function viewChoice(state: PluginsState, view: ProvidedView, kind: string | undefined, onScreen = false, path?: string): ViewChoice {
   const builtIn = builtInSurface(state, view);
-  const choice = kind && kind !== builtIn?.kind ? kind : undefined;
+  let choice = kind && kind !== builtIn?.kind ? kind : undefined;
+  if (choice && path !== undefined && surfaceManifestOf(choice, state)?.forFile?.(path) === false) choice = undefined;
   const chosen = selectedProvider(state, view, choice, onScreen);
   return { chosen, builtIn, standIn: builtIn && choice && !chosen ? choice : "" };
 }
@@ -85,25 +88,25 @@ function useOnScreen(choice: string | undefined): boolean {
   return usePluginSurfacesStore((s) => onScreen(s, choice));
 }
 
-/** The surface chosen in Settings for a view, while its plugin can draw it. */
-export function useChosenSurface(view: ProvidedView): SurfaceManifest | null {
-  return useViewChoice(view).chosen;
+/** The surface chosen in Settings for a view, while its plugin can draw it (and the file at path). */
+export function useChosenSurface(view: ProvidedView, path?: string): SurfaceManifest | null {
+  return useViewChoice(view, path).chosen;
 }
 
 /** What a view draws (viewChoice), as the settings and the plugins say now. */
-export function useViewChoice(view: ProvidedView): ViewChoice {
+export function useViewChoice(view: ProvidedView, path?: string): ViewChoice {
   const choice = useSettingValue(viewRoles[view].setting);
   const onScreen = useOnScreen(choice);
-  const chosen = usePluginsStore(useShallow((s) => viewChoice(s, view, choice, onScreen).chosen));
+  const chosen = usePluginsStore(useShallow((s) => viewChoice(s, view, choice, onScreen, path).chosen));
   const builtIn = usePluginsStore(useShallow((s) => builtInSurface(s, view)));
-  const standIn = usePluginsStore((s) => viewChoice(s, view, choice, onScreen).standIn);
+  const standIn = usePluginsStore((s) => viewChoice(s, view, choice, onScreen, path).standIn);
   return { chosen, builtIn, standIn };
 }
 
 /** useViewChoice for code outside React. */
-export function getViewChoice(view: ProvidedView): ViewChoice {
+export function getViewChoice(view: ProvidedView, path?: string): ViewChoice {
   const choice = useSettingsStore.getState().snapshot?.values[viewRoles[view].setting];
-  return viewChoice(usePluginsStore.getState(), view, choice, onScreen(usePluginSurfacesStore.getState(), choice));
+  return viewChoice(usePluginsStore.getState(), view, choice, onScreen(usePluginSurfacesStore.getState(), choice), path);
 }
 
 /** The surface whose page draws a view: the one chosen, else the view's built-in; null while the

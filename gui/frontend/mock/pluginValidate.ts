@@ -13,6 +13,7 @@
  */
 import { viewRoles } from "../src/api/viewRoles";
 import { PLUGIN_NAMES } from "./gen";
+import { fileGlobProblem, MAX_FILE_GLOBS } from "./fileGlobs";
 import { goQuote } from "./invoke";
 import { frontendOnly } from "./pluginPages";
 
@@ -91,10 +92,12 @@ function readJSON(text: string): J {
 // -------------------------------------------------------------------------------------
 // The Manifest struct as encoding/json sees it
 
-type Ty = "string" | "int" | "bool" | { list: Ty } | { struct: string };
+type Ty = "string" | "int" | "bool" | { list: Ty; nil?: true } | { struct: string };
 
 const S = (s: string): Ty => ({ struct: s });
 const L = (t: Ty): Ty => ({ list: t });
+/** A list whose nil the manifest's checks tell from an empty one (SurfaceSpec.Files): undefined until the JSON sets it. */
+const N = (t: Ty): Ty => ({ list: t, nil: true });
 
 /** Each struct's fields: JSON name and type, in declaration order. */
 const STRUCTS: Record<string, [string, Ty][]> = {
@@ -144,6 +147,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["scope", "string"],
     ["when", "string"],
     ["provides", "string"],
+    ["files", N("string")],
   ],
   WakeSpec: [
     ["name", "string"],
@@ -224,12 +228,12 @@ function decode(v: J, t: Ty, where: string, lenient = false): unknown {
   return out;
 }
 
-/** The type's zero value (a nil list reads as an empty one). */
+/** The type's zero value (a nil list reads as an empty one, but for N's). */
 function zero(t: Ty): unknown {
   if (t === "string") return "";
   if (t === "int") return 0;
   if (t === "bool") return false;
-  if ("list" in t) return [];
+  if ("list" in t) return t.nil ? undefined : [];
   return Object.fromEntries((STRUCTS[t.struct] ?? []).map(([n, ft]) => [n, zero(ft)]));
 }
 
@@ -315,6 +319,7 @@ interface Surf {
   scope?: string;
   when?: string;
   provides?: string;
+  files?: string[] | null;
 }
 interface Wake {
   name?: string;
@@ -617,6 +622,7 @@ export function validateManifest(m: DecodedManifest): string[] {
     }
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
     if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
+    validateFiles(f, s, bad);
   });
   const wakes = m.wakes ?? [];
   if (wakes.length > MAX_WAKES) bad("wakes", `more than ${String(MAX_WAKES)}`);
@@ -693,4 +699,24 @@ export function parseManifest(text: string): { ok: true; m: DecodedManifest; war
     if (e instanceof TypeError_) return { ok: false, err: e.message };
     throw e;
   }
+}
+
+/** validateFiles (manifest.go): the files a surface is for. */
+function validateFiles(f: string, s: Surf, bad: (field: string, msg: string) => void): void {
+  const files = s.files;
+  if (files === undefined || files === null) return;
+  const whole = s.provides !== "file" ? 'only a surface with provides "file" says which files it is for'
+    : files.length === 0 ? "empty: leave files out for every file"
+    : files.length > MAX_FILE_GLOBS ? `more than ${String(MAX_FILE_GLOBS)}` : "";
+  if (whole) {
+    bad(`${f}.files`, whole);
+    return;
+  }
+  const seen = new Set<string>();
+  files.forEach((g, i) => {
+    const problem = fileGlobProblem(g);
+    if (problem) bad(`${f}.files[${String(i)}]`, problem);
+    else if (seen.has(g.toLowerCase())) bad(`${f}.files[${String(i)}]`, `${goQuote(g)} declared twice (case does not count)`);
+    seen.add(g.toLowerCase());
+  });
 }

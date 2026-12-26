@@ -210,7 +210,7 @@ func (s *Store) ShowIn(st *core.State, rev uint64, tab string) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, tab)
 	}
 	set, plugins := s.opts.Settings(), s.plugins()
-	kind := plugins.DrawnBy(hostkit.ViewFile, set.Settings.Plugins.Views[hostkit.ViewFile])
+	kind := plugins.DrawnBy(hostkit.ViewFile, set.Settings.Plugins.Views[hostkit.ViewFile], file)
 	if kind == "" || !s.opts.Refused(file) {
 		return nil
 	}

@@ -52,6 +52,7 @@ func (r *readerEnv) install(version int) {
 	}
 	manifest := fmt.Sprintf(`{"name":"reader","protocol":2,"version":"1.0.0","surfaces":[
 		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
+		{"id":"table","title":"Table","scope":"file","provides":"file","files":["*.csv","*.tsv"],"entry":"ui/index.html"},
 		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
 		{"id":"pr","title":"Pull request","scope":"pr","provides":"pr","entry":"ui/index.html"},
 		{"id":"review","title":"Review","scope":"pr","entry":"ui/index.html"},
@@ -102,6 +103,18 @@ func (r *readerEnv) next(w *watcher) (*plugin.SurfaceView, pluginsdk.UiContext) 
 		r.t.Fatal(err)
 	}
 	return v, model
+}
+
+// A file view that is for some files draws only those: the app keeps the others.
+func TestFileSurfaceFiles(t *testing.T) {
+	e := newReaderEnv(t, nil)
+	if _, model := e.next(e.watchTarget("table", "file:/wt/one/DATA.CSV", "s-1")); model.Path != "/wt/one/DATA.CSV" {
+		t.Fatalf("context %+v", model)
+	}
+	_, _, err := e.m.WatchSurface(context.Background(), plugin.SurfaceRef{Plugin: "reader", Surface: "table", Target: "file:/wt/one/notes.md"})
+	if !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), "table is for *.csv, *.tsv: notes.md is not one of them") {
+		t.Fatalf("notes.md: %v", err)
+	}
 }
 
 func TestFileSurfaceContext(t *testing.T) {

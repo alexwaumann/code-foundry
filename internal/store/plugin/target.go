@@ -80,6 +80,10 @@ func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command
 	if err != nil {
 		return "", model, err
 	}
+	// A file view that is for some files only is never given another: the app draws those itself.
+	if kind == pluginsdk.ScopeFile && !hostkit.MatchFileGlobs(spec.Files, model.Path) {
+		return "", model, fmt.Errorf("%w: %s is for %s: %s is not one of them", ErrInvalidArgument, spec.ID, strings.Join(spec.Files, ", "), filepath.Base(model.Path))
+	}
 	id := target
 	if t.place != nil {
 		id, model = t.place(m, value, model, m.tabThread(spec, uctx))

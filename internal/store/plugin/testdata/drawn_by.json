@@ -1,0 +1,28 @@
+{
+  "about": "What draws a File tab of a file: read by drawn_by_test.go (Snapshot.DrawnBy), gui/frontend/src/stores/pluginViews.test.ts (the window's viewChoice) and gui/frontend/mock/drawnBy.test.ts (the mock's drawnBy), which give the same answers. Every plugin is on and runs unless it says otherwise; viewer's file is the built-in of File tabs. path null is a view of no one file. want is the kind that draws, \"\" for the app's original. pattern is what the daemon sends the window for files (hostkit.FileGlobsPattern).",
+  "plugins": [
+    { "name": "viewer", "builtIn": "file", "surfaces": [{ "id": "file", "provides": "file" }] },
+    { "name": "reader", "surfaces": [{ "id": "file", "provides": "file" }] },
+    { "name": "csv", "surfaces": [{ "id": "table", "provides": "file", "files": ["*.csv", "*.tsv"], "pattern": "^(?:.*\\.csv|.*\\.tsv)$" }] },
+    { "name": "dots", "surfaces": [{ "id": "file", "provides": "file", "files": [".*"], "pattern": "^(?:\\..*)$" }] },
+    { "name": "off", "enabled": false, "surfaces": [{ "id": "table", "provides": "file", "files": ["*.csv"], "pattern": "^(?:.*\\.csv)$" }] },
+    { "name": "down", "failed": true, "surfaces": [{ "id": "table", "provides": "file", "files": ["*.csv"], "pattern": "^(?:.*\\.csv)$" }] }
+  ],
+  "cases": [
+    { "why": "nothing chosen: the built-in", "chosen": "", "path": "/repo/a.csv", "want": "plugin.viewer.file" },
+    { "why": "a view for every file", "chosen": "plugin.reader.file", "path": "/repo/notes.md", "want": "plugin.reader.file" },
+    { "why": "a view for some files, one of them, in any case", "chosen": "plugin.csv.table", "path": "/repo/DATA.CSV", "want": "plugin.csv.table" },
+    { "why": "its second glob", "chosen": "plugin.csv.table", "path": "/repo/x.tsv", "want": "plugin.csv.table" },
+    { "why": "a file it is not for: the built-in draws it", "chosen": "plugin.csv.table", "path": "/repo/.npmrc", "want": "plugin.viewer.file" },
+    { "why": "the name is matched, not the folders", "chosen": "plugin.csv.table", "path": "/repo/x.csv/notes.md", "want": "plugin.viewer.file" },
+    { "why": "a name with more after what a glob matches", "chosen": "plugin.csv.table", "path": "/repo/a.csv.bak", "want": "plugin.viewer.file" },
+    { "why": "a leading dot", "chosen": "plugin.dots.file", "path": "/repo/.npmrc", "want": "plugin.dots.file" },
+    { "why": "a dot that does not lead", "chosen": "plugin.dots.file", "path": "/repo/a.npmrc", "want": "plugin.viewer.file" },
+    { "why": "no one file: the globs ask nothing", "chosen": "plugin.csv.table", "path": null, "want": "plugin.csv.table" },
+    { "why": "off, for a file it is for", "chosen": "plugin.off.table", "path": "/repo/a.csv", "want": "plugin.viewer.file" },
+    { "why": "failed, for a file it is for", "chosen": "plugin.down.table", "path": "/repo/a.csv", "want": "plugin.viewer.file" },
+    { "why": "no built-in, a file it is for", "chosen": "plugin.csv.table", "path": "/repo/a.csv", "noBuiltIn": true, "want": "plugin.csv.table" },
+    { "why": "no built-in, a file it is not for: the original", "chosen": "plugin.csv.table", "path": "/repo/notes.md", "noBuiltIn": true, "want": "" },
+    { "why": "no built-in, a view for every file", "chosen": "plugin.reader.file", "path": "/repo/notes.md", "noBuiltIn": true, "want": "plugin.reader.file" }
+  ]
+}
