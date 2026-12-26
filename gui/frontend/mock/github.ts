@@ -268,6 +268,8 @@ export class GhWorld {
       headRef: "feat/sidebar",
       // The merge button sends it as pr.merge's head; the mock refuses another.
       headSha: "5eb1d0a142000000000000000000000000000000",
+      // GitHub names the base commit of each; the page reads its diff ahead between the two.
+      baseSha: "ba5e0a1420000000000000000000000000000000",
       reviewDecision: ReviewDecision.APPROVED,
       // Ready to merge (mock/prDetail.ts): approved, checks passing, no conflicts.
       mergeStateStatus: MergeStateStatus.CLEAN,

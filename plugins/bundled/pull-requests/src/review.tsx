@@ -123,6 +123,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   // The patch is one click away, for the diff tab that Diff opens.
   const headSha = fresh && snapshot?.reads.includes("diff.get") ? d.commit.sha : "", baseSha = commit?.baseSha;
   useEffect(() => headSha && baseSha ? view.prefetch("diff.get", { ...prTarget, head: headSha, base: baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
+  // Asked again as the pointer presses Diff: the app then loads the Diff Viewer's document with
+  // the patch beside it, before the click opens the tab.
+  const pressDiff = () => { if (headSha && baseSha) view.prefetch("diff.get", { ...prTarget, head: headSha, base: baseSha })(); };
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),
@@ -210,7 +213,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
           </button>
         </>}
         {updating && <span className="push muted text-caption updating" role="status">Updating…</span>}
-        <Button variant="outline" size="xs" className={(updating ? "" : "push ") + "diff"} title={commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions} disabled={!!busy} onClick={() => diff()}>
+        <Button variant="outline" size="xs" className={(updating ? "" : "push ") + "diff"} title={commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions} disabled={!!busy} onPointerDown={pressDiff} onClick={() => diff()}>
           <FileDiff />Diff <span className="muted file-count">{commit.changedFiles} {commit.changedFiles === 1 ? "file" : "files"}</span><Changes pr={commit} />
         </Button>
       </div>
