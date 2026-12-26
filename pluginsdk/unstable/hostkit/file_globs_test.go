@@ -90,7 +90,7 @@ func TestFileGlobsPatternBound(t *testing.T) {
 			t.Fatal(p)
 		}
 	}
-	if p := FileGlobProblem("*" + globs[0]); !strings.Contains(p, "at most") {
+	if p := FileGlobProblem("*x" + globs[0]); !strings.Contains(p, "at most") {
 		t.Errorf("one * more: %q", p)
 	}
 	pattern := FileGlobsPattern(globs)
