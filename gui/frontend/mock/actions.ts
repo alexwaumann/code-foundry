@@ -42,7 +42,7 @@ import {
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ActionListResult, ActionRunRecord, ActionRunsResult, ActionRunText } from "../src/pagelib/operations";
 import { verb, type CommandEntry } from "./command";
-import { callSignal, expandPath, goQuote } from "./invoke";
+import { callSignal, expandPath, goQuote, opensDialogs } from "./invoke";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { DENY_LABEL, shown } from "./requests";
@@ -1049,6 +1049,8 @@ export class MockActions {
         whyUnavailable: whyNoProject,
         // addActionAsk (asks_action.go): an action runs outside the sandbox without asking, so adding one asks.
         asks: (ctx, args) => {
+          // Nothing is added: the action editor opens, or the call fails, in run.
+          if (missingAction(args)) return null;
           const projectId = this.projectFor(ctx, args);
           const name = args.name ?? "", line = args.command ?? "";
           shown("name", name);
@@ -1061,8 +1063,16 @@ export class MockActions {
           };
         },
         run: async (ctx, args) => {
+          const missing = missingAction(args);
+          if (missing && !opensDialogs(ctx)) throw missing;
+          const projectId = this.projectFor(ctx, args);
+          if (missing) {
+            // A page's click, or the window: the action editor asks the user (commands_dialog_paths.go).
+            world.emit({ intent: { case: "showView", value: { name: "action.add", params: { project: projectId } } } });
+            return { message: "", resultJson: "" };
+          }
           const a = this.create({
-            projectId: this.projectFor(ctx, args),
+            projectId,
             name: args.name ?? "",
             command: args.command ?? "",
             icon: icon(args.icon),
@@ -1104,6 +1114,10 @@ export class MockActions {
           const a = this.find(ctx, args);
           const has = (name: string) => args[name] !== undefined;
           if (!["name", "command", "icon", "mode", "on-worktree-create", "position"].some(has)) {
+            if (opensDialogs(ctx)) {
+              world.emit({ intent: { case: "showView", value: { name: "action.edit", params: { action: a.id, project: a.projectId } } } });
+              return { message: "", resultJson: "" };
+            }
             throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position");
           }
           const out = this.update({
@@ -1211,4 +1225,12 @@ export class MockActions {
       }),
     ];
   }
+}
+
+/** missingAction (commands_action.go): action.add without a name or a command, which the action editor asks for. */
+function missingAction(args: Record<string, string>): CommandError | null {
+  for (const name of ["name", "command"]) {
+    if (!args[name]) return new CommandError("invalid", `action.add: missing required argument ${goQuote(name)}`);
+  }
+  return null;
 }

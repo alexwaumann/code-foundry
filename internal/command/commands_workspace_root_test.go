@@ -117,7 +117,7 @@ func TestWorkspaceNewRoot(t *testing.T) {
 			}
 			reg := newRegistry()
 			data := commandtest.WithData(reg)
-			if err := command.RegisterWorkspace(reg, api.NewWorkspace(spaces), backend); err != nil {
+			if err := command.RegisterWorkspace(reg, api.NewWorkspace(spaces), backend, nil); err != nil {
 				t.Fatal(err)
 			}
 			args := map[string]string{"root": tt.folder}

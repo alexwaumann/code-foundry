@@ -447,6 +447,17 @@ type ProjectSummary struct {
 	IncludeIgnored []string  `json:"includeIgnored" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
 }
 
+// ProjectAdded is what project.add did. With a path or a repo it is the project, as project.list
+// has it. Without either, a page's call from a click waits for the Add Project dialog, and then
+// exactly one of three is set: the project's fields, when the user added a project; workspace,
+// when they added a folder of repositories as a workspace; or cancelled, when they closed the
+// dialog without adding anything.
+type ProjectAdded struct {
+	*ProjectSummary
+	Workspace *WorkspaceSummary `json:"workspace,omitempty" doc:"The workspace that the user added in the Add Project dialog, from a folder of repositories, as workspace.list has it. Its projects are in project.list."`
+	Cancelled bool              `json:"cancelled,omitempty" doc:"The user closed the Add Project dialog without adding anything."`
+}
+
 // WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it.
 type WorkspaceSummary struct {
 	ID             string    `json:"id"`

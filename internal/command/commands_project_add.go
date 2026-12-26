@@ -3,11 +3,14 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // CloneFunc clones a github.com repository named by ref (owner/repo or an
@@ -22,9 +25,15 @@ const AddProjectHint = "Add a project from the CLI with `code-foundry project ad
 	"or `code-foundry project add --repo <owner/repo>`; in the app, project.add opens the Add Project dialog."
 
 // ViewProjectAdd is the ShowView name that opens the Add Project dialog: project.add
-// without a folder or a repository, from the CLI or a page in a thread, while an app window is
-// open. Like ViewComposerHistory an action on the window, not a page.
+// without a folder or a repository, from the CLI or a page's click, while an app window is
+// open. Like ViewComposerHistory an action on the window, not a page. Its "tab" param is the
+// dialog's tab that the caller named (AddProjectTabs), none for the first. For a page's click it
+// has an "id" and a "window" too: only that window shows it, and answers with project.added.
 const ViewProjectAdd = "project.add"
+
+// AddProjectTabs are the values of project.add --from, and the Add Project dialog's tabs that
+// they open.
+var AddProjectTabs = map[string]string{"folder": "local", "github": "github", "new": "new"}
 
 // AddProjectDialog is how project.add without a folder reaches the app windows. The zero
 // value reaches none: project.add prints AddProjectHint.
@@ -34,11 +43,21 @@ type AddProjectDialog struct {
 	// thread no window shows, the dialog does not open (a model must not pop it over what
 	// the user is doing). Nil: not checked.
 	Viewed func(threadID string) bool
+	// Waits is the dialogs that a page's click waits for (project.added answers them), and
+	// Projects and Workspaces read what the user added there. Nil Waits: a page's click is told
+	// that no window can show it.
+	Waits      ProjectDialogs
+	Projects   ProjectLister
+	Workspaces WorkspaceLister
 }
 
-// open sends ViewProjectAdd to the windows when one can show it (show).
-func (d AddProjectDialog) open(uctx Context) (Result, bool) {
-	return d.show(uctx, ViewProjectAdd, nil)
+// open sends ViewProjectAdd to the windows when one can show it (show), on tab ("" for the first).
+func (d AddProjectDialog) open(uctx Context, tab string) (Result, bool) {
+	var params map[string]string
+	if tab != "" {
+		params = map[string]string{"tab": tab}
+	}
+	return d.show(uctx, ViewProjectAdd, params)
 }
 
 // show sends the ShowView of a dialog to the windows when one can show it: some window is open
@@ -90,47 +109,56 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 				// A clone gets 15 minutes.
 				Takes: 16 * time.Minute,
 			},
-			JSON:  projectJSON,
+			JSON:  reflect.TypeFor[pageapi.ProjectAdded](),
 			Title: "Add Project",
 			Description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. " +
 				"With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into " +
 				"~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it " +
-				"opens the Add Project dialog in the app.",
+				"opens the Add Project dialog in the app, on the tab that --from names. A page's call from a click then " +
+				"waits until the user adds something there or closes it, and answers with what was added, or cancelled. " +
+				"A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes " +
+				"on, and project.list shows the project once it is added. A page's call without a click is refused.",
 			Category: "Project",
 			Args: []ArgSpec{
 				{Name: "path", Type: Path, Positional: true,
 					Description: "Project folder to add without the dialog (a git repository or any folder under home)"},
 				{Name: "repo", Type: String, Description: "A repository to clone and add: owner/repo or https://github.com/owner/repo"},
+				{Name: "from", Type: Enum, Enum: []string{"folder", "github", "new"},
+					Description: "Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project"},
 			},
 			// The GUI presents it (the dialog, which calls ProjectService.Register and Clone itself) and
 			// never invokes it; this is the CLI's, a page's and a plugin's answer. The palette does not
 			// prompt for an optional path.
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				path, repo := a.Path("path"), a.String("repo")
+				path, repo, from := a.Path("path"), a.String("repo"), a.String("from")
 				switch {
 				case path != "" && repo != "":
 					return Result{}, InvalidArg("repo", "give a folder or a repository, not both")
+				case from != "" && (path != "" || repo != ""):
+					return Result{}, InvalidArg("from", "names the dialog's tab, which a folder or a repository does without")
 				case repo != "":
 					project, err := clone(ctx, repo, nil)
 					if err != nil {
 						return Result{}, err
 					}
-					return projectResult("cloned "+project.GetName()+" into "+project.GetPath()+" ("+project.GetId()+")", project)
+					return addedResult("cloned "+project.GetName()+" into "+project.GetPath()+" ("+project.GetId()+")", project)
 				case path == "":
-					if res, ok := dialog.open(uctx); ok {
-						// The dialog adds the project, if the user goes on: nothing yet to print.
-						res.JSON = nil
-						return res, nil
-					}
-					return Result{Message: AddProjectHint}, nil
+					return dialog.add(ctx, uctx, AddProjectTabs[from])
 				}
 				res, err := projects.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: path}))
 				if err != nil {
 					return Result{}, err
 				}
 				project := res.Msg.GetProject()
-				return projectResult("registered "+project.GetName()+" ("+project.GetId()+")", project)
+				return addedResult("registered "+project.GetName()+" ("+project.GetId()+")", project)
 			},
 		},
+		dialog.added(),
 	)
+}
+
+// addedResult is project.add's answer for a project added from a folder or a repository.
+func addedResult(msg string, p *v1.Project) (Result, error) {
+	summary := publicrecord.Project(p)
+	return Result{Message: msg, JSON: pageapi.ProjectAdded{ProjectSummary: &summary}}, nil
 }

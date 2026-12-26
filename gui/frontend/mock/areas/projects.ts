@@ -7,14 +7,15 @@
  * ./projectGitOps.ts; workspaces in ./projectWorkspaces.ts; the stores' rules and words in
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
-import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
 import { createProject, deleteProject, publishProject } from "../create";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { callerThread } from "../invoke";
+import { callerThread, fromWindow, opensDialogs } from "../invoke";
+import { ADD_PROJECT_TABS, addProjectDialog } from "./projectAddDialog";
 import type { WorktreeListResult } from "../../src/pagelib/operations";
 import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
 import { cleanedWorktrees } from "../publicRecords";
@@ -380,6 +381,7 @@ function projectCommands(world: World): CommandEntry[] {
   const name = projectNamer(world);
   const git = (ctx: UiContext | undefined) => hasProject(ctx) && !notGit(world, ctx);
   const ctxProject = (ctx: UiContext | undefined) => world.projects.get(ctx?.activeProjectId ?? "");
+  const dialog = addProjectDialog(world, projectOut);
   return [
     verb("project.list", {
       run: async (_ctx, a) => {
@@ -496,6 +498,7 @@ function projectCommands(world: World): CommandEntry[] {
     verb("project.add", {
       run: async (ctx, a) => {
         if (a.path && a.repo) throw new CommandError("invalid", "invalid argument: repo: give a folder or a repository, not both");
+        if (a.from && (a.path || a.repo)) throw new CommandError("invalid", "invalid argument: from: names the dialog's tab, which a folder or a repository does without");
         if (a.repo) {
           const { owner, name: repo } = parseRepoRef(a.repo);
           const p = await cloneNow(world, owner, repo);
@@ -505,13 +508,20 @@ function projectCommands(world: World): CommandEntry[] {
           const p = world.registerFolder(a.path);
           return projectOut(world, `registered ${p.name} (${p.id})`, p.id);
         }
+        const tab = ADD_PROJECT_TABS[a.from ?? ""] ?? "";
+        // A page's click waits for the dialog; a page or a plugin otherwise is refused.
+        if (opensDialogs(ctx) && !fromWindow(ctx)) return dialog.wait(ctx, tab);
+        if (ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN) {
+          throw new CommandError("unavailable", "project.add without a folder or a repository opens the Add Project dialog, which a page does only from the user's click or key press: start it in the handler, before slow awaits", true, { why: "gesture" });
+        }
         // The dialog opens when a window is open and, from a thread's CLI, a window shows that thread.
         const caller = callerThread(ctx);
         const fromThread = !ctx?.activeView && caller !== "";
         if (world.clients.windows() === 0 || (fromThread && !world.logs.viewed(caller))) return { message: ADD_PROJECT_HINT, resultJson: "" };
-        return world.emitTo({ intent: { case: "showView", value: { name: "project.add" } } }).cliResult(ctx);
+        return world.emitTo({ intent: { case: "showView", value: { name: "project.add", params: tab ? { tab } : {} } } }).cliResult(ctx);
       },
     }),
+    dialog.added,
     verb("project.new", {
       run: (_ctx, a) => {
         const r = createProject(world, a.name ?? "");

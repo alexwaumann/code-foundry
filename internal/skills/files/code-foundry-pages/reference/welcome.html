@@ -166,9 +166,10 @@
     const markSent = (t: string) => { setSent((m) => ({ ...m, [t]: true })); store.set("sent:" + t, true).catch(() => {}); };
     const markRan = () => { setRan(true); store.set("demo", true).catch(() => {}); };
     const markDictated = () => { setDictated(true); store.set("dictation", true).catch(() => {}); };
-    const [hint, setHint] = useState("");
     const added = useProblem();
-    const addProject = () => { setHint(""); added.clear(); cf.invoke("project.add", {}).then(added.say).then((r) => { if (r.ok && r.message && /hint|code-foundry project add/i.test(r.message)) setHint(r.message); }); };
+    // The call waits for the dialog. A clone that outlasts it ends as running: the dialog goes
+    // on, and the watch of project.list above shows the project once it is added.
+    const addProject = () => { added.clear(); cf.invoke("project.add", {}).then((r) => r.code === "running" ? r : added.say(r)); };
     const now = !step1 ? 1 : !hasProject ? 2 : !ran ? 3 : 4;
     const st = (n: number, done: boolean, locked = false): "done" | "now" | "next" | "locked" => done ? "done" : locked ? "locked" : now === n ? "now" : "next";
     const here = <Badge>start here</Badge>;
@@ -186,7 +187,6 @@
             {hasProject
               ? <p className="mt-2 text-body-sm"><span className="font-medium text-cf-text">{first.name}</span> is added. This thread stays where it is; new threads can work in it, and the demo below runs there. <button className="text-link" onClick={addProject}>Add another</button></p>
               : <div className="mt-2"><Button size="sm" onClick={addProject}><FolderPlus /> Add a project…</Button></div>}
-            {hint && <p className="mt-1 text-caption text-cf-text-muted">{hint}</p>}
             <Problem text={added.text} />
           </Step>
           <Step title="Put several agents on it" state={st(3, ran, !hasProject)} badge={!hasProject ? <Badge variant="outline">after step 2</Badge> : now === 3 && here}>

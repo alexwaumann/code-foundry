@@ -227,7 +227,7 @@ func TestUserCardNamesAll(t *testing.T) {
 
 	reg, q := newRegistry(), &userQueue{}
 	ws := listWorkspaces{ws: []*v1.Workspace{{Id: "w-000000000001", Name: "shop"}}}
-	if err := command.RegisterWorkspace(reg, ws, nil); err != nil {
+	if err := command.RegisterWorkspace(reg, ws, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg.SetUserQueue(q)

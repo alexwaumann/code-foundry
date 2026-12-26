@@ -55,7 +55,7 @@ export function pluginCommand(world: World, name: string, args: Record<string, s
     // Held until the caller aborts it (mock/bridge.ts holdCommand).
     if (commandsHeld()) return holdCommand(name, args, signal);
     try {
-      const out = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, activeThreadId: thread }), args, yes || (said && "yes"), true, signal);
+      const out = await world.invoke(name, Object.assign(create(UiContextSchema, { origin: CallOrigin.PAGE, activeThreadId: thread }), { afterClick: true }), args, yes || (said && "yes"), true, signal);
       if (typeof out === "string") return { result: { message: out } };
       // The command ran: a result over what a page gets says so, so that nobody runs it again for it.
       if (Buffer.byteLength(out.resultJson) > 2 << 20) throw pageReadFailed(`${name} ran, and its result is over the 2 MiB a page gets: the page gets none of it`, "too-large");

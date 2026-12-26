@@ -746,12 +746,12 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
-  /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. The result waits for the page's watches of action.list. */
+  /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. Without a name or a command, a page's call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the action once the user saves it. The result waits for the page's watches of action.list. */
   "action.add": [{
     /** Name, unique in the project (ignoring case) */
-    name: string;
+    name?: string;
     /** Command line (may span lines) */
-    command: string;
+    command?: string;
     /** Icon */
     icon?: ActionIcon;
     /** Where it runs: terminal (a tab in the window) or background (its output captured) */
@@ -761,7 +761,7 @@ export interface CommandTypes {
     /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
     project?: string;
   }, ProjectAction | null];
-  /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. The result waits for the page's watches of action.list. */
+  /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a page's call from a click opens the action editor on it in the app and answers at once, with nothing: action.list shows the change once the user saves it. The result waits for the page's watches of action.list. */
   "action.edit": [{
     /** Action name (ignoring case) or id */
     action: string;
@@ -1378,13 +1378,15 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
+  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app, on the tab that from names. A page's call from a click then waits until the user adds something there or closes it, and answers with what was added, or cancelled. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A page's call without a click is refused. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
   "project.add": [{
     /** Project folder to add without the dialog (a git repository or any folder under home) */
     path?: string;
     /** A repository to clone and add: owner/repo or https://github.com/owner/repo */
     repo?: string;
-  }, ProjectSummary | null];
+    /** Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project */
+    from?: ProjectAddFrom;
+  }, ProjectAdded | null];
   /** Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched. The result waits for the page's watches of pr.get, project.list, worktree.list. */
   "project.delete": [{
     /** Project id, name, or a path inside it */
@@ -2093,7 +2095,7 @@ export interface CommandTypes {
     /** The folder the workspace's root moved to, under home */
     root?: string;
   }, WorkspaceSummary | null];
-  /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). The result waits for the page's watches of project.list, workspace.list, worktree.list. */
+  /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: workspace.list shows the workspace once the user saves it. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
   "workspace.new": [{
     /** Workspace name (with only root: default the folder's name) */
     name?: string;
@@ -5093,6 +5095,61 @@ export interface ReviewerCandidate {
  */
 export type PullRequestTaskKind = "ask" | "explain" | "review" | "findings" | "checks" | "changes" | "conversations" | "conflicts" | "behind";
 
+/** ProjectAddFrom is the --from of project.add. */
+export type ProjectAddFrom = "folder" | "github" | "new";
+
+/**
+ * ProjectAdded is what project.add did. With a path or a repo it is the project, as project.list
+ * has it. Without either, a page's call from a click waits for the Add Project dialog, and then
+ * exactly one of three is set: the project's fields, when the user added a project; workspace,
+ * when they added a folder of repositories as a workspace; or cancelled, when they closed the
+ * dialog without adding anything.
+ */
+export interface ProjectAdded {
+  id?: string;
+  /** Its folder: of a Git repository the main checkout. */
+  path?: string;
+  name?: string;
+  defaultBranch?: string;
+  /** owner/name, if its origin is on GitHub. */
+  repo?: string;
+  /** The names of its Git remotes. Without any there is nothing to push to or pull from. */
+  remotes?: string[];
+  git?: boolean;
+  /** When it was added to the app. */
+  registeredAt?: string;
+  /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
+  error?: string;
+  /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
+  originPath?: string;
+  /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
+  includeIgnored?: string[];
+  /** The workspace that the user added in the Add Project dialog, from a folder of repositories, as workspace.list has it. Its projects are in project.list. */
+  workspace?: WorkspaceSummary;
+  /** The user closed the Add Project dialog without adding anything. */
+  cancelled?: boolean;
+}
+
+/** WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it. */
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  projectIds: string[];
+  /** The user's own folder that it was made from, if it was. */
+  rootPath?: string;
+  /** That folder is not there now: it was moved or renamed. */
+  rootMissing?: boolean;
+  createdAt?: string;
+  /** Where its new threads start: a project's id, or workspace for its own folder, which is rootPath, or managedDir without one. */
+  defaultPrimary?: string;
+  /** The folder that the app keeps for it. */
+  managedDir?: string;
+  /** The path of its CLAUDE.md or AGENTS.md, if it has one. */
+  instructions?: string;
+  /** The names of the skills in its folder. */
+  skills: string[];
+}
+
 /** InspectedFolder is project.inspect's result. */
 export interface InspectedFolder {
   /** The folder, absolute and with symlinks resolved. */
@@ -7154,26 +7211,6 @@ export interface UsageBucket {
   cacheWrite1hCostUsd: number;
   /** How much more it would have cost without the cache. */
   cacheSavingsUsd: number;
-}
-
-/** WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it. */
-export interface WorkspaceSummary {
-  id: string;
-  name: string;
-  projectIds: string[];
-  /** The user's own folder that it was made from, if it was. */
-  rootPath?: string;
-  /** That folder is not there now: it was moved or renamed. */
-  rootMissing?: boolean;
-  createdAt?: string;
-  /** Where its new threads start: a project's id, or workspace for its own folder, which is rootPath, or managedDir without one. */
-  defaultPrimary?: string;
-  /** The folder that the app keeps for it. */
-  managedDir?: string;
-  /** The path of its CLAUDE.md or AGENTS.md, if it has one. */
-  instructions?: string;
-  /** The names of the skills in its folder. */
-  skills: string[];
 }
 
 /** WorkspaceListResult is workspace.list's result. */

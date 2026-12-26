@@ -6,12 +6,6 @@
         "whyUnavailable"
       ],
       "args": {
-        "command": {
-          "required": true
-        },
-        "name": {
-          "required": true
-        },
         "project": {
           "context": "project"
         }
@@ -1809,6 +1803,21 @@
       }
     },
     "project.add": {},
+    "project.added": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "answer": {
+          "required": true
+        },
+        "dialog": {
+          "required": true
+        },
+        "window": {
+          "required": true
+        }
+      }
+    },
     "project.delete": {
       "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
       "confirmLabel": "Delete",

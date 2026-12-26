@@ -14,6 +14,7 @@ import { composeLike, openNewThreadPicker } from "@/stores/compose";
 import { canMoveThread, openThreadPicker } from "@/stores/movePicker";
 import { openPublishDialog } from "@/stores/publish";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
+import { openActionEditor } from "@/stores/actionDialog";
 import { allSurfaces } from "@/stores/plugins";
 import { presentPromptHistory } from "@/stores/historyComposers";
 import { canSaveFile } from "@/stores/fileEdit";
@@ -239,7 +240,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open", "file.write"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -524,9 +525,10 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   [SNOOZE_DEFAULT]: () => presentSnoozeDefault(getUiContext().activeThreadId),
   // The Add Project dialog; its tabs call ProjectService.Register (project.add's CLI form with
   // a folder), stream ProjectService.Clone (project.add's CLI form with a repo), or invoke
-  // project.new. project.add's optional path and repo are never prompted for.
-  "project.add": () => {
-    openAddProject();
+  // project.new. project.add's optional path and repo are never prompted for, nor the tab it
+  // opens on (from), which a chord may name.
+  "project.add": (args) => {
+    openAddProject(args?.from === "github" || args?.from === "new" ? args.from : "local");
     return true;
   },
   // The New tab invokes project.new itself; from the palette it opens the dialog there.
@@ -539,6 +541,14 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "project.publish": () => openPublishDialog(getUiContext().activeProjectId),
   // The New workspace dialog (a name and its projects); it invokes workspace.new.
   "workspace.new": () => openNewWorkspaceDialog(),
+  // The action editor for a new action of the active project; it invokes action.add. Given a name
+  // or a command (a chord of the user's), the command runs as it is.
+  "action.add": (args) => {
+    const ctx = getUiContext();
+    if (args?.name || args?.command || !ctx.activeProjectId) return false;
+    openActionEditor({ mode: "new", projectId: ctx.activeProjectId, from: ctx.activeThreadId ? "thread" : "projects" });
+    return true;
+  },
   // Window-local: only this window opens, without a round trip (the CLI and palette
   // reach every window through UiIntent.ShowView instead).
   "settings.open": () => toggleView("settings"),

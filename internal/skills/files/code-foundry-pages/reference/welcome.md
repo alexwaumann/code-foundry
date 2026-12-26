@@ -29,7 +29,8 @@ What the page does, so you can answer questions about it:
 - **Step 1 bubbles** send their sentence to this thread as the user's message (`thread.send`);
   a sent bubble shows follow-ups (theme settings, open memories, reset memory). Pencil bubbles
   stage the words in the composer (`composer.stage`) for the user to finish.
-- **Step 2**: Add a project opens the Add Project dialog (`project.add`). This thread has no
+- **Step 2**: Add a project opens the Add Project dialog (`project.add`) and waits for it; the
+  page shows the project from its watch of project.list. This thread has no
   project and keeps none: new threads use the project.
 - **Step 3** unlocks once a project exists. Run the demo sends one sentence naming the project
   (name and id) and asking you to start three read-only threads on it

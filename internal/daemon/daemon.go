@@ -49,7 +49,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
-	"github.com/alexwaumann/code-foundry/internal/savedialog"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/skills"
@@ -62,6 +61,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	packages "github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -205,9 +205,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// What each window's sidebar draws, for thread.next; a window that goes takes its own.
 	orders := sidebar.New(clients)
 	defer clients.OnChange(orders.Prune)()
-	// The save dialogs of file.write --save-as, in the window in front; one that goes ends its own.
-	dialogs := savedialog.New(clients, pageapi.UserWait)
+	// The save dialogs of file.write --save-as and the Add Project dialogs of a page's project.add,
+	// in the window in front; one that goes ends its own.
+	dialogs := windowdialog.New[string](clients, pageapi.UserWait, command.SaveDialogWords)
 	defer clients.OnChange(dialogs.Prune)()
+	addProjectDialogs := windowdialog.New[command.AddedProject](clients, pageapi.UserWait, command.AddProjectDialogWords)
+	defer clients.OnChange(addProjectDialogs.Prune)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
@@ -398,8 +401,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
 	pluginAPI.WithPages(pageAPI)
 	if err := all.Register(commands, all.Deps{
-		Sidebar:     orders,
-		SaveDialogs: dialogs,
+		Sidebar:           orders,
+		SaveDialogs:       dialogs,
+		AddProjectDialogs: addProjectDialogs,
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},

@@ -17,6 +17,10 @@ const actionRunsFreely = "From then on threads run it outside the sandbox withou
 
 func addActionAsk(d ActionDeps) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
+		if missingAction(a) != nil {
+			// Nothing is added: the action editor opens, or the call fails, in Run.
+			return nil, nil
+		}
 		projectID, err := actionProject(ctx, d, c, a)
 		if err != nil {
 			return nil, err

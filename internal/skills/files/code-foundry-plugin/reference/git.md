@@ -131,6 +131,17 @@ user's work, or speaks for them, asks first in the app's dialog: `project.remove
 `project.delete`, `workspace.remove`, and `workspace.edit` that takes a project out. So do
 `action.add` and `action.edit` from an HTML page, which save a command that runs later.
 
+What a call leaves out that one of the app's dialogs asks for, the user fills in there, when the
+call comes from a click in your page: `project.add` with neither `path` nor `repo` (the Add
+Project dialog, on the tab `from` names), `workspace.new` with neither `projects` nor `root`, and
+`action.add` without `name` or `command`, or `action.edit` with only `action` (the action editor).
+`project.add` waits for the user and resolves with the project, a `workspace` they made from a
+folder of repositories, or `cancelled`; a clone that outlasts the call ends it as `running`, and
+your watch of "project.list" gets the project once it is added. The others resolve at once with
+nothing, and what the user saves shows in your watches. From your process, with no click,
+`project.add` is refused (`gesture`) and the others fail on what they left out, so that no
+dialog comes up unasked.
+
 ## Uncommitted files
 
 "diff.get" with `base: "HEAD"` has the files of a checkout that differ from HEAD, as the app's

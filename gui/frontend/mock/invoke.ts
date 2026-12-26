@@ -80,6 +80,11 @@ export type CallContext = UiContext & {
    * Only the plugin store sets it, from the tab (PageCaller.file); nothing on the wire has it.
    */
   viewFile?: string;
+  /**
+   * Context.AfterClick: a page's act that the page's own click started, which may open the app's
+   * dialogs. Only the plugin store sets it, for that act alone; nothing on the wire has it.
+   */
+  afterClick?: boolean;
 };
 
 /** The abort signal of a call's request, when it came over CommandService.Invoke. */
@@ -163,6 +168,16 @@ export function viewOf(ctx: UiContext | undefined, real: string): boolean {
 /** Context.ViewFile of a Run's context: "" but for a plugin's view of a File tab. */
 export function viewFile(ctx: UiContext | undefined): string {
   return (ctx as Partial<CallContext> | undefined)?.viewFile ?? "";
+}
+
+/** Context.AfterClick of a call's context: a page's act that the page's own click started. */
+export function afterClick(ctx: UiContext | undefined): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.afterClick ?? false;
+}
+
+/** Context.OpensDialogs: the window's own controls, or a page's act from a click, open the dialog of what they left out. */
+export function opensDialogs(ctx: UiContext | undefined): boolean {
+  return fromWindow(ctx) || (afterClick(ctx) && (ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN));
 }
 
 /** Context.ByUser of a Run's context: the window's own controls, or a CLI that no thread runs. */

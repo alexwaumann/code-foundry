@@ -157,19 +157,33 @@ Projects, their checkouts, and what is in them.
 | `project.list` ᴿ | project | Projects, with their default branch, remotes, and what GitHub has of their repository (`activity`). A repository that is no project's is not in it. | `project.get`, `repo.activity` |
 | `project.open` | project, worktree (with its project), workspace, pane, focus | Open the Projects page, at a project, one of its worktrees, or a workspace. | `ui.focus.project`, `view.projects` |
 | `project.new` | **name** | Start an empty project. | `project.create` |
-| `project.add` | path or repo | Add a folder, or clone a repository first. With neither, ask the user. | `project.clone` |
+| `project.add` | path or repo, from | Add a folder, or clone a repository first. With neither, ask the user in the Add Project dialog, on the tab that `from` names; a page's call from a click waits for what they add. | `project.clone` |
 | `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. Without an owner and a visibility, the app's own dialog asks the user. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
 | `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too. | `project.unregister` |
 | `project.delete` ⚿ | project | Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. |  |
 
+`project.add` without a folder or a repository opens the Add Project dialog, as the app's own Add project does. A page's
+call from a click waits for the user there, as `file.write` with `save-as` does: the window in front shows it, and the
+call answers with what the user added, the project as `project.list` has it or a `workspace` as `workspace.list` has
+it (a folder of repositories), or `cancelled` when they closed it. A clone may take longer than the call lives: the
+call then ends as `running`, the dialog goes on, and `project.list` shows the project once it is added. A second call
+while the dialog is up is `too-many`; a window that closes or reloads ends the call as `unavailable`. A page's call
+without a click is refused (`gesture`), so that no dialog comes over what the user does. The CLI and a thread open the
+dialog and do not wait. The window answers with `project.added`, which counts only from that window, for that dialog.
+
+A call that leaves out what one of the app's dialogs asks for opens that dialog, from a page's click only, and answers
+at once with nothing: `workspace.new` with no projects and no root (the New Workspace dialog), `action.add` without a
+name or a command and `action.edit` with only the action (the action editor). What the user saves there, the page sees
+in its watch. Any other caller gets the error for what it left out.
+
 ### workspace
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `workspace.list` ᴿ | workspace | The user's workspaces: projects that threads work in together. | `workspace.get` |
-| `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. | `project.add-workspace` |
+| `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. With neither, a click opens the New Workspace dialog. | `project.add-workspace` |
 | `workspace.edit` ⚿ | **workspace**, add-project, remove-project, primary, root | Change what is in a workspace. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
 | `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |
 | `workspace.remove` ⚿ | **workspace** | Forget a workspace. |  |
@@ -258,8 +272,8 @@ and the window answers with `file.picked`, which counts only from that window, f
 | `action.list` ᴿ | project, action, thread, trigger | The actions of one project or of all, each with the last time it ran: by anybody, or in one thread, or of one kind. | `action.get` |
 | `action.runs` ᴿ | project, thread, worktree, run | The runs of one project's actions or of all, newest first, those that ended too. | `action.run.list`, `action.run.get` |
 | `action.output` ᴿ | **run**, before, limit | What a run printed. Followed, it ends with the run and has its exit code. | `action.run.output`, `action.wait` |
-| `action.add` ⚿ | **name**, **command**, project, icon, mode, on-worktree-create | Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. |  |
-| `action.edit` ⚿ | **action**, project, name, command, icon, mode, on-worktree-create, position | Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. |  |
+| `action.add` ⚿ | name, command, project, icon, mode, on-worktree-create | Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. Without a name or a command, a click opens the action editor. |  |
+| `action.edit` ⚿ | **action**, project, name, command, icon, mode, on-worktree-create, position | Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a click opens the action editor on it. |  |
 | `action.remove` | **action**, project | Remove an action from its project. |  |
 | `action.run` | **action**, thread, worktree, mode (terminal / background), wait, *place* | Run an action. |  |
 | `action.stop` | **run** | Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. | `action.run.stop` |

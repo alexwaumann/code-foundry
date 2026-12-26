@@ -6,13 +6,12 @@
       "kind": "action",
       "category": "Action",
       "asks": true,
-      "description": "Add an action to a project: a command line run as `$SHELL -lc \u003ccommand\u003e` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured.",
+      "description": "Add an action to a project: a command line run as `$SHELL -lc \u003ccommand\u003e` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured. Without a name or a command, a page's call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the action once the user saves it.",
       "args": [
         {
           "name": "name",
           "type": "string",
           "description": "Name, unique in the project (ignoring case)",
-          "required": true,
           "positional": true,
           "values": []
         },
@@ -20,7 +19,6 @@
           "name": "command",
           "type": "string",
           "description": "Command line (may span lines)",
-          "required": true,
           "values": []
         },
         {
@@ -102,7 +100,7 @@
       "kind": "action",
       "category": "Action",
       "asks": true,
-      "description": "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.",
+      "description": "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a page's call from a click opens the action editor on it in the app and answers at once, with nothing: action.list shows the change once the user saves it.",
       "args": [
         {
           "name": "action",
@@ -8774,7 +8772,7 @@
       "title": "Add Project",
       "kind": "action",
       "category": "Project",
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app, on the tab that --from names. A page's call from a click then waits until the user adds something there or closes it, and answers with what was added, or cancelled. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A page's call without a click is refused.",
       "args": [
         {
           "name": "path",
@@ -8788,6 +8786,16 @@
           "type": "string",
           "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo",
           "values": []
+        },
+        {
+          "name": "from",
+          "type": "enum",
+          "description": "Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project",
+          "values": [
+            "folder",
+            "github",
+            "new"
+          ]
         }
       ],
       "result": [
@@ -8801,8 +8809,62 @@
         "registeredAt",
         "error",
         "originPath",
-        "includeIgnored"
+        "includeIgnored",
+        "workspace",
+        "workspace.id",
+        "workspace.name",
+        "workspace.projectIds",
+        "workspace.rootPath",
+        "workspace.rootMissing",
+        "workspace.createdAt",
+        "workspace.defaultPrimary",
+        "workspace.managedDir",
+        "workspace.instructions",
+        "workspace.skills",
+        "cancelled"
       ]
+    },
+    {
+      "name": "project.added",
+      "title": "Answer the Add Project Dialog",
+      "kind": "action",
+      "category": "Project",
+      "internal": "window",
+      "description": "The window's answer to the Add Project dialog that a page's project.add had it show: the project or the workspace that the user added, or that they closed it.",
+      "args": [
+        {
+          "name": "dialog",
+          "type": "string",
+          "description": "The dialog's id, the ShowView's id",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "window",
+          "type": "string",
+          "description": "The window that answers: its events stream's client id",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "answer",
+          "type": "enum",
+          "description": "What became of the dialog",
+          "required": true,
+          "values": [
+            "project",
+            "workspace",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "description": "With project or workspace: the id of the one that the user added",
+          "values": []
+        }
+      ],
+      "result": []
     },
     {
       "name": "project.delete",
@@ -17750,7 +17812,7 @@
       "title": "New Workspace",
       "kind": "action",
       "category": "Workspace",
-      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay).",
+      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: workspace.list shows the workspace once the user saves it.",
       "args": [
         {
           "name": "name",

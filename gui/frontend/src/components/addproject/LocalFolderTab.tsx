@@ -94,7 +94,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     try {
       const project = await registerFolder(p);
       noticeAdded({ title: `Added ${project.name}` });
-      finishAddProject();
+      finishAddProject({ project: project.id });
       selectAddedProject(project.id);
     } catch (err) {
       setError(errorMessage(err));
@@ -110,12 +110,12 @@ export function LocalFolderTab({ active }: { active: boolean }) {
       if (as === "workspace") {
         const w = await addFolderAsWorkspace(choice.typed);
         noticeAdded({ title: `Added workspace ${w.name}` });
-        finishAddProject();
+        finishAddProject({ workspace: w.id });
         showAddedWorkspace(w.id);
       } else {
         const project = await registerFolder(choice.typed);
         noticeAdded({ title: `Added ${project.name}` });
-        finishAddProject();
+        finishAddProject({ project: project.id });
         selectAddedProject(project.id);
       }
     } catch (err) {

@@ -2,7 +2,7 @@ import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { inspectFolder, registerProject, type AddedProjectView, type FolderInfoView } from "@/api/addProject";
 import { errorMessage } from "@/api/stream";
-import { invokeConfirmed, refreshCommands } from "./commands";
+import { invokeConfirmed, refreshCommands, runCommandForResult } from "./commands";
 import { requestChoice, requestConfirm } from "./confirm";
 import { deleteProject, type CreatedProject } from "./publish";
 import { useProjectsStore } from "./projects";
@@ -26,31 +26,46 @@ interface AddProjectState {
   /** What the New tab is doing; while it creates or publishes, the dialog cannot be closed. */
   busy: NewProjectBusy;
   /**
-   * The dialog was opened by project.add's intent (a page in a thread, or the CLI): what it
+   * The dialog was opened by project.add's intent (a page's click, a thread or the CLI): what it
    * adds is not shown on the Projects page, so the window stays where it is. Kept until the
    * next open.
    */
   stay: boolean;
+  /** The daemon's dialog that a page's project.add waits for, answered once (answerAsked). */
+  asked: AddProjectAsk | null;
 }
+
+/** What a page's project.add from a click asks this window: its dialog's id, and this window. */
+export interface AddProjectAsk {
+  id: string;
+  window: string;
+}
+
+/** What the user added in the dialog, which a page's project.add waits for. */
+export type AddedInDialog = { project: string } | { workspace: string };
 
 /** The New tab's call in flight: project.new, project.publish, or none. */
 export type NewProjectBusy = "create" | "publish" | null;
 
-export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false }));
+export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false, asked: null }));
 
 export interface OpenAddProjectOptions {
   /** Do not move the window to what gets added (see AddProjectState.stay). */
   stay?: boolean;
+  /** A page's project.add waits for what the user adds (AddProjectState.asked). */
+  asked?: AddProjectAsk;
 }
 
 /**
  * Opens the Add Project dialog (project.add's presenter; project.new opens it on New), on
  * Local folder unless the caller says. Deferred, so that a
- * palette closing after its presenter ran does not take focus back from the dialog.
+ * palette closing after its presenter ran does not take focus back from the dialog. A page that
+ * waited for the dialog it replaces hears that nothing was added there.
  */
-export function openAddProject(tab: AddProjectTab = "local", { stay = false }: OpenAddProjectOptions = {}): void {
+export function openAddProject(tab: AddProjectTab = "local", { stay = false, asked }: OpenAddProjectOptions = {}): void {
   queueMicrotask(() => {
-    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, created: null, busy: null, stay }));
+    answerAsked();
+    useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, created: null, busy: null, stay, asked: asked ?? null }));
   });
 }
 
@@ -106,13 +121,30 @@ export function finishNewProject(seq: number, project: CreatedProject, descripti
   const s = useAddProjectStore.getState();
   if (!s.open || s.seq !== seq) return;
   noticeAdded({ title: `Created ${project.name}`, ...(description ? { description } : {}) });
-  finishAddProject();
+  finishAddProject({ project: project.id });
   selectAddedProject(project.id);
 }
 
-/** Closes the dialog keeping what it made (a project added, created, kept or published). */
-export function finishAddProject(): void {
+/**
+ * Closes the dialog keeping what it made (a project added, created, kept or published), and
+ * tells a page that waited for it what that was: without `added`, that nothing was added.
+ */
+export function finishAddProject(added?: AddedInDialog): void {
   useAddProjectStore.setState({ open: false });
+  answerAsked(added);
+}
+
+/**
+ * Answers the dialog that a page waits for (project.added), once. An answer after the page
+ * stopped waiting changes nothing: what the dialog added is in project.list all the same.
+ */
+function answerAsked(added?: AddedInDialog): void {
+  const asked = useAddProjectStore.getState().asked;
+  if (!asked) return;
+  useAddProjectStore.setState({ asked: null });
+  const answer: Record<string, string> =
+    added === undefined ? { answer: "cancelled" } : "project" in added ? { answer: "project", id: added.project } : { answer: "workspace", id: added.workspace };
+  void runCommandForResult("project.added", { dialog: asked.id, window: asked.window, ...answer }, { quiet: true, expected: () => true });
 }
 
 /**

@@ -94,9 +94,13 @@ export function checkedArgs(name: string, json: string, thread?: string, plugin?
   return args;
 }
 
-/** Who calls: the context the command runs with, and the file of the File tab of a plugin's view (Context.ViewFile), which only the plugin store says. */
-export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string };
-const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {});
+/**
+ * Who calls: the context the command runs with, the file of the File tab of a plugin's view
+ * (Context.ViewFile), and whether the page's click started the act (Context.AfterClick), which
+ * only the plugin store says.
+ */
+export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string; afterClick?: boolean };
+const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {}, by.afterClick ? { afterClick: true } : {});
 
 /** An action that is done, or that asks first. */
 export interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
@@ -198,7 +202,7 @@ export function running(world: World, name: string, args: Args, by: By, said: bo
 /** CallFrontend for the actions of plugins' pages: what one asks is an answer, and the user's comes with a second call. */
 export function pluginPageActions(world: World) {
   const questions = new Map<string, { of: string; run: Run }>();
-  return async ({ view, thread, file }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
+  return async ({ view, thread, file }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved"> & Partial<Pick<CallFrontendRequest, "interactive">>, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
     const args = checkedArgs(req.command, req.argsJson, thread, view.split("/")[0]);
     const of = JSON.stringify([view, req.command, args]);
     const answered = questions.get(req.confirmationId);
@@ -207,7 +211,8 @@ export function pluginPageActions(world: World) {
       questions.delete(req.confirmationId);
       if (!req.approved) return {};
     }
-    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "", ...(file && { viewFile: file }) }, req.yes);
+    // The window says whether the user's click started it (CallFrontendRequest.interactive).
+    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "", ...(file && { viewFile: file }), ...(req.interactive && { afterClick: true }) }, req.yes);
     // One that has begun runs to its end and says how that was, though its page has gone.
     try {
       const { question, result = {} } = await run(req.approved, signal);

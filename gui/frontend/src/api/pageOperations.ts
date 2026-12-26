@@ -47,8 +47,8 @@ export const userWaitMs = 600000;
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
   ["action.add", {
     kind: "action", watch: false, needs: "", args: {
-      name: { type: "string", required: true },
-      command: { type: "string", required: true },
+      name: { type: "string", required: false },
+      command: { type: "string", required: false },
       icon: { type: "string", required: false, values: ["play", "test", "lint", "configure", "build", "debug"] },
       mode: { type: "string", required: false, values: ["terminal", "background"] },
       onWorktreeCreate: { type: "boolean", required: false },
@@ -1081,6 +1081,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, takesMs: 960000, needs: "", args: {
       path: { type: "string", required: false },
       repo: { type: "string", required: false },
+      from: { type: "string", required: false, values: ["folder", "github", "new"] },
     },
     argsLimit: 8192,
     changes: ["pr.get", "pr.list", "project.list", "worktree.list"],

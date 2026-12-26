@@ -1,24 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectView } from "@/api/project";
-import { finishAddProject, noticeAdded, openAddProject, selectAddedProject, showAddedWorkspace, useAddProjectStore } from "./addProject";
+import { closeAddProject, finishAddProject, noticeAdded, openAddProject, selectAddedProject, showAddedWorkspace, useAddProjectStore } from "./addProject";
 import { useProjectsStore } from "./projects";
 import { showProjectOnProjectsPage, showWorkspacePage } from "./projectsPage";
 
 vi.mock("./projectsPage", () => ({ showWorkspacePage: vi.fn(), showProjectOnProjectsPage: vi.fn(() => true) }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
+// The commands that the dialog runs: project.added, the answer to a page that waits.
+const ran = vi.hoisted(() => [] as { name: string; args: Record<string, string> }[]);
+vi.mock("./commands", () => ({
+  invokeConfirmed: vi.fn(),
+  refreshCommands: vi.fn(),
+  runCommandForResult: (name: string, args: Record<string, string>) => {
+    ran.push({ name, args });
+    return Promise.resolve({ message: "", resultJson: "" });
+  },
+}));
 
 const project = (id: string): ProjectView => ({ id, path: `/Users/dev/src/${id}`, name: id, defaultBranch: "main", githubSlug: "", remotes: [], git: true, worktrees: [] });
 
 /** What a dialog tab does once its project is added (LocalFolderTab, GitHubTab, NewTab). */
 const added = (id: string) => {
-  finishAddProject();
+  finishAddProject({ project: id });
   selectAddedProject(id);
 };
 
 describe("what the Add Project dialog shows once a project is added", () => {
   beforeEach(() => {
-    useAddProjectStore.setState({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false });
+    useAddProjectStore.setState({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false, asked: null });
     useProjectsStore.setState({ byId: {}, order: [] });
   });
   afterEach(() => {
@@ -94,5 +104,39 @@ describe("noticeAdded", () => {
     noticeAdded({ title: "Added api" });
     if (toasted) expect(notify).toHaveBeenCalledWith({ level: "success", title: "Added api" });
     else expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("a page's project.add that waits for the dialog", () => {
+  const asked = { id: "d1", window: "w1" };
+  beforeEach(async () => {
+    ran.length = 0;
+    useAddProjectStore.setState({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false, asked: null });
+    openAddProject("github", { stay: true, asked });
+    await Promise.resolve();
+  });
+
+  it.each([
+    ["a project", { project: "web" }, { answer: "project", id: "web" }],
+    ["a workspace", { workspace: "w-1" }, { answer: "workspace", id: "w-1" }],
+  ] as const)("hears of %s that the user added, once", (_what, what, answer) => {
+    finishAddProject(what);
+    finishAddProject(what);
+    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", ...answer } }]);
+    expect(useAddProjectStore.getState().asked).toBeNull();
+  });
+
+  it("hears that nothing was added when the user closes the dialog", () => {
+    closeAddProject();
+    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", answer: "cancelled" } }]);
+  });
+
+  it("hears that nothing was added there when the dialog opens again for something else", async () => {
+    openAddProject("local");
+    await Promise.resolve();
+    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", answer: "cancelled" } }]);
+    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", asked: null });
+    finishAddProject({ project: "web" });
+    expect(ran).toHaveLength(1);
   });
 });

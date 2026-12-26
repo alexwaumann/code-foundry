@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useActionDialogStore } from "./actionDialog";
 import { useAddProjectStore } from "./addProject";
+import { useNewWorkspaceDialogStore } from "./workspaceActions";
 import { useUiStore } from "./ui";
 import { setSettingsPage, showView, startViewSync, toggleView, useViewsStore } from "./views";
 import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
+
+// This window's events stream, which a ShowView may name.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
 
@@ -66,6 +71,33 @@ describe("showView", () => {
     expect(showView("project.add")).toBe(true);
     await Promise.resolve();
     expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", stay: true });
+  });
+
+  it("\"project.add\" from a page's click opens on the tab asked, only in the window named, which answers the page", async () => {
+    useAddProjectStore.setState({ open: false, tab: "local", stay: false, asked: null });
+    expect(showView("project.add", { tab: "github", id: "d1", window: "w2" })).toBe(true);
+    await Promise.resolve();
+    expect(useAddProjectStore.getState().open).toBe(false);
+    expect(showView("project.add", { tab: "github", id: "d1", window: "w1" })).toBe(true);
+    await Promise.resolve();
+    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "github", stay: true, asked: { id: "d1", window: "w1" } });
+  });
+
+  it("\"workspace.new\" and \"action.add\" and \"action.edit\" open their dialogs", async () => {
+    useNewWorkspaceDialogStore.setState({ open: false });
+    useActionDialogStore.setState({ editor: null });
+    expect(showView("workspace.new")).toBe(true);
+    await vi.waitFor(() => {
+      expect(useNewWorkspaceDialogStore.getState().open).toBe(true);
+    });
+    expect(showView("action.add", { project: "r1" })).toBe(true);
+    await vi.waitFor(() => {
+      expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects" });
+    });
+    expect(showView("action.edit", { action: "a-1", project: "r1" })).toBe(true);
+    await vi.waitFor(() => {
+      expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects" });
+    });
   });
 });
 

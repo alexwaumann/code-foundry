@@ -14,7 +14,7 @@ import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
 import { DATA, daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
-import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
+import { afterClick, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
@@ -51,7 +51,7 @@ import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
 import { SidebarOrders } from "./sidebarOrders";
-import { MockSaveDialogs } from "./saveDialogs";
+import { MockWindowDialogs, type AddProjectAnswer, type SaveDialogAnswer } from "./windowDialogs";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -1526,8 +1526,10 @@ export class World {
   });
   /** Each window's sidebar order, which thread.next goes by (internal/sidebar); one of a window that went is dropped at its next use. */
   readonly sidebarOrders = new SidebarOrders(() => this.clients.front());
-  /** The save dialogs of file.write --save-as, in the window in front (internal/savedialog). */
-  readonly saveDialogs = new MockSaveDialogs(this.clients);
+  /** The save dialogs of file.write --save-as, in the window in front (internal/windowdialog). */
+  readonly saveDialogs = new MockWindowDialogs<SaveDialogAnswer>(this.clients);
+  /** The Add Project dialogs that a page's project.add from a click waits for, in the window in front. */
+  readonly addProjectDialogs = new MockWindowDialogs<AddProjectAnswer>(this.clients);
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */
@@ -6717,7 +6719,7 @@ export class World {
     // A yes up front does not count for consent, nor from a caller that does not say who it is.
     if (answer === "yes" && (decl?.consent || isUnnamed)) answer = false;
     const confirmed = answer !== false;
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal, ...(viewFile(ctx) && { viewFile: viewFile(ctx) }) };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal, ...(viewFile(ctx) && { viewFile: viewFile(ctx) }), ...(afterClick(ctx) && { afterClick: true }) };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.

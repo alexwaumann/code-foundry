@@ -238,6 +238,12 @@ type Context struct {
 	// only for a file that pages may read. Nothing on the wire has it, so a window, the CLI, an HTML
 	// page and a plugin's own process never do.
 	ViewFile string
+	// AfterClick: a page's act that the window saw the page's own click or key start just
+	// before, within the minute that one click lets a page act (pageGesture). Only the plugin
+	// store sets it, for that act alone; nothing on the wire has it. A plugin's process, which a
+	// page's call may start, never has it, nor does what a command runs on its own (asker).
+	// Not quite always a press: a view's file.edit, which hands in its text unpressed, has it too.
+	AfterClick bool
 }
 
 // ViewOf reports whether a plugin's view asks about the file of its own File tab: real, where
@@ -251,7 +257,7 @@ func (c Context) ViewOf(real string) bool {
 // for the user, the window, a page or a plugin. What it said it is about stays.
 func (c Context) ByAgent(thread string) Context {
 	c.Window, c.Agent, c.Thread = false, true, thread
-	c.Origin, c.ActiveView = OriginCLI, ""
+	c.Origin, c.ActiveView, c.AfterClick = OriginCLI, "", false
 	return c
 }
 
@@ -311,6 +317,14 @@ func (c Context) AskingThread() string {
 // whatever it says. The window says itself what it does for a page or a plugin, which are not.
 func (c Context) FromWindow() bool {
 	return c.Window && c.Origin == originApp && c.ActiveView != ""
+}
+
+// OpensDialogs reports whether a call that leaves out what one of the app's dialogs asks for
+// opens that dialog in the window: the window's own controls, or a page's act just after the
+// user's click (AfterClick). Any other caller gets the error for what it left out, so that a
+// script or a thread that forgot an argument never puts a dialog in front of the user.
+func (c Context) OpensDialogs() bool {
+	return c.FromWindow() || !c.Agent && c.AfterClick && (c.Origin == OriginPage || c.Origin == OriginPlugin)
 }
 
 // SenderThread is the thread that a message, a stop or a request comes from; "" for the user or

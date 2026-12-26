@@ -95,6 +95,9 @@ type ActionDeps struct {
 	// Layout is the window shell's layout: a terminal run gets a tab in it (openTerminalTab).
 	// Nil: no tab.
 	Layout layoutstore.Store
+	// Windows hears of the action editor that action.add without a name or a command, and
+	// action.edit with only the action, open (openDialog). Nil: they never open it.
+	Windows Emitter
 }
 
 // actionIcons maps the icon names the commands take to the proto enum; the first is
@@ -216,11 +219,14 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			Title: "Add Action",
 			Description: "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with " +
 				"CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, " +
-				"or with --mode background runs in the background with its output captured.",
+				"or with --mode background runs in the background with its output captured. Without a name or a command, a page's " +
+				"call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the " +
+				"action once the user saves it.",
 			Category: "Action",
 			Args: []ArgSpec{
-				{Name: "name", Type: String, Required: true, Positional: true, Description: "Name, unique in the project (ignoring case)"},
-				{Name: "command", Type: String, Required: true, Description: "Command line (may span lines)"},
+				// Both are needed, as missingAction says, but for a call that opens the editor.
+				{Name: "name", Type: String, Positional: true, Description: "Name, unique in the project (ignoring case)"},
+				{Name: "command", Type: String, Description: "Command line (may span lines)"},
 				withDefault(iconArg, "play"),
 				withDefault(modeArg, "terminal"),
 				{Name: "on-worktree-create", Type: Bool, Default: "false", Description: "Also run (in the background) when a new thread creates its worktree"},
@@ -230,9 +236,19 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			WhyUnavailable: whyNoProject,
 			Asks:           addActionAsk(d),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				missing := missingAction(a)
+				if missing != nil && !c.OpensDialogs() {
+					return Result{}, missing
+				}
 				projectID, err := actionProject(ctx, d, c, a)
 				if err != nil {
 					return Result{}, err
+				}
+				if missing != nil {
+					if openDialog(d.Windows, c, ViewActionAdd, map[string]string{"project": projectID}) {
+						return Result{}, nil
+					}
+					return Result{}, missing
 				}
 				act, err := d.Action.Create(ctx, CreateActionParams{
 					ProjectID: projectID, Name: a.String("name"), Command: a.String("command"), Icon: actionIcon(a.String("icon")),
@@ -245,13 +261,15 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 		},
 		Command{
-			Name:        "action.edit",
-			Page:        &PageAction{Changes: []string{"action.list"}},
-			JSON:        actionJSON,
-			NoPalette:   true,
-			Title:       "Edit Action",
-			Description: "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position.",
-			Category:    "Action",
+			Name:      "action.edit",
+			Page:      &PageAction{Changes: []string{"action.list"}},
+			JSON:      actionJSON,
+			NoPalette: true,
+			Title:     "Edit Action",
+			Description: "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. " +
+				"With only the action, a page's call from a click opens the action editor on it in the app and answers at once, " +
+				"with nothing: action.list shows the change once the user saves it.",
+			Category: "Action",
 			Args: []ArgSpec{
 				refArg,
 				{Name: "name", Type: String, Description: "New name"},
@@ -300,6 +318,9 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					req.Position = &p
 				}
 				if req.Name == nil && req.Command == nil && req.Icon == nil && req.InTerminal == nil && req.OnWorktreeCreate == nil && req.Position == nil {
+					if openDialog(d.Windows, c, ViewActionEdit, map[string]string{"action": act.GetId(), "project": act.GetProjectId()}) {
+						return Result{}, nil
+					}
 					return Result{}, InvalidArg("action", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position")
 				}
 				out, err := d.Action.Update(ctx, req)
@@ -775,4 +796,15 @@ func oneLine(s string) string {
 		return first + " …"
 	}
 	return first
+}
+
+// missingAction is the error of action.add without a name or a command, which a call that opens
+// the action editor leaves to the user there: the one that a required argument has (checkRequired).
+func missingAction(a Args) error {
+	for _, name := range []string{"name", "command"} {
+		if !a.Has(name) {
+			return fmt.Errorf("action.add: %w", &ArgError{Arg: name, Msg: fmt.Sprintf("missing required argument %q", name)})
+		}
+	}
+	return nil
 }

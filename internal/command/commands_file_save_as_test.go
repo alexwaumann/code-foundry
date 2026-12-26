@@ -18,9 +18,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
-	"github.com/alexwaumann/code-foundry/internal/savedialog"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -69,7 +69,7 @@ func saveAsHome(t *testing.T, wait time.Duration) (writeHome, *dialogWindows) {
 	h.reg, h.unsaved = newRegistry(), unsaved.New(nil)
 	if err := command.RegisterFileWrite(h.reg, command.FileWriteDeps{
 		Files: api.NewFilesystem(h.root, projecttest.New(nil), grants), Unsaved: h.unsaved,
-		Dialogs: savedialog.New(w, wait), Emitter: w,
+		Dialogs: windowdialog.New[string](w, wait, command.SaveDialogWords), Emitter: w,
 	}); err != nil {
 		t.Fatal(err)
 	}
