@@ -459,6 +459,10 @@ func TestPanesSurfacesStayOut(t *testing.T) {
 			if res.Collapsed != tt.fold {
 				t.Errorf("collapsed %v, want %v", res.Collapsed, tt.fold)
 			}
+			// What a caller is told is where the tab is after conform: an agent goes on from it.
+			if _, p, _ := next.FindTab(res.Tab); p == nil || p.ID != res.Pane {
+				t.Errorf("the result names pane %q for %s, which is not where it is", res.Pane, res.Tab)
+			}
 			checkMode(t, next, ModePanes, tt.name)
 		})
 	}

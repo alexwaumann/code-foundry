@@ -558,6 +558,10 @@ func (t *tx) conformSpace(sp *Space, w, h float64, res *Result, c *Conformed) {
 		if slices.ContainsFunc(others, func(tb *Tab) bool { return tb.ID == focused }) {
 			sp.Focus, np.Active = np.ID, focused
 		}
+		// The op's tab moved out with them: its result names the pane it is in now.
+		if res.Pane == p.ID && slices.ContainsFunc(others, func(tb *Tab) bool { return tb.ID == res.Tab }) {
+			res.Pane = np.ID
+		}
 		c.Moved += len(others)
 	}
 }
