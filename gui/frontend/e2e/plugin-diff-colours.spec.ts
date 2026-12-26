@@ -59,6 +59,8 @@ for (const [how, props] of Object.entries({ unified: {}, split: { split: true },
 /** The text of the find's marks, in their order. */
 const marks = (page: Page) => page.evaluate(() => [...(CSS.highlights.get("cf-page-find") ?? [])].map((range) => (range as Range).toString()).join("|"));
 
+// Haskell: its expressions take WebKit longer to compile than a small diff may wait for its colours
+// (diffPool.ts, COMPILE_MS), some of them with the v flag. TypeScript's no longer do.
 for (const [how, props] of Object.entries({ unified: {}, split: { split: true }, wrapped: { wrap: true } })) {
   test(`a small file in a language not loaded yet shows its text at once, and nothing but colour changes: ${how}`, async ({ page }) => {
     const release = await holdColours(page);
@@ -66,9 +68,9 @@ for (const [how, props] of Object.entries({ unified: {}, split: { split: true },
     await page.evaluate(([file, props]) => {
       const { diffPage } = window as unknown as { diffPage: { show: (props: object) => void; h: (...args: unknown[]) => unknown } };
       const note = diffPage.h("textarea", { "aria-label": "Note", style: { height: 60 } });
-      diffPage.show({ files: [file], inserts: [{ path: "a.ts", side: "head", line: 12, content: note }], ...props });
-    }, [changedFile("a.ts", numbered(120), numbered(120).flatMap((_, i) => (i % 6 === 2 ? [i + 1] : []))), props] as const);
-    await expect(line(page, "a.ts", 12).last()).toBeVisible();
+      diffPage.show({ files: [file], inserts: [{ path: "a.hs", side: "head", line: 12, content: note }], ...props });
+    }, [changedFile("a.hs", numbered(120), numbered(120).flatMap((_, i) => (i % 6 === 2 ? [i + 1] : []))), props] as const);
+    await expect(line(page, "a.hs", 12).last()).toBeVisible();
     await page.getByRole("textbox", { name: "Note" }).fill("Why?");
     await findInPage(page, "step2");
     await expect.poll(() => marks(page)).not.toBe("");
