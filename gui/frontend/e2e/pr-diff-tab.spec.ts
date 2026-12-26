@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { resetMock } from "./fixtures";
+import { originalDiffViews, resetMock } from "./fixtures";
 import { diffButton, openPrPageBeside, pageIn } from "./prPages";
 import { layoutState, paneOf, type LayoutNode } from "./shell";
 import { PR_PANE } from "./shell-pages";
 
 /**
- * A pull request's diff in a tab of its own (components/diff/PrDiffView.tsx) against the mock's
+ * A pull request's diff in a tab of its own, as the original draws it (components/diff/PrDiffView.tsx,
+ * one switch away while the user tries the built-in), against the mock's
  * diff (mock/prDiff.ts): where the pull request page's Diff button puts it (diff.open), that a
  * second press finds it, and that its code scrolls. What it shows in each state is
  * PrDiffView.test.tsx's.
@@ -13,6 +14,7 @@ import { PR_PANE } from "./shell-pages";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalDiffViews();
 });
 
 // #142: the mock's #145 has no head commit, which the page's read needs and the daemon always has.

@@ -368,7 +368,7 @@ test("a draft survives leaving the tab, and a long file edits through the virtua
   await expect(page.getByTestId("tab-unsaved")).toBeVisible();
 
   await diffTabButton(page).click();
-  await expect(page.getByTestId("diff-compare-bar")).toBeVisible();
+  await expect(paneWith(page, "diff").locator('[data-testid="shell-tab"][data-kind="diff"][data-active]')).toHaveCount(1);
   await expect(page.getByTestId("tab-unsaved")).toBeVisible();
   await tabs(page).filter({ hasText: "long.txt" }).click();
   await expect(status(page)).toHaveText("Unsaved");

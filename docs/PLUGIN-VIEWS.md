@@ -20,7 +20,7 @@ decision is Settled.
 | 7. Menus and dialogs of plugins | Settled, except for how dialogs look: on hold |
 | 8. Artifacts and names | Settled |
 | 11. One-time code to remove | Settled |
-| 12. Build order | Settled. Stages 1 and 2 are built, stage 3 is under way: [where it stands](#where-it-stands-2026-12-25) |
+| 12. Build order | Settled. Stages 1 and 2 are built, stage 3 is under way: [where it stands](#where-it-stands-2026-12-26) |
 | 9. Gaps, and when to close them | Settled. Those that the views need are closed (stage 2) |
 | 10. Ember's side chats | Part of 1.0.0, designed after stage 3 |
 
@@ -438,9 +438,9 @@ Ember is then on for everybody.
 ### Where it stands (2026-12-26)
 
 Stage 1 is built, except for the dialogs, which are on hold. Stage 2 is built, and so is the page bridge of PLUGIN-INTERNAL. Stage
-3 is under way: the bundled views of pull requests, diffs and files are on main. The pull request and file views are
-built-ins, with their originals one switch away for the user's trial; the other views still draw their originals unless the
-user chooses a plugin.
+3 is under way: the bundled views of pull requests, diffs and files are on main. They are the views' built-ins,
+with their originals one switch away for the user's trial; the other views still draw their originals unless the user
+chooses a plugin.
 
 | Stage | Step | Done | Left |
 | --- | --- | --- | --- |
@@ -454,7 +454,7 @@ user chooses a plugin.
 | 2 | Actions from a view | Every public action from a plugin's view: projects, worktrees, Git and actions (#1506), pull requests (#1511), threads (#1514), the window (#1519), data (#1522), plugins, terminals, pages and the app (#1536). A page waits as long as an action takes (#1529), and a view hands in its text without a click (#1535). A page's acts, of either kind, on `Command.Invoke`, with one way of asking the user (#1591, #1596, #1603, #1608), and their reply says how far the page's watches must be (#1604). An HTML page opens a plugin's view (#1600) | – |
 | 3 | Built-ins | A built-in view stays on and stands in for a plugin that is off, failed or removed (#1544). A test holds the built-ins to public names (#1538). A built-in is its view, with no show command of its own (#1571), takes once what the window kept for the original (#1573), and keeps a shown file's grant (#1564) | An entry in the map for each view, after its trial |
 | 3 | Pull requests | The bundled pull requests preview reaches parity (#1554) and is read ahead like the window's views (#1546). What core shares moved out of the pull request views (#1540). Its e2e runs against the plugin pages, measured beside the originals (#1570), and a plugin's page starts in a spare view (#1579). The bundled package is the views' built-in, named pull-requests, with the originals one switch away | The user's trial of the built-in, then the original deleted |
-| 3 | Diff | The bundled Diff Viewer reaches parity (#1543) and is one view for a checkout and a pull request (#1552). The diff views' e2e tests run against it (#1562). What core shares moved out of the diff views (#1548) | The trial, then the default, and the original deleted |
+| 3 | Diff | The bundled Diff Viewer reaches parity (#1543) and is one view for a checkout and a pull request (#1552). The diff views' e2e tests run against it (#1562). What core shares moved out of the diff views (#1548). The bundled package is the view's built-in, for Diff tabs and the pull request and commit diffs, with the originals one switch away | The user's trial of the built-in, then the originals deleted |
 | 3 | File | The bundled File Viewer draws every kind (#1551), plays video and audio itself (#1555), and shows a protected file that the user opened (#1550). The page and the code view moved out of the File tab (#1541, #1549). It says which files it is for (#1574), shows several images (#1585), has the File tab's path chips and looks (#1581), and edits in place and answers a thread's request (#1565, #1589, #1597). The bundled package is the view's built-in, for File and Gallery tabs, with the original one switch away | The user's trial of the built-in, then the original deleted |
 | 3 | Projects | What core shares moved out of the Projects pages, and the public names they lacked (#1598). `project.add` from a page waits for the dialog (#1607) | The rest of its cut, the trial, then the default, and the original deleted |
 | 3 | Ember's package, the artifacts' UI | | Not started |

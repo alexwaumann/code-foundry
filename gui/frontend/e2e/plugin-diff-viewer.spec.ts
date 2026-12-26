@@ -141,7 +141,7 @@ test("back and forward go from tab to tab, each where it was left", async ({ pag
   expect(await pages.documents()).toBe(documents);
 });
 
-test("a thread's words are in the app's band above the page, and stay while the original is drawn", async ({ page }) => {
+test("a thread's words are in the app's band above the page, and stay while the built-in stands in", async ({ page }) => {
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
@@ -153,14 +153,15 @@ test("a thread's words are in the app's band above the page, and stay while the 
   const [over, under] = [await band.boundingBox(), await page.locator(SHOWN_PAGE).boundingBox()];
   expect((over?.y ?? 0) + (over?.height ?? 0)).toBeLessThanOrEqual((under?.y ?? 0) + 1);
 
+  // The chosen page cannot run: the Diff tabs' built-in draws the tab, under the same band.
+  const builtIn = page.locator('[data-testid="plugin-surface"][data-built-in][data-kind="plugin.diff-viewer.diff"]');
   await disk("plugin.json", "{");
   await invokeAs("", "plugin.restart", { plugin: "side-viewer" });
-  await expect(page.getByTestId("diff-surface")).toBeVisible();
-  await expect(page.getByTestId("native-page")).toHaveCount(0);
+  await expect(builtIn).toBeVisible();
   await expect(band).toHaveCount(1);
   await disk("plugin.json", MANIFEST);
   await invokeAs("", "plugin.restart", { plugin: "side-viewer" });
-  await expect(page.getByTestId("diff-surface")).toHaveCount(0);
+  await expect(builtIn).toHaveCount(0);
 
   await page.getByTestId("diff-reveal").click();
   await expect(viewer(page).locator("#now")).not.toContainText("without");

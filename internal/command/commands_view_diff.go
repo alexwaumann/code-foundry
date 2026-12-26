@@ -49,7 +49,7 @@ func diffArgs() []ArgSpec {
 		{Name: "base", Type: String, Description: "The older side: " + diffSourceHelp + " (default: merge-base, where the branch left its base)"},
 		{Name: "head", Type: String, Description: "The newer side: " + diffSourceHelp + " (default: working, the files on disk)"},
 		{Name: "commit", Type: String, Description: "One commit's changes instead: a sha, branch, tag or HEAD~2, compared with its first parent. Not with --base, --head or --scope"},
-		{Name: "line", Type: Int, Description: "1-based line of the one file in --path to scroll to and mark, as --side numbers it. One that the diff does not show (unchanged and folded, or outside a pull request's patch) is not marked, and the file opens at its start"},
+		{Name: "line", Type: Int, Description: "1-based line of the one file in --path to scroll to and mark, as --side numbers it. One that the diff does not show (unchanged and folded, or outside a pull request's patch) is shown with the lines around it"},
 		{Name: "end-line", Type: Int, Description: "The last line of a range that begins at --line"},
 		{Name: "side", Type: Enum, Enum: diffSides, Default: "head", Description: "Which version of the file --line counts in: head (the newer one) or base (the older one)"},
 		notForPages(ArgSpec{Name: "scope", Type: Enum, Enum: []string{"working", "branch"}, Default: "working",

@@ -235,18 +235,20 @@ func TestCheckBuiltIns(t *testing.T) {
 	}
 }
 
-// A plugin chosen for the pull request and file views before they had built-ins keeps them after:
-// the app's own (its map, from its catalog) draw them only where nothing chosen can.
+// A plugin chosen for a view before it had a built-in keeps it after: the app's own (its map, from
+// its catalog) draw the views only where nothing chosen can.
 func TestChosenPluginKeepsItsViews(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) { o.Bundled = plugins.Bundled })
 	m := e.start()
 	e.waitState("pull-requests", plugin.StateRunning)
 	e.waitState("file-viewer", plugin.StateRunning)
+	e.waitState("diff-viewer", plugin.StateRunning)
 	dir := t.TempDir()
 	manifest := `{"name":"third","protocol":2,"version":"1.0.0","surfaces":[
 		{"id":"list","title":"List","scope":"global","provides":"prs","entry":"ui/index.html"},
 		{"id":"one","title":"One","scope":"pr","provides":"pr","entry":"ui/index.html"},
-		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html"}]}`
+		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html"},
+		{"id":"changes","title":"Changes","scope":"worktree","provides":"diff","entry":"ui/index.html"}]}`
 	for name, text := range map[string]string{"plugin.json": manifest, "ui/index.html": "<p>third</p>"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o700); err != nil {
 			t.Fatal(err)
@@ -263,12 +265,17 @@ func TestChosenPluginKeepsItsViews(t *testing.T) {
 		hostkit.ViewPRs:  {"plugin.third.list", "plugin.pull-requests.queue"},
 		hostkit.ViewPR:   {"plugin.third.one", "plugin.pull-requests.detail"},
 		hostkit.ViewFile: {"plugin.third.file", "plugin.file-viewer.file"},
+		hostkit.ViewDiff: {"plugin.third.changes", "plugin.diff-viewer.diff"},
 	} {
 		if got := m.Snapshot().DrawnBy(view, c.chosen, ""); got != c.chosen {
 			t.Errorf("%s chosen: DrawnBy = %q, want the choice", view, got)
 		}
 		if got := m.Snapshot().DrawnBy(view, "", ""); got != c.builtIn {
 			t.Errorf("%s with none chosen: DrawnBy = %q, want %q", view, got, c.builtIn)
+		}
+		// A built-in was a plugin to choose before it was built in: that choice draws it still.
+		if got := m.Snapshot().DrawnBy(view, c.builtIn, ""); got != c.builtIn {
+			t.Errorf("%s with its built-in chosen: DrawnBy = %q, want it", view, got)
 		}
 	}
 }

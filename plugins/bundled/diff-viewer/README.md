@@ -1,13 +1,12 @@
 # Diff Viewer
 
-This is a standalone page plugin that shows what the app's Diff tabs show: the changes of a
-checkout, and the diff of a pull request. It uses only the public page SDK, as any plugin can.
-The app supplies Git's answers, the theme, React, icons and the diff view. You can run the
-packaged UI without a build step.
+Code Foundry's own Diff tabs are this plugin: the changes of a checkout, and the diff of a pull
+request. It is a standalone page plugin that uses only the public page SDK, as any plugin can.
+The app supplies Git's answers, the theme, React, icons and the diff view, and the packaged UI
+runs without a build step. It comes with the app and is always on.
 
-Enable the plugin in Settings → Plugins, then choose it under **Default views** as the Diff
-viewer: one choice for the diff of a checkout and of a pull request. Right-click a Diff tab and choose **Switch to Original**
-for the app's own viewer.
+While you try it, the app keeps its earlier Diff tabs: right-click a Diff tab and choose
+**Switch to Original** for them, and **Switch to Built-in** to come back.
 
 **A checkout's changes.** Any two of the working tree, what is staged, the merge base, a branch, a
 tag and a commit. The files are beside the diff in a wide tab and above it in a narrow one, with a

@@ -72,8 +72,11 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
 /** What Escape may run besides nothing: back out of a subagent's view. */
 const ESCAPE_COMMANDS: ReadonlySet<string> = new Set(["thread.agent.up"]);
 
-/** The tabs cmd+w may close from a frame: the page's own File tab, or the thread tab its card is in. Never a terminal's. */
-const CLOSABLE_KINDS: ReadonlySet<string> = new Set(["file", "thread"]);
+/**
+ * The tabs cmd+w may close from a frame: the page's own File tab, the thread tab its card is in, or
+ * a Diff tab, of a checkout or a pull request, which its built-in draws as a page. Never a terminal's.
+ */
+const CLOSABLE_KINDS: ReadonlySet<string> = new Set(["file", "thread", "diff", "prdiff"]);
 
 /** tab.close from the frame in pane `paneId`: only that pane has the focus, and its tab is a file's or a thread's. */
 function tabCloseAllowed(paneId: string): boolean {

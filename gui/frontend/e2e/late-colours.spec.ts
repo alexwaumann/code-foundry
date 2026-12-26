@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, mockPost, mockUrl, openApp, originalFileViews, resetMock } from "./fixtures";
+import { CF, mockPost, mockUrl, openApp, originalDiffViews, originalFileViews, resetMock } from "./fixtures";
 import { holdColours, watch } from "./frames";
 import { openShellApp } from "./shell";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
@@ -28,7 +28,9 @@ const coloured = (within: Locator) => expect(within.locator("[data-content] [dat
 const plain = (within: Locator) => expect(within.locator("[data-content] [data-line] span[style*=color]")).toHaveCount(0);
 const selected = (page: Page) => page.evaluate(() => String(getSelection()));
 
+/** The original Diff tab's code; the page's late colours are plugin-diff-colours.spec.ts's. */
 async function openDiff(page: Page, style: "unified" | "split"): Promise<Locator> {
+  await originalDiffViews();
   await seed(textOf(old), textOf(now));
   await page.addInitScript((diffStyle) => { localStorage.setItem("code-foundry.codeView", JSON.stringify({ state: { diffStyle, wrap: false }, version: 1 })); }, style);
   await seedBeside("s-1", [diffTab("s-1")]);

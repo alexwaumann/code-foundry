@@ -29,6 +29,7 @@ var builtIns = map[string]BuiltIn{
 	"prs":  {Package: "pull-requests", Surface: "queue"},
 	"pr":   {Package: "pull-requests", Surface: "detail"},
 	"file": {Package: "file-viewer", Surface: "file"},
+	"diff": {Package: "diff-viewer", Surface: "diff"},
 }
 
 // BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.

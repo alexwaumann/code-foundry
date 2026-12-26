@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
+import { devPlugin } from "./devPlugin";
 import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
@@ -256,8 +256,6 @@ test("a match under a table's row numbers is brought out", async ({ page }) => {
 });
 
 test("the bundled diff viewer finds in the lines that a diff leaves out", async ({ page }) => {
-  await devPlugin("/Users/dev/src/diff-viewer", bundledPlugin("diff-viewer"));
-  await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
@@ -305,8 +303,6 @@ for (const scheme of ["dark", "light"] as const) {
       await shot(page, "file-viewer", "matchIndex");
     });
     test("the diff viewer", async ({ page }) => {
-      await devPlugin("/Users/dev/src/diff-viewer", bundledPlugin("diff-viewer"));
-      await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
       await nativePages(page);
       await openApp(page);
       await row(page, "s:s-1").click();

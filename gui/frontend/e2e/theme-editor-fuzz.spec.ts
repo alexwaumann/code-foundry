@@ -76,7 +76,7 @@ for (const width of [900, 1100, 1200, 1440]) {
 test("2: with a thread and a pane beside it, the Themes page still fits at 900px", async ({ page }) => {
   await seedBeside("s-1", [diffTab("s-1")]);
   await openShellApp(page);
-  await expect(page.getByTestId("diff-surface")).toBeVisible();
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="diff"][data-active]')).toBeVisible();
   await page.setViewportSize({ width: 900, height: 700 });
   await page.keyboard.press("Meta+Comma");
   await page.getByTestId("settings-nav-appearance").click();
