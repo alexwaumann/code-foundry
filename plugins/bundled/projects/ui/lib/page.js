@@ -35,6 +35,9 @@ function usePageScroll(key) {
         const root = document.scrollingElement ?? document.documentElement;
         let pending = kept().scroll?.[key] ?? 0;
         let ours = false;
+        // The document is shared by the pages: one without a kept place starts at the top.
+        if (pending <= 0 && root.scrollTop > 0)
+            window.scrollTo(0, 0);
         const restore = () => {
             if (pending <= 0)
                 return;
@@ -49,12 +52,17 @@ function usePageScroll(key) {
         // A place the content never reaches again is given up.
         const giveUp = window.setTimeout(() => { pending = 0; }, 2000);
         let timer = 0;
-        const save = () => void view.rememberDraft({ scroll: { ...kept().scroll, [key]: root.scrollTop } });
+        let at = root.scrollTop;
+        const save = () => {
+            timer = 0;
+            void view.rememberDraft({ scroll: { ...kept().scroll, [key]: at } });
+        };
         const onScroll = () => {
             if (ours)
                 ours = false;
             else
                 pending = 0;
+            at = root.scrollTop;
             clearTimeout(timer);
             timer = window.setTimeout(save, 150);
         };
@@ -62,23 +70,41 @@ function usePageScroll(key) {
         return () => {
             grown.disconnect();
             clearTimeout(giveUp);
-            clearTimeout(timer);
             window.removeEventListener("scroll", onScroll);
+            // A move to another page right after a scroll keeps the place too.
+            if (timer) {
+                clearTimeout(timer);
+                save();
+            }
         };
     }, [key]);
 }
-/** The list takes the keyboard as its page opens, while the page has it. */
+/**
+ * The list takes the keyboard as its page opens, while the page has it, and when the page is given
+ * it without a press. A press gives it to what was pressed: taken by the list, it would close a
+ * menu that the press had just opened.
+ */
 export function useTakesFocus(ref) {
     useEffect(() => {
+        // The focus a press brings comes in the press's own task.
+        let pressed = false;
+        const press = () => {
+            pressed = true;
+            setTimeout(() => { pressed = false; });
+        };
         const take = () => {
             const active = document.activeElement;
-            if (!active || active === document.body)
+            if (!pressed && (!active || active === document.body))
                 ref.current?.focus({ preventScroll: true });
         };
         if (document.hasFocus())
             take();
+        window.addEventListener("pointerdown", press, true);
         window.addEventListener("focus", take);
-        return () => window.removeEventListener("focus", take);
+        return () => {
+            window.removeEventListener("pointerdown", press, true);
+            window.removeEventListener("focus", take);
+        };
     }, [ref]);
 }
 /**

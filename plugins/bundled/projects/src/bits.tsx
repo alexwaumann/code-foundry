@@ -256,7 +256,7 @@ export function CopyPath({ path }: { path: string }) {
         aria-label={name}
         onClick={() => void copyText(path).then((ok) => setCopied(ok))}
       >
-        {copied ? <Check /> : <Copy />}
+        {copied ? <Check className="text-cf-success-text" data-copied="" /> : <Copy />}
       </Button>
     </Tip>
   );

@@ -41,8 +41,9 @@ export const openWith = (path: string, app: string) => void run(view.invoke("fil
 export const revealWorkspace = (workspace: string) => void run(view.invoke("file.open-in", { workspace, app: FINDER }));
 export const openWorkspaceWith = (workspace: string, app: string) => void run(view.invoke("file.open-in", { workspace, app }));
 export const showChanges = (project: string, worktree: string) => void run(view.invoke("diff.open", { project, worktree }));
-// The thread shows, and the keyboard stays on the page, as the original left it (focusPrompt: false).
-export const openThread = (thread: string) => void run(view.invoke("thread.open", { thread, focus: false }));
+// Taken there, as the original was: without focus the tab would wait behind the page's own tab
+// whenever it opens in the page's pane.
+export const openThread = (thread: string) => void run(view.invoke("thread.open", { thread, focus: true }));
 export const removeWorktree = (worktree: string) => void run(view.invoke("worktree.delete", { worktree }));
 export const publish = (project: string) => void run(view.invoke("project.publish", { project }));
 export const initGit = (project: string) => void run(view.invoke("git.init", { project }));

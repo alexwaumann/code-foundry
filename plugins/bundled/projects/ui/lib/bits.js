@@ -137,5 +137,5 @@ export function CopyPath({ path }) {
         return () => clearTimeout(id);
     }, [copied]);
     const name = copied ? "Copied" : "Copy path";
-    return (_jsx(Tip, { label: name, children: _jsx(Button, { type: "button", variant: "ghost", size: "icon-xs", tabIndex: -1, className: "copy-path size-7 shrink-0 text-cf-text-muted hover:text-cf-text", "aria-label": name, onClick: () => void copyText(path).then((ok) => setCopied(ok)), children: copied ? _jsx(Check, {}) : _jsx(Copy, {}) }) }));
+    return (_jsx(Tip, { label: name, children: _jsx(Button, { type: "button", variant: "ghost", size: "icon-xs", tabIndex: -1, className: "copy-path size-7 shrink-0 text-cf-text-muted hover:text-cf-text", "aria-label": name, onClick: () => void copyText(path).then((ok) => setCopied(ok)), children: copied ? _jsx(Check, { className: "text-cf-success-text", "data-copied": "" }) : _jsx(Copy, {}) }) }));
 }
