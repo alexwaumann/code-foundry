@@ -10,8 +10,8 @@ import { GalleryTab } from "./GalleryTab";
  * (DefaultView), else the built-in file viewer, else the app's own GalleryTab. All images or none,
  * so that one tab never mixes two viewers. `open` is the image its page has open (params.open).
  *
- * A re-open with other images is another instance of the page (gallery_target.go), so the key
- * starts its watch again.
+ * A re-open with other images is another instance of the page (gallery_target.go): DefaultView
+ * watches again with the images, and the page goes on to the new instance once it has come.
  */
 export function GalleryView({ tabId, base, images: raw, open }: { tabId: string; base: string; images: string; open: string | undefined }) {
   const paths = useMemo(() => galleryPaths(base, parseGalleryImages(raw)), [base, raw]);
@@ -28,7 +28,7 @@ export function GalleryView({ tabId, base, images: raw, open }: { tabId: string;
     [tabId],
   );
   return (
-    <DefaultView key={raw} view="file" tabId={tabId} target={`gallery:${tabId}`} images={paths} location={location} keep={keep}>
+    <DefaultView view="file" tabId={tabId} target={`gallery:${tabId}`} images={paths} location={location} keep={keep}>
       <GalleryTab base={base} images={raw} />
     </DefaultView>
   );

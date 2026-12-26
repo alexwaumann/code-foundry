@@ -63,10 +63,14 @@ function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: Pr
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 
-function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location, keep, above, notShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
+function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, location, keep, above, notShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
-  useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, tabId, ...(target && { target }) }), [watchKey, plugin, surface, context, tabId, target]);
+  // The daemon reads a gallery's images from its tab when the watch opens: other images, another
+  // watch. In place, not by a key: a new mount would first draw the old watch's page and take its
+  // document, and then give it up as that watch ends (PluginSurface.test.tsx, "a gallery").
+  const shows = images?.join("\n");
+  useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, tabId, ...(target && { target }) }), [watchKey, plugin, surface, context, tabId, target, shows]);
   const setLocation = useMemo(() => locationWrites(view, target, tabId, keep), [view, target, tabId, keep]);
   return (
     <PluginSurfaceBody
