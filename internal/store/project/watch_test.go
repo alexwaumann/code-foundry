@@ -265,7 +265,7 @@ func TestEventKeys(t *testing.T) {
 	}
 	dirs := fakeRoutes()
 	for _, tt := range tests {
-		got, _ := eventKeys(dirs, tt.path, tt.flags)
+		got, _, _ := eventKeys(dirs, tt.path, tt.flags)
 		slices.SortFunc(got, cmpJobKey)
 		slices.SortFunc(tt.want, cmpJobKey)
 		if !(len(got) == 0 && len(tt.want) == 0) && !reflect.DeepEqual(got, tt.want) {
@@ -274,36 +274,43 @@ func TestEventKeys(t *testing.T) {
 	}
 }
 
-// Only an edit in a worktree's tree takes the tree debounce window.
+// Only an edit in a worktree's tree takes the tree debounce window. Every event in a worktree's
+// files is heard of in its mark (TreeMark), also one that asks for no status; one in git's
+// own directories is not, so that the index that a status writes does not move it.
 func TestEventKeysTree(t *testing.T) {
 	const (
 		modified = fsevents.ItemModified | fsevents.ItemIsFile
 		renamed  = fsevents.ItemRenamed | fsevents.ItemIsFile
 		dirGone  = fsevents.ItemCreated | fsevents.ItemRemoved | fsevents.ItemIsDir
+		chmod    = fsevents.ItemInodeMetaMod | fsevents.ItemIsFile
 	)
 	tests := []struct {
 		name  string
 		path  string
 		flags fsevents.EventFlags
 		want  bool
+		in    string // the worktree whose mark moves
 	}{
-		{"nested file", "/h/p/internal/a/b/c.go", modified, true},
-		{"direct entry", "/h/p/README.md", modified, true},
-		{"nested worktree file", "/h/p/.claude/worktrees/agent/main.go", modified, true},
-		{"common index", "/h/p/.git/index", renamed, false},
-		{"linked admin HEAD", "/h/p/.git/worktrees/feat/HEAD", renamed, false},
-		{"remote ref", "/h/p/.git/refs/remotes/origin/main", renamed, false},
-		{"removed root", "/w/o/p/feat", dirGone, false},
-		{"rescan", "/h/p/src", fsevents.MustScanSubDirs | fsevents.UserDropped, false},
-		{"ignored .git file", "/w/o/p/feat/.git", modified, false},
-		{"plain project", "/h/q/notes.txt", modified, false},
-		{"failed project", "/h/e/notes.txt", modified, false},
+		{"nested file", "/h/p/internal/a/b/c.go", modified, true, "/h/p"},
+		{"direct entry", "/h/p/README.md", modified, true, "/h/p"},
+		{"an attribute", "/h/p/README.md", chmod, false, "/h/p"},
+		{"nested worktree file", "/h/p/.claude/worktrees/agent/main.go", modified, true, "/h/p/.claude/worktrees/agent"},
+		{"common index", "/h/p/.git/index", renamed, false, ""},
+		{"linked admin index", "/h/p/.git/worktrees/feat/index", renamed, false, ""},
+		{"linked admin HEAD", "/h/p/.git/worktrees/feat/HEAD", renamed, false, ""},
+		{"remote ref", "/h/p/.git/refs/remotes/origin/main", renamed, false, ""},
+		{"removed root", "/w/o/p/feat", dirGone, false, "/w/o/p/feat"},
+		{"rescan", "/h/p/src", fsevents.MustScanSubDirs | fsevents.UserDropped, false, ""},
+		{"ignored .git file", "/w/o/p/feat/.git", modified, false, "/w/o/p/feat"},
+		{"plain project", "/h/q/notes.txt", modified, false, ""},
+		{"failed project", "/h/e/notes.txt", modified, false, ""},
 	}
 	dirs := fakeRoutes()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, got := eventKeys(dirs, tt.path, tt.flags); got != tt.want {
-				t.Errorf("eventKeys(%q, %#x) tree = %v, want %v", tt.path, uint32(tt.flags), got, tt.want)
+			_, got, in := eventKeys(dirs, tt.path, tt.flags)
+			if got != tt.want || in.path != tt.in {
+				t.Errorf("eventKeys(%q, %#x) tree = %v in %q, want %v in %q", tt.path, uint32(tt.flags), got, in.path, tt.want, tt.in)
 			}
 		})
 	}

@@ -290,12 +290,19 @@ func opsOf(f fsevents.EventFlags) op {
 //     jobUpstreams compares every branch worktree's upstream with its published
 //     status and refreshes the ones that differ (upstreams.go), rather than a status
 //     for each: a pack-refs changes no ref's value.
-func eventKeys(dirs map[string]watchTarget, path string, flags fsevents.EventFlags) (keys []jobKey, tree bool) {
+//
+// in is the status job of the worktree whose files the event is about, whatever the event
+// asks for (TreeMark): also an attribute change, which asks for none. The zero key for a
+// rescan, whose status keys say which.
+func eventKeys(dirs map[string]watchTarget, path string, flags fsevents.EventFlags) (keys []jobKey, tree bool, in jobKey) {
 	path = filepath.Clean(path)
 	if flags&rescanFlags != 0 {
-		return rescanKeys(dirs, path), false
+		return rescanKeys(dirs, path), false, jobKey{}
 	}
 	t, act := route(dirs, path, opsOf(flags))
+	if t.kind == wkRoot {
+		in = jobKey{kind: jobStatus, projectID: t.projectID, path: t.wtPath}
+	}
 	keys = keysFor(t, act)
 	if t.kind == wkCommon && act == actReconcile {
 		switch filepath.Base(path) {
@@ -303,7 +310,7 @@ func eventKeys(dirs map[string]watchTarget, path string, flags fsevents.EventFla
 			keys = append(keys, jobKey{kind: jobUpstreams, projectID: t.projectID})
 		}
 	}
-	return keys, t.kind == wkRoot && act == actStatus
+	return keys, t.kind == wkRoot && act == actStatus, in
 }
 
 // rescanKeys is what a rescan at path asks for: a reconcile of every project with a

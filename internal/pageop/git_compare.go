@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -27,7 +28,8 @@ const (
 // gitCompare lists what differs between two sides of a checkout.
 type gitCompare struct {
 	Deps
-	running flight[comparison]
+	running flight[compared]
+	same    sameCompares
 
 	mu   sync.Mutex
 	kept []comparison
@@ -95,13 +97,13 @@ func source(s pageapi.DiffSource) (project.DiffSource, error) {
 func (p *gitCompare) Read(ctx context.Context, a compareArgs) (pageapi.Differences, error) {
 	after := a.After
 	a.After = ""
-	args, err := json.Marshal(a)
+	args, err := compareKey(a)
 	if err != nil {
 		return pageapi.Differences{}, err
 	}
 	from, id, _ := cutCursor(after)
 	if after != "" {
-		if c, ok := p.keptOne(id); ok && c.args == string(args) {
+		if c, ok := p.keptOne(id); ok && c.args == args {
 			return p.page(c, from)
 		}
 	}
@@ -122,9 +124,27 @@ func (p *gitCompare) Read(ctx context.Context, a compareArgs) (pageapi.Differenc
 	if err != nil {
 		return pageapi.Differences{}, compareError(ctx, err, doing)
 	}
-	c, err := p.running.do(ctx, rev+string(args), func(ctx context.Context) (comparison, error) { return p.compare(ctx, a, string(args)) })
+	// Only a feed's read takes the last comparison. An event on its way can leave the mark as it
+	// was for a moment after an edit, and a feed hears of the edit through the status that the
+	// event leads to; who reads once, right after a write, would not.
+	var raw compared
+	ok := false
+	if plugin.Followed(ctx) {
+		mark, watched := p.Git.TreeMark(a.Project, a.Worktree)
+		raw, ok = p.same.get(args, rev, mark, watched)
+	}
+	if !ok {
+		raw, err = p.running.do(ctx, rev+args, func(ctx context.Context) (compared, error) {
+			return p.compare(ctx, a, rev)
+		})
+		if err != nil {
+			return pageapi.Differences{}, compareError(ctx, err, doing)
+		}
+		p.same.put(args, raw)
+	}
+	c, err := p.whole(a, args, raw.c)
 	if err != nil {
-		return pageapi.Differences{}, compareError(ctx, err, doing)
+		return pageapi.Differences{}, err
 	}
 	if after != "" && c.id != id {
 		return pageapi.Differences{}, pageapi.Errorf(pageapi.Changed, "the comparison has changed since its first page")
@@ -132,19 +152,29 @@ func (p *gitCompare) Read(ctx context.Context, a compareArgs) (pageapi.Differenc
 	return p.page(c, from)
 }
 
-func (p *gitCompare) compare(ctx context.Context, a compareArgs, args string) (comparison, error) {
+// compare asks the store, at the checkout's revision rev.
+func (p *gitCompare) compare(ctx context.Context, a compareArgs, rev string) (compared, error) {
 	base, err := source(*a.Base)
 	if err != nil {
-		return comparison{}, err
+		return compared{}, err
 	}
 	head, err := source(*a.Head)
 	if err != nil {
-		return comparison{}, err
+		return compared{}, err
 	}
+	// Before the files are read: a change while they are, the mark has heard of.
+	mark, watched := p.Git.TreeMark(a.Project, a.Worktree)
 	c, err := p.Git.Compare(ctx, project.CompareRequest{ProjectID: a.Project, Path: a.Worktree, Base: base, Head: head, Paths: a.Paths})
 	if err != nil {
-		return comparison{}, err
+		return compared{}, err
 	}
+	return compared{rev: rev, mark: mark, watched: watched, c: c}, nil
+}
+
+// whole is what a page gets of c, which the reader shares with others: the files that pages
+// may read, as the policy is now.
+func (p *gitCompare) whole(a compareArgs, args string, c project.WorktreeCompare) (comparison, error) {
+	c.Files = slices.Clone(c.Files)
 	refused := p.leaveOutRefused(a.Worktree, &c)
 	baseRef := c.BaseRef
 	if c.MergeBase == "" {

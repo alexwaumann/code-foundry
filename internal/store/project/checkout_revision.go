@@ -13,6 +13,7 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,8 +70,17 @@ func (g *Git) CheckoutRevision(ctx context.Context, projectID, path string) (str
 	m := st.meta.Load()
 	h := sha256.New()
 	h.Write(seen.sum[:])
+	// Not here, and rare: a file that git's configuration includes or names elsewhere
+	// (gitFiles), and a commit inside a submodule that the status found unchanged. Either shows
+	// at the checkout's next change.
 	for _, e := range seen.entries {
 		stampEntry(h, filepath.Join(dir, filepath.FromSlash(e.Path)))
+	}
+	g.mu.RLock()
+	gitDir := slot.gitDir
+	g.mu.RUnlock()
+	for _, p := range g.gitFiles(m.commonDir(), gitDir) {
+		fmt.Fprintf(h, "%v\x00", statStamp(p))
 	}
 	h.Write(g.refsSum(projectID, m.commonDir()))
 	var base projectBase
@@ -79,6 +89,57 @@ func (g *Git) CheckoutRevision(ctx context.Context, projectID, path string) (str
 	}
 	fmt.Fprintf(h, "\x00%s\x00%s\x00%s", base.ref, base.sha, m.DefaultBranch)
 	return hex.EncodeToString(h.Sum(nil)[:16]), nil
+}
+
+// gitFiles are the files besides the checkout's own whose lines a comparison follows, where git
+// looks for them unless its configuration names others: the configuration (renames, the
+// attributes file, the ignored files), the patterns of the files it ignores, and the
+// attributes (binary files, line endings). Of the repository at commonDir, the checkout's
+// gitDir ("" for the main one), and the user's. A file that one of them includes, or names
+// instead of these, is not among them, nor is the configuration that git was built with
+// somewhere else than /etc.
+func (g *Git) gitFiles(commonDir, gitDir string) []string {
+	files := []string{
+		filepath.Join(commonDir, "config"), filepath.Join(commonDir, "config.worktree"),
+		filepath.Join(commonDir, "info", "exclude"), filepath.Join(commonDir, "info", "attributes"),
+	}
+	if gitDir != "" && gitDir != commonDir {
+		files = append(files, filepath.Join(gitDir, "config.worktree"))
+	}
+	g.userFilesOnce.Do(func() { g.userFiles = userGitFiles(g.directMeta.lookupEnv) })
+	return append(files, g.userFiles...)
+}
+
+// userGitFiles are the user's and the system's files of gitFiles, as the environment that git
+// runs in places them.
+func userGitFiles(env func(string) (string, bool)) []string {
+	var files []string
+	home, _ := env("HOME")
+	xdg, _ := env("XDG_CONFIG_HOME")
+	if xdg == "" && home != "" {
+		xdg = filepath.Join(home, ".config")
+	}
+	if global, set := env("GIT_CONFIG_GLOBAL"); set {
+		files = append(files, global)
+	} else {
+		if xdg != "" {
+			files = append(files, filepath.Join(xdg, "git", "config"))
+		}
+		if home != "" {
+			files = append(files, filepath.Join(home, ".gitconfig"))
+		}
+	}
+	if xdg != "" {
+		files = append(files, filepath.Join(xdg, "git", "ignore"), filepath.Join(xdg, "git", "attributes"))
+	}
+	if no, _ := env("GIT_CONFIG_NOSYSTEM"); !isGitTruthy(no) {
+		if system, set := env("GIT_CONFIG_SYSTEM"); set {
+			files = append(files, system)
+		} else {
+			files = append(files, "/etc/gitconfig", "/etc/gitattributes")
+		}
+	}
+	return slices.DeleteFunc(files, func(p string) bool { return p == "" })
 }
 
 // ErrStatusUnread: a checkout whose status could not be read yet.

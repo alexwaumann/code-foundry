@@ -140,15 +140,20 @@ func (p diffGet) Read(ctx context.Context, a pageapi.DiffGetArgs) (pageapi.Diffe
 	if err != nil {
 		return pageapi.Differences{}, err
 	}
-	c := compareArgs{CheckoutTarget: checkoutTarget(a.DiffTarget), Paths: a.Paths, After: a.After}
-	c.Base, _ = side(a.Base, pageapi.DiffMergeBase)
-	c.Head, _ = side(a.Head, pageapi.DiffWorkingTree)
-	out, err := p.compare.Read(ctx, c)
+	out, err := p.compare.Read(ctx, compareOf(a))
 	if err != nil {
 		return pageapi.Differences{}, err
 	}
 	out.Etag = etag
 	return out, nil
+}
+
+// compareOf is the comparison of a checkout that a names, normalized.
+func compareOf(a pageapi.DiffGetArgs) compareArgs {
+	c := compareArgs{CheckoutTarget: checkoutTarget(a.DiffTarget), Paths: a.Paths, After: a.After}
+	c.Base, _ = side(a.Base, pageapi.DiffMergeBase)
+	c.Head, _ = side(a.Head, pageapi.DiffWorkingTree)
+	return c
 }
 
 // prPageBytes bounds a page's files of a pull request, written as JSON, so that they and the
@@ -239,7 +244,13 @@ func (p diffGet) ReadPart(ctx context.Context, a pageapi.DiffGetArgs, part strin
 	}, nil
 }
 
-func (p diffGet) ChangesPart(a pageapi.DiffGetArgs, _ string) []plugin.Change { return p.Changes(a) }
+// ChangesPart: the etag alone keeps no comparison.
+func (p diffGet) ChangesPart(a pageapi.DiffGetArgs, part string) []plugin.Change {
+	if part == etagPart && a.Repo == "" {
+		return p.checkoutChanges(checkoutTarget(a.DiffTarget))
+	}
+	return p.Changes(a)
+}
 
 // Names: a pull request's head commit alone has another patch each time its base moves, and
 // without a head it is of the head that the pull request has now.
@@ -248,7 +259,11 @@ func (diffGet) Names(a pageapi.DiffGetArgs) bool { return a.Repo == "" || a.Base
 func (p diffGet) Changes(a pageapi.DiffGetArgs) []plugin.Change {
 	switch {
 	case a.Repo == "":
-		return p.checkoutChanges(checkoutTarget(a.DiffTarget))
+		changes := p.checkoutChanges(checkoutTarget(a.DiffTarget))
+		if key, err := compareKey(compareOf(a)); err == nil {
+			changes = append(changes, p.compare.same.held(key))
+		}
+		return changes
 	case a.Base == "" || a.Head == "":
 		// The patch is of the base, or the head, that the pull request has now.
 		return []plugin.Change{p.pullRequestMoved(pageapi.PullRequestTarget{Repo: a.Repo, Number: a.Number})}

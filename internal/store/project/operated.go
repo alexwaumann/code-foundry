@@ -35,6 +35,7 @@ type Operated struct {
 // that far; a status that git refused is not one, and is in the snapshot (Status.Error).
 func (g *Git) AfterOperation(ctx context.Context, o Operated) error {
 	own := jobKey{kind: jobStatus, projectID: o.ProjectID, path: o.Worktree}
+	g.madeChange(own)   // it may have written the checkout's files, which the watcher tells of later
 	g.touch.cancel(own) // this covers a pending debounced one
 	if o.Nested {
 		return g.sched.wait(ctx, own)

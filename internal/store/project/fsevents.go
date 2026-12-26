@@ -5,9 +5,12 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/fsnotify/fsevents"
+
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
 // The store's one FSEvents stream.
@@ -62,6 +65,9 @@ func fseventsSource(paths []string, events chan []fsevents.Event) (func(), error
 	return es.Stop, nil
 }
 
+// quietSource starts a stream that tells of nothing (Options.QuietStream).
+func quietSource([]string, chan []fsevents.Event) (func(), error) { return func() {}, nil }
+
 type fsWatcher struct {
 	log *slog.Logger
 	// source starts the stream (fseventsSource outside tests).
@@ -74,6 +80,15 @@ type fsWatcher struct {
 	events  chan []fsevents.Event
 	resync  chan chan struct{}
 	stopped chan struct{} // closed once run has stopped the last stream
+	// running is the paths of the stream that runs now, nil when none does: what it tells of
+	// covers. Written only by run.
+	running atomic.Pointer[[]string]
+}
+
+// covers is whether the stream that runs now tells of every change below dir (TreeMark).
+func (w *fsWatcher) covers(dir string) bool {
+	paths := w.running.Load()
+	return paths != nil && slices.ContainsFunc(*paths, func(root string) bool { return fsx.Within(root, dir) })
 }
 
 func newFSWatcher(log *slog.Logger, source streamSource, paths func() []string, route func([]fsevents.Event)) *fsWatcher {
@@ -127,6 +142,9 @@ func (w *fsWatcher) run(ctx context.Context) {
 			retry.Stop()
 			w.missed(ctx, want, curPaths)
 		}
+		// Once the new stream runs, and before the old one stops: each tells of what happens
+		// below its paths from its start to its stop.
+		w.running.Store(&want)
 		if cur != nil {
 			cur()
 		}
@@ -137,6 +155,7 @@ func (w *fsWatcher) run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			w.running.Store(nil)
 			if cur != nil {
 				cur()
 			}
@@ -250,7 +269,15 @@ func (g *Git) onEvents(evs []fsevents.Event) {
 		if pid, ok := refsChangedProject(g.routes, clean, ev.Flags); ok {
 			markRefsDirty(pid)
 		}
-		keys, tree := eventKeys(g.routes, clean, ev.Flags)
+		keys, tree, in := eventKeys(g.routes, clean, ev.Flags)
+		g.heardLocked(in)
+		if ev.Flags&rescanFlags != 0 {
+			for _, k := range keys {
+				if k.kind == jobStatus {
+					g.heardLocked(k)
+				}
+			}
+		}
 		if tree {
 			treeHits = append(treeHits, treeHit{key: keys[0], path: clean, flags: ev.Flags})
 		}

@@ -24,10 +24,19 @@ import (
 type CheckoutReader interface {
 	GitStatusReader
 	// CheckoutRevision is another string whenever a comparison in the checkout at path may
-	// have another result: a file on disk, the index, HEAD, a branch or tag, or the base
-	// branch changed. It runs no git, except the checkout's first status. CheckoutChanged
-	// and GitStatusChanged say when to read again.
+	// have another result: a file on disk, the index, HEAD, a branch or tag, the base branch,
+	// or a file of git's own that a comparison follows (gitFiles) changed. It runs no git,
+	// except the checkout's first status. CheckoutChanged and GitStatusChanged say when to read
+	// again: for a file that the last status found unchanged, after the status that its change
+	// leads to (TreeMark).
 	CheckoutRevision(ctx context.Context, projectID, path string) (string, error)
+	// TreeMark is another number after the file watcher told of a change in the files of the
+	// checkout at path, or of one it may have missed, a moment after the change. CheckoutRevision
+	// may move only after the status that the change leads to, so who keeps an answer by the
+	// revision keeps the mark from before its read too, and uses the answer again only while
+	// both are the same. ok is false while no watcher covers the checkout: nothing then says
+	// that nothing changed. It runs no git.
+	TreeMark(projectID, path string) (mark uint64, ok bool)
 	// Uncommitted is the files of the checkout at path that its last status found with
 	// changes that are not committed, by path, at most DetailFilesMax: truncated says that
 	// there are more. They are those that WorktreeDetail marks, without their line counts. It
