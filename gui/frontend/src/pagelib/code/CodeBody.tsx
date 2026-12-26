@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type File as Drawing, type FileContents, type SelectedLineRange } from "@pierre/diffs";
-import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/diffs/react";
+import { EditProvider, File, Virtualizer, WorkerPoolContext, type FileEditChangeHandler, type FileOptions } from "@pierre/diffs/react";
 import { hasLongLine } from "@/components/code/longLines";
 import { useKeptSelection } from "@/components/code/useKeptSelection";
-import type { CodeProps } from "../Code";
+import { codeEditorLoaded, createCodeEditor, draftText, editMenuUndo, editorHandle, forgetDraft, loadCodeEditor, type FileEditor as Editing } from "@/lib/codeEditor";
+import type { CodeEdit, CodeEditor, CodeProps } from "../Code";
 import { injected } from "../bridge";
 import { codeFile, coloursFrom, highlighted, pool, recolour, show, wanted } from "./pagePool";
 import { movedLine, movedRange, sameLines, PLACES_KEY, savedPlace, withPlace, type LineRange } from "./place";
@@ -37,22 +38,28 @@ export default function CodeBody(props: CodeProps) {
   return <Reader key={[instance, props.language, props.name].join("\n")} instance={instance} {...props} />;
 }
 
-function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, onTop, className }: CodeProps & { instance: string | undefined }) {
+function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, onTop, edit = null, className }: CodeProps & { instance: string | undefined }) {
+  const revision = edit?.revision;
   // What is shown. A text that changed takes its place at once, with the lines marked in it, in
-  // the colours the last one had.
-  const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal }));
+  // the colours the last one had. While editing it is what the document started from, which a
+  // new text replaces only when the document starts over (`starts`, the editor's key).
+  const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal, revision, starts: 0 }));
   // What is being highlighted, until what is shown has colours of its own. One at a time and to
   // its end, so that a file written to faster than that still gets them.
   const [colouring, setColouring] = useState<FileContents | null>(shown.file);
   const [ready, setReady] = useState(false);
   // What the reader selected; it takes the mark's place until something else is marked.
   const [picked, setPicked] = useState<{ lines: LineRange; text: boolean } | null>(null);
-  if (shown.file.contents !== text) {
+  // Editing that begins or ends goes on with the same document; another revision starts over.
+  const over = shown.revision !== undefined && revision !== undefined && shown.revision !== revision;
+  if (edit ? over || (shown.revision === undefined && shown.file.contents !== text) : shown.file.contents !== text) {
     const next = codeFile(name, text, language);
-    setShown({ file: coloursFrom(shown.file, next), marked, reveal });
+    setShown({ file: coloursFrom(shown.file, next), marked, reveal, revision, starts: shown.starts + (over ? 1 : 0) });
     // Selected text that changed is no selection any more, but its lines stay picked.
     setPicked(picked && { lines: movedRange(shown.file.contents, text, picked.lines), text: picked.text && sameLines(shown.file.contents, text, picked.lines) });
     if (!colouring) setColouring(next);
+  } else if (shown.revision !== revision) {
+    setShown({ ...shown, revision, starts: shown.starts + (over ? 1 : 0) });
   } else if (!same(shown.marked, marked) || shown.reveal !== reveal) {
     setShown({ ...shown, marked, reveal });
     setPicked(null);
@@ -173,10 +180,13 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   // The next file starts with nothing selected.
   useEffect(() => () => { tell(null); }, []);
 
+  const { active, stateKey, handlers } = useEditor(box, keeper, instance, name, edit, shown.revision);
+  // While editing, what the document has now.
+  const now = () => (stateKey !== undefined ? draftText(stateKey) : null) ?? file.contents;
   useFind(box, {
-    texts: () => file.contents.split("\n"),
+    texts: () => now().split("\n"),
     element: (index) => keeper.row(index + 1),
-    reveal: (index) => { keeper.goTo(index + 1, file.contents); },
+    reveal: (index) => { keeper.goTo(index + 1, keeper.text ?? file.contents); },
   });
 
   const keepSelection = useKeptSelection(false);
@@ -189,16 +199,85 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
       const now = keeper.text;
       keepSelection(host, before === undefined || now === undefined || before === now ? undefined : (line) => movedLine(before, now, line));
     },
-    ...(selectable && { enableLineSelection: true, onLineSelectionEnd: pick }),
-  }), [wraps, keeper, keepSelection, selectable, pick]);
+    // In the editor a press on a line's number puts the caret there.
+    ...(selectable && !active && { enableLineSelection: true, onLineSelectionEnd: pick }),
+  }), [wraps, keeper, keepSelection, selectable, active, pick]);
   const [metrics] = useState(() => (text.split("\n", WHOLE_LINES + 1).length <= WHOLE_LINES ? WHOLE : METRICS));
   return (
-    <div ref={box} className={["cf-code-view cf-page-code", className].filter(Boolean).join(" ")} data-cf-loading={ready ? undefined : ""}>
+    <div ref={box} className={["cf-code-view cf-page-code", className].filter(Boolean).join(" ")} data-cf-loading={ready ? undefined : ""} data-cf-editing={active ? "" : undefined}>
       <WorkerPoolContext.Provider value={pool}>
-        <Virtualizer>
-          <File file={file} options={options} metrics={metrics} selectedLines={picked && !picked.text ? picked.lines : shown.marked} />
-        </Virtualizer>
+        <EditProvider createEditor={createCodeEditor}>
+          <Virtualizer>
+            <File key={shown.starts} file={file} options={options} metrics={metrics} selectedLines={picked && !picked.text && !active ? picked.lines : shown.marked} edit={active} editStateKey={stateKey} {...handlers} />
+          </Virtualizer>
+        </EditProvider>
       </WorkerPoolContext.Provider>
     </div>
   );
+}
+
+/**
+ * The editor of a Reader: on once `edit` is given and its code has loaded. The library keeps
+ * each document and its undo history by `stateKey`, for as long as the page runs: a Code drawn
+ * again for the same file and revision goes on with it, and another revision drops it.
+ */
+function useEditor(box: RefObject<HTMLDivElement | null>, keeper: PlaceKeeper, instance: string | undefined, name: string, edit: CodeEdit | null, revision: number | undefined) {
+  const [loaded, setLoaded] = useState(codeEditorLoaded);
+  const wanted = edit !== null;
+  useEffect(() => {
+    if (!wanted || loaded) return;
+    let live = true;
+    void loadCodeEditor().then(() => { if (live) setLoaded(true); });
+    return () => { live = false; };
+  }, [wanted, loaded]);
+  const active = wanted && loaded && revision !== undefined;
+  const stateKey = active ? [instance ?? "", name, String(revision)].join("\n") : undefined;
+  const dropped = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (stateKey === undefined) return;
+    // The document before this one started over; it is let go once its editor has.
+    const was = dropped.current;
+    dropped.current = stateKey;
+    if (was !== undefined && was !== stateKey) forgetDraft(was);
+  }, [stateKey]);
+
+  const editing = useRef<Editing | null>(null);
+  // The library's callbacks stay the same while a page gives a new `edit` with each render.
+  const latest = useRef(edit);
+  useLayoutEffect(() => { latest.current = edit; });
+  const handlers = useMemo(() => ({
+    onEditChange: ((event) => { latest.current?.onChange(event.editor.getText()); }) satisfies FileEditChangeHandler<undefined, undefined>,
+    editorOptions: {
+      onAttach: (editor: Editing) => {
+        editing.current = editor;
+        latest.current?.ref?.(handleOf(editor, keeper));
+      },
+    },
+  }), [keeper]);
+  useEffect(() => {
+    const el = box.current;
+    if (!active || !el) return;
+    const stop = editMenuUndo(el, () => editing.current);
+    // Told of the editor, it is told when it goes, also when `edit` went first.
+    const told = latest.current;
+    return () => {
+      stop();
+      editing.current = null;
+      told?.ref?.(null);
+    };
+  }, [active, box]);
+  return { active, stateKey, handlers };
+}
+
+/** What a page may do with the editor. */
+function handleOf(editor: Editing, keeper: PlaceKeeper): CodeEditor {
+  const handle = editorHandle(editor);
+  return {
+    focus: (line) => {
+      if (line !== undefined) {
+        const at = Math.max(0, Math.floor(line) - 1);
+        handle.focus({ line: at, character: editor.getText().split("\n", at + 1)[at]?.length ?? 0 });
+      } else handle.focusInPlace(handle.caret() ? null : { line: keeper.top - 1, character: 0 });
+    },
+  };
 }

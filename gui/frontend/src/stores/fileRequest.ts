@@ -23,7 +23,7 @@ import { tildify } from "@/lib/path";
 import { plainLine, plainName, plainPath } from "@/lib/plainText";
 import { ASK_PARAMS, fileOfTab, fileTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
 import { requestChoice } from "./confirm";
-import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, heldShownElsewhere, isHeld, noteEditFailure, resumeEdit, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
+import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, heldShownElsewhere, isHeld, noteEditFailure, pageSaveInFront, resumeEdit, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
 import { afterRev } from "@/shell/commands";
 import { activateTab, findTab, setTabParams, type Tab } from "@/shell/host";
 import { getUiContext } from "./context";
@@ -146,10 +146,16 @@ function saveTab(key: string): Promise<TellOutcome> {
   return askOf(fileEditOf(key)) ? saveAndTell(key) : saveFile(key);
 }
 
-/** cmd+S, file.write without text, in this window. With nothing to save, nothing happens; the command is still handled. */
+/**
+ * cmd+S, file.write without text, in this window: the window's editor, or else a page in front that saves
+ * for itself (cfView.onSave). With nothing to save, nothing happens; the command is still handled.
+ */
 export function presentFileSave(): boolean {
   const key = focusedEdit();
-  if (key === null) return true;
+  if (key === null) {
+    pageSaveInFront()?.();
+    return true;
+  }
   void saveTab(key);
   returnFromPalette(key);
   return true;

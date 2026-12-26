@@ -12,6 +12,8 @@ export type PageHandle = {
   present: () => boolean;
   /** The real input that this message came just after, another number for each, 0 for none (PageGesture.allows). */
   press: () => number;
+  /** A key press went to the page within two seconds before this message, also if it is behind another tab now. */
+  keyed: () => boolean;
   element: HTMLElement;
   /** The app takes the keyboard from the page. For a message of the page that came with it, what takes it next gives it back. */
   focusShell: () => void;
@@ -24,7 +26,7 @@ export type PageHandle = {
 };
 
 type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
-type Delivery = { id: string; packet: Packet; present: boolean; press?: number };
+type Delivery = { id: string; packet: Packet; present: boolean; press?: number; key?: boolean };
 
 function bounds(el: Element) {
   const { x, y, width: w, height: h } = el.getBoundingClientRect();
@@ -253,7 +255,7 @@ export function NativePage(props: ({
     let gone = false;
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
-    let present = false, press = 0;
+    let present = false, press = 0, keyed = false;
     const keys = watchKeyboard(el, (wanted) => {
       write({ type: "return" });
       // As a click in it would: ⌘F from the palette goes to this page now.
@@ -266,6 +268,7 @@ export function NativePage(props: ({
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,
       press: () => press,
+      keyed: () => keyed,
       focusShell: () => {
         write({ type: "shell" });
         if (present) keys.hold();
@@ -315,11 +318,13 @@ export function NativePage(props: ({
           // the next request. Origin, nonce and command checks live in HtmlFrame.
           present = delivery.present && !current.current.blocked && !current.current.backgrounded;
           press = present && delivery.press || 0;
+          keyed = delivery.key === true;
           try {
             current.current.onMessage({ origin: packet.origin, data: JSON.parse(packet.json) as unknown });
           } finally {
             present = false;
             press = 0;
+            keyed = false;
           }
       }
     };

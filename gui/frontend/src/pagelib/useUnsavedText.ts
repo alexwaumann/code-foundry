@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { client } from "./client";
+import type { CodeEdit } from "./Code";
+import type { FileTarget, FileWritten, UnsavedText } from "./operations";
+import type { PageResult } from "./result";
+import type { FileState, FileText } from "./useFile";
+
+/** How long typing rests before the text is handed in, as in the app's own editor. */
+const HAND_IN_MS = 300;
+
+export interface UnsavedTextOptions {
+  /** Nothing is at the path, and a save makes the file: the text starts empty (the location's `create`). */
+  create?: boolean;
+}
+
+/** What `useUnsavedText` has of the file of the view's own File tab. */
+export interface UnsavedTextState {
+  /** Until the file and what Code Foundry holds of it are known. */
+  loading: boolean;
+  /** What the editor starts from: what the user typed and Code Foundry holds, else the file. */
+  text: string;
+  /** For `Code`, which is then the editor of `text`. */
+  edit: CodeEdit;
+  /** What the user typed is not the file as it was where they began: the tab has a dot. */
+  unsaved: boolean;
+  /**
+   * Another tab or window of the file has newer text, which Code Foundry holds: this one hands
+   * nothing in until the user takes that (`takeNewer`) or puts theirs over it (`keepMine`).
+   */
+  behind: boolean;
+  /**
+   * The file changed on disk ("changed") or went ("deleted") since the text was typed over it:
+   * a save answers so until the user writes over it (`overwrite`) or takes the file (`discard`).
+   */
+  conflict: "changed" | "deleted" | null;
+  /** Why the last hand-in, save or discard failed, as a sentence, until one goes through. */
+  failure: string | null;
+  /** A save, a discard or the text of another tab is on its way. */
+  busy: boolean;
+  /**
+   * Writes the text to the file, from a click or a key press: it is handed in first, as it is
+   * now. With `tell`, the request in the tab's location (`ask.id`) is answered once the save
+   * stood; with `saved` too (`ask.saved`), nothing is written, as the user saved since. The
+   * answer is "file.write"'s; with nothing unsaved and nothing to make or tell, it is ok with
+   * null and nothing is written.
+   */
+  save(options?: { tell?: string; saved?: boolean }): Promise<PageResult<FileWritten | null>>;
+  /** With `conflict`: writes the text over the file as it is now, or makes it again. */
+  overwrite(): Promise<PageResult<FileWritten | null>>;
+  /** Drops what the user typed, from a click or a key press: the document starts over on the file. */
+  discard(): Promise<PageResult<null>>;
+  /** With `behind`: the newer text of the other tab is the document now. */
+  takeNewer(): Promise<void>;
+  /** With `behind`: this text is handed in over the newer one. */
+  keepMine(): Promise<void>;
+}
+
+/** The file as last read: its etag, "" when nothing is there, and its text. */
+interface Disk {
+  etag: string;
+  text: string;
+}
+
+type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number };
+
+const failure = (error: string): PageResult<never> => ({ ok: false, code: "failed", error });
+
+/**
+ * The protocol of the view's text with Code Foundry, for one file (reference/files.md, "Editing
+ * in a File tab"). Each call waits for the one before, so a save goes after the hand-in of what
+ * it saves.
+ */
+class Edit {
+  readonly #target: FileTarget;
+  readonly #create: boolean;
+  #shown: Shown = { loading: true, text: "", unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: 0 };
+  #tell = () => {};
+  #disk: Disk | null = null;
+  /** What Code Foundry held when the view started, null for nothing, undefined until it answered. */
+  #held: UnsavedText | null | undefined;
+  #started = false;
+  /** The file's etag that the text is typed over, "" for none. */
+  #base = "";
+  /** The file's text at #base, when it is known. */
+  #baseText: string | null = null;
+  /** What the editor has now. */
+  #doc = "";
+  /** The etag of what Code Foundry holds of this view, and the text that is: null for none. */
+  #etag: string | null = null;
+  #sent: string | null = null;
+  /** A hand-in whose answer did not come: Code Foundry may have it all the same. */
+  #lost: string | null = null;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #chain: Promise<unknown> = Promise.resolve();
+  #ended = false;
+
+  constructor(target: FileTarget, create: boolean) {
+    this.#target = target;
+    this.#create = create;
+  }
+
+  get = () => this.#shown;
+
+  subscribe = (tell: () => void) => {
+    this.#tell = tell;
+    let live = true;
+    void client.read("file.unsaved", this.#target).then((r) => {
+      if (!live) return;
+      this.#held = r.ok ? r.data : null;
+      this.#start();
+    });
+    // Code Foundry holds nothing of the text while the file is still the version it is typed over:
+    // it restarted, or the answer to a hand-in was lost on the way and it never had it. It is
+    // handed in again at once.
+    const unwatch = client.watch("file.stat", this.#target, (r) => {
+      if (!r.ok || r.data.unsaved || !this.#shown.unsaved || this.#shown.behind || this.#shown.busy || (r.data.etag ?? "") !== this.#base) return;
+      this.#sent = null;
+      void this.#inTurn(() => this.#handIn());
+    }, { select: ["unsaved", "etag"] });
+    return () => {
+      live = false;
+      unwatch();
+      this.#tell = () => {};
+    };
+  };
+
+  /** The file as `useFile` has it now. */
+  file(state: FileState<FileText>): void {
+    const disk = state.data && state.code !== "not-found" ? { etag: state.data.etag, text: state.data.text } : state.code === "not-found" ? { etag: "", text: "" } : null;
+    if (!disk || (this.#disk?.etag === disk.etag && this.#disk.text === disk.text)) return;
+    this.#disk = disk;
+    if (!this.#started) {
+      this.#start();
+      return;
+    }
+    if (this.#shown.busy) return;
+    if (!this.#shown.unsaved) this.#over(disk.text, disk.etag, disk.text);
+    else this.#set({ conflict: this.#conflictOver() });
+  }
+
+  /** The view is up. The stop is for when it goes: what has not been handed in goes then. */
+  readonly mount = () => {
+    this.#ended = false;
+    return () => {
+      this.#ended = true;
+      if (this.#timer === undefined) return;
+      clearTimeout(this.#timer);
+      this.#timer = undefined;
+      void this.#inTurn(() => this.#handIn());
+    };
+  };
+
+  readonly change = (text: string) => {
+    this.#doc = text;
+    this.#set({ unsaved: this.#baseText === null || text !== this.#baseText });
+    if (this.#shown.behind) return;
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => {
+      this.#timer = undefined;
+      void this.#inTurn(() => this.#handIn());
+    }, HAND_IN_MS);
+  };
+
+  readonly save = (options: { tell?: string; saved?: boolean } = {}) => this.#write(options, false);
+  readonly overwrite = () => this.#write({}, true);
+
+  readonly discard = async (): Promise<PageResult<null>> => {
+    this.#cancel();
+    this.#set({ busy: true });
+    return this.#inTurn(async () => {
+      const r = this.#etag !== null && this.#etag !== this.#base ? await client.invoke("file.discard", { ...this.#target, etag: this.#etag }) : null;
+      if (r && !r.ok) {
+        this.#set({ busy: false, failure: `Could not drop the edits: ${r.error}` });
+        return { ok: false, code: r.code, error: r.error };
+      }
+      this.#etag = this.#sent = null;
+      const disk = this.#disk ?? { etag: "", text: "" };
+      this.#over(disk.text, disk.etag, disk.text);
+      return { ok: true, data: null };
+    });
+  };
+
+  readonly takeNewer = async () => {
+    this.#cancel();
+    this.#set({ busy: true });
+    await this.#inTurn(async () => {
+      const r = await client.read("file.unsaved", this.#target);
+      if (r.ok) {
+        this.#etag = r.data.etag;
+        this.#sent = r.data.text;
+        const base = r.data.base ?? "";
+        this.#over(r.data.text, base, this.#disk?.etag === base ? this.#disk.text : null);
+      } else if (r.code === "not-found") {
+        // The other text went meanwhile: the file is what there is.
+        this.#etag = this.#sent = null;
+        const disk = this.#disk ?? { etag: "", text: "" };
+        this.#over(disk.text, disk.etag, disk.text);
+      } else this.#set({ busy: false, failure: `Could not take the other text: ${r.error}` });
+    });
+  };
+
+  readonly keepMine = async () => {
+    this.#set({ busy: true });
+    await this.#inTurn(async () => {
+      const r = await client.read("file.unsaved", this.#target);
+      if (r.ok) this.#etag = r.data.etag;
+      else if (r.code === "not-found") this.#etag = null;
+      else {
+        this.#set({ busy: false, failure: `Could not hand the text in: ${r.error}` });
+        return;
+      }
+      this.#sent = null;
+      this.#set({ behind: false, busy: false });
+      await this.#handIn();
+    });
+  };
+
+  #start(): void {
+    const disk = this.#disk;
+    if (this.#started || this.#held === undefined || !disk) return;
+    this.#started = true;
+    const held = this.#held;
+    if (held) {
+      this.#etag = held.etag;
+      this.#sent = held.text;
+      this.#base = held.base ?? "";
+      this.#baseText = disk.etag === this.#base ? disk.text : null;
+      this.#doc = held.text;
+      this.#set({ loading: false, text: held.text, unsaved: true, conflict: this.#conflictOver() });
+    } else {
+      this.#base = disk.etag;
+      this.#baseText = disk.text;
+      this.#doc = disk.text;
+      this.#set({ loading: false, text: disk.text, unsaved: false });
+    }
+  }
+
+  /** The document starts over on `text`, typed over the file's version `base`. */
+  #over(text: string, base: string, baseText: string | null): void {
+    this.#base = base;
+    this.#baseText = baseText;
+    this.#doc = text;
+    const unsaved = baseText === null || text !== baseText;
+    this.#set({ text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, revision: this.#shown.revision + 1 });
+  }
+
+  /** Whether the file moved on from the version the text is typed over. */
+  #conflictOver(): Shown["conflict"] {
+    const disk = this.#disk;
+    if (!disk || disk.etag === this.#base) return null;
+    return disk.etag === "" ? "deleted" : "changed";
+  }
+
+  #cancel(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+
+  #inTurn<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.#chain.then(job, job);
+    this.#chain = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Hands the document in as it is now, over what Code Foundry holds of this view, else over the
+   * file's version. Whether Code Foundry has it.
+   */
+  async #handIn(): Promise<boolean> {
+    const text = this.#doc;
+    if (this.#shown.behind) return false;
+    if (text === this.#sent || (this.#etag === null && !this.#shown.unsaved && !this.#create)) return true;
+    const over = this.#etag ?? this.#base;
+    const r = await client.invoke("file.edit", { ...this.#target, text, ...(over && { etag: over }) });
+    if (r.ok && r.data) {
+      this.#etag = r.data.etag;
+      this.#sent = text;
+      this.#lost = null;
+      if (this.#shown.failure !== null) this.#set({ failure: null });
+      return true;
+    }
+    if (!r.ok && r.code === "changed") {
+      // Its own hand-in, whose answer did not come, is what Code Foundry holds: it goes on from there.
+      const held = this.#lost !== null ? await client.read("file.unsaved", this.#target) : null;
+      if (held?.ok && held.data.text === this.#lost && (held.data.base ?? "") === this.#base) {
+        this.#etag = held.data.etag;
+        this.#sent = held.data.text;
+        this.#lost = null;
+        return this.#handIn();
+      }
+      this.#set({ behind: true });
+      return false;
+    }
+    if (!r.ok && (r.code === "unavailable" || r.code === "timeout" || r.code === "cancelled")) {
+      // Code Foundry may have taken it: if so, the next hand-in is refused as over an older one.
+      this.#lost = text;
+      this.#sent = null;
+      return false;
+    }
+    if (!r.ok && !this.#ended) this.#set({ failure: `Only this view has these edits: ${r.error}` });
+    return false;
+  }
+
+  async #write({ tell, saved }: { tell?: string; saved?: boolean }, over: boolean): Promise<PageResult<FileWritten | null>> {
+    this.#cancel();
+    this.#set({ busy: true });
+    return this.#inTurn(async () => {
+      if (tell && saved) {
+        const r = await client.invoke("file.write", { ...this.#target, tell, saved: true });
+        this.#set({ busy: false });
+        return r;
+      }
+      const text = this.#doc;
+      const making = this.#create && this.#base === "";
+      if (!over && !this.#shown.unsaved && !making) {
+        this.#set({ busy: false });
+        return { ok: true, data: null };
+      }
+      if (!(await this.#handIn())) {
+        this.#set({ busy: false });
+        return failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#shown.failure ?? "the text could not be handed in"));
+      }
+      const disk = this.#disk;
+      const how = over ? (disk?.etag ? { etag: disk.etag } : { create: true }) : this.#base === "" ? { create: true } : {};
+      const r = await client.invoke("file.write", { ...this.#target, ...how, ...(tell && { tell }) });
+      if (r.ok) {
+        const etag = r.data?.etag ?? this.#base;
+        this.#etag = this.#sent = null;
+        this.#base = etag;
+        this.#baseText = text;
+        this.#disk = { etag, text };
+        // What was typed while it saved goes in over the saved version.
+        const unsaved = this.#doc !== text;
+        this.#set({ unsaved, conflict: null, failure: null, busy: false });
+        if (unsaved) this.change(this.#doc);
+        return r;
+      }
+      if (r.code === "changed") {
+        // The file is not the version the text is typed over any more; or it is, and Code
+        // Foundry let go of the text between the two (it restarted): the next save hands it in.
+        const stat = await client.read("file.stat", this.#target);
+        if (stat.ok) this.#disk = { etag: stat.data.exists ? (stat.data.etag ?? "") : "", text: this.#disk?.text ?? "" };
+        const conflict = this.#conflictOver();
+        if (conflict) {
+          this.#set({ busy: false, conflict });
+          return r;
+        }
+        this.#sent = null;
+      }
+      this.#set({ busy: false, failure: `Could not save: ${r.error}` });
+      return r;
+    });
+  }
+
+  #set(change: Partial<Shown>): void {
+    this.#shown = { ...this.#shown, ...change };
+    this.#tell();
+  }
+}
+
+/**
+ * What the user types in the file of the view's own File tab, handed to Code Foundry as its own
+ * editor does: held in memory only, so the tab's dot, the question before a close and the app's
+ * own viewer have it, also when the view is gone. Give it what `useFile` has of the same file.
+ * It starts on the text Code Foundry holds of the file, if any, else on the file; hands the text
+ * in a moment after typing rests, and again after Code Foundry restarted; and saves, drops or
+ * takes another tab's text when the user says so.
+ */
+export function useUnsavedText(target: FileTarget, file: FileState<FileText>, options: UnsavedTextOptions = {}): UnsavedTextState {
+  const key = JSON.stringify([target.path, target.base ?? "", !!options.create]);
+  const [edit, setEdit] = useState(() => ({ key, edit: new Edit(target, !!options.create) }));
+  if (edit.key !== key) setEdit({ key, edit: new Edit(target, !!options.create) });
+  const now = edit.edit;
+  const shown = useSyncExternalStore(now.subscribe, now.get);
+  useEffect(() => { now.file(file); }, [now, file]);
+  useEffect(() => now.mount(), [now]);
+  const code = useMemo<CodeEdit>(() => ({ onChange: now.change, revision: shown.revision }), [now, shown.revision]);
+  return useMemo(() => ({
+    loading: shown.loading, text: shown.text, edit: code, unsaved: shown.unsaved, behind: shown.behind, conflict: shown.conflict, failure: shown.failure, busy: shown.busy,
+    save: now.save, overwrite: now.overwrite, discard: now.discard, takeNewer: now.takeNewer, keepMine: now.keepMine,
+  }), [shown, code, now]);
+}

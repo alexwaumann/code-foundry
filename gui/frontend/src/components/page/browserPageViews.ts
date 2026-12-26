@@ -43,6 +43,8 @@ type Doc = {
   frame: HTMLIFrameElement;
   /** When the browser last saw input in it, -Infinity while it may take none. */
   input: number;
+  /** When the browser last saw a key press in it. Unlike `input` it stays while the page is hidden. */
+  typed: number;
   /** A press last went to it (pageview_darwin.m's `entered`). */
   entered: boolean;
   blocked: boolean;
@@ -69,7 +71,7 @@ export function installBrowserPageViews(): void {
   const docs = new Map<string, Doc>();
   const tell = (doc: Doc, packet: Record<string, unknown>, present = false) => {
     const press = present && doc.input > 0 ? doc.input : 0;
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press, key: performance.now() - doc.typed < GESTURE_MS } }));
   };
   const fail = (doc: Doc, reason: string) => {
     close(doc);
@@ -86,7 +88,7 @@ export function installBrowserPageViews(): void {
   const mount = (p: Packet) => {
     const old = docs.get(p.id);
     if (old) close(old);
-    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, entered: false, blocked: true, shown: false, loads: 0, closed: false };
+    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, typed: -Infinity, entered: false, blocked: true, shown: false, loads: 0, closed: false };
     docs.set(p.id, doc);
     port.documents++;
     if (p.srcDoc === undefined) {
@@ -221,7 +223,10 @@ export function installBrowserPageViews(): void {
         if (e.data.pointer === true) {
           doc.input = now;
           enter(doc);
-        } else if (document.activeElement === doc.frame) doc.input = now;
+        } else if (document.activeElement === doc.frame) {
+          doc.input = now;
+          doc.typed = now;
+        }
         break;
       case "ready":
       case "load":

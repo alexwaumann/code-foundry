@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
+import { bindPageSave } from "@/stores/pageOnSave";
 import { PageStreams } from "./pageStreams";
 import { PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
@@ -26,7 +27,7 @@ import { PageErrors } from "@/components/page/PageErrors";
 import { usePagePortAvailable } from "@/components/page/pagePort";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { frameChordOf } from "@/keys/frameKeys";
+import { frameChordOf, frameSaveChord } from "@/keys/frameKeys";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
@@ -35,7 +36,7 @@ import type { PageDocument } from "@/components/page/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
 import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { tellEnd } from "@/stores/leftAction";
-import { heldChanged } from "@/stores/fileEdit";
+import { heldChanged, useFileEditStore } from "@/stores/fileEdit";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -59,7 +60,7 @@ const probeInterval = 3000;
 const enterWait = 500;
 
 /** What a document says of itself, whatever it shows. All else is of the target it names. */
-const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:shared", "cf:chord"]);
+const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
   "cf:view:act": "response", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
@@ -73,9 +74,16 @@ const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "f
  * daemon takes it only for the file of the view's own File tab, as the window names it, and holds
  * nothing for the file's own text. So a view hands its text in again by itself after the daemon
  * restarted, and the tab keeps its dot and its question before a close. Without input it lets no
- * other action follow it.
+ * other action follow it. Nor does it need the page on screen: what was typed just before the tab
+ * went behind another still reaches the daemon, and one on its way is not called off.
  */
 const HANDS_IN = "file.edit";
+
+/** The file a hand-in's answer names. */
+function handedIn(data: unknown): string | null {
+  const path = typeof data === "object" && data !== null ? (data as { path?: unknown }).path : undefined;
+  return typeof path === "string" && path !== "" ? path : null;
+}
 
 const noCalls = failed("unavailable", "this page has no access to Code Foundry");
 const kept: PageResult<null> = { ok: true, data: null };
@@ -98,6 +106,8 @@ interface DocumentMemory {
   port?: PageHandle | undefined;
   untold: unknown[];
   menu?: { revision: number; items: PageMenuItem[] };
+  /** The number of its Save (cfView.onSave), which it is asked by. */
+  saves?: number;
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
 function memoryOf(doc: PageDocument): DocumentMemory {
@@ -136,6 +146,8 @@ interface PageCall {
   done?: true;
   /** The page was hidden meanwhile and was told "cancelled", or it has gone. */
   left?: true;
+  /** A hand-in (HANDS_IN), which goes on behind another tab. */
+  handsIn?: boolean;
 }
 
 /** The page hears no more of a call. A question and a read end with that. An action goes on, as
@@ -174,6 +186,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
+  const [saves, setSaves] = useState<{ port: PageHandle; revision: number }>();
   const [gesture] = useState(() => new PageGesture());
   const [ready, setReady] = useState<PageHandle | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -212,6 +225,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     });
     return remove;
   }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, gesture]);
+  // The window's Save File (the menu, the palette, cmd+S outside the page) while this tab is in front.
+  useLayoutEffect(() => {
+    if (!saves || hidden || capture || covered || !ready || saves.port !== ready) return;
+    return bindPageSave(tabId, () => {
+      if (handle.current !== ready) return;
+      gesture.pick();
+      ready.post({ type: "cf:view:save", revision: saves.revision }, "*");
+    });
+  }, [tabId, saves, hidden, capture, covered, ready, gesture]);
   const shared = useSharedPreferences(instance);
   const [sharedSeq, setSharedSeq] = useState(0);
   const saved = useRef<unknown>(null);
@@ -242,7 +264,13 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const session = page.bundle?.packageSession;
   // The same package, running, in the same pane.
   const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, surfaceOf(instance), page.key, session]) : undefined;
-  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group);
+  // The file that the user typed into here, as the hand-in that came with a key press in the page
+  // says. While Code Foundry holds that text unsaved, the document stays loaded behind other tabs.
+  // Once it holds it no more (saved, dropped) it takes another key press.
+  const [typed, setTyped] = useState<{ path: string; held: boolean } | null>(null);
+  const typedHeld = useFileEditStore(s => typed !== null && s.held[typed.path] !== undefined);
+  if (typed && typedHeld !== typed.held) setTyped(typedHeld ? { ...typed, held: true } : null);
+  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group, typedHeld);
   // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
   // the last one once it is in view again.
   const [told, setTold] = useState(location);
@@ -255,7 +283,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     // A prompt belongs to the document that was visible at the gesture.
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
-      if ((call.readOnly && background !== false) || call.done) continue;
+      if ((call.readOnly && background !== false) || call.done || call.handsIn) continue;
       if (call.navigates) {
         call.asks?.abort();
         continue;
@@ -289,7 +317,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     // A reconnect can deliver a new package with the same version number.
     if (h) {
       const memory = memoryOf(h.document);
-      const { sharedSeq, menu, targets } = memory;
+      const { sharedSeq, menu, saves, targets } = memory;
       memory.port = h;
       for (const data of memory.untold.splice(0)) h.post(data, "*");
       // A document that had this very target goes by the place it has itself.
@@ -300,6 +328,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setReady(h.taken ? h : null);
       setStage(h.taken ? "given" : "drawn");
       setMenu(menu && { port: h, ...menu });
+      setSaves(saves ? { port: h, revision: saves } : undefined);
       setWaiting(false);
       setSharedSeq(sharedSeq);
       onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
@@ -471,6 +500,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setMenu({ port, ...memory.menu });
       return;
     }
+    if (msg.type === "cf:view:saves") {
+      if (!id || capture || typeof msg.revision !== "number" || !Number.isSafeInteger(msg.revision) || msg.revision < 0) return;
+      memory.saves = msg.revision || undefined;
+      setSaves(msg.revision ? { port, revision: msg.revision } : undefined);
+      return;
+    }
     if (msg.type === "cf:view:scroll" || msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
       if (!target) {
         tellKept(memory, msg.id, failed("invalid", "this page has not shown that target"));
@@ -567,15 +602,17 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const known = typeof command === "string" && (windowPrompt || dictate
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
+      const handsIn = msg.type === "cf:view:invoke" && command === HANDS_IN;
+      const keyed = handsIn && port.keyed();
       const refused = !id ? noCalls
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
         : capture && (credential || !readOnly) ? picture
-        : hidden && !readOnly ? offScreen
+        : hidden && !readOnly && !handsIn ? offScreen
         : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
-        : !readOnly && !allows() && !(msg.type === "cf:view:invoke" && command === HANDS_IN) ? noGesture
+        : !readOnly && !handsIn && !allows() ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? failed("unavailable", entry.error)
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
@@ -603,7 +640,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       const controller = new AbortController();
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
-      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command) };
+      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command), handsIn };
       calls.current.set(seq, call);
       const acts = readOnly || !allows() ? undefined : gesture.start();
       let declined = false;
@@ -622,6 +659,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           declined = !result.ok && result.code === "declined";
           // A view's editor hands the user's unsaved text in as the window's does: the window follows.
           if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
+          const path = result.ok && keyed ? handedIn(result.data) : null;
+          if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
           if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
           if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
             call.done = true;
@@ -673,6 +712,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     const chord = frameChordOf(data);
     if (chord && port.present()) {
       if (find.chord(chord)) return;
+      // The page's own Save. Its key press in the page lets it write, and nothing more is given:
+      // the page can post this message itself.
+      if (memory.saves && frameSaveChord(chord)) {
+        port.post({ type: "cf:view:save", revision: memory.saves }, "*");
+        return;
+      }
       forwardFrameChord(chord, paneId, lastChord, (key) => {
         port.focusShell();
         replayKey(port.element, key);

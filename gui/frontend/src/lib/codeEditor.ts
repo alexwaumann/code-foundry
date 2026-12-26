@@ -16,6 +16,9 @@ type EditModule = typeof import("@pierre/diffs/edit");
 /** The library's editor, as the file view attaches it. */
 export type CodeEditor = InstanceType<EditModule["Editor"]>;
 
+/** The editor of a file, as `onAttach` gives it. */
+export type FileEditor = import("@pierre/diffs/edit").Editor<"file", undefined, undefined>;
+
 /** A place in a document, zero-based. */
 export interface EditorPlace {
   line: number;
@@ -64,6 +67,32 @@ let edit: EditModule | null = null;
 /** Loads the editor. Call before a CodeFile turns `edit.active` on. */
 export async function loadCodeEditor(): Promise<void> {
   edit ??= await import("@pierre/diffs/edit");
+}
+
+/** Whether loadCodeEditor has finished. */
+export function codeEditorLoaded(): boolean {
+  return edit !== null;
+}
+
+/**
+ * Undo and Redo of the Edit menu, for the editor in `box`. In a page's own web view macOS gives
+ * ⌘Z to the menu, which asks WebKit to undo in the field with the keyboard (an input event of
+ * type historyUndo) and sends no key, while the library undoes only on the key. The editor's
+ * own history is used for both. Returns the stop.
+ */
+export function editMenuUndo(box: HTMLElement, editor: () => Pick<CodeEditor, "undo" | "redo"> | null): () => void {
+  const input = (e: InputEvent) => {
+    if (e.inputType !== "historyUndo" && e.inputType !== "historyRedo") return;
+    const now = editor();
+    if (!now) return;
+    // Before the library, which takes no such input and says so.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.inputType === "historyUndo") now.undo();
+    else now.redo();
+  };
+  box.addEventListener("beforeinput", input, true);
+  return () => { box.removeEventListener("beforeinput", input, true); };
 }
 
 /** A key's readers, and its text as last read (undefined: read it again). */

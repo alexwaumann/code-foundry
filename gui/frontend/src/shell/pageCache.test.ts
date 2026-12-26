@@ -24,6 +24,25 @@ it("shares a limit across panes and never evicts a visible document", async () =
   expect(ids()).toEqual(["active", "other"]);
 });
 
+it("keeps a page with what the user typed: no expiry, no room made, not under pressure, until saved", async () => {
+  const { store, register, pressure } = createPageCache({ capacity: 1, keepMs: 100, subscribeMs: 10 });
+  const ids = () => store.getState().map(p => p.tabId);
+  const typed = { tabId: "typed", hidden: true, paneId: "one" };
+  const unkept = register(typed, true);
+  register({ tabId: "a", hidden: true, paneId: "one" });
+  register({ tabId: "b", hidden: true, paneId: "one" });
+  await Promise.resolve();
+  expect(ids()).toEqual(["typed", "b"]);
+  pressure();
+  vi.advanceTimersByTime(100);
+  expect(ids()).toEqual(["typed"]);
+  // Saved: it is a warm page as any other again.
+  unkept?.();
+  register(typed);
+  vi.advanceTimersByTime(100);
+  expect(ids()).toEqual([]);
+});
+
 it("promotes an incoming tab before trimming and restarts its lifetime on the next switch", async () => {
   const { add, ids } = fixture();
   const show = add("a");

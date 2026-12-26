@@ -60,6 +60,15 @@
     if (!snapshot || !menuRevision || capture) return;
     send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled, copy }) => ({ id, label, disabled: !!disabled, ...(copy && { copy }) })) });
   }
+  // The page's own Save (onSave), and the number of its handler, which the host names when it asks:
+  // a save asked of one that has gone is not given to the next.
+  /** @type {(() => void) | null} */
+  let saver = null;
+  let saveRevision = 0;
+  function publishSave() {
+    if (!snapshot || !saveRevision || capture) return;
+    send("saves", { revision: saver ? saveRevision : 0 });
+  }
   // Every message names the target it is for. Versions start again with each, so the shell
   // could not tell a late call by its version.
   /** @param {string} type @param {object} [fields] */
@@ -660,6 +669,19 @@
           publishMenu();
         };
       },
+      /** @param {() => void} handler */
+      onSave(handler) {
+        if (typeof handler !== "function") throw new TypeError("onSave takes a function");
+        const revision = ++saveRevision;
+        saver = handler;
+        publishSave();
+        return () => {
+          if (saveRevision !== revision) return;
+          saveRevision++;
+          saver = null;
+          publishSave();
+        };
+      },
       rememberShared,
       // The location changes once the tab has it, in another snapshot.
       /** @param {import("../../pagelib/view").LocationChange} change @param {string} [instance] */
@@ -897,10 +919,12 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:save", revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (item && !item.disabled) item.onSelect();
+    } else if (msg?.type === "cf:view:save" && !artifact && !capture && msg.revision === saveRevision) {
+      saver?.();
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:resource") {
@@ -991,7 +1015,10 @@
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : msg.location;
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
-    if (initial) publishMenu();
+    if (initial) {
+      publishMenu();
+      publishSave();
+    }
     pumpFetches();
     pumpCalls();
     if (initial) for (const sub of [...watches.values()]) startResource(sub);

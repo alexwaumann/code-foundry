@@ -9,6 +9,7 @@ import { contextKey, getUiContext } from "@/stores/context";
 import { canSaveFile, useFileEditStore } from "@/stores/fileEdit";
 import { canFindIn } from "@/stores/fileFinder";
 import { useLayoutStore } from "@/stores/layout";
+import { usePageSaves } from "@/stores/pageOnSave";
 import { focusedTab } from "@/stores/selectionBridge";
 import { zoomUi } from "@/stores/settings";
 import { shellDrawn, useShellViewStore } from "@/stores/shellView";
@@ -105,6 +106,7 @@ function syncMenu(names: string[]): () => void {
     useUiStore.subscribe(schedule),
     useLayoutStore.subscribe(schedule),
     useFileEditStore.subscribe(schedule),
+    usePageSaves.subscribe(schedule),
     useThreadsStore.subscribe(schedule),
     useSubagentViewStore.subscribe(schedule),
     useShellViewStore.subscribe(schedule),

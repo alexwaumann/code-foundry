@@ -56,6 +56,11 @@ export class PlaceKeeper {
     return this.#text;
   }
 
+  /** The line at the top of the box, counted from 1. */
+  get top(): number {
+    return this.#now().line;
+  }
+
   /** Tells the line at the top each time the place is saved; returns how to stop. */
   onTop(tell: (line: number) => void): () => void {
     this.#top = tell;

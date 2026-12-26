@@ -24,6 +24,11 @@ interface Page {
 
 interface Slot extends Page {
   active: boolean;
+  /**
+   * It has what the user typed in it, which Code Foundry holds unsaved: it neither expires nor
+   * makes room for others, so that its editor comes back as it was, with its undo.
+   */
+  keep: boolean;
   page: Page;
 }
 
@@ -36,7 +41,7 @@ export function createPageCache(policy: typeof pageCachePolicy) {
   /** The warm pages to let go. Of a group only the last one stays: a switch back to it is
    * instant, and the document of the one before it is there for the next file. */
   function displaced(pages: readonly Slot[]) {
-    const warm = pages.filter(p => p.hidden && !p.active);
+    const warm = pages.filter(p => p.hidden && !p.active && !p.keep);
     const last = new Map(warm.map(p => [p.group, p]));
     const spare = warm.filter(p => p.group && last.get(p.group) !== p);
     const rest = warm.filter(p => !spare.includes(p));
@@ -51,7 +56,7 @@ export function createPageCache(policy: typeof pageCachePolicy) {
     const next = pages.map(p => ({ ...p, active: active.has(p) }));
     // Beside a page of its group in view one does not expire: the next file will need it.
     const shown = new Set(next.filter(p => !p.hidden).map(p => p.group));
-    const warm = new Set(next.filter(p => p.hidden && !p.active && !(p.group && shown.has(p.group))).map(p => p.page));
+    const warm = new Set(next.filter(p => p.hidden && !p.active && !p.keep && !(p.group && shown.has(p.group))).map(p => p.page));
     for (const [page, expiry] of timers) {
       if (warm.has(page)) continue;
       clearTimeout(expiry);
@@ -80,9 +85,9 @@ export function createPageCache(policy: typeof pageCachePolicy) {
     update(pages.filter(p => !evict.has(p)));
   }
 
-  function register(page: Page) {
-    if (!policy.capacity && !page.owner) return;
-    update([...store.getState(), { ...page, page, active: false }]);
+  function register(page: Page, keep = false) {
+    if (!policy.capacity && !page.owner && !keep) return;
+    update([...store.getState(), { ...page, page, active: false, keep }]);
     return () => { remove(page); };
   }
 
@@ -94,7 +99,7 @@ export function createPageCache(policy: typeof pageCachePolicy) {
 
   function pressure() {
     const pages = store.getState();
-    if (pages.some(p => p.hidden)) update(pages.filter(p => !p.hidden));
+    if (pages.some(p => p.hidden && !p.keep)) update(pages.filter(p => !p.hidden || p.keep));
   }
   return { store, register, configure, pressure };
 }
@@ -123,14 +128,14 @@ export function useBackgroundCounts(owner: string) {
 }
 
 // Registration belongs to the mounted document. Losing the live surface,
-// changing providers, a crash or switching to Original removes it.
-export function useCacheablePage(tabId: string, onEvict: (() => void) | undefined, owner?: string, group?: string) {
+// changing providers, a crash or switching to Original removes it. `keep`: Slot's.
+export function useCacheablePage(tabId: string, onEvict: (() => void) | undefined, owner?: string, group?: string, keep = false) {
   const pane = useShellPane();
   const paneId = pane?.paneId;
   const hidden = !!pane?.background;
   useLayoutEffect(() => {
     if (!onEvict || !paneId) return;
-    const drop = cache.register({ tabId, paneId, hidden, onEvict, owner, group });
+    const drop = cache.register({ tabId, paneId, hidden, onEvict, owner, group }, keep);
     if (!hidden || !drop) return drop;
     const pressure = () => { cache.pressure(); };
     window.addEventListener("cf-page-pressure", pressure);
@@ -138,7 +143,7 @@ export function useCacheablePage(tabId: string, onEvict: (() => void) | undefine
       window.removeEventListener("cf-page-pressure", pressure);
       drop();
     };
-  }, [tabId, paneId, onEvict, hidden, owner, group]);
+  }, [tabId, paneId, onEvict, hidden, owner, group, keep]);
   return useStore(cache.store, pages => hidden && owner
     ? pages.find(p => p.tabId === tabId && p.paneId === paneId && p.owner === owner && p.hidden)?.active
     : undefined);

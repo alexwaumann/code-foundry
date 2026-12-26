@@ -8,9 +8,10 @@ export type { FieldPath, Selected } from "./select";
 export type { PageFailure, PageFetchResponse, PageResult } from "./result";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "./useFile";
+export { useUnsavedText, type UnsavedTextOptions, type UnsavedTextState } from "./useUnsavedText";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { useFind } from "./useFind";
-export { Code, type CodeProps, type LineRange } from "./Code";
+export { Code, type CodeEdit, type CodeEditor, type CodeProps, type LineRange } from "./Code";
 export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "./Diff";
 export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "./useComparison";
 export { usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "./pullRequestDiff";
@@ -330,6 +331,12 @@ export interface ViewClient {
   dialogs?: WindowDialogs;
   /** Replace this document's tab actions. Dispose to remove this exact registration. */
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
+  /**
+   * The app's Save for this page: ⌘S in it, or what the user bound Save File to, and File ▸ Save
+   * and the palette's Save File while its tab is in front. `handler` may write as from a key
+   * press, as `useUnsavedText`'s `save` does. The last one given is the one. Dispose to remove it.
+   */
+  onSave?(handler: () => void): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
   dictate?(options?: CallOptions): Promise<PageResult<{ text: string }>>;
   /**

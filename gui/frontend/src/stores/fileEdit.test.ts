@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { FileWriteView } from "@/test/fakeUnsaved";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
@@ -30,6 +30,7 @@ import { findTab, makeTab, openTab, tabPlace } from "@/shell/host";
 import { fileTab } from "@/surfaces/fileTarget";
 import { fakeLayoutState, layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
 import { useLayoutStore } from "./layout";
+import { bindPageSave, pageSaveOf } from "./pageOnSave";
 import { useUiStore } from "./ui";
 import { fakeUnsaved, resetFakeUnsaved, versionEtag } from "@/test/fakeUnsaved";
 
@@ -819,6 +820,35 @@ describe("cmd+S (file.write)", () => {
     expect(canSaveFile()).toBe(false);
     presentFileSave();
     expect(api.write).not.toHaveBeenCalled();
+  });
+
+  it("goes to a page in front that saves for itself, unless an editor of the window's has the tab", async () => {
+    select();
+    await opened(PANEL, tab);
+    const save = vi.fn();
+    // The page has the tab's layout id; the place, a File tab's path.
+    const unbind = bindPageSave(layoutId("/w/.env"), save);
+    expect(canSaveFile()).toBe(true);
+    presentFileSave();
+    expect(save).toHaveBeenCalledTimes(1);
+    // Not a page behind another tab.
+    await opened(PANEL, makeTab("pullrequest", "#1", { slug: "o/r", number: "1" }));
+    expect(canSaveFile()).toBe(false);
+    presentFileSave();
+    expect(save).toHaveBeenCalledTimes(1);
+    unbind();
+    expect(pageSaveOf(layoutId("/w/.env"))).toBeUndefined();
+  });
+
+  it("an editor of the window's on the tab saves, not the page", async () => {
+    select();
+    await editing("a=22\n");
+    const save = vi.fn();
+    onTestFinished(bindPageSave(layoutId("/w/.env"), save));
+    api.write.mockResolvedValue(written());
+    presentFileSave();
+    await vi.waitFor(() => { expect(api.write).toHaveBeenCalledTimes(1); });
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("not a tab behind another one", async () => {
