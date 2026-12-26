@@ -232,7 +232,7 @@ func (f *fakeRunner) out(_ context.Context, _, stdin, name string, args ...strin
 	return a.out, a.err
 }
 
-func (f *fakeRunner) check(context.Context, string, []string, io.Writer, time.Duration) (bool, error) {
+func (f *fakeRunner) check(context.Context, string, []string, *os.File, time.Duration) (bool, error) {
 	return true, nil
 }
 

@@ -70,7 +70,7 @@ func (c *config) register(fs *flag.FlagSet) {
 	fs.BoolVar(&c.Agents, "agents", c.Agents, "tell the coordinator thread of red sweeps (made when there is none)")
 	fs.BoolVar(&c.Release, "release", c.Release, "start the tip release on green")
 	fs.IntVar(&c.MaxFixes, "max-fixes", c.MaxFixes, "merged fixes without a green sweep before stopping for the user")
-	fs.DurationVar(&c.Limit, "limit", c.Limit, "a sweep running longer is stopped and red")
+	fs.DurationVar(&c.Limit, "limit", c.Limit, "a sweep running longer, its wait for a check slot aside, is stopped and red")
 	fs.IntVar(&c.Keep, "keep", c.Keep, "sweep logs kept")
 	fs.StringVar(&c.Provider, "provider", c.Provider, "the agents' T3 provider instance (with -model)")
 	fs.StringVar(&c.Model, "model", c.Model, "the agents' model (default: the project's)")
