@@ -36,7 +36,7 @@ import {
   type PageAssets,
 } from "@/gen/codefoundry/v1/plugin_pb";
 import { invokeCommand, toUiContext, type UiContextView } from "./command";
-import { fileMatcher } from "./fileGlobs";
+import { fileMatcher, sameFiles } from "./fileGlobs";
 import { read, WINDOW } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { pluginPageRef } from "./pageRef";
@@ -94,7 +94,7 @@ export interface PluginSurfaceView {
   builtInFor?: string;
   /** With provides "file": the globs on a file's name that it is for, as its manifest says them,
    * and whether it is for the file at a path. Without them it is for every file. */
-  files?: string[];
+  files?: readonly string[];
   forFile?: (path: string) => boolean;
   id: string;
   title: string;
@@ -219,7 +219,7 @@ export function toPluginView(p: Plugin): PluginView {
       id: s.id,
       provides: s.provides,
       builtInFor: s.builtInFor || undefined,
-      ...(s.files.length > 0 && { files: [...s.files], forFile: fileMatcher(s.filesPattern) }),
+      ...(s.files.length > 0 && { files: sameFiles(s.files), forFile: fileMatcher(s.filesPattern) }),
       title: s.title,
       icon: s.icon,
       scope: s.scope,

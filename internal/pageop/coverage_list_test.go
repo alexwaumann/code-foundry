@@ -397,6 +397,7 @@ var records = map[string]record{
 			"available":         "it depends on what a window shows, and is false here for most",
 			"unavailableReason": "as available",
 			"unknown":           "as available",
+			"filesPattern":      "files in the form the window runs: a page has files, and hostkit.FileGlobsPattern",
 		},
 	},
 	"PluginEnvironment": {

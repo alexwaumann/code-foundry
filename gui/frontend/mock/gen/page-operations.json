@@ -6102,8 +6102,7 @@
         },
         {
           "name": "files",
-          "type": "string[]",
-          "optional": true
+          "type": "string[]"
         }
       ]
     },

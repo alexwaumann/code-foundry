@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { PluginView } from "@/api/plugin";
+import { create } from "@bufbuild/protobuf";
+import { shallow } from "zustand/shallow";
+import { toPluginView, type PluginView } from "@/api/plugin";
+import { PluginSchema, PluginState } from "@/gen/codefoundry/v1/plugin_pb";
 import { fileMatcher } from "@/api/fileGlobs";
 import { viewRoles } from "@/api/viewRoles";
 import { applyPluginEvent, usePluginsStore, type PluginsState } from "./plugins";
@@ -55,6 +58,17 @@ describe("a view's choice", () => {
     const down = state({ ...views, surfaces: [...views.surfaces, viewer] }, { ...csv, enabled: false });
     expect(viewChoice(down, "file", "plugin.csv.table", false, "/repo/data.csv").standIn).toBe("plugin.csv.table");
     expect(viewChoice(down, "file", "plugin.csv.table", false, "/repo/notes.md").standIn).toBe("");
+  });
+
+  it("of a file view for some files stays the same surface when its plugin is sent again", () => {
+    const proto = () => create(PluginSchema, {
+      name: "csv", displayName: "CSV", enabled: true, state: PluginState.RUNNING,
+      surfaces: [{ id: "table", title: "Table", scope: "file", provides: "file", kind: "plugin.csv.table", files: ["*.csv"], filesPattern: "^(?:.*\\.csv)$" }],
+    });
+    const chosen = (p: PluginView) => viewChoice(state(p), "file", "plugin.csv.table", false, "/repo/a.csv").chosen;
+    const [first, again] = [chosen(toPluginView(proto())), chosen(toPluginView(proto()))];
+    expect(first?.forFile?.("/repo/a.csv")).toBe(true);
+    expect(shallow(first, again)).toBe(true);
   });
 
   it("only a plugin the daemon says is built in has a built-in surface, and it is no replacement", () => {

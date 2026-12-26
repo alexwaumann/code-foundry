@@ -2075,7 +2075,7 @@ PluginState has "incompatible"
 func (PluginState) Values() []string
 type PluginSurface struct
 PluginSurface.BuiltInFor string `json:"builtInFor,omitempty"`
-PluginSurface.Files []string `json:"files,omitempty"`
+PluginSurface.Files []string `json:"files"`
 PluginSurface.ID string `json:"id"`
 PluginSurface.Icon string `json:"icon,omitempty"`
 PluginSurface.Kind string `json:"kind"`
