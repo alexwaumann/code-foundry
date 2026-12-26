@@ -117,8 +117,10 @@ origin and streams would use them up. The pages listener serves files and no API
   artifacts folder (`preview.Floor.KeptFromThreads`): what is trusted is recorded there, and a
   sandbox keeps the thread itself from writing there.
 - A page has no token. It sends messages to the frontend, which knows from where they come which page
-  asks. The API also refuses the origin of the pages listener, so a page that got hold of a
-  token could not use it. A plugin's backend has no token either: it asks over its stdio.
+  asks, and calls for it with a `PageRef` that names the page: only the window's credential may give
+  one, and the daemon checks on each call that the page is still trusted, or a plugin's still
+  mounted. The API also refuses the origin of the pages listener, so a page that got hold of a token
+  could not use it. A plugin's backend has no token either: it asks over its stdio.
 
 ### Stores, snapshots and the bus
 
