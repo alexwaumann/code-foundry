@@ -1,6 +1,7 @@
 package plugins_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -389,6 +391,68 @@ func TestBuiltInNamesPublicOperationsOnly(t *testing.T) {
 				t.Errorf("%s: %s(%q): %s is %s", c.at, c.call, c.name, c.name, what)
 			}
 		}
+	}
+}
+
+// A page in a global tab has no thread and no file of its own (internal/store/plugin
+// scopeOf), so the host never offers it an operation that needs one (offers in page_open.go):
+// the call is refused when the user presses the button. A package whose every surface is global
+// is held to that here. One with a surface of another scope may be in a thread's tab, which the
+// code cannot tell, so it is not checked.
+func TestGlobalBuiltInCallsNoTabOperation(t *testing.T) {
+	for pkg, files := range sources(t) {
+		if !globalOnly(t, pkg) {
+			continue
+		}
+		calls, _ := opCalls(t, files)
+		for _, problem := range tabOperations(calls) {
+			t.Error(problem)
+		}
+	}
+}
+
+// globalOnly says whether every surface of the bundled package pkg is global.
+func globalOnly(t *testing.T, pkg string) bool {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("bundled", pkg, "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Surfaces []struct {
+			Scope string `json:"scope"`
+		} `json:"surfaces"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatalf("%s: %v", pkg, err)
+	}
+	for _, s := range m.Surfaces {
+		if s.Scope != string(pluginsdk.ScopeGlobal) {
+			return false
+		}
+	}
+	return len(m.Surfaces) > 0
+}
+
+// tabOperations are the calls of a global page that name an operation it is never offered.
+func tabOperations(calls []opCall) (problems []string) {
+	for _, c := range calls {
+		op, ok := pageapi.Lookup(c.name)
+		switch {
+		case !ok:
+		case op.Needs == pageapi.LinkedThread:
+			problems = append(problems, fmt.Sprintf("%s: %s(%q) acts on the thread of the page's own tab, and a global page has none: the host refuses it. Do it another way that any page may, or leave it out", c.at, c.call, c.name))
+		case op.Needs == pageapi.OwnFile:
+			problems = append(problems, fmt.Sprintf("%s: %s(%q) works on the file of the page's own File tab, and a global page has none: the host refuses it", c.at, c.call, c.name))
+		}
+	}
+	return problems
+}
+
+func TestTabOperationsFindsWhatAGlobalPageIsRefused(t *testing.T) {
+	got := tabOperations([]opCall{{at: "a.tsx:1", call: "invoke", name: "thread.archive"}, {at: "a.tsx:2", call: "invoke", name: "thread.open"}})
+	if len(got) != 1 || !strings.Contains(got[0], `"thread.archive"`) {
+		t.Errorf("tabOperations = %q, want one problem about thread.archive alone", got)
 	}
 }
 

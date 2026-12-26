@@ -1,0 +1,10 @@
+{
+  "name": "projects",
+  "displayName": "Projects",
+  "version": "0.1.0",
+  "protocol": 2,
+  "description": "The Projects pages: every project and workspace with what needs a look, a project's checkouts, worktrees without threads, details and search includes, and a workspace's projects, threads and instructions. A starting point for a Projects view of your own.",
+  "surfaces": [
+    { "id": "page", "title": "Projects", "icon": "folders", "entry": "ui/index.html", "scope": "global", "provides": "projects" }
+  ]
+}
