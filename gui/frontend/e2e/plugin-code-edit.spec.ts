@@ -3,7 +3,7 @@ import { openPluginPage } from "./pluginPage";
 
 /**
  * `Code` with `edit` in a page: the app's editor, on e2e/pages/code. What only a browser shows:
- * typing, the Edit menu's undo, the place kept as the editor comes and goes, and the document
+ * typing, the colours of a typed line, the Edit menu's undo, the place kept as the editor comes and goes, and the document
  * kept for a Code drawn again.
  */
 
@@ -59,6 +59,23 @@ test("turns into the editor in place, takes what is typed and gives it, and leav
   // A new text is not the document's while the revision stays.
   await show(page, { text: "something else\n" });
   await expect(row(page, 102)).toContainText("// typed");
+});
+
+test("colours the code it edits as the theme does, a line typed in too", async ({ page }) => {
+  const keyword = (line: number) => row(page, line).evaluate((el) => {
+    const word = [...el.querySelectorAll("span")].find((span) => span.textContent === "export");
+    return word ? getComputedStyle(word).color : null;
+  });
+  await expect.poll(() => keyword(1)).toEqual(expect.stringMatching(/^rgb\(/));
+  const read = await keyword(1);
+  await show(page, { edit: 0 });
+  await expect.poll(async () => (await told(page)).given).toBe(1);
+  await page.evaluate(() => { (window as unknown as CodePageWindow).codePage.focus(1); });
+  await page.keyboard.type(" // typed");
+  await expect(row(page, 1)).toContainText("// typed");
+  // The editor highlights the lines again, the one typed in again as it changes.
+  await expect.poll(() => keyword(1)).toBe(read);
+  expect(await keyword(2)).toBe(read);
 });
 
 test("undoes and redoes from the Edit menu", async ({ page }) => {

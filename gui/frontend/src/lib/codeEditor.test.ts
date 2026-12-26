@@ -1,5 +1,7 @@
+import { getSharedHighlighter, registerCustomTheme } from "@pierre/diffs";
 import { Editor, EditStateManager, TextDocument } from "@pierre/diffs/edit";
 import { describe, expect, it, vi } from "vitest";
+import { shikiTheme } from "./codeScopes";
 import { draftText, editorHandle, forgetDraft, loadCodeEditor } from "./codeEditor";
 
 describe("the library's document", () => {
@@ -11,6 +13,18 @@ describe("the library's document", () => {
     const doc = new TextDocument("f", "a\r\nb\nc\r\n");
     doc.applyEdits([{ range: { start: { line: 1, character: 1 }, end: { line: 1, character: 1 } }, newText: "!" }], false);
     expect(doc.getText()).toBe("a\r\nb!\nc\r\n");
+  });
+});
+
+describe("the highlighter the editor colours typed lines with", () => {
+  it("gives a theme's colours as the theme has them, custom properties too", async () => {
+    registerCustomTheme("slots", () => Promise.resolve(shikiTheme("slots", "dark", (slot) => `var(${slot})`)));
+    await loadCodeEditor();
+    const highlighter = await getSharedHighlighter({ themes: ["slots"], langs: ["typescript"] });
+    const { colorMap } = highlighter.setTheme("slots");
+    expect(colorMap).toEqual(expect.arrayContaining(["var(--syn-fg)", "var(--syn-kw)", "var(--syn-str)"]));
+    // Shiki's placeholders for them, #0000000N, are none of them.
+    expect(colorMap.filter((colour) => colour.startsWith("#000000"))).toEqual([]);
   });
 });
 
