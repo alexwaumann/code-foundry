@@ -186,7 +186,10 @@ type wtSlot struct {
 	// statusStamp records the index and root stamps captured right before the last
 	// successful `git status`; written only by the status job.
 	statusStamp atomic.Pointer[statusDiskStamp]
-	admin       string // linked worktree admin dir; guarded by Git.mu
+	// heard is the store's heard count when the file watcher last told of a change in the
+	// worktree's files, or of one it may have missed, or when the slot was made (TreeMark).
+	heard atomic.Uint64
+	admin string // linked worktree admin dir; guarded by Git.mu
 	// gitDir is the worktree's git admin dir (worktreeAdminDir), where the status job
 	// reads operation markers (operation.go). Resolved by reconcile; guarded by Git.mu.
 	gitDir string
@@ -207,6 +210,12 @@ type Git struct {
 	root string
 
 	snap atomic.Pointer[Snapshot]
+
+	// heard counts what moves a wtSlot's heard: every slot's is another number (TreeMark).
+	heard atomic.Uint64
+	// userFiles is the user's part of gitFiles, from the environment, once.
+	userFilesOnce sync.Once
+	userFiles     []string
 
 	mu       sync.RWMutex
 	projects map[string]*projectState
@@ -1017,7 +1026,7 @@ func (g *Git) registerCreatedWorktree(ctx context.Context, st *projectState, m *
 	}
 	slot := st.wts[path]
 	if slot == nil {
-		slot = &wtSlot{}
+		slot = g.newSlot()
 		slot.cur.Store(&Worktree{ProjectID: m.ID, Path: path, Branch: branch, Head: head})
 		st.wts[path] = slot
 	}
@@ -1489,7 +1498,7 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 		isMain := i == 0
 		slot := st.wts[l.Path]
 		if slot == nil || gitChanged || staleHydrated(st, slot, l) {
-			slot = &wtSlot{}
+			slot = g.newSlot()
 			slot.cur.Store(&Worktree{
 				ProjectID: id, Path: l.Path, Branch: l.Branch, Head: l.Head, IsMain: isMain, Detached: l.Detached,
 			})

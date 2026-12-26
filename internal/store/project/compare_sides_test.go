@@ -282,6 +282,24 @@ func TestCheckoutRevision(t *testing.T) {
 			last = got
 		})
 	}
+	// What git reads besides the checkout: how far it looks for renames, what it ignores. The
+	// store tells of neither, as before, and a read that comes compares again.
+	for _, step := range []struct {
+		name string
+		do   func()
+	}{
+		{"the repository's configuration", sub("config", "diff.renameLimit", "7")},
+		{"the files it ignores", write(filepath.Join(f.project, ".git", "info"), "exclude", "*.tmp\n")},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			step.do()
+			if got, _ := now(); got == last {
+				t.Error("did not move")
+			} else {
+				last = got
+			}
+		})
+	}
 
 	total := func() (n int) {
 		runner.mu.Lock()

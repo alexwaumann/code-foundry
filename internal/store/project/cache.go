@@ -396,7 +396,7 @@ func (g *Git) hydrateSnapshots(ctx context.Context) {
 			w := cw.toWorktree(id)
 			// Keep statusStamp, entries, and base nil on hydrated slots so live status
 			// runs and CompareWorktree never trusts unverified hydrated Conflicted == 0.
-			slot := &wtSlot{}
+			slot := g.newSlot()
 			slot.cur.Store(&w)
 			st.wts[cw.Path] = slot
 		}

@@ -28,6 +28,7 @@ type GitStatuses struct {
 	files     map[project.CheckoutChanged][]project.FileChange
 	refs      map[string]string
 	followed  map[project.CheckoutChanged]int
+	marks     map[project.CheckoutChanged]uint64
 }
 
 var _ project.CheckoutReader = (*GitStatuses)(nil)
@@ -35,7 +36,8 @@ var _ project.CheckoutReader = (*GitStatuses)(nil)
 // NewGitStatuses has no projects. Set and Remove are published on b.
 func NewGitStatuses(b *bus.Bus) *GitStatuses {
 	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}, revisions: map[project.CheckoutChanged]string{},
-		files: map[project.CheckoutChanged][]project.FileChange{}, refs: map[string]string{}, followed: map[project.CheckoutChanged]int{}}
+		files: map[project.CheckoutChanged][]project.FileChange{}, refs: map[string]string{}, followed: map[project.CheckoutChanged]int{},
+		marks: map[project.CheckoutChanged]uint64{}}
 }
 
 // GitStatus implements project.GitStatusReader.
@@ -84,6 +86,24 @@ func (g *GitStatuses) SetRevision(id, path, revision string) {
 	g.revisions[e] = revision
 	g.mu.Unlock()
 	bus.Publish(g.bus, e)
+}
+
+// TreeMark implements project.CheckoutReader: the one SetTreeMark gave, which says that a
+// watcher covers the checkout. Without one none does.
+func (g *GitStatuses) TreeMark(id, path string) (uint64, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	mark, ok := g.marks[project.CheckoutChanged{ProjectID: id, Path: path}]
+	return mark, ok
+}
+
+// SetTreeMark has a watcher cover a checkout, and tells with another mark of a change in its
+// files. It publishes nothing: a watcher tells of a change before the status that tells
+// everyone.
+func (g *GitStatuses) SetTreeMark(id, path string, mark uint64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.marks[project.CheckoutChanged{ProjectID: id, Path: path}] = mark
 }
 
 // Uncommitted implements project.CheckoutReader: what SetUncommitted gave.
