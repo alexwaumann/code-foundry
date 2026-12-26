@@ -88,6 +88,7 @@
     "plugins.diff_view": "pluginView",
     "plugins.file_view": "pluginView",
     "plugins.paused_background": "pausedBackground",
+    "plugins.projects_view": "pluginView",
     "plugins.pull_request_view": "pluginView",
     "plugins.pull_requests_view": "pluginView",
     "plugins.registries": "registries",

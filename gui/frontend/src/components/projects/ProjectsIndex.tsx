@@ -39,7 +39,6 @@ import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { addProject, initGitIn, publishProject } from "@/stores/projectActions";
 import { useProjectsStore } from "@/stores/projects";
 import { endProjectRename, useProjectRenameStore } from "@/stores/projectRename";
-import { clearProjectsPageReveal, useProjectsPageStore } from "@/stores/projectsPage";
 import { useThreadsStore } from "@/stores/threads";
 import { projectPage, useUiStore, workspacePage } from "@/stores/ui";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
@@ -397,14 +396,7 @@ export function ProjectsIndex({ pageKey }: { pageKey: string }) {
     ],
     [projects, workspaces],
   );
-  // A row asked for (revealOnProjectsPage) takes the cursor once this page lists it; the ask is
-  // then answered, and going back to null lets the same row be asked for again.
-  const reveal = useProjectsPageStore((s) => s.reveal);
-  const asked = reveal !== null && navItems.some((it) => it.key === reveal) ? reveal : null;
-  const nav = useNav(navItems, { follow: asked });
-  useEffect(() => {
-    if (asked !== null) clearProjectsPageReveal(asked);
-  }, [asked]);
+  const nav = useNav(navItems);
   const loaded = useProjectsStore((s) => s.loaded);
   const rootRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);

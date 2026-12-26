@@ -24,7 +24,7 @@ const successes = () => notify.mock.calls.map((c) => c[0] as { level: string; ti
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { RemoveWorktreeDialog } = await import("@/components/worktrees/RemoveWorktreeDialog");
 const { CleanupWorktreesDialog } = await import("@/components/worktrees/CleanupWorktreesDialog");
-const { ProjectsPage } = await import("./ProjectsPage");
+const { ProjectsPage, ProjectsPageAt } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, resetDaemon } = await import("@/test/daemonFakes");
 const { addLeftovers, addTerminal, addThreads, addWorktrees, fakeGitInit, panelActive, removeWorktrees, resetPanels, CF, COPY, FEAT, FIX, MERGED, SHADERS, SPIKE, menuEntries, seedWorld, status, texts, thread, updateProject, worktree } = await import("@/test/projectsWorld");
 const { projectPage, useUiStore } = await import("@/stores/ui");
@@ -177,6 +177,23 @@ describe("a project's page", () => {
     expect(pagePanel()).toBeNull();
     expect(checkoutRow(FIX).getAttribute("aria-selected")).toBe("false");
     expect(page().getAttribute("data-project")).toBe("repo-cf");
+  });
+
+  it("the row that the tab asks for takes the cursor once it is listed, and the tab is told so once", async () => {
+    const revealed = vi.fn();
+    const at = (reveal: string) => <ProjectsPageAt projectId="repo-cf" workspaceId="" reveal={reveal} onRevealed={revealed} />;
+    const { rerender } = render(at("/nowhere"));
+    await settle();
+    expect(revealed).not.toHaveBeenCalled();
+    rerender(at(FIX));
+    await settle();
+    expect(checkoutRow(FIX).getAttribute("aria-selected")).toBe("true");
+    expect(revealed).toHaveBeenCalledTimes(1);
+    // The tab lets go of it: the cursor stays where it is.
+    rerender(at(""));
+    await settle();
+    expect(checkoutRow(FIX).getAttribute("aria-selected")).toBe("true");
+    expect(revealed).toHaveBeenCalledTimes(1);
   });
 
   it("the project page's list has the keyboard: End moves the cursor, Enter does nothing, Shift+F10 opens that row's menu", async () => {

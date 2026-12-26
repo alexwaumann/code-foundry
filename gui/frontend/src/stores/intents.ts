@@ -11,7 +11,6 @@ import { showThreadItem } from "./itemReveal";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { showView } from "./views";
-import { showProjectOnProjectsPage } from "./projectsPage";
 import { followFocusTerminal } from "@/shell/terminalActions";
 
 /** How long a focusThread intent waits for its thread to arrive. */
@@ -84,10 +83,6 @@ export function applyIntent(intent: UiIntentView): void {
       break;
     case "focusThread":
       focusThread(intent.threadId, intent.explicit ?? false);
-      break;
-    case "focusProject":
-      // The Projects page, its cursor on the project (or the worktree's) row.
-      showProjectOnProjectsPage(intent.projectId, intent.worktreePath);
       break;
     case "openPalette":
       ui.openPalette(intent.query);

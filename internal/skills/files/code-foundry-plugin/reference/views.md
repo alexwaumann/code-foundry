@@ -16,7 +16,7 @@ plugin is off, starting, failed or no longer answers, and yours again once it is
 `snapshot.inHostTab` is true in a tab of the app.
 
 If the tab belongs to a thread, `snapshot.model` has its `threadId`, in every view but
-`prs`. The app's band above the page names the same thread. It is never the thread
+`prs` and `projects`. The app's band above the page names the same thread. It is never the thread
 that is only selected, and a tab without a thread leaves it out. With it the page also gets the
 operations on [the linked thread](pages.md#reading-and-changing-application-data).
 
@@ -202,6 +202,38 @@ instance for every viewer and is told of no thread.
 
 In React, `usePullRequestDiff` gives an `error` its `code`. "too-large" means that GitHub writes no
 patch of this pull request, so offer the way to GitHub and not a retry.
+
+## The Projects pages
+
+```json
+{ "id": "projects", "title": "Projects", "icon": "folders", "entry": "ui/projects.html", "scope": "global", "provides": "projects" }
+```
+
+One tab in each space shows the index of projects and workspaces, or one of their pages. It
+moves between them by `snapshot.location`, while the page and its `instance` stay:
+
+| `snapshot.location` | |
+| --- | --- |
+| `project` | The project whose page it is, by the `id` of "project.list". |
+| `workspace` | The workspace whose page it is, by the `id` of "workspace.list". |
+| `worktree` | With `project`: the checkout, a `path` of "worktree.list", whose row takes your cursor once you list it ("project.open" with `worktree`). Then set it to null. |
+
+It is `null` on the index. Go to a page with `cfView.setLocation({ project: id })` or
+`{ workspace: id }`, which leaves the other, and back with
+`{ project: null, workspace: null }`. Once your cursor is on the row asked for:
+
+```js
+cfView.setLocation({ worktree: null })
+```
+
+Clearing it is yours, so that a later snapshot does not take the cursor back. A page that never
+does still gets no row back: the app takes `worktree` out once the tab leaves the screen, and from
+every Projects tab off screen when the app starts, so that an ask lasts only while the user sees it. "project.open" without
+`worktree` takes it out too.
+
+The location says only which page. Read the rest yourself: "project.list", "workspace.list",
+"worktree.list" with the `project`, "thread.list" with `project` or `workspace`. A project or
+a workspace that is gone stays in the location until you leave it: go back to the index.
 
 ## Plugin actions in your menu
 

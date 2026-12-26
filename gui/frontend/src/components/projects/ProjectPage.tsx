@@ -10,7 +10,6 @@ import { useWidth } from "@/lib/useWidth";
 import { composeIn } from "@/stores/compose";
 import { initGitIn, newTerminalIn, publishProject } from "@/stores/projectActions";
 import { mainWorktreePath, useProjectsStore } from "@/stores/projects";
-import { clearProjectsPageReveal, useProjectsPageStore } from "@/stores/projectsPage";
 import { endProjectRename, useProjectRenameStore } from "@/stores/projectRename";
 import { useThreadsStore } from "@/stores/threads";
 import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
@@ -79,7 +78,9 @@ function ThreadsBlock({ projectId, main }: { projectId: string; main: string }) 
  * (ProjectSearch: ignored files to include). Below PROJECT_TITLE_COMPACT_BELOW of content width
  * the slug drops and Open in Finder shows its icon only.
  */
-export function ProjectPage({ projectId, pageKey }: { projectId: string; pageKey: string }) {
+/** `reveal`: the checkout whose row takes the cursor once the page lists it (project.open --worktree);
+ * `onRevealed` is called once it has, so that the tab lets go of it. */
+export function ProjectPage({ projectId, pageKey, reveal = "", onRevealed }: { projectId: string; pageKey: string; reveal?: string; onRevealed?: () => void }) {
   const loaded = useProjectsStore((s) => s.loaded);
   const exists = useProjectsStore((s) => s.byId[projectId] !== undefined);
   const name = useProjectsStore((s) => s.byId[projectId]?.name ?? projectId);
@@ -111,14 +112,14 @@ export function ProjectPage({ projectId, pageKey }: { projectId: string; pageKey
   const compact = width < PROJECT_TITLE_COMPACT_BELOW;
   // A checkout's or a leftover's row has no activation: its right-click menu (ContextMenu key, Shift+F10) holds what it does.
   const navItems = useMemo<NavItem[]>(() => (git ? [...paths, ...leftovers].map((p) => ({ key: projectWorktreeKey(projectId, p) })) : []), [git, paths, leftovers, projectId]);
-  // A row asked for (revealOnProjectsPage) takes the cursor once this page lists it; the ask is
-  // then answered, and going back to null lets the same row be asked for again.
-  const reveal = useProjectsPageStore((s) => s.reveal);
-  const asked = reveal !== null && navItems.some((it) => it.key === reveal) ? reveal : null;
+  // The row asked for takes the cursor once this page lists it; the ask is then answered, and its
+  // going lets the same row be asked for again.
+  const revealKey = reveal ? projectWorktreeKey(projectId, reveal) : null;
+  const asked = revealKey !== null && navItems.some((it) => it.key === revealKey) ? revealKey : null;
   const nav = useNav(navItems, { follow: asked });
   useEffect(() => {
-    if (asked !== null) clearProjectsPageReveal(asked);
-  }, [asked]);
+    if (asked !== null) onRevealed?.();
+  }, [asked, onRevealed]);
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = usePageScroll(pageKey, widthRef);
   // On mount the page takes the keyboard, unless it opens in a shell pane without the focus.

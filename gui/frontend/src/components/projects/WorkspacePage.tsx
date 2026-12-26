@@ -8,7 +8,6 @@ import { membersByName } from "@/lib/workspaceCard";
 import { workspaceThreadKey } from "@/lib/workspacePage";
 import { useWidth } from "@/lib/useWidth";
 import { useProjectsStore } from "@/stores/projects";
-import { clearProjectsPageReveal, useProjectsPageStore } from "@/stores/projectsPage";
 import { PROJECTS_INDEX, useUiStore } from "@/stores/ui";
 import { endWorkspaceRename, useWorkspaceRenameStore } from "@/stores/workspaceRename";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -68,14 +67,7 @@ export function WorkspacePage({ workspaceId, pageKey }: { workspaceId: string; p
     ],
     [workspaceId, members, threads.ids],
   );
-  // A row asked for (revealOnProjectsPage) takes the cursor once this page lists it; the ask is
-  // then answered, and going back to null lets the same row be asked for again.
-  const reveal = useProjectsPageStore((s) => s.reveal);
-  const asked = reveal !== null && navItems.some((it) => it.key === reveal) ? reveal : null;
-  const nav = useNav(navItems, { follow: asked });
-  useEffect(() => {
-    if (asked !== null) clearProjectsPageReveal(asked);
-  }, [asked]);
+  const nav = useNav(navItems);
   const rootRef = useRef<HTMLDivElement>(null);
   // The pane's width: the scroll box's.
   const [widthRef, width] = useWidth(1200);

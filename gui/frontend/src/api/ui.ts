@@ -107,7 +107,6 @@ export type UiIntentView =
    * a thread hidden from the sidebar, which a non-explicit focusThread leaves alone.
    */
   | { kind: "focusThread"; threadId: string; explicit?: boolean }
-  | { kind: "focusProject"; projectId: string; worktreePath: string }
   | { kind: "openPalette"; query: string }
   /**
    * A toast. `link` (a target stores/notifyLinks.ts knows, "settings:memory") is a button
@@ -162,8 +161,6 @@ export function toUiIntentView(i: UiIntent): UiIntentView | null {
       return { kind: "focusTerminal", terminalId: e.value.terminalId };
     case "focusThread":
       return e.value.explicit ? { kind: "focusThread", threadId: e.value.threadId, explicit: true } : { kind: "focusThread", threadId: e.value.threadId };
-    case "focusProject":
-      return { kind: "focusProject", projectId: e.value.projectId, worktreePath: e.value.worktreePath };
     case "openPalette":
       return { kind: "openPalette", query: e.value.query };
     case "notify": {

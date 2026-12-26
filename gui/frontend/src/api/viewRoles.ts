@@ -11,4 +11,5 @@ export const viewRoles = {
   "pr": { scopes: ["pr"], setting: "plugins.pull_request_view", reuse: true, keeps: {}, title: "Pull request details", opens: "pr.open" },
   "file": { scopes: ["file"], setting: "plugins.file_view", reuse: true, keeps: { "file": ["ask"], "gallery": ["path"] }, title: "File viewer", opens: "file.open" },
   "diff": { scopes: ["worktree", "pr"], setting: "plugins.diff_view", reuse: true, keeps: { "worktree": ["base", "head", "path", "oldPath", "commit"], "pr": ["path"] }, title: "Diff viewer", opens: "diff.open" },
+  "projects": { scopes: ["global"], setting: "plugins.projects_view", reuse: false, keeps: { "global": ["project", "workspace", "worktree"] }, title: "Projects", opens: "project.open" },
 } as const;

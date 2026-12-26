@@ -970,6 +970,16 @@
       "userOnly": true
     },
     {
+      "key": "plugins.projects_view",
+      "title": "Projects",
+      "description": "The projects and workspaces, and each one's page.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
       "key": "plugins.background_tabs",
       "title": "Background tab limit",
       "description": "Shared across all spaces. Set to 0 to pause extended background updates.",
