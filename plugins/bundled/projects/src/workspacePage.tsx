@@ -327,10 +327,12 @@ async function editInstructions(ws: Workspace, threads: readonly Thread[]): Prom
 }
 
 /** Instructions and skills: what every thread in the workspace gets, in Details' grammar. */
-function Contents({ ws, threads, terminal, compact }: { ws: Workspace; threads: readonly Thread[]; terminal: boolean; compact: boolean }) {
+function Contents({ ws, threads, terminal, compact }: { ws: Workspace; threads: readonly Thread[] | undefined; terminal: boolean; compact: boolean }) {
   const [busy, setBusy] = useState(false);
-  const reach = instructionsThread(threads, ws);
-  const reachText = reach ? `Sends to ${reach.name}` : "Starts a thread";
+  // Until thread.list has answered, the thread already in the folder is unknown: a press then
+  // would start a second one beside it, so the button waits.
+  const reach = threads ? instructionsThread(threads, ws) : null;
+  const reachText = !threads ? "Waiting for the list of threads" : reach ? `Sends to ${reach.name}` : "Starts a thread";
   const file = ws.instructions;
   const dir = workspaceFolder(ws);
   return (
@@ -347,7 +349,8 @@ function Contents({ ws, threads, terminal, compact }: { ws: Workspace; threads: 
               {file && <DetailButton onClick={() => void run(view.invoke("file.open", { path: file }))}>View</DetailButton>}
               <Tip label={reachText}>
                 <span className="inline-flex">
-                  <DetailButton busy={busy} onClick={() => {
+                  <DetailButton busy={busy || !threads} onClick={() => {
+                    if (!threads) return;
                     setBusy(true);
                     void editInstructions(ws, threads).finally(() => setBusy(false));
                   }}>
@@ -463,7 +466,7 @@ export function WorkspacePage({ id }: { id: string }) {
               />
               <Members ws={ws} members={members} projects={projects} />
               <Threads ws={ws} members={members} ids={listed.ids} caption={listed.caption} threads={byId} projects={projects.byId} terminal={terminal} />
-              <Contents ws={ws} threads={all} terminal={terminal} compact={compact} />
+              <Contents ws={ws} threads={threadList} terminal={terminal} compact={compact} />
             </>
           )}
         </div>

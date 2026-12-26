@@ -624,6 +624,46 @@ export function effectivePatterns(setting: readonly string[], own: readonly stri
   return out;
 }
 
+/**
+ * files.include_ignored as read: list is undefined while it has not answered, when the read failed
+ * (even with an older value kept), and for a value that is no list. A write made from a list that
+ * is not known would replace the user's patterns with the one being added.
+ */
+export interface IncludeSetting { list?: readonly string[]; error?: string }
+
+export function includeSettingOf(value: unknown, answered: boolean, error: string | undefined): IncludeSetting {
+  if (error) return { error };
+  if (!answered) return {};
+  const list = Array.isArray(value) ? value : typeof value === "string" ? parseList(value) : value === undefined || value === null ? [] : null;
+  if (list === null || !list.every((x) => typeof x === "string")) return { error: "files.include_ignored is not a list of patterns" };
+  return { list: [...new Set(list as string[])] };
+}
+
+function parseList(v: string): unknown[] | null {
+  try {
+    const items: unknown = JSON.parse(v);
+    return Array.isArray(items) ? items : null;
+  } catch {
+    return v.split(",").map((x) => x.trim()).filter(Boolean);
+  }
+}
+
+/**
+ * What a press on the include list writes for scope: the new list, "nothing" when there is nothing
+ * to change, or "unknown" when a list it depends on has not been read. Adding for the project
+ * depends on the setting too, since a pattern every project has is not added again.
+ */
+export function includeChange(
+  op: "add" | "remove", pattern: string, scope: "all" | "project",
+  setting: readonly string[] | undefined, own: readonly string[] | undefined,
+): { next: readonly string[] } | "nothing" | "unknown" {
+  if (setting === undefined || own === undefined) return "unknown";
+  const list = scope === "all" ? setting : own;
+  if (op === "remove") return list.includes(pattern) ? { next: list.filter((x) => x !== pattern) } : "nothing";
+  if (list.includes(pattern) || (scope === "project" && setting.includes(pattern))) return "nothing";
+  return { next: [...list, pattern] };
+}
+
 /** The typed text as one pattern; a comma is refused, as the daemon would. */
 export function typedPattern(text: string): { pattern: string; error: string } {
   const pattern = text.trim();

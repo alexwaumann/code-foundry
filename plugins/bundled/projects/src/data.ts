@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useResource, view } from "@cf/view";
-import type { Project, Status, Terminal, Thread, Workspace, Worktree } from "./model.js";
+import { includeSettingOf, type IncludeSetting, type Project, type Status, type Terminal, type Thread, type Workspace, type Worktree } from "./model.js";
 
 /**
  * The reads of the pages, each with only the fields drawn, as model.ts shapes. Components that ask
@@ -207,22 +207,8 @@ export function useBranchPr(repo: string, branch: string): BranchPr | null {
   return useMemo(() => pr ? { repo: pr.repo, number: pr.number, title: pr.title ?? "", state: pr.state ?? "", draft: pr.draft, ...(pr.checks ? { checks: pr.checks } : {}) } : null, [pr]);
 }
 
-/** files.include_ignored, the patterns every project's searches include. */
-export function useIncludeSetting(): readonly string[] | undefined {
-  const { data } = useResource("settings.get", { keys: ["files.include_ignored"] }, { select: ["items.value"] });
-  return useMemo(() => {
-    if (!data) return undefined;
-    const v: unknown = data.items[0]?.value;
-    const list = Array.isArray(v) ? v : typeof v === "string" ? parseList(v) : [];
-    return [...new Set(list.filter((x): x is string => typeof x === "string"))];
-  }, [data]);
-}
-
-function parseList(v: string): unknown[] {
-  try {
-    const items: unknown = JSON.parse(v);
-    return Array.isArray(items) ? items : [];
-  } catch {
-    return v.split(",").map((x) => x.trim()).filter(Boolean);
-  }
+/** files.include_ignored, the patterns every project's searches include (includeSettingOf). */
+export function useIncludeSetting(): IncludeSetting {
+  const { data, error } = useResource("settings.get", { keys: ["files.include_ignored"] }, { select: ["items.value"] });
+  return useMemo(() => includeSettingOf(data ? data.items[0]?.value : undefined, data !== undefined, error), [data, error]);
 }

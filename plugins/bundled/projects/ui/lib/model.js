@@ -521,6 +521,40 @@ export function effectivePatterns(setting, own) {
             out.push({ pattern, scope: "project" });
     return out;
 }
+export function includeSettingOf(value, answered, error) {
+    if (error)
+        return { error };
+    if (!answered)
+        return {};
+    const list = Array.isArray(value) ? value : typeof value === "string" ? parseList(value) : value === undefined || value === null ? [] : null;
+    if (list === null || !list.every((x) => typeof x === "string"))
+        return { error: "files.include_ignored is not a list of patterns" };
+    return { list: [...new Set(list)] };
+}
+function parseList(v) {
+    try {
+        const items = JSON.parse(v);
+        return Array.isArray(items) ? items : null;
+    }
+    catch {
+        return v.split(",").map((x) => x.trim()).filter(Boolean);
+    }
+}
+/**
+ * What a press on the include list writes for scope: the new list, "nothing" when there is nothing
+ * to change, or "unknown" when a list it depends on has not been read. Adding for the project
+ * depends on the setting too, since a pattern every project has is not added again.
+ */
+export function includeChange(op, pattern, scope, setting, own) {
+    if (setting === undefined || own === undefined)
+        return "unknown";
+    const list = scope === "all" ? setting : own;
+    if (op === "remove")
+        return list.includes(pattern) ? { next: list.filter((x) => x !== pattern) } : "nothing";
+    if (list.includes(pattern) || (scope === "project" && setting.includes(pattern)))
+        return "nothing";
+    return { next: [...list, pattern] };
+}
 /** The typed text as one pattern; a comma is refused, as the daemon would. */
 export function typedPattern(text) {
     const pattern = text.trim();

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useResource, view } from "@cf/view";
+import { includeSettingOf } from "./model.js";
 /**
  * The reads of the pages, each with only the fields drawn, as model.ts shapes. Components that ask
  * for the same read share one watch, so the index, a page and a row may each call these.
@@ -170,23 +171,8 @@ export function useBranchPr(repo, branch) {
     const pr = data?.items[0];
     return useMemo(() => pr ? { repo: pr.repo, number: pr.number, title: pr.title ?? "", state: pr.state ?? "", draft: pr.draft, ...(pr.checks ? { checks: pr.checks } : {}) } : null, [pr]);
 }
-/** files.include_ignored, the patterns every project's searches include. */
+/** files.include_ignored, the patterns every project's searches include (includeSettingOf). */
 export function useIncludeSetting() {
-    const { data } = useResource("settings.get", { keys: ["files.include_ignored"] }, { select: ["items.value"] });
-    return useMemo(() => {
-        if (!data)
-            return undefined;
-        const v = data.items[0]?.value;
-        const list = Array.isArray(v) ? v : typeof v === "string" ? parseList(v) : [];
-        return [...new Set(list.filter((x) => typeof x === "string"))];
-    }, [data]);
-}
-function parseList(v) {
-    try {
-        const items = JSON.parse(v);
-        return Array.isArray(items) ? items : [];
-    }
-    catch {
-        return v.split(",").map((x) => x.trim()).filter(Boolean);
-    }
+    const { data, error } = useResource("settings.get", { keys: ["files.include_ignored"] }, { select: ["items.value"] });
+    return useMemo(() => includeSettingOf(data ? data.items[0]?.value : undefined, data !== undefined, error), [data, error]);
 }

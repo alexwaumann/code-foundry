@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import {
-  checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, freshness, leftoverReason, projectNameError, syncState, threadChangesCell, typedPattern,
+  checkoutColumns, checkoutOrder, effectivePatterns, filterIndex, includeChange, includeSettingOf, freshness, leftoverReason, projectNameError, syncState, threadChangesCell, typedPattern,
   workspaceThreads, type Project, type Status, type Thread, type Workspace, type Worktree,
 } from "../src/model";
 
@@ -104,4 +104,26 @@ it("lists the include patterns, the setting's first, and refuses a comma", () =>
   expect(effectivePatterns([".env*"], [".env*", "scratch/"])).toEqual([{ pattern: ".env*", scope: "all" }, { pattern: "scratch/", scope: "project" }]);
   expect(typedPattern("  docs/ ")).toEqual({ pattern: "docs/", error: "" });
   expect(typedPattern("a,b").error).not.toBe("");
+});
+
+it("includeSettingOf knows the setting only once it answered without an error, and as a list", () => {
+  expect(includeSettingOf(undefined, false, undefined)).toEqual({});
+  expect(includeSettingOf([".env*"], true, "unavailable")).toEqual({ error: "unavailable" });
+  expect(includeSettingOf([".env*", ".env*", "dist/"], true, undefined)).toEqual({ list: [".env*", "dist/"] });
+  expect(includeSettingOf(".env*, dist/", true, undefined)).toEqual({ list: [".env*", "dist/"] });
+  expect(includeSettingOf(undefined, true, undefined)).toEqual({ list: [] });
+  expect(includeSettingOf({ a: 1 }, true, undefined).list).toBeUndefined();
+  expect(includeSettingOf([1], true, undefined).list).toBeUndefined();
+});
+
+it("includeChange writes nothing from a list it has not read: ⌘Enter before the setting's answer or after a failed read", () => {
+  // Before the answer, or after a failure, useIncludeSetting gives no list.
+  expect(includeChange("add", "dist/", "all", undefined, [".env"])).toBe("unknown");
+  expect(includeChange("add", "dist/", "project", undefined, [".env"])).toBe("unknown");
+  expect(includeChange("remove", ".env", "project", [".env*"], undefined)).toBe("unknown");
+  expect(includeChange("add", "dist/", "all", [".env*"], [])).toEqual({ next: [".env*", "dist/"] });
+  expect(includeChange("add", ".env*", "project", [".env*"], [])).toBe("nothing");
+  expect(includeChange("add", "dist/", "project", [".env*"], ["a/"])).toEqual({ next: ["a/", "dist/"] });
+  expect(includeChange("remove", ".env*", "all", [".env*", "dist/"], [])).toEqual({ next: ["dist/"] });
+  expect(includeChange("remove", "x/", "all", [".env*"], [])).toBe("nothing");
 });

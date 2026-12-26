@@ -4,7 +4,7 @@ import { X } from "@cf/icons";
 import { view, type PageResult } from "@cf/view";
 import { SectionHeader } from "./bits.js";
 import { useIncludeSetting } from "./data.js";
-import { effectivePatterns, fileCount, typedPattern, type Project } from "./model.js";
+import { effectivePatterns, fileCount, includeChange, typedPattern, type Project } from "./model.js";
 
 type Scope = "all" | "project";
 
@@ -130,7 +130,7 @@ function useSuggestions(project: string, text: string, open: boolean, rev: strin
  * popover, then clears the text. While the popover is open the field keeps room below itself, so
  * that it opens under the field instead of over the list.
  */
-function AddField({ project, rev, busy, onAdd }: { project: string; rev: string; busy: boolean; onAdd: (pattern: string, scope: Scope) => Promise<string | null> }) {
+function AddField({ project, rev, busy, disabled, onAdd }: { project: string; rev: string; busy: boolean; disabled: boolean; onAdd: (pattern: string, scope: Scope) => Promise<string | null> }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -160,7 +160,7 @@ function AddField({ project, rev, busy, onAdd }: { project: string; rev: string;
   };
 
   const add = (scope: Scope, path: string | null) => {
-    if (busy) return;
+    if (busy || disabled) return;
     const s = path === null ? undefined : suggestions.find((x) => x.path === path);
     let value: string;
     if (s) value = pattern(s);
@@ -200,6 +200,7 @@ function AddField({ project, rev, busy, onAdd }: { project: string; rev: string;
               aria-autocomplete="list"
               aria-activedescendant={open && picked !== null ? optionId(picked) : undefined}
               placeholder={PLACEHOLDER}
+              disabled={disabled}
               spellCheck={false}
               autoCapitalize="off"
               autoCorrect="off"
@@ -294,16 +295,20 @@ function AddField({ project, rev, busy, onAdd }: { project: string; rev: string;
   );
 }
 
-const NONE: readonly string[] = [];
+/** Said if a press gets through while a list is unknown (the field is disabled then). */
+const UNKNOWN = "the include patterns have not been read yet";
 
 /**
  * A git project's Search section: the include patterns, the setting's first with "all projects" (×
  * there edits the setting, for every project), then the project's own; and the add field.
  */
 export function IncludeSearch({ p }: { p: Project }) {
-  const setting = useIncludeSetting() ?? NONE;
-  const own = p.includeIgnored;
-  const rows = useMemo(() => effectivePatterns(setting, own), [setting, own]);
+  const read = useIncludeSetting();
+  const setting = read.list;
+  const own: readonly string[] | undefined = Array.isArray(p.includeIgnored) ? p.includeIgnored : undefined;
+  // Nothing is written from a list that is not known: the field and the × wait for both.
+  const known = setting !== undefined && own !== undefined;
+  const rows = useMemo(() => effectivePatterns(setting ?? [], own ?? []), [setting, own]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -318,15 +323,14 @@ export function IncludeSearch({ p }: { p: Project }) {
     return r.ok ? null : r.error;
   };
   const remove = (pattern: string, scope: Scope) => {
-    const list = scope === "all" ? setting : own;
-    void write(scope, list.filter((x) => x !== pattern)).then(setError);
+    const change = includeChange("remove", pattern, scope, setting, own);
+    if (typeof change !== "string") void write(scope, change.next).then(setError);
   };
   const add = (pattern: string, scope: Scope): Promise<string | null> => {
     setError(null);
-    const list = scope === "all" ? setting : own;
-    // Already in the list for this scope, or for every project: nothing to write.
-    if (list.includes(pattern) || (scope === "project" && setting.includes(pattern))) return Promise.resolve(null);
-    return write(scope, [...list, pattern]);
+    const change = includeChange("add", pattern, scope, setting, own);
+    if (change === "unknown") return Promise.resolve(UNKNOWN);
+    return change === "nothing" ? Promise.resolve(null) : write(scope, change.next);
   };
 
   return (
@@ -336,12 +340,13 @@ export function IncludeSearch({ p }: { p: Project }) {
       {rows.length > 0 && (
         <div className="include-list overflow-hidden rounded-lg border bg-cf-surface">
           {rows.map((r, i) => (
-            <PatternRow key={r.pattern} pattern={r.pattern} {...(r.scope === "all" ? { badge: "all projects" } : {})} disabled={busy} className={i > 0 ? "border-t" : undefined} onRemove={() => remove(r.pattern, r.scope)} />
+            <PatternRow key={r.pattern} pattern={r.pattern} {...(r.scope === "all" ? { badge: "all projects" } : {})} disabled={busy || !known} className={i > 0 ? "border-t" : undefined} onRemove={() => remove(r.pattern, r.scope)} />
           ))}
         </div>
       )}
       <ErrorLine message={error} className="mb-1.5" />
-      <AddField project={p.id} rev={rows.map((r) => r.pattern).join("\n")} busy={busy} onAdd={add} />
+      <AddField project={p.id} rev={rows.map((r) => r.pattern).join("\n")} busy={busy} disabled={!known} onAdd={add} />
+      {read.error && <ErrorLine message={`Patterns can be added or removed once the setting can be read: ${read.error}`} className="mt-1.5" />}
     </div>
   );
 }

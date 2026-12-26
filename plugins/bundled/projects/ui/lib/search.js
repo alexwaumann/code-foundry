@@ -5,7 +5,7 @@ import { X } from "@cf/icons";
 import { view } from "@cf/view";
 import { SectionHeader } from "./bits.js";
 import { useIncludeSetting } from "./data.js";
-import { effectivePatterns, fileCount, typedPattern } from "./model.js";
+import { effectivePatterns, fileCount, includeChange, typedPattern } from "./model.js";
 const PLACEHOLDER = "Add a pattern, like *.local.json or scratch/";
 /** A burst of keystrokes asks once. */
 const DEBOUNCE_MS = 100;
@@ -91,7 +91,7 @@ function useSuggestions(project, text, open, rev) {
  * popover, then clears the text. While the popover is open the field keeps room below itself, so
  * that it opens under the field instead of over the list.
  */
-function AddField({ project, rev, busy, onAdd }) {
+function AddField({ project, rev, busy, disabled, onAdd }) {
     const [text, setText] = useState("");
     const [focused, setFocused] = useState(false);
     const [dismissed, setDismissed] = useState(false);
@@ -121,7 +121,7 @@ function AddField({ project, rev, busy, onAdd }) {
         setPick({ text, path: order[(at + by + order.length) % order.length] ?? null });
     };
     const add = (scope, path) => {
-        if (busy)
+        if (busy || disabled)
             return;
         const s = path === null ? undefined : suggestions.find((x) => x.path === path);
         let value;
@@ -148,7 +148,7 @@ function AddField({ project, rev, busy, onAdd }) {
     const textError = typed !== "" && current ? found.textError : "";
     const count = typed !== "" && current && !found.error && !found.textError ? `matches ${fileCount(found.textFiles, found.textFilesCapped)}` : "";
     const optionId = (path) => `${listId}-${String(suggestions.findIndex((s) => s.path === path))}`;
-    return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsxs(Popover, { open: open, children: [_jsx(PopoverAnchor, { asChild: true, children: _jsxs("div", { ref: anchorRef, className: "relative", children: [_jsx(Input, { value: text, role: "combobox", "aria-label": "Add a pattern", "aria-expanded": open, "aria-controls": listId, "aria-autocomplete": "list", "aria-activedescendant": open && picked !== null ? optionId(picked) : undefined, placeholder: PLACEHOLDER, spellCheck: false, autoCapitalize: "off", autoCorrect: "off", className: "text-code", style: count ? { paddingRight: `calc(${String(count.length)}ch + 1.5rem)` } : undefined, onFocus: () => setFocused(true), onBlur: () => {
+    return (_jsxs("div", { className: "flex flex-col gap-1.5", children: [_jsxs(Popover, { open: open, children: [_jsx(PopoverAnchor, { asChild: true, children: _jsxs("div", { ref: anchorRef, className: "relative", children: [_jsx(Input, { value: text, role: "combobox", "aria-label": "Add a pattern", "aria-expanded": open, "aria-controls": listId, "aria-autocomplete": "list", "aria-activedescendant": open && picked !== null ? optionId(picked) : undefined, placeholder: PLACEHOLDER, disabled: disabled, spellCheck: false, autoCapitalize: "off", autoCorrect: "off", className: "text-code", style: count ? { paddingRight: `calc(${String(count.length)}ch + 1.5rem)` } : undefined, onFocus: () => setFocused(true), onBlur: () => {
                                         setFocused(false);
                                         setDismissed(false);
                                     }, onChange: (e) => {
@@ -198,15 +198,19 @@ function AddField({ project, rev, busy, onAdd }) {
                                             }, children: [_jsx(MatchedPath, { s: s }), _jsx("span", { className: "ml-auto shrink-0 text-caption", children: s.included ? "included" : s.dir ? fileCount(s.fileCount, s.fileCountCapped) : "file" })] }, s.path));
                                     })] }), _jsxs("div", { className: "flex items-center gap-3 border-t px-3 py-1.5 text-caption-sm", children: [_jsxs("span", { className: "flex items-center gap-1", children: [_jsx(Kbd, { size: "sm", children: "\u23CE" }), " add to this project"] }), _jsxs("span", { className: "flex items-center gap-1", children: [_jsx(Kbd, { size: "sm", children: "\u2318" }), _jsx(Kbd, { size: "sm", children: "\u23CE" }), " add for all projects"] })] })] })] }), _jsx(ErrorLine, { message: addError ?? (textError || null) }), open && _jsx("div", { ref: roomRef, "aria-hidden": true, className: "h-80 shrink-0" })] }));
 }
-const NONE = [];
+/** Said if a press gets through while a list is unknown (the field is disabled then). */
+const UNKNOWN = "the include patterns have not been read yet";
 /**
  * A git project's Search section: the include patterns, the setting's first with "all projects" (×
  * there edits the setting, for every project), then the project's own; and the add field.
  */
 export function IncludeSearch({ p }) {
-    const setting = useIncludeSetting() ?? NONE;
-    const own = p.includeIgnored;
-    const rows = useMemo(() => effectivePatterns(setting, own), [setting, own]);
+    const read = useIncludeSetting();
+    const setting = read.list;
+    const own = Array.isArray(p.includeIgnored) ? p.includeIgnored : undefined;
+    // Nothing is written from a list that is not known: the field and the × wait for both.
+    const known = setting !== undefined && own !== undefined;
+    const rows = useMemo(() => effectivePatterns(setting ?? [], own ?? []), [setting, own]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     // A list is its items with commas between them, "" for none.
@@ -220,16 +224,16 @@ export function IncludeSearch({ p }) {
         return r.ok ? null : r.error;
     };
     const remove = (pattern, scope) => {
-        const list = scope === "all" ? setting : own;
-        void write(scope, list.filter((x) => x !== pattern)).then(setError);
+        const change = includeChange("remove", pattern, scope, setting, own);
+        if (typeof change !== "string")
+            void write(scope, change.next).then(setError);
     };
     const add = (pattern, scope) => {
         setError(null);
-        const list = scope === "all" ? setting : own;
-        // Already in the list for this scope, or for every project: nothing to write.
-        if (list.includes(pattern) || (scope === "project" && setting.includes(pattern)))
-            return Promise.resolve(null);
-        return write(scope, [...list, pattern]);
+        const change = includeChange("add", pattern, scope, setting, own);
+        if (change === "unknown")
+            return Promise.resolve(UNKNOWN);
+        return change === "nothing" ? Promise.resolve(null) : write(scope, change.next);
     };
-    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Search" }), _jsx("p", { className: "search-lead text-caption", children: "Git-ignored files to include in Go to File, @ in the prompt and text search. Everything else ignored stays out." }), rows.length > 0 && (_jsx("div", { className: "include-list overflow-hidden rounded-lg border bg-cf-surface", children: rows.map((r, i) => (_jsx(PatternRow, { pattern: r.pattern, ...(r.scope === "all" ? { badge: "all projects" } : {}), disabled: busy, className: i > 0 ? "border-t" : undefined, onRemove: () => remove(r.pattern, r.scope) }, r.pattern))) })), _jsx(ErrorLine, { message: error, className: "mb-1.5" }), _jsx(AddField, { project: p.id, rev: rows.map((r) => r.pattern).join("\n"), busy: busy, onAdd: add })] }));
+    return (_jsxs("div", { children: [_jsx(SectionHeader, { label: "Search" }), _jsx("p", { className: "search-lead text-caption", children: "Git-ignored files to include in Go to File, @ in the prompt and text search. Everything else ignored stays out." }), rows.length > 0 && (_jsx("div", { className: "include-list overflow-hidden rounded-lg border bg-cf-surface", children: rows.map((r, i) => (_jsx(PatternRow, { pattern: r.pattern, ...(r.scope === "all" ? { badge: "all projects" } : {}), disabled: busy || !known, className: i > 0 ? "border-t" : undefined, onRemove: () => remove(r.pattern, r.scope) }, r.pattern))) })), _jsx(ErrorLine, { message: error, className: "mb-1.5" }), _jsx(AddField, { project: p.id, rev: rows.map((r) => r.pattern).join("\n"), busy: busy, disabled: !known, onAdd: add }), read.error && _jsx(ErrorLine, { message: `Patterns can be added or removed once the setting can be read: ${read.error}`, className: "mt-1.5" })] }));
 }
