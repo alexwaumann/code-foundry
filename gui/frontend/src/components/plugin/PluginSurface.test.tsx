@@ -1357,6 +1357,54 @@ describe("custom plugin pages", () => {
     expect(streams[1]?.signal.aborted).toBe(true);
   });
 
+  it("refuses what a page asks while it stands in for another tab's in its pane", async () => {
+    enable();
+    const made = makeTab("plugin.hello.demo", "Host");
+    await act(async () => {
+      openTab("current", made);
+      await layoutSettled();
+    });
+    const tabId = (findTab("current", made.id) as Tab).id;
+    const panel = { id: "detail", title: "Review", kind: "plugin.hello.detail", provides: "pr", scope: "pr", when: "", icon: "", showCommand: "" };
+    act(() => { usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [panel] }] })); });
+    useSettingsStore.setState({ snapshot: { values: { "plugins.pull_request_view": panel.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    const box = { x: 0, y: 40, width: 500, height: 400 };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...box, top: box.y, left: box.x, right: box.x + box.width, bottom: box.y + box.height, toJSON: () => ({}) });
+    vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([box] as unknown as DOMRectList);
+    const show = (background: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", tabId, focused: !background, background }}>
+        <section data-pane-id="pane">
+          <DefaultView view="pr" target="pr:owner/repo#42" tabId={tabId}>Original</DefaultView>
+          {/* Another tab of the pane, its plugin's view on its way. */}
+          {background && <div data-page-opening="" />}
+        </section>
+      </ShellPaneContext.Provider>
+    );
+    const view = render(show(false));
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const instance = "hello/detail/pr:owner/repo#42";
+    await send({ kind: "state", instance, phase: "live", message: "", pluginState: "running" },
+      { ...pageAt(2, { key: "custom", title: "Review", html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, packageSession: "s-1", commands: ["thread.pin"] } }), instance });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    await act(() => new Promise<void>((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(); }); }); }));
+    view.rerender(show(true));
+    await tick();
+    expect(document.querySelector("section[data-pane-id]")?.hasAttribute("data-page-standing")).toBe(true);
+    expect(messages.filter((m) => m.type === "layout" && m.id === doc).at(-1)).toMatchObject({ w: box.width, blocked: true });
+    const api = vi.mocked(callFrontend).mockClear();
+    // Even said as with the user's click: it is not on screen.
+    const packet = { type: "message", origin: "null", json: JSON.stringify({ instance, type: "cf:view:invoke", id: 1, version: 2, command: "thread.pin", args: { pinned: true } }) };
+    act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet, present: true, press: 9 } })); });
+    await tick();
+    expect(api).not.toHaveBeenCalled();
+    expect(messages.filter((m) => m.id === doc && m.type === "post").at(-1)?.data).toMatchObject({ type: "cf:view:response", id: 1, result: { ok: false } });
+    view.unmount();
+    useSettingsStore.setState({ snapshot: null });
+  });
+
   it("tells the page what kind of failure a read, a watch or an action ended in", async () => {
     enable();
     const tab = makeTab("plugin.hello.demo", "Hello Demo");

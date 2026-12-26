@@ -816,8 +816,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
       {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} thread={pageThread} /></Suspense>}
-      {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" />
-        : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
+      {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" data-page-cover="" />
+        : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className="h-20" /></div>}
     </div>
   </>;
 }

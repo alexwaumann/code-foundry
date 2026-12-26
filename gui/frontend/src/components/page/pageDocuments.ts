@@ -7,6 +7,7 @@
  */
 import { frameNonce } from "@/lib/bridge";
 import { pagePort } from "./pagePort";
+import { forget, stands, takenBack } from "./standIn";
 
 export interface PageDocument {
   readonly id: string;
@@ -36,16 +37,25 @@ export function newDocument(): PageDocument {
 }
 
 export function closeDocument(doc: PageDocument) {
+  forget(doc.id);
   tell(doc, { type: "close" });
 }
 
-/** A tab is done with its document. It is out of sight at once, and no one can act in it. */
+/** Whether a tab that is done with its document leaves it for the next tab of the group. */
+export function leavesFor(group: string | undefined, doc: PageDocument): group is string {
+  return !!group && !!doc.fit;
+}
+
+/**
+ * A tab is done with its document. No one can act in it from now, and it is out of sight at once,
+ * unless it stands in for the page that takes its place (standIn.ts).
+ */
 export function leaveDocument(group: string | undefined, doc: PageDocument) {
-  if (!group || !doc.fit) {
+  if (!leavesFor(group, doc)) {
     closeDocument(doc);
     return;
   }
-  tell(doc, { type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+  if (!stands(doc.id)) tell(doc, { type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
   const hear = (event: Event) => {
     if ((event as CustomEvent<{ id: string } | undefined>).detail?.id === doc.id) doc.missed.push(event);
   };
@@ -72,5 +82,6 @@ export function leaveDocument(group: string | undefined, doc: PageDocument) {
 export function takeDocument(group: string): PageDocument | undefined {
   const entry = waiting.filter((w) => w.group === group).at(-1);
   entry?.end();
+  if (entry) takenBack(entry.doc.id);
   return entry?.doc;
 }

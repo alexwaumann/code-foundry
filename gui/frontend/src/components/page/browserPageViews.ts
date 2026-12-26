@@ -36,7 +36,7 @@ function messageLimit(type: string): number {
 }
 
 type Assets = Record<string, { mime: string; data: string }>;
-type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
+type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; held?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
 type Doc = {
   id: string;
   key: string;
@@ -142,6 +142,8 @@ export function installBrowserPageViews(): void {
       left: `${String(x)}px`, top: `${String(y)}px`, width: `${String(w)}px`, height: `${String(h)}px`,
       zIndex: doc.blocked ? "-1" : "2147483000",
       pointerEvents: doc.blocked ? "none" : "auto",
+      // Behind the page that stands in for it, as the window's alpha 0 (standIn.ts).
+      opacity: p.held ? "0" : "",
       // What floats over the page (a toast) keeps its pixels, as the window excludes them.
       clipPath: p.exclude?.length ? `path(evenodd, "M0 0H${String(w)}V${String(h)}H0Z ${p.exclude.map((r) => `M${String(r.x - x)} ${String(r.y - y)}h${String(r.w)}v${String(r.h)}h${String(-r.w)}Z`).join(" ")}")` : "",
     });
