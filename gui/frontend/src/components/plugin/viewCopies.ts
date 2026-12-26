@@ -12,7 +12,7 @@
  * To be deleted after the first releases of 1.x: by then everyone who updated has drawn each
  * built-in at least once.
  */
-import { isRecord, persistedRecord, recordOf } from "@/stores/persisted";
+import { finite, isRecord, persistedRecord, recordOf } from "@/stores/persisted";
 import { changeShared, SHARED_MAX_BYTES, sharedBytes, sharedValuesOf, surfaceOf } from "./sharedPreferences";
 
 export interface ViewCopy {
@@ -30,8 +30,24 @@ export interface ViewCopy {
 
 const METHODS = ["merge", "squash", "rebase"] as const;
 
-/** A persisted store's { state: { bySlug }, version } (zustand's persist), as stores/persisted.ts reads one. */
-const bySlugOf = (old: unknown): unknown => persistedRecord(persistedRecord(old).state).bySlug;
+/** A persisted store's { state, version } (zustand's persist): its state, as stores/persisted.ts reads one. */
+const stateOf = (old: unknown): Record<string, unknown> => persistedRecord(persistedRecord(old).state);
+
+/** A persisted store's { state: { bySlug }, version }. */
+const bySlugOf = (old: unknown): unknown => stateOf(old).bySlug;
+
+/**
+ * The File tab's kinds with a look of their own (components/files/previews/kinds), as the File
+ * Viewer's kinds that remember Source for them (plugins/bundled/file-viewer/src/kinds): terminal
+ * output is two kinds there, one by its name and one by what it holds.
+ */
+const SOURCE_KINDS: Readonly<Record<string, readonly string[]>> = {
+  markdown: ["markdown"], svg: ["svg"], json: ["json"], jsonl: ["jsonl"], log: ["log"], ansi: ["output", "terminal"],
+  csv: ["table"], mermaid: ["mermaid"], patch: ["patch"],
+};
+
+/** The media player's speeds, which the File Viewer has too (plugins/bundled/file-viewer/src/media.ts). */
+const RATES = [0.5, 1, 1.25, 1.5, 2];
 
 /**
  * What a copy may fill of a surface's shared values, with what is there: half, so that the
@@ -64,6 +80,36 @@ export const viewCopies: readonly ViewCopy[] = [
         return reviewers.length > 0 ? reviewers.slice(0, 8) : undefined;
       });
       return Object.fromEntries(Object.entries(bySlug).map(([slug, list]) => ["reviewers:" + slug.toLowerCase(), list]));
+    },
+  },
+  {
+    // stores/codeView.ts: { state: { wrap, diffStyle, preview: { "<kind>": "<mode>" } } }. The plugin
+    // keeps wrap, a patch's split, and true for each kind of its own that opens in its source.
+    from: "code-foundry.codeView",
+    to: "file-viewer/file",
+    shared: (old) => {
+      const state = stateOf(old);
+      const sources = Object.keys(recordOf(state.preview, (mode) => (mode === "source" ? true : undefined))).flatMap((kind) => SOURCE_KINDS[kind] ?? []);
+      return {
+        ...(typeof state.wrap === "boolean" && { wrap: state.wrap }),
+        ...((state.diffStyle === "split" || state.diffStyle === "unified") && { split: state.diffStyle === "split" }),
+        ...(sources.length > 0 && { source: Object.fromEntries(sources.map((kind) => [kind, true])) }),
+      };
+    },
+  },
+  {
+    // stores/mediaPlayer.ts: { state: { volume, muted, rate } }, which the plugin keeps as playback.
+    from: "code-foundry.mediaPlayer",
+    to: "file-viewer/file",
+    shared: (old) => {
+      const state = stateOf(old);
+      const volume = finite(state.volume);
+      const playback = {
+        ...(volume !== undefined && volume >= 0 && volume <= 1 && { volume }),
+        ...(typeof state.muted === "boolean" && { muted: state.muted }),
+        ...(RATES.includes(finite(state.rate) ?? NaN) && { rate: state.rate }),
+      };
+      return Object.keys(playback).length > 0 ? { playback } : {};
     },
   },
 ];

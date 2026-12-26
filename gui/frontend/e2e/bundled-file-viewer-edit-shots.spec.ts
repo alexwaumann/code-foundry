@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -45,6 +44,7 @@ for (const scheme of ["dark", "light"] as const) {
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
 
     test("the original", async ({ page }) => {
+      await originalFileViews();
       await openApp(page);
       await row(page, "s:s-r1").click();
       await ask();
@@ -60,8 +60,6 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the bundled file viewer", async ({ page }) => {
-      await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
-      await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
       await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();
@@ -77,6 +75,7 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the original, untold", async ({ page }) => {
+      await originalFileViews();
       await openApp(page);
       await row(page, "s:s-r1").click();
       await askAndGo();
@@ -90,8 +89,6 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the bundled file viewer, untold", async ({ page }) => {
-      await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
-      await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
       await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();

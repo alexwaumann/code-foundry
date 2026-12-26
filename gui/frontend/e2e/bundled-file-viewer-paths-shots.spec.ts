@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -31,6 +30,7 @@ for (const scheme of ["dark", "light"] as const) {
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
 
     test("the original", async ({ page }) => {
+      await originalFileViews();
       await mockPost("thread?state=idle"); // s-r1, in the project
       await openApp(page);
       await row(page, "s:s-r1").click();
@@ -40,10 +40,7 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the bundled file viewer", async ({ page }) => {
-      const files = bundledPlugin("file-viewer");
       await mockPost("thread?state=idle");
-      await devPlugin("/Users/dev/src/file-viewer", files);
-      await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
       await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();

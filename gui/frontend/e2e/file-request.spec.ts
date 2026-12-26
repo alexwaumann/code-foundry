@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, mockUrl, openApp, openThreadChanges, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, mockUrl, openApp, openThreadChanges, originalFileViews, resetMock, row } from "./fixtures";
 import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 
 /**
@@ -40,6 +40,7 @@ async function inThread(page: Page): Promise<void> {
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
 });
 
 test("a request arriving while the user types in the composer takes nothing from it", async ({ page }) => {

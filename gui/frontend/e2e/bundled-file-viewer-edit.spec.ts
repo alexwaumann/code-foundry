@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
 import { CF, invocations, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
  * The bundled file viewer as the File tabs' view, editing, for what only the whole app shows: the
  * editor in the page, what it hands Code Foundry and writes, a thread's request and its answer,
- * and the text typed there taken up again after the window reloads, the page crashes and the
- * daemon restarts. What the hook hands in and when is src/pagelib/useUnsavedText.test.tsx's.
+ * the text typed there taken up again after the window reloads, the page crashes and the daemon
+ * restarts, and by the app's own viewer one switch away. What the hook hands in and when is
+ * src/pagelib/useUnsavedText.test.tsx's.
  */
 
 const FILE = `${CF}/config.toml`;
@@ -36,8 +36,6 @@ async function fromThread(name: string, args: Record<string, string>): Promise<v
 async function opened(page: Page): Promise<void> {
   await mockPost("thread?state=idle"); // s-r1, in the project
   await writeDisk(FILE, "port = 1\nhost = \"a\"\n");
-  await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
-  await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
@@ -317,6 +315,33 @@ test("such text asks before another thread opens in its thread's place, and Keep
   await expect.poll(opens).toBe(1);
 });
 
+// While the user tries the built-in, the app's own viewer is one switch away (FileView.test.tsx has
+// the switch): what the whole app shows is that the text typed in either goes along.
+test("the tab menu switches to the original and back, and the text typed in either goes along", async ({ page }) => {
+  await typed(page);
+  const switchTo = async (name: string) => {
+    await page.getByRole("tab", { name: "config.toml" }).click({ button: "right" });
+    await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name }).click();
+  };
+  await switchTo("Switch to Original");
+  const file = page.getByTestId("file-tab");
+  const own = (n: number) => file.locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
+  await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
+  await expect(own(1)).toHaveText("port = 10");
+  await own(2).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" # own");
+
+  await switchTo("Switch to Built-in");
+  await expect(file).toHaveCount(0);
+  await expect(status(page)).toHaveText("Unsaved");
+  await expect(line(page, 2)).toHaveText("host = \"a\" # own");
+  await line(page, 1).click();
+  await page.keyboard.press("Meta+s");
+  await expect(status(page)).toHaveText("Editing");
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\" # own\n");
+});
+
 test.describe("the text typed in the page is taken up again", () => {
   test("after the window reloads", async ({ page }) => {
     await typed(page);
@@ -329,17 +354,19 @@ test.describe("the text typed in the page is taken up again", () => {
     expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
 
-  test("after the page crashes, by the app's viewer that takes its place", async ({ page }) => {
+  test("after the page crashes, by the page again on Retry", async ({ page }) => {
     await typed(page);
     await page.evaluate(() => { (window as unknown as { webkit: { messageHandlers: { pageViews: { crash: () => void } } } }).webkit.messageHandlers.pageViews.crash(); });
-    // The page cannot be shown, so the app's own viewer stands in, on the text Code Foundry holds.
-    const file = page.getByTestId("file-tab");
-    const first = file.locator('[data-content][contenteditable="true"] [data-line="1"]');
-    await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
-    await expect(first).toHaveText("port = 10");
-    await first.click();
+    // A built-in that fails says so in its place, and Code Foundry holds the text meanwhile.
+    await expect(page.getByTestId("builtin-failed")).toBeVisible();
+    await expect(page.getByTestId("file-tab")).toHaveCount(0);
+    await expect(dot(page)).toBeVisible();
+    await page.getByTestId("builtin-retry").click();
+    await expect(status(page)).toHaveText("Unsaved");
+    await expect(line(page, 1)).toHaveText("port = 10");
+    await line(page, 1).click();
     await page.keyboard.press("Meta+s");
-    await expect(file.getByTestId("file-edit-status")).toHaveText("Editing");
+    await expect(status(page)).toHaveText("Editing");
     await expect(dot(page)).toHaveCount(0);
     expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });

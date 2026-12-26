@@ -6,10 +6,10 @@ import { nativePages } from "./page-port";
 /**
  * A plugin chosen as the file viewer, for what only the whole app shows: its document drawn in a
  * File tab, moved to a line by a transcript link without a reload, given the file of the next
- * tab, the original in its place while the plugin fails, and a thread's request to edit in the
- * page's location. Which tabs stay with the original, what a page is told and what it keeps are
- * src/components/files/FileView.test.tsx's, src/components/plugin/PluginPageBody.test.tsx's and
- * src/pagelib/target.test.tsx's.
+ * tab, the view's built-in in its place while the plugin fails, and a thread's request to edit in
+ * the page's location. Which tabs stay with the app's own viewer, what a page is told and what it
+ * keeps are src/components/files/FileView.test.tsx's, src/components/plugin/PluginPageBody.test.tsx's
+ * and src/pagelib/target.test.tsx's.
  */
 
 const DIR = "/Users/dev/src/place-viewer";
@@ -74,7 +74,7 @@ test("the chosen plugin draws a file, and a transcript link moves it to a line i
   expect(await pages.documents()).toBe(documents);
 });
 
-test("the original takes the tab while the plugin fails, and a thread's edit request goes to the page", async ({ page }) => {
+test("the built-in takes the tab while the plugin fails, and a thread's edit request goes to the page", async ({ page }) => {
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
@@ -83,8 +83,9 @@ test("the original takes the tab while the plugin fails, and a thread's edit req
 
   await disk("plugin.json", "{");
   await invokeAs("", "plugin.restart", { plugin: "place-viewer" });
-  await expect(file(page)).toHaveAttribute("data-path", FILE);
-  await expect(page.getByTestId("native-page")).toHaveCount(0);
+  await expect(page.getByTestId("plugin-missing")).toBeVisible();
+  await expect(viewer(page).locator('[data-content] [data-line="12"]')).toBeVisible();
+  await expect(file(page)).toHaveCount(0);
 
   await disk("plugin.json", MANIFEST);
   await invokeAs("", "plugin.restart", { plugin: "place-viewer" });
@@ -157,11 +158,11 @@ test("the files of a pane share two documents, and none is seen with another's t
   expect(await pages.documents()).toBe(documents);
   expect(await oldFiles()).toEqual([]);
 
-  // A file that the page cannot show is the viewer's, and the next one is the page's again.
+  // A file that the page cannot show is the built-in's, and the next one is the page's again.
   await run("s-r1", "file.open", { path: at("bad") });
   await tab("bad").click();
   await expect(page.getByTestId("page-failure")).toContainText("no such grammar");
-  await expect(file(page)).toHaveAttribute("data-path", at("bad"));
+  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("x");
   await tab("one").click();
   await expect(viewer(page).locator("#path")).toHaveText(at("one"));
 

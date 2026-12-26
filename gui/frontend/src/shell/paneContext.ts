@@ -49,3 +49,12 @@ export function paneServesFocusNow(paneId: string | null): boolean {
   const spaceId = s.panes[paneId]?.spaceId;
   return spaceId !== undefined && s.spaces[spaceId]?.focus === paneId;
 }
+
+/**
+ * Whether the tab is the one its pane shows, read from the layout now (useShellPane()?.paneId ??
+ * null, and its tabId): for code outside render, where a surface hears that a part of it went
+ * without knowing whether the tab went behind another. True outside the shell (null).
+ */
+export function tabInFrontNow(paneId: string | null, tabId: string): boolean {
+  return paneId === null || useLayoutStore.getState().panes[paneId]?.active === tabId;
+}

@@ -1,8 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -16,12 +13,6 @@ const FILES: Record<string, { original: string; plugin: string }> = {
 };
 const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
-function bundled(name: string): Record<string, string> {
-  const root = fileURLToPath(new URL(`../../../plugins/bundled/${name}/`, import.meta.url));
-  const files = ["plugin.json", ...readdirSync(`${root}ui`, { recursive: true }).map((file) => `ui/${String(file)}`)].filter((file) => /\.(?:json|js|html|css)$/.test(file) && !file.includes("vendor"));
-  return Object.fromEntries(files.map((file) => [file, readFileSync(root + file, "utf8")]));
-}
-
 test.beforeEach(async () => {
   await resetMock();
 });
@@ -33,6 +24,7 @@ for (const scheme of ["dark", "light"] as const) {
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
 
     test("the original", async ({ page }) => {
+      await originalFileViews();
       await mockPost("thread?state=idle"); // s-r1, in the project
       await openApp(page);
       await row(page, "s:s-r1").click();
@@ -48,10 +40,7 @@ for (const scheme of ["dark", "light"] as const) {
     });
 
     test("the bundled file viewer", async ({ page }) => {
-      const files = bundled("file-viewer");
       await mockPost("thread?state=idle");
-      await devPlugin("/Users/dev/src/file-viewer", files);
-      await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
       await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();

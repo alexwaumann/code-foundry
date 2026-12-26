@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { CF, openApp, originalFileViews, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
@@ -26,6 +26,7 @@ const clock = (page: Page) => page.evaluate(() => document.querySelector<HTMLMed
 
 test.beforeEach(async ({ page }) => {
   await resetMock();
+  await originalFileViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
   await openApp(page);

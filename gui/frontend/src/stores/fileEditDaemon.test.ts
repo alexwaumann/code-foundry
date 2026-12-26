@@ -18,6 +18,7 @@ import {
   editorOpening,
   fileEditKey,
   flushUnsaved,
+  handOver,
   heldChanged,
   keepOwnText,
   noteDraft,
@@ -296,6 +297,50 @@ describe("how a draft ends", () => {
     api.write.mockResolvedValue(written());
     await expect(saveFile(KEY, { force: true })).resolves.toBe("saved");
     expect(api.write.mock.lastCall?.[3]).toMatchObject({ etag: "7:150" });
+  });
+});
+
+describe("handed over to the tab's page, as the user switches back to the built-in", () => {
+  it("text not handed in yet goes at once, and the session ends with the daemon holding it for the page", async () => {
+    await typed("a=2\n");
+    expect(held()).toBeUndefined();
+    expect(await handOver(KEY)).toBeNull();
+    expect(edit()).toBeUndefined();
+    expect(held()).toBe("a=2\n");
+    expect(useFileEditStore.getState().held[ENV]).toBe(ENV);
+  });
+
+  it("a document typed back to the file ends, and leaves nothing behind", async () => {
+    await typed("a=2\n");
+    await flushUnsaved();
+    type("a=1\n");
+    expect(await handOver(KEY)).toBeNull();
+    expect(edit()).toBeUndefined();
+    expect(fakeUnsaved.has(ENV)).toBe(false);
+  });
+
+  it("a tab behind another's newer text keeps its own, and the viewer with it", async () => {
+    await typed("mine\n");
+    await flushUnsaved();
+    await typed("theirs\n", B);
+    await flushUnsaved();
+    expect(await handOver(OTHER)).toMatch(/^Another tab has newer unsaved edits/);
+    expect(edit(OTHER)?.behind).toBe(true);
+    expect(lib.drafts.get(edit(OTHER)?.stateKey ?? "")).toBe("theirs\n");
+    expect(held()).toBe("mine\n");
+  });
+
+  it("a daemon that cannot take it, full or gone: the session keeps it", async () => {
+    await typed("a=2\n");
+    fakeDaemon.down = true;
+    expect(await handOver(KEY)).toMatch(/^Code Foundry could not take them yet/);
+    expect(edit()?.dirty).toBe(true);
+    fakeDaemon.down = false;
+    const mib = "x".repeat(1 << 20);
+    for (let i = 0; i < 64; i++) fakeUnsaved.edit(`/w/big${String(i)}`, "", mib, "1:1");
+    expect(await handOver(KEY)).toMatch(/^Code Foundry could not hold them/);
+    expect(edit()?.failure).toContain("Only this tab has these edits");
+    expect(lib.drafts.get(edit()?.stateKey ?? "")).toBe("a=2\n");
   });
 });
 

@@ -616,6 +616,39 @@ export function dropPanelDrafts(panelKey: string): void {
   }
 }
 
+/**
+ * The tab's page takes the session's text over, as the user switches the tab from the app's own
+ * viewer back to the view's built-in (FileView): the text goes to the daemon at once, and once the
+ * daemon holds all of it the session ends and leaves it there, where the page takes it up as it
+ * opens (a window reload's way). A session that cannot leave it there keeps it, and the viewer
+ * with it: null when it ended, else why not, as the window tells the user.
+ */
+export async function handOver(key: string): Promise<string | null> {
+  const was = session(key);
+  if (!was) return null;
+  const before = keeps(was);
+  if (before) return before;
+  await handInNow(key);
+  const s = sessionOf(key, was.sid);
+  if (!s) return null;
+  const now = keeps(s);
+  if (now) return now;
+  // Dirty, the daemon holds this very text; clean, none from it.
+  const h = handInOf(s);
+  if (s.dirty ? textOf(s) !== h.sent : h.etag !== null) return "Code Foundry could not take them yet: switch again in a moment.";
+  end(key, "leave");
+  return null;
+}
+
+/** What on the session's band only its own tab can settle, which keeps its text there; null when nothing. */
+function keeps(s: FileEdit): string | null {
+  if (s.behind) return "Another tab has newer unsaved edits of this file: keep yours or take theirs, then switch.";
+  if (s.conflict !== null) return "The file changed on disk under them: settle that, then switch.";
+  if (s.busy) return "They are being written: switch again in a moment.";
+  if (s.failure !== null) return "Code Foundry could not hold them: switch again once it can.";
+  return null;
+}
+
 // Reads and writes race: a read that left before a save and answers after it reports the
 // old version, which must not look like someone else's change. Each read is stamped with
 // the clock when it left, and a write moves the clock.

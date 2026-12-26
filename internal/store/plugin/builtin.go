@@ -26,8 +26,9 @@ type BuiltIn struct {
 // never a manifest, so that no other package can claim to be one. A kind's built-in is added
 // when it replaces the original view (docs/PLUGIN-VIEWS.md, section 6).
 var builtIns = map[string]BuiltIn{
-	"prs": {Package: "pull-requests", Surface: "queue"},
-	"pr":  {Package: "pull-requests", Surface: "detail"},
+	"prs":  {Package: "pull-requests", Surface: "queue"},
+	"pr":   {Package: "pull-requests", Surface: "detail"},
+	"file": {Package: "file-viewer", Surface: "file"},
 }
 
 // BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.

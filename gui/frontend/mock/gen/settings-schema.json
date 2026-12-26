@@ -952,7 +952,7 @@
     {
       "key": "plugins.file_view",
       "title": "File viewer",
-      "description": "How an open file is shown. Editing and HTML pages shown Rendered stay with Code Foundry.",
+      "description": "How an open file is shown and edited. HTML pages shown Rendered stay with Code Foundry.",
       "group": "plugins",
       "type": "SETTING_TYPE_STRING",
       "page": "plugins",

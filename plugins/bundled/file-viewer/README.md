@@ -1,11 +1,14 @@
 # File Viewer
 
-This is a standalone page plugin that shows what a File tab shows. It uses only the public
-page SDK, as any plugin can. The app supplies the files, the theme, React, icons, Markdown
-and the code view. You can run the packaged UI without a build step.
+Code Foundry's own File tabs and Gallery tabs are this plugin. It is a standalone page plugin
+that uses only the public page SDK, as any plugin can: the app supplies the files, the theme,
+React, icons, Markdown and the code view, and the packaged UI runs without a build step. It
+comes with the app and is always on.
 
-Enable the plugin in Settings → Plugins, then choose it for files under **Default views**.
-Right-click a File tab and choose **Switch to Original** for the app's own viewer.
+While the app still has its original viewer, right-click a File or Gallery tab and choose
+**Switch to Original** to see that tab in it, and **Switch to Built-in** to come back. To change
+this viewer, copy it (Create editable copy in Settings → Plugins) and choose the copy for files
+under **Default views**.
 
 | Kind | Files | Shown as |
 | --- | --- | --- |

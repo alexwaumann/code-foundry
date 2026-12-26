@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
 import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
@@ -24,8 +23,6 @@ let asked: string[] = [];
 test.beforeEach(async ({ page }) => {
   await resetMock();
   await mockPost("thread?state=idle"); // s-r1, in the project
-  await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
-  await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
   await nativePages(page);
   // In each page the app frames, not in the app: it asks once it is loaded and nobody has acted
   // in it for a while (transient activation, five seconds in WebKit).

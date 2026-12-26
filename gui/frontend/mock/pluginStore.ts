@@ -215,6 +215,7 @@ interface Found {
 const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>> = {
   prs: { package: "pull-requests", surface: "queue" },
   pr: { package: "pull-requests", surface: "detail" },
+  file: { package: "file-viewer", surface: "file" },
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 

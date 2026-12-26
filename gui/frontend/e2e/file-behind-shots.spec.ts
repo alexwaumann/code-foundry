@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, mockPost, openApp, openThreadChanges, resetMock, row, threadsOpenAsTabs } from "./fixtures";
+import { CF, mockPost, openApp, openThreadChanges, originalFileViews, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 
 /**
  * The File tab's band for newer unsaved text of its file from another tab or window: screenshots
@@ -31,6 +31,7 @@ async function elsewhere(page: Page, text: string): Promise<void> {
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
   await threadsOpenAsTabs();
   await mockPost(`fs/write?path=${encodeURIComponent(ENV)}&text=${encodeURIComponent("API_URL=https://api.example.com\nDEBUG=false\n")}`);
 });
