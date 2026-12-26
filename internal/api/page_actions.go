@@ -24,6 +24,9 @@ type ArtifactActor interface {
 	ArtifactAction(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
 	// PageAct is ArtifactAction for a page's act on CommandService.Invoke (page_act.go).
 	PageAct(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
+	// WithoutGesture is the refusal of a page's plugin command that came with no click or key
+	// press.
+	WithoutGesture(name string) error
 }
 
 // LiveThread reports whether a thread is there and not archived: one a page may act for.

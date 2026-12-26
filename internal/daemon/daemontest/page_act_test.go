@@ -1,8 +1,10 @@
 package daemontest
 
 import (
+	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -164,5 +166,76 @@ func TestAPluginPageReadsItsAct(t *testing.T) {
 	}
 	if !strings.Contains(shows, "Likes tables") {
 		t.Fatalf("memory.list shows %s when memory.add resolved", shows)
+	}
+}
+
+// counter is a plugin with no SDK whose command says how many times it has run: one command that
+// asks first, and one that does not.
+const counterManifest = `{"name":"counter","version":"0.1.0","protocol":2,"exec":["python3","plugin.py"],"commands":[
+{"name":"count","title":"Count","args":[{"name":"note"}]},
+{"name":"reset","title":"Reset","confirm":"Reset the count?","args":[{"name":"note"}]}]}`
+
+const counterPlugin = `import json, sys
+n = 0
+def send(m):
+    sys.stdout.write(json.dumps(dict(m, jsonrpc="2.0")) + "\n")
+    sys.stdout.flush()
+for line in sys.stdin:
+    m = json.loads(line)
+    method, mid, p = m.get("method"), m.get("id"), m.get("params") or {}
+    if method == "initialize":
+        send({"id": mid, "result": {"protocol": 2, "capabilities": ["ping"]}})
+    elif method in ("ping", "shutdown"):
+        send({"id": mid, "result": {}})
+        if method == "shutdown":
+            break
+    elif method == "command/invoke":
+        n += 1
+        send({"id": mid, "result": {"message": "%s %d" % (p["command"], n), "json": {"runs": n, "note": p["args"].get("note", "")}}})
+    elif mid is not None and method is not None:
+        send({"id": mid, "error": {"code": -32601, "message": "unknown method " + method}})
+`
+
+// An HTML page runs a plugin's command by its name, after a click, as an act; without one, or
+// from a plugin's page, it runs nothing.
+func TestAPageRunsAPluginsCommand(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	d := Start(t, nil)
+	html, plugin := actingPages(t, d)
+	d.Write(t, "counter/plugin.json", counterManifest, 0o600)
+	d.Write(t, "counter/plugin.py", counterPlugin, 0o600)
+	d.command(t, true, "plugin.install", map[string]any{"ref": d.Root + "/counter", "enable": true})
+	for deadline := time.Now().Add(10 * time.Second); !strings.Contains(d.command(t, true, "plugin.list", map[string]any{"plugin": "counter"}), `"state":"running"`); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("counter never ran")
+		}
+	}
+	call := func(ref *v1.PageRef, name string, gesture bool) (*v1.InvokeCommandResponse, error) {
+		res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Page: ref, ArgsJson: `{"note":"hi"}`, Gesture: gesture}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+
+	if _, err := call(html, "plugin.counter.count", false); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "click or key press") {
+		t.Fatalf("without a click: %v", err)
+	}
+	if _, err := call(plugin, "plugin.counter.count", true); err == nil || !strings.Contains(err.Error(), "this page cannot run") {
+		t.Fatal("a plugin's page ran another plugin's command")
+	}
+	res, err := call(html, "plugin.counter.count", true)
+	if err != nil || res.GetMessage() != "count 1" || res.GetResultJson() != `{"runs":1,"note":"hi"}` {
+		t.Fatalf("after a click: %v %v", res, err)
+	}
+	q, err := call(html, "plugin.counter.reset", true)
+	if err != nil || q.GetAsked().GetMessage() != "Reset the count?" {
+		t.Fatalf("reset asks: %v %v", q, err)
+	}
+	yes, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Page: html, Answer: &v1.PageAnswer{RequestId: q.GetAsked().GetId(), Allow: true}}))
+	if err != nil || yes.Msg.GetMessage() != "reset 2" {
+		t.Fatalf("the yes: %v %v", yes, err)
 	}
 }

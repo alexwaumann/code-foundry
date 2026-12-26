@@ -30,8 +30,13 @@ func (m *Manager) ArtifactAction(name, args, caller, thread string, yes bool) (*
 
 // PageAct is ArtifactAction for a page's act on CommandService.Invoke, whose yes is asked again
 // when what it was given for has changed before it runs (actionCaller.reask).
+// A plugin's command (PluginCommand) is one too, by its name.
 func (m *Manager) PageAct(name, args, caller, thread string, yes bool) (*PageAction, error) {
-	return m.artifactAction(name, args, actionCaller{name: caller, window: true, yes: yes, reask: true, context: command.Context{Origin: command.OriginPage, ActiveThreadID: thread}})
+	by := actionCaller{name: caller, window: true, yes: yes, reask: true, context: command.Context{Origin: command.OriginPage, ActiveThreadID: thread}}
+	if PluginCommand(name) {
+		return m.pageCommand(name, args, by)
+	}
+	return m.artifactAction(name, args, by)
 }
 
 func (m *Manager) artifactAction(name, args string, by actionCaller) (*PageAction, error) {

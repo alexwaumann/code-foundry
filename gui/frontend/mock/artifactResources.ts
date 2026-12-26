@@ -32,7 +32,7 @@ export function authorized<T extends ArtifactDocument>(
   }
 }
 
-const refused = () => new ConnectError("refused", Code.PermissionDenied);
+export const refused = () => new ConnectError("refused", Code.PermissionDenied);
 
 /** The page that asks for q, if it may. */
 export function artifactCaller(world: World, q: ArtifactDocument & { resource: string; viewId?: string } | undefined, watch: boolean): PageCaller {
