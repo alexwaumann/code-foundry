@@ -89,10 +89,12 @@ func (g *Git) look(k jobKey) {
 	}
 	l.at[k] = now
 	l.mu.Unlock()
-	// A status already running joins the look: on a big repository one takes seconds, and a
-	// second after it would be a look's cost twice. A queued one takes the look's priority.
-	if g.sched.running(k) {
-		g.log.Debug("worktree looked at while its status runs", "project", k.projectID, "path", k.path)
+	// A status under way that has not yet read the checkout joins the look: on a big repository
+	// its git status takes seconds, and a second after it would be a look's cost twice. One
+	// that has read it cannot show an edit made since, so the look asks for another, which the
+	// scheduler runs once that one ends. A queued one takes the look's priority.
+	if g.sched.reading(k) {
+		g.log.Debug("worktree looked at before its status read it", "project", k.projectID, "path", k.path)
 	} else {
 		g.log.Debug("worktree looked at", "project", k.projectID, "path", k.path, "status age", now.Sub(refreshed).Round(time.Millisecond))
 		g.touch.cancel(k) // this refresh covers a pending debounced one
