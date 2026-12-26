@@ -144,7 +144,8 @@ input, textarea { -webkit-user-select: text; user-select: text }
   .split-main:hover, .split-main:focus-visible, .split-more:hover, .split-more:focus-visible { background: var(--cf-control-hover); color: var(--cf-text) }
   .split:has(.split-more:hover) .split-main, .split:has(.split-main:hover) .split-more { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
   .split:has(.split-more[aria-expanded=true]) .split-main { background: transparent }
-  .split-more[aria-expanded=true] { background: var(--cf-control-hover); color: var(--cf-text) }
+  /* As specific as the half above: the open ⋯ stays bright under a pointer on Open in Finder. */
+  .split:has(.split-more[aria-expanded=true]) .split-more { background: var(--cf-control-hover); color: var(--cf-text) }
   /* Over the Input's own px-3, which is a utility too. */
   .filter-input { height: 1.75rem; padding-inline: 1.75rem }
 }

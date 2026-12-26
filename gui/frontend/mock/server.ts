@@ -211,6 +211,7 @@
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
  *   POST /__mock/built-ins?off=prs,pr              (no built-in for those views, so their originals draw: mock/pluginStore.ts; reset puts them back)
+ *   POST /__mock/built-ins?on=projects             (a built-in not yet the app's draws that view, as the switch will; reset takes it away)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
  *                                                 write its plugin.json (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
@@ -359,7 +360,7 @@ import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState }
 import { watchCommand } from "./commandWatch";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
-import { builtInsOff, resetBuiltIns } from "./pluginStore";
+import { builtInsOff, builtInsOn, resetBuiltIns } from "./pluginStore";
 import { commandsHeld, holdCommands, mockHeldCommands, resetHeldCommands } from "./bridge";
 import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
@@ -1739,7 +1740,14 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/built-ins":
-      builtInsOff((q.get("off") ?? "").split(",").filter(Boolean));
+      try {
+        builtInsOff((q.get("off") ?? "").split(",").filter(Boolean));
+        builtInsOn((q.get("on") ?? "").split(",").filter(Boolean));
+      } catch (err) {
+        json(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        break;
+      }
+      world.plugins.builtInsChanged();
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/env":

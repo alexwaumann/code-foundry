@@ -95,6 +95,15 @@ export async function threadsOpenAsTabs(): Promise<void> {
 }
 
 /**
+ * The Projects tab as the app's own plugin draws it (plugins/bundled/projects), for its specs: the
+ * app maps it once the switch lands, and until then the mock maps it here, by the same path as the
+ * other built-ins. The switch takes this out.
+ */
+export async function projectsBuiltIn(): Promise<void> {
+  await mockPost("built-ins?on=projects");
+}
+
+/**
  * The pull request views as their originals draw them, for the originals' specs: the app keeps
  * them one switch away in the tab menu while the user tries the built-in, and the mock without
  * the built-ins draws them as it did before the switch. They go with the originals.

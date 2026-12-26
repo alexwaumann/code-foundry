@@ -1,0 +1,321 @@
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { CF, composeProject, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { pageIn } from "./prPages";
+import { chooseProjectsPlugin, goToProject, navRow, openProjectsLayout, openProjectsPage, pageList, pageSection, projectsTab, shownProjectsPage } from "./projectsPages";
+import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
+import { sizePane } from "./shell-pages";
+
+/**
+ * The Projects tab as the app's own plugin draws it (plugins/bundled/projects), against the mock
+ * daemon: what only a browser shows. What the pages decide (columns by width, sentences, order,
+ * what a menu lists) is the package's own tests (plugins/bundled/projects/test). The mock's
+ * projects: code-foundry (repo-cf) and ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot,
+ * a remote that is not GitHub), sketches (repo-sk, git without a remote) and writing (repo-wr,
+ * no git).
+ */
+
+test.beforeEach(async () => {
+  await resetMock();
+  // A spec about thread tabs: a reset is a new home, on Panes.
+  await threadsOpenAsTabs();
+});
+
+const FEAT = `${CF}.worktrees/feat-sidebar`;
+const FIX_RESIZE = `${CF}.worktrees/fix-resize`;
+// POST /__mock/leftovers: three leftovers (SPIKE, COPY, exp/shaders).
+const SPIKE = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry/cf-perf-spike";
+const COPY = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry/cf-old-copy";
+
+/** The header cells of the table under section heading `heading`. */
+const heads = (frame: FrameLocator, heading: string): Locator =>
+  frame.locator(`xpath=//h2[normalize-space()="${heading}"]/../following-sibling::div[1]//div[contains(@class,"text-overline")]/span`);
+
+/** The page's content column (the header's sibling), whose width the columns go by. */
+const content = (frame: FrameLocator): Locator => frame.locator("section > header + div").first();
+
+/** A colour as the frame's document computes it, for a background to compare with. */
+function tints(frame: FrameLocator): Promise<{ none: string; full: string; half: string }> {
+  return frame.locator("body").evaluate(() => {
+    const probe = (value: string) => {
+      const d = document.createElement("div");
+      d.style.backgroundColor = value;
+      document.body.append(d);
+      const c = getComputedStyle(d).backgroundColor;
+      d.remove();
+      return c;
+    };
+    return { none: probe("transparent"), full: probe("var(--cf-control-hover)"), half: probe("color-mix(in oklab, var(--cf-control-hover) 50%, transparent)") };
+  });
+}
+
+/** A checkout's Diff tab, unlinked (as a checkout menu's Show changes opens it from a project's page). */
+const diffTab = (path: string): Record<string, unknown> => ({ id: "t-diff", kind: "diff", params: { project: "repo-cf", worktree: path }, title: "Diff · code-foundry" });
+
+/** code-foundry's page in the Projects tab (pane p-1) with a checkout's Diff tab in a pane to its right (p-2). */
+async function pageBesideDiff(page: Page, path: string): Promise<FrameLocator> {
+  const frame = await openProjectsLayout(page, rowNode([paneNode("p-1", [projectsTab({ project: "repo-cf" })]), paneNode("p-2", [diffTab(path)])], [0.55, 0.45]), "p-1");
+  await expect(pageSection(frame, "code-foundry")).toBeVisible();
+  return frame;
+}
+
+test("narrowing drops Activity, then Updated, then Default branch; Needs a look stays", async ({ page }) => {
+  await mockPost("workspace?name=login&projects=repo-cf,repo-gp");
+  const frame = await openProjectsPage(page);
+  // Sizes the window so the page's content column is `width` wide.
+  const contentWidth = async (width: number) => {
+    const now = await content(frame).evaluate((el) => el.clientWidth);
+    const vp = page.viewportSize() ?? { width: 1280, height: 800 };
+    await page.setViewportSize({ width: vp.width + width - now, height: vp.height });
+    await expect.poll(() => content(frame).evaluate((el) => el.clientWidth)).toBe(width);
+  };
+  const steps: [number, string[], string[]][] = [
+    [900, ["Project", "Activity", "Default branch", "Needs a look", "Updated"], ["Workspace", "Activity", "Projects", "Contents", "Updated"]],
+    [800, ["Project", "Default branch", "Needs a look", "Updated"], ["Workspace", "Projects", "Contents", "Updated"]],
+    [650, ["Project", "Default branch", "Needs a look"], ["Workspace", "Projects", "Contents"]],
+    [560, ["Project", "Needs a look"], ["Workspace", "Projects"]],
+  ];
+  for (const [width, projects, workspaces] of steps) {
+    await contentWidth(width);
+    await expect(heads(frame, "Projects")).toHaveText(projects);
+    await expect(heads(frame, "Workspaces")).toHaveText(workspaces);
+  }
+  // The cells follow their headers, and what needs a look still shows.
+  const cf = navRow(frame, "p:repo-cf");
+  await expect(cf.locator("span.grid > span")).toHaveCount(2);
+  await expect(cf.locator("span.grid > span").last()).toHaveText("2 PRs");
+  await expect(navRow(frame, "p:repo-sk").getByRole("button", { name: "Publish to GitHub" })).toBeVisible();
+});
+
+test("keyboard: a project page's list has the keyboard; Shift+F10 opens the cursor row's menu, Escape returns", async ({ page }) => {
+  const frame = await openProjectsPage(page);
+  await goToProject(frame, "repo-cf", "code-foundry");
+  await expect(pageList(frame)).toBeFocused();
+  // The list has the keyboard before its rows come: End then has nowhere to go.
+  await expect(pageList(frame).locator('[role="option"]').first()).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+F10");
+  const menu = frame.locator('.menu[role="menu"]');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.locator('[role="menuitem"][data-highlighted]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(pageList(frame)).toBeFocused();
+});
+
+test("a checkout menu's Open in Finder hovers as two blocks: text bright with › dim, › bright with its submenu open", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  await navRow(frame, `pw:${FEAT}`).click({ button: "right" });
+  const split = frame.locator(".menu .open-in-item");
+  const more = split.locator("[data-open-in-more]");
+  const submenu = frame.locator(".menu-open-in");
+  const bg = (pseudo: "::before" | "::after", el = split) => el.evaluate((e, p) => getComputedStyle(e, p).backgroundColor, pseudo);
+  // Geometry: the › block is the item's last 32px at its full height; the left block ends 34px short.
+  const geo = await more.evaluate((e) => {
+    const a = getComputedStyle(e, "::after");
+    const item = e.closest('[role="menuitem"]') as HTMLElement;
+    return { w: a.width, h: a.height, itemH: `${String(item.offsetHeight)}px`, right: getComputedStyle(item, "::before").right };
+  });
+  expect(geo).toEqual({ w: "32px", h: geo.itemH, itemH: geo.itemH, right: "34px" });
+  const none = await bg("::before");
+  await split.hover({ position: { x: 20, y: 8 } });
+  await expect(submenu).toHaveCount(0);
+  const bright = await bg("::before");
+  const half = await bg("::after", more);
+  expect(new Set([none, bright, half]).size).toBe(3);
+  await more.hover();
+  await expect(submenu).toBeVisible();
+  await expect.poll(() => bg("::after", more)).toBe(bright);
+  await expect.poll(() => bg("::before")).toBe(half);
+  // Back on its text: the submenu closes; a click there reveals and closes the menu.
+  await split.hover({ position: { x: 20, y: 8 } });
+  await expect(submenu).toHaveCount(0);
+  await split.click({ position: { x: 20, y: 8 } });
+  await expect(frame.locator(".menu")).toHaveCount(0);
+});
+
+test("narrow: with the Diff tab open, Sync and the slug drop and Open in Finder shows its icon only", async ({ page }) => {
+  const frame = await pageBesideDiff(page, FEAT);
+  const slug = frame.getByText("alexwaumann/code-foundry", { exact: true });
+  const finder = frame.locator(".split-main");
+  await expect(heads(frame, "Checkouts").filter({ hasText: /^Sync$/ })).toHaveCount(0);
+  await expect(heads(frame, "Checkouts").last()).toHaveText("Pull request");
+  await expect(slug).toHaveCount(0);
+  await expect(frame.locator(".title-checks")).toBeVisible();
+  await expect(finder).toHaveText("");
+  // The table drops by its own width (model.ts checkoutColumns).
+  const w = await frame.locator("xpath=//h2[normalize-space()=\"Checkouts\"]/../following-sibling::div[1]").evaluate((e) => e.getBoundingClientRect().width);
+  expect(await heads(frame, "Checkouts").filter({ hasText: /^Threads$/ }).count()).toBe(w >= 720 ? 1 : 0);
+  // Closing the Diff tab (its pane goes with it) gives the room back.
+  await paneOf(page, "p-2").getByTestId("shell-tab-close").click();
+  await expect(paneOf(page, "p-2")).toHaveCount(0);
+  await expect(heads(frame, "Checkouts").filter({ hasText: /^Sync$/ })).toHaveCount(1);
+  await expect(slug).toBeVisible();
+  await expect(finder).toHaveText("Open in Finder");
+});
+
+test("Details' Open in Finder: two blocks with a 2px seam, the one under the pointer bright, the other half; menu open: only the ⋯", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  const main = frame.locator(".split-main");
+  const more = frame.locator(".split-more");
+  const tint = await tints(frame);
+  expect(new Set(Object.values(tint)).size).toBe(3);
+  const lit = () => Promise.all([main.evaluate((el) => getComputedStyle(el).backgroundColor), more.evaluate((el) => getComputedStyle(el).backgroundColor)]);
+  const [a, b] = await Promise.all([main.boundingBox(), more.boundingBox()]);
+  expect(Math.round((b?.x ?? 0) - ((a?.x ?? 0) + (a?.width ?? 0)))).toBe(2);
+  expect(await lit()).toEqual([tint.none, tint.none]);
+  await main.hover();
+  await expect.poll(lit).toEqual([tint.full, tint.half]);
+  await more.hover();
+  await expect.poll(lit).toEqual([tint.half, tint.full]);
+  await more.click();
+  await expect(frame.locator(".menu-open-in")).toBeVisible();
+  await expect.poll(lit).toEqual([tint.none, tint.full]);
+  await main.hover({ force: true });
+  await expect.poll(lit).toEqual([tint.none, tint.full]);
+});
+
+test("the Projects tab keeps its page across a reload; the + menu focuses the space's one tab, on the index", async ({ page }) => {
+  let frame = await openProjectsPage(page);
+  await goToProject(frame, "repo-dot", "dotfiles");
+  // The page is the tab's location (its params, in the daemon's layout): a reload shows it again.
+  await openShellApp(page);
+  frame = await pageIn(page, "p-1");
+  await expect(pageSection(frame, "dotfiles")).toBeVisible();
+  const projectsTabs = async () => {
+    const root = (await layoutState()).spaces[0]?.root;
+    return root?.t === "pane" ? root.tabs.filter((t) => t.kind === "projects").length : -1;
+  };
+  // A thread takes the pane; the + menu's Projects focuses the same tab, on the index.
+  await page.locator('[data-row-key="s:s-1"]').click();
+  await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
+  await paneOf(page, "p-1").getByTestId("pane-plus").click();
+  await page.getByTestId("pane-plus-menu").locator('[data-item="projects"]').click();
+  frame = await pageIn(page, "p-1");
+  await expect(pageSection(frame, "Projects")).toBeVisible();
+  expect(await projectsTabs()).toBe(1);
+});
+
+test("a page's scroll position comes back to it in the tab; another project's page starts at the top", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 420 });
+  const frame = await openProjectsPage(page);
+  await goToProject(frame, "repo-cf", "code-foundry");
+  const scrollY = () => frame.locator("body").evaluate(() => scrollY);
+  const top = await frame.locator("body").evaluate(() => {
+    scrollTo(0, document.documentElement.scrollHeight);
+    return scrollY;
+  });
+  expect(top).toBeGreaterThan(0);
+  await frame.locator("button.crumb").click();
+  await expect(pageSection(frame, "Projects")).toBeVisible();
+  await navRow(frame, "p:repo-cf").click();
+  await expect(pageSection(frame, "code-foundry")).toBeVisible();
+  await expect.poll(scrollY).toBe(top);
+  // Another project's page starts at the top.
+  await frame.locator(".page-picker").click();
+  await frame.locator(".picker-menu").getByRole("menuitem", { name: /ghostty-playground/ }).click();
+  await expect(pageSection(frame, "ghostty-playground")).toBeVisible();
+  expect(await scrollY()).toBe(0);
+});
+
+test("Worktrees without threads: at the width Show diff leaves, the reason truncates and the icons stay; the menu opens the archived thread", async ({ page }) => {
+  await mockPost("leftovers?project=repo-cf");
+  const frame = await pageBesideDiff(page, COPY);
+  const reasonOf = (path: string) => navRow(frame, `pw:${path}`).locator("span.text-body-sm.truncate");
+  const reason = reasonOf(COPY);
+  // One Branch column for the header and every row (a subgrid), as wide as the longest branch:
+  // every Why it stayed starts at the same x.
+  const table = frame.locator("xpath=//h2[normalize-space()=\"Worktrees without threads\"]/../following-sibling::div[1]");
+  const reasonsX = await table.locator('[role="option"] span.text-body-sm.truncate').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)));
+  const headX = await table.locator(".text-overline > span").nth(1).evaluate((el) => Math.round(el.getBoundingClientRect().x));
+  expect(reasonsX.length).toBeGreaterThan(1);
+  expect(new Set([...reasonsX, headX]).size).toBe(1);
+  // The page's content about 480px wide.
+  await sizePane(page, "p-1", 520);
+  await expect.poll(() => reason.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(table.locator(".text-overline")).toHaveText(/Branch\s*Why it stayed/);
+  // Why it stayed keeps its floor (10rem, or 35% of a narrower table) before the branch gives way.
+  const tableWidth = await table.evaluate((el) => el.getBoundingClientRect().width);
+  expect(await reason.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(Math.min(160, tableWidth * 0.35) - 0.5);
+  // The icons stay inside the row, at its right end.
+  const row = navRow(frame, `pw:${COPY}`);
+  const box = await row.boundingBox();
+  const remove = await row.getByRole("button", { name: "Remove worktree" }).boundingBox();
+  expect(box && remove && remove.x + remove.width <= box.x + box.width).toBe(true);
+  await expect(row.getByRole("button", { name: "Show diff" })).toBeVisible();
+
+  // Opened, not unarchived: a global page may not unarchive (its tab offers that).
+  await navRow(frame, `pw:${SPIKE}`).click({ button: "right" });
+  await frame.locator(".menu").getByRole("menuitem", { name: "Open “Profile the renderer”" }).click();
+  await expect(paneOf(page, "p-1").locator('[data-testid="shell-tab"][data-kind="thread"][data-active]')).toHaveText("Profile the renderer");
+  await expect(paneOf(page, "p-1").getByTestId("thread-pane")).toBeVisible();
+});
+
+test("the Search add field keeps its keys: arrows pick a suggestion, Enter adds it for this project, cmd+Enter for all", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  const field = frame.getByRole("combobox", { name: "Add a pattern" });
+  const pattern = (text: string) => frame.locator(".include-list > div").filter({ has: frame.getByText(text, { exact: true }) });
+  await field.click();
+  const pop = frame.locator(".suggestions");
+  await expect(pop).toBeVisible();
+  // Over the page, below the field (it keeps room below itself, though it is the page's last thing), inside the page's view.
+  const [at, box, view] = await Promise.all([field.boundingBox(), pop.boundingBox(), frame.owner().boundingBox()]);
+  if (!at || !box || !view) throw new Error("not laid out");
+  expect(box.y).toBeGreaterThanOrEqual(at.y + at.height - 1);
+  expect(box.y >= view.y - 1 && box.y + box.height <= view.y + view.height + 1).toBe(true);
+  await page.keyboard.type("scratch");
+  await expect(pop.getByRole("option").first()).toContainText("docs/scratch");
+  await page.keyboard.press("ArrowDown");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(pattern("docs/scratch/")).toHaveCount(1);
+  await expect(pattern("docs/scratch/")).not.toContainText("all projects");
+
+  await page.keyboard.type("*.log");
+  await page.keyboard.press("Meta+Enter");
+  await expect(pattern("*.log")).toContainText("all projects");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`${scheme}: Details' Copy path turns to a check in the success colour`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    const frame = await openProjectsPage(page, { project: "repo-cf" });
+    const copy = frame.locator("button.copy-path");
+    await copy.click();
+    await expect(copy).toHaveAccessibleName("Copied");
+    const [check, success] = await Promise.all([
+      copy.locator("svg[data-copied]").evaluate((svg) => getComputedStyle(svg).color),
+      frame.locator("body").evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--cf-success-text)";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      }),
+    ]);
+    expect(check).toBe(success);
+  });
+}
+
+// What composer.open does with the worktree and what a send runs: e2e/threads.spec.ts on the original's menu.
+test("a checkout's New thread here opens the composer on that worktree, with the keyboard", async ({ page }) => {
+  const frame = await openProjectsPage(page, { project: "repo-cf" });
+  await navRow(frame, `pw:${FIX_RESIZE}`).click({ button: "right" });
+  await frame.locator(".menu").getByRole("menuitem", { name: "New thread here" }).click();
+  await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
+  await expect(page.getByTestId("composer-worktree")).toHaveText("fix/resize");
+  await expect(page.getByTestId("composer-input")).toBeFocused();
+});
+
+test("Esc on an empty composer shows its project's page in the Projects tab", async ({ page }) => {
+  await chooseProjectsPlugin(page);
+  await openApp(page);
+  await composeProject(page, 3);
+  await expect(page.getByTestId("composer-project-name")).toHaveText("ghostty-playground");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("composer")).toHaveCount(0);
+  await expect(pageSection(await shownProjectsPage(page), "ghostty-playground")).toBeVisible();
+});
