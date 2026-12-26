@@ -26,7 +26,9 @@ function documentPort() {
     });
     return port;
   }
-  return { native, connect, deliver: world.deliver };
+  /** A pointer press in the page, as the browser dispatches it. */
+  const press = (isTrusted = true) => { listeners.get("pointerdown")?.({ isTrusted }); };
+  return { native, connect, deliver: world.deliver, press };
 }
 
 const origin = "http://127.0.0.1:12345";
@@ -150,6 +152,35 @@ it("marks input independently of plugin fields and limits the serialized envelop
   expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
   send({ type: "cf:view:invoke", state: state.repeat(25) });
   expect(native).not.toHaveBeenCalled();
+});
+
+// pagePrefetches.ts: the window loads what a press opens when the read ahead comes with it.
+it("marks a read ahead as input only when it follows a real pointer press within two frames, and one per press", () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  const { connect, native, press } = documentPort();
+  const port = connect();
+  const sent = (data: object) => {
+    native.mockClear();
+    port.onmessage?.({ data });
+    return (native.mock.calls[0]?.[0] as { input?: boolean } | undefined)?.input;
+  };
+  const prefetch = { type: "cf:view:prefetch", id: 1, command: "diff.get", args: {} };
+  expect(sent(prefetch)).toBe(false);
+  press();
+  vi.advanceTimersByTime(20);
+  expect(sent(prefetch)).toBe(true);
+  // The press is taken: an effect's or a hover's that follows has none.
+  expect(sent(prefetch)).toBe(false);
+  press();
+  vi.advanceTimersByTime(40);
+  expect(sent(prefetch)).toBe(false);
+  // One the page dispatched itself is no press.
+  press(false);
+  expect(sent(prefetch)).toBe(false);
+  // Nor does a press give another message that holds nothing the input.
+  press();
+  expect(sent({ type: "cf:view:watchResources" })).toBe(false);
+  vi.useRealTimers();
 });
 
 it("has room for the largest arguments that an action declares", () => {

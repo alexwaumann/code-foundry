@@ -105,7 +105,8 @@ describe("a page's document in a browser", () => {
   });
 
   // As pageHost.js marks them in the window: a read that comes with the press holds it (pageGesture.ts).
-  it("gives a read and a fetch the press only within two seconds of input, as an action", async () => {
+  // A message the window does not mark has no press, also while the page is present.
+  it("gives a read and a fetch the press only within two seconds of input, as an action, and a watch none", async () => {
     vi.useFakeTimers({ toFake: ["performance"] });
     const { frame, relay } = await mount();
     views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
@@ -116,7 +117,20 @@ describe("a page's document in a browser", () => {
     for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResources"]) relay("message", { json: message(type) });
     const messages = heard.filter((d) => d.packet.type === "message");
     expect(messages.map((d) => d.present)).toEqual([true, true, true, false, false, true]);
-    expect(messages.map((d) => d.press > 0)).toEqual([true, true, true, false, false, true]);
+    expect(messages.map((d) => d.press > 0)).toEqual([true, true, false, false, false, false]);
+  });
+
+  it("gives a read ahead the press only when the relay saw it sent as the pointer pressed", async () => {
+    const { frame, relay } = await mount();
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    frame.focus();
+    relay("input", { pointer: true });
+    relay("message", { json: message("cf:view:prefetch"), pressed: true });
+    // A hover's or an effect's, which the relay does not mark; and the mark counts on a read ahead only.
+    relay("message", { json: message("cf:view:prefetch") });
+    relay("message", { json: message("cf:view:watchResources"), pressed: true });
+    const messages = heard.filter((d) => d.packet.type === "message");
+    expect(messages.map((d) => d.press > 0)).toEqual([true, false, false]);
   });
 
   it("is left by a press in the shell, and needs another in it", async () => {

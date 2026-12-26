@@ -24,6 +24,9 @@
   const portStart = method(MessagePort.prototype, "start");
   const focus = method(HTMLElement.prototype, "focus");
   const stringify = JSON.stringify;
+  const parse = JSON.parse;
+  const now = method(Performance.prototype, "now");
+  const clock = () => /** @type {number} */ (apply(now, performance, []));
   const dataOf = getter(MessageEvent.prototype, "data");
   const sourceOf = getter(MessageEvent.prototype, "source");
   const portsOf = getter(MessageEvent.prototype, "ports");
@@ -41,7 +44,13 @@
   const read = (get, e) => apply(get, e, []);
 
   // The window hears input outside the page (pageview_darwin.m); `isTrusted` is the browser's word.
-  on(window, "pointerdown", /** @param {Event} e */ e => { if (e.isTrusted) send("input", { pointer: true }); }, true);
+  /** When the last pointer press was, while a read ahead may still come with it (pageHost.js: PRESS_MS). */
+  let pressed = -Infinity;
+  on(window, "pointerdown", /** @param {Event} e */ e => {
+    if (!e.isTrusted) return;
+    pressed = clock();
+    send("input", { pointer: true });
+  }, true);
   on(window, "keydown", /** @param {Event} e */ e => { if (e.isTrusted) send("input", { pointer: false }); }, true);
 
   // The SDK is the page's first script and transfers its port once, as in pageHost.js.
@@ -60,7 +69,10 @@
       let json;
       try { json = stringify(data); } catch { return; }
       // The shell checks the type and the size, as the window and the daemon do.
-      if (typeof json === "string") send("message", { json });
+      // A read ahead sent as the pointer presses comes with that press, as in pageHost.js: the first one only.
+      const press = typeof json === "string" && /** @type {{ type?: unknown } | null} */ (parse(json))?.type === "cf:view:prefetch" && clock() - pressed <= 34;
+      if (press) pressed = -Infinity;
+      if (typeof json === "string") send("message", { json, ...(press && { pressed: true }) });
     });
     apply(portStart, port, []);
     send("ready");

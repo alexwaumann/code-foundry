@@ -14,6 +14,19 @@
   // one-shot reads and fetches that keep that while they run (pageGesture.ts).
   const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord",
     "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
+  // A read ahead that the page sends as the pointer presses (a button's pointerdown handler) comes
+  // with that press, so that the window loads what the press opens (pagePrefetches.ts). The SDK's
+  // message arrives a task after the handler, so "as it presses" is within two frames of it; and
+  // only the first one takes the press, so that a hover's or an effect's never does.
+  const PRESS_MS = 34;
+  let pressed = -Infinity;
+  addEventListener("pointerdown", e => { if (e.isTrusted) pressed = performance.now(); }, true);
+  /** @param {RequestEnvelope} data */
+  function withPress(data) {
+    if (data.type !== "cf:view:prefetch" || performance.now() - pressed > PRESS_MS) return false;
+    pressed = -Infinity;
+    return true;
+  }
 
   // Leave room for the envelope. The shell and daemon enforce the actual
   // UTF-8 limits and verify each operation against the current binding.
@@ -46,7 +59,7 @@
       if (typeof data?.type !== "string") return;
       let json;
       try { json = JSON.stringify(data); } catch { return; }
-      if (json.length <= messageLimit(data)) send("message", { origin: "null", json, input: input.has(data.type) });
+      if (json.length <= messageLimit(data)) send("message", { origin: "null", json, input: input.has(data.type) || withPress(data) });
     };
     send("ready");
   }
