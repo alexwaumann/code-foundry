@@ -30,7 +30,7 @@ async function opened(page: Page) {
   await mockPost("thread?state=idle");
   await devPlugin("/Users/dev/src/keys", { "ui/index.html": PAGE, "plugin.json": manifest });
   await mockPost("settings/external?plugins.file_view=plugin.keys.main");
-  await nativePages(page, { "ui/index.html": PAGE, "plugin.json": manifest });
+  await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
   await expect(threadPrompt(page)).toBeFocused();

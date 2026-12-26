@@ -52,7 +52,7 @@ for (const scheme of ["dark", "light"] as const) {
       await mockPost("thread?state=idle");
       await devPlugin("/Users/dev/src/file-viewer", files);
       await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
-      await nativePages(page, files);
+      await nativePages(page);
       await openApp(page);
       await row(page, "s:s-r1").click();
       for (const [name, { plugin }] of Object.entries(FILES)) {
