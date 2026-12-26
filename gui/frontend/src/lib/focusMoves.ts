@@ -55,6 +55,11 @@ export function focusRequestMark(): number {
   return requestMark;
 }
 
+/** A mark for a request of another kind made now (shell/pageKeyboard.ts), for keyboardMovedSince. */
+export function keyboardMark(): number {
+  return moves.mark();
+}
+
 /** The user moved the keyboard since the request with this mark. */
 export function keyboardMovedSince(mark: number): boolean {
   return moves.movedSince(mark);

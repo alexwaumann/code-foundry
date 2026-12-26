@@ -37,6 +37,7 @@ vi.mock("@/shell/commands", () => ({
 const { PaneView } = await import("./PaneView");
 const { resetLayout } = await import("@/stores/layout");
 const { requestPaneFocus, resetShellView } = await import("@/stores/shellView");
+const { resetPageKeyboard, takePageKeyboard } = await import("@/shell/pageKeyboard");
 
 const RECT = { x: 0, y: 0, w: 600, h: 400, rail: false };
 const tabs = [
@@ -62,6 +63,7 @@ beforeEach(() => {
   focused.length = 0;
   resetLayout();
   resetShellView();
+  resetPageKeyboard();
 });
 
 afterEach(() => {
@@ -174,6 +176,19 @@ describe("PaneView", () => {
       body.blur();
     });
     expect(body.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("a focus request it serves asks its active tab's page for the keyboard (shell/pageKeyboard.ts); one it does not, nothing", async () => {
+    await showing("t-prs");
+    render(<PaneView paneId="p-1" rect={RECT} focused />);
+    act(() => {
+      requestPaneFocus("p-2");
+    });
+    expect(takePageKeyboard("t-prs")).toBe(false);
+    act(() => {
+      requestPaneFocus("p-1");
+    });
+    expect(takePageKeyboard("t-prs")).toBe(true);
   });
 
   describe("a focus request is served once", () => {

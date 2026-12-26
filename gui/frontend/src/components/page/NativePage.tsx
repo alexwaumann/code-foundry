@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { closeDocument, leaveDocument, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
+import { useShellPane } from "@/shell/paneContext";
+import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import "./nativePage.css";
 
 export type PageMessage = { origin: string; data: unknown };
@@ -41,40 +43,70 @@ const floating = '[data-page-input="cover"], [data-sonner-toast]';
  * stays at what had it before. The palette, a dialog or a menu that opens meanwhile takes the keyboard.
  * Once that has closed, and gave the focus back or to nothing, the page has the keyboard again. If it
  * went anywhere else in the app, the page has to be entered again.
+ *
+ * The user going to the page's tab (`want`, shell/pageKeyboard.ts) gives it the keyboard once nothing
+ * blocks it: at once when it is drawn, else once it is (a page still loading, a layer over it). The
+ * page's place in the shell holds the keyboard meanwhile, and the user taking it anywhere else
+ * cancels that.
  */
-function watchKeyboard(el: HTMLElement, give: () => void) {
+function watchKeyboard(el: HTMLElement, give: (wanted: boolean) => void, schedule: () => void) {
   /** Where the shell's focus is while the page has the keyboard; null when it does not. */
   let resting: Element | null = null;
   let layered = false;
+  /** The page is to have the keyboard as soon as nothing blocks it. */
+  let waiting = false;
   const inLayer = (target: EventTarget | null) => target instanceof Element && !!target.closest(layers);
   const onFocus = (e: FocusEvent) => {
     if (inLayer(e.target)) layered = true;
-    else if (e.target !== resting) resting = null;
+    else if (e.target !== resting) {
+      resting = null;
+      waiting = false;
+    }
   };
-  const onPointer = (e: Event) => { if (!inLayer(e.target)) resting = null; };
+  const onPointer = (e: Event) => {
+    if (inLayer(e.target)) return;
+    resting = null;
+    waiting = false;
+  };
   document.addEventListener("focusin", onFocus, true);
   document.addEventListener("pointerdown", onPointer, true);
   /** The page has it. No focus may move in the shell for that: it would take the keyboard with it. */
   const entered = () => {
     resting = document.activeElement;
     layered = false;
+    waiting = false;
+  };
+  const hold = () => {
+    el.focus({ preventScroll: true });
+    entered();
   };
   return {
     entered,
     /** The shell has it from the page, or is about to give it: the page's place stands for the page. */
-    hold: () => {
-      el.focus({ preventScroll: true });
-      entered();
+    hold,
+    want: () => {
+      hold();
+      waiting = true;
+      // The next layout that finds nothing blocking the page gives it (settle).
+      schedule();
     },
-    drop: () => { resting = null; },
+    drop: () => {
+      resting = null;
+      waiting = false;
+    },
     /** A page under a layer takes no keyboard, so this comes once that is gone. */
     settle: () => {
+      if (waiting) {
+        waiting = false;
+        if (document.activeElement === el && resting === el) give(true);
+        return;
+      }
       if (!resting || !layered) return;
       // Some give the focus back a task after they have gone.
       setTimeout(() => {
         if (!resting || !layered || (document.activeElement !== resting && document.activeElement !== document.body)) return;
         layered = false;
-        give();
+        give(false);
       });
     },
     stop: () => {
@@ -138,16 +170,19 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   // A layer that has gone gives the focus back after that.
   document.addEventListener("focusin", schedule, true);
   layout();
-  return () => {
-    cancelAnimationFrame(scheduled);
-    changes.disconnect();
-    resize.disconnect();
-    window.removeEventListener("scroll", schedule, true);
-    window.removeEventListener("resize", schedule);
-    document.removeEventListener("focusin", schedule, true);
-    pane?.style.removeProperty("--page-top");
-    pane?.style.removeProperty("--page-bottom");
-    if (expanded) pane?.style.removeProperty("--page-cutout");
+  return {
+    schedule,
+    stop: () => {
+      cancelAnimationFrame(scheduled);
+      changes.disconnect();
+      resize.disconnect();
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+      document.removeEventListener("focusin", schedule, true);
+      pane?.style.removeProperty("--page-top");
+      pane?.style.removeProperty("--page-bottom");
+      if (expanded) pane?.style.removeProperty("--page-cutout");
+    },
   };
 }
 
@@ -183,6 +218,11 @@ export function NativePage(props: ({
   testId: string;
   blocked: boolean;
   backgrounded?: boolean | undefined;
+  /**
+   * The user going to the page's tab gives it the keyboard (shell/pageKeyboard.ts): a plugin's page,
+   * which stands for a view of the app's that takes it. An HTML page's tab never did.
+   */
+  takesKeyboard?: boolean | undefined;
   onEnter: () => void;
   onMessage: (message: PageMessage) => void;
   onLoad: () => void;
@@ -198,6 +238,7 @@ export function NativePage(props: ({
   });
   const send = useRef<Port["postMessage"] | null>(null);
   const keyboard = useRef<ReturnType<typeof watchKeyboard> | null>(null);
+  const relayout = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const channel = pagePort();
     const el = slot.current;
@@ -213,7 +254,11 @@ export function NativePage(props: ({
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
     let present = false, press = 0;
-    const keys = watchKeyboard(el, () => { write({ type: "return" }); });
+    const keys = watchKeyboard(el, (wanted) => {
+      write({ type: "return" });
+      // As a click in it would: ⌘F from the palette goes to this page now.
+      if (wanted) current.current.onEnter();
+    }, () => { relayout.current(); });
     keyboard.current = keys;
     attach({
       id,
@@ -310,8 +355,25 @@ export function NativePage(props: ({
       write({ type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
       return;
     }
-    return watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); });
+    const watch = watchLayout(el, write, () => current.current.blocked, () => { keyboard.current?.settle(); });
+    relayout.current = watch.schedule;
+    return () => {
+      relayout.current = () => {};
+      watch.stop();
+    };
   }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, props.backgrounded]);
+  // The user went to the page's tab: it takes the keyboard (shell/pageKeyboard.ts), as the view it
+  // stands for does when it comes to the front. On screen only, and in a pane.
+  const tabId = useShellPane()?.tabId ?? "";
+  const { takesKeyboard, backgrounded } = props;
+  useLayoutEffect(() => {
+    if (!takesKeyboard || backgrounded || tabId === "") return;
+    const serve = () => {
+      if (keyboard.current && takePageKeyboard(tabId)) keyboard.current.want();
+    };
+    serve();
+    return onPageKeyboardAsk(serve);
+  }, [takesKeyboard, backgrounded, tabId]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);

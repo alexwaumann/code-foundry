@@ -725,6 +725,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         attach={attach}
         blocked={!ready || !loaded || covered}
         backgrounded={hidden}
+        takesKeyboard={!capture}
         onMessage={receive}
         onEnter={() => { find.entered(); focusOwnPane(paneId); }}
         onLoad={() => {}}

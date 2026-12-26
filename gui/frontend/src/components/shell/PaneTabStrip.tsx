@@ -8,6 +8,7 @@ import { rowToneDotClasses, statusRegistry } from "@/lib/statusRegistry";
 import { mergeHandlers } from "@/lib/mergeHandlers";
 import { cn } from "@/lib/utils";
 import { focusTabNow } from "@/shell/commands";
+import { askPageKeyboard } from "@/shell/pageKeyboard";
 import { onStripKeyDown } from "@/shell/stripKeys";
 import { keepPreviewTab } from "@/shell/preview";
 import { closeTabAsked } from "@/shell/closeTab";
@@ -275,6 +276,9 @@ function ShellTabBox({ tab, active, paneFocused, fit, focusable, ref: triggerRef
           )}
           onClick={() => {
             if (!active || !paneFocused) void focusTabNow(tab.id);
+            // A plugin's page takes the keyboard, as the view it stands for does when it comes to the front.
+            // Also on the active tab: the press on its pane focused that pane already.
+            askPageKeyboard(tab.id);
           }}
         >
           <TabContent tab={tab} label={label} room={false} />

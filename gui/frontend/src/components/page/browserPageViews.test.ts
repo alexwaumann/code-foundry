@@ -123,6 +123,23 @@ describe("a page's document in a browser", () => {
     expect(heard.map((d) => d.packet.type)).toEqual(["enter"]);
   });
 
+  it("takes the keyboard the shell gives it, as the user's, while nothing blocks it", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const { frame, relay } = await mount();
+    const shown = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    shown(true);
+    views().postMessage({ type: "return", id: "d1" });
+    expect(document.activeElement).not.toBe(frame);
+    shown(false);
+    views().postMessage({ type: "return", id: "d1" });
+    expect(document.activeElement).toBe(frame);
+    // A chord typed there is the user's, as after a press in it; the shell is told of no press.
+    relay("input", { pointer: false });
+    relay("message", { json: message("cf:chord") });
+    expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([true]);
+    expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(0);
+  });
+
   it("drops a message that is too long for its type, or is not one", async () => {
     const { relay } = await mount();
     relay("message", { json: message("cf:view:store", "x".repeat(16 * 1024)) });
