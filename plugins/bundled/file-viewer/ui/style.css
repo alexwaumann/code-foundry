@@ -31,6 +31,7 @@ header .row:empty { display: none }
 .edit-status { display: flex; flex: none; align-items: center; gap: 6px; color: var(--cf-text-muted) }
 .edit-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cf-warning) }
 .edit-buttons { display: flex; flex: none; align-items: center; gap: 4px }
+.chord { font-weight: 400; opacity: 0.7 }
 .band { display: flex; flex: none; align-items: center; gap: 8px; padding: 4px 12px; border-bottom: 1px solid var(--cf-divider) }
 .band.warning { background: var(--cf-warning-surface); color: var(--cf-warning-text) }
 .band.error { background: var(--cf-error-surface); color: var(--cf-error-text) }

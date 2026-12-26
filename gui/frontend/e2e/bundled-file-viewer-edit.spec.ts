@@ -94,6 +94,35 @@ test("a thread's request opens the editor under its band, and Save and tell writ
   await expect(status(page)).toHaveText("Editing");
 });
 
+test("the request says who else can read the file, Save and tell has the Save chord, and a thread that was not told is said", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  // Another thread asks in the same tab, so that the tab stays s-r1's once the asker is gone.
+  const asked = await invokeAs("s-1", "file.open", { path: FILE, edit: "true", note: "Set the port" });
+  expect(asked.ok, asked.message).toBe(true);
+  await expect(request(page).locator(".fact")).toHaveText("Group and others can read this file (0644).");
+  // While a request stands, the chord is on its Save and tell, as it presses that.
+  const tell = request(page).getByRole("button", { name: "Save and tell thread" });
+  await expect(tell.locator(".chord")).toHaveText("⌘S");
+  await expect(viewer(page).locator(".edit-buttons .chord")).toHaveCount(0);
+  await mockPost("settings/external?keybindings.file.write=cmd%2Bshift%2Bs");
+  await expect(tell.locator(".chord")).toHaveText("⇧⌘S");
+
+  await typeAt(page, 1, "0");
+  await mockPost("thread/forget?id=s-1");
+  // The page has heard that the thread is gone once the band no longer names it.
+  await expect(request(page).locator(".asker")).toHaveText("A thread asked you to edit this file");
+  await tell.click();
+  await expect(request(page)).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  // The thread is gone, and its name with it: the note says why it was not told.
+  await expect(viewer(page).locator(".band.error")).toHaveText(/^Saved, but the thread was not told: thread .* \(s-1\) was removed/);
+  // Without a request, Save has the chord.
+  await expect(viewer(page).locator(".edit-buttons .chord")).toHaveText("⇧⌘S");
+  await typeAt(page, 1, "0");
+  await expect(viewer(page).locator(".band.error")).toHaveCount(0);
+});
+
 test("Dismiss ends a request and leaves the editor; a file to make opens empty and is made", async ({ page }) => {
   await opened(page);
   await fromThread("file.open", { path: FILE, edit: "true", note: "Check it" });

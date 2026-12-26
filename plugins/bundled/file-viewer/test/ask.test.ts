@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { FileAsk } from "@cf/view";
-import { askerOf, canTell, factsOf, plainLine, plainName, plainPath } from "../src/ask";
+import { askerOf, canTell, factsOf, plainLine, plainName, plainPath, untoldNote } from "../src/ask";
 
 test("a thread's text is one plain paragraph: no controls, bidi or towers of marks", () => {
   expect(plainLine("  fix\n\tthe\u202Eport\u0007  ")).toBe("fix theport");
@@ -31,6 +31,25 @@ test("a link says where a save really lands, the user's own home as ~", () => {
   expect(factsOf({ path: "/Users/dev/a.txt", realPath: "/Users/develop/b.txt" }, home)).toEqual(["This path is a link: the file is really /Users/develop/b.txt."]);
   // A home that is not known is no ~ at all.
   expect(factsOf({ path: "/Users/dev/a.txt", realPath: "/Users/dev/b.txt" }, "")).toEqual(["This path is a link: the file is really /Users/dev/b.txt."]);
+});
+
+test("who else may read the file, by its mode, as the window says it", () => {
+  const at = { path: "/Users/dev/a.txt" };
+  expect(factsOf({ ...at, mode: 0o600 }, "")).toEqual([]);
+  expect(factsOf(at, "")).toEqual([]);
+  expect(factsOf({ ...at, mode: 0o644 }, "")).toEqual(["Group and others can read this file (0644)."]);
+  expect(factsOf({ ...at, mode: 0o640 }, "")).toEqual(["Group can read this file (0640)."]);
+  expect(factsOf({ ...at, mode: 0o604 }, "")).toEqual(["Others can read this file (0604)."]);
+  // The link comes first, as in the window.
+  expect(factsOf({ ...at, realPath: "/Users/dev/b.txt", mode: 0o644 }, "/Users/dev")).toEqual([
+    "This path is a link: the file is really ~/b.txt.", "Group and others can read this file (0644).",
+  ]);
+});
+
+test("a save that the thread did not hear of says so, the why cut and plain", () => {
+  expect(untoldNote("Fix stale PR badge", "its request to edit the file had ended")).toBe('Saved, but Thread "Fix stale PR badge" was not told: its request to edit the file had ended');
+  expect(untoldNote("", "gone\u202E")).toBe("Saved, but the thread was not told: gone");
+  expect(untoldNote("", "x".repeat(300))).toBe(`Saved, but the thread was not told: ${"x".repeat(200)}…`);
 });
 
 test("Save and tell answers with what was typed, or the user's save since the request", () => {
