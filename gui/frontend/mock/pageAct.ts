@@ -92,10 +92,10 @@ export function pageActs(world: World) {
         const thread = req.context?.activeThreadId ?? "";
         if (thread) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
         const caller = world.plugins.pageCaller(page.value, req.name, false, true);
-        const args = checkedArgs(req.name, req.argsJson, caller.thread);
+        const plugin = caller.view.split("/")[0] ?? "";
+        const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
         const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }) }, req.yes);
         const { instance, binding } = page.value;
-        const plugin = caller.view.split("/")[0] ?? "";
         return step({ page: plugin + "\0" + caller.view, who: instance + "\0" + binding, caller: plugin, run, check: caller.check, end: () => {} }, false, signal);
       }
       if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);

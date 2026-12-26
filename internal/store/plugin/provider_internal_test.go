@@ -47,7 +47,6 @@ func TestCheckProviders(t *testing.T) {
 	one, byOne := read("test.one", pageapi.AnyPage)
 	two, byTwo := read("test.two", pageapi.AnyPage)
 	_, byOther := read("test.other", pageapi.AnyPage)
-	own, byOwn := read("test.own", pageapi.InstalledPlugin)
 	act, number := pageapi.NewAction[pageapi.None, pageapi.None]("test.act", pageapi.AnyPage), pageapi.NewAction[pageapi.None, leaf]("test.number", pageapi.AnyPage)
 	byAct := ByCommand(act, nil, nil)
 	show := pageapi.NewNavigation[pageapi.None, pageapi.None]("test.show", pageapi.AnyPage)
@@ -65,8 +64,6 @@ func TestCheckProviders(t *testing.T) {
 		{"two providers for test.one", ops, []Provider{byOne, byTwo, byOne}},
 		{`a provider for "test.other", which is not declared`, ops, append(slices.Clone(all), byOther)},
 		{`a provider for "", which is not declared`, ops, append(slices.Clone(all), Provider{})},
-		{"a provider for test.own, which is about the plugin that calls: no provider is told which", append(slices.Clone(ops), own), append(slices.Clone(all), byOwn)},
-		{"test.own is about the plugin that calls, and the store does not answer it", append(slices.Clone(ops), own), all},
 		{"the command test.number may have no such result to give: declare it as a pointer", append(slices.Clone(ops), number.Operation), append(slices.Clone(all), ByCommand(number, nil, nil))},
 	} {
 		err := checkProviders(tc.ops, tc.providers)

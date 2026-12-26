@@ -581,7 +581,7 @@ func sameArgs(c contract, r report) {
 				r(v.decl, "%s has no --%s, which the page operation of that name takes; add it", v.name, name)
 				continue
 			}
-			if fromContext && flag.optional {
+			if fromContext && flag.optional || ownToAPluginPage[v.name+" "+name] {
 				flag.filled = true
 			}
 			if why := differ(flag, arg); why != "" {
@@ -595,6 +595,10 @@ func sameArgs(c contract, r report) {
 		}
 	}
 }
+
+// ownToAPluginPage are the arguments that name a plugin's page's own plugin: the page leaves them
+// out, so the operation's are optional, and every other caller, the command line too, gives them.
+var ownToAPluginPage = map[string]bool{"plugin.open plugin": true}
 
 // opFlag is an argument of an operation as the command line spells it.
 type opFlag struct {

@@ -57,7 +57,9 @@ function fixture() {
   const act = pluginPageActions(world);
   const plugin = (confirmationId = "", approved = false) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
     { command: "pr.revert", argsJson: '{"repo":"org/repo","number":7}', yes: false, confirmationId, approved }, ctx.signal);
-  return { run, invoke, decide, approve, events, apply, submit, plugin };
+  const open = (args: object) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
+    { command: "plugin.open", argsJson: JSON.stringify(args), yes: false, confirmationId: "", approved: false }, ctx.signal);
+  return { run, invoke, decide, approve, events, apply, submit, plugin, open };
 }
 
 /** The question of a reply that asks one. */
@@ -326,4 +328,16 @@ it("has another app open what a page may read, and only a web address", async ()
   expect(submit).not.toHaveBeenCalled();
   submit.mockResolvedValueOnce({ state: GitOpState.FAILED, title: "Open a.go in Finder", summary: "exit 1" });
   await expect(run("file.open-in", { path: "~/notes/a.go", app: "com.apple.finder" }).next()).rejects.toMatchObject({ rawMessage: "Open a.go in Finder failed: exit 1", code: Code.FailedPrecondition });
+});
+
+it("opens a view of the plugin an HTML page names, and of its own from a plugin's page", async () => {
+  const { run, open, invoke } = fixture();
+  await expect(run("plugin.open", { view: "main" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
+  const html = run("plugin.open", { plugin: "prs", view: "main" });
+  await html.next();
+  expect(invoke).toHaveBeenLastCalledWith("plugin.open", expect.objectContaining({ origin: CallOrigin.PAGE }), expect.objectContaining({ plugin: "prs", view: "main" }), false, true, expect.anything());
+  await html.return?.();
+  await expect(open({ plugin: "other", view: "main" })).rejects.toMatchObject({ code: Code.InvalidArgument });
+  await open({ view: "main" });
+  expect(invoke).toHaveBeenLastCalledWith("plugin.open", expect.objectContaining({ origin: CallOrigin.PLUGIN }), expect.objectContaining({ plugin: "prs", view: "main" }), false, true, expect.anything());
 });

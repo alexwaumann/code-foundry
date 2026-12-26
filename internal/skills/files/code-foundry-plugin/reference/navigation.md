@@ -63,6 +63,9 @@ inApp.onclick = () => cfView.invoke("pr.open", pr)
 diff.onclick = () => cfView.invoke("diff.open", { ...pr, path: ["src/app.ts"] })
 ```
 
+A trusted HTML page opens a plugin's view the same way, and names the plugin, which a plugin's page
+leaves out: `cf.invoke("plugin.open", { plugin: "builds", view: "queue" })`.
+
 For the diff of a checkout use ["diff.open"](git.md#open-the-apps-diff) too, and for a file
 ["file.open"](files.md#opening-a-file-in-the-app-or-beside-it). Each opens in the viewer that the
 user has chosen.

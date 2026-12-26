@@ -1240,8 +1240,9 @@ export interface CommandTypes {
     repo?: string;
     number?: number;
   }, null];
-  /** Opens another view of this plugin, for an item or a pull request if it has that scope. The result waits for the page's watches of layout.get. */
+  /** Opens a view of a plugin, for an item or a pull request if it has that scope: another of its own from a plugin's page, the one named from an HTML page. The result waits for the page's watches of layout.get. */
   "plugin.open": [{
+    plugin?: string;
     view: string;
     repo?: string;
     number?: number;

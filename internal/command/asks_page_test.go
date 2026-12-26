@@ -241,7 +241,7 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode, op str
 			return "o/r"
 		}},
 		Gh: &commandtest.Gh{}, PullRequests: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{Number: 1}}},
-		Layout: spaces, Sidebar: pageSidebar{},
+		Layout: spaces, Sidebar: pageSidebar{}, PluginSurface: pageTabs{},
 		NewProjects: command.NewProjectDeps{Backend: &commandtest.NewProjects{},
 			Deletable: func(c command.Context) bool { return c.ActiveProjectID == "r2" }},
 		Workspace:  &pageWorkspaces{},
@@ -423,6 +423,7 @@ var pageCalls = map[string]map[string]string{
 	"pr.revert":                   {"repo": "o/r", "number": "1"},
 	"pr.review":                   {"repo": "o/r", "number": "1", "verdict": "comment", "body": "ok", "head": "0123456789abcdef0123456789abcdef01234567"},
 	"pr.task":                     {"repo": "o/r", "number": "1", "kind": "explain"},
+	"plugin.open":                 {"plugin": "demo", "view": "main"},
 	"project.add":                 {"path": "/cf-test/src/other"},
 	"project.delete":              {"project": "r2"},
 	"project.edit":                {"project": "r1", "include-ignored": ".env"},
@@ -483,4 +484,19 @@ var pageCalls = map[string]map[string]string{
 	"worktree.cleanup":            {"project": "r1"},
 	"worktree.delete":             {"worktree": actFeat, "force": "true"},
 	"worktree.new":                {"project": "r1", "branch": "side"},
+}
+
+// pageTabs opens any plugin's view, for plugin.open.
+type pageTabs struct{}
+
+func (pageTabs) GetSurface(context.Context, command.GetSurfaceParams) (*command.GetSurfaceResult, error) {
+	return nil, errors.New("no surfaces here")
+}
+
+func (pageTabs) Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
+	return nil, errors.New("no surfaces here")
+}
+
+func (pageTabs) OpenPluginTab(_ context.Context, ref *v1.SurfaceRef, _ command.PluginPlacement) (command.Result, error) {
+	return command.Result{Message: "opened " + ref.GetPlugin() + "/" + ref.GetSurface()}, nil
 }

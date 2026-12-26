@@ -870,7 +870,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: [],
   }],
   ["plugin.open", {
-    kind: "navigation", watch: false, pluginPagesOnly: true, needs: "plugin", args: {
+    kind: "navigation", watch: false, needs: "", args: {
+      plugin: { type: "string", required: false },
       view: { type: "string", required: true },
       repo: { type: "string", required: false },
       number: { type: "number", required: false },

@@ -164,11 +164,12 @@ func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
 }
 
 // pluginOpenArgs are plugin.open's own: surfaceArgs but a file, worktree or project view's. A
-// page's plugin.open opens a view of its own plugin for its own thread, so it names neither.
+// page's tab is for the thread that the page is in or acts for, so it names none. An HTML page
+// names the plugin; a plugin's page opens a view of its own and leaves it out.
 func pluginOpenArgs() []ArgSpec {
 	args := slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) })
 	for i, a := range args {
-		if a.Name == "plugin" || a.Name == "thread" {
+		if a.Name == "thread" {
 			args[i] = notForPages(a)
 		}
 	}

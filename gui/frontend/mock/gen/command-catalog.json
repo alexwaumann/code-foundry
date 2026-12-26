@@ -7127,8 +7127,7 @@
           "description": "Plugin name (code-foundry plugin list)",
           "required": true,
           "positional": true,
-          "values": [],
-          "commandLine": true
+          "values": []
         },
         {
           "name": "view",

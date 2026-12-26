@@ -140,12 +140,18 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, at Placement) (S
 	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: at.Focus}, nil
 }
 
-// openSurface is plugin.open, which the manager answers itself since it is about the plugin
-// whose page calls: the surface, the tab's thread and the pane are never another's.
+// openSurface is plugin.open, which the manager answers itself: a plugin's page opens a view of
+// its own, and an HTML page the one of the plugin that it names.
 func openSurface() Provider {
 	op := pageapi.PluginOpen.Operation
 	return Provider{op: op, act: func(m *Manager, call pageCall) (*PageAction, error) {
 		a, err := checkedArgs(op, call, func(a *pageapi.PluginOpenArgs) error {
+			switch {
+			case call.plugin != "" && a.Plugin != "":
+				return errors.New("a plugin's page opens its own views: leave plugin out")
+			case call.plugin == "" && a.Plugin == "":
+				return errors.New("plugin is required: the plugin whose view it opens")
+			}
 			if a.View == "" {
 				return errors.New("a view id is required")
 			}
@@ -163,6 +169,9 @@ func openSurface() Provider {
 			return nil, err
 		}
 		ref := SurfaceRef{Plugin: call.plugin, Surface: a.View, Context: command.Context{ActiveThreadID: call.thread, Origin: command.OriginPlugin}}
+		if call.plugin == "" {
+			ref.Plugin, ref.Context.Origin = a.Plugin, command.OriginPage
+		}
 		switch {
 		case a.Repo != "":
 			ref.Target = fmt.Sprintf("pr:%s#%d", a.Repo, a.Number)
@@ -170,6 +179,11 @@ func openSurface() Provider {
 			ref.Target = "item:" + a.Item
 		}
 		return &PageAction{key: keyOf(op, a), step: func(ctx context.Context, by actionCaller) (stepResult, error) {
+			ref := ref
+			if call.plugin == "" {
+				// An HTML page's tab is for the thread it acts for: one of its owners and live, or none.
+				ref.Context.ActiveThreadID = by.context.ActiveThreadID
+			}
 			tb, err := m.surfaceTab(ref)
 			if err != nil {
 				return stepResult{}, err
