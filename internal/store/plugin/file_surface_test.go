@@ -141,7 +141,6 @@ func TestFileSurfaceContext(t *testing.T) {
 	}
 }
 
-// The path in the checkout is Git's, whatever spelling the file was opened by.
 // A file view writes the file's folder with ~ as the app does, without asking for the home folder.
 func TestFileSurfaceHome(t *testing.T) {
 	// The plugin's own folder must be in it too.
@@ -158,6 +157,7 @@ func TestFileSurfaceHome(t *testing.T) {
 	}
 }
 
+// The path in the checkout is Git's, whatever spelling the file was opened by.
 func TestFileSurfacePathInWorktree(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
