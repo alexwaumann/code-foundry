@@ -23,7 +23,7 @@ import { ProjectDetails } from "./ProjectDetails";
 import { ProjectNameEditor } from "./ProjectNameEditor";
 import { ProjectSearch } from "./ProjectSearch";
 import { ProjectTitle } from "./ProjectTitle";
-import { openCursorRowMenu } from "./rowMenu";
+import { openCursorRowMenu } from "@/components/menus/rowMenu";
 import { useServesFocusRequests } from "@/shell/paneContext";
 
 /** A note card at the top of a project page (no remote, no git) with its setup button. */

@@ -9,7 +9,7 @@ var (
 	// TerminalText is terminal.text.
 	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it, 4,000 characters at most. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
 	// TerminalNew is terminal.new.
-	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
+	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("layout.get", "terminal.list", "terminal.text", "worktree.list"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with workspace it starts in that workspace's folder; with noThread it belongs to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
 	// TerminalOpen is terminal.open.
 	TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage, changes("layout.get"), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
@@ -44,8 +44,10 @@ type TerminalNewArgs struct {
 	Thread   string `json:"thread,omitempty" doc:"The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd."`
 	NoThread bool   `json:"noThread,omitempty" doc:"It belongs to nobody and starts in the home folder."`
 	Cwd      string `json:"cwd,omitempty" doc:"The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects."`
-	Run      string `json:"run,omitempty" doc:"A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program."`
-	Focus    *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
+	// A workspace's folder is in no checkout, so cwd cannot name it without a thread.
+	Workspace string `json:"workspace,omitempty" doc:"A workspace's id or name, as workspace.list gives them: it starts in the workspace's folder. Without a thread it belongs to the main checkout of the workspace's first registered project, and goes with that. Not with cwd or noThread."`
+	Run       string `json:"run,omitempty" doc:"A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program."`
+	Focus     *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // Terminal is a terminal and what it belongs to.

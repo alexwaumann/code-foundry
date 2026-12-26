@@ -110,7 +110,7 @@ What the app is for.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `composer.open` | project, workspace, like, no-project, text, attachments, space, *place* | Open a new thread's composer, filled in if asked, for the user to send. Without project, workspace, like or no-project the composer starts from what it did. The Themes page's Ask the model opens one in no project, filled in to ask for a theme. | `composer.new`, `theme.ask` |
+| `composer.open` | project, workspace, like, no-project, worktree, text, attachments, space, *place* | Open a new thread's composer, filled in if asked, for the user to send. Without project, workspace, like or no-project the composer starts from what it did. With worktree, on that checkout, as its New thread here. The Themes page's Ask the model opens one in no project, filled in to ask for a theme. | `composer.new`, `theme.ask` |
 | `composer.stage` | text, quote (text, file, lines), attachments, thread | Put something in a thread's composer for the user to send, also when the thread is not on screen: the daemon holds it until a window shows the thread. |  |
 
 ### ember
@@ -178,7 +178,7 @@ Projects, their checkouts, and what is in them.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, and the fetch, pull or push that runs or ran last, with what it printed. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
+| `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, and the fetch, pull or push that runs or ran last, with what it printed; whether cleanup may remove each, and what of the app holds it. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
 | `worktree.new` | project, **branch**, base, base-from-origin | Create a worktree for a branch, creating the branch from base when it does not exist. | `project.worktree.new` |
 | `worktree.delete` | worktree, delete-branch, force | Delete a worktree's folder, and its branch if asked. | `project.worktree.remove` |
 | `worktree.cleanup` | project | Remove the worktrees whose work is merged and that nobody uses. Branches stay. | `project.worktree.cleanup` |
@@ -203,6 +203,7 @@ Projects, their checkouts, and what is in them.
 | `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and, for a page that holds its view open, an address to load it by. | `file.url` |
 | `file.match` ᴿ | **checkouts**, query, files-only, limit | The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. |  |
 | `file.search` ᴿ | **checkouts**, **query**, match-case, whole-word, regex, limit | The lines of some checkouts' files that contain a text, file by file. | `file.match.text` |
+| `file.ignored` ᴿ | **project**, text, limit | What Git ignores in a project's main checkout, by name and count only, and what a pattern would include: the suggestions for what searches include. |  |
 | `file.apps` ᴿ | refresh | The editors on this Mac and Finder, with their icons. | `editor.list`, `editor.icon` |
 | `file.open` | **path** or images, base, line, end-line, edit, note, title, thread, *place* | Open a file in a tab, in the viewer the user chose. Several images open as one set. | `view.open.file`, `view.open.gallery` |
 | `file.open-in` | path, base, workspace or settings, line, app | Open a file or folder in an editor or in Finder: a checkout's, with `workspace` a workspace's folder, with `settings` the settings file. A line is for an editor: Finder refuses it. | `workspace.open.editor`, `worktree.open.editor`, `editor.open`, `workspace.reveal`, `worktree.reveal`, `file.reveal`, `settings.reveal` |
@@ -269,7 +270,7 @@ and the window answers with `file.picked`, which counts only from that window, f
 | --- | --- | --- | --- |
 | `terminal.list` ᴿ | terminal, key, thread, plugin | The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. | `terminal.get`, `companion.status` |
 | `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap, to-file | What a terminal shows, as plain text: its screen, or more rows, at most 4,000 characters. With `to-file`, the newest rows up to 1 MiB go to a new file instead, written as `file.write` would write it for the caller. |  |
-| `terminal.new` ⚿ | key, thread or no-thread, cwd, argv, run, replace, *place* | Start a shell in a tab. With `replace`, in place of another one. | `companion.open`, `companion.focus`, `terminal.new-free`, `terminal.reset` |
+| `terminal.new` ⚿ | key, thread or no-thread, workspace or cwd, argv, run, replace, *place* | Start a shell in a tab. With `workspace`, in that workspace's folder; with `replace`, in place of another one. | `companion.open`, `companion.focus`, `terminal.new-free`, `terminal.reset` |
 | `terminal.open` | **terminal**, *place* | Open a terminal's tab, or focus it when it is open: by the placement rules (--pane: in that pane). |  |
 | `terminal.quick` ⚿ | thread, open, run, height, focus | Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. |  |
 | `terminal.send` ⚿ | **terminal**, run, text, keys | Run a command line in a shell: it waits for the prompt, and is refused while something runs. Or type text, or press keys such as `enter` or `ctrl-c`, in any terminal that runs. | `terminal.rerun` |
@@ -552,7 +553,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.request`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `worktree.cleanable`, `worktree.detail`, `pr.branches`, `file.infer`, `file.viewable`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `theme.report`, `layout.window`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
+`thread.placement`, `thread.commands.builtin`, `thread.request`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `worktree.cleanable`, `worktree.detail`, `pr.branches`, `file.infer`, `file.viewable`, `file.directories`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `theme.report`, `layout.window`, `notification.act`, `notification.seen`, `page.update.dismiss`, `file.picked`.
 
 **A process of the app.**
 
@@ -567,7 +568,6 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 | Name in the last draft | Why |
 | --- | --- |
 | `repo.get`, `repo.search` | Only the dialog that adds a project needs them: internal. |
-| `file.ignored` | Suggestions for one text field: internal. |
 | `action.last` | Only an offer in the window, which works it out itself. |
 | `terminal.stop` | Its one button stops an action's run: `action.stop`. |
 | `terminal.detach` | No plugin uses it. Another key gives another shell. |

@@ -63,8 +63,10 @@ out when there is nothing to say:
 did, or when the app has forgotten them, as it does at a restart.
 
 `cleanup.removable` is true if removing the worktree would lose no work, and `cleanup.reason`
-says why or why not, such as "3 commits not in origin/main". It is about Git alone: whether a
-thread works there is in "thread.list".
+says why or why not, such as "3 commits not in origin/main". Of a removable worktree,
+`cleanup.heldBy` names what of the app keeps it now: a `thread`, else a `terminal`, by the id
+"thread.list" and "terminal.list" give. "worktree.cleanup" removes the removable worktrees that
+nothing holds.
 
 What each answer about the whole project means:
 

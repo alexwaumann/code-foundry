@@ -46,7 +46,7 @@ func TestPageProviders(t *testing.T) {
 			settings: &api.Settings{}, update: &api.Update{}, notification: &api.Notification{}, skill: &api.Skill{}, health: &api.Health{},
 			themes: &usertheme.Store{}, reports: theme.NewReports(), process: &pageop.AppProcess{},
 			plugins: func() pageop.Plugins { return pageop.Plugins{} }, commands: command.NewRegistry(), appSkills: t.TempDir(),
-		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal, requests: &request.Store{}, unsaved: unsaved.New(events)})
+		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), holds: func() func(string) (string, string) { return func(string) (string, string) { return "", "" } }, operations: journal, requests: &request.Store{}, unsaved: unsaved.New(events)})
 	if err != nil {
 		t.Fatal(err)
 	}

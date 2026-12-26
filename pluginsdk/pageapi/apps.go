@@ -17,6 +17,8 @@ type FileOpenInArgs struct {
 	Base string `json:"base,omitempty" doc:"The folder a relative path starts from, such as a checkout's, and what opens without a path: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own."`
 	Line int    `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1, if the editor takes one. Nothing for a folder, and nothing with app."`
 	App  string `json:"app,omitempty" doc:"The bundle id of the editor to open it with, as file.apps gives it, or com.apple.finder to show it in Finder. No other app is opened. Without one it is the editor that the user has set."`
+	// A workspace's folder is no checkout, and a page knows the workspace, not where the app keeps it.
+	Workspace string `json:"workspace,omitempty" doc:"A workspace's id or name, as workspace.list gives them: its folder, its root or else the one the app keeps for it, is the base, and there is no other. What a path may not name is refused here too. Without a path the folder itself opens, also the one the app keeps, which no page may read: the page names nothing in it."`
 }
 
 // Finder is the bundle id of Finder: file.open-in with it shows a file in Finder.

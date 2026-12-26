@@ -10,7 +10,7 @@ const notify = vi.hoisted(() => vi.fn<(n: { level: string; title: string }) => v
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { NewWorkspaceDialog } = await import("./NewWorkspaceDialog");
+const { NewWorkspaceDialog } = await import("@/components/workspaces/NewWorkspaceDialog");
 const { ProjectsPage } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
@@ -187,7 +187,8 @@ describe("the workspace page's header", () => {
     apps = openSub(split(), "workspace-menu-reveal-menu");
     fireEvent.click(within(apps).getByTestId("open-in-terminal"));
     await settle();
-    expect(lastInvocation("terminal.new")?.args.cwd).toBe("/Users/dev/mono");
+    // The daemon has the folder and gives the shell its owner (terminal.new --workspace).
+    expect(lastInvocation("terminal.new")?.args).toEqual({ workspace: mono });
     // A click on its › block opens the apps instead of revealing.
     fireEvent.click(within(split()).getByTestId("workspace-menu-reveal-more"));
     expect(screen.getByTestId("workspace-menu-reveal-menu")).toBeTruthy();

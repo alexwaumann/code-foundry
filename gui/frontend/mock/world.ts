@@ -1790,19 +1790,21 @@ export class World {
     return out;
   }
 
-  /** Why the daemon's cleanupHold keeps a worktree: a thread on it, a running terminal, a workspace; "" for nothing. */
+  /** Why the daemon's cleanupHold keeps a worktree: a thread on it, a running terminal; "" for nothing. */
   cleanupHold(path: string): string {
-    const thread = this.threadsIn([path])[0];
+    const { thread, terminal } = this.cleanupHolder(path);
     if (thread) return thread.name ? `thread ${thread.name} is on it` : "a thread is on it";
+    return terminal ? "a terminal is open in it" : "";
+  }
+
+  /** Who the daemon's cleanupHolder says keeps a worktree: a thread on it (its cwd, else another thread's checkout, as checkoutThreads lists them), else a running terminal. */
+  cleanupHolder(path: string): { thread?: MockThread; terminal?: string } {
+    const thread = this.threadsIn([path])[0] ?? [...this.threads.values()].find((t) => t.archivedAt === null && this.checkoutsOf(t).some((c) => !c.missing && c.path === path));
+    if (thread) return { thread };
     for (const t of this.terms.values()) {
-      if (t.state === TerminalState.RUNNING && (t.labels[LABEL_WORKTREE] === path || t.cwd === path || t.cwd.startsWith(`${path}/`))) return "a terminal is open in it";
+      if (t.state === TerminalState.RUNNING && (t.labels[LABEL_WORKTREE] === path || t.cwd === path || t.cwd.startsWith(`${path}/`))) return { terminal: t.id };
     }
-    // Like the daemon's checkoutThreads: another thread's checkout holds it too.
-    for (const t of this.threads.values()) {
-      if (t.archivedAt !== null) continue;
-      if (this.checkoutsOf(t).some((c) => !c.missing && c.path === path)) return t.name ? `thread ${t.name} is on it` : "a thread is on it";
-    }
-    return "";
+    return {};
   }
 
   /** ProjectService.CleanupWorktrees: what worktree.cleanup removes (dry: only says so) and what it keeps, with why. */
@@ -6520,6 +6522,17 @@ export class World {
           return id;
         },
         workspaceId: (ref) => findWorkspace(this, ref).id,
+        checkoutOf: (path, project) => {
+          // layout.checkoutOf: a registered checkout, or a folder without Git, by its path.
+          const at = path.replace(/\/+$/, "");
+          for (const p of this.projects.values()) {
+            const hit = p.git === false ? (p.path === at ? p.path : "") : (p.worktrees.find((w) => w.path === at)?.path ?? "");
+            if (!hit) continue;
+            if (project && p.id !== project) throw new CommandError("invalid", `${path} is a checkout of project ${p.name}, not of ${this.projects.get(project)?.name ?? project}`);
+            return { project: p.id, path: hit };
+          }
+          throw new CommandError("notfound", `no project has a checkout at ${path} (code-foundry worktree list)`);
+        },
         emit: (intent) => {
           this.emit(intent);
         },

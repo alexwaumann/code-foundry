@@ -86,20 +86,47 @@ func cleanupAbandoned(path string, snap *thread.Snapshot, removed []thread.Remov
 // belongs to it (worktree label) or runs inside it. Pure; the daemon passes the thread and
 // terminal stores' current state (workspaces have no worktrees).
 func cleanupHold(path string, threads []holder, terminals []terminal.Terminal) string {
-	for _, t := range threads {
+	thread, term := cleanupHolder(path, threads, terminals)
+	switch {
+	case thread != nil && thread.Name != "":
+		return "thread " + thread.Name + " is on it"
+	case thread != nil:
+		return "a thread is on it"
+	case term != "":
+		return "a terminal is open in it"
+	}
+	return ""
+}
+
+// cleanupHolder is who cleanupHold names: the thread on the worktree at path, else the id of a
+// terminal in it, or neither.
+func cleanupHolder(path string, threads []holder, terminals []terminal.Terminal) (*holder, string) {
+	for i, t := range threads {
 		if inside(t.Cwd, path) {
-			if t.Name != "" {
-				return "thread " + t.Name + " is on it"
-			}
-			return "a thread is on it"
+			return &threads[i], ""
 		}
 	}
 	for _, t := range terminals {
 		if t.State != terminal.StateExited && (t.Labels[termlabel.Worktree] == path || inside(t.Cwd, path)) {
-			return "a terminal is open in it"
+			return nil, t.ID
 		}
 	}
-	return ""
+	return nil, ""
+}
+
+// cleanupHolders is cleanupHolder over one look at the thread and terminal stores, for a list
+// of worktrees: what worktree.list gives a page as heldBy, and CleanupWorktrees asks (cleanupHold).
+func cleanupHolders(threads *thread.Manager, terminals terminal.Store) func() func(path string) (thread, terminal string) {
+	return func() func(string) (string, string) {
+		held, open := checkoutThreads(threads.Snapshot(), threads.CheckoutsOf), terminals.List(context.Background())
+		return func(path string) (string, string) {
+			t, term := cleanupHolder(path, held, open)
+			if t != nil {
+				return t.ID, ""
+			}
+			return "", term
+		}
+	}
 }
 
 // holder is a thread that holds a path for the cleanup rule: its cwd, or one of its

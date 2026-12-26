@@ -38,7 +38,11 @@ function fixture() {
   const projects = new Map([["p-1", { id: "p-1", name: "notes", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
   const submit = vi.fn((_kind: number, title: string) => Promise.resolve({ state: GitOpState.SUCCEEDED, title, summary: "" }));
   const settings = { value: () => "code" };
-  const world = { pages, events, invoke, layout: { apply }, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World;
+  // A rooted workspace, and one whose folder is the app's own.
+  const workspaces = new Map([["w-1", { id: "w-1", name: "Login", rootPath: HOME + "/notes" }], ["w-2", { id: "w-2", name: "Docs", rootPath: "" }]]);
+  const managedDirOf = (w: { id: string }) => `${HOME}/.code-foundry/workspaces/${w.id}`;
+  const workspaceDirOf = (w: { id: string; rootPath: string }) => w.rootPath || managedDirOf(w);
+  const world = { pages, events, invoke, layout: { apply }, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings, workspaces, workspaceDirOf, managedDirOf } as unknown as World;
   const api = artifactActionHandlers(world);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
@@ -308,6 +312,9 @@ it("has another app open what a page may read, and only a web address", async ()
     ["file.open-in", { path: "~/notes/a.go", line: 2 }, "Open a.go in editor", at],
     ["file.open-in", { path: "~/notes" }, "Open notes in editor", at],
     ["file.open-in", { path: "~/notes/a.go", app: "com.apple.finder" }, "Open a.go in Finder", at],
+    ["file.open-in", { workspace: "login" }, "Open notes in editor", at],
+    ["file.open-in", { workspace: "w-1", path: "a.go", app: "com.apple.finder" }, "Open a.go in Finder", at],
+    ["file.open-in", { workspace: "docs", app: "com.apple.finder" }, "Open w-2 in Finder", { path: `${HOME}/.code-foundry/workspaces/w-2`, projectId: "", branch: "" }],
     ["url.open", { url: "https://Example.org" }, "Open https://example.org/", { path: "", projectId: "", branch: "" }],
   ] as const) {
     const launch = run(command, args);
@@ -321,6 +328,9 @@ it("has another app open what a page may read, and only a web address", async ()
     ["file.open-in", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
     ["file.open-in", { path: "~/.ssh/id", app: "com.apple.finder" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
     ["file.open-in", { path: "~/notes/a.go", app: "com.apple.finder", line: 2 }, "line is for an editor: Finder shows the file"],
+    ["file.open-in", { workspace: "w-1", base: "~/notes" }, "workspace is the base: give no other"],
+    ["file.open-in", { workspace: "w-2", path: "CLAUDE.md" }, `keys and Code Foundry's own data may not be read: ${HOME}/.code-foundry/workspaces/w-2/CLAUDE.md`],
+    ["file.open-in", { workspace: "none" }, "no workspace is none"],
     ["url.open", { url: "file:///etc/hosts" }, "expected an http or https address without a user name or a password"],
   ] as const) await expect(run(command, args).next()).rejects.toMatchObject({ rawMessage });
   expect(submit).not.toHaveBeenCalled();

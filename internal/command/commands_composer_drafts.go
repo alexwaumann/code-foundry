@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -42,7 +44,9 @@ func (l layout) composerCommands() []Command {
 				"or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is " +
 				"single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge " +
 				"of the whole pane area; under single, where a new composer replaces the thread shown, --size is refused). --project, --workspace, --like or --no-project say what the thread will start from; " +
-				"without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user " +
+				"without them the composer starts from what it did. --worktree picks a checkout of the project for it, as the " +
+				"checkout's New thread here does: a pick the user made in that composer stays, unless the user chose this one (a " +
+				"click in a page, or the user's own window or CLI). --text and --attachments fill it in, as a draft the user " +
 				"reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
 			// A page names no space or pane: its composer opens where a thread's tab opens.
 			Args: []ArgSpec{
@@ -58,6 +62,8 @@ func (l layout) composerCommands() []Command {
 				{Name: "workspace", Type: String, Description: "The workspace the thread starts in: its id or its name"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "A thread the new one starts like" + IDHelp},
 				{Name: "no-project", Type: Bool, Description: "The thread starts in no project, in your home folder"},
+				{Name: "worktree", Type: Path, Description: "The checkout the thread starts in: a project's registered checkout (worktree list). " +
+					"It names the project, and with --project has to be that project's"},
 				{Name: "text", Type: String, FileOrStdin: true, Description: "Text in the composer, not sent: a draft the user reads, edits and sends" + FileInput},
 				{Name: "attachments", Type: Path, Repeatable: true, Description: "An image or PDF in the composer (at most 10)"},
 				focusArg,
@@ -94,11 +100,26 @@ func (l layout) composerCommands() []Command {
 					}
 					params["workspace"] = w.GetId()
 				}
+				worktree := a.String("worktree")
+				if worktree != "" {
+					for _, other := range []string{"workspace", "like", "no-project"} {
+						if a.Given(other) {
+							return Result{}, InvalidArg("worktree", "a checkout is of one project: not with --%s", other)
+						}
+					}
+					var err error
+					if params["project"], worktree, err = l.checkoutOf(ctx, worktree, params["project"]); err != nil {
+						return Result{}, err
+					}
+				}
 				text := a.String("text")
 				if n := utf8.RuneCountInString(text); n > composerStageMost {
 					return Result{}, InvalidArg("text", "is %d characters, more than %d", n, composerStageMost)
 				}
-				op := &core.NewThread{Space: a.String("space"), Params: params, Text: text, Focus: wantsFocus(uctx, a)}
+				op := &core.NewThread{Space: a.String("space"), Params: params, Text: text, Worktree: worktree, Focus: wantsFocus(uctx, a)}
+				// The user chose the checkout: a click in a page, or their own window or CLI. A thread's
+				// call, even one that takes them there, leaves a pick of theirs as it is.
+				op.WorktreeChosen = op.Focus && (uctx.Origin == OriginPage || uctx.Origin == OriginPlugin || uctx.ByUser())
 				if err := l.composerPlace(a, op); err != nil {
 					return Result{}, err
 				}
@@ -117,6 +138,9 @@ func (l layout) composerCommands() []Command {
 					return Result{}, err
 				}
 				msg := fmt.Sprintf("composer tab %s in pane %s of space %s", c.Result.Tab, c.Result.Pane, c.Result.Space)
+				if worktree != "" {
+					msg += ", in " + worktree
+				}
 				if text != "" || op.Attachments != "" {
 					msg += ", filled in"
 				}
@@ -187,6 +211,48 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 	}
+}
+
+// checkoutOf is the project whose registered checkout is at path, and the checkout's path as the
+// project store has it. One that is gone by now, or is another project's than project (an id; ""
+// for any), is refused by its path, rather than the composer starting somewhere else.
+func (l layout) checkoutOf(ctx context.Context, path, project string) (string, string, error) {
+	if l.projects == nil {
+		return "", "", connect.NewError(connect.CodeUnimplemented, errors.New("composer.open --worktree is not available here"))
+	}
+	list, err := l.projects.List(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	real := realPath(path)
+	same := func(p string) bool { return p != "" && within(real, p) && within(p, real) }
+	for _, p := range list {
+		var at string
+		for _, w := range p.GetWorktrees() {
+			if same(w.GetPath()) {
+				at = w.GetPath()
+			}
+		}
+		// A folder without Git is its one checkout.
+		if !p.GetGit() && same(p.GetPath()) {
+			at = p.GetPath()
+		}
+		switch {
+		case at == "":
+			continue
+		case project != "" && p.GetId() != project:
+			named := project
+			if i := slices.IndexFunc(list, func(n *v1.Project) bool { return n.GetId() == project }); i >= 0 {
+				named = list[i].GetName()
+			}
+			return "", "", InvalidArg("worktree", "%s is a checkout of project %s, not of %s", path, p.GetName(), named)
+		}
+		if _, err := os.Stat(at); err != nil {
+			return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the checkout %s of project %s is gone: its folder is not there", at, p.GetName()))
+		}
+		return p.GetId(), at, nil
+	}
+	return "", "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no project has a checkout at %s (code-foundry worktree list)", path))
 }
 
 // draftOp runs the op build makes, saying what it did.

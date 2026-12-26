@@ -958,14 +958,39 @@ export function openNewThreadPicker(): void {
  * composer shows.
  */
 export function composeIn(projectId: string, worktreePath?: string): void {
-  const d = useComposeStore.getState().drafts[projectId];
-  if (d && isDraftEmpty(d) && d.phase === "idle" && (d.projects !== null || d.workspace !== null)) {
-    updateDraft(projectId, { projects: null, workspace: null, primary: null, base: null, error: null });
-  }
-  if (worktreePath) updateDraft(projectId, { worktree: { kind: "existing", path: worktreePath } });
+  if (worktreePath) updateDraft(projectId, worktreePick(projectId, worktreePath, true));
+  else aloneIfEmpty(projectId);
   const ui = useUiStore.getState();
   ui.select({ kind: "compose", projectId });
   ui.focusComposer();
+}
+
+/** Whether the draft at key starts again from its project alone: empty, with a set or a workspace the user made. */
+function startsAlone(d: Draft): boolean {
+  return isDraftEmpty(d) && d.phase === "idle" && (d.projects !== null || d.workspace !== null);
+}
+
+/** An empty draft at key starts again from its project alone: the set, the workspace reference, the primary and the base reset. */
+function aloneIfEmpty(key: string): void {
+  if (startsAlone(getDraft(key))) updateDraft(key, { projects: null, workspace: null, primary: null, base: null, error: null });
+}
+
+/**
+ * What the project's composer at key starts from once a checkout of it was named for it, as a
+ * patch of its draft: that checkout, as its New thread here picks it (an empty draft starts again
+ * from the project alone). A pick that the user made there (a worktree, a set of projects or a
+ * workspace) stays instead, unless the user chose this checkout themselves (chosen: a click on its
+ * New thread here, in the window or a page). composer.open --worktree gives both (the tab's
+ * `worktree` and `worktreeChosen` params).
+ */
+export function worktreePick(key: string, path: string, chosen: boolean): Partial<Draft> {
+  const d = getDraft(key);
+  if (!chosen && (d.worktree !== null || d.projects !== null || d.workspace !== null)) {
+    return { worktree: d.worktree, projects: d.projects, workspace: d.workspace, primary: d.primary, base: d.base };
+  }
+  const worktree: WorktreeChoice = { kind: "existing", path };
+  if (startsAlone(d)) return { worktree, projects: null, workspace: null, primary: null, base: null, error: null };
+  return { worktree, projects: d.projects, workspace: d.workspace, primary: d.primary, base: d.base };
 }
 
 /**

@@ -125,6 +125,7 @@ shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
 
 "terminal.new" starts the user's shell in a new terminal and shows its tab. In a tab of a thread it needs
 no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thread in a checkout of one of the user's projects.
+A `workspace`, its id or name, starts the shell in that workspace's folder.
 `result.data` is the terminal as `terminal.list` has it. A plugin's page types nothing there: put
 a command in the composer. "terminal.open" with a `terminal` shows one that there is. With `focus: false` each of the three opens the tab and
 leaves the user where they are.
@@ -179,8 +180,11 @@ quote.onclick = async () => {
 "composer.open" does the same for a new thread: it opens a composer in a tab, or shows the
 space's empty one, with `text` and `attachments` in it, and the user sends it or not. `project`
 or `workspace` (an id), `like` (a thread's id) or `noProject: true` says what the thread starts
-from; with none of them it starts from what it did. With `focus: false` the user stays where
-they are. `result.data` is `{ existing, focused }`.
+from; with none of them it starts from what it did. `worktree`, a checkout's path as
+"worktree.list" gives it, starts the thread there, as that checkout's New thread here does: it
+names the project, and one that is gone is refused. If the user picked another checkout in
+that composer, their pick stays unless the call comes from their click. With `focus: false` the
+user stays where they are. `result.data` is `{ existing, focused }`.
 
 ```js
 ask.onclick = () => cfView.invoke("composer.open", { project: projectId, text: "Look into the failing check" })

@@ -236,6 +236,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       workspace: { type: "string", required: false },
       like: { type: "string", required: false },
       noProject: { type: "boolean", required: false },
+      worktree: { type: "string", required: false },
       text: { type: "string", required: false, max: 16384 },
       attachments: { type: "strings", required: false },
       focus: { type: "boolean", required: false },
@@ -522,6 +523,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       base: { type: "string", required: false },
       line: { type: "number", required: false, min: 1 },
       app: { type: "string", required: false },
+      workspace: { type: "string", required: false },
     },
     argsLimit: 8192,
     changes: [],
@@ -1412,11 +1414,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false },
       noThread: { type: "boolean", required: false },
       cwd: { type: "string", required: false },
+      workspace: { type: "string", required: false },
       run: { type: "string", required: false },
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "terminal.list", "terminal.text"],
+    changes: ["layout.get", "terminal.list", "terminal.text", "worktree.list"],
   }],
   ["terminal.open", {
     kind: "navigation", watch: false, needs: "", args: {
@@ -1441,7 +1444,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       terminal: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "terminal.list", "terminal.text"],
+    changes: ["layout.get", "terminal.list", "terminal.text", "worktree.list"],
   }],
   ["terminal.send", {
     kind: "action", watch: false, needs: "", args: {
@@ -1521,7 +1524,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "pr.get", "terminal.list", "thread.list", "thread.read"],
+    changes: ["layout.get", "pr.get", "terminal.list", "thread.list", "thread.read", "worktree.list"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {
@@ -1667,7 +1670,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       key: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["thread.list", "worktree.list"],
   }],
   ["thread.next", {
     kind: "action", watch: false, needs: "", args: {

@@ -562,6 +562,7 @@ ComposerOpenArgs.NoProject bool `json:"noProject,omitempty"`
 ComposerOpenArgs.Project string `json:"project,omitempty"`
 ComposerOpenArgs.Text string `json:"text,omitempty" max:"16384"`
 ComposerOpenArgs.Workspace string `json:"workspace,omitempty"`
+ComposerOpenArgs.Worktree string `json:"worktree,omitempty"`
 type ComposerQuote struct
 ComposerQuote.File string `json:"file"`
 ComposerQuote.Lines string `json:"lines,omitempty"`
@@ -1145,6 +1146,7 @@ FileOpenInArgs.App string `json:"app,omitempty"`
 FileOpenInArgs.Base string `json:"base,omitempty"`
 FileOpenInArgs.Line int `json:"line,omitempty" min:"1"`
 FileOpenInArgs.Path string `json:"path,omitempty"`
+FileOpenInArgs.Workspace string `json:"workspace,omitempty"`
 type FilePart struct
 FilePart embeds FileContents
 FilePart.Binary bool `json:"binary"`
@@ -2979,6 +2981,7 @@ TerminalNewArgs.Key string `json:"key,omitempty"`
 TerminalNewArgs.NoThread bool `json:"noThread,omitempty"`
 TerminalNewArgs.Run string `json:"run,omitempty"`
 TerminalNewArgs.Thread string `json:"thread,omitempty"`
+TerminalNewArgs.Workspace string `json:"workspace,omitempty"`
 type TerminalOpenArgs struct
 TerminalOpenArgs.Focus *bool `json:"focus,omitempty"`
 TerminalOpenArgs.Terminal string `json:"terminal"`
@@ -4082,6 +4085,7 @@ WorktreeBase.Name string `json:"name"`
 type WorktreeCleanableArgs struct
 WorktreeCleanableArgs.Project string `json:"project"`
 type WorktreeCleanup struct
+WorktreeCleanup.HeldBy *WorktreeHold `json:"heldBy,omitempty"`
 WorktreeCleanup.Reason string `json:"reason,omitempty"`
 WorktreeCleanup.Removable bool `json:"removable"`
 type WorktreeCleanupArgs struct
@@ -4090,6 +4094,9 @@ type WorktreeDeleteArgs struct
 WorktreeDeleteArgs.DeleteBranch *bool `json:"deleteBranch,omitempty"`
 WorktreeDeleteArgs.Force *bool `json:"force,omitempty"`
 WorktreeDeleteArgs.Worktree string `json:"worktree"`
+type WorktreeHold struct
+WorktreeHold.Terminal string `json:"terminal,omitempty"`
+WorktreeHold.Thread string `json:"thread,omitempty"`
 type WorktreeListArgs struct
 WorktreeListArgs.Project string `json:"project,omitempty"`
 WorktreeListArgs.Thread string `json:"thread,omitempty"`

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Check, Search, X } from "lucide-react";
-import { OverflowMenu, type OverflowItem } from "@/components/projects/OverflowMenu";
+import { OverflowMenu, type OverflowItem } from "@/components/menus/OverflowMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";

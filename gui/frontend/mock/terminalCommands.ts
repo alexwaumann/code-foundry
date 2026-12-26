@@ -16,6 +16,7 @@ import { askingThread, callerIsUser, callerThread, givenArg, goQuote } from "./i
 import { DENY_LABEL, legible, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
 import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
+import { findWorkspace } from "./areas/projectWorkspaces";
 import type { TerminalListResult } from "../src/pagelib/operations";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
@@ -174,6 +175,8 @@ export function folderOnDisk(world: World, abs: string): boolean {
   if (!abs.startsWith("/")) return false;
   if (abs === "/") return true;
   for (const p of world.projects.values()) if ([p.path, ...p.worktrees.map((w) => w.path)].includes(abs)) return true;
+  // A workspace's folder: the store makes its managed dir (dirs.go), and says when a root went.
+  for (const w of world.workspaces.values()) if (!w.rootMissing && world.workspaceDirOf(w) === abs) return true;
   if (world.files?.kindAt(abs) === "dir") return true;
   if (world.files?.kindAt(abs) === "file") return false;
   if (within(abs, HOME)) return false;
@@ -440,14 +443,41 @@ function againArgv(world: World, id: string): string[] {
   return [...t.argv];
 }
 
+/** workspaceAlone: --workspace names where the shell starts, so nothing else may (commands_terminal.go). */
+function workspaceAlone(a: Record<string, string>): void {
+  if (!(a.workspace ?? "").trim()) return;
+  for (const other of ["cwd", "no-thread", "replace", "key"]) {
+    if (a[other] !== undefined && a[other] !== "") invalidArg(`the workspace's folder is where it starts: not with --${other}`);
+  }
+}
+
+/** workspaceShellOwner: the asking thread, else the main checkout of the workspace's first registered project, in the workspace's folder. */
+function workspaceShellOwner(world: World, ctx: UiContext | undefined, ref: string): ShellOwner {
+  const w = findWorkspace(world, ref);
+  const dir = world.workspaceDirOf(w);
+  if (w.rootMissing) failedPrecondition(`workspace ${w.name}'s folder ${dir} is missing: workspace edit --root sets where it went`);
+  if (ctx?.activeThreadId) return shellOwner(world, ctx, dir, "", "");
+  const id = w.members.find((m) => world.projects.has(m));
+  if (!id) failedPrecondition(`workspace ${w.name} has no registered project to own a shell`);
+  return { thread: "", project: id, worktree: world.mainPathOf(id), cwd: dir };
+}
+
+/** newShellOwner: who owns a new shell and where it starts. */
+function newShellOwner(world: World, ctx: UiContext | undefined, a: Record<string, string>): ShellOwner {
+  const ref = (a.workspace ?? "").trim();
+  if (ref) return workspaceShellOwner(world, ctx, ref);
+  return shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+}
+
 /** askOwner: where terminal.new would start the shell. */
 function askOwner(world: World, ctx: UiContext | undefined, a: Record<string, string>): { cwd: string; project: string; worktree: string } {
+  workspaceAlone(a);
   if (a.replace) {
     const { cwd, labels } = resetPlace(world, findShell(world, a.replace, "new --replace"));
     return { cwd, project: labels[PROJECT] ?? "", worktree: labels[WORKTREE] ?? "" };
   }
   if (a["no-thread"] === "true") return { cwd: HOME, project: "", worktree: "" };
-  return shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+  return newShellOwner(world, ctx, a);
 }
 
 /** runAsk: the question before argv runs for o. */
@@ -521,6 +551,7 @@ export function terminalCommands(world: World): CommandEntry[] {
       asks: (ctx, a) => newTerminalAsk(world, ctx, a),
       run: async (ctx, a) => {
         if (a.key) invalidArg("a key names a plugin's own terminal: only that plugin's page opens one by it");
+        workspaceAlone(a);
         // The mock's hooks for a slow or failing start (POST /__mock/terminal/new).
         const fail = world.terminalNewFail;
         world.terminalNewFail = null;
@@ -542,7 +573,7 @@ export function terminalCommands(world: World): CommandEntry[] {
           }
           return { message: msg, resultJson: await terminalJson(world, t.id) };
         }
-        const owner = shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+        const owner = newShellOwner(world, ctx, a);
         // Manager.Create: the shell starts only in a folder.
         if (!folderOnDisk(world, owner.cwd)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(owner.cwd)} is not a directory`);
         const t = world.create(argv, owner.cwd, shellLabels(owner.thread, owner.project, owner.worktree), "shell");

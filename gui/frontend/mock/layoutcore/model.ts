@@ -785,6 +785,11 @@ export const DRAFT_PARAM = "draft";
 export const TEXT_PARAM = "text";
 /** The empty composer's files to fill it in with (drafts.go AttachmentsParam). */
 export const ATTACHMENTS_PARAM = "attachments";
+/** The checkout the empty composer's thread starts in, and that the user chose it (drafts.go WorktreeParam, WorktreeChosenParam). */
+export const WORKTREE_PARAM = "worktree";
+export const WORKTREE_CHOSEN_PARAM = "worktreeChosen";
+/** drafts.go fillParams: what fills the empty composer in once. */
+export const FILL_PARAMS = [TEXT_PARAM, ATTACHMENTS_PARAM, WORKTREE_PARAM, WORKTREE_CHOSEN_PARAM];
 export const MAX_DRAFT_LABEL = 80;
 
 export function draftOf(tb: Tab | null | undefined): string {
@@ -794,8 +799,7 @@ export function draftOf(tb: Tab | null | undefined): string {
 export function draftParams(p: Record<string, string> | undefined): Record<string, string> | undefined {
   const out = { ...p };
   Reflect.deleteProperty(out, DRAFT_PARAM);
-  Reflect.deleteProperty(out, TEXT_PARAM);
-  Reflect.deleteProperty(out, ATTACHMENTS_PARAM);
+  for (const k of FILL_PARAMS) Reflect.deleteProperty(out, k);
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

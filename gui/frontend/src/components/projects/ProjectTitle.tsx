@@ -13,7 +13,7 @@ import { findWorktree, mainWorktreePath, useProjectsStore } from "@/stores/proje
 import { MetaDot, TitleBlock } from "./bits";
 import { DefaultBranch } from "./DefaultBranch";
 import { projectMenu } from "./menus";
-import { OverflowMenu } from "./OverflowMenu";
+import { OverflowMenu } from "@/components/menus/OverflowMenu";
 import { useCleanableCount } from "./useCleanable";
 
 /** Fetch (with a remote) and refresh the project's git status; the icon spins meanwhile. */

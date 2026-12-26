@@ -393,6 +393,10 @@ func (p fileIgnored) Read(ctx context.Context, a pageapi.FileIgnoredArgs) (pagea
 	if !src.Git {
 		return pageapi.IgnoredFiles{}, errNotGit
 	}
+	// Names only, and where file.match looks: a checkout that file.read refuses has none.
+	if err := p.Files.Check(src.Dir); err != nil {
+		return pageapi.IgnoredFiles{}, fileError(err)
+	}
 	src.Hidden = p.Files.Hidden
 	got, err := fsx.SuggestIgnored(ctx, src, a.Text, a.Limit)
 	if err != nil {

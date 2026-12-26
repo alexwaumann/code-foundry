@@ -1,5 +1,5 @@
 /**
- * worktree.delete confirms in its own dialog (components/projects/RemoveWorktreeDialog):
+ * worktree.delete confirms in its own dialog (components/worktrees/RemoveWorktreeDialog):
  * "Remove the worktree on <branch>?", the path that goes and the branch that stays, and
  * when the worktree has uncommitted entries the files that are lost. Registered as the
  * command's confirm presenter, so every caller (the Projects page's leftover rows and

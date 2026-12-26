@@ -99,6 +99,9 @@ type Deps struct {
 	// what the app does or did with Git.
 	Actions   action.Store
 	Terminals terminal.Store
+	// CleanupHolds is one look at what keeps worktrees from cleanup besides Git: for a path, the
+	// id of a thread on it, else of a terminal open in it, or neither. One look serves a list.
+	CleanupHolds func() func(path string) (thread, terminal string)
 	// Requests is what threads asked for and the user has to allow.
 	Requests   Requests
 	Operations *operation.Journal

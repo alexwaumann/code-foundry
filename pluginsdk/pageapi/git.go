@@ -63,10 +63,18 @@ type WorktreeOfThread struct {
 	Instructions  string `json:"instructions,omitempty" doc:"The path of its CLAUDE.md, if it has one."`
 }
 
-// WorktreeCleanup is whether Git has a reason to keep a worktree.
+// WorktreeCleanup is whether Git has a reason to keep a worktree, and whether something of the
+// app does.
 type WorktreeCleanup struct {
-	Removable bool   `json:"removable" doc:"Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it."`
-	Reason    string `json:"reason,omitempty" doc:"Why, or why not, for people to read, such as uncommitted changes."`
+	Removable bool          `json:"removable" doc:"Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it."`
+	Reason    string        `json:"reason,omitempty" doc:"Why, or why not, for people to read, such as uncommitted changes."`
+	HeldBy    *WorktreeHold `json:"heldBy,omitempty" doc:"Of a removable worktree, what of the app keeps it now; none when nothing does, and of any other. worktree.cleanup removes a removable worktree only when nothing holds it: those are what it would remove before its fetch."`
+}
+
+// WorktreeHold is what of the app keeps a worktree from cleanup: a thread, else a terminal.
+type WorktreeHold struct {
+	Thread   string `json:"thread,omitempty" doc:"The id of a thread that is on it or has it as a checkout, archived ones aside, as thread.list gives it."`
+	Terminal string `json:"terminal,omitempty" doc:"Without a thread, the id of a terminal open in it, as terminal.list gives it."`
 }
 
 // WorktreeSetup is an action's run in a new worktree.

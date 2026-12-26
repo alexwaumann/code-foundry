@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { workspaceThreads, workspaceThreadsCaption } from "@/lib/workspacePage";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
-import { workspaceTerminalPlace } from "@/stores/workspaceActions";
+import { hasWorkspaceTerminal } from "@/stores/workspaceActions";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { openThread as openWindowThread } from "@/stores/openThread";
 
@@ -23,8 +23,8 @@ export function useWorkspaceThreads(workspaceId: string): { ids: string[]; capti
   }, [key]);
 }
 
-/** Whether the workspace's New terminal shows: a folder and a registered member to own the shell (workspaceTerminalPlace). */
+/** Whether the workspace's New terminal shows: a folder and a registered member to own the shell (hasWorkspaceTerminal). */
 export function useWorkspaceTerminal(workspaceId: string): boolean {
   const ws = useWorkspacesStore((s) => s.byId[workspaceId]);
-  return useProjectsStore((s) => workspaceTerminalPlace(ws, s) !== null);
+  return useProjectsStore((s) => hasWorkspaceTerminal(ws, s));
 }

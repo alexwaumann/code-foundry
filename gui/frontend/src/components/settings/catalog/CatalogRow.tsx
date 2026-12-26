@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight, Loader2, type LucideIcon } from "lucide-react";
-import { OverflowMenu, type OverflowItem } from "@/components/projects/OverflowMenu";
-import { RowContextMenu } from "@/components/projects/RowContextMenu";
+import { OverflowMenu, type OverflowItem } from "@/components/menus/OverflowMenu";
+import { RowContextMenu } from "@/components/menus/RowContextMenu";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tip } from "@/components/ui/tooltip";

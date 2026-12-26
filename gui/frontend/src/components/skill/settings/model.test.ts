@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstalledSkillView } from "@/api/skill";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { catalogEntries } from "@/components/settings/catalog/model";
 import { RESTART_WARNING, type SkillFailure } from "@/stores/skill";
 import {

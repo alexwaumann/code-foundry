@@ -159,7 +159,7 @@ as the reads and return no data. `ok: false` comes with the reason in `error`.
 | Operation | Arguments | Effect |
 | --- | --- | --- |
 | "file.open" | `{ path, base?, line?, endLine?, edit? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
-| "file.open-in" | `{ path, base?, line?, app? }` | The user's own editor, or `app`, an editor's id from "file.apps", at no line; `app: "com.apple.finder"` selects it in Finder, never opened or run. Takes a folder too. |
+| "file.open-in" | `{ path, base?, line?, app? }` or `{ workspace, app? }` | The user's own editor, or `app`, an editor's id from "file.apps", at no line; `app: "com.apple.finder"` selects it in Finder, never opened or run. Takes a folder too, and `workspace`, a workspace's id or name, for its folder. |
 
 ```js
 row.onclick = () => cfView.invoke("file.open", { path: "src/queue.ts", base: checkout, line: 28, endLine: 35 })

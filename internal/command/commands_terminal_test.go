@@ -162,6 +162,82 @@ func TestTerminalNewOwner(t *testing.T) {
 	}
 }
 
+// terminal.new --workspace starts a shell in a workspace's folder, which is in no checkout: the
+// thread that asks owns it, else the main checkout of the workspace's first registered project,
+// as the Projects page's New terminal had it. The folder is the workspace's, never a path.
+func TestTerminalNewInAWorkspace(t *testing.T) {
+	t.Setenv("SHELL", "/bin/fish")
+	const (
+		app   = "/cf-test/src/app"
+		feat  = "/cf-test/src/app/.claude/worktrees/feat"
+		login = "/cf-test/login"
+		kept  = "/cf-test/home/.code-foundry/workspaces/w-2"
+	)
+	projects := []*v1.Project{
+		{Id: "r1", Path: app, Worktrees: []*v1.Worktree{{ProjectId: "r1", Path: feat}, {ProjectId: "r1", Path: app, IsMain: true}}},
+		{Id: "r2", Path: "/cf-test/notes"},
+	}
+	workspaces := workspaceList{
+		// Its first member is gone: the next one owns the shell.
+		{Id: "w-1", Name: "Login", Members: []string{"r9", "r1"}, RootPath: login, ManagedDir: "/cf-test/home/.code-foundry/workspaces/w-1"},
+		{Id: "w-2", Name: "Docs", Members: []string{"r2"}, ManagedDir: kept},
+		{Id: "w-3", Name: "Gone", Members: []string{"r9"}, RootPath: "/cf-test/gone"},
+		{Id: "w-4", Name: "Moved", Members: []string{"r1"}, RootPath: "/cf-test/moved", RootMissing: true},
+	}
+	page := command.Context{Origin: command.OriginPage, ActiveView: "projects"}
+	tests := []struct {
+		name       string
+		ctx        command.Context
+		args       map[string]string
+		wantMsg    string
+		wantCwd    string
+		wantLabels map[string]string
+	}{
+		{name: "from a page, the first registered member's main checkout owns it", ctx: page, args: map[string]string{"workspace": "w-1"},
+			wantCwd: login, wantLabels: termlabel.Shell("", "r1", app)},
+		{name: "by its name, in any case", ctx: page, args: map[string]string{"workspace": "login"}, wantCwd: login, wantLabels: termlabel.Shell("", "r1", app)},
+		{name: "the folder the app keeps, of a project without Git", ctx: command.Context{}, args: map[string]string{"workspace": "Docs"},
+			wantCwd: kept, wantLabels: termlabel.Shell("", "r2", "/cf-test/notes")},
+		{name: "a thread owns it, in the workspace's folder", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"workspace": "w-1"},
+			wantCwd: login, wantLabels: termlabel.Shell("s1", "r1", feat)},
+		{name: "the window's worktree does not own it", ctx: command.Context{Window: true, ActiveView: "projects", ActiveProjectID: "r2", ActiveWorktreePath: "/cf-test/notes"},
+			args: map[string]string{"workspace": "w-1"}, wantCwd: login, wantLabels: termlabel.Shell("", "r1", app)},
+		{name: "not with a path", ctx: page, args: map[string]string{"workspace": "w-1", "cwd": app}, wantMsg: "not with --cwd"},
+		{name: "not with nobody's shell", ctx: page, args: map[string]string{"workspace": "w-1", "no-thread": "true"}, wantMsg: "not with --no-thread"},
+		{name: "a path is no workspace", ctx: page, args: map[string]string{"workspace": login}, wantMsg: "not found"},
+		{name: "no registered project to own it", ctx: page, args: map[string]string{"workspace": "w-3"}, wantMsg: "workspace Gone has no registered project to own a shell"},
+		{name: "a root that went", ctx: page, args: map[string]string{"workspace": "w-4"}, wantMsg: "workspace Moved's folder /cf-test/moved is missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			term := &commandtest.Terminal{}
+			reg := newRegistry()
+			if err := command.RegisterTerminal(reg, command.TerminalDeps{
+				Terminal: term, Workspace: workspaces,
+				Project: &commandtest.Project{Projects: projects},
+				Thread:  &commandtest.Thread{Current: &v1.Thread{Id: "s1", ProjectId: "r1", WorktreePath: feat}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := reg.Invoke(context.Background(), tt.ctx, "terminal.new", tt.args)
+			reqs := term.Requests()
+			if tt.wantMsg != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantMsg) || len(reqs) != 0 {
+					t.Fatalf("err = %v, requests %v, want it refused: %q", err, reqs, tt.wantMsg)
+				}
+				return
+			}
+			if err != nil || len(reqs) != 1 {
+				t.Fatalf("err = %v, requests %v, want one Create", err, reqs)
+			}
+			req := reqs[0].(command.CreateTerminalParams)
+			if req.Cwd != tt.wantCwd || !maps.Equal(req.Labels, tt.wantLabels) {
+				t.Errorf("Create = cwd %q labels %v; want %q %v", req.Cwd, req.Labels, tt.wantCwd, tt.wantLabels)
+			}
+		})
+	}
+}
+
 // ended is what term was asked to close, kill or remove.
 func ended(term *commandtest.Terminal) []any {
 	var out []any

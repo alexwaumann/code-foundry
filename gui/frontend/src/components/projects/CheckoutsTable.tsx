@@ -21,7 +21,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 import { Pill, StatusDot, type PillTone } from "./bits";
 import { CHECKOUT_MENU_PARTS } from "./CheckoutMenuParts";
 import { checkoutMenu, type CheckoutMenuThread } from "./menus";
-import { RowContextMenu } from "./RowContextMenu";
+import { RowContextMenu } from "@/components/menus/RowContextMenu";
 
 /** A table column: its header, grid track and test id. */
 interface Column {

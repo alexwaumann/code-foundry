@@ -24,7 +24,7 @@ var (
 		"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 		"ember.reset.apply", "ember.reset.prepare",
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.version", "ember.task.version.file", "ember.task.versions",
-		"file.directories", "file.ignored", "file.infer", "file.picked", "file.show", "file.unsaved", "file.viewable", "layout.window", "notification.act", "notification.seen",
+		"file.directories", "file.infer", "file.picked", "file.show", "file.unsaved", "file.viewable", "layout.window", "notification.act", "notification.seen",
 		"page.find", "page.find.next", "page.find.previous", "page.update.dismiss", "palette.open", "pr.branches",
 		"project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"search.record", "search.report", "search.seen", "terminal.cycle", "terminal.detach-companion", "theme.report",

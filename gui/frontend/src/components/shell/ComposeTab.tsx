@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { attachmentsParam } from "@/api/composer";
 import { Composer } from "@/components/compose/Composer";
 import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
-import { composerTextChanged, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
-import { useComposeStore } from "@/stores/compose";
+import { composerTextChanged, dropWorktreeParams, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
+import { updateDraft, useComposeStore, worktreePick } from "@/stores/compose";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { onPromptInserted } from "@/stores/promptHistory";
 import { composeSelectionOf, focusedTab } from "@/stores/selectionBridge";
@@ -13,7 +13,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 
 /**
  * The new-thread composer of a compose tab, for what its params say it starts from (project,
- * workspace, like; none: home), filled in with its `text` and `attachments` params when composer.open gave them. A draft tab's text is its own (its `draft` param, or the one being
+ * workspace, like; none: home), filled in with its `text`, `attachments` and `worktree` params when composer.open gave them. A draft tab's text is its own (its `draft` param, or the one being
  * started for it); what the user types or attaches starts, relabels and clears the draft
  * (shell/composerDrafts.ts).
  */
@@ -43,9 +43,19 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   const fill = draft || covered ? "" : (tab.params.text ?? "");
   // The files it staged for the composer (its `attachments` param) come in with the text.
   const files = draft || covered ? "" : (tab.params.attachments ?? "");
+  // The checkout it named (its `worktree` param) is the pick, as the checkout's New thread here
+  // picks it: with the text, the new draft's; without, the composer's, and the params then go. A
+  // pick the user made in the composer stays unless they chose this one (`worktreeChosen`).
+  const worktree = draft || covered ? "" : (tab.params.worktree ?? "");
+  const chosen = tab.params.worktreeChosen === "true";
   useEffect(() => {
-    if (fill || files) void fillComposer(tab.id, fill, attachmentsParam(files));
-  }, [tab.id, fill, files]);
+    const pick = worktree ? worktreePick(targetKey, worktree, chosen) : {};
+    if (fill || files) void fillComposer(tab.id, fill, attachmentsParam(files), pick);
+    else if (worktree) {
+      updateDraft(targetKey, pick);
+      void dropWorktreeParams(tab.id);
+    }
+  }, [tab.id, fill, files, worktree, chosen, targetKey]);
   // Text already there when the tab shows its empty composer (a heading pick in a space with no
   // pane moved it here) is a draft, as if typed here. Not No project's: its welcome prefill is not
   // the user's text.

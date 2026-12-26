@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { PluginView } from "@/api/plugin";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { entryNames, groupedIds, hasUpdate, hostNeedSentence, hostNeedWords, matchesEntry, NOT_AVAILABLE, pluginGroup, pluginMain, pluginMenu, registriesSummary, rowPill, searchedIds, updatablePlugins } from "./model";
 
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {

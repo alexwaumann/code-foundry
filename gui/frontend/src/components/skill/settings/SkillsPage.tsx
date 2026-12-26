@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { InstalledSkillView, SkillKindView, SkillTierView } from "@/api/skill";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { CatalogCard, CatalogLine, CatalogNotice, GroupHeader } from "@/components/settings/catalog/CatalogList";
 import { CatalogToolbar } from "@/components/settings/catalog/CatalogToolbar";
 import { Chip } from "@/components/settings/catalog/Chip";

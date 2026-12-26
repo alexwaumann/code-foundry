@@ -7,7 +7,7 @@ import { placementCheckouts, usePlacement, usePlacementPickers, usePrimaryPicker
 import { ProjectBadge } from "@/components/compose/ProjectRows";
 import { useCollisions } from "@/components/compose/useCollisions";
 import { byName, useProjectRows } from "@/components/compose/useProjectRows";
-import { NoGitBadge } from "@/components/projects/NoGitBadge";
+import { NoGitBadge } from "@/components/icons/NoGitBadge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

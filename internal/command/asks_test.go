@@ -93,7 +93,8 @@ func newAskingFixture(t *testing.T) askingFixture {
 	projects := &commandtest.Project{Projects: actionProjects}
 	threads := &commandtest.Thread{Current: &v1.Thread{ProjectId: "r1", WorktreePath: actFeat}}
 	if err := errors.Join(
-		command.RegisterTerminal(f.reg, command.TerminalDeps{Terminal: f.term, Project: projects, Thread: threads}),
+		command.RegisterTerminal(f.reg, command.TerminalDeps{Terminal: f.term, Project: projects, Thread: threads,
+			Workspace: workspaceList{{Id: "w-1", Name: "Login", Members: []string{"r1"}, RootPath: actLib}}}),
 		command.RegisterAction(f.reg, command.ActionDeps{Action: f.act, Project: projects, Thread: threads}),
 	); err != nil {
 		t.Fatal(err)
@@ -232,6 +233,8 @@ func TestWhatIsAsked(t *testing.T) {
 		{"a program", "terminal.new", map[string]string{"argv": "git commit -m 'a b'"}, "git commit -m 'a b'", "Runs in", run(actFeat, "git", "commit", "-m", "a b"), nil},
 		{"in another folder", "terminal.new", map[string]string{"run": "make", "cwd": actLib}, "make", "Runs in " + actLib, run(actLib, shell, "-lc", "make"), nil},
 		{"in the home folder", "terminal.new", map[string]string{"no-thread": "true", "run": "brew install jq"}, "brew install jq", "Runs in ~,", run(home, shell, "-lc", "brew install jq"), nil},
+		// A workspace's folder is asked about as any other folder of the thread's is.
+		{"in a workspace's folder", "terminal.new", map[string]string{"run": "make", "workspace": "login"}, "make", "Runs in " + actLib, run(actLib, shell, "-lc", "make"), nil},
 		{"the last command again", "terminal.send", map[string]string{"terminal": "t-shell"}, "make release", "outside the sandbox", nil,
 			map[string]string{"terminal": "t-shell", "run": "make release"}},
 		{"a line for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "run": "ls"}, "ls", "does not get its output", nil,
