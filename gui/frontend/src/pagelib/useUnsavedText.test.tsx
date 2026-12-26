@@ -209,6 +209,43 @@ describe("useUnsavedText", () => {
     expect(page.held.get("/a")?.text).toBe("theirs again, and mine");
   });
 
+  it("marks its tab while Code Foundry does not hold what was typed: behind, or not taken", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result, unmount } = editor(page);
+    await started(result);
+    // The mark the page gives the window, never with the text.
+    const marks = () => page.sent("unheld").map(({ type, ...rest }) => { expect(type).toBe("cf:view:unheld"); return rest.on; });
+    type(result, "mine");
+    await rest();
+    expect(marks()).toEqual([]);
+    page.held.set("/a", { text: "theirs", etag: "1~99", base: "1" });
+    type(result, "mine!");
+    await rest();
+    expect(marks()).toEqual([true]);
+    expect(JSON.stringify(page.sent("unheld"))).not.toContain("mine");
+    await act(() => result.current.keepMine());
+    expect(marks()).toEqual([true, false]);
+    // A hand-in that never reached Code Foundry leaves the text here only, until one is taken.
+    page.lose.untaken = 1;
+    type(result, "mine!!");
+    await rest();
+    expect(marks()).toEqual([true, false, true]);
+    type(result, "mine!!+");
+    await rest();
+    expect(page.held.get("/a")?.text).toBe("mine!!+");
+    expect(marks()).toEqual([true, false, true, false]);
+    // Text typed back to the file is no loss.
+    page.held.set("/a", { text: "theirs", etag: "1~120", base: "1" });
+    type(result, "mine!!!");
+    await rest();
+    expect(marks()).toEqual([true, false, true, false, true]);
+    type(result, "one\n");
+    expect(marks()).toEqual([true, false, true, false, true, false]);
+    type(result, "mine?");
+    unmount();
+    expect(marks()).toEqual([true, false, true, false, true, false, true, false]);
+  });
+
   it("saves what is on screen, also what was typed in the last moment, and answers a request", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);

@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { FileText } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import type { Tab } from "@/shell/host";
 import type { SurfaceSpec } from "@/surfaces/types";
 import type { TabEntry } from "@/stores/layout";
+import { answerConfirm, useConfirmStore } from "@/stores/confirm";
+import { markUnheld } from "@/stores/pageUnheld";
 import { panelSurface } from "./panel";
 import { seamTab } from "../kinds";
 
@@ -46,14 +48,42 @@ describe("a side panel surface as a shell tab", () => {
     const tab = entry({ thread: "s-1" });
     await expect(s.beforeClose?.(tab)).resolves.toBe(false);
     expect(seen.map(([k, t]) => [k, t.id, t.kind])).toEqual([["thread:s-1", "files?path=%2Fw%2Fa.ts", "files"]]);
-    expect(s.useUnsaved?.(tab)).toBe(true);
-    expect(s.useUnsaved?.(entry({ thread: "s-2" }))).toBe(false);
+    expect(renderHook(() => s.useUnsaved?.(tab)).result.current).toBe(true);
+    expect(renderHook(() => s.useUnsaved?.(entry({ thread: "s-2" }))).result.current).toBe(false);
   });
 
-  it("has no question and no dot for a surface without them", () => {
+  it("marks a tab whose page has text that Code Foundry does not hold, and asks before it closes", async () => {
     const s = panelSurface("diff", { ...spec, kind: "diff", beforeClose: undefined, useUnsaved: undefined });
-    expect(s.beforeClose).toBeUndefined();
-    expect(s.useUnsaved).toBeUndefined();
+    const tab = entry({ id: "t-9", kind: "diff", name: "Changes" });
+    const { result } = renderHook(() => s.useUnsaved?.(tab));
+    expect(result.current).toBe(false);
+    expect(s.beforeClose?.(tab)).toBe(true);
+    let unmark = () => {};
+    act(() => { unmark = markUnheld("t-9"); });
+    expect(result.current).toBe(true);
+    const kept = s.beforeClose?.(tab);
+    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Discard the edits in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing", initialFocus: "cancel" });
+    act(() => { answerConfirm(false); });
+    await expect(kept).resolves.toBe(false);
+    const closed = s.beforeClose?.(tab);
+    act(() => { answerConfirm(true); });
+    await expect(closed).resolves.toBe(true);
+    act(() => { unmark(); });
+    expect(result.current).toBe(false);
+  });
+
+  it("asks the surface's own question too once the text may go", async () => {
+    seen.length = 0;
+    const s = panelSurface("file", spec);
+    const tab = entry({ id: "t-8", thread: "s-1" });
+    const unmark = markUnheld("t-8");
+    const closed = s.beforeClose?.(tab);
+    expect(seen).toEqual([]);
+    act(() => { answerConfirm(true); });
+    // The File tab's own question keeps it here.
+    await expect(closed).resolves.toBe(false);
+    expect(seen).toHaveLength(1);
+    unmark();
   });
 });
 

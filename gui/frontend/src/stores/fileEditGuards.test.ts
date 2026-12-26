@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { FileWriteView } from "@/test/fakeUnsaved";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
@@ -12,6 +12,7 @@ import { fileTab } from "@/surfaces/fileTarget";
 import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
 import { useLayoutStore } from "./layout";
 import { useThreadsStore } from "./threads";
+import { markUnheld } from "./pageUnheld";
 import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
@@ -351,6 +352,50 @@ describe("restarting with unsaved files", () => {
     await expect(asked).resolves.toBe(true);
     expect(api.write).toHaveBeenCalledTimes(1);
     expect(fakeUnsaved.list()).toEqual([]);
+  });
+});
+
+describe("a tab whose page has text that Code Foundry does not hold", () => {
+  /** Thread s-1's .env open in a tab whose page marks such text, until the test ends or the mark is taken back. */
+  async function unheld(): Promise<() => void> {
+    openTab(PANEL, tab);
+    await layoutSettled();
+    const id = Object.values(useLayoutStore.getState().tabs).find((t) => t.thread === "s-1")?.id ?? "";
+    expect(id).not.toBe("");
+    const unmark = markUnheld(id);
+    onTestFinished(unmark);
+    return unmark;
+  }
+  const asking = () => useConfirmStore.getState().pending;
+  const question: Record<string, unknown> = { title: expect.stringMatching(/^Discard the edits in /) as unknown, confirmLabel: "Discard", cancelLabel: "Keep editing" };
+
+  it("asks before a restart, the window's relaunch too; Keep editing stops it, Discard lets it go", async () => {
+    const unmark = await unheld();
+    for (const args of [{}, { window: "true" }] as Record<string, string>[]) {
+      const kept = guardRestart(args);
+      expect(asking()).toMatchObject(question);
+      answerConfirm(false);
+      await expect(kept).resolves.toBe(false);
+    }
+    const goes = guardRestart();
+    answerConfirm(true);
+    await expect(goes).resolves.toBe(true);
+    unmark();
+    expect(guardRestart()).toBe(true);
+  });
+
+  it("asks before its thread is archived or removed, not another thread's", async () => {
+    const unmark = await unheld();
+    expect(guardArchive({ thread: "s-3" }, ctx)).toBe(true);
+    expect(guardRemove({ thread: "s-3" }, ctx)).toBe(true);
+    const archive = guardArchive({ archived: "true" }, ctx);
+    expect(asking()).toMatchObject(question);
+    answerConfirm(false);
+    await expect(archive).resolves.toBe(false);
+    const remove = guardRemove({ thread: "s-1" }, ctx);
+    answerConfirm(true);
+    await expect(remove).resolves.toBe(true);
+    unmark();
   });
 });
 

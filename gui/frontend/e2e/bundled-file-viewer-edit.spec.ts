@@ -178,6 +178,30 @@ test("a narrow pane keeps the pencil, the dot, Unsaved, Discard and Save in view
   }
 });
 
+test("text typed while another tab's is newer keeps the tab's dot, and the tab asks before it closes", async ({ page }) => {
+  await typed(page);
+  // Another tab or window hands in over the same text.
+  await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("theirs\n")}`);
+  await typeAt(page, 2, " # mine");
+  await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
+  await expect(dot(page)).toBeVisible();
+  const close = async () => {
+    await line(page, 2).click();
+    await page.keyboard.press("Meta+w");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+  };
+  await close();
+  await page.getByTestId("confirm-cancel").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(dot(page)).toBeVisible();
+  await expect(line(page, 2)).toHaveText("host = \"a\" # mine");
+  await close();
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  // Nothing was written, and the other tab's text is still Code Foundry's.
+  expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
+});
+
 test.describe("the text typed in the page is taken up again", () => {
   test("after the window reloads", async ({ page }) => {
     await typed(page);

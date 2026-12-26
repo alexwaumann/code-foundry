@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { Puzzle } from "lucide-react";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { panelKindOf, seamTab } from "@/shell/kinds";
+import { confirmDropUnheld, isUnheld, useUnheld } from "@/stores/pageUnheld";
 import { surfaceOf } from "@/surfaces/registry";
 import type { SurfaceSpec } from "@/surfaces/types";
 import type { TabEntry } from "@/stores/layout";
@@ -54,11 +55,18 @@ export function panelSurface(kind: string, spec: SurfaceSpec | undefined): Shell
         : null,
     linkedNoun: spec?.title ?? kind,
     ...(TabIcon ? { TabIcon: ({ tab, className }: { tab: TabEntry; className?: string }) => createElement(TabIcon, { tab: seamTab(tab, title), className }) } : {}),
-    // Unsaved work and the question before a close, as the side panel had them (a File tab editing).
-    ...(useUnsaved ? { useUnsaved: (tab: TabEntry) => useUnsaved(panelKeyOfTab(tab), seamTab(tab, title)) } : {}),
+    // Unsaved work and the question before a close, as the side panel had them (a File tab editing),
+    // and text typed in the tab's page that Code Foundry does not hold (stores/pageUnheld.ts).
+    useUnsaved: useUnsaved
+      ? (tab: TabEntry) => [useUnsaved(panelKeyOfTab(tab), seamTab(tab, title)), useUnheld(tab.id)].some(Boolean)
+      : (tab: TabEntry) => useUnheld(tab.id),
     ...(useMenuTarget ? { useMenuTarget: (tab: TabEntry) => useMenuTarget(seamTab(tab, title), tab.thread) } : {}),
     ...(onKey ? { onKey: (chord: string, tab: TabEntry) => onKey(chord, seamTab(tab, title)) } : {}),
-    ...(beforeClose ? { beforeClose: (tab: TabEntry) => beforeClose(panelKeyOfTab(tab), seamTab(tab, title)) } : {}),
+    beforeClose: (tab: TabEntry) => {
+      const own = () => (beforeClose ? beforeClose(panelKeyOfTab(tab), seamTab(tab, title)) : true);
+      if (!isUnheld(tab.id)) return own();
+      return confirmDropUnheld(tab.name || tab.title || title).then((drop) => drop && own());
+    },
   };
 }
 

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, use
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { bindPageSave } from "@/stores/pageOnSave";
+import { markUnheld } from "@/stores/pageUnheld";
 import { PageStreams } from "./pageStreams";
 import { maxWatches, PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
@@ -60,7 +61,7 @@ const probeInterval = 3000;
 const enterWait = 500;
 
 /** What a document says of itself, whatever it shows. All else is of the target it names. */
-const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:shared", "cf:chord"]);
+const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:unheld", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
   "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
@@ -114,6 +115,8 @@ interface DocumentMemory {
   menu?: { revision: number; items: PageMenuItem[] };
   /** The number of its Save (cfView.onSave), which it is asked by. */
   saves?: number;
+  /** It has text typed in it that Code Foundry does not hold (cf:view:unheld). */
+  unheld?: boolean;
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
 function memoryOf(doc: PageDocument): DocumentMemory {
@@ -193,6 +196,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
   const [saves, setSaves] = useState<{ port: PageHandle; revision: number }>();
+  const [unheld, setUnheld] = useState<PageHandle>();
   const [gesture] = useState(() => new PageGesture());
   const [ready, setReady] = useState<PageHandle | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -276,7 +280,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const [typed, setTyped] = useState<{ path: string; held: boolean } | null>(null);
   const typedHeld = useFileEditStore(s => typed !== null && s.held[typed.path] !== undefined);
   if (typed && typedHeld !== typed.held) setTyped(typedHeld ? { ...typed, held: true } : null);
-  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group, typedHeld);
+  // Text typed in the page that Code Foundry does not hold (pagelib's useUnsavedText while another
+  // tab's is newer): the tab asks before it closes, and the document stays loaded behind others.
+  const keepsText = !capture && !!unheld && unheld === ready;
+  useLayoutEffect(() => keepsText ? markUnheld(tabId) : undefined, [keepsText, tabId]);
+  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group, typedHeld || keepsText);
   // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
   // the last one once it is in view again.
   const [told, setTold] = useState(location);
@@ -325,7 +333,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     // A reconnect can deliver a new package with the same version number.
     if (h) {
       const memory = memoryOf(h.document);
-      const { sharedSeq, menu, saves, targets } = memory;
+      const { sharedSeq, menu, saves, unheld, targets } = memory;
       memory.port = h;
       for (const data of memory.untold.splice(0)) h.post(data, "*");
       // A document that had this very target goes by the place it has itself.
@@ -337,6 +345,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setStage(h.taken ? "given" : "drawn");
       setMenu(menu && { port: h, ...menu });
       setSaves(saves ? { port: h, revision: saves } : undefined);
+      setUnheld(unheld ? h : undefined);
       setWaiting(false);
       setSharedSeq(sharedSeq);
       onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
@@ -526,6 +535,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (!items) return;
       memory.menu = { revision: msg.revision, items };
       setMenu({ port, ...memory.menu });
+      return;
+    }
+    if (msg.type === "cf:view:unheld") {
+      if (capture) return;
+      memory.unheld = msg.on === true || undefined;
+      setUnheld(msg.on === true ? port : undefined);
       return;
     }
     if (msg.type === "cf:view:saves") {

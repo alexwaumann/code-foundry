@@ -339,6 +339,9 @@ function Editor({ path }) {
 - A page that the user typed in stays loaded behind other tabs while Code Foundry holds what was
   typed, so the editor comes back as it was, with its undo. A page that hands text in by itself
   does not stay.
+- While what was typed is only in the page (`behind`, or a hand-in that failed), its tab has the
+  dot and asks Keep editing or Discard before it closes, or before a restart or the end of its
+  thread closes it. The page tells the window that there is such text, never what it is.
 
 ## Drawing code
 

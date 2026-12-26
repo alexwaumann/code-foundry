@@ -72,9 +72,13 @@ interface Disk {
   whole: boolean;
 }
 
-type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number; editor: boolean };
+/** `unheld`: the last hand-in of the document did not reach Code Foundry, which holds other text or none. */
+type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number; editor: boolean; unheld: boolean };
 
 const failure = (error: string): PageResult<never> => ({ ok: false, code: "failed", error });
+
+/** The client as the app's page host gives it, with what only this hook uses (pageClient.js unheldText). */
+type UnheldClient = typeof client & { unheldText?: () => () => void };
 
 /**
  * The protocol of the view's text with Code Foundry, for one file (reference/files.md, "Editing
@@ -84,7 +88,7 @@ const failure = (error: string): PageResult<never> => ({ ok: false, code: "faile
 class Edit {
   readonly #target: FileTarget;
   readonly #create: boolean;
-  #shown: Shown = { loading: true, text: "", unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: 0, editor: false };
+  #shown: Shown = { loading: true, text: "", unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: 0, editor: false, unheld: false };
   #tell = () => {};
   #disk: Disk | null = null;
   /** What Code Foundry held when the view started, null for nothing, undefined until it answered. */
@@ -299,7 +303,7 @@ class Edit {
     this.#baseText = null;
     this.#doc = disk.text;
     this.#missed = false;
-    this.#set({ editor: false, text: disk.text, unsaved: false, behind: false, conflict: null, failure: null, busy: false, revision: this.#shown.revision + 1 });
+    this.#set({ editor: false, text: disk.text, unsaved: false, behind: false, conflict: null, failure: null, busy: false, unheld: false, revision: this.#shown.revision + 1 });
   }
 
   /** The document starts over on `text`, typed over the file's version `base`. */
@@ -310,7 +314,7 @@ class Edit {
     const unsaved = baseText === null || text !== baseText;
     // It starts on the file as it is now, or says that it moved on.
     this.#missed = false;
-    this.#set({ editor: true, text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, revision: this.#shown.revision + 1 });
+    this.#set({ editor: true, text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, unheld: false, revision: this.#shown.revision + 1 });
   }
 
   /** Whether the file moved on from the version the text is typed over. */
@@ -338,14 +342,17 @@ class Edit {
   async #handIn(): Promise<boolean> {
     const text = this.#doc;
     if (this.#shown.behind) return false;
-    if (text === this.#sent || (this.#etag === null && !this.#shown.unsaved && !this.#create)) return true;
+    if (text === this.#sent || (this.#etag === null && !this.#shown.unsaved && !this.#create)) {
+      if (this.#shown.unheld) this.#set({ unheld: false });
+      return true;
+    }
     const over = this.#etag ?? this.#base;
     const r = await client.invoke("file.edit", { ...this.#target, text, ...(over && { etag: over }) });
     if (r.ok && r.data) {
       this.#etag = r.data.etag;
       this.#sent = text;
       this.#lost = null;
-      if (this.#shown.failure !== null) this.#set({ failure: null });
+      if (this.#shown.failure !== null || this.#shown.unheld) this.#set({ failure: null, unheld: false });
       return true;
     }
     if (!r.ok && r.code === "changed") {
@@ -357,16 +364,17 @@ class Edit {
         this.#lost = null;
         return this.#handIn();
       }
-      this.#set({ behind: true });
+      this.#set({ behind: true, unheld: true });
       return false;
     }
     if (!r.ok && (r.code === "unavailable" || r.code === "timeout" || r.code === "cancelled")) {
       // Code Foundry may have taken it: if so, the next hand-in is refused as over an older one.
       this.#lost = text;
       this.#sent = null;
+      if (!this.#ended) this.#set({ unheld: true });
       return false;
     }
-    if (!r.ok && !this.#ended) this.#set({ failure: `Only this view has these edits: ${r.error}` });
+    if (!r.ok && !this.#ended) this.#set({ failure: `Only this view has these edits: ${r.error}`, unheld: true });
     return false;
   }
 
@@ -465,6 +473,10 @@ export function useUnsavedText(target: FileTarget, file: FileState<FileText>, op
   useEffect(() => { now.file(file); }, [now, file]);
   useEffect(() => now.mount(), [now]);
   const code = useMemo<CodeEdit | null>(() => shown.editor ? { onChange: now.change, revision: shown.revision } : null, [now, shown.revision, shown.editor]);
+  // What was typed and Code Foundry does not hold is only here: the tab asks before it closes,
+  // and keeps the page loaded (cf:view:unheld, a mark without the text).
+  const unheld = shown.unsaved && (shown.behind || shown.unheld);
+  useEffect(() => unheld ? (client as UnheldClient).unheldText?.() : undefined, [unheld]);
   return useMemo(() => ({
     loading: shown.loading, text: shown.text, edit: code, unsaved: shown.unsaved, behind: shown.behind, conflict: shown.conflict, failure: shown.failure, busy: shown.busy,
     save: now.save, overwrite: now.overwrite, discard: now.discard, takeNewer: now.takeNewer, keepMine: now.keepMine,

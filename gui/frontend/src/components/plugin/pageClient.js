@@ -69,6 +69,17 @@
     if (!snapshot || !saveRevision || capture) return;
     send("saves", { revision: saver ? saveRevision : 0 });
   }
+  // Text typed in the page that Code Foundry does not hold (useUnsavedText while another tab's is
+  // newer, or a hand-in failed): the tab stays loaded, has its dot and asks before it closes. Not
+  // in the public client: a page that edits the file of its tab has it through the hook. A mark,
+  // never the text; the number of those that hold some.
+  let unheld = 0;
+  let unheldSaid = false;
+  function publishUnheld() {
+    if (!snapshot || capture || unheldSaid === unheld > 0) return;
+    unheldSaid = unheld > 0;
+    send("unheld", { on: unheldSaid });
+  }
   /**
    * The watches asked for in this task, by id, which go to the app in one message: so a page's
    * first stream starts with every watch of its first render. Sent at the end of the task, or
@@ -711,6 +722,17 @@
           publishSave();
         };
       },
+      unheldText() {
+        unheld++;
+        publishUnheld();
+        let held = true;
+        return () => {
+          if (!held) return;
+          held = false;
+          unheld--;
+          publishUnheld();
+        };
+      },
       rememberShared,
       // The location changes once the tab has it, in another snapshot.
       /** @param {import("../../pagelib/view").LocationChange} change @param {string} [instance] */
@@ -1047,6 +1069,7 @@
     if (initial) {
       publishMenu();
       publishSave();
+      publishUnheld();
     }
     pumpFetches();
     pumpCalls();

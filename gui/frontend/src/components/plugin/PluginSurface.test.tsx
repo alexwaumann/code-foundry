@@ -20,6 +20,7 @@ import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { runPageAction, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useUiStore } from "@/stores/ui";
 import { pageSaveOf } from "@/stores/pageOnSave";
+import { isUnheld } from "@/stores/pageUnheld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { watchDaemon } from "@/test/pageWatchFakes";
@@ -750,6 +751,26 @@ describe("custom plugin pages", () => {
     expect(pageSaveOf(tab.id)).toBeUndefined();
     receive(doc, chord, true);
     expect(saves()).toBe(2);
+  });
+
+  it("marks its tab while the page has text that Code Foundry does not hold, until it says otherwise or goes", async () => {
+    enable();
+    const tab = await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, commands: [] } };
+    await send(pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    expect(isUnheld(tab.id)).toBe(false);
+    receive(doc, { type: "cf:view:unheld", on: true });
+    expect(isUnheld(tab.id)).toBe(true);
+    receive(doc, { type: "cf:view:unheld", on: false });
+    expect(isUnheld(tab.id)).toBe(false);
+    receive(doc, { type: "cf:view:unheld", on: true });
+    expect(isUnheld(tab.id)).toBe(true);
+    cleanup();
+    expect(isUnheld(tab.id)).toBe(false);
   });
 
   it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {
