@@ -11,8 +11,8 @@ import { startProjectRename } from "@/stores/projectRename";
 import { openWorkspaceAddProject } from "@/stores/workspaceAddProject";
 import { newWorkspaceTerminal, removeWorkspace } from "@/stores/workspaceActions";
 import { startWorkspaceRename } from "@/stores/workspaceRename";
-import type { OverflowItem } from "./OverflowMenu";
-import type { RowMenuEntry } from "./rowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
+import type { RowMenuEntry } from "@/components/menus/rowMenu";
 import { openThread } from "./workspaceHooks";
 
 /** What a project's menu depends on (the rest is read when an item runs). */

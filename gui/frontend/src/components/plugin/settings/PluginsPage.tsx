@@ -3,7 +3,7 @@ import { FolderPlus } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { pluginEnvironments, type PluginEnvironmentView } from "@/api/plugin";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { CatalogCard, CatalogLine, CatalogNotice, GroupHeader } from "@/components/settings/catalog/CatalogList";
 import { CatalogToolbar } from "@/components/settings/catalog/CatalogToolbar";
 import { catalogEntries, readHint, searchPlaceholder } from "@/components/settings/catalog/model";

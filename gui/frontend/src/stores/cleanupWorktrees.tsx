@@ -1,5 +1,5 @@
 /**
- * worktree.cleanup confirms in its own dialog (components/projects/CleanupWorktreesDialog):
+ * worktree.cleanup confirms in its own dialog (components/worktrees/CleanupWorktreesDialog):
  * "Remove N merged worktrees?" and one row per worktree that goes (branch, and why in a few
  * words), from the daemon's dry run. Nothing about the worktrees that stay: one with
  * uncommitted work is never cleaned up (Remove worktree deletes it, asking first). Registered

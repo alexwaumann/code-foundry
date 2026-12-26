@@ -1,7 +1,7 @@
 import type { WorkspaceMenuPart } from "./menus";
 import { workspaceOpenIn } from "./openIn";
 import { OpenInSplitItem } from "./OpenInMenuItem";
-import type { RowMenuParts } from "./rowMenu";
+import type { RowMenuParts } from "@/components/menus/rowMenu";
 
 /** Open in Finder for the workspace's folder in its index row's right-click menu. */
 function ContextOpenIn({ entry }: { entry: WorkspaceMenuPart }) {

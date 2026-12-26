@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tip } from "@/components/ui/tooltip";
 import { useEditorApps } from "@/stores/threadInfo";
 import { checkoutOpenIn, type OpenInTarget } from "./openIn";
-import type { MenuParts } from "./OverflowMenu";
+import type { MenuParts } from "@/components/menus/OverflowMenu";
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 

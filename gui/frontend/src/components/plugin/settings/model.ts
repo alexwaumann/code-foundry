@@ -4,7 +4,7 @@
  * tests read them directly.
  */
 import type { HostNeedView, IndexEntryView, PluginView, RegistryView, Tone } from "@/api/plugin";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { countWords, flatIds, matchesWords } from "@/components/settings/catalog/model";
 import type { PluginFailure, RegistryAction } from "@/stores/pluginRegistry";
 import { shortSource } from "./registry";

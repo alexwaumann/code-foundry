@@ -15,9 +15,9 @@ import { StatusDot, SectionHeader } from "./bits";
 import { copyWithToast } from "./menus";
 import { checkoutOpenIn, workspaceOpenIn } from "./openIn";
 import { OpenInSplitItem } from "./OpenInMenuItem";
-import { OverflowMenu, type OverflowItem } from "./OverflowMenu";
+import { OverflowMenu, type OverflowItem } from "@/components/menus/OverflowMenu";
 import { RowAction } from "./RowAction";
-import type { RowMenuEntry, RowMenuParts } from "./rowMenu";
+import type { RowMenuEntry, RowMenuParts } from "@/components/menus/rowMenu";
 import { openThread, useWorkspaceTerminal } from "./workspaceHooks";
 
 const THREAD_ROW_HEIGHT = 36;

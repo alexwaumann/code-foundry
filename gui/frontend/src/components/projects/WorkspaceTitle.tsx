@@ -2,7 +2,7 @@ import { workspaceContents } from "@/lib/projects";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { MetaDot, TitleBlock, WorkspaceIcon } from "./bits";
 import { workspaceMenu } from "./menus";
-import { OverflowMenu } from "./OverflowMenu";
+import { OverflowMenu } from "@/components/menus/OverflowMenu";
 import { useWorkspaceTerminal } from "./workspaceHooks";
 import { WORKSPACE_DROPDOWN_PARTS } from "./WorkspaceMenuParts";
 

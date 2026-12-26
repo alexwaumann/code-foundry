@@ -23,7 +23,7 @@ import { TagMultiProjectContext } from "./tagContext";
 import { useCollisions } from "./useCollisions";
 import { useCompletion, useFileSource, useSkillSource, type CompletionSource } from "./useCompletion";
 import { useMentionSource, useProjectSlugs, usePrSource } from "./useRefSources";
-import { NoGitBadge } from "@/components/projects/NoGitBadge";
+import { NoGitBadge } from "@/components/icons/NoGitBadge";
 import { useThreadCheckouts } from "@/components/thread/useThreadCheckouts";
 import { ATTACHMENT_MIME_TYPES } from "@/api/threads";
 import { paneServesFocusNow, useShellPane } from "@/shell/paneContext";

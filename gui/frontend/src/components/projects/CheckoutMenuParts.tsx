@@ -11,7 +11,7 @@ import { StatusDot } from "./bits";
 import type { CheckoutMenuPart, LeftoverMenuPart } from "./menus";
 import { checkoutOpenIn } from "./openIn";
 import { OpenInSplitItem } from "./OpenInMenuItem";
-import { RowMenuPickContext, type RowMenuParts } from "./rowMenu";
+import { RowMenuPickContext, type RowMenuParts } from "@/components/menus/rowMenu";
 import { openThread } from "./workspaceHooks";
 
 type Part<K extends CheckoutMenuPart["kind"]> = Extract<CheckoutMenuPart, { kind: K }>;

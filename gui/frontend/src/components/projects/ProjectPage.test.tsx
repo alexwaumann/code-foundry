@@ -22,8 +22,8 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const successes = () => notify.mock.calls.map((c) => c[0] as { level: string; title: string }).filter((n) => n.level === "success");
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { RemoveWorktreeDialog } = await import("./RemoveWorktreeDialog");
-const { CleanupWorktreesDialog } = await import("./CleanupWorktreesDialog");
+const { RemoveWorktreeDialog } = await import("@/components/worktrees/RemoveWorktreeDialog");
+const { CleanupWorktreesDialog } = await import("@/components/worktrees/CleanupWorktreesDialog");
 const { ProjectsPage } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, resetDaemon } = await import("@/test/daemonFakes");
 const { addLeftovers, addTerminal, addThreads, addWorktrees, fakeGitInit, panelActive, removeWorktrees, resetPanels, CF, COPY, FEAT, FIX, MERGED, SHADERS, SPIKE, menuEntries, seedWorld, status, texts, thread, updateProject, worktree } = await import("@/test/projectsWorld");

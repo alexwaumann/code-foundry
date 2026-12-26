@@ -10,7 +10,7 @@ const notify = vi.hoisted(() => vi.fn<(n: { level: string; title: string }) => v
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
-const { NewWorkspaceDialog } = await import("./NewWorkspaceDialog");
+const { NewWorkspaceDialog } = await import("@/components/workspaces/NewWorkspaceDialog");
 const { ProjectsPage } = await import("./ProjectsPage");
 const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, refuse, resetDaemon } = await import("@/test/daemonFakes");
 

@@ -15,7 +15,7 @@ import { useThreadsStore } from "@/stores/threads";
 import { SectionHeader } from "./bits";
 import { LEFTOVER_MENU_PARTS } from "./CheckoutMenuParts";
 import { leftoverMenu } from "./menus";
-import { RowContextMenu } from "./RowContextMenu";
+import { RowContextMenu } from "@/components/menus/RowContextMenu";
 import { RowAction } from "./RowAction";
 import { useCleanableCount } from "./useCleanable";
 

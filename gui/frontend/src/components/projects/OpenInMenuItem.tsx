@@ -5,8 +5,8 @@ import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuS
 import { useEditorApps } from "@/stores/threadInfo";
 import { OpenInList } from "./OpenInFinder";
 import type { OpenInTarget } from "./openIn";
-import type { MenuParts } from "./OverflowMenu";
-import { RowMenuPickContext } from "./rowMenu";
+import type { MenuParts } from "@/components/menus/OverflowMenu";
+import { RowMenuPickContext } from "@/components/menus/rowMenu";
 
 /** The submenu primitives of the menu the item is in: a row's right-click menu or a ⋯ dropdown. */
 interface SplitParts {

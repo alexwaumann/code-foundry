@@ -5,7 +5,7 @@
  */
 import type { Tone } from "@/api/plugin";
 import type { InstalledSkillView, SkillEntryView, SkillKindView, SkillRegistryView, SkillTierView } from "@/api/skill";
-import type { OverflowItem } from "@/components/projects/OverflowMenu";
+import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { countWords, flatIds, groupId, matchesWords, readHint, readWords } from "@/components/settings/catalog/model";
 import { RESTART_WARNING, type SkillAction, type SkillFailure } from "@/stores/skill";
 
