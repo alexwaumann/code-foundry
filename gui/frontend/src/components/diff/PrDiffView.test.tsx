@@ -26,7 +26,7 @@ vi.mock("@/lib/useWidth", () => ({
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { seedPrWorld, SLUG } = await import("@/test/prWorld");
 const { renderPrPanel, resetPrStores, settle } = await import("@/test/prPanelHarness");
-const { layoutSettled } = await import("@/test/fakeLayout");
+const { holdLayout, layoutSettled } = await import("@/test/fakeLayout");
 const { applyGhEvent } = await import("@/stores/gh");
 const { pullRequestDiffResource } = await import("@/stores/prDiff");
 const { openPullRequestDiff } = await import("@/stores/prDiffPanel");
@@ -178,6 +178,37 @@ describe("a pull request's diff tab", () => {
     await settle();
     expect(screen.getByTestId("pr-diff-file").getAttribute("data-path")).toBe("gui/frontend/src/lib/greeting.ts");
     expect(screen.getByTestId("file-diff-stub").getAttribute("data-name")).toBe("gui/frontend/src/lib/greeting.ts");
+  });
+
+  it("a file picked before the layout has the first one stays picked when the diff is read again", async () => {
+    let first = (): void => undefined;
+    answer = (n, head) => new Promise((resolve) => {
+      first = () => {
+        resolve(diffFor(n, head));
+      };
+    });
+    renderPrPanel();
+    await act(async () => {
+      openPullRequestDiff({ slug: SLUG, number: 145 });
+      await layoutSettled();
+    });
+    // A daemon slow to answer: the first file shown is on its way to the tab when the user picks another.
+    const release = holdLayout();
+    act(() => {
+      first();
+    });
+    await settle(3);
+    fireEvent.click(rows()[1] as HTMLElement);
+    answer = (n, head) => Promise.resolve(diffFor(n, head));
+    world.update(145, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: "c0de".padEnd(40, "0") } }));
+    act(() => {
+      applyGhEvent({ kind: "pullRequestDetail", repoSlug: SLUG, number: 145 });
+    });
+    await settle(3);
+    await act(async () => {
+      await release();
+    });
+    expect(diffTab()?.params.path).toBe("gui/frontend/public/logo.png");
   });
 
   it("narrower than the column needs, the files control is the list; picking closes it", async () => {

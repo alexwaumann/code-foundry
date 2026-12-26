@@ -53,8 +53,28 @@ export async function layoutSettled(): Promise<void> {
   }
 }
 
+/** What the ops sent while the layout is held (holdLayout) wait for before the fake answers them. */
+let gate: Promise<void> | null = null;
+
+/**
+ * Holds every op sent from now on, as a daemon that is slow to answer, until the release it gives:
+ * then they land in the order they were sent, and it resolves once they have.
+ */
+export function holdLayout(): () => Promise<void> {
+  let open = (): void => undefined;
+  gate = new Promise((resolve) => {
+    open = resolve;
+  });
+  return async () => {
+    gate = null;
+    open();
+    await layoutSettled();
+  };
+}
+
 function fakeApply(op: LayoutOpView): Promise<LayoutApplyView> {
-  const p = applyNow(op);
+  const held = gate;
+  const p = held ? held.then(() => applyNow(op)) : applyNow(op);
   inflight.add(p);
   void p.finally(() => inflight.delete(p)).catch(() => undefined);
   return p;

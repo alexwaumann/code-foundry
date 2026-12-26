@@ -62,6 +62,8 @@ test("Open file goes to the File tab: a markdown image decodes; Source marks the
   await openApp(page);
   await worktreeTab(page, "s-1");
   await changeRow(page, "README.md").click();
+  // The pane shows the row once the layout has the pick, and Open file opens what the pane shows.
+  await expect(diff(page)).toHaveAttribute("data-path", "README.md");
   await diff(page).getByTestId("diff-open-file").click();
   await expect(activeOfKind(page, "file")).toHaveCount(1);
   await expect(file(page).getByTestId("file-markdown").getByTestId("md-local-image")).toHaveJSProperty("naturalWidth", 2);

@@ -115,10 +115,16 @@ function Comparison({ tabId, tabTitle, target }: DiffViewProps) {
   // What the tab shows and keeps as it is used.
   const keep = useKeep(tabId, target);
   const go = keep;
-  // The first file shown is the tab's from here on, or the next one to sort above it takes over.
+  // The first file shown is the tab's from here on, or the next one to sort above it takes over. It
+  // goes only in a tab with no file in its newest params: a pick still on its way to the layout is
+  // the tab's already, and the list answering again before the layout has it must not undo it.
   useEffect(() => {
-    if (!target.file && current) keep({ file: current.path, oldPath: current.oldPath });
-  }, [target.file, current, keep]);
+    if (target.file || !current) return;
+    setTabParams("current", tabId, (now) => {
+      const was = diffOfTab({ params: now }) ?? target;
+      return was.file ? now : diffTab({ ...was, file: current.path, oldPath: current.oldPath, mark: undefined }).params;
+    });
+  }, [tabId, target, current]);
   const pick = useCallback(
     (r: FileRow) => {
       go({ file: r.path, oldPath: r.oldPath });
