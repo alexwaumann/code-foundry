@@ -232,6 +232,44 @@ test("text typed while another tab's is newer keeps the tab's dot, and the tab a
   expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
 });
 
+// The question about text Code Foundry holds, its Save, Discard and Keep editing, and with the
+// daemon out of reach: src/stores/fileRequest.test.ts and fileEditGuards.test.ts.
+test.describe("text Code Foundry holds asks before its tab closes", () => {
+  const close = async (page: Page) => {
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+w");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Save changes to config.toml?");
+  };
+
+  test("Keep editing leaves the text in the page, and after Discard the file opens as it is on disk", async ({ page }) => {
+    await typed(page);
+    await close(page);
+    await page.getByTestId("confirm-cancel").click();
+    await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+    // The page goes on drawing the tab: the app's own editor does not take it.
+    await expect(line(page, 1)).toHaveText("port = 10");
+    await expect(page.getByTestId("file-tab")).toHaveCount(0);
+    await expect(dot(page)).toBeVisible();
+    await close(page);
+    await page.getByTestId("confirm-alternate").click();
+    await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+    await expect.poll(async () => (await invocations()).filter((c) => c.name === "file.discard").length).toBe(1);
+    expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
+    await fromThread("file.open", { path: FILE });
+    await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
+    await expect(status(page)).toHaveCount(0);
+    await expect(dot(page)).toHaveCount(0);
+  });
+
+  test("Save writes it and closes the tab", async ({ page }) => {
+    await typed(page);
+    await close(page);
+    await page.getByTestId("confirm-ok").click();
+    await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+  });
+});
+
 // Which snoozes, closes and moves ask, and which keep the page: src/stores/unheldGuards.test.ts.
 test("such text asks before a snooze puts its tab away, and Keep editing keeps it in the page", async ({ page }) => {
   await typed(page);
