@@ -668,7 +668,7 @@ export function allSurfaces() { return [...surfaces, ...pluginSpecs()]; } // the
   and Clone during Add Project makes 5 (open question 8).
 * `PluginNode.tsx`: a `nodeRenderers: Record<NodeType, Component>` registry, not a
   switch. The primitives map onto existing pieces: the header onto `PaneHeader`/`shdr`,
-  markdown onto `components/pr/Markdown.tsx`, pills and tags onto the existing small
+  markdown onto `components/markdown/Markdown.tsx`, pills and tags onto the existing small
   pills and tinted text, the log block onto the code-block Copy, and buttons onto
   shadcn `Button`. To add with shadcn: `input`, `select`, `checkbox`, `switch`,
   `progress`, `collapsible`. Links go through `url.open` (http/https only).
