@@ -6,17 +6,13 @@
 import { notify } from "@/lib/notify";
 import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
-import { useLayoutStore } from "@/stores/layout";
-import { requestPaneFocus } from "@/stores/shellView";
-import { focusTabNow } from "./commands";
+import { focusTabAndKeyboard } from "./commands";
 import { newFreeTerminalTab, newTerminalTab, openTerminalIn } from "./terminalActions";
 import type { LinkedAction } from "./linked";
 
 export async function runLinked(a: LinkedAction): Promise<void> {
   if ("focus" in a) {
-    const pane = useLayoutStore.getState().tabs[a.focus]?.paneId ?? "";
-    await focusTabNow(a.focus);
-    if (pane) requestPaneFocus(pane);
+    await focusTabAndKeyboard(a.focus);
     return;
   }
   if ("say" in a) {

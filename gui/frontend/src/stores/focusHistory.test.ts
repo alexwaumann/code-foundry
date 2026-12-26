@@ -153,6 +153,27 @@ describe("back and forward", () => {
     expect(useLayoutStore.getState().currentSpaceId).toBe("sp-b");
   });
 
+  it("a second press before the first is answered keeps the keyboard where it went", async () => {
+    await focus("t-d", 2);
+    await focus("t-x", 3);
+    let answer: () => void = () => undefined;
+    runCommandForResult.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve({ message: "", resultJson: JSON.stringify({ revision: 998, changed: true }) });
+          };
+        }),
+    );
+    const first = stepFocus(-1);
+    const second = stepFocus(-1);
+    answer();
+    await first;
+    expect(useShellViewStore.getState().focusRequest.paneId).toBe("");
+    await second;
+    expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-1");
+  });
+
   it("skips entries whose tab is gone, and finds a moved tab where it is now", async () => {
     await focus("t-d", 2);
     await focus("t-x", 3);

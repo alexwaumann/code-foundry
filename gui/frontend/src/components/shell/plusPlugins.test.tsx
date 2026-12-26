@@ -8,8 +8,8 @@ const runs: { name: string; args: Record<string, string>; thread: string }[] = [
 const focused: string[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
-const focusTabNow = vi.hoisted(() => vi.fn());
-vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabNow }));
+const focusTabAndKeyboard = vi.hoisted(() => vi.fn());
+vi.mock("@/shell/commands", async (orig) => ({ ...(await orig<typeof import("@/shell/commands")>()), focusTabAndKeyboard }));
 // A thread's list asked of the daemon (a pane that is not the focused one's thread).
 const listCommands = vi.hoisted(() => vi.fn());
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), listCommands }));
@@ -83,7 +83,7 @@ beforeEach(async () => {
     runs.push({ name, args, thread: opts.ctx?.activeThreadId ?? "" });
     return Promise.resolve({ message: "", resultJson: "" });
   });
-  focusTabNow.mockImplementation((id: string) => {
+  focusTabAndKeyboard.mockImplementation((id: string) => {
     focused.push(id);
     return Promise.resolve(true);
   });
