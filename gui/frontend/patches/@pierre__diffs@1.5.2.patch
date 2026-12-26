@@ -393,3 +393,35 @@ index 0000000000000000000000000000000000000000..8e64184c620beb304ccf5ae6ac15d8b0
 +}
 +//#endregion
 +export { getLayoutHeight, getLayoutRowHeight, getLayoutZoom };
+diff --git a/dist/highlighter/shared_highlighter.js b/dist/highlighter/shared_highlighter.js
+index e231d3c..c836bd0 100644
+--- a/dist/highlighter/shared_highlighter.js
++++ b/dist/highlighter/shared_highlighter.js
+@@ -7,15 +7,25 @@ import { themeResolver } from "./themes/themeResolver.js";
+ import { attachResolvedThemes } from "./themes/attachResolvedThemes.js";
+ import { cleanUpResolvedThemes } from "./themes/cleanUpResolvedThemes.js";
+ import { getResolvedOrResolveTheme } from "./themes/getResolvedOrResolveTheme.js";
+-import { createHighlighter, createJavaScriptRegexEngine, createOnigurumaEngine } from "shiki";
++import { createHighlighter, createJavaScriptRegexEngine, createOnigurumaEngine, defaultJavaScriptRegexConstructor } from "shiki";
+ import { pierreThemes } from "@pierre/theming/themes";
+ //#region src/highlighter/shared_highlighter.ts
++// Code Foundry: a grammar's expressions as ES2018 where they can be, else as the engine has them
++// (ES2024, with the v flag). WebKit compiles a v-flag expression many times slower: TypeScript's
++// first lines took 900 ms against 100, with the same tokens in every bundled language.
++function quickRegExp(pattern) {
++	try {
++		return defaultJavaScriptRegexConstructor(pattern, { target: "ES2018" });
++	} catch {
++		return defaultJavaScriptRegexConstructor(pattern);
++	}
++}
+ let highlighter;
+ async function getSharedHighlighter({ themes, langs, preferredHighlighter = "shiki-js" }) {
+ 	highlighter ??= createHighlighter({
+ 		themes: [],
+ 		langs: ["text"],
+-		engine: preferredHighlighter === "shiki-wasm" ? createOnigurumaEngine(import("shiki/wasm")) : createJavaScriptRegexEngine()
++		engine: preferredHighlighter === "shiki-wasm" ? createOnigurumaEngine(import("shiki/wasm")) : createJavaScriptRegexEngine({ regexConstructor: quickRegExp })
+ 	});
+ 	const instance = isHighlighterLoading(highlighter) ? await highlighter : highlighter;
+ 	highlighter = instance;

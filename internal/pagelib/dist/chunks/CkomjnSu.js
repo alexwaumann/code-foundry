@@ -1,0 +1,1 @@
+import{c as e}from"./BKHO5nqQ.js";import{n as t,o as n}from"./CdYrE8xL.js";async function r(r){let i=e(r);i!==`text`&&await n({themes:[t],langs:[i]}).catch(()=>void 0)}export{r as loadLanguageOf};
