@@ -4616,6 +4616,7 @@
         "size",
         "created",
         "unsaved",
+        "untold",
         "cancelled"
       ]
     },

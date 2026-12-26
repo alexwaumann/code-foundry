@@ -2,7 +2,7 @@
  * The requests to edit a file (file.open --edit) that a save of the user's answers, as the
  * daemon's internal/command/commands_file_ask.go: every request for the saved file records the
  * save (askSaved), and --tell ends that request and tells its thread, as the user, that the file
- * was saved. A thread that was not told is the result's warning.
+ * was saved. A thread that was not told is the result's warning, and its untold.
  */
 import { create } from "@bufbuild/protobuf";
 import { RemovedThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -74,8 +74,10 @@ export function answerAsks(world: World, res: InvokeOut, asks: readonly FileAsk[
   return out;
 }
 
+/** untold: the warning, and in the JSON too (FileWritten.untold), since a page is given that alone. */
 function untold(res: InvokeOut, why: string): InvokeOut {
-  return { ...res, warnings: [...(res.warnings ?? []), UNTOLD_WARNING + why] };
+  const written = JSON.parse(res.resultJson || "{}") as Record<string, unknown>;
+  return { ...res, resultJson: JSON.stringify({ ...written, untold: why }), warnings: [...(res.warnings ?? []), UNTOLD_WARNING + why] };
 }
 
 /** savedMessage: the path as the user sees it, relative to the tab's checkout when it has a project, and nothing from the file. */

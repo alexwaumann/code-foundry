@@ -1182,6 +1182,7 @@ FileWritten.Etag string `json:"etag"`
 FileWritten.Path string `json:"path"`
 FileWritten.Size int `json:"size"`
 FileWritten.Unsaved bool `json:"unsaved"`
+FileWritten.Untold string `json:"untold,omitempty"`
 type FolderRepository struct
 FolderRepository.Name string `json:"name"`
 FolderRepository.Path string `json:"path"`

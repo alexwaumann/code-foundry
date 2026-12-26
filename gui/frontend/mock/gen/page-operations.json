@@ -3691,6 +3691,11 @@
           "type": "boolean"
         },
         {
+          "name": "untold",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "cancelled",
           "type": "boolean",
           "optional": true

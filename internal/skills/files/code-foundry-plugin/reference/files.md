@@ -330,7 +330,9 @@ function Editor({ path }) {
   With nothing typed, `edit` is null then, and `Code` only shows the file. With text typed,
   `conflict` is "uneditable": `overwrite()` takes it, and `discard()` leaves no editor.
 - `save({ tell: location.ask.id })` answers a thread's request in the tab once the save stood,
-  and `save({ tell, saved: true })` when the user saved since, which writes nothing.
+  and `save({ tell, saved: true })` when the user saved since, which writes nothing. When the
+  thread could not be told, as the request had ended, the file is saved all the same, and the
+  result's `untold` says why: tell the user, since the thread is still waiting.
 - While `edit.revision` stays, the document is the user's, and a new `text` does not replace it.
   Another revision starts it over from `text`, with no undo: after `discard()`, `takeNewer()`, or a
   new version of a file with nothing typed in it.

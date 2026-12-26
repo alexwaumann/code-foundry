@@ -105,7 +105,7 @@ type FileWriteArgs struct {
 	Etag     string  `json:"etag,omitempty" doc:"The etag of the file that is there, from file.stat or file.read: it is replaced only while it has this one. Left out, a file that is there is not replaced."`
 	Create   bool    `json:"create,omitempty" doc:"Make a new file: anything at the path is an error, also a file that appears during the write."`
 	SaveAs   bool    `json:"saveAs,omitempty" doc:"Let the user pick the place in the Mac's save dialog, in the window in front. The dialog opens in path's folder with its name filled in, and asks the user before it replaces a file, so give no etag and no create. With text or contents only. Refused with no window open, and in a browser, which has no such dialog."`
-	Tell     string  `json:"tell,omitempty" doc:"The id of a thread's request to edit the file, the one in the tab's location (ask.id): once the save stood, its thread is told that the file was saved, and the request ends. With neither text nor contents. When it had ended, or the thread could not be told, the file is saved all the same and the result's warning says why."`
+	Tell     string  `json:"tell,omitempty" doc:"The id of a thread's request to edit the file, the one in the tab's location (ask.id): once the save stood, its thread is told that the file was saved, and the request ends. With neither text nor contents. When it had ended, or the thread could not be told, the file is saved all the same and the result's untold says why."`
 	Saved    bool    `json:"saved,omitempty" doc:"With tell: write nothing, since the user saved the file after the request (ask.saved), and tell while the file is still what that save left. Otherwise the error is changed, and nobody is told."`
 }
 
@@ -116,6 +116,7 @@ type FileWritten struct {
 	Size      int    `json:"size" doc:"In bytes."`
 	Created   bool   `json:"created" doc:"Nothing was there before."`
 	Unsaved   bool   `json:"unsaved" doc:"The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost."`
+	Untold    string `json:"untold,omitempty" doc:"With tell: why the thread that asked was not told, such as that its request had ended or the thread was archived. The file is saved all the same. Left out when it was told."`
 	Cancelled bool   `json:"cancelled,omitempty" doc:"With saveAs: the user closed the save dialog without saving. Nothing was written, and the rest is empty."`
 }
 
