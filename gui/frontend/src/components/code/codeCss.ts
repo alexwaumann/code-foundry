@@ -15,7 +15,7 @@
  * (components/code/fileFindPaint.ts); a `::highlight` rule applies only in its own tree,
  * so the thread find's tints (thread/find/find.css) are repeated for the shadow root. The
  * finder's text search preview paints there too, under its own names
- * (components/palette/textPreview.ts), with the thread search dialog's tints.
+ * (components/palette/previewPaint.ts), with the thread search dialog's tints.
  */
 export const CODE_SHADOW_CSS = `
 [data-content] { -webkit-user-select: text; user-select: text; cursor: text; }

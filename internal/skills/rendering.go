@@ -21,7 +21,7 @@ type Rendering struct {
 
 // Renderings is what the GUI renders for a thread's model to rely on. It is kept by hand: what
 // the window draws lives in the frontend, which the daemon cannot list. Keep it honest: check gui/frontend/src (components/thread/Code.tsx,
-// components/pr/Markdown.tsx, lib/inlineHtml.ts, lib/codeActions.ts, lib/pathChips.ts,
+// components/markdown/Markdown.tsx, lib/inlineHtml.ts, lib/codeActions.ts, lib/pathChips.ts,
 // components/thread/ToolDetail.tsx, components/files/) before adding or changing a line,
 // and say what does not render too.
 var Renderings = slices.Concat(renderings, pageLibrary(), renderingsAfter)

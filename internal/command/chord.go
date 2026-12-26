@@ -21,7 +21,7 @@ import (
 //   - the Wails app menu (gui/app.go appMenu): quit, hide, hide others, minimize, full
 //     screen. The menu's Close Window has no key equivalent: cmd+w is tab.close;
 //   - cmd+shift+c: the Pull request surface copies its link (COPY_LINK_CHORD in
-//     gui/frontend/src/components/pr/keys.ts). The surface handles it before the registry
+//     gui/frontend/src/lib/pr/keys.ts). The surface handles it before the registry
 //     while it has focus, so a command bound to it would never fire there.
 var ReservedChords = []string{
 	// viewActions

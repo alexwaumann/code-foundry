@@ -76,6 +76,9 @@ func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 		if err == nil {
 			return res.Msg, nil
 		}
+		if ctx.Err() != nil {
+			return nil, cl.interrupted(cmd, vals)
+		}
 		if connLost(ctx, err) {
 			return nil, fmt.Errorf("%s: %w", name, errConnLost)
 		}

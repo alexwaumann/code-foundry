@@ -3,7 +3,7 @@
 Status: design only, 2026-10-14. Companion to `BRIEF.md` (decisions), `ARCHITECTURE.md`
 (daemon, protocol, lifecycle) and `index.html` (mockups built from these primitives).
 Reference look: the MCP surface (`components/mcp/McpSurface.tsx`, sketch B), the
-Workspace and Linked PRs surfaces, `components/pr/tones.ts`, the settings editors.
+Workspace and Linked PRs surfaces, `lib/pr/tones.ts`, the settings editors.
 
 ## Summary
 
@@ -58,7 +58,7 @@ Workspace and Linked PRs surfaces, `components/pr/tones.ts`, the settings editor
 
 | Type | Shape | Rules |
 |---|---|---|
-| **tone** | `neutral` (default) · `muted` · `attention` · `error` · `ok` | amber = needs you, red = error. `ok` (emerald) is honoured only in pills and status glyphs, as MCP "Connected" and PR checks already do; on text, borders and buttons it renders neutral. Colours: `pr/tones.ts` `toneText`/`toneBadge`, MCP `PILL`/`DOT`; tokens `--amber`, `--red`, `--emerald`, `--muted-fg` in both schemes. |
+| **tone** | `neutral` (default) · `muted` · `attention` · `error` · `ok` | amber = needs you, red = error. `ok` (emerald) is honoured only in pills and status glyphs, as MCP "Connected" and PR checks already do; on text, borders and buttons it renders neutral. Colours: `lib/pr/tones.ts` `toneText`/`toneBadge`, MCP `PILL`/`DOT`; tokens `--amber`, `--red`, `--emerald`, `--muted-fg` in both schemes. |
 | **status** | `ok` · `failed` · `attention` · `running` · `pending` · `skipped` · `off` | Host maps to look. Dot style (rows, default): emerald / red / amber dot, `LoaderCircle` spin, muted/60 dot, hollow ring, hollow ring. Icon style (chips, step lists): `CircleCheck` emerald, `CircleX` red, `TriangleAlert` amber, `LoaderCircle` spin muted, `CircleDashed` muted, `CircleSlash` muted, `Ban` muted. |
 | **glyph** | `{status}` or `{icon, tone}` | `icon` is a kebab lucide name from a host allowlist (~60: workflow, key-round, git-pull-request, external-link, refresh-cw, square, rotate-ccw, send, copy, log-in, log-out, server, database, clock, timer, hourglass, shield-check, …); unknown names render `Circle`. No custom SVG (iframe tier). |
 | **inline** | `{text}` or `{spans: [{text \| time, tone, mono, strong, url}]}` | Used where content may mix tones, links or ticking times: header trailing/subline, row line2/trailing/title_meta, pair values, chip meta, text, notice body. Plain `string` everywhere else (labels, titles). A span with `url` is a link (http/https only), opened by the host (`url.open`). |
@@ -112,7 +112,7 @@ Need column: **all** = every tool-panel UI needs it; **J** = Jenkins only; **A**
 | 2 | markdown | all | v1 | `pr/Markdown` (raw HTML as text; links via `url.open`) |
 | 3 | pairs | all | v1 | `<dl>` grid like `thread/rows.tsx` question detail |
 | 4 | list | all | v1 | MCP card header row + `workspace` member rows; `pr/VirtualStack` over 40 rows |
-| 5 | chips | J | v1 | new; tones from `pr/tones.ts`, icons lucide |
+| 5 | chips | J | v1 | new; tones from `lib/pr/tones.ts`, icons lucide |
 | 6 | log | J (most tool UIs) | v1 | new; `font-mono` block in the terminal palette (`thread.css`), `CopyButton` |
 | 7 | actions | all | v1 | flex-wrap row of `ui/button` xs |
 | 8 | progress | A | v1 | new (`role="progressbar"`, as `update/UpdateDialog`) |

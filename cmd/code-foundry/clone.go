@@ -56,9 +56,17 @@ func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContex
 		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
 		return f
 	}
+	failed := func(err error) error {
+		if ctx.Err() != nil {
+			// The daemon's clone follows the stream: it stops, and removes what it had
+			// cloned (internal/store/clone).
+			return cl.failedWith(name, pageapi.Cancelled, "stopped here; the clone stops with it and removes what it had cloned, unless it was done already")
+		}
+		return cl.invokeFailed(name, err)
+	}
 	stream, err := c.Project.Clone(ctx, connect.NewRequest(&v1.CloneProjectRequest{Owner: owner, Name: repoName}))
 	if err != nil {
-		return cl.invokeFailed(name, err)
+		return failed(err)
 	}
 	defer func() { _ = stream.Close() }()
 	out := progressPrinter{w: cl.stderr, live: cl.interactive != nil && cl.interactive()}
@@ -73,7 +81,7 @@ func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContex
 	}
 	out.end()
 	if err := stream.Err(); err != nil {
-		return cl.invokeFailed(name, err)
+		return failed(err)
 	}
 	if project == nil {
 		return errors.New(name + ": the clone ended without a project")

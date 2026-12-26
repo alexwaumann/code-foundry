@@ -55,7 +55,7 @@
  * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
  * not what is only away for now.
  *
- * An action that wrote a file (file.write) is shown to the user too, with a way to the file
+ * An action that wrote a file (file.write, page.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
  *
  * Page storage: `cf:ready` carries the stored map and every `cf:store` goes to the daemon: the

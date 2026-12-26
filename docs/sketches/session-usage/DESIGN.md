@@ -44,7 +44,7 @@ One counter set per (session, model, tier, speed, UTC day). Day granularity is w
 and is the only grain that cannot be derived from a coarser one; totals are sums.
 
 ```go
-// internal/store/session/usage.go
+// internal/store/thread/usage.go
 
 // UsageBucket is the token counters for one model on one UTC day of one session.
 type UsageBucket struct {
@@ -115,7 +115,7 @@ adds to a cached value from a partial read. That one invariant makes restarts, r
 and forks safe.
 
 ```go
-// internal/store/session/usage.go
+// internal/store/thread/usage.go
 
 // usageRecord is the subset of an assistant record that usage counting reads.
 type usageRecord struct {

@@ -1,5 +1,5 @@
 /**
- * A page wrote a file (file.write): the path goes back to the page, and the app shows the
+ * A page wrote a file (file.write, page.export): the path goes back to the page, and the app shows the
  * user where it went, with a way to it. The bridge host calls this after each action of a page's
  * that succeeded (stores/bridgeHost.ts); only an action that names a written file in its result
  * shows anything.
@@ -12,7 +12,7 @@ import { openFileInPanel } from "./filePanel";
 import { useThreadsStore } from "./threads";
 
 /** The actions whose result's `path` is a file the page just wrote. */
-const WRITES_A_FILE: ReadonlySet<string> = new Set(["file.write"]);
+const WRITES_A_FILE: ReadonlySet<string> = new Set(["file.write", "page.export"]);
 
 /** The written file's absolute path in a writing action's result, or "". */
 export function savedPath(action: string, data: unknown): string {

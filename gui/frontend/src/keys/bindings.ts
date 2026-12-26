@@ -322,7 +322,7 @@ function fileCommand(e: KeyboardEvent, target: Element | null, code: boolean, ch
 
 /**
  * The command of pageScoped this chord runs in a plugin's page. The page's own keys come over
- * the port (components/plugin/usePageFind.ts); the keymap has those pressed with the keyboard on
+ * the port (components/plugin/usePageFind.tsx); the keymap has those pressed with the keyboard on
  * the page's tab but not in a text field there.
  */
 export function pageCommand(chord: string): CommandView | undefined {
@@ -560,7 +560,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
     toggleHelp("shortcuts");
     return true;
   },
-  // Window-local: this window's own focus history (shell/focusHistory.ts; the CLI's view.back
+  // Window-local: this window's own focus history (stores/focusHistory.ts; the CLI's view.back
   // and view.forward reach every window through ShowView).
   "view.back": () => {
     historyCommand(-1);
