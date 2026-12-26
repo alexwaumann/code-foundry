@@ -18,6 +18,7 @@
  *
  * What the plugins' pages show and do is mock/plugins.ts; the registry is mock/pluginRegistry.ts.
  */
+import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { posix } from "node:path";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -40,6 +41,7 @@ import {
 } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { Command } from "../src/pagelib/operations";
 import { viewRoles } from "../src/api/viewRoles";
+import { bundledPlugin, isBundled } from "./bundled";
 import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
@@ -187,7 +189,8 @@ interface InstallRecord {
   source: string;
   version: string;
   sha256: string;
-  installedAt: Date;
+  /** None for a bundled package, which comes with the app (bundle.record). */
+  installedAt: Date | null;
 }
 
 /** The plugin's row: consent and where the consent belongs; it outlives an uninstall until a purge. */
@@ -206,7 +209,8 @@ interface Found {
 }
 
 /** The built-in views by kind, as internal/store/plugin's builtin.go has them: empty until a view's
- * built-in replaces its original. A package named here is always on, asks nothing and stays. */
+ * built-in replaces its original. A package named here is always on, asks nothing and stays; one in
+ * plugins/bundled is there from the start (bundledBuiltIns). */
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = {};
 
 /** The surfaces of a package that are built-ins, with their views. */
@@ -394,14 +398,45 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     base(watcher, { pid: 48344, install: reg(FIXTURE_REGISTRY, "0.0.9") }),
     ...fillers.map(([m, source], i) => base(m, { pid: 48400 + i, install: reg(source, m.version) })),
   ];
+  plugins.push(...bundledBuiltIns(new Set(plugins.map((p) => p.name))).map((m) => base(m, { protocol: m.protocol ?? 1, install: bundledRecord(m) })));
   // A plugin that has started keeps what its initialize answered.
   const rows = new Map<string, Row>();
   for (const p of plugins) {
-    if (!p.enabled) continue;
+    // A built-in asks nothing (bundled.go includeBuiltIn).
+    if (!p.enabled || p.install?.kind === "bundled") continue;
     const origin = p.dev ? `path:${p.devPath}` : `registry:${p.install?.source ?? ""}`;
     rows.set(p.name, { consentedAt: new Date(started.getTime() - 86_400_000), origin });
   }
   return { plugins, rows };
+}
+
+/** What a bundled package's install says (bundle.record). */
+const bundledRecord = (m: Manifest): InstallRecord => ({ kind: "bundled", source: "Code Foundry", version: m.version, sha256: "", installedAt: null });
+
+/**
+ * The packages of the built-in views that come with the app (bundled.go includeBuiltIn): read from
+ * plugins/bundled/<name> as built, always there, on and with nothing to consent to. `seeded`: the
+ * mock's own plugins, of which a test may name one as a built-in instead.
+ */
+function bundledBuiltIns(seeded: ReadonlySet<string>): Manifest[] {
+  const names = new Set(Object.values(mockBuiltIns).map((b) => b.package));
+  return [...names].filter((name) => !seeded.has(name) && isBundled(name)).map(bundledManifest);
+}
+
+/** A bundled package's plugin.json, as the store reads it. */
+function bundledManifest(name: string): Manifest {
+  return readManifest(bundledPlugin(name)["plugin.json"] ?? "").m;
+}
+
+/** A bundled package's files, as pageView takes them, and the package session they make: the same files, the same session. */
+function bundledPackage(name: string): { files: Record<string, Uint8Array>; session: string } {
+  const encoder = new TextEncoder();
+  const hash = createHash("sha256");
+  const files = Object.fromEntries(Object.entries(bundledPlugin(name)).sort(([a], [b]) => a.localeCompare(b)).map(([path, text]) => {
+    hash.update(`${path}\0${text}\0`);
+    return [path, encoder.encode(text)];
+  }));
+  return { files, session: `${name}-${hash.digest("hex").slice(0, 16)}` };
 }
 
 /** Secrets the plugins keep in the Keychain, names only (PluginService.ListSecrets). */
@@ -644,7 +679,7 @@ export class MockPlugins {
       enabled: p.enabled,
       dev: p.dev,
       devPath: p.devPath,
-      dir: p.dev ? p.devPath : this.link(p.name),
+      dir: p.install?.kind === "bundled" ? "" : p.dev ? p.devPath : this.link(p.name),
       lastError: p.loadErr || p.lastError,
       issues: [...(p.warnings ?? []), ...predicateIssues(m)],
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
@@ -693,7 +728,9 @@ export class MockPlugins {
         })),
         subscribeLine: wakeSubscribeLine(p.name, w),
       })),
-      ...(p.install ? { install: { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, installedAt: timestampFromDate(p.install.installedAt) } } : {}),
+      ...(p.install
+        ? { install: { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, ...(p.install.installedAt ? { installedAt: timestampFromDate(p.install.installedAt) } : {}) } }
+        : {}),
       ...(p.dev
         ? { devWatch: p.devWatch, devBuild: { command: devBuildCommand(p.devBuild), state: PluginDevBuildState.UNSPECIFIED, exitCode: 0 } }
         : {}),
@@ -1168,6 +1205,8 @@ export class MockPlugins {
 
   /** discover's view of p's folder: its manifest and load error, or null when the folder is gone. */
   private found(p: MockPlugin): Found | null {
+    // A bundled package is the app's, read as it is built.
+    if (p.install?.kind === "bundled") return { m: bundledManifest(p.name), err: "" };
     const dir = p.dev ? p.devPath : this.link(p.name);
     const src = this.deps.pluginSource?.(dir) ?? "seed";
     if (src === "gone") return null;
@@ -1874,8 +1913,10 @@ export class MockPlugins {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (frontendOnly(p.manifest)) {
         const context = i.told ?? (i.view.threadId ? { threadId: i.view.threadId } : {});
-        const dir = p.dev ? p.devPath : this.link(p.name);
-        i.view.extras = { ...pageView(s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, this.deps.diskFiles?.(dir) ?? {}), preferencesId: `page:${i.key}` };
+        const { files, session } = p.install?.kind === "bundled"
+          ? bundledPackage(p.name)
+          : { files: this.deps.diskFiles?.(p.dev ? p.devPath : this.link(p.name)) ?? {}, session: `${p.name}-${String(p.startedAt?.getTime())}` };
+        i.view.extras = { ...pageView(s.entry ?? "", context, session, files), preferencesId: `page:${i.key}` };
         i.view.pageErrors = [];
         i.view.show({ key: s.id, title: s.title, summary: `${displayName(p.manifest)} ${p.manifest.version}` });
       } else i.view.open(backendOf({ name: p.name, displayName: displayName(p.manifest), version: p.manifest.version }, s));
@@ -2023,6 +2064,8 @@ export class MockPlugins {
         if (p.state === PluginState.RUNNING) this.openView(inst);
       }
     }
+    // A bundled package is read as built: a page that opened before an edit to it opens again with the edit (a reload in `make drive`).
+    if (p.install?.kind === "bundled" && inst.view.phase === SurfacePhase.LIVE && inst.view.extras.frontend?.packageSession !== bundledPackage(p.name).session) this.openView(inst);
     if (inst.grace) clearTimeout(inst.grace);
     inst.grace = null;
     inst.watchers++;
