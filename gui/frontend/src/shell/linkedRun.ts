@@ -6,9 +6,11 @@
 import { notify } from "@/lib/notify";
 import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
+import { pressComparison } from "@/stores/diffPrefetch";
 import { focusTabAndKeyboard } from "./commands";
+import { threadTarget } from "./host";
 import { newFreeTerminalTab, newTerminalTab, openTerminalIn } from "./terminalActions";
-import type { LinkedAction } from "./linked";
+import type { LinkedAction, ThreadSurfaceItem } from "./linked";
 
 export async function runLinked(a: LinkedAction): Promise<void> {
   if ("focus" in a) {
@@ -26,4 +28,13 @@ export async function runLinked(a: LinkedAction): Promise<void> {
     return;
   }
   await runCommandForResult(a.run, a.args, { quiet: true, ...(a.thread ? { ctx: getUiContext({ kind: "thread", id: a.thread }) } : {}) });
+}
+
+/**
+ * The pointer pressed a thread's surface in a menu: a diff of one of its checkouts, which its pick
+ * opens, compares from now (stores/diffPrefetch.ts). Nothing for one whose tab is open: the pick
+ * only shows it.
+ */
+export function pressLinked(thread: string, item: ThreadSurfaceItem): void {
+  if (item.kind === "diff" && !item.openTab && item.path) pressComparison({ project: item.projectId, worktree: item.path }, threadTarget(thread));
 }

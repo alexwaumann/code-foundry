@@ -7,6 +7,7 @@ import { createdUnder } from "@/lib/inSidebar";
 import { useThreadCheckouts } from "@/components/thread/useThreadCheckouts";
 import { newTerminalAction, spaceChoices, spaceTabs, surfaceAction, threadSurfaces, type LinkedAction, type ThreadSurfaceItem } from "@/shell/linked";
 import { moveThreadToSpace, moveToNewSpace } from "@/shell/spaceActions";
+import { pressLinked } from "@/shell/linkedRun";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
 import { useLayoutStore, useTab, type TabEntry } from "@/stores/layout";
 import { useProjectsStore } from "@/stores/projects";
@@ -64,10 +65,10 @@ function TabLabel({ tabId }: { tabId: string }) {
   );
 }
 
-function SurfaceItem({ item, kit, onPick }: { item: ThreadSurfaceItem; kit: MenuKit; onPick: () => void }) {
+function SurfaceItem({ item, kit, onPick, onPress }: { item: ThreadSurfaceItem; kit: MenuKit; onPick: () => void; onPress?: () => void }) {
   const DiffIcon = shellSurfaceOf("diff").icon;
   return (
-    <kit.Item onSelect={onPick} data-testid="thread-surface-item" data-kind={item.kind} data-key={item.key} data-open={item.openTab ? "" : undefined}>
+    <kit.Item onSelect={onPick} onPointerDown={onPress} data-testid="thread-surface-item" data-kind={item.kind} data-key={item.key} data-open={item.openTab ? "" : undefined}>
       {item.kind === "terminal" || item.kind === "tab" ? (
         <TabLabel tabId={item.tabId} />
       ) : (
@@ -117,6 +118,9 @@ export function ThreadSurfaceItems({
           kit={kit}
           onPick={() => {
             onPick(surfaceAction(threadId, item, pane));
+          }}
+          onPress={() => {
+            pressLinked(threadId, item);
           }}
         />
       ))}
