@@ -19,10 +19,12 @@ import (
 //   - What an event leads to (routing, debounce, stream paths) runs on the test's own
 //     event source (fakestream_test.go), so it never waits on fseventsd.
 //   - That a real FSEvents stream over the store's roots delivers, and that its real
-//     flags work with the store, runs on a streamRecorder. What waits on an event has no
-//     limit: fseventsd serves the whole Mac, and one that is behind delivers an event a
-//     minute late, but does deliver it. A hang in waitDelivered or waitForLate is an event
-//     that never came.
+//     flags work with the store, runs on a streamRecorder. fseventsd serves the whole Mac:
+//     one that is behind delivers an event minutes late (a stream stood still for 2m15s),
+//     out of order, and one in a bad state (after its event table overflowed) drops some
+//     without a flag. So a test writes again until an event comes where what it checks
+//     allows that (writeUntilDelivered, catchUp), and otherwise waits up to lateMost and
+//     says which of the two failed: fseventsd or the store.
 
 // fseventsTests is the name of every test on a real FSEvents stream. make check runs them in a
 // step of their own, first and alone (fsevents-test in the Makefile): fseventsd serves the whole
@@ -156,6 +158,18 @@ func (r *streamRecorder) source(paths []string, events chan []fsevents.Event) (f
 	}, nil
 }
 
+// lateMost is how long a wait on a real event lasts: more than the longest late event seen
+// (2m15s), and within the step's go test -timeout. rewriteEvery is how often a test that can
+// write again does.
+const (
+	lateMost     = 3 * time.Minute
+	rewriteEvery = 5 * time.Second
+)
+
+// eventLost is what a failure says when fseventsd delivered nothing.
+const eventLost = "fseventsd delivered nothing, so the store was never asked to act. A file event service that is " +
+	"behind or in a bad state (its event table overflowed) drops events without a flag; this is the Mac, not the branch"
+
 // mark is a position in the delivery log: waitDelivered looks only after it.
 func (r *streamRecorder) mark() int {
 	r.mu.Lock()
@@ -181,36 +195,84 @@ func (r *streamRecorder) waitRunning(t *testing.T, what string, pred func([]stri
 	}
 }
 
+// deliveredSince reports whether the stream has delivered an event since mark for which
+// match is true.
+func (r *streamRecorder) deliveredSince(mark int, match func(path string) bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.log[mark:], match)
+}
+
 // waitDelivered waits until the stream has delivered an event for each of paths since
-// mark, however long fseventsd takes.
+// mark, for at most lateMost: for writes that cannot be made again without changing what
+// the test checks.
 func (r *streamRecorder) waitDelivered(t *testing.T, mark int, paths ...string) {
 	t.Helper()
 	start := time.Now()
 	for {
-		r.mu.Lock()
-		missing := slices.ContainsFunc(paths, func(p string) bool { return !slices.Contains(r.log[mark:], p) })
-		r.mu.Unlock()
-		if !missing {
+		var missing []string
+		for _, p := range paths {
+			if !r.deliveredSince(mark, func(d string) bool { return d == p }) {
+				missing = append(missing, p)
+			}
+		}
+		if len(missing) == 0 {
 			t.Logf("FSEvents delivered %d paths in %v", len(paths), time.Since(start).Round(time.Millisecond))
 			return
+		}
+		if time.Since(start) > lateMost {
+			t.Fatalf("no event for %s in %v: %s", strings.Join(missing, ", "), lateMost, eventLost)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
 }
 
-// catchUp writes a probe file in dir (inside the stream, where no route acts on it) and
-// waits for its event. FSEvents delivers a stream's events in order, so every change
-// made before it, the fixture's setup included, has been delivered by then: a late
-// event from the setup cannot stand in for the test's own.
+// writeUntilDelivered writes content to p, and again every rewriteEvery, until the stream
+// delivers an event for p, for at most lateMost: each write is another chance for an event
+// that fseventsd may drop.
+func (r *streamRecorder) writeUntilDelivered(t *testing.T, p, content string) {
+	t.Helper()
+	r.writeUntilOne(t, func(int) string { writeFile(t, p, content); return p })
+}
+
+// writeUntilOne calls write, which writes a file and returns its path, every rewriteEvery
+// until the stream has delivered an event for one of the paths written, for at most lateMost.
+func (r *streamRecorder) writeUntilOne(t *testing.T, write func(n int) string) {
+	t.Helper()
+	mark := r.mark()
+	start := time.Now()
+	written := map[string]bool{}
+	for n := 1; ; n++ {
+		written[write(n)] = true
+		next := time.Now().Add(rewriteEvery)
+		for time.Now().Before(next) {
+			if r.deliveredSince(mark, func(d string) bool { return written[d] }) {
+				t.Logf("FSEvents delivered one of %d writes in %v", n, time.Since(start).Round(time.Millisecond))
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if time.Since(start) > lateMost {
+			t.Fatalf("no event for %d writes in %v: %s", n, lateMost, eventLost)
+		}
+	}
+}
+
+// catchUp writes a probe file in dir (inside the stream, where no route acts on it), a new
+// one each rewriteEvery, until the stream delivers one: the stream watches dir and delivers.
+// It does not show that the setup's events have all come: under load fseventsd delivers out
+// of order (one 33 s late, after events written 30 s after it) and drops some. What a late
+// setup event could stand in for, each test checks itself.
 func (r *streamRecorder) catchUp(t *testing.T, dir string) {
 	t.Helper()
-	r.mu.Lock()
-	r.probes++
-	p := filepath.Join(dir, fmt.Sprintf("cf-probe-%d", r.probes))
-	r.mu.Unlock()
-	mark := r.mark()
-	writeFile(t, p, "probe\n")
-	r.waitDelivered(t, mark, p)
+	r.writeUntilOne(t, func(int) string {
+		r.mu.Lock()
+		r.probes++
+		p := filepath.Join(dir, fmt.Sprintf("cf-probe-%d", r.probes))
+		r.mu.Unlock()
+		writeFile(t, p, "probe\n")
+		return p
+	})
 }
 
 // A real FSEvents stream over the store's roots delivers an edit anywhere in a worktree:
@@ -240,11 +302,11 @@ func TestFSEventsNestedEdits(t *testing.T) {
 	rec.waitRunning(t, "the hand-made worktree", func(p []string) bool { return slices.Contains(p, hand) })
 	rec.catchUp(t, filepath.Join(f.project, ".git"))
 
+	// The event that matters is the test's own for p, so a late setup event cannot stand in
+	// for it; Modified is 1 only once p is written, so one can at most bring the refresh on.
 	for _, wt := range []string{f.project, managed.Path, hand} {
 		p := filepath.Join(wt, "sub", "x.txt")
-		mark := rec.mark()
-		writeFile(t, p, "changed in "+wt+"\n")
-		rec.waitDelivered(t, mark, p)
+		rec.writeUntilDelivered(t, p, "changed in "+wt+"\n")
 		h.waitForLate("the store's refresh after the nested edit in "+wt, worktreeUpdated(wt, func(w Worktree) bool { return w.Status.Modified == 1 }))
 	}
 }
@@ -458,8 +520,12 @@ func TestFSEventsMissingProjectReturn(t *testing.T) {
 			}
 			rec.waitRunning(t, "the project", func(p []string) bool { return slices.Contains(p, dir) })
 			rec.catchUp(t, filepath.Join(dir, ".git"))
+			// A move or a clone cannot be made again, so these wait. The error needs dir gone and
+			// the recovery dir back, so no late event can bring either before its step; that the
+			// recovery came from the return's own event, and not a late one from before, is checked.
+			mark := rec.mark()
 			tt.away(t, f, dir)
-			h.waitForLate("project error", func(ev Event) bool {
+			waitAround(t, h, rec, mark, dir, "project error", func(ev Event) bool {
 				u, ok := ev.(ProjectUpdated)
 				return ok && u.Project.ID == r.ID && u.Project.Error != ""
 			})
@@ -468,12 +534,44 @@ func TestFSEventsMissingProjectReturn(t *testing.T) {
 			// to watch the path again, and a return within that moment is never reported. An event
 			// delivered after the report comes once it watches.
 			rec.catchUp(t, wtRoot)
+			mark = rec.mark()
 			tt.back(t, f, dir)
-			h.waitForLate("project recovered", func(ev Event) bool {
+			waitAround(t, h, rec, mark, dir, "project recovered", func(ev Event) bool {
 				u, ok := ev.(ProjectUpdated)
 				return ok && u.Project.ID == r.ID && u.Project.Error == "" && len(u.Project.Worktrees) == 1
 			})
+			if !rec.deliveredSince(mark, around(dir)) {
+				t.Fatalf("the project recovered with no event at %s since it came back: a late event from before stood in for the return's", dir)
+			}
 		})
+	}
+}
+
+// around matches a path at dir, inside it, or above it.
+func around(dir string) func(string) bool {
+	return func(p string) bool {
+		return p == dir || strings.HasPrefix(p, dir+"/") || strings.HasPrefix(dir, p+"/")
+	}
+}
+
+// waitAround waits up to lateMost for an event of the store's that pred matches, after a
+// change at dir that the test cannot make again. Its failure says whether fseventsd delivered
+// an event around dir since mark.
+func waitAround(t *testing.T, h *harness, rec *streamRecorder, mark int, dir, what string, pred func(Event) bool) {
+	t.Helper()
+	deadline := time.After(lateMost)
+	for {
+		select {
+		case ev := <-h.sub.C():
+			if pred(ev) {
+				return
+			}
+		case <-deadline:
+			if rec.deliveredSince(mark, around(dir)) {
+				t.Fatalf("no %s in %v, though FSEvents delivered an event at %s", what, lateMost, dir)
+			}
+			t.Fatalf("no %s in %v, and no event at %s: %s", what, lateMost, dir, eventLost)
+		}
 	}
 }
 
