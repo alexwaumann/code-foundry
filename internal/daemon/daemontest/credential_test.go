@@ -274,9 +274,9 @@ func TestAThreadsCredential(t *testing.T) {
 	})
 
 	t.Run("a procedure that the CLI does not need", func(t *testing.T) {
-		_, err := as.Plugin.ListSecrets(t.Context(), connect.NewRequest(&v1.ListPluginSecretsRequest{Name: "any"}))
+		_, err := as.Plugin.ReportPageErrors(t.Context(), connect.NewRequest(&v1.ReportPageErrorsRequest{}))
 		if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "code-foundry commands") {
-			t.Errorf("Plugin.ListSecrets: %v", err)
+			t.Errorf("Plugin.ReportPageErrors: %v", err)
 		}
 	})
 }

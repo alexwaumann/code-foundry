@@ -2007,6 +2007,7 @@ PluginOffer.Bundled bool `json:"bundled,omitempty"`
 PluginOffer.Description string `json:"description,omitempty"`
 PluginOffer.DisplayName string `json:"displayName"`
 PluginOffer.InstalledFrom string `json:"installedFrom,omitempty"`
+PluginOffer.InstalledVersion string `json:"installedVersion,omitempty"`
 PluginOffer.MinHostVersion string `json:"minHostVersion,omitempty"`
 PluginOffer.Name string `json:"name"`
 PluginOffer.NeedsHost *PluginHostNeed `json:"needsHost,omitempty"`

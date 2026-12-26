@@ -16,6 +16,6 @@ describe("runPageAction", () => {
       },
     });
     expect(await runPageAction("w", "ask-main")).toEqual({ ok: true, data: null });
-    expect(actOnSurface).toHaveBeenCalledWith({ instance: "hello/demo/pr:o/r#1", version: 2, action: "ask-main", context });
+    expect(actOnSurface).toHaveBeenCalledWith({ plugin: "hello", surface: "demo", instance: "hello/demo/pr:o/r#1", version: 2, action: "ask-main", context });
   });
 });

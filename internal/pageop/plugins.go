@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -24,8 +23,17 @@ func init() {
 
 // Plugins is the plugin store, as the app's windows ask it and itself.
 type Plugins struct {
-	codefoundryv1connect.PluginServiceHandler
+	PluginService
 	Store PluginStore
+}
+
+// PluginService is what the app's plugin service answers (*api.Plugin), which no RPC serves:
+// these reads are the way to it.
+type PluginService interface {
+	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
+	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
+	Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error)
+	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 }
 
 // PluginStore is what the service does not tell a reader (*plugin.Manager).
@@ -363,7 +371,9 @@ func (p pluginSearch) Read(ctx context.Context, a pageapi.PluginSearchArgs) (out
 	}
 	entries, err := allSameFields[pageapi.PluginOffer](res.GetEntries())
 	out.Entries = []pageapi.PluginOffer{}
-	for _, e := range entries {
+	for i, e := range entries {
+		// The message has the installed plugin whole: of it the offer says the version.
+		e.InstalledVersion = res.GetEntries()[i].GetInstalled().GetVersion()
 		if matchesWords(a.Query, e.Name, e.DisplayName, e.Description) {
 			out.Entries = append(out.Entries, e)
 		}

@@ -6005,6 +6005,8 @@ declare module "@cf/view" {
       available: boolean;
       /** other-source: one of this name is installed from somewhere else. */
       relation: PluginRelation;
+      /** Of the installed one of this name. Left out when none is. */
+      installedVersion?: string;
       updateAvailable?: boolean;
       /** Where, if relation is other-source. */
       installedFrom?: string;

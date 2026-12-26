@@ -208,6 +208,8 @@ export async function runPageAction(watchKey: string, key: string): Promise<Page
   const pending = beginPending(watchKey, key);
   try {
     await actOnSurface({
+      plugin: e.plugin,
+      surface: e.surface,
       instance: e.instance,
       version: e.version,
       action: key,

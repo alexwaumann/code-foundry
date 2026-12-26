@@ -45,12 +45,12 @@ func newSurfaceServer(t *testing.T) (*Plugin, *plugintest.Surfaces, codefoundryv
 var helloRef = &v1.SurfaceRef{Plugin: "hello", Surface: "main", Context: &v1.UiContext{ActiveThreadId: "s-1"}}
 
 func TestPluginListSurfaceAvailability(t *testing.T) {
-	h, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	p := helloPlugin()
 	p.Enabled = true
 	h.store.(*plugintest.Fake).Put(p)
 	surfaces.Why = "it shows a thread"
-	list, err := c.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{}))
+	list, err := h.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,12 +60,12 @@ func TestPluginListSurfaceAvailability(t *testing.T) {
 		t.Errorf("surface %v", s)
 	}
 	surfaces.Unknown = map[string]bool{"hello/main": true}
-	list, _ = c.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{}))
+	list, _ = h.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{}))
 	if s := list.Msg.GetPlugins()[0].GetSurfaces()[0]; s.GetAvailable() || !s.GetUnknown() {
 		t.Errorf("a clause not known yet: %v", s)
 	}
 	surfaces.Available["hello/main"] = true
-	list, _ = c.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{Context: &v1.UiContext{ActiveThreadId: "s-1"}}))
+	list, _ = h.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{Context: &v1.UiContext{ActiveThreadId: "s-1"}}))
 	if s := list.Msg.GetPlugins()[0].GetSurfaces()[0]; !s.GetAvailable() {
 		t.Errorf("surface %v", s)
 	}
@@ -115,7 +115,7 @@ func TestWatchSurface(t *testing.T) {
 }
 
 func TestGetSurfaceAndAct(t *testing.T) {
-	h, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -137,7 +137,7 @@ func TestGetSurfaceAndAct(t *testing.T) {
 		t.Errorf("get %v", res)
 	}
 
-	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Action: "go"}))
+	act, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Action: "go"}))
 	if err != nil || act.Msg.GetVersion() != 2 {
 		t.Fatalf("act %v %v", act, err)
 	}
@@ -146,20 +146,20 @@ func TestGetSurfaceAndAct(t *testing.T) {
 		t.Errorf("act request %+v", got)
 	}
 	surfaces.ActErr = fmt.Errorf("%w: it broke", plugin.ErrPluginRefused)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("plugin error: %v", err)
 	}
 	surfaces.ActErr = fmt.Errorf("%w: gone", plugin.ErrFailedPrecondition)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("precondition: %v", err)
 	}
 	// The plugin did not answer in time, or stopped while it had the act.
 	surfaces.ActErr = fmt.Errorf("plugin hello did not answer within 10s: %w", context.DeadlineExceeded)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeDeadlineExceeded {
+	if _, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeDeadlineExceeded {
 		t.Errorf("timeout: %v", err)
 	}
 	surfaces.ActErr = fmt.Errorf("plugin hello stopped while handling the action: %w", plugin.ErrUnavailable)
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeUnavailable {
+	if _, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Action: "go"})); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Errorf("stopped: %v", err)
 	}
 }
@@ -195,8 +195,8 @@ func TestGetSurfaceSettles(t *testing.T) {
 }
 
 func TestSurfacesUnimplemented(t *testing.T) {
-	_, _, c := newPluginServer(t)
-	_, err := c.Act(context.Background(), connect.NewRequest(&v1.SurfaceActRequest{}))
+	_, h, _ := newPluginServer(t)
+	_, err := h.Act(context.Background(), connect.NewRequest(&v1.SurfaceActRequest{}))
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeUnimplemented {
 		t.Errorf("act without surfaces: %v", err)
@@ -265,7 +265,7 @@ func testSurfaceDown(t *testing.T, cached bool) {
 
 // GetSurface and Act settle a watched dev plugin first; a failed build is the answer.
 func TestSurfaceDevSettle(t *testing.T) {
-	h, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -274,7 +274,7 @@ func TestSurfaceDevSettle(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "build failed: code-foundry plugin logs hello") {
 		t.Errorf("get: %v", err)
 	}
-	if _, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: "hello/main/thread:s-1", Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: "hello/main/thread:s-1", Action: "go"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("act: %v", err)
 	}
 	if got := surfaces.Settles(); fmt.Sprint(got) != "[hello hello]" || surfaces.Watches() != 0 || len(surfaces.Acts()) != 0 {

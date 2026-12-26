@@ -86,9 +86,9 @@ func TestPluginRegistryService(t *testing.T) {
 		Registries: []registry.Status{{URL: "https://github.com/o/reg", Plugins: 1, Cached: true, FetchedAt: time.Unix(20, 0)}},
 	}}
 	f.Put(installed)
-	h, c := newRegistryServer(t, f)
+	h, _ := newRegistryServer(t, f)
 
-	br, err := c.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: true}))
+	br, err := h.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestPluginRegistryService(t *testing.T) {
 		t.Errorf("registry = %v", r)
 	}
 	// The plugin carries its install record and offer.
-	list, _ := c.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
+	list, _ := h.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
 	p := list.Msg.GetPlugins()[0]
 	if p.GetInstall().GetKind() != "registry" || p.GetInstall().GetSha256() != "abc" || !p.GetUpdateAvailable() || p.GetUpdateVersion() != "0.2.0" {
 		t.Errorf("plugin = %v", p)
@@ -138,7 +138,7 @@ func TestPluginRegistryService(t *testing.T) {
 	}
 
 	// A store without the registry half answers Unimplemented.
-	_, plain := newRegistryServer(t, plugintest.New(nil))
+	plain, _ := newRegistryServer(t, plugintest.New(nil))
 	if _, err := plain.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("plain browse err = %v", err)
 	}

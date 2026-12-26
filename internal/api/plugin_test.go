@@ -51,7 +51,7 @@ func TestPluginService(t *testing.T) {
 	ctx := context.Background()
 	fake.Put(helloPlugin())
 
-	list, err := c.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
+	list, err := h.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestPluginService(t *testing.T) {
 
 	fake.AddLog("hello", plugin.LogLine{Seq: 1, Time: time.UnixMilli(5), Source: "stderr", Text: "a"},
 		plugin.LogLine{Seq: 2, Time: time.UnixMilli(6), Source: "log", Level: "info", Text: "b"})
-	logs, err := c.Logs(ctx, connect.NewRequest(&v1.PluginLogsRequest{Name: "hello", Lines: 1}))
+	logs, err := h.Logs(ctx, connect.NewRequest(&v1.PluginLogsRequest{Name: "hello", Lines: 1}))
 	if err != nil || len(logs.Msg.GetLines()) != 1 || logs.Msg.GetLines()[0].GetText() != "b" || logs.Msg.GetPath() != "/logs/hello.log" {
 		t.Fatalf("Logs = %v, %v", logs, err)
 	}
@@ -104,7 +104,7 @@ func TestPluginService(t *testing.T) {
 	}
 
 	fake.PutSecret("hello", "token")
-	sec, err := c.ListSecrets(ctx, connect.NewRequest(&v1.ListPluginSecretsRequest{Name: "hello"}))
+	sec, err := h.ListSecrets(ctx, connect.NewRequest(&v1.ListPluginSecretsRequest{Name: "hello"}))
 	if err != nil || len(sec.Msg.GetSecrets()) != 1 || sec.Msg.GetSecrets()[0].GetKey() != "token" {
 		t.Fatalf("ListSecrets = %v, %v", sec, err)
 	}

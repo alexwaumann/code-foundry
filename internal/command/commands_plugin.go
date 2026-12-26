@@ -263,7 +263,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				}
 				secrets := []PluginSecret{}
 				for _, s := range res.Msg.GetSecrets() {
-					secrets = append(secrets, PluginSecret{Key: s.GetKey(), UpdatedAt: s.GetUpdatedAt().AsTime()})
+					secrets = append(secrets, PluginSecret{Key: s.GetKey(), UpdatedAt: s.GetUpdatedAt().AsTime(), ServiceOrigin: s.GetServiceOrigin()})
 				}
 				if len(secrets) == 0 {
 					return Result{Message: "plugin " + a.String("plugin") + " has no secrets", JSON: PluginSecretList{Items: secrets}}, nil
@@ -322,6 +322,8 @@ type PluginSecretList struct {
 type PluginSecret struct {
 	Key       string    `json:"key"`
 	UpdatedAt time.Time `json:"updatedAt,omitzero"`
+	// The one origin that a page's fetch may send it to, as the user approved when entering it.
+	ServiceOrigin string `json:"serviceOrigin,omitempty"`
 }
 
 // pluginResult is a change to plugin name: msg, and the plugin as plugin.list has it now.

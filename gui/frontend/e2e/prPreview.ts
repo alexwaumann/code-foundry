@@ -32,7 +32,7 @@ export async function choosePreview(page: Page, views: readonly ("prs" | "pr")[]
   expect(installed.ok, installed.message).toBe(true);
   const settings = { prs: `plugins.pull_requests_view=plugin.${NAME}.queue`, pr: `plugins.pull_request_view=plugin.${NAME}.detail` };
   await mockPost(`settings/external?${views.map((v) => settings[v]).join("&")}`);
-  await nativePages(page, files);
+  await nativePages(page);
 }
 
 /** The page shown in pane `paneId`: the native page that lies over that pane's body. */

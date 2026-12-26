@@ -39,6 +39,11 @@ func (f *shotPlugins) GetSurface(context.Context, command.GetSurfaceParams) (*co
 	}, nil
 }
 
+// Act is not called: plugin.check acts on nothing.
+func (f *shotPlugins) Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
+
 func (f *shotPlugins) ShotSurface(_ context.Context, req *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	f.got = req.Msg
 	if f.err != nil {

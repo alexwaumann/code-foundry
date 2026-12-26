@@ -5935,6 +5935,11 @@
           "type": "PluginRelation"
         },
         {
+          "name": "installedVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "updateAvailable",
           "type": "boolean",
           "optional": true

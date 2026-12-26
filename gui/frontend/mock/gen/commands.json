@@ -4100,6 +4100,12 @@
           "internal": true
         },
         {
+          "name": "instance",
+          "type": "ARG_TYPE_STRING",
+          "description": "The open instance whose page the window shows: the action goes to it as it is, with --version, and the call returns once the plugin has answered",
+          "internal": true
+        },
+        {
           "name": "settle",
           "type": "ARG_TYPE_STRING",
           "description": "Wait until no new view has come for this long (a Go duration: 2s, 500ms; at most 30s) before printing the view",

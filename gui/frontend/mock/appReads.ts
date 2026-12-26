@@ -234,7 +234,12 @@ function pluginSearch(world: World, args: Args) {
     const all = [e.name, e.displayName, e.description].map((t) => (typeof t === "string" ? t : "")).join("\n").toLowerCase();
     return words.every((w) => all.includes(w));
   };
-  return { ...res, entries: list(res.entries).filter(has) };
+  // pageop pluginSearch: of the installed plugin, the offer says the version.
+  const offer = ({ installed, ...e }: Json): Json => {
+    const version = (installed as Json | undefined)?.version;
+    return typeof version === "string" && version ? { ...e, installedVersion: version } : e;
+  };
+  return { ...res, entries: list(res.entries).filter(has).map(offer) };
 }
 
 /** skill.list: what is installed, one of it, or the skills in checkouts' and the user's .claude folders. */
