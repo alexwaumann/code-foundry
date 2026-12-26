@@ -40,14 +40,15 @@ func (h *PageData) Route(opts ...connect.HandlerOption) Route {
 var errNotWindow = connect.NewError(connect.CodePermissionDenied, errors.New("only the app's window calls for the pages it shows"))
 
 // windowPage is the page that ref names, heard only from the window's credential: an HTML page's
-// document or a plugin's mounted page, one of the two.
-func windowPage(ctx context.Context, ref *v1.PageRef) (*page.ArtifactDocument, *plugin.FrontendCall, error) {
+// document or a plugin's mounted page, one of the two. An HTML page's path is expanded here,
+// once, so that its trust, storage, watches and views are all keyed by the resolved path.
+func (h *Page) windowPage(ctx context.Context, ref *v1.PageRef) (*page.ArtifactDocument, *plugin.FrontendCall, error) {
 	if !capability.CallerFromContext(ctx).Window {
 		return nil, nil, errNotWindow
 	}
 	switch p := ref.GetPage().(type) {
 	case *v1.PageRef_Html:
-		return &page.ArtifactDocument{Path: p.Html.GetPath(), ArtifactID: p.Html.GetArtifactId(), DocumentID: p.Html.GetDocumentId()}, nil, nil
+		return &page.ArtifactDocument{Path: h.path(p.Html.GetPath()), ArtifactID: p.Html.GetArtifactId(), DocumentID: p.Html.GetDocumentId()}, nil, nil
 	case *v1.PageRef_Plugin:
 		q := p.Plugin
 		return nil, &plugin.FrontendCall{Instance: q.GetInstance(), Version: q.GetVersion(), Binding: q.GetBinding(), Window: true, Tab: q.GetTabId()}, nil
@@ -58,7 +59,7 @@ func windowPage(ctx context.Context, ref *v1.PageRef) (*page.ArtifactDocument, *
 // Watch is everything that one view of a page watches, for as long as the page is on screen: for
 // an HTML page, while it is trusted and the same.
 func (h *PageData) Watch(ctx context.Context, req *connect.Request[v1.WatchDataRequest], stream *connect.ServerStream[v1.WatchDataResponse]) error {
-	doc, mounted, err := windowPage(ctx, req.Msg.GetPage())
+	doc, mounted, err := h.pages.windowPage(ctx, req.Msg.GetPage())
 	if err != nil {
 		return err
 	}

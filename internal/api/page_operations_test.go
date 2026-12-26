@@ -58,13 +58,27 @@ type operationPages struct {
 	client   struct {
 		plugin codefoundryv1connect.PluginServiceClient
 		page   codefoundryv1connect.PageServiceClient
-		// data is the window's: DataService hears only the window.
-		data codefoundryv1connect.DataServiceClient
+		// data and command are the window's: a page's reads and watches are heard from it alone.
+		data    codefoundryv1connect.DataServiceClient
+		command codefoundryv1connect.CommandServiceClient
 	}
-	mounted *v1.CallFrontendRequest
-	file    *v1.ArtifactResourceQuery
+	mounted *mountedRead
+	file    *fileRead
 	// session counts the pages that follow something.
 	session int
+}
+
+// mountedRead is a read of the plugin's page that is mounted first, as the window sends it.
+type mountedRead struct {
+	Instance, Binding, Command, ArgsJson string
+	Version                              uint64
+	Select                               []string
+}
+
+// fileRead is a read of a trusted HTML file, as the window sends it.
+type fileRead struct {
+	Path, ArtifactId, DocumentId, Resource, ArgsJson, ViewId string
+	Select                                                   []string
 }
 
 // tabThread is the thread of the demo plugin's thread tab, and o/r#7 its pull request.
@@ -144,10 +158,11 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	plugins, pages := NewPlugin(m).WithSurfaces(m), NewPage(p.pages.store, p.pages.root, nil).WithResources(m)
+	plugins := NewPlugin(m).WithSurfaces(m)
+	pages := NewPage(p.pages.store, p.pages.root, nil).WithResources(m).WithPlugins(plugins)
 	r := plugins.Route()
 	mux.Handle(r.Path, r.Handler)
-	for _, r := range []Route{pages.Route(), NewPageData(pages, plugins).Route()} {
+	for _, r := range []Route{pages.Route(), NewPageData(pages, plugins).Route(), NewCommand(command.NewRegistry()).WithPageReads(pages).Route()} {
 		mux.Handle(r.Path, asWindow(r.Handler))
 	}
 	srv := httptest.NewUnstartedServer(mux)
@@ -157,18 +172,19 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 	p.client.plugin = codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 	p.client.page = codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 	p.client.data = codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL)
+	p.client.command = codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)
 
 	p.manager = m
 	tab, closeTab := context.WithCancel(t.Context())
 	p.closeTab = closeTab
 	p.mounted = p.mount(tab, "main", command.Context{})
 	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact v1 -->branch")
-	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.list"}
+	p.file = &fileRead{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.list"}
 	return p
 }
 
 // mount opens a tab of the demo plugin until ctx ends.
-func (p *operationPages) mount(ctx context.Context, surface string, in command.Context) *v1.CallFrontendRequest {
+func (p *operationPages) mount(ctx context.Context, surface string, in command.Context) *mountedRead {
 	p.t.Helper()
 	key, views, err := p.manager.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: in})
 	if err != nil {
@@ -178,7 +194,7 @@ func (p *operationPages) mount(ctx context.Context, surface string, in command.C
 		select {
 		case ev := <-views:
 			if v := ev.View; v != nil && v.Frontend != nil {
-				return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.list", ReadOnly: true}
+				return &mountedRead{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.list"}
 			}
 		case <-time.After(5 * time.Second):
 			p.t.Fatal("the plugin's page did not open")
@@ -197,15 +213,15 @@ func (p *operationPages) read(args string) (data [2]string, errs [2]error) {
 
 func (p *operationPages) readEach(args [2]string) (data [2]string, errs [2]error) {
 	p.mounted.ArgsJson, p.file.ArgsJson = args[0], args[1]
-	if res, err := p.client.plugin.CallFrontend(p.t.Context(), connect.NewRequest(p.mounted)); err != nil {
-		errs[0] = err
-	} else {
-		data[0] = res.Msg.DataJson
-	}
-	if res, err := p.client.page.ReadArtifactResource(p.t.Context(), connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: p.file})); err != nil {
-		errs[1] = err
-	} else {
-		data[1] = res.Msg.DataJson
+	for i, q := range []*v1.InvokeCommandRequest{
+		{Name: p.mounted.Command, Page: p.mountedRef(), ArgsJson: p.mounted.ArgsJson, Select: p.mounted.Select},
+		{Name: p.file.Resource, Page: p.fileRef(), ArgsJson: p.file.ArgsJson, Select: p.file.Select},
+	} {
+		if res, err := p.client.command.Invoke(p.t.Context(), connect.NewRequest(q)); err != nil {
+			errs[i] = err
+		} else {
+			data[i] = res.Msg.ResultJson
+		}
 	}
 	return data, errs
 }
@@ -540,9 +556,11 @@ func htmlRef(path, artifact, document string) *v1.PageRef {
 	return &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: path, ArtifactId: artifact, DocumentId: document}}}
 }
 
-// fileRef is the trusted file's page.
+// fileRef is the trusted file's page, in the view that reads.
 func (p *operationPages) fileRef() *v1.PageRef {
-	return htmlRef(p.file.Path, p.file.ArtifactId, p.file.DocumentId)
+	ref := htmlRef(p.file.Path, p.file.ArtifactId, p.file.DocumentId)
+	ref.GetHtml().ViewId = p.file.ViewId
+	return ref
 }
 
 // mountedRef is the plugin's page that is mounted first.

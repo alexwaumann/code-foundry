@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
+import "codefoundry/v1/data.proto";
 import "codefoundry/v1/heartbeat.proto";
 
 // CommandService exposes the daemon's command registry. Every user action is a command.
@@ -12,7 +13,8 @@ service CommandService {
   // use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
   // knows by the token of the call.
   rpc List(ListCommandsRequest) returns (ListCommandsResponse) {}
-  // Invoke runs a command with string-encoded args.
+  // Invoke runs a command with string-encoded args. With a page, it is that page's read of the
+  // operation of that name instead (InvokeCommandRequest.page).
   rpc Invoke(InvokeCommandRequest) returns (InvokeCommandResponse) {}
   // Watch follows the read of a command's name, with the command's own arguments, as its --json
   // reads it once: the value now and each later one, until the caller goes. Only a command with
@@ -197,6 +199,20 @@ message InvokeCommandRequest {
   // A page's or a plugin's yes to that question, given before anybody asked. It answers what
   // the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
   bool yes = 5;
+  // The page that the window shows and that reads: the call is then the page's read of the
+  // operation called name, as its kind of page may read it (an HTML page's owners' sandbox, a
+  // plugin page's instance, grant and tab), with the page's argument object in args_json and
+  // args and context empty. Only the app's window names a page; any other credential is
+  // PermissionDenied. A call with a page is a read: a name that is no read for that page is
+  // refused, as a page's read of an action always was.
+  PageRef page = 6;
+  // The page's argument object, as JSON; "" for none. Only with page.
+  string args_json = 7;
+  // The paths of the fields wanted, none for the whole value. Only with page.
+  repeated string select = 8;
+  // 9 is for the page's gesture, which an act of the page will carry and a read never does:
+  // what tells a page's act from its read is the request, not only the command's kind.
+  reserved 9;
 }
 
 // A command's --watch: its name, its arguments and who asks, as for Invoke.

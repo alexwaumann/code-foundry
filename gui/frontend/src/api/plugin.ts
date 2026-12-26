@@ -40,6 +40,7 @@ import { fileMatcher, sameFiles } from "./fileGlobs";
 import { read, WINDOW } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { pluginPageRef } from "./pageRef";
+import { prefetchPage, readPage } from "./pageRead";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { callMs, pageOperations } from "./pageOperations";
@@ -511,6 +512,9 @@ export function pageReply({ message, dataJson, exitCode, asked, confirmation }: 
   };
 }
 
+/** A read's answer as an action's reply has it: the value alone, null for none. */
+const readReply = (dataJson: string): PageReply => ({ ok: true, message: "", data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode: 0, asked: false });
+
 /** How long the daemon's own answer at an action's limit may take to come back: the window waits that long past it. */
 const answerMs = 5000;
 
@@ -524,11 +528,22 @@ export function pageCallMs(command: string, usualMs: number): number {
   return takesMs ? usualMs + takesMs - callMs + answerMs : usualMs;
 }
 
+/** A plugin page's call: a read is CommandService.Invoke with the page (a read ahead
+ * PrefetchResource with it), and an action CallFrontend. */
 export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
+  const { instance, binding, version, command, argsJson, tabId, yes } = req;
+  if (req.readOnly) {
+    const page = pluginPageRef({ instance, binding, version, tabId: tabId ?? "" });
+    if (req.prefetch) {
+      await prefetchPage(page, command, argsJson, signal);
+      return readReply("");
+    }
+    return readReply(await readPage(page, command, argsJson, req.select, { signal, timeoutMs: pageCallMs(command, callMs) }));
+  }
   const c = await daemon.client(PluginService);
   return pageReply(await c.callFrontend({
-    ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
-  }, { signal, timeoutMs: pageCallMs(req.command, callMs) }));
+    instance, binding, version: BigInt(version), command, argsJson, interactive: true, yes: yes ?? false, tabId: tabId ?? "", ...answer,
+  }, { signal, timeoutMs: pageCallMs(command, callMs) }));
 }
 
 /**

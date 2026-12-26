@@ -582,7 +582,8 @@ func TestPageErrorText(t *testing.T) {
 	}
 }
 
-// The pages of a plugin have a budget of calls a second. One over it can be made again.
+// The pages of a plugin have a budget of calls a second. One over it can be made again. What the
+// window reads ahead for a page spends none of it: the window limits those.
 func TestTooManyCalls(t *testing.T) {
 	var calls atomic.Int32
 	e := withBranches(t, numbered(&calls))
@@ -590,11 +591,23 @@ func TestTooManyCalls(t *testing.T) {
 	e.opts.Now = func() time.Time { return now }
 	board, _, _, _ := e.frontendCalls()
 	board = following(board, "test.branch", branchArgs)
+	ahead := board
+	ahead.Prefetch = true
+	for range 100 {
+		if _, err := e.m.CallFrontend(t.Context(), ahead); err != nil {
+			t.Fatalf("read ahead: %v", err)
+		}
+	}
 	var err error
+	made := 0
 	for range 100 {
 		if _, err = e.m.CallFrontend(t.Context(), board); err != nil {
 			break
 		}
+		made++
+	}
+	if made != 32 {
+		t.Errorf("%d calls in the second after the reads ahead, want 32", made)
 	}
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Unavailable, "too many plugin page commands")
 	_, err = e.pageWatch(t.Context(), board)

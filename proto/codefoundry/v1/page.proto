@@ -37,10 +37,10 @@ service PageService {
   // Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
   // to a thread (plugin check), and what it gets does not let either act as that page.
   rpc Open(OpenPageRequest) returns (stream OpenPageResponse) {}
-  // The shell binds both calls to the document it delivered, or for a page in a frame
+  // The shell binds the call to the document it delivered, or for a page in a frame
   // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-  // The daemon checks the page's trust before access and delivery.
-  rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
+  // The daemon checks the page's trust before access and delivery. A page's reads are
+  // CommandService.Invoke with the page.
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
   rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
@@ -209,30 +209,6 @@ message ApproveArtifactActionRequest {
 }
 
 message ApproveArtifactActionResponse {}
-
-message ArtifactResourceQuery {
-  // Canonical path and both IDs supplied by the host, never by HTML. A page in a frame has
-  // neither ID.
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  string resource = 4;
-  string args_json = 5;
-  // The view that asks. A read may get what works only while Open holds it.
-  string view_id = 6;
-  // As CallFrontendRequest.prefetch. Only for a read.
-  bool prefetch = 7;
-  // As CallFrontendRequest.select, for a read and a watch.
-  repeated string select = 8;
-}
-
-message ReadArtifactResourceRequest {
-  ArtifactResourceQuery query = 1;
-}
-
-message ReadArtifactResourceResponse {
-  string data_json = 1;
-}
 
 // PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
 // so a client showing one reads its access again (FilesystemService.PreviewFile or page.get)

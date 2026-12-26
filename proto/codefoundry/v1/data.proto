@@ -42,6 +42,9 @@ message HtmlPageRef {
   string path = 1;
   string artifact_id = 2;
   string document_id = 3;
+  // The view that reads, as the window named it to PageService.Open: a one-shot read gets what
+  // works only while Open holds that view (file.stat's url). "" for none; a watch has none.
+  string view_id = 4;
 }
 
 // PluginPageRef is a plugin's page as it is mounted: the instance, the page's binding, and the
@@ -111,7 +114,7 @@ message PageWatch {
   uint64 id = 1;
   string resource = 2;
   string args_json = 3;
-  // As CallFrontendRequest.select. Only a change of one of these fields is sent.
+  // As InvokeCommandRequest.select. Only a change of one of these fields is sent.
   repeated string select = 4;
 }
 

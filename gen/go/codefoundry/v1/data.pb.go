@@ -111,9 +111,12 @@ func (*PageRef_Plugin) isPageRef_Page() {}
 type HtmlPageRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absolute, or "~/"-prefixed.
-	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	ArtifactId    string `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	DocumentId    string `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Path       string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	ArtifactId string `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	DocumentId string `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	// The view that reads, as the window named it to PageService.Open: a one-shot read gets what
+	// works only while Open holds that view (file.stat's url). "" for none; a watch has none.
+	ViewId        string `protobuf:"bytes,4,opt,name=view_id,json=viewId,proto3" json:"view_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -165,6 +168,13 @@ func (x *HtmlPageRef) GetArtifactId() string {
 func (x *HtmlPageRef) GetDocumentId() string {
 	if x != nil {
 		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *HtmlPageRef) GetViewId() string {
+	if x != nil {
+		return x.ViewId
 	}
 	return ""
 }
@@ -595,7 +605,7 @@ type PageWatch struct {
 	Id       uint64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Resource string `protobuf:"bytes,2,opt,name=resource,proto3" json:"resource,omitempty"`
 	ArgsJson string `protobuf:"bytes,3,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
-	// As CallFrontendRequest.select. Only a change of one of these fields is sent.
+	// As InvokeCommandRequest.select. Only a change of one of these fields is sent.
 	Select        []string `protobuf:"bytes,4,rep,name=select,proto3" json:"select,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -759,13 +769,14 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\aPageRef\x121\n" +
 	"\x04html\x18\x01 \x01(\v2\x1b.codefoundry.v1.HtmlPageRefH\x00R\x04html\x127\n" +
 	"\x06plugin\x18\x02 \x01(\v2\x1d.codefoundry.v1.PluginPageRefH\x00R\x06pluginB\x06\n" +
-	"\x04page\"c\n" +
+	"\x04page\"|\n" +
 	"\vHtmlPageRef\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
 	"artifactId\x12\x1f\n" +
 	"\vdocument_id\x18\x03 \x01(\tR\n" +
-	"documentId\"v\n" +
+	"documentId\x12\x17\n" +
+	"\aview_id\x18\x04 \x01(\tR\x06viewId\"v\n" +
 	"\rPluginPageRef\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x18\n" +

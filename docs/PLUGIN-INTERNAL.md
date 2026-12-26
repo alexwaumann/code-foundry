@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 30 | about 13 |
-| RPCs | 57 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
+| RPCs | 56 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
 
 ## The rule: one way in
 
@@ -25,7 +25,7 @@ one window or mounted page. An internal name is a normal name that others are re
 | Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard`; raw bytes: `Thread.ReadAttachment`, `Ember.GetVersionFile` (a saved screenshot can be larger than a read's answer holds) |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
 | Files and projects | `Filesystem.SearchText`, `Project.Clone`; raw bytes and a page's grant: `Filesystem.ReadFile`, `Filesystem.PreviewFile`, `Filesystem.StreamFile` |
-| Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report`, `Plugin.PrefetchResource` (a read ahead for a page in a tab about to open) |
+| Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report`, `Plugin.PrefetchResource` (a read ahead for a page in a tab about to open, or for a page itself) |
 | The CLI's plugin tools | `Plugin.FollowLogs` (a stream of single lines, where a followed `plugin.logs` sends the newest lines again on each change), `Plugin.ShotSurface` (a PNG of a view, from the app's host) |
 | Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`; `Report`, for what the host and the window know of the microphone, the hold key, the inputs and where a hold goes |
 | Mac host | `Ui.PublishTheme`, `Ui.GetTheme`, `Ui.WatchIntents` (what only the host can do, such as a window to open); `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
@@ -86,7 +86,7 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
    keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
    `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59); a page that is shown, of either kind, on
-   `Page.Open` (59 to 57).
+   `Page.Open` (59 to 57); a page's one-shot reads, of either kind, by name on `Command.Invoke` with its `PageRef` (57 to 56).
 5. **With each built-in view:** its own RPCs go when the original does.
 
 ## The page bridge
@@ -103,11 +103,13 @@ artifact and document of a self-contained one) or a plugin's page as it is mount
 | `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | yes |
 | `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | yes |
 | `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | yes |
+| `Command.Invoke` with a `PageRef`: a page's read by name | `Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend` | yes |
+| `Plugin.PrefetchResource` with a `PageRef`: a page's own read ahead | the `prefetch` of both | yes |
 
-`Plugin.PrefetchResource` stays, and takes a `PageRef` for a page's own prefetch. A page's one-shot reads go by name
-(`Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend`). Then `Command.Invoke` takes the `PageRef`, and
-`cf.run`, `cf.invoke` and `cfView.invoke` move onto it one at a time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`
-and `Plugin.CallFrontend` go). Every one of the nine but `Page.Open` is refused to a thread.
+A call with a `PageRef` is a read: it carries no gesture, and a name that is no read for its page is refused. Next, the
+page's acts come onto `Command.Invoke` with the gesture, and `cf.run`, `cf.invoke` and `cfView.invoke` move onto it one at a
+time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction` and `Plugin.CallFrontend` go). Every one of the nine but
+`Page.Open` is refused to a thread.
 
 How a page acts, once all three are on `Command.Invoke`:
 

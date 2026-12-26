@@ -23,6 +23,8 @@ type Command struct {
 	pages PageStore
 	home  string
 	data  DataSource
+	// The pages that the window shows, whose reads Invoke makes when it names one (WithPageReads).
+	pageReads *Page
 }
 
 var _ codefoundryv1connect.CommandServiceHandler = (*Command)(nil)
@@ -34,6 +36,12 @@ func NewCommand(reg *command.Registry) *Command { return &Command{reg: reg} }
 // allowed (UiContext.page_path; checkPage). home expands a "~/" path.
 func (h *Command) WithPages(pages PageStore, home string) *Command {
 	h.pages, h.home = pages, home
+	return h
+}
+
+// WithPageReads is the pages that Invoke reads for, when the window names one.
+func (h *Command) WithPageReads(pages *Page) *Command {
+	h.pageReads = pages
 	return h
 }
 
@@ -78,6 +86,12 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 			return nil, connect.NewError(connect.CodePermissionDenied, err)
 		}
 	}
+	if req.Msg.GetPage() != nil {
+		return h.invokePage(ctx, req.Msg)
+	}
+	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json and select are a page's, which names its page"))
+	}
 	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
 		return nil, err
 	}
@@ -91,6 +105,28 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings, LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab}), nil
+}
+
+// invokePage is a page's one-shot read by its name, which only the window asks for. The page's
+// read answers to its page, never to a context or arguments that the window sends, so a call
+// with either is refused rather than have them ignored. It has no other way to act: a name
+// that is no read for its page is refused (readPage).
+func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*connect.Response[v1.InvokeCommandResponse], error) {
+	if h.pageReads == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no page is read here"))
+	}
+	doc, mounted, err := h.pageReads.windowPage(ctx, q.GetPage())
+	if err != nil {
+		return nil, err
+	}
+	if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page"))
+	}
+	data, err := h.pageReads.readPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), q.GetSelect())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.InvokeCommandResponse{ResultJson: data}), nil
 }
 
 // Watch follows the read of a command's name with the command's arguments (command --watch).

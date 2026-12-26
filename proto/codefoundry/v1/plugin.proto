@@ -3,6 +3,7 @@ syntax = "proto3";
 package codefoundry.v1;
 
 import "codefoundry/v1/command.proto";
+import "codefoundry/v1/data.proto";
 import "google/protobuf/timestamp.proto";
 
 // PluginService manages plugins: separate executables under ~/.code-foundry/plugins/<name>
@@ -15,11 +16,13 @@ import "google/protobuf/timestamp.proto";
 service PluginService {
   // FollowLogs sends the tail, then every new line until the client goes away.
   rpc FollowLogs(FollowPluginLogsRequest) returns (stream PluginLogLine) {}
-  // Run a supported command on behalf of a mounted frontend.
+  // Run an action on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
-  // The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
-  // page that reads or watches the same, in a tab that the window is about to open (a pull
-  // request's, from the tag the pointer rests on). Only the window may ask, as the user.
+  // A read for the next page that reads or watches the same, whose value the daemon keeps for a
+  // while: the window's own, in a tab that it is about to open (a pull request's, from the tag
+  // the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
+  // would read it (CommandService.Invoke with the page). Only the window may ask. It answers no
+  // data, and the page hears nothing of it.
   rpc PrefetchResource(PrefetchResourceRequest) returns (PrefetchResourceResponse) {}
   // ShotSurface is a PNG of a surface instance as the app draws it (plugin check
   // --shot). The daemon hands the request to the app's host, which holds
@@ -436,7 +439,6 @@ message CallFrontendRequest {
   string command = 4;
   // JSON object with typed scalar arguments, never a caller context.
   string args_json = 5;
-  bool read_only = 6;
   // Only the shell handles these fields. Resolve a question once with
   // the original request and the answer from the initiating window.
   bool interactive = 7;
@@ -444,16 +446,12 @@ message CallFrontendRequest {
   bool approved = 9;
   // The page says yes to the command's question up front (InvokeCommandRequest.yes).
   bool yes = 10;
-  // For a read: nobody needs the answer yet. The daemon keeps it for a while for the next read
-  // or watch of the same, and this call, which ends with the read, has no data.
-  bool prefetch = 11;
-  // For a read: the fields that are wanted, as dotted paths in the declared names of the
-  // result ("checks.state"). A path goes through a list to each element, and one to an object
-  // takes it whole. None is the whole value, and a path that is not declared is refused. A
-  // prefetch needs none: the daemon keeps the whole value, whatever the next read selects.
-  repeated string select = 12;
   // The layout tab that the page is in, as SurfaceRef.tab_id.
   string tab_id = 13;
+  // A page's reads are CommandService.Invoke with the page, and its prefetch PrefetchResource
+  // with the page.
+  reserved 6, 11, 12;
+  reserved "read_only", "prefetch", "select";
 }
 
 message PrefetchResourceRequest {
@@ -462,7 +460,10 @@ message PrefetchResourceRequest {
   string args_json = 2;
   // The thread of the tab that would open, "" for a tab of none: a page's reads are of its tab's
   // thread, and a read whose value depends on it (pr.get's work) is another for another thread.
+  // Empty with page.
   string thread_id = 3;
+  // The page that reads ahead for itself; none for the window's own prefetch.
+  PageRef page = 4;
 }
 
 message PrefetchResourceResponse {}

@@ -16,7 +16,7 @@ import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { artifactActionHandlers } from "../artifactActions";
-import { artifactResource } from "../artifactResources";
+import { resolvedPage } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { guarded as previewGuarded } from "../fsRules";
@@ -635,7 +635,6 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 });
 
 export const pageService: AreaService<typeof PageService> = (world) => ({
-  readArtifactResource: async (req, ctx) => ({ dataJson: await artifactResource(world, req.query, ctx.signal) }),
   ...artifactActionHandlers(world),
   // What a page keeps: an HTML page's storage by its path, a plugin page's preferences (internal/api/page_bridge.go).
   store: (req) => {
@@ -647,7 +646,7 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
     }
     if (page?.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
     if (change.case === "preferences") throw new ConnectError("only a plugin's page has this", Code.InvalidArgument);
-    const { path } = page.value;
+    const { path } = resolvedPage(page.value);
     return { stateJson: "", sharedJson: "", ...(change.case === "set" ? world.pages.setPageStorage(path, change.value.key, change.value.value) : world.pages.pageStorage(path)) };
   },
   credential: (req) => {
@@ -655,7 +654,7 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
     // As before the two met here: the mock has no plugin page's secrets, and no handler for them.
     if (page?.case === "plugin") throw new ConnectError("the mock keeps no plugin page's secrets", Code.Unimplemented);
     if (page?.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
-    return world.pages.credential({ ...page.value, key: req.key, revision: req.revision, remove: req.remove });
+    return world.pages.credential({ ...resolvedPage(page.value), key: req.key, revision: req.revision, remove: req.remove });
   },
 });
 

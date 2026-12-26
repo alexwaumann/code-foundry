@@ -366,7 +366,8 @@ import { withHeartbeats } from "./heartbeat";
 import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
-import { holdArtifact, watchArtifactResources } from "./artifactResources";
+import { holdArtifact, resolvedPage, watchArtifactResources } from "./artifactResources";
+import { invokeForPage, pageArgsWithoutPage } from "./pageInvoke";
 import type { SurfaceUpdateInit } from "./plugins";
 import { areaService } from "./areas";
 import { watchPluginPage } from "./areas/plugins";
@@ -645,7 +646,7 @@ function routes(base: ConnectRouter): void {
   router.service(DataService, {
     watch: (req, ctx) => {
       const page = req.page?.page;
-      if (page?.case === "html") return tracked("DataService/Watch", watchArtifactResources(world, page.value, req.session, req.start, ctx.signal));
+      if (page?.case === "html") return tracked("DataService/Watch", watchArtifactResources(world, resolvedPage(page.value), req.session, req.start, ctx.signal));
       if (page?.case === "plugin") return tracked("DataService/Watch", watchPluginPage(world, page.value, req.session, req.start, ctx.signal));
       throw new ConnectError("no page named", Code.InvalidArgument);
     },
@@ -660,6 +661,8 @@ function routes(base: ConnectRouter): void {
     watch: (req, ctx) => tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError)),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
+      if (req.page) return invokeForPage(world, req, ctx.signal);
+      pageArgsWithoutPage(req);
       // An untrusted page runs nothing, as the daemon's Invoke: before any command.
       world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).

@@ -3,14 +3,19 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { HtmlPageRef, PageWatch } from "../src/gen/codefoundry/v1/data_pb";
-import type { ArtifactResourceQuery, OpenHtmlPage } from "../src/gen/codefoundry/v1/page_pb";
+import type { OpenHtmlPage } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { nowCalled, pageReadRefused } from "./pageReadFailed";
 import { pageResource, type PageCaller } from "./pageResources";
 import { watchPage } from "./pageWatches";
 import type { World } from "./world";
 
-type ArtifactDocument = Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">;
+interface ArtifactDocument { path: string; artifactId: string; documentId: string }
+
+/** An HTML page as the daemon's windowPage takes it: its "~/" path expanded, once, so that every
+ * check and key after it has the resolved path. */
+export const resolvedPage = <T extends { path: string }>(page: T): T =>
+  ({ ...page, path: page.path.startsWith("~/") ? HOME + page.path.slice(1) : page.path });
 
 export function authorized<T extends ArtifactDocument>(
   world: World, q: T | undefined,
@@ -37,8 +42,12 @@ export function artifactCaller(world: World, q: ArtifactDocument & { resource: s
   return { path: q.path, view: viewKey(q, q.viewId ?? ""), check: () => { if (!authorized(world, q)) throw refused(); } };
 }
 
-export async function artifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal): Promise<string> {
-  return pageResource(world, artifactCaller(world, q, false), q as ArtifactResourceQuery, signal);
+/** A read of an HTML page: the page in the view that reads, and what it reads. */
+export interface ArtifactQuery extends ArtifactDocument { viewId?: string; resource: string; argsJson: string; select?: string[]; prefetch?: boolean }
+
+/** A read of an HTML page (CommandService.Invoke with the page), or with prefetch its read ahead. */
+export async function artifactResource(world: World, q: ArtifactQuery, signal: AbortSignal): Promise<string> {
+  return pageResource(world, artifactCaller(world, q, false), q, signal);
 }
 
 /** DataService.Watch of one view of an HTML page, while it is trusted. */
@@ -51,8 +60,8 @@ const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.pat
 
 /** PageService.Open of an HTML page's view: until the window closes the view or the page's trust ends. */
 export async function* holdArtifact(world: World, given: OpenHtmlPage, signal: AbortSignal) {
-  // Held by the resolved path, which the page's reads name (ExpandPagePath).
-  const q = { ...given, path: given.path.startsWith("~/") ? HOME + given.path.slice(1) : given.path };
+  // Held by the resolved path, which the page's reads name.
+  const q = resolvedPage(given);
   const refuse = () => { if (!q.viewId || !authorized(world, q)) throw refused(); };
   refuse();
   const release = world.pageLinks?.hold(viewKey(q, q.viewId));

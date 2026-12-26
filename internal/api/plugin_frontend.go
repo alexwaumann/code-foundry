@@ -37,23 +37,40 @@ func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {
 }
 
 // PrefetchResource reads ahead for a tab that the window is about to open, as the user, in the
-// thread of that tab. Only the window's credential asks: what a thread or a page reads ahead is
-// theirs to ask for through their own reads.
+// thread of that tab; or, with a page, for that page as it would read it (prefetchPage). Only
+// the window's credential asks: what a thread reads ahead is its to ask for through its own
+// reads.
 func (h *Plugin) PrefetchResource(ctx context.Context, req *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error) {
+	q := req.Msg
+	if q.GetPage() != nil {
+		if h.pages == nil {
+			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no page is read here"))
+		}
+		if !capability.CallerFromContext(ctx).Window {
+			return nil, errNotWindow
+		}
+		if q.GetThreadId() != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page reads ahead in its own thread"))
+		}
+		if err := h.pages.prefetchPage(ctx, q.GetPage(), q.GetResource(), q.GetArgsJson()); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&v1.PrefetchResourceResponse{}), nil
+	}
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
 	}
 	if !capability.CallerFromContext(ctx).Window {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the app's window reads ahead for its tabs"))
 	}
-	q := req.Msg
 	if err := h.surfaces.PrefetchData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJson, Thread: q.ThreadId}); err != nil {
 		return nil, pageCallError(err)
 	}
 	return connect.NewResponse(&v1.PrefetchResourceResponse{}), nil
 }
 
-// CallFrontend runs in the surface's own context. The window relays its pages' calls with its own
+// CallFrontend runs a page's action in the surface's own context; its reads are Invoke's with
+// the page (readPage). The window relays its pages' calls with its own
 // credential, and only those are a view's on screen (FrontendCall.Window).
 func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	if err := h.needSurfaces(); err != nil {
@@ -62,8 +79,8 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 	msg := req.Msg
 	res, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 		Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command,
-		ArgsJSON: msg.ArgsJson, Select: msg.Select, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
-		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved, Yes: msg.Yes, Prefetch: msg.Prefetch,
+		ArgsJSON: msg.ArgsJson, Interactive: msg.Interactive,
+		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved, Yes: msg.Yes,
 		Window: capability.CallerFromContext(ctx).Window, Tab: windowTab(ctx, msg.TabId),
 	})
 	if err != nil {

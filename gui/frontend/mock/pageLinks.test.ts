@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { ArtifactResourceQuerySchema, OpenHtmlPageSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { OpenHtmlPageSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { FileInfo } from "../src/pagelib/operations";
 import { artifactResource, holdArtifact } from "./artifactResources";
@@ -30,7 +30,7 @@ it("gives an open page's read of file.stat an address that ends with it, as the 
   write("0123456789");
   const signal = new AbortController().signal;
   const read = async (path: string, viewId = "v") => JSON.parse(await artifactResource(world,
-    create(ArtifactResourceQuerySchema, { ...page, documentId, resource: "file.stat", argsJson: JSON.stringify({ path }), viewId }), signal)) as FileInfo & { url: string; etag: string };
+    ({ ...page, documentId: documentId ?? "", resource: "file.stat", argsJson: JSON.stringify({ path }), viewId }), signal)) as FileInfo & { url: string; etag: string };
   const code = (path: string, viewId?: string) => read(path, viewId).then(() => "", (err: unknown) => (err as ConnectError).findDetails(PageCallFailureSchema)[0]?.code);
 
   expect((await read("~/notes/one two.png")).url).toBeUndefined();
