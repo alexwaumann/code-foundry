@@ -51,10 +51,11 @@ export class PagePrefetches {
       }));
     };
     if (pressed) {
-      // The press is the sign of what opens next: its page's document loads now (pagePreload.ts).
-      preloadFor(command);
+      // The press is the sign of what opens next: its page's document loads now (pagePreload.ts),
+      // and the read goes with its mount.
+      preloadFor(command, argsJson);
       start();
-    } else this.dwelling.set(id, { end: afterDwell(start), start: () => { preloadFor(command); start(); } });
+    } else this.dwelling.set(id, { end: afterDwell(start), start: () => { preloadFor(command, argsJson); start(); } });
     return true;
   }
 

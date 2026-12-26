@@ -38,8 +38,15 @@ const viewOf: Record<string, ProvidedView> = {
 const nativeKept = new Set(["ready", "load", "failed", "missing"]);
 const pageKept = new Set(["cf:view:ready", "cf:view:loading", "cf:view:error"]);
 
+/** A read that the press read ahead, which the tab's page may get with its mount (PluginPageBody:
+ * primePage). Of a prefetch only, which names the arguments. */
+export interface PrimeRead { command: string; argsJson: string }
+/** At most this many reads go with one document. */
+const MAX_PRIMES = 4;
+
 interface Preload {
   doc: PageDocument;
+  reads: PrimeRead[];
   srcDoc: string;
   session: string;
   /** What it heard, kept or dropped as above. */
@@ -49,6 +56,8 @@ interface Preload {
 }
 
 let current: Preload | undefined;
+/** The reads of the documents that tabs took, until their page has its snapshot. */
+const primes = new Map<string, PrimeRead[]>();
 
 function kept(event: Event): boolean {
   const packet = (event as CustomEvent<{ packet?: { type?: string; json?: string } } | undefined>).detail?.packet;
@@ -87,8 +96,9 @@ function sourceFor(view: ProvidedView): { srcDoc: string; session: string; asset
   return open ? null : aheadSource(surface);
 }
 
-/** The press of something that opens command's view: its page's document starts loading. */
-export function preloadFor(command: string) {
+/** The press of something that opens command's view: its page's document starts loading.
+ * `argsJson`: a read ahead (a prefetch) of command with these arguments, which the page may get with its mount. */
+export function preloadFor(command: string, argsJson?: string) {
   const view = viewOf[command];
   // Not in a window (a test of the page's calls alone): no page views.
   if (!view || typeof window === "undefined") return;
@@ -96,13 +106,16 @@ export function preloadFor(command: string) {
   if (!port || port.documentsOnly) return;
   const source = sourceFor(view);
   if (!source) return;
-  if (current?.srcDoc === source.srcDoc && current.session === source.session) return;
+  if (current?.srcDoc === source.srcDoc && current.session === source.session) {
+    if (argsJson !== undefined) addRead(current, command, argsJson);
+    return;
+  }
   dropPreload();
   const spare = takeSpare();
   const doc = spare ?? newDocument();
   const heard: Event[] = [];
   const p: Preload = {
-    doc, srcDoc: source.srcDoc, session: source.session, heard,
+    doc, srcDoc: source.srcDoc, session: source.session, heard, reads: [],
     hear: (event) => {
       const detail = (event as CustomEvent<{ id: string; packet: { type: string } } | undefined>).detail;
       if (detail?.id !== doc.id) return;
@@ -114,6 +127,7 @@ export function preloadFor(command: string) {
     },
     timer: setTimeout(() => { dropPreload(); }, LIFETIME_MS),
   };
+  if (argsJson !== undefined) addRead(p, command, argsJson);
   current = p;
   window.addEventListener("cf-page-view", p.hear);
   const dark = document.documentElement.classList.contains("dark");
@@ -151,6 +165,19 @@ export function takePreloaded(srcDoc: string, session: string): PageDocument | u
     return undefined;
   }
   end(p);
+  if (p.reads.length) primes.set(p.doc.id, p.reads);
   p.doc.missed.push(...p.heard);
   return p.doc;
+}
+
+function addRead(p: Preload, command: string, argsJson: string) {
+  if (p.reads.length >= MAX_PRIMES || p.reads.some((r) => r.command === command && r.argsJson === argsJson)) return;
+  p.reads.push({ command, argsJson });
+}
+
+/** The reads that the press of the document's tab read ahead, once: its page's snapshot takes them. */
+export function takePrimes(docId: string): PrimeRead[] {
+  const reads = primes.get(docId) ?? [];
+  primes.delete(docId);
+  return reads;
 }
