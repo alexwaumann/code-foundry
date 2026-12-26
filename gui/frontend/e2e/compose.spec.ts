@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BACKGROUND, composeProject, expectTooltip, freshCopyByDefault, invocations, invoked, mockPost, mockUrl, openApp, resetMock, row, testPdf, threadsOpenAsTabs } from "./fixtures";
 
 /** A 1x1 transparent PNG. */
@@ -33,6 +33,18 @@ async function pasteImage(page: Page, name: string): Promise<void> {
 }
 
 /** The keyboard is in the selected thread's prompt (its composer). */
+/**
+ * An arrow on a radio track, held until the next radio has the focus. Radix's roving focus moves
+ * the focus in a timeout after the keydown, and the radio picks itself on that focus only while an
+ * arrow is down: a press that lets go at once can come up first, and then the focus moves without
+ * a pick. A person's key is down far longer.
+ */
+async function arrowTo(page: Page, key: "ArrowLeft" | "ArrowRight", radio: Locator): Promise<void> {
+  await page.keyboard.down(key);
+  await expect(radio).toBeFocused();
+  await page.keyboard.up(key);
+}
+
 function promptFocused(page: Page): Promise<boolean> {
   return page.evaluate(() => document.activeElement?.closest('[data-testid="thread-composer"]') != null);
 }
@@ -106,17 +118,16 @@ test("pickers are keyboard operable; Tab goes prompt → attach → model pill �
   await expect(popover).toBeVisible();
   // The model track has the keyboard on its picked stop; the arrows move and pick.
   await expect(popover.getByRole("radio", { name: "Opus 5.5" })).toBeFocused();
-  await page.keyboard.press("ArrowLeft"); // Opus 5.5 -> Sonnet 5.5
-  await page.keyboard.press("ArrowLeft"); // -> Haiku 5.5
-  await expect(popover.getByRole("radio", { name: "Haiku 5.5" })).toBeFocused();
+  await arrowTo(page, "ArrowLeft", popover.getByRole("radio", { name: "Sonnet 5.5" }));
+  await arrowTo(page, "ArrowLeft", popover.getByRole("radio", { name: "Haiku 5.5" }));
   // Tab goes to the next track, on its picked stop.
   await page.keyboard.press("Tab");
   await expect(popover.getByRole("radio", { name: "Medium" })).toBeFocused();
-  await page.keyboard.press("ArrowRight"); // medium -> high
+  await arrowTo(page, "ArrowRight", popover.getByRole("radio", { name: "High", exact: true }));
   await page.keyboard.press("Tab");
   await expect(popover.getByRole("radio", { name: "Auto" })).toBeFocused();
-  await page.keyboard.press("ArrowLeft"); // auto -> accept edits
-  await page.keyboard.press("ArrowLeft"); // -> supervised
+  await arrowTo(page, "ArrowLeft", popover.getByRole("radio", { name: "Accept Edits" }));
+  await arrowTo(page, "ArrowLeft", popover.getByRole("radio", { name: "Supervised" }));
   // Every pick keeps it open; Enter closes it and hands the keyboard to the prompt.
   await expect(popover).toBeVisible();
   await page.keyboard.press("Enter");
@@ -141,6 +152,8 @@ test("pickers are keyboard operable; Tab goes prompt → attach → model pill �
   await page.keyboard.press("Enter");
   await expect(page.getByPlaceholder("Filter branches…")).toBeFocused();
   await page.keyboard.type("release");
+  // The branches load as the list opens: Enter picks once the one typed is there and highlighted.
+  await expect(page.getByTestId("composer-base-list").getByRole("option", { name: /release\/v0\.3/ })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-base")).toHaveText("From release/v0.3");
   // A pick in the Work in row hands the keyboard back to the prompt, again once the list's
