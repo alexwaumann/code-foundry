@@ -44,6 +44,7 @@ import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { callMs, pageOperations } from "./pageOperations";
 import { ms } from "./timestamp";
+import { heldPackage, packageFiles, rememberPackage } from "./packageFiles";
 
 /** Text, pill and notice colour. "" is neutral. */
 export type Tone = "" | "muted" | "attention" | "error" | "ok";
@@ -439,7 +440,15 @@ export type SurfaceUpdateView =
   /** `text` is the toast's title; `description`, when the plugin sent one, goes under it. */
   | { kind: "toast"; instance: string; level: ToastLevel; text: string; description?: string };
 
-function documentAssets(p: FrontendPage | PageAssets) {
+function documentAssets(p: FrontendPage | PageAssets, plugin = "") {
+  // A package's files are kept once per session (packageFiles.ts), and a view comes without them
+  // when the window said that it holds them (SurfaceRef.held_package).
+  if ("packageSession" in p && p.packageSession && plugin) {
+    const held = Object.keys(p.files).length ? rememberPackage(plugin, p.packageSession, p.files) : packageFiles(p.packageSession);
+    const html = held?.htmls[p.entry];
+    if (!held || html === undefined) return;
+    return { html, bundle: { entry: p.entry, assets: held.assets } };
+  }
   const html = p.files[p.entry];
   if (html?.mime !== "text/html") return;
   const assets: Record<string, { mime: string; data: string }> = {};
@@ -451,11 +460,11 @@ function documentAssets(p: FrontendPage | PageAssets) {
 
 /** A view's page. An executable's files come with the first view and when they change: `previous`
  * has them otherwise, so its document stays mounted under a fresh model. */
-function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | null {
+function toPage(v: SurfaceView, previous: PluginPage | undefined, plugin = ""): PluginPage | null {
   const p = JSON.parse(v.pageJson) as { key: string; title: string; summary?: string; model?: unknown; actions?: { name: string; label: string }[]; requests?: { name: string }[] };
   const own = v.frontend;
   const files = own ?? v.pageAssets;
-  const doc = files ? documentAssets(files) : previous?.packaged && previous;
+  const doc = files ? documentAssets(files, plugin) : previous?.packaged && previous;
   if (!doc || !doc.bundle) return null;
   return {
     key: own?.entry ?? p.key, title: p.title, html: doc.html,
@@ -553,13 +562,13 @@ export async function reportPageErrors(page: { instance: string; preferencesId: 
   await c.report({ page: pluginPageRef({ instance: page.instance, binding: page.preferencesId, version: page.version }), errors: [...errors] }, { timeoutMs: 15000 });
 }
 
-export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | null {
+export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage, plugin = ""): SurfaceUpdateView | null {
   const e = u.update;
   switch (e.case) {
     case "state":
       return { kind: "state", instance: e.value.instance, phase: phases[e.value.phase], message: e.value.message, pluginState: pluginStates[e.value.pluginState] };
     case "view":
-      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), page: toPage(e.value, previous) };
+      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), page: toPage(e.value, previous, plugin) };
     case "toast":
       return {
         kind: "toast",
@@ -597,14 +606,61 @@ export function isFileNotShown(err: unknown): boolean {
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */
 export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<SurfaceUpdateView | Heartbeat> {
   const c = await conn.client(PageService);
-  // Never reuse files across subscriptions, including reconnects.
+  // A model is never reused across subscriptions, including reconnects; a package's files are,
+  // by their session, which names one package that does not change.
   let previous: PluginPage | undefined;
   const value = { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "", tabId: ref.tabId ?? "" };
-  for await (const { update: u } of c.open({ page: { case: "plugin", value } }, { signal })) {
-    if (u.case === "heartbeat") yield HEARTBEAT;
-    const v = u.case === "plugin" ? toSurfaceUpdateView(u.value, previous) : null;
-    if (v?.kind === "view") previous = v.page ?? undefined;
-    if (v) yield v;
+  let held = heldPackage(ref.plugin);
+  for (;;) {
+    // Leaving the loop does not end a Connect stream (its iterable has no return): this does.
+    const open = new AbortController();
+    let lost = false;
+    try {
+      for await (const { update: u } of c.open({ page: { case: "plugin", value: { ...value, heldPackage: held } } }, { signal: AbortSignal.any([signal, open.signal]) })) {
+        if (u.case === "heartbeat") yield HEARTBEAT;
+        // The files the daemon left out were let go here since (the plugin went down in between):
+        // the same open again, saying that none are held.
+        if (held && u.case === "plugin" && filesLost(u.value)) {
+          lost = true;
+          break;
+        }
+        const v = u.case === "plugin" ? toSurfaceUpdateView(u.value, previous, ref.plugin) : null;
+        if (v?.kind === "view") previous = v.page ?? undefined;
+        if (v) yield v;
+      }
+    } finally {
+      open.abort();
+    }
+    if (!lost) return;
+    held = "";
+  }
+}
+
+/** A view of a package whose files the daemon left out, and that this window no longer holds. */
+function filesLost(u: SurfaceUpdate): boolean {
+  const f = u.update.case === "view" ? u.update.value.frontend : undefined;
+  return !!f?.packageSession && Object.keys(f.files).length === 0 && !packageFiles(f.packageSession);
+}
+
+/**
+ * The package part of the page that the plugin's surface would draw, for a document loaded before
+ * its tab exists (SurfaceRef.ahead): its entry and package session, with the files kept in
+ * packageFiles.ts. The daemon sends nothing else, and opens nothing for it.
+ */
+export async function loadAhead(plugin: string, surface: string, signal: AbortSignal): Promise<{ entry: string; session: string } | null> {
+  const c = await daemon.client(PageService);
+  const value = { plugin, surface, instance: "", target: "", tabId: "", ahead: true };
+  const open = new AbortController();
+  try {
+    for await (const { update: u } of c.open({ page: { case: "plugin", value } }, { signal: AbortSignal.any([signal, open.signal]) })) {
+      const f = u.case === "plugin" && u.value.update.case === "view" ? u.value.update.value.frontend : undefined;
+      if (!f?.packageSession) continue;
+      rememberPackage(plugin, f.packageSession, f.files);
+      return { entry: f.entry, session: f.packageSession };
+    }
+    return null;
+  } finally {
+    open.abort();
   }
 }
 

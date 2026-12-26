@@ -2,6 +2,7 @@ import { pageFailure } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
 import type { PageHandle } from "@/components/page/NativePage";
 import { afterDwell, startPrefetch } from "@/stores/prefetch";
+import { preloadFor } from "@/components/page/pagePreload";
 
 /** How many of a page's prefetches may wait out their dwell together. More are dropped. */
 const MAX_DWELLING = 16;
@@ -49,8 +50,11 @@ export class PagePrefetches {
         else if (code !== "not-found") throw err;
       }));
     };
-    if (pressed) start();
-    else this.dwelling.set(id, { end: afterDwell(start), start });
+    if (pressed) {
+      // The press is the sign of what opens next: its page's document loads now (pagePreload.ts).
+      preloadFor(command);
+      start();
+    } else this.dwelling.set(id, { end: afterDwell(start), start: () => { preloadFor(command); start(); } });
     return true;
   }
 

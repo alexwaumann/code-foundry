@@ -391,6 +391,14 @@ async function load(instance, path) {
 }
 ```
 
+## Before the tab opens
+
+A press on something that opens your view (a row, a menu item, a key) may load your page's
+document before its tab exists, while the app's act is on its way, and close it again without
+showing it. Until a tab takes it, `cfView` has no snapshot and none of its calls is answered.
+Nothing that has an effect belongs in module scope: start it from the first snapshot
+(`subscribe`, `useView`).
+
 ## The keyboard
 
 A page gets the keyboard when the user goes to its tab: opens it, clicks it or moves there by
