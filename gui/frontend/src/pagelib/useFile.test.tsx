@@ -23,7 +23,10 @@ async function openPage(disk: Record<string, FakeFile>) {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args?: FileTarget };
     const { path } = args ?? { path: "" };
     if (type === "cf:view:unwatchResource") watches.delete(id);
-    if (type === "cf:view:watchResource") { watches.set(id, path); setTimeout(() => { if (watches.has(id)) sdk.deliver("resource", { id, result: stat(path) }); }); }
+    for (const watch of type === "cf:view:watchResources" ? (data as { watches: { id: number; args: FileTarget }[] }).watches : []) {
+      watches.set(watch.id, watch.args.path);
+      setTimeout(() => { if (watches.has(watch.id)) sdk.deliver("resource", { id: watch.id, result: stat(watch.args.path) }); });
+    }
     if (type !== "cf:view:read") return;
     const answer = () => {
       const file = disk[path];

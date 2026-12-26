@@ -68,11 +68,12 @@ function plugin(): Page {
   run(window, channel.Channel, document_, () => {});
   channel.receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "dark", reads, commands: actions, actions: [] });
   const types: Record<Kind, string[]> = {
-    read: ["read"], watch: ["watchResource"], invoke: ["invoke"], fetch: ["fetch"], unwatch: ["unwatchResource"], cancel: ["cancelRead", "cancelInvoke", "cancelFetch"],
+    read: ["read"], watch: ["watch"], invoke: ["invoke"], fetch: ["fetch"], unwatch: ["unwatchResource"], cancel: ["cancelRead", "cancelInvoke", "cancelFetch"],
   };
   return {
     cf: window.cf,
     sent: kind => channel.post.mock.calls.map(([m]) => m as Record<string, unknown>)
+      .flatMap(m => m.type === "cf:view:watchResources" ? (m.watches as Record<string, unknown>[]).map(w => ({ ...w, type: "cf:view:watch" })) : [m])
       .filter(m => types[kind].some(type => m.type === `cf:view:${type}`)).map(({ id, command, args, select, yes }) => ({ id, name: command, args, select, yes })),
     answer: (call, result) => { channel.receive("response", { id: call?.id, result }); },
     tell: (call, result, more) => { channel.receive("resource", { values: [{ id: call?.id, result, ...more }] }); },

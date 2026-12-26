@@ -134,7 +134,7 @@ it("marks input independently of plugin fields and limits the serialized envelop
     expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: true, origin: "null" }));
   }
   // A watch never ends, so it holds nothing.
-  send({ type: "cf:view:watchResource", input: true });
+  send({ type: "cf:view:watchResources", input: true });
   expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
   const state = "x".repeat(17000);
   send({ type: "cf:view:remember", state });

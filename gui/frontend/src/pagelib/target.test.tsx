@@ -279,8 +279,8 @@ describe("another target for a page that is up", () => {
     expect(view.getSnapshot()).toMatchObject({ version: 2, location: { line: 5 } });
     expect([sent("read").length, sent("act").length]).toEqual(before);
     // The watch is of the page, so it runs for the new target.
-    expect(sent("watchResource")).toHaveLength(1);
-    deliver("resource", { id: sent("watchResource")[0]?.id, result: { ok: true, data: 1 } });
+    expect(sent("watch")).toHaveLength(1);
+    deliver("resource", { id: sent("watch")[0]?.id, result: { ok: true, data: 1 } });
     expect(heard.at(-1)).toBe("watch ok");
   });
 
@@ -393,17 +393,29 @@ describe("another target for a page that is up", () => {
     const [kept, dropped] = [vi.fn(), vi.fn()];
     view.watch("pr.list", {}, kept);
     const drop = view.watch("pr.get", { repo: "o/r", number: 1 }, dropped);
-    const [first, second] = sent("watchResource").map((m) => m.id as number);
+    await Promise.resolve();
+    const [first, second] = sent("watch").map((m) => m.id as number);
     view.subscribe((s) => { if (s.instance === next.instance) drop(); });
     deliver("snapshot", next);
     await act(async () => { await Promise.resolve(); });
-    expect(sent("watchResource").slice(2)).toEqual([expect.objectContaining({ command: "pr.list" })]);
+    expect(sent("watch").slice(2)).toEqual([expect.objectContaining({ command: "pr.list" })]);
     deliver("resource", { id: first, result: { ok: true, data: "old" } });
     deliver("resource", { id: second, result: { ok: true, data: "old" } });
     expect(kept).not.toHaveBeenCalled();
     expect(dropped).not.toHaveBeenCalled();
-    deliver("resource", { id: sent("watchResource").at(-1)?.id, result: { ok: true, data: "new" } });
+    deliver("resource", { id: sent("watch").at(-1)?.id, result: { ok: true, data: "new" } });
     expect(kept).toHaveBeenCalledExactlyOnceWith({ ok: true, data: "new" });
+  });
+
+  it("asks for a watch that it began before another target came under the number it has there", async () => {
+    const { view, deliver, sent, counts } = await loadSDK();
+    deliver("snapshot", snap);
+    view.watch("pr.list", {}, () => {});
+    deliver("snapshot", next);
+    await act(async () => { await Promise.resolve(); });
+    // Asked for once, as the new target's, and never ended under the old number.
+    expect(sent("watch")).toEqual([expect.objectContaining({ id: 2, command: "pr.list" })]);
+    expect(counts("unwatchResource")).toBe(0);
   });
 
   it("reaches everyone, and starts the watches again, after a listener that throws", async () => {
@@ -413,6 +425,7 @@ describe("another target for a page that is up", () => {
     deliver("snapshot", snap);
     const [kept, heard] = [vi.fn(), vi.fn()];
     view.watch("pr.list", {}, kept);
+    await Promise.resolve();
     const broken = new Error("no such element");
     view.subscribe((s) => { if (s.instance === next.instance) throw broken; });
     view.subscribe(heard);
@@ -423,7 +436,7 @@ describe("another target for a page that is up", () => {
     expect(reported).toHaveBeenCalledExactlyOnceWith(broken);
     expect(heard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: next.instance }));
     expect(drawn.result.current).toBe(next.instance);
-    expect(sent("watchResource")).toHaveLength(2);
+    expect(sent("watch")).toHaveLength(2);
     vi.unstubAllGlobals();
   });
 
@@ -469,13 +482,13 @@ describe("another target for a page that is up", () => {
     }
     render(<Page />);
     deliver("snapshot", { ...snap, state: { size: 2 } });
-    deliver("resource", { id: sent("watchResource")[0]?.id, result: { ok: true, data: "A" } });
+    deliver("resource", { id: sent("watch")[0]?.id, result: { ok: true, data: "A" } });
     expect(screen.getByText('/w/a.ts "A" /w/a.ts')).toBeTruthy();
     const before = named.length;
     deliver("snapshot", next);
     await act(async () => { await Promise.resolve(); });
     expect(screen.getByText("/w/b.ts /w/b.ts")).toBeTruthy();
-    expect(sent("watchResource").map((m) => (m.args as { repo: string }).repo)).toEqual(["/w/a.ts", "/w/b.ts"]);
+    expect(sent("watch").map((m) => (m.args as { repo: string }).repo)).toEqual(["/w/a.ts", "/w/b.ts"]);
     expect(view.getSnapshot()).toMatchObject({ state: { fold: "/w/b.ts" }, draft: null });
     const saved = named.slice(before).filter((m) => m.type === "cf:view:remember" || m.type === "cf:view:draft");
     expect(saved).toEqual([

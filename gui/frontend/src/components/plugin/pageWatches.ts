@@ -5,7 +5,7 @@ import { frameNonce } from "@/lib/bridge";
 import type { PageStreams } from "./pageStreams";
 
 /** How many watches one page may have: maxWatches of the page (pageClient.js) and of the daemon (internal/store/plugin resources.go). */
-const maxWatches = 1000;
+export const maxWatches = 1000;
 /** How long a value of a new stream waits for the others at most, as a change does in the daemon (pageWait in internal/store/plugin page_group.go). */
 const restartWait = 250;
 /**
@@ -86,13 +86,19 @@ export class PageWatches {
 
   has(id: number) { return this.watches.has(id); }
 
-  add(watch: PageWatch) {
-    if (this.watches.size >= maxWatches) {
-      this.source.tell([{ id: watch.id, result: tooMany, ended: true }], []);
-      return;
+  /**
+   * Starts the watches that a page asked for together. All of them are in before the stream opens
+   * or the next change goes, so a page's first stream starts with every watch of its first render.
+   */
+  add(watches: PageWatch[]) {
+    const room = Math.max(0, maxWatches - this.watches.size);
+    const over = watches.slice(room);
+    if (over.length) this.source.tell(over.map(({ id }) => ({ id, result: tooMany, ended: true })), []);
+    if (!room || !watches.length) return;
+    for (const watch of watches.slice(0, room)) {
+      this.watches.set(watch.id, watch);
+      this.start.add(watch.id);
     }
-    this.watches.set(watch.id, watch);
-    this.start.add(watch.id);
     if (this.close) this.change();
     else this.close = this.feeds.subscribe(() => {
       const stop = runStream<PageWatchMessage>({
@@ -179,9 +185,6 @@ export class PageWatches {
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
     const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); }, number: 0 };
-    // A page asks for each watch in a message of its own, and those of one render come one after
-    // another: after them, the stream opens with all of them and needs no change.
-    await new Promise(resolve => { setTimeout(resolve, 0); });
     // What the stream starts with: the first change is only what the page asked for or ended since.
     const opened = new Set(this.watches.keys());
     try {

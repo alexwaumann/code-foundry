@@ -21,7 +21,7 @@ async function open(extra: object = {}) {
 
 async function load() {
   const sdk = await loadSDK();
-  const ids = () => sdk.sent("watchResource").map(m => m.id as number);
+  const ids = () => sdk.sent("watch").map(m => m.id as number);
   const say = (...values: [id: number | undefined, data: unknown][]) => { sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })) }); };
   /** One message whose change the watches `later` have still to show. */
   const sayBefore = (later: (number | undefined)[], ...values: [id: number | undefined, data: unknown][]) => {
@@ -42,8 +42,10 @@ it("has one watch for the same resource, arguments and fields, and ends it with 
     watch(a), watch(b, { number: 4, repo: "o/r" }),
     watch(other, args, ["body", "title"]), watch(other, args, ["title", "body", "title"]), watch(other, args, []),
   ];
+  // The watches of a task go at its end, together.
+  await settled();
   expect(ids()).toEqual([1, 2]);
-  expect(sent("watchResource")[1]).toMatchObject({ args, select: ["body", "title"] });
+  expect(sent("watch")[1]).toMatchObject({ args, select: ["body", "title"] });
   say([1, { body: "x" }]);
   expect(a.mock.calls).toEqual([[{ ok: true, data: { body: "x" } }]]);
   expect(b.mock.calls[0]?.[0]).toBe(a.mock.calls[0]?.[0]);
@@ -57,6 +59,7 @@ it("has one watch for the same resource, arguments and fields, and ends it with 
   await settled();
   expect(sent("unwatchResource")).toEqual([expect.objectContaining({ id: 1 })]);
   watch(a);
+  await settled();
   expect(ids()).toEqual([1, 2, 3]);
 });
 
@@ -105,6 +108,7 @@ it("draws what one message changes in one commit, with one object, and nothing f
       <Row name="a" /><Row name="b" /><Row name="title" select={["title"]} /><Row name="state" select={["state"]} />
     </Profiler>,
   );
+  await settled();
   const [whole, title, state] = ids();
   say([whole, { title: "1", state: "open" }], [title, { title: "1" }], [state, { state: "open" }]);
   drawn();
@@ -130,7 +134,7 @@ it("draws a component that mounts later with the value that is there, and distur
   later.unmount();
   await settled();
   expect(first.result.current).toBe(held);
-  expect(sent("watchResource")).toHaveLength(1);
+  expect(sent("watch")).toHaveLength(1);
   expect(sent("unwatchResource")).toEqual([]);
 });
 
@@ -143,7 +147,7 @@ it("keeps the watches through StrictMode and through a list in another order", a
   await settled();
   list.rerender(<StrictMode><List of={[3, 1, 2]} /></StrictMode>);
   await settled();
-  expect(sent("watchResource").map(m => (m.args as { number: number }).number)).toEqual([1, 2, 3]);
+  expect(sent("watch").map(m => (m.args as { number: number }).number)).toEqual([1, 2, 3]);
   expect(sent("unwatchResource")).toEqual([]);
   list.unmount();
   await settled();
@@ -153,12 +157,14 @@ it("keeps the watches through StrictMode and through a list in another order", a
 it("asks again for a watch that the host gave up, once somebody else wants it", async () => {
   const { useResource, ids, say, fail, watch } = await open();
   const first = renderHook(() => useResource("pr.get", args));
+  await settled();
   say([1, "a"]);
   fail(1, "failed", { ended: true });
   // Nobody follows the value any more.
   expect(first.result.current).toEqual({ loading: false, error: "failed", code: "failed" });
   const listener = vi.fn();
   watch(listener);
+  await settled();
   expect(ids()).toEqual([1, 2]);
   say([2, "a"]);
   expect(listener.mock.calls).toEqual([[{ ok: true, data: "a" }]]);
@@ -170,6 +176,7 @@ it("shows the last value beside a failure until that is cleared, and hands both 
   const { result } = renderHook(() => useResource("pr.get", args));
   const heard = vi.fn();
   watch(heard);
+  await settled();
   const last = () => heard.mock.calls.at(-1)?.[0] as unknown;
   say([ids()[0], { title: "a" }]);
   const { data } = result.current;
@@ -201,6 +208,7 @@ it("shows the last value beside a failure until that is cleared, and hands both 
 it("has what was missed if it begins with a failure", async () => {
   const { useResource, ids, fail } = await open();
   const { result } = renderHook(() => useResource("pr.get", args));
+  await settled();
   fail(ids()[0], "unavailable", { data: "a" });
   expect(result.current).toEqual({ loading: false, data: "a", error: "unavailable", code: "unavailable" });
 });
@@ -208,6 +216,7 @@ it("has what was missed if it begins with a failure", async () => {
 it("has nothing of another target beside a failure", async () => {
   const { useResource, ids, say, fail, deliver, view } = await open();
   const { result } = renderHook(() => useResource("pr.get", args));
+  await settled();
   say([ids()[0], "a"]);
   deliver("snapshot", { ...snap, instance: "other" });
   await act(() => vi.waitFor(() => { expect(view.getSnapshot()?.instance).toBe("other"); expect(ids()).toHaveLength(2); }));
@@ -238,7 +247,7 @@ it("has room for a thousand watches, tells one more, and has room again once som
   watch(refused, { ...args, number: 1 });
   await settled();
   expect(refused).toHaveBeenCalledOnce();
-  expect(sent("watchResource")).toHaveLength(1000);
+  expect(sent("watch")).toHaveLength(1000);
   // In the same task the host hears of the end first.
   stops[0]?.();
   watch(refused, { ...args, number: 1000 });
@@ -253,5 +262,5 @@ it("refuses arguments that are no JSON", async () => {
   watch(listener, { number: 4n });
   await settled();
   expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "the arguments of pr.get are not JSON" }]]);
-  expect(sent("watchResource")).toEqual([]);
+  expect(sent("watch")).toEqual([]);
 });

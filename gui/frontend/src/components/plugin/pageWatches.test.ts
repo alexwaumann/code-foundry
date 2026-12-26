@@ -13,7 +13,7 @@ let feeds: PageStreams;
 let watches: PageWatches;
 const ok = (data: unknown) => ({ refused: false, result: { ok: true, data } as const });
 const failed = (code: "failed" | "unavailable") => ({ refused: true, result: { ok: false, error: code, code } as const });
-const add = (...ids: number[]) => { for (const id of ids) watches.add({ id, resource: "file.stat", argsJson: JSON.stringify({ id }) }); };
+const add = (...ids: number[]) => { watches.add(ids.map(id => ({ id, resource: "file.stat", argsJson: JSON.stringify({ id }) }))); };
 const settled = () => vi.advanceTimersByTimeAsync(0);
 
 beforeEach(() => {

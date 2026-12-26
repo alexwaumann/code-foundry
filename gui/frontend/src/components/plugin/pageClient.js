@@ -69,12 +69,35 @@
     if (!snapshot || !saveRevision || capture) return;
     send("saves", { revision: saver ? saveRevision : 0 });
   }
+  /**
+   * The watches asked for in this task, by id, which go to the app in one message: so a page's
+   * first stream starts with every watch of its first render. Sent at the end of the task, or
+   * before anything else that the page says.
+   * @type {Map<number, object>}
+   */
+  const toWatch = new Map();
   // Every message names the target it is for. Versions start again with each, so the shell
   // could not tell a late call by its version.
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => {
+    // What comes next waits for the watches asked for before it: an action's result waits for the
+    // watches that the app knows of, so the page reads its own write.
+    sendWatches();
     host.postMessage({ type: "cf:view:" + type, ...(snapshot && { instance: snapshot.instance }), ...fields });
   };
+  function sendWatches() {
+    if (!toWatch.size) return;
+    /** @type {object[]} */
+    const list = [];
+    for (const [id, watch] of toWatch) {
+      // One that ended in the task that began it is not asked for at all (endLeft).
+      const at = resources.get(id);
+      if (at && left.has(at)) at.unasked = true;
+      else list.push(watch);
+    }
+    toWatch.clear();
+    if (list.length) host.postMessage({ type: "cf:view:watchResources", ...(snapshot && { instance: snapshot.instance }), watches: list });
+  }
 
   /** @param {KeyboardEvent} e */
   function chord(e) {
@@ -341,7 +364,8 @@
    * `stale`: said for the last target, so it is nothing to begin with for who comes now.
    * `later`: when the host said that its value for a change of which others have come is still
    * to come, until that value is there.
-   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean, later?: number}} Watch
+   * `unasked`: it ended before its list went, so the app never had it.
+   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean, later?: number, unasked?: boolean}} Watch
    */
   /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply, ended?: boolean, cleared?: boolean}} Told */
   /** @type {Map<string, Watch>} */
@@ -360,7 +384,9 @@
       return;
     }
     if (capture) loading.add("resource:" + String(id));
-    send("watchResource", { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
+    at.unasked = false;
+    if (!toWatch.size) queueMicrotask(sendWatches);
+    toWatch.set(id, { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
   }
 
   /**
@@ -425,7 +451,8 @@
     const watch = at;
     watch.listeners.add(listener);
     left.delete(watch);
-    if (first) startResource(watch);
+    // Back in the task that left it, after its list went without it.
+    if (first || watch.unasked) startResource(watch);
     else if (watch.ended) {
       // As if the page asked for it alone, since it may work now.
       renumber(watch);
@@ -452,13 +479,15 @@
       watches.delete(watch.key);
       resources.delete(watch.id);
       waited = loading.delete("resource:" + String(watch.id)) || waited;
-      if (snapshot) send("unwatchResource", { id: watch.id });
+      const unasked = toWatch.delete(watch.id) || watch.unasked;
+      if (snapshot && !unasked) send("unwatchResource", { id: watch.id });
     }
     left.clear();
     if (waited) reportPaint();
   }
   /** @param {Watch} watch */
   function renumber(watch) {
+    toWatch.delete(watch.id);
     resources.delete(watch.id);
     watch.id = ++seq;
     watch.ended = false;

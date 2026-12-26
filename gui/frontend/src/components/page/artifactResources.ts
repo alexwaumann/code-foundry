@@ -7,7 +7,7 @@ import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
   artifactAccessLost, holdArtifact, prefetchArtifactResource, readArtifactResource,
 } from "@/api/artifactResources";
-import { watchArtifactResources } from "@/api/pageWatches";
+import { watchArtifactResources, type PageWatch } from "@/api/pageWatches";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
 import { LISTED } from "@/lib/bridge";
@@ -15,7 +15,7 @@ import type { PageResult } from "@/pagelib/result";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
-import { PageWatches } from "@/components/plugin/pageWatches";
+import { maxWatches, PageWatches } from "@/components/plugin/pageWatches";
 import { fileName } from "@/lib/filePath";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { tellEnd } from "@/stores/leftAction";
@@ -50,6 +50,15 @@ function leave(call: Pending) {
   call.asks?.abort();
   if (call.kind === "invoke") call.left = true;
   else call.controller.abort();
+}
+
+/** Why a page's read, watch or action is refused by what it names and passes, or null. */
+function askRefused(command: unknown, args: unknown, version: unknown, kind: "read" | "watch" | "action"): PageResult<never> | null {
+  const what = kind === "action" ? "action" : "read";
+  if (typeof command !== "string" || !(kind === "action" ? artifactActions.includes(command) : isArtifactRead(command, kind === "watch"))) {
+    return failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: ${LISTED[what]}`);
+  }
+  return version !== 1 || !args || typeof args !== "object" || Array.isArray(args) ? failed("invalid", `the arguments of ${command} are an object`) : null;
 }
 
 /** Owned by one mounted document: a native one, or one in a frame for its reads and watches
@@ -119,6 +128,14 @@ export class ArtifactResources {
     if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && failed("unavailable", "requests are paused while this tab is hidden"), () => this.gesture.hold(this.port.press()))) return;
     if (this.prefetches.receive(msg, this.port, this.feeds.hidden || msg.version !== 1 ? null
       : (resource, argsJson) => prefetchArtifactResource({ ...this.identity, resource, argsJson }, AbortSignal.timeout(15000)))) return;
+    if (msg.type === "cf:view:watchResources") {
+      // Each takes the checks of a read, and one that fails is refused alone.
+      const list = Array.isArray(msg.watches) && msg.watches.length <= maxWatches ? msg.watches as unknown[] : [];
+      const ids = new Set<number>();
+      const watches = list.flatMap(entry => entry && typeof entry === "object" && !Array.isArray(entry) ? this.watchOf(entry as Record<string, unknown>, ids) ?? [] : []);
+      if (watches.length) this.watches.add(watches);
+      return;
+    }
     const { id, command, args, type } = msg;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return;
     if (type === "cf:view:unwatchResource") {
@@ -151,41 +168,51 @@ export class ArtifactResources {
         : artifactCredential(this.port.id, this.identity, command, edit, signal, origin));
       return;
     }
-    const watch = type === "cf:view:watchResource";
     const invoke = type === "cf:view:invoke";
-    if (!watch && !invoke && type !== "cf:view:read") return;
+    if (!invoke && type !== "cf:view:read") return;
     if (this.watches.has(id) || this.pending.has(id)) return;
-    if (this.feeds.hidden && !watch && !invoke && !this.active) {
+    if (this.feeds.hidden && !invoke && !this.active) {
       this.park(id);
       return;
     }
-    const what = invoke ? "action" : "read";
-    const refused = typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch))
-      ? failed("invalid", `there is no ${what} ${JSON.stringify(command)} for a page that is not a plugin's: ${LISTED[what]}`)
-      : msg.version !== 1 || !args || typeof args !== "object" || Array.isArray(args) ? failed("invalid", `the arguments of ${command} are an object`)
-      : invoke && this.feeds.hidden ? hiddenTab : invoke && !this.gesture.allows(this.port.press()) ? noGesture
-      : !watch && this.pending.size >= 8 ? tooManyCalls : null;
+    const refused = askRefused(command, args, msg.version, invoke ? "action" : "read")
+      ?? (invoke && this.feeds.hidden ? hiddenTab : invoke && !this.gesture.allows(this.port.press()) ? noGesture
+        : this.pending.size >= 8 ? tooManyCalls : null);
     if (refused || typeof command !== "string") {
-      this.respond(id, watch, refused ?? cancelled);
+      this.respond(id, false, refused ?? cancelled);
       return;
     }
     const fields = invoke ? {} : selectedFields(msg.select);
     if (!fields) {
-      this.respond(id, watch, notSelected);
+      this.respond(id, false, notSelected);
       return;
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args), ...fields };
-    if (watch) {
-      this.watches.add({ id, resource: command, argsJson: query.argsJson, ...fields });
-    } else {
-      const shown = invoke ? new AbortController() : undefined;
-      void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-        ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "" }, signal,
-          (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
-        : needsOpenPage(command)
-          ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
-          : readArtifactResource(query, signal), shown, invoke ? command : undefined);
+    const shown = invoke ? new AbortController() : undefined;
+    void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
+      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "" }, signal,
+        (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
+      : needsOpenPage(command)
+        ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
+        : readArtifactResource(query, signal), shown, invoke ? command : undefined);
+  }
+
+  /** One watch of a page's list once it has passed the checks of a read, else null: a refused one hears why. `ids` are the list's so far. */
+  private watchOf(entry: Record<string, unknown>, ids: Set<number>): PageWatch | null {
+    const { id, command, args } = entry;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || ids.has(id) || this.watches.has(id) || this.pending.has(id)) return null;
+    ids.add(id);
+    const refused = askRefused(command, args, entry.version, "watch");
+    if (refused || typeof command !== "string") {
+      this.respond(id, true, refused ?? cancelled);
+      return null;
     }
+    const fields = selectedFields(entry.select);
+    if (!fields) {
+      this.respond(id, true, notSelected);
+      return null;
+    }
+    return { id, resource: command, argsJson: JSON.stringify(args), ...fields };
   }
 
   // Not one of the feeds, which pause in a hidden tab: what the page got is for as long as

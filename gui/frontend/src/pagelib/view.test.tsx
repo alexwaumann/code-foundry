@@ -44,7 +44,8 @@ describe("the plugin SDK and injected client", () => {
       const log: string[] = [];
       // React asks for a task to draw in, and that one for another to run the effects in.
       view.watch("pr.list", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.account?.login)); task(() => { log.push("effects"); }); }); });
-      const id = sent("watchResource")[0]?.id;
+      await Promise.resolve(); // the task's watches go at its end
+      const id = sent("watch")[0]?.id;
       for (const [type, act] of Object.entries({
         invoke: () => view.invoke("thread.pin", { thread: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
       })) {
@@ -73,7 +74,8 @@ describe("the plugin SDK and injected client", () => {
       const { view, useResource, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
       const live = renderHook(() => useResource("pr.list", {}));
-      const id = sent("watchResource")[0]?.id;
+      await Promise.resolve();
+      const id = sent("watch")[0]?.id;
       deliver("resource", { values: [{ id, result: value("old") }] });
       let seen;
       const done = view.invoke("thread.pin", { thread: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.account?.login; });
@@ -81,6 +83,38 @@ describe("the plugin SDK and injected client", () => {
       deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: null } });
       await done;
       expect(seen).toBe("new");
+    });
+  });
+
+  describe("the watches that a task began", () => {
+    const snap = { instance: "demo", version: 1, reads: ["pr.get"], commands: ["thread.pin"], actions: [], theme: {} };
+
+    it("go as one list, before anything else that the task sends", async () => {
+      const { view, deliver, post } = await loadSDK();
+      deliver("snapshot", snap);
+      const from = post.mock.calls.length;
+      view.watch("pr.get", { repo: "a/b", number: 1 }, () => {});
+      view.watch("pr.get", { repo: "a/b", number: 2 }, () => {});
+      void view.invoke("thread.pin", { thread: "s-1", pinned: true });
+      await Promise.resolve();
+      const msgs = post.mock.calls.slice(from).map(([msg]) => msg as { type: string; watches?: { args: unknown }[] });
+      expect(msgs.map(({ type }) => type)).toEqual(["cf:view:watchResources", "cf:view:invoke"]);
+      expect(msgs[0]?.watches?.map(({ args }) => args)).toEqual([{ repo: "a/b", number: 1 }, { repo: "a/b", number: 2 }]);
+    });
+
+    it("leave out one that the same task ended, and end nothing", async () => {
+      const { view, deliver, sent, counts } = await loadSDK();
+      deliver("snapshot", snap);
+      const stop = view.watch("pr.get", { repo: "a/b", number: 1 }, () => {});
+      view.watch("pr.get", { repo: "a/b", number: 2 }, () => {});
+      stop();
+      await Promise.resolve();
+      expect(sent("watch").map(({ args }) => args)).toEqual([{ repo: "a/b", number: 2 }]);
+      const alone = view.watch("pr.get", { repo: "a/b", number: 3 }, () => {});
+      alone();
+      await Promise.resolve();
+      expect(counts("watch")).toBe(1);
+      expect(counts("unwatchResource")).toBe(0);
     });
   });
 
@@ -150,14 +184,15 @@ describe("the plugin SDK and injected client", () => {
     const { useResource, deliver, counts, post } = await loadSDK();
     const live = renderHook((number: number) => useResource("pr.get", number ? { repo: "org/repo", number } : null), { initialProps: 4 });
     expect(live.result.current).toEqual({ loading: true });
-    expect(counts("watchResource")).toBe(0);
+    expect(counts("watch")).toBe(0);
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
-    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.get", args: { repo: "org/repo", number: 4 } });
+    await Promise.resolve();
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResources", watches: [{ id: 1, version: 1, command: "pr.get", args: { repo: "org/repo", number: 4 } }] });
     const data = { body: "First" };
     deliver("resource", { id: 1, result: { ok: true, data } });
     expect(live.result.current).toEqual({ loading: false, data });
     live.rerender(4);
-    expect(counts("watchResource")).toBe(1);
+    expect(counts("watch")).toBe(1);
     deliver("resource", { values: [{ id: 1, result: { ok: false, error: "Offline", code: "unavailable", data } }] });
     expect(live.result.current).toEqual({ loading: false, data, error: "Offline", code: "unavailable" });
     deliver("resource", { id: 1, result: { ok: false, error: "Denied", code: "untrusted" } });
@@ -165,7 +200,7 @@ describe("the plugin SDK and injected client", () => {
     live.rerender(7);
     await Promise.resolve();
     expect(counts("unwatchResource")).toBe(1);
-    expect(counts("watchResource")).toBe(2);
+    expect(counts("watch")).toBe(2);
     deliver("resource", { id: 1, result: { ok: true, data } });
     expect(live.result.current).toEqual({ loading: true });
     live.rerender(0);
@@ -179,16 +214,20 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     type Fields = readonly ("body" | "fetchedAt")[] | undefined;
     const live = renderHook((select: Fields) => useResource("pr.get", { repo: "org/repo", number: 4 }, select && { select: [...select] }), { initialProps: ["fetchedAt", "body"] as Fields });
-    const selected = () => sent("watchResource").map(({ select }) => select);
+    const selected = () => sent("watch").map(({ select }) => select);
+    await Promise.resolve();
     expect(selected()).toEqual([["body", "fetchedAt"]]);
     const data = { body: "First" };
     deliver("resource", { id: 1, result: { ok: true, data } });
     live.rerender(["body", "fetchedAt", "body"]);
+    await Promise.resolve();
     expect(selected()).toHaveLength(1);
     expect(live.result.current).toEqual({ loading: false, data });
     live.rerender(["body"]);
     expect(live.result.current).toEqual({ loading: true });
+    await Promise.resolve();
     live.rerender(undefined);
+    await Promise.resolve();
     expect(selected()).toEqual([["body", "fetchedAt"], ["body"], undefined]);
     await Promise.resolve();
     expect(sent("unwatchResource")).toHaveLength(2);
@@ -206,11 +245,13 @@ describe("the plugin SDK and injected client", () => {
     void view.read("pr.get", args, { signal });
     view.watch("pr.get", args, () => {}, { select });
     view.watch("pr.get", args, () => {});
+    await Promise.resolve();
     const read = { type: "cf:view:read", version: 1, command: "pr.get", args };
-    const watch = { ...read, type: "cf:view:watchResource" };
-    expect(post.mock.calls.slice(from).map(([msg]) => ({ ...msg as object, id: 0 }))).toStrictEqual([
-      { ...read, select }, { ...read, select }, read, { ...watch, select }, watch,
-    ].map(msg => ({ ...msg, id: 0 })));
+    const watch = { id: 0, version: 1, command: "pr.get", args };
+    expect(post.mock.calls.slice(from).map(([msg]) => msg as { type: string; watches?: object[] }).map((msg) => msg.watches ? { ...msg, watches: msg.watches.map((w) => ({ ...w, id: 0 })) } : { ...msg, id: 0 })).toStrictEqual([
+      ...[{ ...read, select }, { ...read, select }, read].map(msg => ({ ...msg, id: 0 })),
+      { type: "cf:view:watchResources", watches: [{ ...watch, select }, watch] },
+    ]);
   });
 
   it("holds calls made before the page is connected, then sends them in order", async () => {
@@ -496,7 +537,7 @@ describe("the plugin SDK and injected client", () => {
     expect(listener).not.toHaveBeenCalled();
     await Promise.resolve();
     expect(listener).toHaveBeenCalledWith({ ok: false, code: "invalid", error: 'there is no resource "pr.list"' });
-    expect(counts("watchResource")).toBe(0);
+    expect(counts("watch")).toBe(0);
     stop();
     const controller = new AbortController();
     const args = { repo: "owner/repo", number: 8, query: "a" };
@@ -516,7 +557,7 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     const { result } = renderHook(() => useResource("pr.get", { repo: "org/repo", number: 4 }, ["body"] as never));
     expect(result.current).toMatchObject({ loading: false, code: "invalid", error: expect.stringContaining("as { select: [...] }") as string });
-    expect(counts("watchResource")).toBe(0);
+    expect(counts("watch")).toBe(0);
   });
 
   it("shows only what a page may count on", async () => {

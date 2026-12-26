@@ -13,7 +13,6 @@ function callOf({ type, command, args }: Record<string, unknown>): string | null
   const of = (method: string) => `${method}(${JSON.stringify(command)})`;
   switch (type) {
     case "cf:view:read": return of("cf.read");
-    case "cf:view:watchResource": return of("cf.watch");
     case "cf:view:invoke": return String(command);
     case "cf:view:fetch": return fetchCall(String((args as { url?: unknown } | undefined)?.url));
     case "cf:view:credential": return of("cfView.credentials.configure");
@@ -60,10 +59,16 @@ export function checkedPort(port: PageHandle, check: PageCheckTap, source: Error
     hear(msg: Record<string, unknown>): boolean {
       const { type, id } = msg;
       const call = callOf(msg);
-      if (call !== null && !calls.has(id)) {
-        calls.set(id, { call, waiting: true });
+      const asked = (at: unknown, named: string) => {
+        if (calls.has(at)) return;
+        calls.set(at, { call: named, waiting: true });
         check.call();
         check.busy(1);
+      };
+      if (type === "cf:view:watchResources") {
+        for (const watch of Array.isArray(msg.watches) ? msg.watches as ({ id?: unknown; command?: unknown } | null)[] : []) asked(watch?.id, `cf.watch(${JSON.stringify(watch?.command)})`);
+      } else if (call !== null) {
+        asked(id, call);
       } else if (ends.has(String(type))) {
         settle(id);
       } else if (type === "cf:view:ready") {

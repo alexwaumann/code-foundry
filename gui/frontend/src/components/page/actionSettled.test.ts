@@ -27,7 +27,7 @@ const kinds: Record<string, () => Page> = {
     const page = new ArtifactResources({ path: "/a.html", artifactId: "a", documentId: "d" }, { id: "p", post, press: () => 1 } as unknown as PageHandle, vi.fn());
     return {
       posts,
-      watch: () => { page.receive({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.list", args: {} }); },
+      watch: () => { page.receive({ type: "cf:view:watchResources", watches: [{ id: 1, version: 1, command: "pr.list", args: {} }] }); },
       act: () => { page.receive({ type: "cf:view:invoke", id: 2, version: 1, command: "thread.pin", args: { id: "t-1", pinned: true } }); },
       cancel: () => { page.receive({ type: "cf:view:cancelInvoke", id: 2 }); },
       hide: () => { page.setHidden(true, false); },
