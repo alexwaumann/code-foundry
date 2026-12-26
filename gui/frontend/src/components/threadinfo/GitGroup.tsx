@@ -51,7 +51,7 @@ import { pendingKey, runOnce, sendThreadPrompt, useCardPending, useCheckoutShare
 import { threadContext } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
-import { openCheckoutDiff } from "@/stores/filePanel";
+import { openCheckoutDiff, pressCheckoutDiff } from "@/stores/filePanel";
 import { DiffCounts, Group, HOVER_CARD, Row, RowMore, SubLine } from "./Row";
 import { useMembers } from "./useMembers";
 
@@ -462,9 +462,12 @@ function ChangesRow({ threadId }: { threadId: string }) {
   const openTab = () => {
     if (cwd) openCheckoutDiff("current", cwdProjectId, cwd, true);
   };
+  const pressTab = () => {
+    if (cwd) pressCheckoutDiff("current", cwdProjectId, cwd, true);
+  };
   if (dirty.length === 0) {
     return (
-      <Row icon={<FileDiff />} onActivate={openTab} testId="ti-changes" data-clean="">
+      <Row icon={<FileDiff />} onActivate={openTab} onPointerDown={pressTab} testId="ti-changes" data-clean="">
         <span className="text-cf-text-muted">No changes</span>
       </Row>
     );
@@ -492,6 +495,7 @@ function ChangesRow({ threadId }: { threadId: string }) {
             : openTab
         }
         aria-expanded={several ? open : undefined}
+        onPointerDown={several ? undefined : pressTab}
         testId="ti-changes"
       >
         Changes
@@ -518,6 +522,9 @@ function ChangesSubRow({ d }: { d: MemberChanges }) {
       }
       onActivate={() => {
         openCheckoutDiff("current", d.projectId, d.path);
+      }}
+      onPointerDown={() => {
+        pressCheckoutDiff("current", d.projectId, d.path);
       }}
       testId="ti-changes-project"
       data-project={d.projectId}

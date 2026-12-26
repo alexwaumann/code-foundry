@@ -28,8 +28,8 @@ export interface Checkout {
 }
 
 export type ThreadSurfaceItem =
-  /** The thread's diff of one checkout; `root` is passed when the thread has several. */
-  | { kind: "diff"; key: string; label: string; projectId: string; root: string; openTab: string }
+  /** The thread's diff of one checkout (at `path`); `root` is passed when the thread has several. */
+  | { kind: "diff"; key: string; label: string; projectId: string; path: string; root: string; openTab: string }
   | { kind: "pullrequest"; key: string; label: string; slug: string; number: number; openTab: string }
   /** One of the thread's terminal tabs in the space (always open: it is a tab); `label` is its stored name, the strip's is live. */
   | { kind: "terminal"; key: string; label: string; tabId: string; openTab: string }
@@ -60,7 +60,7 @@ export function threadSurfaces(thread: string, checkouts: readonly Checkout[], p
     .filter((c) => c.path !== "")
     .map((c) => {
       const key = diffKey(thread, c.projectId, c.path);
-      return { kind: "diff", key, label: several ? `Diff · ${c.name}` : "Diff", projectId: c.projectId, root: several ? c.path : "", openTab: byKey.get(key) ?? "" };
+      return { kind: "diff", key, label: several ? `Diff · ${c.name}` : "Diff", projectId: c.projectId, path: c.path, root: several ? c.path : "", openTab: byKey.get(key) ?? "" };
     });
   const seen = new Set<string>();
   const prItems: ThreadSurfaceItem[] = [];

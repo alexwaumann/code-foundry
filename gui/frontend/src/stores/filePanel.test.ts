@@ -5,11 +5,13 @@ import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, type DiffTarget } from "@/s
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 const showFileAgain = vi.hoisted(() => vi.fn());
 vi.mock("./fileShows", () => ({ showFileAgain }));
+const pressComparison = vi.hoisted(() => vi.fn());
+vi.mock("./diffPrefetch", () => ({ pressComparison }));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { setTabParams, shownTab, tabPlace } = await import("@/shell/host");
 const { useLayoutStore } = await import("./layout");
-const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLooseFile } = await import("./filePanel");
+const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLooseFile, pressCheckoutDiff } = await import("./filePanel");
 const { useProjectsStore } = await import("./projects");
 const { HOME, useUiStore } = await import("./ui");
 
@@ -74,6 +76,18 @@ describe("openCheckoutDiff", () => {
     openCheckoutDiff("current", "repo-cf", W, true);
     await layoutSettled();
     expect(tabPlace(KEY).tabs.map((t) => t.params.path)).toEqual(["b.ts"]);
+  });
+});
+
+describe("pressCheckoutDiff", () => {
+  it("compares ahead what the click opens, a new tab's sides, and nothing for a tab that is open: the click only shows it", async () => {
+    pressComparison.mockClear();
+    pressCheckoutDiff("current", "repo-cf", W, true);
+    expect(pressComparison.mock.calls).toEqual([[{ project: "repo-cf", worktree: W }, "current"]]);
+    openCheckoutDiff("current", "repo-cf", W, true);
+    await layoutSettled();
+    pressCheckoutDiff("current", "repo-cf", W, true);
+    expect(pressComparison).toHaveBeenCalledOnce();
   });
 });
 

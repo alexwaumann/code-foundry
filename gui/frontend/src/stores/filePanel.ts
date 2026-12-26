@@ -8,6 +8,7 @@ import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { resolvePath } from "@/lib/filePath";
 import { isUnplaced } from "@/lib/threadSetup";
 import { findTab, openTab, tabPlace, targetOf, threadOfTarget, type Tab, type TabTarget } from "@/shell/host";
+import { pressComparison } from "./diffPrefetch";
 import { showFileAgain } from "./fileShows";
 import { useProjectsStore } from "./projects";
 import { useThreadsStore } from "./threads";
@@ -67,11 +68,25 @@ export function openDiffInPanel(target: TabTarget, diff: DiffTarget, title?: str
  * False with nothing selected.
  */
 export function openCheckoutDiff(target: TabTarget, project: string, worktree: string, own = false): boolean {
-  // Named at once, not when it first reads: a thread's checkouts often share a branch, and two plain "Diff" tabs tell nothing apart.
-  const title = own ? DIFF_TITLE : `${DIFF_TITLE} · ${useProjectsStore.getState().byId[project]?.name ?? project}`;
-  const fresh = diffTab({ project, worktree, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own }, title);
+  const fresh = checkoutDiffTab(project, worktree, own);
   const open = findTab(target, fresh.id);
   return openTab(target, open ?? fresh);
+}
+
+function checkoutDiffTab(project: string, worktree: string, own: boolean): Tab {
+  // Named at once, not when it first reads: a thread's checkouts often share a branch, and two plain "Diff" tabs tell nothing apart.
+  const title = own ? DIFF_TITLE : `${DIFF_TITLE} · ${useProjectsStore.getState().byId[project]?.name ?? project}`;
+  return diffTab({ project, worktree, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own }, title);
+}
+
+/**
+ * The pointer pressed something whose click opens the checkout's Diff tab (openCheckoutDiff): the
+ * page that draws it compares the checkout from now (stores/diffPrefetch.ts), with a new tab's
+ * sides. Nothing when the tab is open already: the click only shows it, as it is.
+ */
+export function pressCheckoutDiff(target: TabTarget, project: string, worktree: string, own = false): void {
+  if (findTab(target, checkoutDiffTab(project, worktree, own).id)) return;
+  pressComparison({ project, worktree }, target);
 }
 
 /**

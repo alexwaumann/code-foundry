@@ -32,7 +32,7 @@ type Tagged = Children & { "data-testid"?: string };
  * dropdown's (the thread header's title). Their props differ; the items need only these.
  */
 export interface MenuKit {
-  Item: ComponentType<Tagged & { onSelect: () => void; disabled?: boolean; variant?: "default" | "destructive"; [data: `data-${string}`]: string | undefined }>;
+  Item: ComponentType<Tagged & { onSelect: () => void; onPointerDown?: () => void; disabled?: boolean; variant?: "default" | "destructive"; [data: `data-${string}`]: string | undefined }>;
   Separator: ComponentType;
   /** An item's key, at its right end. */
   Shortcut: ComponentType<Children>;
