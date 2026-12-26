@@ -1,4 +1,4 @@
-import { preloadAnswered, preloadFor, takePrimes } from "@/components/page/pagePreload";
+import { preloadAnswered, preloadFor, takePrimes, type PrimeRead } from "@/components/page/pagePreload";
 import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
@@ -99,6 +99,8 @@ const kept: PageResult<null> = { ok: true, data: null };
 const picture = failed("unavailable", "a picture of the page changes nothing");
 const offScreen = failed("unavailable", "this runs only while the page's tab is on screen");
 const justChanged = failed("unavailable", "the plugin has just changed: call again");
+/** What a read made for a page as it mounts came to, when it came to nothing (primePage). */
+const nothing = failed("unavailable", "nothing was read ahead for this page");
 const keepsNothing = failed("unavailable", "a page behind another tab keeps nothing: it is kept with the next value that the page keeps on screen");
 
 /** What stays with a document when another tab takes it. */
@@ -406,22 +408,35 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   }, [ready, loaded, shared, sharedSeq]);
 
   /**
-   * What the press that opened this tab read ahead, read again now for
-   * this page as any read of it is (the daemon checks it against the page's binding), and sent to the
-   * page keyed by name and arguments. Only a read that the page may make. The page gives it to its
-   * first watch of the same name and arguments as that watch's first answer, until the watch's own
-   * answer comes (pageClient.js, primed).
+   * What the press that opened this tab read ahead (pagePreload.ts), that this page may read: only
+   * once, for the first snapshot of the document that the press loaded. The snapshot names them, so
+   * that the page's own read of one waits for primePage's rather than asking a second time.
    */
-  const primePage = useEffectEvent((port: PageHandle) => {
+  const primesFor = useEffectEvent((port: PageHandle): PrimeRead[] => {
     const reads = takePrimes(port.id);
-    if (!reads.length || !id || capture || hidden) return;
+    if (!reads.length || !id || capture || hidden) return [];
     const entry = usePluginSurfacesStore.getState().watches[watchKey];
-    if (entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id || entry.version !== version) return;
+    if (entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id || entry.version !== version) return [];
+    return reads.filter(({ command }) => page.bundle?.reads?.includes(command));
+  });
+  /**
+   * Reads each of primesFor's again now for this page, as any read of it is (the daemon checks it
+   * against the page's binding and takes the value it read ahead, if it still has it), and sends
+   * the page what came of it, keyed by name and arguments. The page gives it to its first read of
+   * the same without a select, and to its watches of the same as their first answer until their
+   * own comes (pageClient.js, primed). Each gets an outcome, also when it failed or the tab went:
+   * then nothing, and the page reads for itself. A page that never reads one cost the daemon one
+   * read, which a press makes only for a view whose page reads it at once.
+   */
+  const primePage = useEffectEvent((port: PageHandle, reads: readonly PrimeRead[]) => {
+    if (!id) return;
     for (const { command, argsJson } of reads) {
-      if (!page.bundle?.reads?.includes(command)) continue;
-      void readPluginPage({ instance, binding: id, version, command, argsJson, tabId }, AbortSignal.timeout(15000)).then(({ data }) => {
-        if (handle.current === port) port.post({ type: "cf:view:primed", name: command, args: JSON.parse(argsJson) as unknown, result: { ok: true, data } }, "*");
-      }, () => {});
+      const tell = (result: PageResult<unknown>) => {
+        port.post({ type: "cf:view:primed", name: command, args: JSON.parse(argsJson) as unknown, result }, "*");
+      };
+      void readPluginPage({ instance, binding: id, version, command, argsJson, tabId }, AbortSignal.timeout(15000)).then(({ data, message }) => {
+        tell(handle.current === port ? { ok: true, data, ...(message && { message }) } : nothing);
+      }, () => { tell(nothing); });
     }
   });
 
@@ -432,6 +447,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     const writes = targets.get(instance)?.writes ?? 0;
     targets.set(instance, { tabId, identity, id, setLocation, writes });
     const tab = tabState(identity);
+    const primes = primesFor(ready);
     ready.post({
       type: "cf:view:snapshot",
       capture: !!capture,
@@ -452,8 +468,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       scroll: tab?.scroll,
       writes,
       ...(isCovered() && { covered: true }),
+      ...(primes.length && { primes: primes.map(({ command, argsJson }) => ({ name: command, args: JSON.parse(argsJson) as unknown })) }),
     }, "*");
-    primePage(ready);
+    primePage(ready, primes);
   }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate]);
 
   // After the snapshot, so a page with another target has ended what waited.
