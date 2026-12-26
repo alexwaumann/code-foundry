@@ -433,6 +433,22 @@ it("prefetches at once what a pointer press asked for, and after the dwell what 
   expect(readPluginPage).toHaveBeenCalledTimes(2);
 });
 
+// The press that a read ahead comes with (pageHost.js) loads what it opens, and is no click for
+// anything else: an action or a question after it, without input of its own, is refused.
+it("lets a read ahead that came with a press start nothing else", async () => {
+  await opened();
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+  vi.mocked(requestPageBackend).mockResolvedValue({ ok: true, data: null } as never);
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  receive(A, { type: "cf:view:prefetch", id: 1, version: 1, command: "git.log", args: { commit: "came with a press" } });
+  receive(A, { version: 1, type: "cf:view:invoke", id: 2, command: "thread.pin", args: { pinned: true } }, { present: false });
+  receive(A, { version: 1, type: "cf:view:request", id: 3, command: "save", args: {} }, { present: false });
+  await tick();
+  for (const n of [2, 3]) expect(answer(n)).toMatchObject({ ok: false, code: "gesture" });
+  expect(pageCall.mock.calls.map(([req]) => req.command)).not.toContain("thread.pin");
+  expect(requestPageBackend).not.toHaveBeenCalled();
+});
+
 it.each(["another target", "nothing"])("tells the user that the plugin's backend refused a request of a page that shows %s by now", async next => {
   const notice = vi.spyOn(notices, "notify");
   const tab = await opened();

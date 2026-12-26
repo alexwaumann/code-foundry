@@ -73,8 +73,10 @@ export function installBrowserPageViews(): void {
   if (w.webkit?.messageHandlers?.pageViews) return;
   const origin = location.origin;
   const docs = new Map<string, Doc>();
-  const tell = (doc: Doc, packet: Record<string, unknown>, present = false) => {
-    const press = present && doc.input > 0 ? doc.input : 0;
+  // `input`: the message is one that comes with the input it followed, as the window gives it
+  // only those (pageview_darwin.m: tellShell); any other has none, also while the page is present.
+  const tell = (doc: Doc, packet: Record<string, unknown>, present = false, input = false) => {
+    const press = present && input && doc.input > 0 ? doc.input : 0;
     window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press, key: performance.now() - doc.typed < GESTURE_MS } }));
   };
   const fail = (doc: Doc, reason: string) => {
@@ -223,7 +225,7 @@ export function installBrowserPageViews(): void {
     tab.backwards = e.shiftKey;
   }, true);
 
-  window.addEventListener("message", (e: MessageEvent<{ cfRelay?: unknown; type?: unknown; json?: unknown; url?: unknown; pointer?: unknown } | null>) => {
+  window.addEventListener("message", (e: MessageEvent<{ cfRelay?: unknown; type?: unknown; json?: unknown; url?: unknown; pointer?: unknown; pressed?: unknown } | null>) => {
     const doc = [...docs.values()].find((d) => d.frame.contentWindow === e.source);
     // Whatever else a page posts to the shell is no word of the window's.
     if (!doc || e.data?.cfRelay !== doc.secret || typeof e.data.type !== "string") return;
@@ -255,7 +257,9 @@ export function installBrowserPageViews(): void {
         let type: unknown;
         try { type = (JSON.parse(json) as { type?: unknown } | null)?.type; } catch { break; }
         if (typeof type !== "string" || json.length > messageLimit(type)) break;
-        tell(doc, { type: "message", json, origin: "null" }, present(doc) && (!INPUT.has(type) || now - doc.input < GESTURE_MS));
+        // A read ahead that the relay saw sent as the pointer pressed comes with that press (pageHost.js).
+        const input = INPUT.has(type) || (type === "cf:view:prefetch" && e.data.pressed === true);
+        tell(doc, { type: "message", json, origin: "null" }, present(doc) && (!input || now - doc.input < GESTURE_MS), input);
         break;
       }
     }

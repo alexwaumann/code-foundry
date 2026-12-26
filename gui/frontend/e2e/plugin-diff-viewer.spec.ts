@@ -181,3 +181,28 @@ test("a pull request's Diff button opens the viewer chosen for the Diff tabs", a
   await expect(shown.locator("#now")).toContainText("src/next.ts");
   await expect(shown.locator("#failed")).toBeEmpty();
 });
+
+test("a pull request's Diff button asks for its diff ahead as the pointer presses it, so that the viewer's document loads before the click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const frame = await openPrPageBeside(page, 142, 760);
+  // What the pages told the window, as the native views do (cf-page-view): the reads ahead, and whether a press came with each.
+  await page.evaluate(() => {
+    const heard: { command: unknown; args: unknown; press: number }[] = [];
+    (window as unknown as { heard: typeof heard }).heard = heard;
+    addEventListener("cf-page-view", (e) => {
+      const { packet, press } = (e as CustomEvent<{ packet: { type: string; json?: string }; press: number }>).detail;
+      if (packet.type !== "message" || !packet.json) return;
+      const msg = JSON.parse(packet.json) as { type?: string; command?: unknown; args?: unknown };
+      if (msg.type === "cf:view:prefetch") heard.push({ command: msg.command, args: msg.args, press });
+    });
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: { command: unknown; args: { head?: string; base?: string }; press: number }[] }).heard
+    .filter((one) => one.command === "diff.get").map((one) => ({ head: !!one.args.head, base: !!one.args.base, pressed: one.press > 0 })));
+  const button = await diffButton(frame).boundingBox();
+  if (!button) throw new Error("no Diff button");
+  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+  await page.mouse.down();
+  await expect.poll(heard).toContainEqual({ head: true, base: true, pressed: true });
+  await page.mouse.up();
+  await expect(paneOf(page, PR_PANE).locator('[data-testid="shell-tab"][data-kind="prdiff"][data-active]')).toContainText("Diff #142");
+});
