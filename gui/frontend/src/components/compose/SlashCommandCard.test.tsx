@@ -7,7 +7,7 @@ import { skillSourcesKey } from "@/lib/completion";
 import { resetBuiltinCommands, useBuiltinCommandsStore } from "@/stores/builtinCommands";
 import { useSkillsStore } from "@/stores/skills";
 import { CompletionCard } from "./CompletionCard";
-import type { EditorTrigger, PromptEditorHandle } from "./PromptEditor";
+import type { CompletionKey, EditorTrigger, PromptEditorHandle } from "./PromptEditor";
 import { useCompletion, useSlashSource, type Completion } from "./useCompletion";
 
 /**
@@ -48,6 +48,7 @@ const SCANNED: SkillView[] = [
   { name: "commit", description: "Write a commit message and commit.", scope: "user", projectId: "", path: "/Users/dev/.claude/skills/commit/SKILL.md" },
 ];
 
+const MEMBERS = ["repo-cf"];
 const SLASH: EditorTrigger = { char: "/", query: "", from: 0, to: 1 };
 
 const insertTag = vi.fn();
@@ -55,9 +56,9 @@ const insertText = vi.fn();
 /** The card's model at the last render, for its keys. */
 const shown: { current: Completion | null } = { current: null };
 
-function Card({ commands, trigger = SLASH }: { commands: readonly SlashCommandView[]; trigger?: EditorTrigger }) {
+function Card({ commands, trigger = SLASH, sourcesKey = KEY, members = MEMBERS }: { commands: readonly SlashCommandView[]; trigger?: EditorTrigger; sourcesKey?: string; members?: readonly string[] }) {
   const editorRef = useRef({ insertTag, insertText } as unknown as PromptEditorHandle) as RefObject<PromptEditorHandle | null>;
-  const source = useSlashSource(trigger, commands, KEY, ["repo-cf"]);
+  const source = useSlashSource(trigger, commands, sourcesKey, members);
   const completion = useCompletion(trigger, () => undefined, source, editorRef);
   // oxlint-disable-next-line react/immutability -- the harness hands the hook result out to the test
   shown.current = completion;
@@ -65,7 +66,7 @@ function Card({ commands, trigger = SLASH }: { commands: readonly SlashCommandVi
 }
 
 /** Presses a key on the card: whether it took it. */
-function press(k: "enter" | "tab"): boolean {
+function press(k: CompletionKey): boolean {
   let handled = false;
   act(() => {
     handled = shown.current?.onKey(k) ?? false;
@@ -197,14 +198,48 @@ describe("the / card while the project's skills load", () => {
     expect(insertTag).toHaveBeenCalledWith({ from: 0, to: 7 }, { tagKind: "skill", projectId: "repo-cf", name: "review" });
   });
 
-  it("says Searching… once the scan takes long, as a file search does (stores/skills sets slow)", () => {
+  it("says Searching… once the scan takes long, as a file search does (stores/skills sets slow); Enter there waits for the list too", () => {
     useSkillsStore.setState({ byKey: { [KEY]: { status: "loading", skills: [], slow: true } } });
     useBuiltinCommandsStore.setState({ commands: BUILTINS });
     render(<Card commands={[]} trigger={REVIEW} />);
     expect(screen.getByTestId("completion-searching").textContent).toBe("Searching…");
+    // Closing the card here would make the next Enter send "/review" as text.
+    expect(press("enter")).toBe(true);
     expect(press("enter")).toBe(true);
     expect(insertTag).not.toHaveBeenCalled();
     expect(insertText).not.toHaveBeenCalled();
+    loaded();
+    expect(labels()[0]).toBe("/review");
+    expect(press("enter")).toBe(true);
+    expect(insertTag).toHaveBeenCalledWith({ from: 0, to: 7 }, { tagKind: "skill", projectId: "repo-cf", name: "review" });
+  });
+
+  it("a project added to the draft: the list it had stays while the new one is read, Enter and Tab waiting for it", () => {
+    const SK = "/Users/dev/src/sketches";
+    const BOTH = skillSourcesKey([...SOURCES, { projectId: "repo-sk", path: SK }]);
+    const DEPLOY: EditorTrigger = { char: "/", query: "deploy", from: 0, to: 7 };
+    const sketches: SkillView = { name: "deploy", description: "Ship the current branch to staging.", scope: "project", projectId: "repo-sk", path: `${SK}/.claude/skills/deploy/SKILL.md` };
+    const view = render(<Card commands={[]} trigger={DEPLOY} />);
+    expect(labels()).toEqual(["/deploy"]);
+    act(() => {
+      useSkillsStore.setState((s) => ({ byKey: { ...s.byKey, [BOTH]: { status: "loading", skills: [] } } }));
+    });
+    view.rerender(<Card commands={[]} trigger={DEPLOY} sourcesKey={BOTH} members={["repo-cf", "repo-sk"]} />);
+    expect(labels()).toEqual(["/deploy"]);
+    // The new list may rank sketches' first, or a row the arrows moved to may be another.
+    expect(press("down")).toBe(true);
+    expect(press("enter")).toBe(true);
+    expect(press("tab")).toBe(true);
+    expect(insertTag).not.toHaveBeenCalled();
+    expect(insertText).not.toHaveBeenCalled();
+    act(() => {
+      useSkillsStore.setState((s) => ({ byKey: { ...s.byKey, [BOTH]: { status: "ready", skills: [...SCANNED, sketches] } } }));
+    });
+    expect(headings()).toEqual(["repo-cf", "repo-sk"]); // no projects loaded here: the ids
+    expect(labels()).toEqual(["/deploy", "/deploy"]);
+    expect(press("down")).toBe(true);
+    expect(press("enter")).toBe(true);
+    expect(insertTag).toHaveBeenCalledWith({ from: 0, to: 7 }, { tagKind: "skill", projectId: "repo-sk", name: "deploy" });
   });
 
   it("a scan that failed: the card goes on with Claude Code's own commands", () => {

@@ -251,16 +251,16 @@ test("while the project's skills load, Enter neither picks nor sends; once they 
   await composeProject(page);
   await page.keyboard.type("/review");
   await expect(page.getByTestId("completion-searching")).toHaveText("Searching…");
-  await page.keyboard.press("Enter"); // closes the card, as for a slow file search
-  await expect(card(page)).toHaveCount(0);
+  // Enter waits on Searching… too: closing the card would let the next Enter send "/review" as text.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   await expect(value(page)).toHaveAttribute("data-value", "/review");
   await expect(tags(page)).toHaveCount(0);
   expect(await newThreads()).toBe(0);
-  // A new trigger once the list is in: the project's /review first.
-  await page.keyboard.type(" /review");
+  // Once the list is in, the card opens on the same trigger: the project's /review first.
   await expect(rows(page).nth(0)).toContainText("Review the diff against the base branch.");
   await page.keyboard.press("Enter");
-  await expect(value(page)).toHaveAttribute("data-value", "/review [/review](cf-skill://repo-cf/review) ");
+  await expect(value(page)).toHaveAttribute("data-value", "[/review](cf-skill://repo-cf/review) ");
   expect(await newThreads()).toBe(0);
 });
 

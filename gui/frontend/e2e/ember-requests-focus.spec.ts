@@ -40,7 +40,9 @@ async function focusOn(page: Page, pane: Locator, title: string) {
   await expect(drawer).toBeHidden();
 }
 
-test("switching Focus from Requests protects each of three drafts", async ({ page }) => {
+// Two tests rather than one: under a full suite's load the setup and six drawer round trips
+// together came near the 20 s limit.
+test("switching Focus between requests keeps each one's draft and the main chat's", async ({ page }) => {
   const pane = await setup(page);
   const editor = pane.getByTestId("thread-composer").locator('[contenteditable="true"]');
   await editor.fill("Tomorrow’s plan");
@@ -54,7 +56,16 @@ test("switching Focus from Requests protects each of three drafts", async ({ pag
   await expect(editor).toHaveText("Please rerun the test");
   await pane.getByRole("button", { name: "Back to main chat" }).click();
   await expect(editor).toHaveText("Tomorrow’s plan");
-  // The drawer is a way back too.
+});
+
+test("Back to main chat, from the focus bar or the Requests drawer, keeps the request's draft", async ({ page }) => {
+  const pane = await setup(page);
+  const editor = pane.getByTestId("thread-composer").locator('[contenteditable="true"]');
+  await editor.fill("Tomorrow’s plan");
+  await focusOn(page, pane, "Notes API");
+  await editor.fill("Let’s validate the request");
+  await pane.getByRole("button", { name: "Back to main chat" }).click();
+  await expect(editor).toHaveText("Tomorrow’s plan");
   await focusOn(page, pane, "Notes API");
   await expect(editor).toHaveText("Let’s validate the request");
   await openFromMore(pane, "Requests");
