@@ -6,12 +6,14 @@ import { ErrorBoundary } from "./components/error/ErrorBoundary";
 import { AppError } from "./components/error/fallbacks";
 import { loadBundledFont } from "./terminal/fonts";
 import { offerBrowserPageViews } from "./components/page/pagePort";
+import { startSpare } from "./components/page/spareDocument";
 
 if (import.meta.env.DEV) {
   // e2e specs reach the app's stores through this (src/devModules.ts); loaded on first use.
   window.__cfModule = (path) => import("./devModules").then((m) => m.devModule(path));
 }
 await offerBrowserPageViews();
+startSpare();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
