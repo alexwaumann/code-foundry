@@ -17,6 +17,9 @@ interface ViewProps {
   /** What the view is of, as its scope names it: "pr:owner/name#42", "file:/a/path",
    * "worktree:/a/path". None for a global view. */
   target?: string;
+  /** With the target gallery:<tab id>: the paths of the tab's images. A file viewer draws them
+   * only with `gallery`, and only when its files have every one. */
+  images?: readonly string[] | undefined;
   /** The part of the target that the tab shows (Snapshot.location), for a view that has parts.
    * Another object is sent to the page. */
   location?: PageLocation | undefined;
@@ -41,10 +44,10 @@ interface ViewProps {
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */
 export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView }) {
-  const { tabId, target = "", children } = props;
+  const { tabId, target = "", images, children } = props;
   const linked = usePanelKey();
   const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
-  const { chosen, builtIn, standIn } = useViewChoice(view, target.startsWith("file:") ? target.slice("file:".length) : undefined);
+  const { chosen, builtIn, standIn } = useViewChoice(view, images ?? (target.startsWith("file:") ? target.slice("file:".length) : undefined));
   const hidden = useShellPane()?.background;
   const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
   if (!chosen) return builtIn ? own : hidden ? null : children;

@@ -47,6 +47,8 @@ export interface ManifestSurface {
   provides?: string;
   /** With provides "file": globs on the names of the files it is for (none: every file). */
   files?: string[];
+  /** With provides "file": it draws the app's Gallery tabs too. */
+  gallery?: boolean;
 }
 
 export interface ManifestWake {

@@ -13,7 +13,8 @@ import (
 )
 
 // ErrRefused marks a file that a Reader's callers may not read, though the File tab shows it.
-// It is an ErrInvalidArgument too.
+// It is an ErrInvalidArgument too. A page gets it as "invalid" and knows it by "may not be read"
+// (the file viewer's gallery says how to see the file then): TestRefusedWords keeps those words.
 var ErrRefused = fmt.Errorf("%w: keys and Code Foundry's own data may not be read", ErrInvalidArgument)
 
 // Reader reads files by ReadFile's rules for callers who may not have all of them: the pages

@@ -4169,6 +4169,8 @@ export interface PluginSurface {
   builtInFor?: string;
   /** With provides file: globs on a file's name, such as *.csv, for the files it draws. Others are drawn as if it were not chosen. Empty: every file. */
   files: string[];
+  /** With provides file: it draws the app's Gallery tabs too, several images at once. */
+  gallery: boolean;
 }
 
 /** PluginScope is what one tab or page of a plugin is about. */

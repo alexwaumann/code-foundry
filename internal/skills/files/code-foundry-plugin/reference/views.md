@@ -84,6 +84,39 @@ trust and bridge, and your view gets no HTML file, whatever `files` says.
 Install refuses a glob with a `/` (it matches a name, not a path), `[`, `{` or `\`, which globs
 do not have, `*` alone, `**`, or more than two `*`, and says which one and why.
 
+## A gallery
+
+```json
+{ "id": "file", "title": "File", "entry": "ui/file.html", "scope": "file", "provides": "file", "gallery": true }
+```
+
+With `gallery`, your file viewer also draws the app's Gallery tabs: the images a thread shows
+with `file.open --images`, and an artifact's. Its target is `gallery:<tab>`, and the model has
+no `path`. It has `images` instead, in the tab's order, and `title`, the tab's name:
+
+```json
+{ "threadId": "…", "projectId": "…", "worktreePath": "/…", "title": "Screens",
+  "images": [{ "path": "/…/home.png", "caption": "The home page" }, { "path": "/…/menu.png", "caption": "" }] }
+```
+
+- Every path is absolute. `caption` is always there, `""` for none. A path that names no file,
+  such as `~` or a relative one with no checkout, is left out. One file can be there twice.
+- Read an image as you read any file. One that pages may not read, such as a file under `~/.ssh`,
+  is refused: say so on its tile. The user still sees it by opening that file in its own tab,
+  and showing it there.
+- With `files`, a gallery comes to your page only when every image matches. Otherwise the whole
+  gallery is drawn as if nothing were chosen, so one tab never mixes two viewers.
+- The location is `null` for your grid, or `{ path }` for the image open. Set it with
+  `cfView.setLocation({ path })`, and `{ path: null }` to go back to the grid. The tab keeps it,
+  so the image is open again after a restart. A path that is not one of the images is dropped,
+  and the location is `null`.
+- A path names a file, not a place in the list: with one file there twice, keep which copy is
+  open yourself, and take a location from elsewhere, such as a restart's, as its first copy.
+- A thread that opens the gallery again with other images gives your page another instance,
+  which starts anew. The location stays while its image is still one of them.
+
+Install refuses `gallery` without `provides: "file"`, and a built-in file viewer must have it.
+
 ## Go to the line
 
 A link, the file finder, the CLI and agents can open a file at a line, also when it is already

@@ -61,6 +61,18 @@ describe("a view's choice", () => {
     expect(viewChoice(down, "file", "plugin.csv.table", false, "/repo/notes.md").standIn).toBe("");
   });
 
+  it("of a gallery is a file view with gallery, for all of its images or none", () => {
+    const pics = { ...surface("pics", "grid", "file"), scope: "file", gallery: true, files: ["*.png"], forFile: fileMatcher("^(?:.*\\.png)$") };
+    const plain = { ...surface("plain", "one", "file"), scope: "file" };
+    const viewer = { ...surface("views", "file", "file", "file"), scope: "file", gallery: true };
+    const all = state({ ...views, surfaces: [...views.surfaces, viewer] }, plugin("pics", { surfaces: [pics] }), plugin("plain", { surfaces: [plain] }));
+    expect(viewChoice(all, "file", "plugin.pics.grid", false, ["/r/a.png", "/r/B.PNG"]).chosen?.kind).toBe("plugin.pics.grid");
+    expect(viewChoice(all, "file", "plugin.pics.grid", false, ["/r/a.png", "/r/b.jpg"])).toMatchObject({ chosen: null, builtIn: { kind: "plugin.views.file" }, standIn: "" });
+    // A file viewer without gallery draws single files only, and leaves a gallery to the built-in.
+    expect(viewChoice(all, "file", "plugin.plain.one", false, "/r/a.jpg").chosen?.kind).toBe("plugin.plain.one");
+    expect(viewChoice(all, "file", "plugin.plain.one", false, ["/r/a.jpg"])).toMatchObject({ chosen: null, builtIn: { kind: "plugin.views.file" } });
+  });
+
   it("of a file view for some files stays the same surface when its plugin is sent again", () => {
     const proto = () => create(PluginSchema, {
       name: "csv", displayName: "CSV", enabled: true, state: PluginState.RUNNING,

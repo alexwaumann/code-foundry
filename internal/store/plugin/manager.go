@@ -25,6 +25,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/pluginskills"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
@@ -131,6 +132,9 @@ type Options struct {
 	// Tabs opens a surface for a thread as a tab of the window shell's layout (the show
 	// commands of thread and pull request surfaces); nil sends their show intent instead.
 	Tabs TabOpener
+	// TabOf is the window's layout tab called id, nil for none: a Gallery tab's images, for the
+	// file surface that draws it (gallery targets). Nil knows no tab.
+	TabOf func(id string) *layout.Tab
 	// CaughtUp returns once the stores that follow others, as the layout follows the threads, show
 	// what changed until the call, or once the context is over. A page's result waits for it
 	// (SettlePageWatches). Nil: none follows another.

@@ -127,6 +127,8 @@ const kindOf = (target: string) => target.slice(0, Math.max(0, target.indexOf(":
 function fileOf(kind: string, value: unknown): CheckedPath {
   if (typeof value !== "string") return { refused: "expected a path" };
   if (kind === "pr") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
+  // The tab shows only one of its images (GalleryView), so this is all there is to check.
+  if (kind === "gallery") return value.startsWith("/") && value.length <= 1024 ? { path: value } : { refused: "expected the absolute path of one of the tab's images" };
   return comparedPath(value);
 }
 

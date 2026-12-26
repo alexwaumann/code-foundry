@@ -18,6 +18,7 @@ import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingCon
 import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
+import { findTab } from "./layoutcore/model";
 import { threadTotal } from "./threadReads";
 import { listItems } from "./search";
 // The user's own reads, for the commands that print them.
@@ -1269,6 +1270,7 @@ export class World {
     realOf: (path) => this.files?.realOf(path) ?? path,
     fileGrants: () => this.fileGrants,
     holdPage: (view) => this.pageLinks?.hold(view) ?? (() => undefined),
+    tabOf: (id) => findTab(this.layout.state(), id)?.tab,
     checkout: (path) => {
       const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));
       return all.filter((w) => `${path}/`.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];

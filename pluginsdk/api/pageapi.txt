@@ -2076,6 +2076,7 @@ func (PluginState) Values() []string
 type PluginSurface struct
 PluginSurface.BuiltInFor string `json:"builtInFor,omitempty"`
 PluginSurface.Files []string `json:"files"`
+PluginSurface.Gallery bool `json:"gallery"`
 PluginSurface.ID string `json:"id"`
 PluginSurface.Icon string `json:"icon,omitempty"`
 PluginSurface.Kind string `json:"kind"`

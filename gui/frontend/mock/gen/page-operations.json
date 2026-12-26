@@ -6103,6 +6103,10 @@
         {
           "name": "files",
           "type": "string[]"
+        },
+        {
+          "name": "gallery",
+          "type": "boolean"
         }
       ]
     },

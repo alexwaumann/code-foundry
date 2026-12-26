@@ -148,6 +148,7 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["when", "string"],
     ["provides", "string"],
     ["files", N("string")],
+    ["gallery", "bool"],
   ],
   WakeSpec: [
     ["name", "string"],
@@ -320,6 +321,7 @@ interface Surf {
   when?: string;
   provides?: string;
   files?: string[] | null;
+  gallery?: boolean;
 }
 interface Wake {
   name?: string;
@@ -623,6 +625,7 @@ export function validateManifest(m: DecodedManifest): string[] {
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
     if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
     validateFiles(f, s, bad);
+    if (s.gallery && s.provides !== "file") bad(`${f}.gallery`, 'only a surface with provides "file" draws the app\'s Gallery tabs');
   });
   const wakes = m.wakes ?? [];
   if (wakes.length > MAX_WAKES) bad("wakes", `more than ${String(MAX_WAKES)}`);

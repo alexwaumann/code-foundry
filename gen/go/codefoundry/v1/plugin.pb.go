@@ -563,8 +563,10 @@ type PluginSurface struct {
 	// With provides "file": the globs on a file's name that it is for, as the manifest has them
 	// (none for every file), and files_pattern, the regular expression that the window runs on a
 	// name for them, with the flags "isu" (hostkit.FileGlobsPattern).
-	Files         []string `protobuf:"bytes,14,rep,name=files,proto3" json:"files,omitempty"`
-	FilesPattern  string   `protobuf:"bytes,15,opt,name=files_pattern,json=filesPattern,proto3" json:"files_pattern,omitempty"`
+	Files        []string `protobuf:"bytes,14,rep,name=files,proto3" json:"files,omitempty"`
+	FilesPattern string   `protobuf:"bytes,15,opt,name=files_pattern,json=filesPattern,proto3" json:"files_pattern,omitempty"`
+	// With provides "file": it draws the app's Gallery tabs too (the manifest's gallery).
+	Gallery       bool `protobuf:"varint,16,opt,name=gallery,proto3" json:"gallery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -695,6 +697,13 @@ func (x *PluginSurface) GetFilesPattern() string {
 		return x.FilesPattern
 	}
 	return ""
+}
+
+func (x *PluginSurface) GetGallery() bool {
+	if x != nil {
+		return x.Gallery
+	}
+	return false
 }
 
 type Plugin struct {
@@ -4643,7 +4652,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\vPluginSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\"\x9c\x03\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xb6\x03\n" +
 	"\rPluginSurface\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -4660,7 +4669,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\fbuilt_in_for\x18\r \x01(\tR\n" +
 	"builtInFor\x12\x14\n" +
 	"\x05files\x18\x0e \x03(\tR\x05files\x12#\n" +
-	"\rfiles_pattern\x18\x0f \x01(\tR\ffilesPatternJ\x04\b\x05\x10\x06R\n" +
+	"\rfiles_pattern\x18\x0f \x01(\tR\ffilesPattern\x12\x18\n" +
+	"\agallery\x18\x10 \x01(\bR\agalleryJ\x04\b\x05\x10\x06R\n" +
 	"placements\"\xed\v\n" +
 	"\x06Plugin\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +

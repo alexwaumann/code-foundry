@@ -30,8 +30,8 @@ it("loads a manifest's files with the daemon's words for a wrong one", () => {
 it("refuses a file view the files that it is not for", () => {
   const deps = { checkout: () => undefined };
   const files = { id: "table", globs: ["*.csv", "*.tsv"] };
-  expect(placeTarget("file", ["file"], "file:/r/DATA.CSV", "", deps, undefined, files).context).toEqual({ path: "/r/DATA.CSV" });
-  expect(() => placeTarget("file", ["file"], "file:/r/notes.md", "", deps, undefined, files)).toThrow("invalid argument: table is for *.csv, *.tsv: notes.md is not one of them");
+  expect(placeTarget("file", ["file"], "file:/r/DATA.CSV", "", deps, undefined, { id: files.id, provides: "file", globs: files.globs }).context).toEqual({ path: "/r/DATA.CSV" });
+  expect(() => placeTarget("file", ["file"], "file:/r/notes.md", "", deps, undefined, { id: files.id, provides: "file", globs: files.globs })).toThrow("invalid argument: table is for *.csv, *.tsv: notes.md is not one of them");
 });
 
 it("tells files left out from an empty list, as Go's nil", () => {

@@ -650,6 +650,8 @@ SurfaceSpec.Entry string `json:"entry"`
 	Entry is the page's document under ui/ ("ui/index.html").
 SurfaceSpec.Files []string `json:"files,omitempty"`
 	Files are the files that a surface with provides "file" is for, by globs on a file's name such as *.csv: * is any run of characters, ? is one, case does not count.
+SurfaceSpec.Gallery bool `json:"gallery,omitempty"`
+	Gallery: a surface with provides "file" draws the app's Gallery tabs too, several images with their captions (snapshot.model.images).
 SurfaceSpec.ID string `json:"id"`
 	ID is the surface's name in the plugin (Plugin.Surfaces), by the rule of Manifest.Name.
 SurfaceSpec.Icon string `json:"icon,omitempty"`

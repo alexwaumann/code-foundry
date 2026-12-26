@@ -42,6 +42,24 @@ type ViewRole struct {
 	Keeps map[pageapi.PluginScope][]string
 }
 
+// KeptKinds are the kinds of target that Keeps has members for: the role's scopes in their order,
+// then the others by name, such as a Gallery tab's.
+func (r ViewRole) KeptKinds() []pageapi.PluginScope {
+	var kinds, more []pageapi.PluginScope
+	for _, s := range r.Scopes {
+		if len(r.Keeps[s]) > 0 {
+			kinds = append(kinds, s)
+		}
+	}
+	for s, k := range r.Keeps {
+		if len(k) > 0 && !slices.Contains(r.Scopes, s) {
+			more = append(more, s)
+		}
+	}
+	slices.Sort(more)
+	return append(kinds, more...)
+}
+
 // ViewRoles is the one declaration of the replaceable views. The manifest validation, the
 // settings (internal/store/settings), the plugin skill and the frontend (cmd/viewrolegen) all
 // read it, so a new view is an entry here and the place in the app that draws it (DefaultView).
@@ -73,7 +91,9 @@ var viewRoles = []ViewRole{
 		Name: ViewFile, Opens: "file.open", Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
 		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
 		// A page sets ask only to null: the user dismissed the thread's request (pageLocation.ts).
-		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"file": {"ask"}},
+		// A Gallery tab (target gallery:<tab>, for a surface with gallery) keeps the image open,
+		// and shows it only while it is one of the tab's (GalleryView.tsx).
+		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"file": {"ask"}, "gallery": {"path"}},
 	},
 	{
 		Name: ViewDiff, Opens: "diff.open", Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",

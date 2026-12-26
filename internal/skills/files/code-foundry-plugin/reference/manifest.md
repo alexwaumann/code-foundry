@@ -215,6 +215,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `id` | Required, a name as above, unique. |
 | `provides` | Optional on a surface without `when`: offers to draw a view of the app, such as the File or Diff tabs. `views.md` lists them with the `scope` of each. The user chooses each in Settings → Plugins. |
 | `files` | Optional with `provides: "file"`: globs on a file's name, such as `["*.csv", "*.tsv"]`, for the files it draws. The app draws the others as if it were not chosen. See [views.md](views.md#a-viewer-for-some-files). |
+| `gallery` | Optional with `provides: "file"`: `true` draws the app's Gallery tabs too, as a grid of images. See [views.md](views.md#a-gallery). |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
 | `entry` | Required. The page's HTML file, like `ui/index.html`, also with an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |

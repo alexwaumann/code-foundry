@@ -46,6 +46,21 @@ export interface ViewContext {
   worktreePath?: string;
   workspaceId?: string;
   terminalId?: string;
+  /** In a Gallery tab, which a surface with `gallery` in its manifest draws: its images, in order,
+   * with absolute paths, and the tab's `title`. There is no `path` then. */
+  images?: GalleryImage[];
+  title?: string;
+}
+
+/** One image of a Gallery tab. `caption` is the thread's line for it, "" for none. */
+export interface GalleryImage {
+  path: string;
+  caption: string;
+}
+
+/** Which image a Gallery tab has open: one of its images' path. */
+export interface GalleryLocation {
+  path: string;
 }
 
 /** What a page with the role "file" is to do with its file: where it was opened, and what for. */
@@ -134,7 +149,8 @@ export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq" | "line"
 export interface LocationChange {
   base?: DiffSource | null;
   head?: DiffSource | null;
-  /** One that the view's own read takes: "diff.file", of a checkout or a pull request. */
+  /** One that the view's own read takes: "diff.file", of a checkout or a pull request. "file", in a
+   * Gallery tab: the image open, one of the model's images, and null for none. */
   path?: string | null;
   /** A path without it has none. It needs a path, here or already in the tab. */
   oldPath?: string | null;
@@ -161,7 +177,8 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   model: Model;
   /**
    * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
-   * a ViewLocation, or null for a file opened with nothing more. "diff": a DiffLocation
+   * a ViewLocation, or null for a file opened with nothing more; in a Gallery tab a
+   * GalleryLocation, the image open, or null for the grid. "diff": a DiffLocation
    * of a checkout, a PullRequestDiffLocation of a pull request. It changes while `instance` stays, and the
    * same object comes back until it does. A page behind another tab hears of the last change once
    * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the

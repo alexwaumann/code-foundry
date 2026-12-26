@@ -35,13 +35,14 @@ func table(roles []hostkit.ViewRole) string {
 		var keeps []string
 		for i, scope := range r.Scopes {
 			scopes[i] = fmt.Sprintf("%q", scope)
-			if names := r.Keeps[scope]; len(names) > 0 {
-				quoted := make([]string, len(names))
-				for j, name := range names {
-					quoted[j] = fmt.Sprintf("%q", name)
-				}
-				keeps = append(keeps, fmt.Sprintf("%q: [%s]", scope, strings.Join(quoted, ", ")))
+		}
+		for _, kind := range r.KeptKinds() {
+			names := r.Keeps[kind]
+			quoted := make([]string, len(names))
+			for j, name := range names {
+				quoted[j] = fmt.Sprintf("%q", name)
 			}
+			keeps = append(keeps, fmt.Sprintf("%q: [%s]", kind, strings.Join(quoted, ", ")))
 		}
 		kept := "{}"
 		if len(keeps) > 0 {

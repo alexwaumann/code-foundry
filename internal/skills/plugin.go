@@ -83,12 +83,12 @@ func viewRoles() string {
 		var keeps []string
 		for i, scope := range r.Scopes {
 			scopes[i] = string(scope)
-			if k := r.Keeps[scope]; len(k) > 0 {
-				if len(r.Scopes) > 1 {
-					keeps = append(keeps, fmt.Sprintf("%s: %s", scope, codeList(k)))
-				} else {
-					keeps = append(keeps, codeList(k))
-				}
+		}
+		for _, kind := range r.KeptKinds() {
+			if len(r.Scopes) > 1 || !slices.Contains(r.Scopes, kind) {
+				keeps = append(keeps, fmt.Sprintf("%s: %s", kind, codeList(r.Keeps[kind])))
+			} else {
+				keeps = append(keeps, codeList(r.Keeps[kind]))
 			}
 		}
 		fmt.Fprintf(&b, "\n| `%s` | %s | %s | `%s` | %s |", r.Name, codeList(scopes), r.Title, r.Setting, cmp.Or(strings.Join(keeps, "; "), "-"))
