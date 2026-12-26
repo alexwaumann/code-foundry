@@ -21,6 +21,8 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 )
 
@@ -29,12 +31,13 @@ import (
 func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, instance, binding, key, origin string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	c, err := s.connect(ctx)
+	pages, err := s.windowPages(ctx)
 	if err != nil {
 		return false, errors.New("credential service unavailable")
 	}
-	req := &v1.PageCredentialRequest{Instance: instance, Binding: binding, Key: key, ServiceOrigin: origin}
-	before, err := c.Plugin.PageCredential(ctx, connect.NewRequest(req))
+	page := &v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: instance, Binding: binding}}}
+	req := &v1.PageCredentialRequest{Page: page, Key: key, ServiceOrigin: origin}
+	before, err := pages.Credential(ctx, connect.NewRequest(req))
 	if err != nil {
 		return false, errors.New("could not verify the plugin credential")
 	}
@@ -44,7 +47,7 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 	}
 	req.ExpectedUpdatedAtMs = before.Msg.UpdatedAtMs
 	req.Value = &value
-	if _, err := c.Plugin.PageCredential(ctx, connect.NewRequest(req)); err != nil {
+	if _, err := pages.Credential(ctx, connect.NewRequest(req)); err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return false, errors.New("the plugin or credential changed. Open the editor again")
 		}
@@ -58,12 +61,13 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID, path, artifactID, documentID, key, origin string) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	c, err := s.connect(ctx)
+	pages, err := s.windowPages(ctx)
 	if err != nil {
 		return false, errors.New("credential service unavailable")
 	}
-	req := &v1.ArtifactCredentialRequest{Path: path, ArtifactId: artifactID, DocumentId: documentID, Key: key, ServiceOrigin: origin}
-	before, err := c.Page.ArtifactCredential(ctx, connect.NewRequest(req))
+	page := &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: path, ArtifactId: artifactID, DocumentId: documentID}}}
+	req := &v1.PageCredentialRequest{Page: page, Key: key, ServiceOrigin: origin}
+	before, err := pages.Credential(ctx, connect.NewRequest(req))
 	if err != nil {
 		return false, errors.New("could not verify this HTML artifact")
 	}
@@ -75,13 +79,27 @@ func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID,
 	}
 	req.Revision = before.Msg.Revision
 	req.Value = &value
-	if _, err := c.Page.ArtifactCredential(ctx, connect.NewRequest(req)); err != nil {
+	if _, err := pages.Credential(ctx, connect.NewRequest(req)); err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return false, errors.New("the artifact or credential changed. Open the editor again")
 		}
 		return false, errors.New("could not save the credential in Keychain")
 	}
 	return true, nil
+}
+
+// windowPages is the daemon's PageService with the window's token, read at each call (a restarted
+// daemon has another): a page's credential is the window's to ask for, and nothing on the socket
+// is the window.
+func (s *DaemonService) windowPages(ctx context.Context) (codefoundryv1connect.PageServiceClient, error) {
+	if _, err := s.connect(ctx); err != nil {
+		return nil, err
+	}
+	ep, err := s.endpoint()
+	if err != nil {
+		return nil, err
+	}
+	return client.NewLoopback(ep.BaseURL, ep.Token).Page, nil
 }
 
 func promptCredential(ctx context.Context, pageID, owner, key, origin string, replace, backend bool, maxBytes int32) (string, error) {

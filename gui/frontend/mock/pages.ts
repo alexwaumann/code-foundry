@@ -236,7 +236,7 @@ export class MockPages {
     return Object.entries(doc.credentials).sort(([a], [b]) => a.localeCompare(b)).map(([key, service]) => ({ key, ...(service && { service }) }));
   }
 
-  /** PageService.ArtifactCredential: whether a key is saved, or its removal. Entering one needs the app's secure field. */
+  /** PageService.Credential for an HTML page: whether a key is saved, or its removal. Entering one needs the app's secure field. */
   credential(q: { path: string; artifactId: string; documentId: string; key: string; revision: string; remove: boolean }): { saved: boolean; revision: string; serviceOrigin: string } {
     const { page } = this.getPage(q.path, q.documentId);
     const abs = page.path ?? "";

@@ -36,22 +36,6 @@ func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {
 	return out
 }
 
-// PageCredential returns only editor metadata or a bounded service response.
-func (h *Plugin) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	if err := h.needSurfaces(); err != nil {
-		return nil, err
-	}
-	q := req.Msg
-	info, err := h.surfaces.PageCredential(ctx, plugin.PageCredentialRequest{
-		ServiceOrigin: q.ServiceOrigin, FetchURL: q.FetchUrl,
-		Instance: q.Instance, Binding: q.Binding, Key: q.Key, Value: q.Value, ExpectedUpdatedAtMS: q.ExpectedUpdatedAtMs,
-	})
-	if err != nil {
-		return nil, pluginError(err)
-	}
-	return connect.NewResponse(&v1.PageCredentialResponse{ServiceOrigin: info.ServiceOrigin, HttpStatus: int32(info.Response.Status), StatusText: info.Response.Text, Headers: info.Response.Header, Body: info.Response.Body, Plugin: info.Plugin, BackendAccess: info.BackendAccess, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
-}
-
 // PrefetchResource reads ahead for a tab that the window is about to open, as the user, in the
 // thread of that tab. Only the window's credential asks: what a thread or a page reads ahead is
 // theirs to ask for through their own reads.

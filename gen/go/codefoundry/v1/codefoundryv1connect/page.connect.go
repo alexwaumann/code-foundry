@@ -55,9 +55,8 @@ const (
 	PageServiceReportProcedure = "/codefoundry.v1.PageService/Report"
 	// PageServiceBackendProcedure is the fully-qualified name of the PageService's Backend RPC.
 	PageServiceBackendProcedure = "/codefoundry.v1.PageService/Backend"
-	// PageServiceArtifactCredentialProcedure is the fully-qualified name of the PageService's
-	// ArtifactCredential RPC.
-	PageServiceArtifactCredentialProcedure = "/codefoundry.v1.PageService/ArtifactCredential"
+	// PageServiceCredentialProcedure is the fully-qualified name of the PageService's Credential RPC.
+	PageServiceCredentialProcedure = "/codefoundry.v1.PageService/Credential"
 )
 
 // PageServiceClient is a client for the codefoundry.v1.PageService service.
@@ -98,9 +97,10 @@ type PageServiceClient interface {
 	// Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
 	// address another plugin, instance or JSON-RPC method.
 	Backend(context.Context, *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error)
-	// The owner and document come from the verified mount. Only the secure
-	// field sends a value. Removal belongs to the host's Trust panel.
-	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
+	// Credential checks one key of a page's secrets, fetches with it, or saves a value. The owner
+	// and document come from the verified page. Only the native secure field sends a value, and
+	// only the window's Page trust panel removes an HTML page's key.
+	Credential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPageServiceClient constructs a client for the codefoundry.v1.PageService service. By default,
@@ -168,10 +168,10 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("Backend")),
 			connect.WithClientOptions(opts...),
 		),
-		artifactCredential: connect.NewClient[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse](
+		credential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
 			httpClient,
-			baseURL+PageServiceArtifactCredentialProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("ArtifactCredential")),
+			baseURL+PageServiceCredentialProcedure,
+			connect.WithSchema(pageServiceMethods.ByName("Credential")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -188,7 +188,7 @@ type pageServiceClient struct {
 	fetch                 *connect.Client[v1.FetchPageRequest, v1.FetchPageResponse]
 	report                *connect.Client[v1.ReportPageRequest, v1.ReportPageResponse]
 	backend               *connect.Client[v1.PageBackendRequest, v1.PageBackendResponse]
-	artifactCredential    *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
+	credential            *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 }
 
 // GetPage calls codefoundry.v1.PageService.GetPage.
@@ -236,9 +236,9 @@ func (c *pageServiceClient) Backend(ctx context.Context, req *connect.Request[v1
 	return c.backend.CallUnary(ctx, req)
 }
 
-// ArtifactCredential calls codefoundry.v1.PageService.ArtifactCredential.
-func (c *pageServiceClient) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
-	return c.artifactCredential.CallUnary(ctx, req)
+// Credential calls codefoundry.v1.PageService.Credential.
+func (c *pageServiceClient) Credential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
+	return c.credential.CallUnary(ctx, req)
 }
 
 // PageServiceHandler is an implementation of the codefoundry.v1.PageService service.
@@ -279,9 +279,10 @@ type PageServiceHandler interface {
 	// Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
 	// address another plugin, instance or JSON-RPC method.
 	Backend(context.Context, *connect.Request[v1.PageBackendRequest]) (*connect.Response[v1.PageBackendResponse], error)
-	// The owner and document come from the verified mount. Only the secure
-	// field sends a value. Removal belongs to the host's Trust panel.
-	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
+	// Credential checks one key of a page's secrets, fetches with it, or saves a value. The owner
+	// and document come from the verified page. Only the native secure field sends a value, and
+	// only the window's Page trust panel removes an HTML page's key.
+	Credential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPageServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -345,10 +346,10 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("Backend")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceArtifactCredentialHandler := connect.NewUnaryHandler(
-		PageServiceArtifactCredentialProcedure,
-		svc.ArtifactCredential,
-		connect.WithSchema(pageServiceMethods.ByName("ArtifactCredential")),
+	pageServiceCredentialHandler := connect.NewUnaryHandler(
+		PageServiceCredentialProcedure,
+		svc.Credential,
+		connect.WithSchema(pageServiceMethods.ByName("Credential")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/codefoundry.v1.PageService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -371,8 +372,8 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceReportHandler.ServeHTTP(w, r)
 		case PageServiceBackendProcedure:
 			pageServiceBackendHandler.ServeHTTP(w, r)
-		case PageServiceArtifactCredentialProcedure:
-			pageServiceArtifactCredentialHandler.ServeHTTP(w, r)
+		case PageServiceCredentialProcedure:
+			pageServiceCredentialHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -418,6 +419,6 @@ func (UnimplementedPageServiceHandler) Backend(context.Context, *connect.Request
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Backend is not implemented"))
 }
 
-func (UnimplementedPageServiceHandler) ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ArtifactCredential is not implemented"))
+func (UnimplementedPageServiceHandler) Credential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Credential is not implemented"))
 }

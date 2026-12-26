@@ -1297,36 +1297,40 @@ func (x *PageCheckProblem) GetCount() int32 {
 	return 0
 }
 
-type ArtifactCredentialRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	Path       string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	ArtifactId string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	DocumentId string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	Key        string                 `protobuf:"bytes,4,opt,name=key,proto3" json:"key,omitempty"`
-	Revision   string                 `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
-	Value      *string                `protobuf:"bytes,6,opt,name=value,proto3,oneof" json:"value,omitempty"`
-	Remove     bool                   `protobuf:"varint,7,opt,name=remove,proto3" json:"remove,omitempty"`
+type PageCredentialRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only the window's credential is heard: the window and the host's native sheet.
+	Page *PageRef `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	Key  string   `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	// Set only after confirmation in the native secure text field.
+	Value *string `protobuf:"bytes,3,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	// An HTML page's: the entry the editor showed, or empty when adding one.
+	Revision string `protobuf:"bytes,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	// A plugin page's: the entry the editor showed, or zero when adding one.
+	ExpectedUpdatedAtMs int64 `protobuf:"varint,5,opt,name=expected_updated_at_ms,json=expectedUpdatedAtMs,proto3" json:"expected_updated_at_ms,omitempty"`
+	// An HTML page's: removes the key. A plugin's secrets are removed with plugin.secrets.delete.
+	Remove bool `protobuf:"varint,6,opt,name=remove,proto3" json:"remove,omitempty"`
 	// Approved when entering a token. A fetch cannot set or change this.
-	ServiceOrigin string  `protobuf:"bytes,8,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
-	FetchUrl      *string `protobuf:"bytes,9,opt,name=fetch_url,json=fetchUrl,proto3,oneof" json:"fetch_url,omitempty"`
+	ServiceOrigin string  `protobuf:"bytes,7,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
+	FetchUrl      *string `protobuf:"bytes,8,opt,name=fetch_url,json=fetchUrl,proto3,oneof" json:"fetch_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ArtifactCredentialRequest) Reset() {
-	*x = ArtifactCredentialRequest{}
+func (x *PageCredentialRequest) Reset() {
+	*x = PageCredentialRequest{}
 	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ArtifactCredentialRequest) String() string {
+func (x *PageCredentialRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ArtifactCredentialRequest) ProtoMessage() {}
+func (*PageCredentialRequest) ProtoMessage() {}
 
-func (x *ArtifactCredentialRequest) ProtoReflect() protoreflect.Message {
+func (x *PageCredentialRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_codefoundry_v1_page_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1338,79 +1342,74 @@ func (x *ArtifactCredentialRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ArtifactCredentialRequest.ProtoReflect.Descriptor instead.
-func (*ArtifactCredentialRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use PageCredentialRequest.ProtoReflect.Descriptor instead.
+func (*PageCredentialRequest) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *ArtifactCredentialRequest) GetPath() string {
+func (x *PageCredentialRequest) GetPage() *PageRef {
 	if x != nil {
-		return x.Path
+		return x.Page
 	}
-	return ""
+	return nil
 }
 
-func (x *ArtifactCredentialRequest) GetArtifactId() string {
-	if x != nil {
-		return x.ArtifactId
-	}
-	return ""
-}
-
-func (x *ArtifactCredentialRequest) GetDocumentId() string {
-	if x != nil {
-		return x.DocumentId
-	}
-	return ""
-}
-
-func (x *ArtifactCredentialRequest) GetKey() string {
+func (x *PageCredentialRequest) GetKey() string {
 	if x != nil {
 		return x.Key
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialRequest) GetRevision() string {
-	if x != nil {
-		return x.Revision
-	}
-	return ""
-}
-
-func (x *ArtifactCredentialRequest) GetValue() string {
+func (x *PageCredentialRequest) GetValue() string {
 	if x != nil && x.Value != nil {
 		return *x.Value
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialRequest) GetRemove() bool {
+func (x *PageCredentialRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *PageCredentialRequest) GetExpectedUpdatedAtMs() int64 {
+	if x != nil {
+		return x.ExpectedUpdatedAtMs
+	}
+	return 0
+}
+
+func (x *PageCredentialRequest) GetRemove() bool {
 	if x != nil {
 		return x.Remove
 	}
 	return false
 }
 
-func (x *ArtifactCredentialRequest) GetServiceOrigin() string {
+func (x *PageCredentialRequest) GetServiceOrigin() string {
 	if x != nil {
 		return x.ServiceOrigin
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialRequest) GetFetchUrl() string {
+func (x *PageCredentialRequest) GetFetchUrl() string {
 	if x != nil && x.FetchUrl != nil {
 		return *x.FetchUrl
 	}
 	return ""
 }
 
-type ArtifactCredentialResponse struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Saved    bool                   `protobuf:"varint,1,opt,name=saved,proto3" json:"saved,omitempty"`
-	Revision string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	MaxBytes int32                  `protobuf:"varint,3,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
+type PageCredentialResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An HTML page's: whether the key is saved, and the revision to send with a change.
+	Saved    bool   `protobuf:"varint,1,opt,name=saved,proto3" json:"saved,omitempty"`
+	Revision string `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Maximum UTF-8 input size for the secure field.
+	MaxBytes int32 `protobuf:"varint,3,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
 	// The key is unlinked. Retry deletion of the retired item on startup.
 	CleanupPending bool   `protobuf:"varint,4,opt,name=cleanup_pending,json=cleanupPending,proto3" json:"cleanup_pending,omitempty"`
 	ServiceOrigin  string `protobuf:"bytes,5,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
@@ -1421,25 +1420,30 @@ type ArtifactCredentialResponse struct {
 	// The standard text of http_status, not what the service wrote.
 	StatusText string `protobuf:"bytes,8,opt,name=status_text,json=statusText,proto3" json:"status_text,omitempty"`
 	// Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
-	Headers       map[string]string `protobuf:"bytes,9,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Headers map[string]string `protobuf:"bytes,9,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// A plugin page's: the plugin's name, whether its backend may read the key, and when the entry
+	// was saved (zero if there is none).
+	Plugin        string `protobuf:"bytes,10,opt,name=plugin,proto3" json:"plugin,omitempty"`
+	BackendAccess bool   `protobuf:"varint,11,opt,name=backend_access,json=backendAccess,proto3" json:"backend_access,omitempty"`
+	UpdatedAtMs   int64  `protobuf:"varint,12,opt,name=updated_at_ms,json=updatedAtMs,proto3" json:"updated_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ArtifactCredentialResponse) Reset() {
-	*x = ArtifactCredentialResponse{}
+func (x *PageCredentialResponse) Reset() {
+	*x = PageCredentialResponse{}
 	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ArtifactCredentialResponse) String() string {
+func (x *PageCredentialResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ArtifactCredentialResponse) ProtoMessage() {}
+func (*PageCredentialResponse) ProtoMessage() {}
 
-func (x *ArtifactCredentialResponse) ProtoReflect() protoreflect.Message {
+func (x *PageCredentialResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_codefoundry_v1_page_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1451,72 +1455,93 @@ func (x *ArtifactCredentialResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ArtifactCredentialResponse.ProtoReflect.Descriptor instead.
-func (*ArtifactCredentialResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use PageCredentialResponse.ProtoReflect.Descriptor instead.
+func (*PageCredentialResponse) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *ArtifactCredentialResponse) GetSaved() bool {
+func (x *PageCredentialResponse) GetSaved() bool {
 	if x != nil {
 		return x.Saved
 	}
 	return false
 }
 
-func (x *ArtifactCredentialResponse) GetRevision() string {
+func (x *PageCredentialResponse) GetRevision() string {
 	if x != nil {
 		return x.Revision
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialResponse) GetMaxBytes() int32 {
+func (x *PageCredentialResponse) GetMaxBytes() int32 {
 	if x != nil {
 		return x.MaxBytes
 	}
 	return 0
 }
 
-func (x *ArtifactCredentialResponse) GetCleanupPending() bool {
+func (x *PageCredentialResponse) GetCleanupPending() bool {
 	if x != nil {
 		return x.CleanupPending
 	}
 	return false
 }
 
-func (x *ArtifactCredentialResponse) GetServiceOrigin() string {
+func (x *PageCredentialResponse) GetServiceOrigin() string {
 	if x != nil {
 		return x.ServiceOrigin
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialResponse) GetHttpStatus() int32 {
+func (x *PageCredentialResponse) GetHttpStatus() int32 {
 	if x != nil {
 		return x.HttpStatus
 	}
 	return 0
 }
 
-func (x *ArtifactCredentialResponse) GetBody() string {
+func (x *PageCredentialResponse) GetBody() string {
 	if x != nil {
 		return x.Body
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialResponse) GetStatusText() string {
+func (x *PageCredentialResponse) GetStatusText() string {
 	if x != nil {
 		return x.StatusText
 	}
 	return ""
 }
 
-func (x *ArtifactCredentialResponse) GetHeaders() map[string]string {
+func (x *PageCredentialResponse) GetHeaders() map[string]string {
 	if x != nil {
 		return x.Headers
 	}
 	return nil
+}
+
+func (x *PageCredentialResponse) GetPlugin() string {
+	if x != nil {
+		return x.Plugin
+	}
+	return ""
+}
+
+func (x *PageCredentialResponse) GetBackendAccess() bool {
+	if x != nil {
+		return x.BackendAccess
+	}
+	return false
+}
+
+func (x *PageCredentialResponse) GetUpdatedAtMs() int64 {
+	if x != nil {
+		return x.UpdatedAtMs
+	}
+	return 0
 }
 
 // Without a change, Store reads: an HTML page's whole storage, or a plugin page's preferences and
@@ -2262,23 +2287,20 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x14\n" +
 	"\x05where\x18\x05 \x01(\tR\x05where\x12\x14\n" +
-	"\x05count\x18\x06 \x01(\x05R\x05count\"\xb3\x02\n" +
-	"\x19ArtifactCredentialRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
-	"\vartifact_id\x18\x02 \x01(\tR\n" +
-	"artifactId\x12\x1f\n" +
-	"\vdocument_id\x18\x03 \x01(\tR\n" +
-	"documentId\x12\x10\n" +
-	"\x03key\x18\x04 \x01(\tR\x03key\x12\x1a\n" +
-	"\brevision\x18\x05 \x01(\tR\brevision\x12\x19\n" +
-	"\x05value\x18\x06 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x16\n" +
-	"\x06remove\x18\a \x01(\bR\x06remove\x12%\n" +
-	"\x0eservice_origin\x18\b \x01(\tR\rserviceOrigin\x12 \n" +
-	"\tfetch_url\x18\t \x01(\tH\x01R\bfetchUrl\x88\x01\x01B\b\n" +
+	"\x05count\x18\x06 \x01(\x05R\x05count\"\xbb\x02\n" +
+	"\x15PageCredentialRequest\x12+\n" +
+	"\x04page\x18\x01 \x01(\v2\x17.codefoundry.v1.PageRefR\x04page\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x19\n" +
+	"\x05value\x18\x03 \x01(\tH\x00R\x05value\x88\x01\x01\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\tR\brevision\x123\n" +
+	"\x16expected_updated_at_ms\x18\x05 \x01(\x03R\x13expectedUpdatedAtMs\x12\x16\n" +
+	"\x06remove\x18\x06 \x01(\bR\x06remove\x12%\n" +
+	"\x0eservice_origin\x18\a \x01(\tR\rserviceOrigin\x12 \n" +
+	"\tfetch_url\x18\b \x01(\tH\x01R\bfetchUrl\x88\x01\x01B\b\n" +
 	"\x06_valueB\f\n" +
 	"\n" +
-	"_fetch_url\"\xa0\x03\n" +
-	"\x1aArtifactCredentialResponse\x12\x14\n" +
+	"_fetch_url\"\xfb\x03\n" +
+	"\x16PageCredentialResponse\x12\x14\n" +
 	"\x05saved\x18\x01 \x01(\bR\x05saved\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x1b\n" +
 	"\tmax_bytes\x18\x03 \x01(\x05R\bmaxBytes\x12'\n" +
@@ -2288,8 +2310,12 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"httpStatus\x12\x12\n" +
 	"\x04body\x18\a \x01(\tR\x04body\x12\x1f\n" +
 	"\vstatus_text\x18\b \x01(\tR\n" +
-	"statusText\x12Q\n" +
-	"\aheaders\x18\t \x03(\v27.codefoundry.v1.ArtifactCredentialResponse.HeadersEntryR\aheaders\x1a:\n" +
+	"statusText\x12M\n" +
+	"\aheaders\x18\t \x03(\v23.codefoundry.v1.PageCredentialResponse.HeadersEntryR\aheaders\x12\x16\n" +
+	"\x06plugin\x18\n" +
+	" \x01(\tR\x06plugin\x12%\n" +
+	"\x0ebackend_access\x18\v \x01(\bR\rbackendAccess\x12\"\n" +
+	"\rupdated_at_ms\x18\f \x01(\x03R\vupdatedAtMs\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x01\n" +
@@ -2355,7 +2381,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x1dPAGE_OWNER_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAGE_OWNER_SOURCE_SHOWN\x10\x01\x12\x1d\n" +
 	"\x19PAGE_OWNER_SOURCE_WRITTEN\x10\x02\x12%\n" +
-	"!PAGE_OWNER_SOURCE_PAGES_DIRECTORY\x10\x032\xd0\a\n" +
+	"!PAGE_OWNER_SOURCE_PAGES_DIRECTORY\x10\x032\xc0\a\n" +
 	"\vPageService\x12L\n" +
 	"\aGetPage\x12\x1e.codefoundry.v1.GetPageRequest\x1a\x1f.codefoundry.v1.GetPageResponse\"\x00\x12s\n" +
 	"\x14ReadArtifactResource\x12+.codefoundry.v1.ReadArtifactResourceRequest\x1a,.codefoundry.v1.ReadArtifactResourceResponse\"\x00\x12]\n" +
@@ -2365,8 +2391,9 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x05Store\x12 .codefoundry.v1.StorePageRequest\x1a!.codefoundry.v1.StorePageResponse\"\x00\x12N\n" +
 	"\x05Fetch\x12 .codefoundry.v1.FetchPageRequest\x1a!.codefoundry.v1.FetchPageResponse\"\x00\x12Q\n" +
 	"\x06Report\x12!.codefoundry.v1.ReportPageRequest\x1a\".codefoundry.v1.ReportPageResponse\"\x00\x12T\n" +
-	"\aBackend\x12\".codefoundry.v1.PageBackendRequest\x1a#.codefoundry.v1.PageBackendResponse\"\x00\x12m\n" +
-	"\x12ArtifactCredential\x12).codefoundry.v1.ArtifactCredentialRequest\x1a*.codefoundry.v1.ArtifactCredentialResponse\"\x00B\xc1\x01\n" +
+	"\aBackend\x12\".codefoundry.v1.PageBackendRequest\x1a#.codefoundry.v1.PageBackendResponse\"\x00\x12]\n" +
+	"\n" +
+	"Credential\x12%.codefoundry.v1.PageCredentialRequest\x1a&.codefoundry.v1.PageCredentialResponse\"\x00B\xc1\x01\n" +
 	"\x12com.codefoundry.v1B\tPageProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -2401,8 +2428,8 @@ var file_codefoundry_v1_page_proto_goTypes = []any{
 	(*PageEvent)(nil),                     // 14: codefoundry.v1.PageEvent
 	(*PageCheckReport)(nil),               // 15: codefoundry.v1.PageCheckReport
 	(*PageCheckProblem)(nil),              // 16: codefoundry.v1.PageCheckProblem
-	(*ArtifactCredentialRequest)(nil),     // 17: codefoundry.v1.ArtifactCredentialRequest
-	(*ArtifactCredentialResponse)(nil),    // 18: codefoundry.v1.ArtifactCredentialResponse
+	(*PageCredentialRequest)(nil),         // 17: codefoundry.v1.PageCredentialRequest
+	(*PageCredentialResponse)(nil),        // 18: codefoundry.v1.PageCredentialResponse
 	(*StorePageRequest)(nil),              // 19: codefoundry.v1.StorePageRequest
 	(*PageStorageSet)(nil),                // 20: codefoundry.v1.PageStorageSet
 	(*PagePreferencesChange)(nil),         // 21: codefoundry.v1.PagePreferencesChange
@@ -2413,7 +2440,7 @@ var file_codefoundry_v1_page_proto_goTypes = []any{
 	(*ReportPageResponse)(nil),            // 26: codefoundry.v1.ReportPageResponse
 	(*PageBackendRequest)(nil),            // 27: codefoundry.v1.PageBackendRequest
 	(*PageBackendResponse)(nil),           // 28: codefoundry.v1.PageBackendResponse
-	nil,                                   // 29: codefoundry.v1.ArtifactCredentialResponse.HeadersEntry
+	nil,                                   // 29: codefoundry.v1.PageCredentialResponse.HeadersEntry
 	nil,                                   // 30: codefoundry.v1.StorePageResponse.ValuesEntry
 	nil,                                   // 31: codefoundry.v1.FetchPageRequest.HeadersEntry
 	nil,                                   // 32: codefoundry.v1.FetchPageResponse.HeadersEntry
@@ -2432,43 +2459,44 @@ var file_codefoundry_v1_page_proto_depIdxs = []int32{
 	34, // 5: codefoundry.v1.HoldArtifactResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	9,  // 6: codefoundry.v1.ReadArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
 	16, // 7: codefoundry.v1.PageCheckReport.problems:type_name -> codefoundry.v1.PageCheckProblem
-	29, // 8: codefoundry.v1.ArtifactCredentialResponse.headers:type_name -> codefoundry.v1.ArtifactCredentialResponse.HeadersEntry
-	35, // 9: codefoundry.v1.StorePageRequest.page:type_name -> codefoundry.v1.PageRef
-	20, // 10: codefoundry.v1.StorePageRequest.set:type_name -> codefoundry.v1.PageStorageSet
-	21, // 11: codefoundry.v1.StorePageRequest.preferences:type_name -> codefoundry.v1.PagePreferencesChange
-	30, // 12: codefoundry.v1.StorePageResponse.values:type_name -> codefoundry.v1.StorePageResponse.ValuesEntry
-	35, // 13: codefoundry.v1.FetchPageRequest.page:type_name -> codefoundry.v1.PageRef
-	31, // 14: codefoundry.v1.FetchPageRequest.headers:type_name -> codefoundry.v1.FetchPageRequest.HeadersEntry
-	32, // 15: codefoundry.v1.FetchPageResponse.headers:type_name -> codefoundry.v1.FetchPageResponse.HeadersEntry
-	35, // 16: codefoundry.v1.ReportPageRequest.page:type_name -> codefoundry.v1.PageRef
-	36, // 17: codefoundry.v1.ReportPageRequest.errors:type_name -> codefoundry.v1.PageError
-	35, // 18: codefoundry.v1.PageBackendRequest.page:type_name -> codefoundry.v1.PageRef
-	37, // 19: codefoundry.v1.PageBackendRequest.context:type_name -> codefoundry.v1.UiContext
-	3,  // 20: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
-	12, // 21: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
-	10, // 22: codefoundry.v1.PageService.HoldArtifact:input_type -> codefoundry.v1.HoldArtifactRequest
-	5,  // 23: codefoundry.v1.PageService.InvokeArtifactAction:input_type -> codefoundry.v1.InvokeArtifactActionRequest
-	7,  // 24: codefoundry.v1.PageService.ApproveArtifactAction:input_type -> codefoundry.v1.ApproveArtifactActionRequest
-	19, // 25: codefoundry.v1.PageService.Store:input_type -> codefoundry.v1.StorePageRequest
-	23, // 26: codefoundry.v1.PageService.Fetch:input_type -> codefoundry.v1.FetchPageRequest
-	25, // 27: codefoundry.v1.PageService.Report:input_type -> codefoundry.v1.ReportPageRequest
-	27, // 28: codefoundry.v1.PageService.Backend:input_type -> codefoundry.v1.PageBackendRequest
-	17, // 29: codefoundry.v1.PageService.ArtifactCredential:input_type -> codefoundry.v1.ArtifactCredentialRequest
-	4,  // 30: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
-	13, // 31: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
-	11, // 32: codefoundry.v1.PageService.HoldArtifact:output_type -> codefoundry.v1.HoldArtifactResponse
-	6,  // 33: codefoundry.v1.PageService.InvokeArtifactAction:output_type -> codefoundry.v1.ArtifactActionResponse
-	8,  // 34: codefoundry.v1.PageService.ApproveArtifactAction:output_type -> codefoundry.v1.ApproveArtifactActionResponse
-	22, // 35: codefoundry.v1.PageService.Store:output_type -> codefoundry.v1.StorePageResponse
-	24, // 36: codefoundry.v1.PageService.Fetch:output_type -> codefoundry.v1.FetchPageResponse
-	26, // 37: codefoundry.v1.PageService.Report:output_type -> codefoundry.v1.ReportPageResponse
-	28, // 38: codefoundry.v1.PageService.Backend:output_type -> codefoundry.v1.PageBackendResponse
-	18, // 39: codefoundry.v1.PageService.ArtifactCredential:output_type -> codefoundry.v1.ArtifactCredentialResponse
-	30, // [30:40] is the sub-list for method output_type
-	20, // [20:30] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	35, // 8: codefoundry.v1.PageCredentialRequest.page:type_name -> codefoundry.v1.PageRef
+	29, // 9: codefoundry.v1.PageCredentialResponse.headers:type_name -> codefoundry.v1.PageCredentialResponse.HeadersEntry
+	35, // 10: codefoundry.v1.StorePageRequest.page:type_name -> codefoundry.v1.PageRef
+	20, // 11: codefoundry.v1.StorePageRequest.set:type_name -> codefoundry.v1.PageStorageSet
+	21, // 12: codefoundry.v1.StorePageRequest.preferences:type_name -> codefoundry.v1.PagePreferencesChange
+	30, // 13: codefoundry.v1.StorePageResponse.values:type_name -> codefoundry.v1.StorePageResponse.ValuesEntry
+	35, // 14: codefoundry.v1.FetchPageRequest.page:type_name -> codefoundry.v1.PageRef
+	31, // 15: codefoundry.v1.FetchPageRequest.headers:type_name -> codefoundry.v1.FetchPageRequest.HeadersEntry
+	32, // 16: codefoundry.v1.FetchPageResponse.headers:type_name -> codefoundry.v1.FetchPageResponse.HeadersEntry
+	35, // 17: codefoundry.v1.ReportPageRequest.page:type_name -> codefoundry.v1.PageRef
+	36, // 18: codefoundry.v1.ReportPageRequest.errors:type_name -> codefoundry.v1.PageError
+	35, // 19: codefoundry.v1.PageBackendRequest.page:type_name -> codefoundry.v1.PageRef
+	37, // 20: codefoundry.v1.PageBackendRequest.context:type_name -> codefoundry.v1.UiContext
+	3,  // 21: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
+	12, // 22: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
+	10, // 23: codefoundry.v1.PageService.HoldArtifact:input_type -> codefoundry.v1.HoldArtifactRequest
+	5,  // 24: codefoundry.v1.PageService.InvokeArtifactAction:input_type -> codefoundry.v1.InvokeArtifactActionRequest
+	7,  // 25: codefoundry.v1.PageService.ApproveArtifactAction:input_type -> codefoundry.v1.ApproveArtifactActionRequest
+	19, // 26: codefoundry.v1.PageService.Store:input_type -> codefoundry.v1.StorePageRequest
+	23, // 27: codefoundry.v1.PageService.Fetch:input_type -> codefoundry.v1.FetchPageRequest
+	25, // 28: codefoundry.v1.PageService.Report:input_type -> codefoundry.v1.ReportPageRequest
+	27, // 29: codefoundry.v1.PageService.Backend:input_type -> codefoundry.v1.PageBackendRequest
+	17, // 30: codefoundry.v1.PageService.Credential:input_type -> codefoundry.v1.PageCredentialRequest
+	4,  // 31: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
+	13, // 32: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
+	11, // 33: codefoundry.v1.PageService.HoldArtifact:output_type -> codefoundry.v1.HoldArtifactResponse
+	6,  // 34: codefoundry.v1.PageService.InvokeArtifactAction:output_type -> codefoundry.v1.ArtifactActionResponse
+	8,  // 35: codefoundry.v1.PageService.ApproveArtifactAction:output_type -> codefoundry.v1.ApproveArtifactActionResponse
+	22, // 36: codefoundry.v1.PageService.Store:output_type -> codefoundry.v1.StorePageResponse
+	24, // 37: codefoundry.v1.PageService.Fetch:output_type -> codefoundry.v1.FetchPageResponse
+	26, // 38: codefoundry.v1.PageService.Report:output_type -> codefoundry.v1.ReportPageResponse
+	28, // 39: codefoundry.v1.PageService.Backend:output_type -> codefoundry.v1.PageBackendResponse
+	18, // 40: codefoundry.v1.PageService.Credential:output_type -> codefoundry.v1.PageCredentialResponse
+	31, // [31:41] is the sub-list for method output_type
+	21, // [21:31] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_page_proto_init() }

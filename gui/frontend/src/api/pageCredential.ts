@@ -1,10 +1,10 @@
 import { ConfigureArtifactCredential, ConfigurePageCredential } from "../../bindings/github.com/alexwaumann/code-foundry/gui/daemonservice";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import type { ArtifactDocument } from "./page";
-import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
 import type { FetchAnswer } from "@/components/plugin/pageCalls";
 import type { PageResult } from "@/pagelib/result";
 import { daemon } from "./endpoint";
+import { htmlPageRef, pluginPageRef } from "./pageRef";
 import { cancelled, declined, failed } from "./pageFailure";
 
 // Never accept a page-supplied identity, value, edit revision or dialog text.
@@ -12,9 +12,9 @@ import { cancelled, declined, failed } from "./pageFailure";
 export async function pageCredential(pageID: string, instance: string, binding: string, key: string, edit: boolean, signal: AbortSignal, origin = ""): Promise<PageResult<{ saved: boolean; origin?: string }>> {
   signal.throwIfAborted();
   if (!edit) {
-    const client = await daemon.client(PluginService);
+    const client = await daemon.client(PageService);
     signal.throwIfAborted();
-    const info = await client.pageCredential({ instance, binding, key }, { signal, timeoutMs: 15000 });
+    const info = await client.credential({ page: pluginPageRef({ instance, binding }), key }, { signal, timeoutMs: 15000 });
     return { ok: true, data: { saved: info.updatedAtMs !== 0n, ...(info.serviceOrigin && { origin: info.serviceOrigin }) } };
   }
   return waitForEditor(ConfigurePageCredential(pageID, instance, binding, key, origin), signal);
@@ -25,7 +25,7 @@ export async function artifactCredential(pageID: string, doc: ArtifactDocument, 
   if (!edit) {
     const client = await daemon.client(PageService);
     signal.throwIfAborted();
-    const info = await client.artifactCredential({ ...doc, key }, { signal, timeoutMs: 15000 });
+    const info = await client.credential({ page: htmlPageRef(doc), key }, { signal, timeoutMs: 15000 });
     return { ok: true, data: { saved: info.saved, ...(info.serviceOrigin && { origin: info.serviceOrigin }) } };
   }
   return waitForEditor(ConfigureArtifactCredential(pageID, doc.path, doc.artifactId, doc.documentId, key, origin), signal);
@@ -37,9 +37,8 @@ export async function credentialFetch(caller: ServiceCaller, key: string, fetchU
   signal.throwIfAborted();
   const options = { signal, timeoutMs: 15000 };
   try {
-    const result = "instance" in caller
-      ? await (await daemon.client(PluginService)).pageCredential({ ...caller, key, fetchUrl }, options)
-      : await (await daemon.client(PageService)).artifactCredential({ ...caller, key, fetchUrl }, options);
+    const page = "instance" in caller ? pluginPageRef(caller) : htmlPageRef(caller);
+    const result = await (await daemon.client(PageService)).credential({ page, key, fetchUrl }, options);
     if (result.httpStatus >= 200) {
       return { ok: true, data: { status: result.httpStatus, statusText: result.statusText, url: fetchUrl, headers: { ...result.headers }, body: result.body } };
     }
@@ -52,7 +51,7 @@ export async function credentialFetch(caller: ServiceCaller, key: string, fetchU
 // Only the shell's Page trust panel calls this. Page scripts have no delete operation.
 export async function removeArtifactCredential(doc: ArtifactDocument, key: string, revision: string) {
   const client = await daemon.client(PageService);
-  const { cleanupPending } = await client.artifactCredential({ ...doc, key, revision, remove: true }, { timeoutMs: 15000 });
+  const { cleanupPending } = await client.credential({ page: htmlPageRef(doc), key, revision, remove: true }, { timeoutMs: 15000 });
   return cleanupPending;
 }
 

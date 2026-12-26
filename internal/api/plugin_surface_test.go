@@ -337,7 +337,8 @@ func TestFrontendPageStream(t *testing.T) {
 }
 
 func TestPageCredential(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
+	c := pageBridge(t, h)
 	const secret = "fake-value"
 	surfaces.Credential = func(_ context.Context, req plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error) {
 		if req.Binding != "live" || req.Instance != "demo/board/global" || req.Key != "api" || req.Value == nil || *req.Value != secret || req.ExpectedUpdatedAtMS != 12 {
@@ -346,16 +347,21 @@ func TestPageCredential(t *testing.T) {
 		return plugin.PageCredentialInfo{Plugin: "demo", BackendAccess: true, UpdatedAtMS: 13}, nil
 	}
 	value := secret
-	req := &v1.PageCredentialRequest{Instance: "demo/board/global", Binding: "live", Key: "api", ExpectedUpdatedAtMs: 12, Value: &value}
-	got, err := c.PageCredential(t.Context(), connect.NewRequest(req))
+	req := &v1.PageCredentialRequest{Page: pluginRef("demo/board/global", "live", 0), Key: "api", ExpectedUpdatedAtMs: 12, Value: &value}
+	got, err := c.Credential(t.Context(), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Msg.Plugin != "demo" || got.Msg.UpdatedAtMs != 13 || !got.Msg.BackendAccess || got.Msg.MaxBytes != plugin.MaxSecretBytes || strings.Contains(got.Msg.String(), secret) {
 		t.Fatal("invalid editor metadata")
 	}
-	req.Binding = "retired"
-	if _, err := c.PageCredential(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	req.Page = pluginRef("demo/board/global", "retired", 0)
+	if _, err := c.Credential(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal(err)
+	}
+	// The Page trust panel removes an HTML page's key; a plugin's secrets have their own command.
+	req.Page, req.Remove = pluginRef("demo/board/global", "live", 0), true
+	if _, err := c.Credential(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatal(err)
 	}
 }

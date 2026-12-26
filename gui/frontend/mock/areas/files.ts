@@ -652,7 +652,13 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
     const { path } = page.value;
     return { stateJson: "", sharedJson: "", ...(change.case === "set" ? world.pages.setPageStorage(path, change.value.key, change.value.value) : world.pages.pageStorage(path)) };
   },
-  artifactCredential: (req) => world.pages.credential(req),
+  credential: (req) => {
+    const page = req.page?.page;
+    // As before the two met here: the mock has no plugin page's secrets, and no handler for them.
+    if (page?.case === "plugin") throw new ConnectError("the mock keeps no plugin page's secrets", Code.Unimplemented);
+    if (page?.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
+    return world.pages.credential({ ...page.value, key: req.key, revision: req.revision, remove: req.remove });
+  },
 });
 
 export const projectService: AreaService<typeof ProjectService> = (world) => ({

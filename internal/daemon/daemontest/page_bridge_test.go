@@ -11,8 +11,8 @@ import (
 )
 
 // Only the window shows pages, so only its credential may call for one: watch it, change the
-// watches or wait for them, keep or read its storage, fetch for it, report its errors or call its
-// backend. The user's CLI on the socket, a thread and an agent search are refused, whatever page
+// watches or wait for them, keep or read its storage, fetch for it, ask for its secrets, report
+// its errors or call its backend. The user's CLI on the socket, a thread and an agent search are refused, whatever page
 // or session they name.
 func TestOnlyTheWindowCallsForAPage(t *testing.T) {
 	d := Start(t, nil)
@@ -67,6 +67,9 @@ func TestOnlyTheWindowCallsForAPage(t *testing.T) {
 			// The daemon fetches nothing on loopback, for anybody.
 			_, err = as.Page.Fetch(t.Context(), connect.NewRequest(&v1.FetchPageRequest{Page: ref, Url: "http://127.0.0.1:1/"}))
 			refused("Page.Fetch", err, connect.CodeInvalidArgument)
+			// The host's native sheet asks with the window's token as well.
+			_, err = as.Page.Credential(t.Context(), connect.NewRequest(&v1.PageCredentialRequest{Page: ref, Key: "token"}))
+			refused("Page.Credential", err)
 			// Only a plugin's page reports its errors and has a backend.
 			_, err = as.Page.Report(t.Context(), connect.NewRequest(&v1.ReportPageRequest{Page: ref}))
 			refused("Page.Report", err, connect.CodeInvalidArgument)

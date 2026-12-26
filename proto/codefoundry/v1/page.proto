@@ -56,9 +56,10 @@ service PageService {
   // Backend calls an operation that a plugin's page publishes in its own backend. The page cannot
   // address another plugin, instance or JSON-RPC method.
   rpc Backend(PageBackendRequest) returns (PageBackendResponse) {}
-  // The owner and document come from the verified mount. Only the secure
-  // field sends a value. Removal belongs to the host's Trust panel.
-  rpc ArtifactCredential(ArtifactCredentialRequest) returns (ArtifactCredentialResponse) {}
+  // Credential checks one key of a page's secrets, fetches with it, or saves a value. The owner
+  // and document come from the verified page. Only the native secure field sends a value, and
+  // only the window's Page trust panel removes an HTML page's key.
+  rpc Credential(PageCredentialRequest) returns (PageCredentialResponse) {}
 }
 
 // How a thread came to own a page.
@@ -284,22 +285,28 @@ message PageCheckProblem {
   int32 count = 6;
 }
 
-message ArtifactCredentialRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  string key = 4;
-  string revision = 5;
-  optional string value = 6;
-  bool remove = 7;
+message PageCredentialRequest {
+  // Only the window's credential is heard: the window and the host's native sheet.
+  PageRef page = 1;
+  string key = 2;
+  // Set only after confirmation in the native secure text field.
+  optional string value = 3;
+  // An HTML page's: the entry the editor showed, or empty when adding one.
+  string revision = 4;
+  // A plugin page's: the entry the editor showed, or zero when adding one.
+  int64 expected_updated_at_ms = 5;
+  // An HTML page's: removes the key. A plugin's secrets are removed with plugin.secrets.delete.
+  bool remove = 6;
   // Approved when entering a token. A fetch cannot set or change this.
-  string service_origin = 8;
-  optional string fetch_url = 9;
+  string service_origin = 7;
+  optional string fetch_url = 8;
 }
 
-message ArtifactCredentialResponse {
+message PageCredentialResponse {
+  // An HTML page's: whether the key is saved, and the revision to send with a change.
   bool saved = 1;
   string revision = 2;
+  // Maximum UTF-8 input size for the secure field.
   int32 max_bytes = 3;
   // The key is unlinked. Retry deletion of the retired item on startup.
   bool cleanup_pending = 4;
@@ -312,6 +319,11 @@ message ArtifactCredentialResponse {
   string status_text = 8;
   // Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
   map<string, string> headers = 9;
+  // A plugin page's: the plugin's name, whether its backend may read the key, and when the entry
+  // was saved (zero if there is none).
+  string plugin = 10;
+  bool backend_access = 11;
+  int64 updated_at_ms = 12;
 }
 
 // Without a change, Store reads: an HTML page's whole storage, or a plugin page's preferences and

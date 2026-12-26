@@ -48,9 +48,6 @@ const (
 	// PluginServiceShotSurfaceProcedure is the fully-qualified name of the PluginService's ShotSurface
 	// RPC.
 	PluginServiceShotSurfaceProcedure = "/codefoundry.v1.PluginService/ShotSurface"
-	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
-	// PageCredential RPC.
-	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
 )
 
 // PluginServiceClient is a client for the codefoundry.v1.PluginService service.
@@ -77,8 +74,6 @@ type PluginServiceClient interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// PageCredential checks one key or saves a value from the native editor.
-	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPluginServiceClient constructs a client for the codefoundry.v1.PluginService service. By
@@ -122,12 +117,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
 			connect.WithClientOptions(opts...),
 		),
-		pageCredential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
-			httpClient,
-			baseURL+PluginServicePageCredentialProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -138,7 +127,6 @@ type pluginServiceClient struct {
 	callFrontend     *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	prefetchResource *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
 	shotSurface      *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
-	pageCredential   *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 }
 
 // FollowLogs calls codefoundry.v1.PluginService.FollowLogs.
@@ -166,11 +154,6 @@ func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Requ
 	return c.shotSurface.CallUnary(ctx, req)
 }
 
-// PageCredential calls codefoundry.v1.PluginService.PageCredential.
-func (c *pluginServiceClient) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	return c.pageCredential.CallUnary(ctx, req)
-}
-
 // PluginServiceHandler is an implementation of the codefoundry.v1.PluginService service.
 type PluginServiceHandler interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
@@ -195,8 +178,6 @@ type PluginServiceHandler interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// PageCredential checks one key or saves a value from the native editor.
-	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 }
 
 // NewPluginServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -236,12 +217,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServicePageCredentialHandler := connect.NewUnaryHandler(
-		PluginServicePageCredentialProcedure,
-		svc.PageCredential,
-		connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.PluginService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PluginServiceFollowLogsProcedure:
@@ -254,8 +229,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServicePrefetchResourceHandler.ServeHTTP(w, r)
 		case PluginServiceShotSurfaceProcedure:
 			pluginServiceShotSurfaceHandler.ServeHTTP(w, r)
-		case PluginServicePageCredentialProcedure:
-			pluginServicePageCredentialHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -283,8 +256,4 @@ func (UnimplementedPluginServiceHandler) PrefetchResource(context.Context, *conn
 
 func (UnimplementedPluginServiceHandler) ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ShotSurface is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PageCredential is not implemented"))
 }

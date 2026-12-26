@@ -136,23 +136,6 @@ func UnavailablePage(err error) *v1.PageAccess {
 	return &v1.PageAccess{UnavailableReason: reason}
 }
 
-// ArtifactCredential returns only editor metadata or a bounded service response.
-func (h *Page) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
-	q := req.Msg
-	status, err := h.store.ArtifactCredential(ctx, page.ArtifactCredentialRequest{
-		ServiceOrigin: q.ServiceOrigin, FetchURL: q.FetchUrl,
-		ArtifactDocument: page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId},
-		Key:              q.Key, Revision: q.Revision, Value: q.Value, Remove: q.Remove,
-	})
-	if err != nil {
-		return nil, pageError(err)
-	}
-	return connect.NewResponse(&v1.ArtifactCredentialResponse{
-		ServiceOrigin: status.ServiceOrigin, HttpStatus: int32(status.Response.Status), StatusText: status.Response.Text, Headers: status.Response.Header, Body: status.Response.Body,
-		Revision: status.Revision, Saved: status.Saved, MaxBytes: int32(status.MaxBytes), CleanupPending: status.CleanupPending,
-	}), nil
-}
-
 // pageError is a page store error as a Connect error.
 func pageError(err error) error {
 	var ce *connect.Error

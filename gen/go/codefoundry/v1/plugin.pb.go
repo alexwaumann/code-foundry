@@ -4669,216 +4669,6 @@ func (x *SurfaceMetrics) GetOverflowX() int32 {
 	return 0
 }
 
-// The shell supplies the binding. Only the key comes from page code.
-type PageCredentialRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Instance string                 `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	Binding  string                 `protobuf:"bytes,2,opt,name=binding,proto3" json:"binding,omitempty"`
-	Key      string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
-	// Set only after confirmation in the native secure text field.
-	Value *string `protobuf:"bytes,4,opt,name=value,proto3,oneof" json:"value,omitempty"`
-	// The entry shown by the editor. Zero when adding a new credential.
-	ExpectedUpdatedAtMs int64 `protobuf:"varint,5,opt,name=expected_updated_at_ms,json=expectedUpdatedAtMs,proto3" json:"expected_updated_at_ms,omitempty"`
-	// Approved when entering a token. A fetch cannot set or change this.
-	ServiceOrigin string  `protobuf:"bytes,7,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
-	FetchUrl      *string `protobuf:"bytes,8,opt,name=fetch_url,json=fetchUrl,proto3,oneof" json:"fetch_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PageCredentialRequest) Reset() {
-	*x = PageCredentialRequest{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PageCredentialRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PageCredentialRequest) ProtoMessage() {}
-
-func (x *PageCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[54]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PageCredentialRequest.ProtoReflect.Descriptor instead.
-func (*PageCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{54}
-}
-
-func (x *PageCredentialRequest) GetInstance() string {
-	if x != nil {
-		return x.Instance
-	}
-	return ""
-}
-
-func (x *PageCredentialRequest) GetBinding() string {
-	if x != nil {
-		return x.Binding
-	}
-	return ""
-}
-
-func (x *PageCredentialRequest) GetKey() string {
-	if x != nil {
-		return x.Key
-	}
-	return ""
-}
-
-func (x *PageCredentialRequest) GetValue() string {
-	if x != nil && x.Value != nil {
-		return *x.Value
-	}
-	return ""
-}
-
-func (x *PageCredentialRequest) GetExpectedUpdatedAtMs() int64 {
-	if x != nil {
-		return x.ExpectedUpdatedAtMs
-	}
-	return 0
-}
-
-func (x *PageCredentialRequest) GetServiceOrigin() string {
-	if x != nil {
-		return x.ServiceOrigin
-	}
-	return ""
-}
-
-func (x *PageCredentialRequest) GetFetchUrl() string {
-	if x != nil && x.FetchUrl != nil {
-		return *x.FetchUrl
-	}
-	return ""
-}
-
-type PageCredentialResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Plugin        string                 `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
-	BackendAccess bool                   `protobuf:"varint,2,opt,name=backend_access,json=backendAccess,proto3" json:"backend_access,omitempty"`
-	// Zero if the host has no entry for this key.
-	UpdatedAtMs int64 `protobuf:"varint,3,opt,name=updated_at_ms,json=updatedAtMs,proto3" json:"updated_at_ms,omitempty"`
-	// Maximum UTF-8 input size for the secure field.
-	MaxBytes      int32  `protobuf:"varint,4,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
-	ServiceOrigin string `protobuf:"bytes,7,opt,name=service_origin,json=serviceOrigin,proto3" json:"service_origin,omitempty"`
-	// Only set on a successful authenticated exchange.
-	HttpStatus int32 `protobuf:"varint,8,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
-	// JSON, or empty for a status without a body.
-	Body string `protobuf:"bytes,9,opt,name=body,proto3" json:"body,omitempty"`
-	// The standard text of http_status, not what the service wrote.
-	StatusText string `protobuf:"bytes,10,opt,name=status_text,json=statusText,proto3" json:"status_text,omitempty"`
-	// Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
-	Headers       map[string]string `protobuf:"bytes,11,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PageCredentialResponse) Reset() {
-	*x = PageCredentialResponse{}
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PageCredentialResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PageCredentialResponse) ProtoMessage() {}
-
-func (x *PageCredentialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_plugin_proto_msgTypes[55]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PageCredentialResponse.ProtoReflect.Descriptor instead.
-func (*PageCredentialResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_plugin_proto_rawDescGZIP(), []int{55}
-}
-
-func (x *PageCredentialResponse) GetPlugin() string {
-	if x != nil {
-		return x.Plugin
-	}
-	return ""
-}
-
-func (x *PageCredentialResponse) GetBackendAccess() bool {
-	if x != nil {
-		return x.BackendAccess
-	}
-	return false
-}
-
-func (x *PageCredentialResponse) GetUpdatedAtMs() int64 {
-	if x != nil {
-		return x.UpdatedAtMs
-	}
-	return 0
-}
-
-func (x *PageCredentialResponse) GetMaxBytes() int32 {
-	if x != nil {
-		return x.MaxBytes
-	}
-	return 0
-}
-
-func (x *PageCredentialResponse) GetServiceOrigin() string {
-	if x != nil {
-		return x.ServiceOrigin
-	}
-	return ""
-}
-
-func (x *PageCredentialResponse) GetHttpStatus() int32 {
-	if x != nil {
-		return x.HttpStatus
-	}
-	return 0
-}
-
-func (x *PageCredentialResponse) GetBody() string {
-	if x != nil {
-		return x.Body
-	}
-	return ""
-}
-
-func (x *PageCredentialResponse) GetStatusText() string {
-	if x != nil {
-		return x.StatusText
-	}
-	return ""
-}
-
-func (x *PageCredentialResponse) GetHeaders() map[string]string {
-	if x != nil {
-		return x.Headers
-	}
-	return nil
-}
-
 var File_codefoundry_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_plugin_proto_rawDesc = "" +
@@ -5223,34 +5013,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x06scheme\x18\x01 \x01(\tR\x06scheme\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x1d\n" +
 	"\n" +
-	"overflow_x\x18\x03 \x01(\x05R\toverflowX\"\x96\x02\n" +
-	"\x15PageCredentialRequest\x12\x1a\n" +
-	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
-	"\abinding\x18\x02 \x01(\tR\abinding\x12\x10\n" +
-	"\x03key\x18\x03 \x01(\tR\x03key\x12\x19\n" +
-	"\x05value\x18\x04 \x01(\tH\x00R\x05value\x88\x01\x01\x123\n" +
-	"\x16expected_updated_at_ms\x18\x05 \x01(\x03R\x13expectedUpdatedAtMs\x12%\n" +
-	"\x0eservice_origin\x18\a \x01(\tR\rserviceOrigin\x12 \n" +
-	"\tfetch_url\x18\b \x01(\tH\x01R\bfetchUrl\x88\x01\x01B\b\n" +
-	"\x06_valueB\f\n" +
-	"\n" +
-	"_fetch_urlJ\x04\b\x06\x10\a\"\xac\x03\n" +
-	"\x16PageCredentialResponse\x12\x16\n" +
-	"\x06plugin\x18\x01 \x01(\tR\x06plugin\x12%\n" +
-	"\x0ebackend_access\x18\x02 \x01(\bR\rbackendAccess\x12\"\n" +
-	"\rupdated_at_ms\x18\x03 \x01(\x03R\vupdatedAtMs\x12\x1b\n" +
-	"\tmax_bytes\x18\x04 \x01(\x05R\bmaxBytes\x12%\n" +
-	"\x0eservice_origin\x18\a \x01(\tR\rserviceOrigin\x12\x1f\n" +
-	"\vhttp_status\x18\b \x01(\x05R\n" +
-	"httpStatus\x12\x12\n" +
-	"\x04body\x18\t \x01(\tR\x04body\x12\x1f\n" +
-	"\vstatus_text\x18\n" +
-	" \x01(\tR\n" +
-	"statusText\x12M\n" +
-	"\aheaders\x18\v \x03(\v23.codefoundry.v1.PageCredentialResponse.HeadersEntryR\aheaders\x1a:\n" +
-	"\fHeadersEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x05\x10\x06J\x04\b\x06\x10\a*\x82\x02\n" +
+	"overflow_x\x18\x03 \x01(\x05R\toverflowX*\x82\x02\n" +
 	"\vPluginState\x12\x1c\n" +
 	"\x18PLUGIN_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PLUGIN_STATE_DISABLED\x10\x01\x12\x19\n" +
@@ -5292,15 +5055,14 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x1fPLUGIN_INDEX_RELATION_INSTALLED\x10\x02\x12 \n" +
 	"\x1cPLUGIN_INDEX_RELATION_UPDATE\x10\x03\x12\x1d\n" +
 	"\x19PLUGIN_INDEX_RELATION_DEV\x10\x04\x12&\n" +
-	"\"PLUGIN_INDEX_RELATION_OTHER_SOURCE\x10\x052\xc4\x04\n" +
+	"\"PLUGIN_INDEX_RELATION_OTHER_SOURCE\x10\x052\xe1\x03\n" +
 	"\rPluginService\x12X\n" +
 	"\n" +
 	"FollowLogs\x12'.codefoundry.v1.FollowPluginLogsRequest\x1a\x1d.codefoundry.v1.PluginLogLine\"\x000\x01\x12V\n" +
 	"\fWatchSurface\x12#.codefoundry.v1.WatchSurfaceRequest\x1a\x1d.codefoundry.v1.SurfaceUpdate\"\x000\x01\x12[\n" +
 	"\fCallFrontend\x12#.codefoundry.v1.CallFrontendRequest\x1a$.codefoundry.v1.CallFrontendResponse\"\x00\x12g\n" +
 	"\x10PrefetchResource\x12'.codefoundry.v1.PrefetchResourceRequest\x1a(.codefoundry.v1.PrefetchResourceResponse\"\x00\x12X\n" +
-	"\vShotSurface\x12\".codefoundry.v1.ShotSurfaceRequest\x1a#.codefoundry.v1.ShotSurfaceResponse\"\x00\x12a\n" +
-	"\x0ePageCredential\x12%.codefoundry.v1.PageCredentialRequest\x1a&.codefoundry.v1.PageCredentialResponse\"\x00B\xc3\x01\n" +
+	"\vShotSurface\x12\".codefoundry.v1.ShotSurfaceRequest\x1a#.codefoundry.v1.ShotSurfaceResponse\"\x00B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vPluginProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -5316,7 +5078,7 @@ func file_codefoundry_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_codefoundry_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
+var file_codefoundry_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_codefoundry_v1_plugin_proto_goTypes = []any{
 	(PluginState)(0),                  // 0: codefoundry.v1.PluginState
 	(PluginUpdateNeed)(0),             // 1: codefoundry.v1.PluginUpdateNeed
@@ -5378,20 +5140,17 @@ var file_codefoundry_v1_plugin_proto_goTypes = []any{
 	(*BrowsePluginsResponse)(nil),     // 57: codefoundry.v1.BrowsePluginsResponse
 	(*PageAssets)(nil),                // 58: codefoundry.v1.PageAssets
 	(*SurfaceMetrics)(nil),            // 59: codefoundry.v1.SurfaceMetrics
-	(*PageCredentialRequest)(nil),     // 60: codefoundry.v1.PageCredentialRequest
-	(*PageCredentialResponse)(nil),    // 61: codefoundry.v1.PageCredentialResponse
-	nil,                               // 62: codefoundry.v1.FrontendPage.FilesEntry
-	nil,                               // 63: codefoundry.v1.PageAssets.FilesEntry
-	nil,                               // 64: codefoundry.v1.PageCredentialResponse.HeadersEntry
-	(*timestamppb.Timestamp)(nil),     // 65: google.protobuf.Timestamp
-	(*UiContext)(nil),                 // 66: codefoundry.v1.UiContext
-	(*StreamHeartbeat)(nil),           // 67: codefoundry.v1.StreamHeartbeat
+	nil,                               // 60: codefoundry.v1.FrontendPage.FilesEntry
+	nil,                               // 61: codefoundry.v1.PageAssets.FilesEntry
+	(*timestamppb.Timestamp)(nil),     // 62: google.protobuf.Timestamp
+	(*UiContext)(nil),                 // 63: codefoundry.v1.UiContext
+	(*StreamHeartbeat)(nil),           // 64: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_plugin_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.Plugin.state:type_name -> codefoundry.v1.PluginState
-	65, // 1: codefoundry.v1.Plugin.consented_at:type_name -> google.protobuf.Timestamp
-	65, // 2: codefoundry.v1.Plugin.started_at:type_name -> google.protobuf.Timestamp
-	65, // 3: codefoundry.v1.Plugin.next_restart_at:type_name -> google.protobuf.Timestamp
+	62, // 1: codefoundry.v1.Plugin.consented_at:type_name -> google.protobuf.Timestamp
+	62, // 2: codefoundry.v1.Plugin.started_at:type_name -> google.protobuf.Timestamp
+	62, // 3: codefoundry.v1.Plugin.next_restart_at:type_name -> google.protobuf.Timestamp
 	6,  // 4: codefoundry.v1.Plugin.commands:type_name -> codefoundry.v1.PluginCommand
 	8,  // 5: codefoundry.v1.Plugin.surfaces:type_name -> codefoundry.v1.PluginSurface
 	51, // 6: codefoundry.v1.Plugin.install:type_name -> codefoundry.v1.PluginInstall
@@ -5401,43 +5160,43 @@ var file_codefoundry_v1_plugin_proto_depIdxs = []int32{
 	1,  // 10: codefoundry.v1.Plugin.needs_update:type_name -> codefoundry.v1.PluginUpdateNeed
 	7,  // 11: codefoundry.v1.Plugin.skills:type_name -> codefoundry.v1.PluginSkill
 	2,  // 12: codefoundry.v1.PluginDevBuild.state:type_name -> codefoundry.v1.PluginDevBuildState
-	65, // 13: codefoundry.v1.PluginDevBuild.finished_at:type_name -> google.protobuf.Timestamp
+	62, // 13: codefoundry.v1.PluginDevBuild.finished_at:type_name -> google.protobuf.Timestamp
 	13, // 14: codefoundry.v1.PluginWake.args:type_name -> codefoundry.v1.PluginWakeArg
-	66, // 15: codefoundry.v1.ListPluginsRequest.context:type_name -> codefoundry.v1.UiContext
+	63, // 15: codefoundry.v1.ListPluginsRequest.context:type_name -> codefoundry.v1.UiContext
 	9,  // 16: codefoundry.v1.ListPluginsResponse.plugins:type_name -> codefoundry.v1.Plugin
-	65, // 17: codefoundry.v1.PluginLogLine.time:type_name -> google.protobuf.Timestamp
+	62, // 17: codefoundry.v1.PluginLogLine.time:type_name -> google.protobuf.Timestamp
 	17, // 18: codefoundry.v1.PluginLogsResponse.lines:type_name -> codefoundry.v1.PluginLogLine
-	65, // 19: codefoundry.v1.PluginSecret.updated_at:type_name -> google.protobuf.Timestamp
+	62, // 19: codefoundry.v1.PluginSecret.updated_at:type_name -> google.protobuf.Timestamp
 	20, // 20: codefoundry.v1.ListPluginSecretsResponse.secrets:type_name -> codefoundry.v1.PluginSecret
 	24, // 21: codefoundry.v1.PluginEvent.snapshot:type_name -> codefoundry.v1.PluginSnapshot
 	9,  // 22: codefoundry.v1.PluginEvent.updated:type_name -> codefoundry.v1.Plugin
 	52, // 23: codefoundry.v1.PluginEvent.install_progress:type_name -> codefoundry.v1.PluginInstallProgress
 	9,  // 24: codefoundry.v1.PluginSnapshot.plugins:type_name -> codefoundry.v1.Plugin
-	66, // 25: codefoundry.v1.SurfaceRef.context:type_name -> codefoundry.v1.UiContext
+	63, // 25: codefoundry.v1.SurfaceRef.context:type_name -> codefoundry.v1.UiContext
 	3,  // 26: codefoundry.v1.SurfaceState.phase:type_name -> codefoundry.v1.SurfacePhase
 	0,  // 27: codefoundry.v1.SurfaceState.plugin_state:type_name -> codefoundry.v1.PluginState
 	27, // 28: codefoundry.v1.SurfaceState.page_errors:type_name -> codefoundry.v1.PageError
 	29, // 29: codefoundry.v1.SurfaceView.frontend:type_name -> codefoundry.v1.FrontendPage
 	58, // 30: codefoundry.v1.SurfaceView.page_assets:type_name -> codefoundry.v1.PageAssets
-	62, // 31: codefoundry.v1.FrontendPage.files:type_name -> codefoundry.v1.FrontendPage.FilesEntry
+	60, // 31: codefoundry.v1.FrontendPage.files:type_name -> codefoundry.v1.FrontendPage.FilesEntry
 	34, // 32: codefoundry.v1.FrontendConfirmation.thread:type_name -> codefoundry.v1.ThreadWork
 	33, // 33: codefoundry.v1.CallFrontendResponse.confirmation:type_name -> codefoundry.v1.FrontendConfirmation
 	26, // 34: codefoundry.v1.SurfaceUpdate.state:type_name -> codefoundry.v1.SurfaceState
 	28, // 35: codefoundry.v1.SurfaceUpdate.view:type_name -> codefoundry.v1.SurfaceView
 	39, // 36: codefoundry.v1.SurfaceUpdate.toast:type_name -> codefoundry.v1.SurfaceToast
-	67, // 37: codefoundry.v1.SurfaceUpdate.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	64, // 37: codefoundry.v1.SurfaceUpdate.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	25, // 38: codefoundry.v1.WatchSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
 	25, // 39: codefoundry.v1.SurfaceActRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	66, // 40: codefoundry.v1.SurfaceActRequest.context:type_name -> codefoundry.v1.UiContext
+	63, // 40: codefoundry.v1.SurfaceActRequest.context:type_name -> codefoundry.v1.UiContext
 	25, // 41: codefoundry.v1.ShotSurfaceRequest.ref:type_name -> codefoundry.v1.SurfaceRef
 	59, // 42: codefoundry.v1.ShotSurfaceResponse.metrics:type_name -> codefoundry.v1.SurfaceMetrics
 	47, // 43: codefoundry.v1.PluginEnvironment.env:type_name -> codefoundry.v1.PluginEnvVar
 	49, // 44: codefoundry.v1.PluginEnvironment.scope:type_name -> codefoundry.v1.PluginEnvironmentScope
-	65, // 45: codefoundry.v1.PluginEnvironment.updated_at:type_name -> google.protobuf.Timestamp
+	62, // 45: codefoundry.v1.PluginEnvironment.updated_at:type_name -> google.protobuf.Timestamp
 	48, // 46: codefoundry.v1.PluginEnvironmentResponse.environments:type_name -> codefoundry.v1.PluginEnvironment
-	65, // 47: codefoundry.v1.PluginInstall.installed_at:type_name -> google.protobuf.Timestamp
+	62, // 47: codefoundry.v1.PluginInstall.installed_at:type_name -> google.protobuf.Timestamp
 	4,  // 48: codefoundry.v1.PluginInstallProgress.phase:type_name -> codefoundry.v1.PluginInstallPhase
-	65, // 49: codefoundry.v1.PluginRegistry.fetched_at:type_name -> google.protobuf.Timestamp
+	62, // 49: codefoundry.v1.PluginRegistry.fetched_at:type_name -> google.protobuf.Timestamp
 	54, // 50: codefoundry.v1.PluginIndexEntry.artifacts:type_name -> codefoundry.v1.PluginIndexArtifact
 	9,  // 51: codefoundry.v1.PluginIndexEntry.installed:type_name -> codefoundry.v1.Plugin
 	5,  // 52: codefoundry.v1.PluginIndexEntry.relation:type_name -> codefoundry.v1.PluginIndexRelation
@@ -5445,27 +5204,24 @@ var file_codefoundry_v1_plugin_proto_depIdxs = []int32{
 	1,  // 54: codefoundry.v1.PluginIndexEntry.needs_update:type_name -> codefoundry.v1.PluginUpdateNeed
 	55, // 55: codefoundry.v1.BrowsePluginsResponse.entries:type_name -> codefoundry.v1.PluginIndexEntry
 	53, // 56: codefoundry.v1.BrowsePluginsResponse.registries:type_name -> codefoundry.v1.PluginRegistry
-	63, // 57: codefoundry.v1.PageAssets.files:type_name -> codefoundry.v1.PageAssets.FilesEntry
-	64, // 58: codefoundry.v1.PageCredentialResponse.headers:type_name -> codefoundry.v1.PageCredentialResponse.HeadersEntry
-	38, // 59: codefoundry.v1.FrontendPage.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
-	38, // 60: codefoundry.v1.PageAssets.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
-	19, // 61: codefoundry.v1.PluginService.FollowLogs:input_type -> codefoundry.v1.FollowPluginLogsRequest
-	41, // 62: codefoundry.v1.PluginService.WatchSurface:input_type -> codefoundry.v1.WatchSurfaceRequest
-	30, // 63: codefoundry.v1.PluginService.CallFrontend:input_type -> codefoundry.v1.CallFrontendRequest
-	31, // 64: codefoundry.v1.PluginService.PrefetchResource:input_type -> codefoundry.v1.PrefetchResourceRequest
-	44, // 65: codefoundry.v1.PluginService.ShotSurface:input_type -> codefoundry.v1.ShotSurfaceRequest
-	60, // 66: codefoundry.v1.PluginService.PageCredential:input_type -> codefoundry.v1.PageCredentialRequest
-	17, // 67: codefoundry.v1.PluginService.FollowLogs:output_type -> codefoundry.v1.PluginLogLine
-	40, // 68: codefoundry.v1.PluginService.WatchSurface:output_type -> codefoundry.v1.SurfaceUpdate
-	35, // 69: codefoundry.v1.PluginService.CallFrontend:output_type -> codefoundry.v1.CallFrontendResponse
-	32, // 70: codefoundry.v1.PluginService.PrefetchResource:output_type -> codefoundry.v1.PrefetchResourceResponse
-	45, // 71: codefoundry.v1.PluginService.ShotSurface:output_type -> codefoundry.v1.ShotSurfaceResponse
-	61, // 72: codefoundry.v1.PluginService.PageCredential:output_type -> codefoundry.v1.PageCredentialResponse
-	67, // [67:73] is the sub-list for method output_type
-	61, // [61:67] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	61, // 57: codefoundry.v1.PageAssets.files:type_name -> codefoundry.v1.PageAssets.FilesEntry
+	38, // 58: codefoundry.v1.FrontendPage.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
+	38, // 59: codefoundry.v1.PageAssets.FilesEntry.value:type_name -> codefoundry.v1.FrontendAsset
+	19, // 60: codefoundry.v1.PluginService.FollowLogs:input_type -> codefoundry.v1.FollowPluginLogsRequest
+	41, // 61: codefoundry.v1.PluginService.WatchSurface:input_type -> codefoundry.v1.WatchSurfaceRequest
+	30, // 62: codefoundry.v1.PluginService.CallFrontend:input_type -> codefoundry.v1.CallFrontendRequest
+	31, // 63: codefoundry.v1.PluginService.PrefetchResource:input_type -> codefoundry.v1.PrefetchResourceRequest
+	44, // 64: codefoundry.v1.PluginService.ShotSurface:input_type -> codefoundry.v1.ShotSurfaceRequest
+	17, // 65: codefoundry.v1.PluginService.FollowLogs:output_type -> codefoundry.v1.PluginLogLine
+	40, // 66: codefoundry.v1.PluginService.WatchSurface:output_type -> codefoundry.v1.SurfaceUpdate
+	35, // 67: codefoundry.v1.PluginService.CallFrontend:output_type -> codefoundry.v1.CallFrontendResponse
+	32, // 68: codefoundry.v1.PluginService.PrefetchResource:output_type -> codefoundry.v1.PrefetchResourceResponse
+	45, // 69: codefoundry.v1.PluginService.ShotSurface:output_type -> codefoundry.v1.ShotSurfaceResponse
+	65, // [65:70] is the sub-list for method output_type
+	60, // [60:65] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_plugin_proto_init() }
@@ -5489,14 +5245,13 @@ func file_codefoundry_v1_plugin_proto_init() {
 		(*SurfaceUpdate_Toast)(nil),
 		(*SurfaceUpdate_Heartbeat)(nil),
 	}
-	file_codefoundry_v1_plugin_proto_msgTypes[54].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_plugin_proto_rawDesc), len(file_codefoundry_v1_plugin_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   59,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -36,8 +36,6 @@ service PluginService {
   // draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
   // first, InvalidArgument for a size out of bounds.
   rpc ShotSurface(ShotSurfaceRequest) returns (ShotSurfaceResponse) {}
-  // PageCredential checks one key or saves a value from the native editor.
-  rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
 }
 
 enum PluginState {
@@ -792,38 +790,3 @@ message SurfaceMetrics {
   // Horizontal scroll extent beyond the viewport, in CSS pixels.
   int32 overflow_x = 3;
 }
-
-// The shell supplies the binding. Only the key comes from page code.
-message PageCredentialRequest {
-  string instance = 1;
-  string binding = 2;
-  string key = 3;
-  // Set only after confirmation in the native secure text field.
-  optional string value = 4;
-  // The entry shown by the editor. Zero when adding a new credential.
-  int64 expected_updated_at_ms = 5;
-  reserved 6;
-  // Approved when entering a token. A fetch cannot set or change this.
-  string service_origin = 7;
-  optional string fetch_url = 8;
-}
-
-message PageCredentialResponse {
-  string plugin = 1;
-  bool backend_access = 2;
-  // Zero if the host has no entry for this key.
-  int64 updated_at_ms = 3;
-  // Maximum UTF-8 input size for the secure field.
-  int32 max_bytes = 4;
-  reserved 5, 6;
-  string service_origin = 7;
-  // Only set on a successful authenticated exchange.
-  int32 http_status = 8;
-  // JSON, or empty for a status without a body.
-  string body = 9;
-  // The standard text of http_status, not what the service wrote.
-  string status_text = 10;
-  // Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
-  map<string, string> headers = 11;
-}
-
