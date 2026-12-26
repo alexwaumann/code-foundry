@@ -53,7 +53,8 @@ export async function artifactResource(world: World, q: ArtifactQuery, signal: A
 /** DataService.Watch of one view of an HTML page, while it is trusted. */
 export async function* watchArtifactResources(world: World, q: HtmlPageRef, session: string, start: PageWatch[], signal: AbortSignal) {
   if (!authorized(world, q)) throw refused();
-  yield* watchPage(world, session, start, resource => artifactCaller(world, { ...q, resource }, true), signal);
+  const { path, artifactId, documentId } = resolvedPage(q);
+  yield* watchPage(world, session, start, resource => artifactCaller(world, { ...q, resource }, true), [path, artifactId, documentId].join("\0"), signal);
 }
 
 const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);

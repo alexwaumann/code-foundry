@@ -88,7 +88,7 @@ import { confirmButtonLabel, listCommands, whyNoCommand, type CommandView, type 
 import { artifactActions } from "@/api/artifactActions";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
-import { actPage, answerPage, type PageActView, type PageAskView } from "@/api/pageAct";
+import { actPage, answerPage, settledReply, type PageActView, type PageAskView } from "@/api/pageAct";
 import { htmlPageRef } from "@/api/pageRef";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { failed, pageFailure } from "@/api/pageFailure";
@@ -622,7 +622,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       act = gesture.start();
       const began = Date.now();
       const ref = htmlPageRef({ path });
-      let res: PageActView = await actPage(ref, verb, JSON.stringify(callArgs), { threadId: tid, yes: !!yes, signal: abort.signal });
+      // The reply brings how far the page's watches must be first, which saves asking Settle after it.
+      const settle = resources?.settleSession();
+      let res: PageActView = await actPage(ref, verb, JSON.stringify(callArgs), { threadId: tid, yes: !!yes, signal: abort.signal, settle });
       for (let later = false; res.asked; later = true) {
         const asked = res.asked;
         const stopped = await askAbout(forDoc, id, verb, path, asked, call, later);
@@ -635,10 +637,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
           return;
         }
         act.agreed();
-        res = await answerPage(ref, asked.id, true, { signal: abort.signal });
+        res = await answerPage(ref, asked.id, true, { signal: abort.signal, settle });
       }
       // What the page watches shows it what the command did before it hears that it is done.
-      if (!call.left) await resources?.settled(began);
+      if (!call.left) await resources?.settled(began, undefined, settledReply(settle, res));
       const result = runResult(res);
       // A git operation has a toast of its own.
       if (call.left) {

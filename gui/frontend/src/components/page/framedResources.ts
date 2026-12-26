@@ -6,6 +6,7 @@
  */
 import { frameNonce, type CallId, type ResourceValue } from "@/lib/bridge";
 import type { QuestionGate, ThreadPrompt } from "@/components/plugin/pageAction";
+import type { SettledReply } from "@/api/pageAct";
 import { ArtifactResources } from "./artifactResources";
 
 /** A read, a watch or an action, as the bridge heard it. */
@@ -20,8 +21,10 @@ export interface FramedResources {
   start: (call: ResourceCall) => void;
   /** Ends a read, a watch or an action, which answers nothing from then on. */
   stop: (id: CallId) => void;
-  /** Resolves once the page was told all that has changed since `began` (Date.now() when the action began), of what `action` declares it changes if given, as PageWatches.settled. */
-  settled: (began?: number, action?: string) => Promise<void>;
+  /** Resolves once the page was told all that has changed since `began` (Date.now() when the action began), of what `action` declares it changes if given, as PageWatches.settled, which takes the number of the action's `reply`. */
+  settled: (began?: number, action?: string, reply?: SettledReply) => Promise<void>;
+  /** The stream whose number the reply of an action may bring, as PageWatches.settleSession. */
+  settleSession: () => string | undefined;
   close: () => void;
 }
 
@@ -70,7 +73,8 @@ export function framedResources(path: string, thread: string, answer: (values: R
       forget(id);
       resources.receive({ type: ends[kind], id: number });
     },
-    settled: (began, action) => resources.settled(began, action),
+    settled: (began, action, reply) => resources.settled(began, action, reply),
+    settleSession: () => resources.settleSession(),
     close: () => {
       numbers.clear();
       calls.clear();

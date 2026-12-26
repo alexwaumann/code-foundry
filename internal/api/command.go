@@ -86,8 +86,8 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if req.Msg.GetPage() != nil {
 		return h.invokePage(ctx, req.Msg)
 	}
-	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture and answer are a page's, which names its page"))
+	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil || req.Msg.GetSettle() != "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture, answer and settle are a page's, which names its page"))
 	}
 	if req.Msg.GetContext().GetOrigin() == v1.CallOrigin_CALL_ORIGIN_PAGE {
 		return nil, errPageOrigin
@@ -122,7 +122,7 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetGesture() {
 			return nil, errPageAnswer
 		}
-		res, err = h.pageReads.answerPage(ctx, doc, mounted, q.GetAnswer())
+		res, err = h.pageReads.answerPage(ctx, doc, mounted, q.GetAnswer(), q.GetSettle())
 	case q.GetGesture():
 		thread := q.GetContext().GetActiveThreadId()
 		if len(q.GetArgs()) > 0 || len(q.GetSelect()) > 0 || q.GetConfirmed() || !proto.Equal(q.GetContext(), threadContext(q.GetContext())) {
@@ -131,10 +131,10 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 		if thread != "" && mounted != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a plugin's page acts in its own context, which names its thread"))
 		}
-		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, q.GetYes())
+		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, q.GetYes(), q.GetSettle())
 	default:
-		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page"))
+		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetSettle() != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page, and settles nothing"))
 		}
 		var data string
 		data, err = h.pageReads.readPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), q.GetSelect())

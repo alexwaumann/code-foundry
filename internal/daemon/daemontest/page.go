@@ -33,6 +33,11 @@ type page struct {
 	taken   uint64
 	watches []string          // `thread.list {"thread":["…"]}`, by the watch's id - 1. Empty: no longer
 	shows   map[string]string // what each shows: its value, or the code of its error
+	// replied is the number that the page's last act brought (InvokeCommandResponse.settled),
+	// which settleFor waits for in place of asking Settle, as the window does; nil for none.
+	replied *uint64
+	// actTook is how long that act took, with the daemon's wait for the watches in it.
+	actTook time.Duration
 }
 
 func openPage(t *testing.T, d *Daemon) *page {
@@ -173,15 +178,21 @@ func (p *page) act(t *testing.T, name string, args map[string]any) (result strin
 		t.Fatal(err)
 	}
 	// As the window acts for the page on a click: with the gesture, and with the yes of a page
-	// that has asked already.
+	// that has asked already, for the number of the page's stream that has what it did.
+	began := time.Now()
 	res, err := p.d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: name, Page: p.ref(), ArgsJson: string(b), Gesture: true, Yes: true}))
+		Name: name, Page: p.ref(), ArgsJson: string(b), Gesture: true, Yes: true, Settle: session}))
+	p.replied, p.actTook = nil, time.Since(began)
 	if err != nil {
 		return "", err
 	}
 	if q := res.Msg.GetAsked(); q != nil {
 		t.Fatalf("%s asks though the page has said yes: %v", name, q)
 	}
+	if res.Msg.Settled == nil {
+		t.Fatalf("%s ran, and its reply has no number for the page's watches", name)
+	}
+	p.replied = res.Msg.Settled
 	return res.Msg.GetResultJson(), nil
 }
 
@@ -197,9 +208,18 @@ func (p *page) settle(t *testing.T) {
 }
 
 // settleFor is settle for the page's own action of that name, which waits only for what the
-// action declares it changes, as the window has it wait.
+// action declares it changes, as the window has it wait. After the page's act (act), it takes the
+// number that its reply brought, as the window does, and asks Settle for nothing.
 func (p *page) settleFor(t *testing.T, action string) {
 	t.Helper()
+	if replied := p.replied; action != "" && replied != nil {
+		p.replied = nil
+		// As for Settle below: a reply that took a second or more may have stopped waiting.
+		if p.actTook < time.Second {
+			p.takeTo(t, *replied)
+			return
+		}
+	}
 	for {
 		began := time.Now()
 		res, err := p.d.Data.Settle(t.Context(), connect.NewRequest(&v1.SettleDataRequest{Session: session, Action: action}))
@@ -212,12 +232,18 @@ func (p *page) settleFor(t *testing.T, action string) {
 		if time.Since(began) >= time.Second {
 			continue
 		}
-		for p.taken < res.Msg.Number {
-			if !p.take(t) {
-				t.Fatalf("message %d never came: the last was %d", res.Msg.Number, p.taken)
-			}
-		}
+		p.takeTo(t, res.Msg.Number)
 		return
+	}
+}
+
+// takeTo takes the messages up to the one of that number.
+func (p *page) takeTo(t *testing.T, number uint64) {
+	t.Helper()
+	for p.taken < number {
+		if !p.take(t) {
+			t.Fatalf("message %d never came: the last was %d", number, p.taken)
+		}
 	}
 }
 

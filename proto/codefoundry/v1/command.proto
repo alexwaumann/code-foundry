@@ -222,6 +222,11 @@ message InvokeCommandRequest {
   // A question is answered once: an id that is not open, or that another page asked, is
   // NotFound.
   PageAnswer answer = 10;
+  // With gesture or answer: the session of the page's watches (DataService.Watch) that the
+  // window holds the act's result for, so that the reply says how far that stream must be
+  // first (InvokeCommandResponse.settled) and the window need not ask DataService.Settle. A
+  // session of another page, or one that is over, gives no number, and the act runs as without.
+  string settle = 11;
 }
 
 // PageAnswer is the user's answer to a page's question.
@@ -273,6 +278,11 @@ message InvokeCommandResponse {
   // A page's act that waits for the user's answer (InvokeCommandRequest.gesture): nothing has
   // run, and every field above is empty. The window answers it with InvokeCommandRequest.answer.
   PageQuestion asked = 7;
+  // For InvokeCommandRequest.settle, when the page's act ran: what DataService.Settle answers
+  // for it (SettleDataResponse.number), from the moment the act ran, after a yes if it asked
+  // first. Unset for an act that failed or asked, a no, or no session of the page's: the
+  // window then asks Settle. It is in no public answer.
+  optional uint64 settled = 8;
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.

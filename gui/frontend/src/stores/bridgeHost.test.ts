@@ -21,7 +21,7 @@ vi.mock("@/api/command", async (orig) => ({
 }));
 // The daemon's side of a page's act (api/pageAct.ts): what it ran, or its question and the answer to it.
 const acts = vi.hoisted(() => ({ act: vi.fn(), answer: vi.fn() }));
-vi.mock("@/api/pageAct", () => ({ actPage: acts.act, answerPage: acts.answer }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: acts.act, answerPage: acts.answer }));
 // PageService: each page file's storage in memory, full past 3 keys; fetch answered by the test.
 const fileStore = vi.hoisted(() => ({ values: new Map<string, Record<string, string>>(), sets: [] as string[], reads: [] as string[], refuse: null as Error | null }));
 const proxyPageFetch = vi.hoisted(() => vi.fn());

@@ -12,7 +12,7 @@ vi.mock("@/api/command", async (orig) => ({
   listCommands: () => Promise.resolve([]),
 }));
 const acts = vi.hoisted(() => ({ act: vi.fn(), answer: vi.fn() }));
-vi.mock("@/api/pageAct", () => ({ actPage: acts.act, answerPage: acts.answer }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: acts.act, answerPage: acts.answer }));
 const { createBridgeHost } = await import("./bridgeHost");
 
 /**

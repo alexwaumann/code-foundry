@@ -584,7 +584,7 @@ function installConsent(world: World, ref: string, force: boolean): string {
 /** DataService.Watch of a plugin's mounted page. The window's watches have the file that the user showed in the tab that they name. */
 export function watchPluginPage(world: World, page: PluginPageRef, session: string, start: PageWatch[], signal: AbortSignal) {
   world.plugins.pageCaller(page);
-  return watchPage(world, session, start, resource => world.plugins.pageCaller(page, resource, true, false, true), signal);
+  return watchPage(world, session, start, resource => world.plugins.pageCaller(page, resource, true, false, true), page.instance + "\0" + page.binding, signal);
 }
 
 /** The plugin's page that ref names: Report and Backend have no other. */

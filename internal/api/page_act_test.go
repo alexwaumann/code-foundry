@@ -262,6 +262,8 @@ func TestAPageActTakesNothingElse(t *testing.T) {
 		"an answer's yes":     {Page: ref, Yes: true, Answer: &v1.PageAnswer{RequestId: "pq-1", Allow: true}},
 		"a gesture alone":     {Name: "pr.open", Gesture: true},
 		"an answer alone":     {Answer: &v1.PageAnswer{RequestId: "pq-1", Allow: true}},
+		"a read's settle":     {Name: "pr.list", Page: ref, Settle: "page"},
+		"a settle alone":      {Name: "pr.open", Settle: "page"},
 	} {
 		if _, err := p.client.Invoke(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)

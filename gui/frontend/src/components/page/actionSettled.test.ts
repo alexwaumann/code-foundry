@@ -8,7 +8,7 @@ import type { PageHandle } from "./NativePage";
 const run = vi.hoisted(() => vi.fn());
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/api/artifactActions", async orig => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: run }));
-vi.mock("@/api/pageAct", () => ({ actPage: run, answerPage: vi.fn() }));
+vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: run, answerPage: vi.fn() }));
 vi.mock("@/api/command", async orig => ({
   ...(await orig<typeof import("@/api/command")>()),
   listCommands: () => Promise.resolve([{ name: "plugin.demo.add", title: "Add", description: "", category: "", args: [], keybindings: [], available: true }]),
@@ -116,4 +116,34 @@ it("says of an action that is done that it is, though its page went behind anoth
   expect(page.posts).toEqual([]);
   settle(0);
   await vi.waitFor(() => { expect(page.posts).toEqual(["done"]); });
+});
+
+/** The answer of the act that each kind of page makes (runArtifactAction or actPage), with the number for the stream of `session`. */
+const replies: Record<string, (session: unknown, number: number) => (...args: unknown[]) => Promise<unknown>> = {
+  "a self-contained page": (session, number) => (_doc, action) => {
+    const { settle } = action as { settle?: { session?: string; got: (reply: { session: string; number: number }) => void } };
+    if (settle && settle.session === session) settle.got({ session: String(session), number });
+    return Promise.resolve({ ok: true, message: "", data: null, exitCode: 0, asked: false });
+  },
+  "a page in a frame": (session, number) => (_ref, _name, _args, opts) =>
+    Promise.resolve({ asked: null, message: "", resultJson: "", exitCode: 0, ...((opts as { settle?: string }).settle === session && { settled: number }) }),
+};
+
+it.each(Object.keys(kinds))("%s waits for the number that the reply of its act brought, and asks the daemon for none", async (kind) => {
+  const page = kinds[kind]?.();
+  const reply = replies[kind];
+  if (!page || !reply) throw new Error("no page");
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
+  page.watch();
+  await vi.waitFor(() => { expect(page.posts).toEqual(["old"]); });
+  page.posts.length = 0;
+  const session = watchFakes.watchArtifactResources.mock.calls[0]?.[1];
+  run.mockImplementationOnce(reply(session, (watchDaemon.streams[0]?.number ?? 0) + 1));
+  page.act();
+  await vi.waitFor(() => { expect(run).toHaveBeenCalledOnce(); });
+  await tick();
+  expect(page.posts).toEqual([]);
+  watchDaemon.streams[0]?.say([{ id: 1, refused: false, result: { ok: true, data: "new" } }]);
+  await vi.waitFor(() => { expect(page.posts).toEqual(["new", "done"]); });
+  expect(watchFakes.settlePageWatches).not.toHaveBeenCalled();
 });

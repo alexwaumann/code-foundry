@@ -35,7 +35,9 @@ type Surfaces struct {
 	Shared      func(string, string, *string) (string, error)
 	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
 	Mounted     func(instance, binding string) (string, error)
-	PageErrors  func(instance, binding string, version uint64, errs []plugin.PageError) error
+	// Settle is SettlePageWatches; nil has no page's watches open.
+	Settle     func(ctx context.Context, session string, began time.Time, action string) (uint64, error)
+	PageErrors func(instance, binding string, version uint64, errs []plugin.PageError) error
 	// ShotLog is what LogPageShot was given.
 	ShotLog []string
 	// ActErr, when set, is Act's error.
@@ -230,9 +232,12 @@ func (s *Surfaces) ChangePageWatches(string, []plugin.PageWatch, []uint64) error
 	return plugin.ErrNotFound
 }
 
-// SettlePageWatches implements plugin.Surfaces.
-func (s *Surfaces) SettlePageWatches(context.Context, string, time.Time, string) (uint64, error) {
-	return 0, plugin.ErrNotFound
+// SettlePageWatches implements plugin.Surfaces: Settle, or no page's watches are open.
+func (s *Surfaces) SettlePageWatches(ctx context.Context, session string, began time.Time, action string) (uint64, error) {
+	if s.Settle == nil {
+		return 0, plugin.ErrNotFound
+	}
+	return s.Settle(ctx, session, began, action)
 }
 
 func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error) {
