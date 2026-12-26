@@ -61,7 +61,7 @@ describe("a page document loaded at the press", () => {
     const [mount] = mounts();
     expect(mount).toEqual({
       type: "mount", id: expect.any(String) as string, srcDoc, name: "", assets: { "lib/app.js": { mime: "text/javascript", data: "" } },
-      packageSession: "pkg-1", scheme: expect.any(String) as string, background: expect.any(String) as string,
+      packageSession: "pkg-1", fullscreen: true, scheme: expect.any(String) as string, background: expect.any(String) as string,
     });
     expect(JSON.stringify(mount)).not.toMatch(/bind-secret|t-1|the queue's model|prs\/queue/);
   });

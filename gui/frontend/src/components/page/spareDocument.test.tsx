@@ -75,7 +75,7 @@ describe("the window's spare", () => {
     vi.advanceTimersByTime(1);
     expect(mounts()).toEqual([{
       type: "mount", id: expect.any(String) as string, spare: true, srcDoc: SPARE_DOCUMENT, name: "",
-      assets: {}, packageSession: expect.stringMatching(/^spare:/) as string, scheme: "dark", background: "#101010",
+      assets: {}, packageSession: expect.stringMatching(/^spare:/) as string, fullscreen: true, scheme: "dark", background: "#101010",
     }]);
   });
 
