@@ -245,14 +245,24 @@ test("a change to the list keeps the file that is open and the rows that are on 
   await serve(page, { model: checkout, location: { ...sides, path: "src/file070.ts" }, answers: answers(many) });
   await expect(title(page)).toHaveText("file070.ts");
   const rows = list(page).locator("[data-virtual]");
-  // Away from the cursor's row and back to where it mounts again, off screen: it does not pull the list to it.
+  const scrollTop = () => rows.evaluate((e) => e.scrollTop);
+  const frames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const cursorRow = list(page).locator('[data-nav-key="src/file070.ts"]');
+  // The list opens on the open file, and the reader scrolls it at once, past that file: it stays where they took it.
+  await rows.hover();
+  await page.mouse.wheel(0, 2400);
+  await expect.poll(scrollTop).toBeGreaterThan(2200);
+  const taken = await scrollTop();
+  await frames();
+  expect(await scrollTop()).toBe(taken);
+  await expect(cursorRow).not.toBeInViewport();
+  // Away from the cursor's row and back to where it mounts again, off screen: it does not pull the list to it.
   await rows.evaluate((e) => { e.scrollTop = 300; });
   await expect(cursorRow).toHaveCount(0);
   await rows.evaluate((e) => { e.scrollTop = 2400; });
   await expect(cursorRow).toHaveCount(1);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  expect(await rows.evaluate((e) => e.scrollTop)).toBe(2400);
+  await frames();
+  expect(await scrollTop()).toBe(2400);
   await rows.evaluate((e) => { e.scrollTop = 1800; });
   const topRow = () => rows.evaluate((e) => {
     const box = e.getBoundingClientRect();

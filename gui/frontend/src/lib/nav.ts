@@ -34,6 +34,11 @@ export interface NavReveal {
   owes: (key: string) => boolean;
   /** Whether `key` was owed; it no longer is. */
   pay: (key: string) => boolean;
+  /**
+   * The reader scrolled the list themselves (RowList): what is still owed is dropped, so that a
+   * list that opens on a row far down, and is scrolled at once, stays where the reader took it.
+   */
+  drop: () => void;
 }
 
 /** The cursor's own reveal: `moved` owes the row a cursor moves to, unless the cursor was already there. */
@@ -55,6 +60,9 @@ function createReveal(): CursorReveal {
       if (owed !== key) return false;
       owed = null;
       return true;
+    },
+    drop: () => {
+      owed = null;
     },
     moved: (key) => {
       if (key !== last) owed = key;

@@ -63,6 +63,19 @@ function useOpenOnCursor<T>(rows: readonly T[], rowKey: (row: T) => string): voi
 }
 
 /**
+ * The reader's own scroll of the list, by the wheel or the trackpad, or by dragging its bar: a row
+ * still owed a scroll into view gives way to it, even the one the list opened on. The list's own
+ * scrolls send none of these events. Keys do not scroll the box: the arrows move the cursor, which
+ * owes its new row a scroll as it should.
+ */
+function useReaderScroll(): () => void {
+  const { reveal } = useContext(NavContext);
+  return () => {
+    reveal.drop();
+  };
+}
+
+/**
  * Renders rows directly when short, virtualized (fixed row height) when long. When the
  * page's keyboard cursor moves to a row that is not mounted, it scrolls to it first.
  */
@@ -74,8 +87,9 @@ export function RowList<T>({ rows, rowKey, render, rowHeight, maxHeight = 520, c
 function PlainRows<T>({ rows, rowKey, render, rowHeight, maxHeight, capped, keepPlace, testId }: Required<Omit<RowListProps<T>, "testId" | "virtualize">> & { testId?: string }) {
   const [scrollRef, onScroll] = useKeepPlace(keepPlace, rows, rowKey, rowHeight);
   useOpenOnCursor(rows, rowKey);
+  const reader = useReaderScroll();
   return (
-    <div ref={scrollRef} className={capped ? "overflow-y-auto" : undefined} style={capped ? { maxHeight } : undefined} data-testid={testId} data-virtual="false" onScroll={onScroll}>
+    <div ref={scrollRef} className={capped ? "overflow-y-auto" : undefined} style={capped ? { maxHeight } : undefined} data-testid={testId} data-virtual="false" onScroll={onScroll} onWheel={reader} onPointerDown={reader}>
       {rows.map((r) => (
         <div key={rowKey(r)} style={{ height: rowHeight }}>
           {render(r)}
@@ -88,6 +102,7 @@ function PlainRows<T>({ rows, rowKey, render, rowHeight, maxHeight, capped, keep
 function VirtualRows<T>({ rows, rowKey, render, rowHeight, maxHeight, keepPlace, testId }: Required<Omit<RowListProps<T>, "testId" | "capped" | "virtualize">> & { testId?: string }) {
   const [scrollRef, onScroll] = useKeepPlace(keepPlace, rows, rowKey, rowHeight);
   useOpenOnCursor(rows, rowKey);
+  const reader = useReaderScroll();
   const { cursorKey: cursor, reveal } = useContext(NavContext);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual returns unstable functions by design.
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => scrollRef.current, estimateSize: () => rowHeight, overscan: 12 });
@@ -101,7 +116,7 @@ function VirtualRows<T>({ rows, rowKey, render, rowHeight, maxHeight, keepPlace,
     if (cursor !== null && reveal.owes(cursor)) mount(cursor);
   }, [cursor, reveal]);
   return (
-    <div ref={scrollRef} className="overflow-y-auto" style={{ maxHeight }} data-testid={testId} data-virtual="true" onScroll={onScroll}>
+    <div ref={scrollRef} className="overflow-y-auto" style={{ maxHeight }} data-testid={testId} data-virtual="true" onScroll={onScroll} onWheel={reader} onPointerDown={reader}>
       <div style={{ height: v.getTotalSize(), position: "relative" }}>
         {v.getVirtualItems().map((vi) => {
           const r = rows[vi.index];
