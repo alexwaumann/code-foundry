@@ -34,13 +34,13 @@ export interface Served {
 export interface Media { media: "video" | "audio"; url: string; size: number }
 
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -105,6 +105,9 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       for (const [id, watched] of watches) if (next.answers && watched in next.answers) port.postMessage({ type: "cf:view:resource", id, result: answer(watched, {}) });
     };
     self.theme = snapshot;
+    // What the app's find bar sends (usePageFind.tsx).
+    let finds = 0;
+    self.find = (query) => { port.postMessage({ type: "cf:view:find", id: ++finds, query }); };
     self.target = (other) => {
       instance = other;
       Object.assign(self, { draft: null, state: null });
@@ -175,6 +178,15 @@ export async function openPluginPage(page: Page, entry: string, themeId: string)
     return route.fulfill({ contentType: TYPES[path.extname(file)] ?? "text/plain", body: file.endsWith(".html") ? html : body });
   });
   await page.goto(`/plugin-page/${path.basename(entry)}`);
+}
+
+/** Finds `query` in the page as ⌘F does, the bar opened and then the text typed: its matches are the highlight "cf-page-find" (internal/preview/find.js). */
+export async function findInPage(page: Page, query: string): Promise<void> {
+  await page.evaluate((query) => {
+    const { find } = (window as unknown as HostWindow).pluginHost;
+    find?.("");
+    find?.(query);
+  }, query);
 }
 
 /** The page is given another target, with nothing kept for it. */

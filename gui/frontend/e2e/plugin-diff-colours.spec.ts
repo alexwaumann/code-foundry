@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { changedFile, fileRow, line, numbered, openDiffPage, ready, show } from "./diffPage";
 import { holdColours, watch } from "./frames";
+import { findInPage } from "./pluginPage";
 
 /**
- * A page's Diff shows the text of a large file before its colours, and nothing but colour may
- * change when these come. Looked at frame by frame, with a real mouse. The app's own diffs are
+ * A page's Diff shows the text of a large file, and of the first file in a language, before its
+ * colours, and nothing but colour may change when these come. Looked at frame by frame, with a real mouse. The app's own diffs are
  * late-colours.spec.ts's.
  */
 const long = numbered(3000, (i) => [`export function step${String(i)}(input: number) {`, `  // keeps the running total of step ${String(i)}, so that the next one can go on from where this one stopped, whatever it was given and however long that took`, `  const label = "a string ${String(i)}" + input;`, "", "  return label;", "}"][i % 6] ?? "");
@@ -52,6 +53,31 @@ for (const [how, props] of Object.entries({ unified: {}, split: { split: true },
     const text = await read(page, 700);
     await nothingMoves(box, release);
     expect(await selected(page)).toBe(text);
+  });
+}
+
+/** The text of the find's marks, in their order. */
+const marks = (page: Page) => page.evaluate(() => [...(CSS.highlights.get("cf-page-find") ?? [])].map((range) => (range as Range).toString()).join("|"));
+
+for (const [how, props] of Object.entries({ unified: {}, split: { split: true }, wrapped: { wrap: true } })) {
+  test(`a small file in a language not loaded yet shows its text at once, and nothing but colour changes: ${how}`, async ({ page }) => {
+    const release = await holdColours(page);
+    const box = await openDiffPage(page);
+    await page.evaluate(([file, props]) => {
+      const { diffPage } = window as unknown as { diffPage: { show: (props: object) => void; h: (...args: unknown[]) => unknown } };
+      const note = diffPage.h("textarea", { "aria-label": "Note", style: { height: 60 } });
+      diffPage.show({ files: [file], inserts: [{ path: "a.ts", side: "head", line: 12, content: note }], ...props });
+    }, [changedFile("a.ts", numbered(120), numbered(120).flatMap((_, i) => (i % 6 === 2 ? [i + 1] : []))), props] as const);
+    await expect(line(page, "a.ts", 12).last()).toBeVisible();
+    await page.getByRole("textbox", { name: "Note" }).fill("Why?");
+    await findInPage(page, "step2");
+    await expect.poll(() => marks(page)).not.toBe("");
+    const found = await marks(page);
+    const text = await read(page, 300);
+    await nothingMoves(box, release);
+    expect(await selected(page)).toBe(text);
+    await expect(page.getByRole("textbox", { name: "Note" })).toHaveValue("Why?");
+    expect(await marks(page)).toBe(found);
   });
 }
 

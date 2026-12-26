@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { codeBody } from "./parts";
 import type { LineRange } from "./code/place";
 
 export type { LineRange } from "./code/place";
@@ -53,9 +53,9 @@ export interface CodeEditor {
   focus(line?: number): void;
 }
 
-const Body = lazy(() => import("./code/CodeBody"));
+const { Body } = codeBody;
 
 /** A file as the app's viewer draws it. The highlighter loads with the first one, a language with its first file. */
 export function Code(props: CodeProps) {
-  return <Suspense fallback={<span role="status" data-cf-loading>Loading code…</span>}><Body {...props} /></Suspense>;
+  return <Body {...props} fallback={<span role="status" data-cf-loading>Loading code…</span>} />;
 }

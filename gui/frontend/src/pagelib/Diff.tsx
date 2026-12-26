@@ -1,4 +1,5 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { diffBody } from "./parts";
 import type { FileChange } from "./operations";
 
 /** "base" is how the file was and "head" how it is, as in "diff.get". */
@@ -107,10 +108,10 @@ export type DiffProps = Shown & (
 );
 
 const Loading = () => <span role="status" data-cf-loading>Loading diff…</span>;
-const Body = lazy(() => import("./code/DiffBody"));
+const { Body } = diffBody;
 
 /** A diff as the app draws it, of one file or many. The highlighter loads with the first one, a language with its first file. */
 export function Diff(props: DiffProps) {
   if (!props.files && props.patch === undefined) return <Loading />;
-  return <Suspense fallback={<Loading />}><Body {...props} /></Suspense>;
+  return <Body {...props} fallback={<Loading />} />;
 }

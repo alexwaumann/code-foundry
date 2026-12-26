@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 import { client, sdk } from "./client";
+import { startEarly } from "./early";
 import type { PageFetchResponse, PageResult } from "./result";
 import type { FieldPath, Selected } from "./select";
 export type { FieldPath, Selected } from "./select";
@@ -24,6 +25,9 @@ export { usePluginActions, type PluginActionGroup, type PluginActions, type Plug
 
 import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, WatchName } from "./operations";
 export type * from "./operations";
+
+// A page that shows a file or a diff starts on what it draws with before its own reads answer.
+startEarly();
 
 /** What a page shows. */
 export interface ViewContext {

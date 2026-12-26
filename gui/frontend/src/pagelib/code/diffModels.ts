@@ -3,14 +3,12 @@
  * read one after another, in slices (turns.ts), and one that changed shows its last diff until
  * the next is there.
  */
-import { areLanguagesAttached, getFiletypeFromFileName, preloadHighlighter, type FileDiffMetadata } from "@pierre/diffs";
+import { getFiletypeFromFileName, type FileDiffMetadata } from "@pierre/diffs";
 import { hasLongLine } from "@/components/code/longLines";
 import { fileOf } from "./patch";
 import type { DiffFile } from "../Diff";
 import { compareSides, diffKey } from "./compareSides";
-import { isLarge } from "./diffPool";
 import { sectionsOf } from "./patchFiles";
-import { SLOT_THEME } from "./slotTheme";
 import { atOnce, inTurns } from "./turns";
 
 /** Files with a diff longer than this start folded, as in the app: a lockfile, generated code. */
@@ -19,8 +17,6 @@ export const FOLDED_OVER = 1500;
 const AT_ONCE_MS = 50;
 /** How often files that come after that are shown. */
 const TELL_MS = 100;
-/** How long a small diff waits for its language to load. Most still need their first text to be coloured later (diffPool.ts). */
-const LANGUAGE_MS = 1000;
 
 export interface Drawn {
   /** The file as it was given, with the contents that `diff` is of. */
@@ -102,17 +98,6 @@ const languages = (diff: FileDiffMetadata) => [...new Set([diff.name, diff.prevN
 /** It has no colours to wait for. */
 export const isPlain = (diff: FileDiffMetadata): boolean => languages(diff).length === 0;
 
-/** The languages of a diff that are not loaded yet. */
-const missing = (diff: FileDiffMetadata) => languages(diff).filter((lang) => !areLanguagesAttached([lang]));
-
-/** A small diff whose colours would come a moment after its text. */
-const waits = ({ diff, rows }: Drawn) => rows > 0 && !isLarge(diff) && missing(diff).length > 0;
-
-function loaded(diff: FileDiffMetadata): Promise<unknown> {
-  // One that does not load leaves the text plain.
-  return Promise.race([preloadHighlighter({ themes: [SLOT_THEME], langs: missing(diff) }).catch(() => undefined), new Promise((done) => { setTimeout(done, LANGUAGE_MS); })]);
-}
-
 type Steps = Generator<undefined, Drawn>;
 
 export class DiffModels {
@@ -160,8 +145,7 @@ export class DiffModels {
       const left = AT_ONCE_MS - (performance.now() - start);
       const done = left > 0 ? atOnce(file, left) : null;
       if (!done) break;
-      if (waits(done.value)) steps.set(id, finished(done.value));
-      else this.#put(id, done.value);
+      this.#put(id, done.value);
     }
     return this.#entries;
   }
@@ -180,7 +164,6 @@ export class DiffModels {
       const [id, steps] = next;
       const wanted = () => this.#steps.get(id) === steps;
       const drawn = await inTurns(steps, wanted);
-      if (drawn && waits(drawn)) await loaded(drawn.diff);
       if (!drawn || !wanted()) continue;
       this.#put(id, drawn);
       if (this.#steps.size > 0 && performance.now() - told < TELL_MS) continue;
@@ -193,10 +176,4 @@ export class DiffModels {
   #first(): [string, Steps] | undefined {
     return this.#steps.entries().next().value;
   }
-}
-
-/** What was read already, in a file's place. */
-function* finished(drawn: Drawn): Steps {
-  yield;
-  return drawn;
 }
