@@ -189,14 +189,21 @@ They are part of the public contract: none is renamed or removed under `/cf/v1/`
 - **Charts**: `--cf-chart-1`, `--cf-chart-2`, `--cf-chart-3`, `--cf-chart-4`, `--cf-chart-5`,
   `--cf-chart-6`
 - **Fonts**: `--font-sans`, `--font-mono`
+- **Terminal output**: `--terminal-ansi-0`, `--terminal-ansi-1`, `--terminal-ansi-2`,
+  `--terminal-ansi-3`, `--terminal-ansi-4`, `--terminal-ansi-5`, `--terminal-ansi-6`,
+  `--terminal-ansi-7`, `--terminal-ansi-8`, `--terminal-ansi-9`, `--terminal-ansi-10`,
+  `--terminal-ansi-11`, `--terminal-ansi-12`, `--terminal-ansi-13`, `--terminal-ansi-14`,
+  `--terminal-ansi-15`: the sixteen ANSI colours, 0 to 7 and their bright 8 to 15, for coloured
+  text on the canvas or the code background, not for fills or status (the Status group is for
+  those)
 - **Type roles**, as classes: `text-title`, `text-display`, `text-display-sm`,
   `text-heading`, `text-subheading`, `text-overline`, `text-body`, `text-body-sm`, `text-label`,
   `text-caption`, `text-caption-sm`, `text-link`, `text-code`
 
 Everything else in the stylesheet is internal and can change in any release: the other slots
-(chrome, sidebar, messages, update, scrim, terminal and shell colours), the component names
-such as `--card` and `--primary`, and the radii. They are still served, so a page that uses one
-keeps working for now.
+(chrome, sidebar, messages, update, scrim, the terminal's foreground, cursor and selection, and
+shell colours), the component names such as `--card` and `--primary`, and the radii. They are
+still served, so a page that uses one keeps working for now.
 
 ### Classes a page can rely on
 

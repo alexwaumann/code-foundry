@@ -1,6 +1,9 @@
 package theme
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+)
 
 // PageTokens are the CSS custom properties that a page may rely on: the contract of
 // /cf/v1/theme.css, and of the same names in a plugin's page. docs/THEMES.md ("Names a page can
@@ -8,7 +11,8 @@ import "slices"
 // what the bundled plugins, the examples and the skills use to it.
 //
 // The stylesheet has more: the other slots (the app's own chrome, sidebar and messages, the
-// terminal), the component names of shadcn (--card, --primary) and the radii. They stay served, so
+// terminal's foreground, cursor and selection), the component names of shadcn (--card,
+// --primary) and the radii. They stay served, so
 // that a page which uses one does not break, but they are internal: slots have been retired
 // before (retiredSlots). A name that a page needs moves here, and none leaves.
 var PageTokens = []TokenGroup{
@@ -23,6 +27,8 @@ var PageTokens = []TokenGroup{
 	{"Diff", []string{"--cf-diff-addition", "--cf-diff-addition-surface", "--cf-diff-deletion", "--cf-diff-deletion-surface", "--cf-diff-modified"}},
 	{"Charts", []string{"--cf-chart-1", "--cf-chart-2", "--cf-chart-3", "--cf-chart-4", "--cf-chart-5", "--cf-chart-6"}},
 	{"Fonts", []string{"--font-sans", "--font-mono"}},
+	// The sixteen of the terminal standard, which every theme has: for a log's or a command's coloured text.
+	{"Terminal output", terminalANSI()},
 }
 
 // TokenGroup is what some of them are for.
@@ -36,6 +42,15 @@ func status(tones ...string) []string {
 	var out []string
 	for _, t := range tones {
 		out = append(out, "--cf-"+t, "--cf-"+t+"-text", "--cf-"+t+"-surface", "--cf-"+t+"-foreground")
+	}
+	return out
+}
+
+// terminalANSI are --terminal-ansi-0 to --terminal-ansi-15.
+func terminalANSI() []string {
+	out := make([]string, 16)
+	for i := range out {
+		out[i] = fmt.Sprintf("--terminal-ansi-%d", i)
 	}
 	return out
 }

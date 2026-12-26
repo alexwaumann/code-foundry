@@ -17,6 +17,8 @@ var (
 	slotName  = regexp.MustCompile(`--(?:cf|terminal|syn|sh)-[a-z0-9]+(?:-[a-z0-9]+)*`)
 	slotClass = regexp.MustCompile(`\b(?:bg|text|border|border-[trblxy]|ring|fill|stroke|outline|decoration|divide|caret|accent|shadow|from|via|to|placeholder)-(cf-[a-z0-9]+(?:-[a-z0-9]+)*)`)
 	varName   = regexp.MustCompile(`var\(\s*(--[a-z0-9-]+)`)
+	// builtName is a slot's name put together in a template (`--terminal-ansi-${n}`), which the scan cannot read.
+	builtName = regexp.MustCompile(`--(?:cf|terminal|syn|sh)-[a-z0-9-]*\$\{`)
 	alias     = regexp.MustCompile(`(?m)^  (--[a-z0-9-]+):`)
 )
 
@@ -46,6 +48,11 @@ func TestPagesUseOnlyPromisedTokens(t *testing.T) {
 			b, err := os.ReadFile(p)
 			if err != nil {
 				return err
+			}
+			if slices.Contains([]string{".ts", ".tsx", ".js", ".jsx"}, filepath.Ext(p)) {
+				if built := builtName.FindString(string(b)); built != "" {
+					t.Errorf("%s builds a name (%s…}): write the names out, so that this test sees them", p, built)
+				}
 			}
 			for _, name := range tokensIn(string(b), aliases) {
 				used[name] = true
