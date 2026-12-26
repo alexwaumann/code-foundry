@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useNav, type NavItem } from "@/lib/nav";
 import { NavProvider, NavRow } from "@/lib/NavRow";
 import { cn } from "@/lib/utils";
-import { filterRows, stepRow, statusColor, TOP_ROWS, topListFit, type FileRow } from "@/lib/changes";
+import { filterRows, privateNotShown, stepRow, statusColor, TOP_ROWS, topListFit, type FileRow } from "@/lib/changes";
 
 const ROW_H = 30;
 /** More files than this and the list offers a filter: as many as fit without scrolling. */
@@ -55,7 +55,7 @@ function FileLine({ row }: { row: FileRow }) {
 const rowKey = (r: FileRow): string => r.key;
 
 /** What the list reads of a comparison: its counts and what it could not list. A pull request's diff gives the same (components/diff/prDiff.ts). */
-export type ListedView = Pick<CompareView, "totalFiles" | "totalAdded" | "totalDeleted" | "truncated" | "skippedNames"> & { files: readonly unknown[] };
+export type ListedView = Pick<CompareView, "totalFiles" | "totalAdded" | "totalDeleted" | "truncated" | "skippedNames"> & { files: readonly unknown[]; refusedFiles?: number };
 const renderRow = (r: FileRow) => <FileLine row={r} />;
 
 /**
@@ -177,6 +177,9 @@ export function FileList({
             <p className="shrink-0 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="diff-truncated-list">
               First {view.files.length} of {view.totalFiles} files
             </p>
+          )}
+          {open && !!view.refusedFiles && (
+            <p className="shrink-0 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="diff-refused-files">{privateNotShown(view.refusedFiles)}</p>
           )}
           {open && view.skippedNames > 0 && (
             <p className="shrink-0 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="diff-skipped-names">

@@ -34,7 +34,7 @@ it("reads the versions and their files by name, with milliseconds, letters and t
     truncated: false, totalFiles: 2, totalAdded: 1, totalDeleted: 1,
     base: { source: { kind: "merge-base" }, label: "origin/main", sha: "abc" },
     head: { source: { kind: "working" }, label: "Working tree", sha: "" },
-    baseRef: "origin/main", error: "", skippedNames: 0,
+    baseRef: "origin/main", error: "", skippedNames: 0, refusedFiles: 1,
   });
   expect(read).toHaveBeenLastCalledWith("ember.task.version", { id: "t-id", version: 3 }, { signal });
 });

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { FileDiff, FileX, ImageIcon, TriangleAlert } from "lucide-react";
-import { getCompareFile, type CompareFileSidesView, type CompareSideView, type CompareTarget } from "@/api/compare";
+import { readChangedFile } from "@/api/changes";
+import type { CompareFileSidesView, CompareSideView, CompareTarget } from "@/api/compare";
 import type { DiffSelection } from "@/components/code/CodeDiff";
 import { useCompared } from "@/components/code/useCompared";
 import { DiffCode } from "@/components/changes/DiffCode";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
 type FileProps = { target: CompareTarget; file: FileRow; pair: [FileRow, FileRow] | null };
 
 async function readFile({ target, file, pair }: FileProps, signal: AbortSignal): Promise<CompareFileSidesView> {
-  const read = (row: FileRow) => getCompareFile(target, row.path, row.oldPath, undefined, signal, { includeBinary: isReviewImage(row) });
+  const read = (row: FileRow) => readChangedFile(target, row.path, row.oldPath, signal, { includeBinary: isReviewImage(row) });
   if (!pair) return read(file);
   const [before, after] = await Promise.all([read(pair[0]), read(pair[1])]);
   return { old: before.new, new: after.new, status: "A", error: before.error || after.error };

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { compareWorktree, getCompareFile, type CompareFileView, type CompareSideView, type CompareView } from "@/api/compare";
+import { readChangedFile, readChanges } from "@/api/changes";
+import type { CompareFileView, CompareSideView, CompareView } from "@/api/compare";
 import { ThreadContext } from "@/components/thread/context";
 import { useEmberStore } from "@/stores/ember";
 import { forgetEmberNotes } from "@/stores/emberNotes";
@@ -9,7 +10,7 @@ import { CF, FEAT, seedWorld, thread } from "@/test/projectsWorld";
 import { EmberResult } from "./EmberResult";
 import { EmberReviewHost } from "./EmberReview";
 
-vi.mock("@/api/compare", () => ({ compareWorktree: vi.fn(), getCompareFile: vi.fn() }));
+vi.mock("@/api/changes", async (orig) => ({ ...(await orig<typeof import("@/api/changes")>()), readChanges: vi.fn(), readChangedFile: vi.fn() }));
 
 const root = "t-1a2b3c4d";
 const piece = "t-2b3c4d5e";
@@ -18,7 +19,7 @@ const sha = "a".repeat(40);
 const empty: CompareView = {
   base: { label: "origin/main", sha, source: { kind: "merge-base" } },
   head: { label: "Working tree", sha: "", source: { kind: "working" } },
-  baseRef: "origin/main", error: "", files: [], totalFiles: 0, totalAdded: 0, totalDeleted: 0, skippedNames: 0, truncated: false,
+  baseRef: "origin/main", error: "", files: [], totalFiles: 0, totalAdded: 0, totalDeleted: 0, skippedNames: 0, refusedFiles: 0, truncated: false,
 };
 const image = (path: string): CompareFileView => ({ path, status: "A", oldPath: "", added: 0, deleted: 0, binary: true, submodule: false });
 const absent: CompareSideView = { present: false, binary: false, text: "", truncated: false, submodule: false };
@@ -44,7 +45,7 @@ beforeEach(() => {
   putEmberThread({}, [thread(worker, { worktreePath: FEAT })]);
   world = new EmberWorld();
   world.task(root, { state: "done", outcome: "Drafted the notes.", branch: "feat/sidebar" });
-  vi.mocked(compareWorktree).mockResolvedValue(empty);
+  vi.mocked(readChanges).mockResolvedValue(empty);
 });
 
 afterEach(() => {
@@ -60,13 +61,13 @@ describe("review from an Ember result", () => {
     show();
     expect(screen.queryByRole("button", { name: /^Review / })).toBeNull();
     act(() => { world.task(root, { state: "done" }); });
-    expect(compareWorktree).not.toHaveBeenCalled();
+    expect(readChanges).not.toHaveBeenCalled();
     const dialog = open();
     expect(await dialog.findByText("No changes in this working tree")).toBeTruthy();
     expect(dialog.getByText("Drafted the notes.")).toBeTruthy();
     expect(dialog.getByText(/aaaaaaaa → Current working tree · feat\/sidebar/)).toBeTruthy();
-    expect(vi.mocked(compareWorktree).mock.calls[0]?.[0]).toEqual({ projectId: "repo-cf", worktree: FEAT, base: { kind: "merge-base" }, head: { kind: "working" } });
-    expect(getCompareFile).not.toHaveBeenCalled();
+    expect(vi.mocked(readChanges).mock.calls[0]?.[0]).toEqual({ projectId: "repo-cf", worktree: FEAT, base: { kind: "merge-base" }, head: { kind: "working" } });
+    expect(readChangedFile).not.toHaveBeenCalled();
   });
 
   it("keeps selection by id through identically named tasks and never changes the subject under an open review", async () => {
@@ -81,7 +82,7 @@ describe("review from an Ember result", () => {
     act(() => { world.task(piece, { state: "doing" }); });
     expect(dialog.getByText(/no longer available for review/)).toBeTruthy();
     expect(dialog.queryByText("Drafted the notes.")).toBeNull();
-    expect(compareWorktree).toHaveBeenCalledTimes(1);
+    expect(readChanges).toHaveBeenCalledTimes(1);
   });
 
   it.each(["removed", "unknown", "switched"] as const)("does not substitute a different checkout when the worker is %s", (state) => {
@@ -96,7 +97,7 @@ describe("review from an Ember result", () => {
     const dialog = open();
     expect(dialog.getByText("Drafted the notes.")).toBeTruthy();
     expect(dialog.getByTestId("review-unavailable").textContent).toContain({ removed: "removed", unknown: "unavailable", switched: "now on main" }[state]);
-    expect(compareWorktree).not.toHaveBeenCalled();
+    expect(readChanges).not.toHaveBeenCalled();
   });
 
   it("keeps a result that has only text and no branch, worker or subtasks reviewable", () => {
@@ -104,12 +105,12 @@ describe("review from an Ember result", () => {
     world.task("t-00000001", { state: "done", outcome: "No gaps found." });
     show("t-00000001");
     expect(open().getByText("No gaps found.")).toBeTruthy();
-    expect(compareWorktree).not.toHaveBeenCalled();
+    expect(readChanges).not.toHaveBeenCalled();
   });
 
   it("reports failures and retries without leaving old files on screen", async () => {
-    vi.mocked(compareWorktree).mockResolvedValueOnce({ ...empty, files: [image("a.png")], totalFiles: 1 }).mockRejectedValueOnce(new Error("Offline"));
-    vi.mocked(getCompareFile).mockResolvedValueOnce({ error: "Gone", status: "", old: absent, new: absent });
+    vi.mocked(readChanges).mockResolvedValueOnce({ ...empty, files: [image("a.png")], totalFiles: 1 }).mockRejectedValueOnce(new Error("Offline"));
+    vi.mocked(readChangedFile).mockRejectedValueOnce(new Error("Gone"));
     show();
     const dialog = open();
     expect(await dialog.findByText("Gone")).toBeTruthy();
@@ -123,30 +124,46 @@ describe("review from an Ember result", () => {
   it.each([["alone", "", "review-mode-only"], ["with an edit", "M", "review-mode"]])("says that a file's mode changed, %s", async (_name, status, testId) => {
     const text = { ...absent, present: true, text: "x\n" };
     const files = [{ ...image("run.sh"), status: "M", binary: false, mode: { from: "100644", to: "100755" } }];
-    vi.mocked(compareWorktree).mockResolvedValue({ ...empty, files, totalFiles: 1 });
-    vi.mocked(getCompareFile).mockResolvedValue({ error: "", status, old: text, new: status ? { ...text, text: "y\n" } : text });
+    vi.mocked(readChanges).mockResolvedValue({ ...empty, files, totalFiles: 1 });
+    vi.mocked(readChangedFile).mockResolvedValue({ error: "", status, old: text, new: status ? { ...text, text: "y\n" } : text });
     show();
     expect((await open().findByTestId(testId)).textContent).toContain("Its mode changed from 100644 to 100755.");
   });
 
   it("reads only an explicit pair from the list against its pinned base and never renders a truncated image", async () => {
     const files = [image("app.after.png"), image("app.before.png"), image("other.png")];
-    vi.mocked(compareWorktree).mockResolvedValue({ ...empty, files, totalFiles: 3 });
-    vi.mocked(getCompareFile).mockResolvedValue({ error: "", status: "A", old: absent, new: { ...absent, present: true, binary: true, truncated: true } });
+    vi.mocked(readChanges).mockResolvedValue({ ...empty, files, totalFiles: 3 });
+    vi.mocked(readChangedFile).mockResolvedValue({ error: "", status: "A", old: absent, new: { ...absent, present: true, binary: true, truncated: true } });
     show();
     const dialog = open();
     expect(await dialog.findAllByText(/1 MiB comparison limit/)).toHaveLength(2);
     expect(dialog.queryByRole("img")).toBeNull();
-    expect(vi.mocked(getCompareFile).mock.calls.map(([t, path]) => [t.base, path])).toEqual([
+    expect(vi.mocked(readChangedFile).mock.calls.map(([t, path]) => [t.base, path])).toEqual([
       [{ kind: "ref", ref: sha }, "app.before.png"], [{ kind: "ref", ref: sha }, "app.after.png"],
     ]);
   });
 
+  it("says that private files were left out, and a comparison of only those is not one without changes", async () => {
+    vi.mocked(readChanges).mockResolvedValueOnce({ ...empty, refusedFiles: 1 });
+    show();
+    const dialog = open();
+    const none = await dialog.findByTestId("review-empty");
+    expect(none.textContent).toContain("No files to display");
+    expect(none.textContent).toContain("1 private file not shown.");
+    expect(none.textContent).not.toContain("No changes");
+
+    cleanup();
+    vi.mocked(readChanges).mockResolvedValueOnce({ ...empty, files: [{ ...image("notes.md"), binary: false }], totalFiles: 1, refusedFiles: 2 });
+    vi.mocked(readChangedFile).mockResolvedValue({ error: "", status: "A", old: absent, new: { ...absent, present: true, text: "# Notes\n" } });
+    show();
+    expect((await open().findByTestId("diff-refused-files")).textContent).toBe("2 private files not shown");
+  });
+
   it("aborts the open worker read on close", async () => {
-    vi.mocked(compareWorktree).mockImplementation(() => new Promise(() => {}));
+    vi.mocked(readChanges).mockImplementation(() => new Promise(() => {}));
     show();
     fireEvent.click(open().getByRole("button", { name: "Close review" }));
-    await waitFor(() => { expect(vi.mocked(compareWorktree).mock.calls[0]?.[3]?.aborted).toBe(true); });
+    await waitFor(() => { expect(vi.mocked(readChanges).mock.calls[0]?.[1]?.aborted).toBe(true); });
   });
 
   it("keeps an unsent note over Escape and a revised result, until Cancel", () => {

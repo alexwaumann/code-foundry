@@ -113,6 +113,7 @@ function compareDefaults(): CompareView {
     baseRef: "origin/main",
     error: "",
     skippedNames: 0,
+    refusedFiles: 0,
   };
 }
 const file = (path: string, o: Partial<CompareFileView> = {}): CompareFileView => ({ path, oldPath: "", status: "M", added: 2, deleted: 1, binary: false, submodule: false, ...o });

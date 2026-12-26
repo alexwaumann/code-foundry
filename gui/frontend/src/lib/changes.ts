@@ -28,6 +28,9 @@ export interface FileRow {
 }
 
 /** What became of the file's mode, in a sentence, which says whether it can be executed. Undefined when that is the same. */
+/** What a list says of the private files that it leaves out, in the Diff Viewer's words. */
+export const privateNotShown = (n: number): string => `${n === 1 ? "1 private file" : `${String(n)} private files`} not shown`;
+
 export const modeChange = ({ mode }: Pick<FileRow, "mode">): string | undefined => mode && `Its mode changed from ${mode.from} to ${mode.to}.`;
 
 /** The list's rows: conflicted files first, then the daemon's order. */

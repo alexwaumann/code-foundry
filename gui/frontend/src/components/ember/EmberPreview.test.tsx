@@ -25,7 +25,7 @@ const snapshot = (version: number): EmberVersionView => ({
 const files = (path = "preview.png"): CompareView => ({
   base: { label: "origin/main", sha: "a".repeat(40), source: { kind: "merge-base" } },
   head: { label: "Working tree", sha: "", source: { kind: "working" } },
-  baseRef: "origin/main", error: "", totalFiles: 1, totalAdded: 0, totalDeleted: 0, skippedNames: 0, truncated: false,
+  baseRef: "origin/main", error: "", totalFiles: 1, totalAdded: 0, totalDeleted: 0, skippedNames: 0, refusedFiles: 0, truncated: false,
   files: [{ path, status: "A", oldPath: "", added: 0, deleted: 0, binary: true, submodule: false }],
 });
 const absent: CompareSideView = { present: false, binary: false, text: "", truncated: false, submodule: false };
@@ -184,6 +184,20 @@ describe("Ember preview", () => {
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
     click("View v3");
     expect(await screen.findByRole("button", { name: "Approve v3" })).toBeTruthy();
+  });
+
+  it("says that a version's private files were not saved, also when it has nothing else", async () => {
+    vi.mocked(getEmberVersion).mockResolvedValue({ ...files(), refusedFiles: 2 });
+    render(<Preview />);
+    click("Open preview");
+    await screen.findByAltText("v2: preview.png");
+    expect(screen.getByTestId("saved-refused-files").textContent).toBe("2 private files not shown");
+    click("Close preview");
+
+    vi.mocked(getEmberVersion).mockResolvedValue({ ...files(), files: [], totalFiles: 0, refusedFiles: 1 });
+    click("Open preview");
+    expect(await screen.findByText("1 private file not shown")).toBeTruthy();
+    expect(screen.queryByText(/No file changes/)).toBeNull();
   });
 
   it("labels a legacy checkout separately and never substitutes it on a snapshot error", async () => {

@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { GitCompare, Images, RefreshCw, TriangleAlert } from "lucide-react";
-import { compareWorktree, type CompareTarget, type CompareView } from "@/api/compare";
+import { readChanges } from "@/api/changes";
+import type { CompareTarget, CompareView } from "@/api/compare";
 import type { EmberTaskView } from "@/api/ember";
 import type { ThreadView } from "@/api/threads";
 import { FileList } from "@/components/changes/FileList";
-import { buildFileRows } from "@/lib/changes";
+import { buildFileRows, privateNotShown } from "@/lib/changes";
 import { HeaderAction } from "@/components/viewer/FileHeader";
 import { FileEmptyState, FileLoading } from "@/components/viewer/states";
 import { useTabRead } from "@/components/viewer/useTabRead";
@@ -67,7 +68,7 @@ function WorkerChanges({ worker, branch }: { worker: ThreadView; branch: string 
 /** Reads only while open. A refresh drops both the list and its file, including
  * any stale data retained by useTabRead following a failed request. */
 function Comparison({ target, branch }: { target: CompareTarget; branch: string }) {
-  const read = useTabRead(target.worktree, (signal) => compareWorktree(target, [], undefined, signal));
+  const read = useTabRead(target.worktree, (signal) => readChanges(target, signal));
   const view = read.data;
   const error = read.error || view?.error;
   if (read.loading) return <FileLoading />;
@@ -95,6 +96,11 @@ function Changes({ view, target, branch, refresh }: { view: CompareView; target:
   const files = filtered ? images : rows;
   const current = files.find((r) => r.path === path) ?? files[0];
   const revision = `${reviewBase(view)} → Current working tree · ${branch}`;
+  // What differs and is not listed: a comparison of only these has changes all the same.
+  const left = [
+    ...(view.refusedFiles ? [`${privateNotShown(view.refusedFiles)}.`] : []),
+    ...(view.skippedNames ? [`${String(view.skippedNames)} file names could not be decoded.`] : []),
+  ];
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-y border-cf-divider bg-cf-surface-sunken/40 px-4 py-2">
@@ -124,7 +130,7 @@ function Changes({ view, target, branch, refresh }: { view: CompareView; target:
             <ReviewFile key={current.key} target={target} file={current} pair={screenshotPair(current, images)} />
           </div>
         ) : (
-          <FileEmptyState icon={GitCompare} heading={view.skippedNames ? "No files to display" : "No changes in this working tree"} detail={view.skippedNames ? `${String(view.skippedNames)} file names could not be decoded.` : "The checkout may have changed since the task finished."} testId="review-empty" />
+          <FileEmptyState icon={GitCompare} heading={left.length ? "No files to display" : "No changes in this working tree"} detail={left.length ? left.join(" ") : "The checkout may have changed since the task finished."} testId="review-empty" />
         )}
       </div>
     </>

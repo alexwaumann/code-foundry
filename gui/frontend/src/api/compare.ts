@@ -55,6 +55,8 @@ export interface CompareView {
   error: string;
   /** Files left out of the list and the totals: their names are not UTF-8. */
   skippedNames: number;
+  /** Files left out of the list and the totals because they are private, as file.read refuses them: keys, and Code Foundry's own data. */
+  refusedFiles: number;
 }
 
 /** One side of a file. */
@@ -155,6 +157,8 @@ export function toCompareView(r: CompareWorktreeResponse, base: CompareSource, h
     baseRef: r.baseRef,
     error: r.error,
     skippedNames: r.skippedNames,
+    // The Diff tab's RPC leaves no file out for being private.
+    refusedFiles: 0,
   };
 }
 

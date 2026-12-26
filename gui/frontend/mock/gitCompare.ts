@@ -83,6 +83,10 @@ export const moved = () => pageReadFailed("the list is another one since the pag
 /** One file of a side. The fixtures have two versions of a file: the branch's base and what is there now. */
 function version(files: MockFiles, t: CheckoutTarget, s: DiffSource, path: string): Version {
   if (s.kind === "empty") return {};
+  // The merge base's commit by its SHA is the merge base, as git reads it: Ember's review pins its base so.
+  if (s.kind === "ref" && s.ref === resolved({ kind: "merge-base" }, asked(() => files.compare(t.project, t.worktree, undefined, undefined)).base?.sha, "").commit) {
+    return version(files, t, { kind: "merge-base" }, path);
+  }
   const old = files.detailRenamedFrom(t.worktree, path);
   const at = old?.path ?? path;
   // The index has nothing staged: it is what is committed.

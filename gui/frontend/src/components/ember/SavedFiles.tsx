@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { getEmberVersion, getEmberVersionFile, type EmberVersionView } from "@/api/emberVersions";
-import { buildFileRows, type FileRow } from "@/lib/changes";
+import { buildFileRows, privateNotShown, type FileRow } from "@/lib/changes";
 import { useTabRead } from "@/components/viewer/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -46,7 +46,9 @@ export function SavedFiles({ version, previous, feedback, current }: VersionPair
     return <p className="px-4 pb-4 text-caption text-cf-warning-text">{unavailable}</p>;
   }
   const file = files.rows.find((r) => r.path === path) ?? savedImage(files.rows) ?? files.rows[0];
-  if (!file) return <p className="px-4 pb-4 text-caption text-cf-text-muted">No file changes saved for this version.</p>;
+  // Private files were not saved, as file.read refuses them; the version's own count of them.
+  const refused = read.data?.current.refusedFiles ?? 0;
+  if (!file) return <p className="px-4 pb-4 text-caption text-cf-text-muted">{refused ? privateNotShown(refused) : "No file changes saved for this version."}</p>;
   const missing = !files.seen.has(file.path) ? version : previous && !files.old.has(file.path) ? previous : undefined;
   return (
     <div className={cn("flex min-w-0 flex-col gap-3 px-4 pb-4", isReviewImage(file) ? "shrink-0" : "min-h-64 flex-1")}>
@@ -56,6 +58,7 @@ export function SavedFiles({ version, previous, feedback, current }: VersionPair
           {files.rows.map((f) => <SelectItem key={f.path} value={f.path}><span className="truncate">{f.path}</span></SelectItem>)}
         </SelectContent>
       </Select>
+      {refused > 0 && <p className="text-caption-sm" data-testid="saved-refused-files">{privateNotShown(refused)}</p>}
       {missing ? <p className="text-caption text-cf-text-muted">This path wasn’t captured in v{missing.version}.</p> :
         <SavedFile key={key + file.path} file={file} version={version} previous={previous} feedback={feedback} current={current} />}
     </div>
