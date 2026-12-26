@@ -205,8 +205,12 @@
       let id = 0;
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer;
+      /** It waits for a read that the window makes for the page (priming). @type {(() => void) | undefined} */
+      let unprime;
       const leave = () => {
         clearTimeout(timer);
+        unprime?.();
+        unprime = undefined;
         line.delete(waiting);
         if (calls.delete(id) && read) reading--;
       };
@@ -244,6 +248,32 @@
           finish(refused(type === "read" ? named("read", command) : command, unavailable()));
           return;
         }
+        if (type === "read" && select === undefined && (priming.size || primedReads.size)) {
+          const key = primeKey(command, args);
+          const value = primedReads.get(key);
+          if (value) {
+            primedReads.delete(key);
+            finish(value);
+            return;
+          }
+          const waiters = priming.get(key);
+          if (waiters) {
+            // Not a call of its own while it waits: the window's read of the same is under way.
+            /** @param {Reply | undefined} result */
+            const hear = (result) => {
+              unprime = undefined;
+              if (waiting.done) return;
+              if (result) finish(result);
+              else {
+                line.add(waiting);
+                pumpCalls();
+              }
+            };
+            waiters.add(hear);
+            unprime = () => { waiters.delete(hear); };
+            return;
+          }
+        }
         id = ++seq;
         if (read) {
           reading++;
@@ -256,7 +286,7 @@
         timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         // What the page does may change what came with the mount: a read changes nothing.
-        if (!read && primed.size) forgetPrimed();
+        if (!read && (primed.size || priming.size || primedReads.size)) forgetPrimed();
         try {
           send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
         } catch {
@@ -402,11 +432,30 @@
    */
   const primed = new Map();
   const PRIMED_MS = 3000;
+  /**
+   * The reads that the window makes for this page as it mounts (the snapshot's `primes`), by
+   * primeKey, until it says what came of each ("cf:view:primed", nothing for a failure): a read of
+   * the same without a select waits for that rather than asking the app a second time, and asks
+   * if nothing came. PRIMED_MS is a net only, for a window that said nothing.
+   * @type {Map<string, Set<(value: Reply | undefined) => void>>}
+   */
+  const priming = new Map();
+  /**
+   * What came for a read that no read of the page waited for yet: the first read of the same
+   * without a select takes it, once, as its answer. So the page holds at most the few values of
+   * one mount (pagePreload.ts: MAX_PRIMES), each no larger than a read's answer, for PRIMED_MS.
+   * @type {Map<string, Reply>}
+   */
+  const primedReads = new Map();
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let primedTimer;
   function forgetPrimed() {
     primed.clear();
+    primedReads.clear();
     clearTimeout(primedTimer);
+    const waiting = [...priming.values()];
+    priming.clear();
+    for (const waiters of waiting) for (const hear of [...waiters]) hear(undefined);
   }
   /** @param {string} name @param {unknown} args */
   function primeKey(name, args) {
@@ -1010,7 +1059,7 @@
     keepScroll();
   }, { passive: true });
 
-  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean}} Update */
+  /** `primes`: the reads that the window makes for the page as it mounts (priming). @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean, primes?: {name: string, args: unknown}[]}} Update */
   host.onmessage = (e) => { receive(e.data); };
   /** @param {unknown} data */
   function receive(data) {
@@ -1027,13 +1076,20 @@
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:primed") {
-      if (!snapshot || capture || typeof msg.name !== "string" || !msg.result.ok) return;
+      if (!snapshot || capture || typeof msg.name !== "string") return;
       const key = primeKey(msg.name, msg.args);
+      const rest = [...(priming.get(key) ?? [])];
+      const first = rest.shift();
+      priming.delete(key);
       const mine = [...resources.values()].filter((at) => at.name === msg.name && primeKey(at.name, at.args) === key);
       // One of them has an answer of its own, which may be newer: two watches of one value never
-      // show different values of a field.
-      if (mine.some((at) => at.last && !at.primed)) return;
-      primed.set(key, msg.result);
+      // show different values of a field, nor does a read.
+      const value = msg.result.ok && !mine.some((at) => at.last && !at.primed) ? msg.result : undefined;
+      for (const hear of rest) hear(undefined);
+      if (first) first(value);
+      if (!value) return;
+      if (!first) primedReads.set(key, value);
+      primed.set(key, value);
       clearTimeout(primedTimer);
       primedTimer = setTimeout(forgetPrimed, PRIMED_MS);
       for (const at of mine) primeOne(at);
@@ -1103,6 +1159,12 @@
     if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
     const initial = !snapshot;
     capture = !!msg.capture;
+    // Before the calls that waited for the snapshot go.
+    if ((initial || moved) && !capture && Array.isArray(msg.primes) && msg.primes.length) {
+      for (const { name, args } of msg.primes) priming.set(primeKey(name, args), new Set());
+      clearTimeout(primedTimer);
+      primedTimer = setTimeout(forgetPrimed, PRIMED_MS);
+    }
     if (initial && capture) limitRemote();
     // The page goes to a new location from where it was.
     if (!moved && !same) stopRestoring?.();

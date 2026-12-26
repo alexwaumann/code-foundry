@@ -16,8 +16,10 @@ import { useMenus } from "./tabMenu";
 import { retitleTab } from "@/shell/host";
 import { useCacheablePage } from "@/shell/pageCache";
 import { useFileEditStore } from "@/stores/fileEdit";
+import { takePrimes } from "@/components/page/pagePreload";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
+vi.mock("@/components/page/pagePreload", async (orig) => ({ ...(await orig<typeof import("@/components/page/pagePreload")>()), takePrimes: vi.fn(() => []) }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), readPluginPage: (await import("@/test/pageActFake")).pageCall, requestPageBackend: vi.fn() }));
 vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), ...(await import("@/test/pageActFake")).pageActFakes }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
@@ -699,4 +701,42 @@ it("hears which of a target's writes the shell has, whichever document made them
   receive(undefined, { type: "cf:view:ready" });
   await tick();
   expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, writes: 0, draft: "two" });
+});
+
+describe("what the press that opened the tab read ahead", () => {
+  const read = (path: string) => ({ command: "diff.file", argsJson: JSON.stringify({ path }) });
+
+  it("is named in the snapshot and read again for the page, and each read has an outcome", async () => {
+    // Of a read that the page may not make, nothing is read or named.
+    vi.mocked(takePrimes).mockReturnValueOnce([read("a.ts"), read("big.ts"), read("gone.ts"), { command: "pr.get", argsJson: "{}" }]);
+    pageCall.mockImplementation(({ argsJson }) => argsJson.includes("a.ts") ? Promise.resolve({ data: "text", message: "" } as never)
+      // Over the limit of a read's answer, the daemon refuses it; another fails on its way.
+      : Promise.reject(new Error(argsJson.includes("big") ? "the answer is over 2 MiB" : "unavailable")));
+    await opened();
+    expect(posts("snapshot")[0]?.primes).toEqual([{ name: "diff.file", args: { path: "a.ts" } }, { name: "diff.file", args: { path: "big.ts" } }, { name: "diff.file", args: { path: "gone.ts" } }]);
+    expect(pageCall.mock.calls.map(([req]) => req)).toEqual(["a.ts", "big.ts", "gone.ts"].map((path): unknown => expect.objectContaining({ instance: A, binding: id(A), command: "diff.file", argsJson: JSON.stringify({ path }) })));
+    await tick();
+    const nothing = { ok: false, code: "unavailable", error: expect.any(String) as unknown };
+    expect(posts("primed")).toEqual([
+      { type: "cf:view:primed", name: "diff.file", args: { path: "a.ts" }, result: { ok: true, data: "text" } },
+      { type: "cf:view:primed", name: "diff.file", args: { path: "big.ts" }, result: nothing },
+      { type: "cf:view:primed", name: "diff.file", args: { path: "gone.ts" }, result: nothing },
+    ]);
+  });
+
+  it("never reaches the document once it shows another target", async () => {
+    vi.mocked(takePrimes).mockReturnValueOnce([read("a.ts")]);
+    let answer!: () => void;
+    pageCall.mockReturnValueOnce(new Promise((resolve) => { answer = () => { resolve({ data: "text" } as never); }; }));
+    const tab = await opened();
+    tab.rerender(view(B));
+    await tick();
+    answer();
+    await tick();
+    // The page let go of its waits with the new target (pageClient.js, leaveTarget).
+    expect(posts("primed")).toEqual([]);
+    // B's snapshot names none: they were the first mount's.
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: B });
+    expect(posts("snapshot").at(-1)).not.toHaveProperty("primes");
+  });
 });
