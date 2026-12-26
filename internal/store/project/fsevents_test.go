@@ -52,8 +52,9 @@ var (
 	serviceErr  error
 )
 
-// serviceWait is how long serviceComesRound waits: within the step's go test -timeout.
-const serviceWait = 2 * time.Minute
+// serviceWait is how long serviceComesRound waits: a stream has stood still for 2m15s and then
+// delivered everything, and the step's go test -timeout (10 minutes) leaves the tests time after.
+const serviceWait = 5 * time.Minute
 
 // serviceComesRound writes a file into a folder of its own on a stream of its own, a new one
 // each few seconds, until the stream delivers one of them, for at most wait. It tells a machine
