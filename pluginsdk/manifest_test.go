@@ -1,6 +1,7 @@
 package pluginsdk
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -208,5 +209,42 @@ func TestProvidedViews(t *testing.T) {
 	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
 	if err := m.validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
 		t.Fatalf("file surface that provides nothing: %v", err)
+	}
+}
+
+func TestSurfaceFiles(t *testing.T) {
+	mf, warnings, err := LoadManifest([]byte(`{"name":"csv","protocol":2,"version":"1.0.0","surfaces":[{"id":"table","title":"Table","scope":"file","entry":"ui/index.html","provides":"file","files":["*.csv","*.tsv"]}]}`))
+	if err != nil || len(warnings) != 0 || !slices.Equal(mf.Surfaces[0].Files, []string{"*.csv", "*.tsv"}) {
+		t.Fatalf("load: %+v %v %v", mf, warnings, err)
+	}
+	many := make([]string, hostkit.MaxFileGlobs+1)
+	for i := range many {
+		many[i] = fmt.Sprintf("*.x%d", i)
+	}
+	for _, tt := range []struct {
+		name     string
+		provides string
+		files    []string
+		want     string // "" for valid
+	}{
+		{"none is every file", hostkit.ViewFile, nil, ""},
+		{"the most", hostkit.ViewFile, many[:hostkit.MaxFileGlobs], ""},
+		{"another role", hostkit.ViewDiff, []string{"*.csv"}, `surfaces[0].files: only a surface with provides "file" says which files it is for`},
+		{"empty", hostkit.ViewFile, []string{}, "surfaces[0].files: empty: leave files out for every file"},
+		{"too many", hostkit.ViewFile, many, "surfaces[0].files: more than 32"},
+		{"a path", hostkit.ViewFile, []string{"*.csv", "docs/*.md"}, `surfaces[0].files[1]: "docs/*.md" is a path`},
+		{"twice", hostkit.ViewFile, []string{"*.md", "*.MD"}, `surfaces[0].files[1]: "*.MD" declared twice (case does not count)`},
+		{"too many stars", hostkit.ViewFile, []string{"*a*b*c*"}, `surfaces[0].files[0]: "*a*b*c*" has 4 *`},
+	} {
+		scope := ScopeFile
+		if tt.provides == hostkit.ViewDiff {
+			scope = ScopeWorktree
+		}
+		m := Manifest{Name: "csv", Version: "1.0.0", Protocol: ProtocolVersion,
+			Surfaces: []SurfaceSpec{{ID: "table", Title: "Table", Entry: "ui/index.html", Scope: scope, Provides: tt.provides, Files: tt.files}}}
+		err := m.validate()
+		if tt.want == "" && err != nil || tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
+			t.Errorf("%s: %v, want %q", tt.name, err, tt.want)
+		}
 	}
 }

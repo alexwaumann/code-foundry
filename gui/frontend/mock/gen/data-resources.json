@@ -1860,6 +1860,7 @@
         "items.surfaces.kind",
         "items.surfaces.provides",
         "items.surfaces.builtInFor",
+        "items.surfaces.files",
         "items.wakes",
         "items.wakes.name",
         "items.wakes.title",

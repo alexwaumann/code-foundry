@@ -3,6 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { usePluginsStore } from "@/stores/plugins";
 import { builtInSurface, canProvide, providersForView, readyProvider, viewForSetting } from "@/stores/pluginViews";
 import type { EditorProps } from "./editor";
+import { filesNote } from "./filesNote";
 
 const ORIGINAL = "original";
 
@@ -31,7 +32,7 @@ export function PluginViewEditor({ field, value, pending, invalid, commit }: Edi
           {chosen && !choice && <SelectItem value={chosen} disabled>{chosen} (unavailable)</SelectItem>}
           {panels.map(({ surface: s, plugin }) => {
             const active = readyProvider(plugin);
-            const label = s.title === plugin.displayName ? s.title : `${plugin.displayName} · ${s.title}`;
+            const label = (s.title === plugin.displayName ? s.title : `${plugin.displayName} · ${s.title}`) + filesNote(s.files);
             return (
               <SelectItem key={s.kind} value={s.kind} disabled={!active} data-testid={`plugin-view-option-${s.kind}`}>
                 {label}{!active && (plugin.enabled ? " (unavailable)" : " (disabled)")}
@@ -41,6 +42,7 @@ export function PluginViewEditor({ field, value, pending, invalid, commit }: Edi
         </SelectContent>
       </Select>
       {unavailable && <p className="text-caption-sm text-cf-text-muted" role="status">Using {builtIn ? "the built-in" : "Code Foundry"} until this view is available.</p>}
+      {choice?.surface.files && <p className="text-caption-sm text-cf-text-muted">Other files: {own}</p>}
     </div>
   );
 }

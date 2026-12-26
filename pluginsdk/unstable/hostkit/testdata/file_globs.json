@@ -1,0 +1,75 @@
+{
+  "about": "Read by file_globs_test.go (Go's regexp with (?is)), gui/frontend/src/api/fileGlobs.test.ts (the window's RegExp with isu) and the mock's validation: the two engines agree on every name here. match and miss are file names.",
+  "patterns": [
+    {
+      "why": "the plain case, in any case, a leading dot included",
+      "globs": ["*.csv", "*.tsv"],
+      "pattern": "^(?:.*\\.csv|.*\\.tsv)$",
+      "match": ["data.csv", "DATA.CSV", "x.Tsv", ".csv", "a.b.csv"],
+      "miss": ["data.csv.bak", "csv", "data.xlsx", "datacsv"]
+    },
+    {
+      "why": "a leading dot is a character like any other",
+      "globs": [".*"],
+      "pattern": "^(?:\\..*)$",
+      "match": [".env", ".git", "."],
+      "miss": ["env", "a.env"]
+    },
+    {
+      "why": "Unicode simple case folding: the Kelvin sign is k, a long s is s",
+      "globs": ["*.ks", "kelvin"],
+      "pattern": "^(?:.*\\.ks|kelvin)$",
+      "match": ["a.ks", "a.KS", "a.\u212a\u017f", "\u212aelvin", "KELVIN"],
+      "miss": ["a.k", "kelvins"]
+    },
+    {
+      "why": "? is one code point: an emoji is one, a flag (two regional indicators) is two",
+      "globs": ["?.md"],
+      "pattern": "^(?:.\\.md)$",
+      "match": ["a.md", "\ud83d\ude00.md", "\u00e9.md"],
+      "miss": ["\ud83c\uddeb\ud83c\uddf7.md", ".md", "ab.md"]
+    },
+    {
+      "why": "names are not normalized: e and a combining accent are two characters",
+      "globs": ["??.md"],
+      "pattern": "^(?:..\\.md)$",
+      "match": ["e\u0301.md", "\ud83c\uddeb\ud83c\uddf7.md", "ab.md"],
+      "miss": ["\u00e9.md", "\ud83d\ude00.md"]
+    },
+    {
+      "why": "* and ? match a newline",
+      "globs": ["a*b", "c?d"],
+      "pattern": "^(?:a.*b|c.d)$",
+      "match": ["a\nb", "ab", "a\n\nb", "c\nd", "c\u2028d"],
+      "miss": ["a\nbc", "c\n\nd"]
+    },
+    {
+      "why": "what is syntax in a regular expression stands for itself",
+      "globs": ["a+b(1).txt", "$x^|y.md", "-.#%&'\",;<=>@_`~ !"],
+      "pattern": "^(?:a\\+b\\(1\\)\\.txt|\\$x\\^\\|y\\.md|-\\.#%&'\",;<=>@_`~ !)$",
+      "match": ["a+b(1).txt", "A+B(1).TXT", "$x^|y.md", "-.#%&'\",;<=>@_`~ !"],
+      "miss": ["aab1.txt", "ab(1).txt", "y.md", "$x^"]
+    },
+    {
+      "why": "two * at most (the worst name, 255 of a, is in both tests)",
+      "globs": ["*a*b", "*.min.*"],
+      "pattern": "^(?:.*a.*b|.*\\.min\\..*)$",
+      "match": ["ab", "xaxb", "AB", "app.min.js", ".min."],
+      "miss": ["aaaaaaaaaa", "ba", "app.min"]
+    }
+  ],
+  "refused": [
+    { "glob": "", "problem": "1 to 64 ASCII characters" },
+    { "glob": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "problem": "1 to 64 ASCII characters" },
+    { "glob": "caf\u00e9.md", "problem": "\"caf\u00e9.md\": 1 to 64 ASCII characters, without control characters" },
+    { "glob": "a\tb", "problem": "\"a\\tb\": 1 to 64 ASCII characters, without control characters" },
+    { "glob": "*", "problem": "\"*\" is every file: leave files out" },
+    { "glob": "**", "problem": "\"**\" is every file: leave files out" },
+    { "glob": "docs/*.md", "problem": "\"docs/*.md\" is a path: a glob matches a file's name, such as *.md" },
+    { "glob": "*.[ct]sv", "problem": "\"*.[ct]sv\" uses [, which globs do not have: write one glob for each, such as *.csv and *.tsv" },
+    { "glob": "*.{md,txt}", "problem": "\"*.{md,txt}\" uses {, which globs do not have: write one glob for each, such as *.csv and *.tsv" },
+    { "glob": "a\\*", "problem": "\"a\\\\*\" uses \\, which globs do not have: write one glob for each, such as *.csv and *.tsv" },
+    { "glob": "a**.md", "problem": "\"a**.md\" has ** in it: one * is already any run of characters" },
+    { "glob": "*a*a*b", "problem": "\"*a*a*b\" has 3 *: 2 at most, so that matching a name stays quick" }
+  ]
+}

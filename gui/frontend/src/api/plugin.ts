@@ -36,6 +36,7 @@ import {
   type PageAssets,
 } from "@/gen/codefoundry/v1/plugin_pb";
 import { invokeCommand, toUiContext, type UiContextView } from "./command";
+import { fileMatcher } from "./fileGlobs";
 import { read, WINDOW } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { pluginPageRef } from "./pageRef";
@@ -91,6 +92,10 @@ export interface PluginSurfaceView {
   provides?: string;
   /** The view it is the built-in of: what draws it when no other is chosen or can (the app's map). */
   builtInFor?: string;
+  /** With provides "file": the globs on a file's name that it is for, as its manifest says them,
+   * and whether it is for the file at a path. Without them it is for every file. */
+  files?: string[];
+  forFile?: (path: string) => boolean;
   id: string;
   title: string;
   /** A kebab lucide name. */
@@ -210,7 +215,18 @@ export function toPluginView(p: Plugin): PluginView {
     nextRestartAtMs: ms(p.nextRestartAt),
     restarts: p.restarts,
     commands: p.commands.map((c) => ({ name: c.name, title: c.title, description: c.description })),
-    surfaces: p.surfaces.map((s) => ({ id: s.id, provides: s.provides, builtInFor: s.builtInFor || undefined, title: s.title, icon: s.icon, scope: s.scope, when: s.when, showCommand: s.showCommand, kind: s.kind })),
+    surfaces: p.surfaces.map((s) => ({
+      id: s.id,
+      provides: s.provides,
+      builtInFor: s.builtInFor || undefined,
+      ...(s.files.length > 0 && { files: [...s.files], forFile: fileMatcher(s.filesPattern) }),
+      title: s.title,
+      icon: s.icon,
+      scope: s.scope,
+      when: s.when,
+      showCommand: s.showCommand,
+      kind: s.kind,
+    })),
     logPath: p.logPath,
     install: p.install
       ? { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256, installedAtMs: ms(p.install.installedAt) }

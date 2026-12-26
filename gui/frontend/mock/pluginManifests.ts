@@ -45,6 +45,8 @@ export interface ManifestSurface {
   when?: string;
   /** The view of the app it can draw, a role of pluginsdk/unstable/hostkit/view_role.go. */
   provides?: string;
+  /** With provides "file": globs on the names of the files it is for (none: every file). */
+  files?: string[];
 }
 
 export interface ManifestWake {

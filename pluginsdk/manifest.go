@@ -221,6 +221,10 @@ type SurfaceSpec struct {
 	// Diff tab: the user chooses who draws it. reference/views.md of the plugin skill lists the
 	// views by the word to write here, with the scope that each needs.
 	Provides string `json:"provides,omitempty"`
+	// Files are the files that a surface with provides "file" is for, by globs on a file's name
+	// such as *.csv: * is any run of characters, ? is one, case does not count. Other files are
+	// drawn as if no plugin were chosen. None is every file. hostkit.FileGlobProblem has the rules.
+	Files []string `json:"files,omitempty"`
 }
 
 func validCommandName(name string) bool {
@@ -334,7 +338,7 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "when", "provides"}
+		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "when", "provides", "files"}
 	case WakeSpec:
 		return []string{"name", "title", "description", "args"}
 	case WakeArgSpec:
@@ -469,6 +473,7 @@ func (m Manifest) validate() error {
 		if s.Scope != "" && !known(s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
+		validateFiles(f, s, bad)
 	}
 	validateWakes(m.Wakes, bad)
 	if m.Skills != "" {
@@ -614,4 +619,31 @@ func scopeChoice(scopes []pageapi.PluginScope) string {
 		quoted[i] = fmt.Sprintf("%q", s)
 	}
 	return "scope " + strings.Join(quoted, " or ")
+}
+
+// validateFiles checks the files a surface is for (SurfaceSpec.Files).
+func validateFiles(f string, s SurfaceSpec, bad func(string, string, ...any)) {
+	switch {
+	case s.Files == nil:
+		return
+	case s.Provides != hostkit.ViewFile:
+		bad(f+".files", "only a surface with provides %q says which files it is for", hostkit.ViewFile)
+		return
+	case len(s.Files) == 0:
+		bad(f+".files", "empty: leave files out for every file")
+		return
+	case len(s.Files) > hostkit.MaxFileGlobs:
+		bad(f+".files", "more than %d", hostkit.MaxFileGlobs)
+		return
+	}
+	seen := map[string]bool{}
+	for i, g := range s.Files {
+		field := fmt.Sprintf("%s.files[%d]", f, i)
+		if p := hostkit.FileGlobProblem(g); p != "" {
+			bad(field, "%s", p)
+		} else if seen[strings.ToLower(g)] {
+			bad(field, "%q declared twice (case does not count)", g)
+		}
+		seen[strings.ToLower(g)] = true
+	}
 }

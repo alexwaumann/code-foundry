@@ -6099,6 +6099,11 @@
           "name": "builtInFor",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "files",
+          "type": "string[]",
+          "optional": true
         }
       ]
     },

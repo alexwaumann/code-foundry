@@ -64,6 +64,10 @@ func checkBuiltIn(root fs.FS, kind string, v BuiltIn) error {
 	if s.Provides != kind || !slices.Contains(role.Scopes, s.Scope) || s.When != "" {
 		return fmt.Errorf("built-in %s of %q: its surface %q has to provide %q, with the scope %s and no when", v.Package, kind, v.Surface, kind, scopeWords(role.Scopes))
 	}
+	// The built-in draws the files that the chosen plugin is not for, so it has to draw them all.
+	if s.Files != nil {
+		return fmt.Errorf("built-in %s of %q: its surface %q has to draw every file, without files", v.Package, kind, v.Surface)
+	}
 	return nil
 }
 

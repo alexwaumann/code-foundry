@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Plugin implements codefoundryv1connect.PluginServiceHandler over a plugin.Store.
@@ -263,7 +264,7 @@ func pluginToProto(p plugin.Plugin) *v1.Plugin {
 		}
 		out.Surfaces = append(out.Surfaces, &v1.PluginSurface{Id: s.ID, Title: s.Title, Icon: s.Icon, Scope: string(scope),
 			Provides: s.Provides, When: s.When, ShowCommand: show, Kind: plugin.SurfaceKind(p.Name, s.ID),
-			BuiltInFor: p.BuiltIn[s.ID]})
+			BuiltInFor: p.BuiltIn[s.ID], Files: s.Files, FilesPattern: hostkit.FileGlobsPattern(s.Files)})
 	}
 	out.Wakes = pluginWakesToProto(p.Name, mf.Wakes)
 	for _, s := range p.Skills {

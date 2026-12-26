@@ -44,7 +44,7 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
   const { tabId, target = "", children } = props;
   const linked = usePanelKey();
   const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
-  const { chosen, builtIn, standIn } = useViewChoice(view);
+  const { chosen, builtIn, standIn } = useViewChoice(view, target.startsWith("file:") ? target.slice("file:".length) : undefined);
   const hidden = useShellPane()?.background;
   const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
   if (!chosen) return builtIn ? own : hidden ? null : children;

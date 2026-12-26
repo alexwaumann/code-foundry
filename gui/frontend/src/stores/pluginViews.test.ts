@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PluginView } from "@/api/plugin";
+import { fileMatcher } from "@/api/fileGlobs";
 import { viewRoles } from "@/api/viewRoles";
 import { applyPluginEvent, usePluginsStore, type PluginsState } from "./plugins";
 import { builtInSurface, getViewChoice, pageSurface, providersForView, viewChoice } from "./pluginViews";
@@ -41,6 +42,19 @@ describe("a view's choice", () => {
       expect(viewChoice(state(views, { ...hello, ...down }), "pr", "plugin.hello.review")).toMatchObject({ chosen: null, builtIn: { kind: "plugin.views.detail" }, standIn: "plugin.hello.review" });
     }
     expect(viewChoice(state(views), "pr", "plugin.gone.review").standIn).toBe("plugin.gone.review");
+  });
+
+  it("of a file view for some files is for those only: the others are drawn as if nothing were chosen", () => {
+    const table = { ...surface("csv", "table", "file"), scope: "file", files: ["*.csv"], forFile: fileMatcher("^(?:.*\\.csv)$") };
+    const viewer = { ...surface("views", "file", "file", "file"), scope: "file" };
+    const csv = plugin("csv", { surfaces: [table] });
+    const both = state({ ...views, surfaces: [...views.surfaces, viewer] }, csv);
+    expect(viewChoice(both, "file", "plugin.csv.table", false, "/repo/DATA.CSV").chosen?.kind).toBe("plugin.csv.table");
+    expect(viewChoice(both, "file", "plugin.csv.table", false, "/repo/notes.md")).toMatchObject({ chosen: null, builtIn: { kind: "plugin.views.file" }, standIn: "" });
+    // The built-in stands in only for the files that the chosen plugin is for.
+    const down = state({ ...views, surfaces: [...views.surfaces, viewer] }, { ...csv, enabled: false });
+    expect(viewChoice(down, "file", "plugin.csv.table", false, "/repo/data.csv").standIn).toBe("plugin.csv.table");
+    expect(viewChoice(down, "file", "plugin.csv.table", false, "/repo/notes.md").standIn).toBe("");
   });
 
   it("only a plugin the daemon says is built in has a built-in surface, and it is no replacement", () => {

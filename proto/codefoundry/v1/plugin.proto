@@ -105,6 +105,11 @@ message PluginSurface {
   // The view (one of provides') that it is the built-in of: what draws that view when the user
   // chose no other, or the chosen one cannot draw it. Only the app makes a surface built-in.
   string built_in_for = 13;
+  // With provides "file": the globs on a file's name that it is for, as the manifest has them
+  // (none for every file), and files_pattern, the regular expression that the window runs on a
+  // name for them, with the flags "isu" (hostkit.FileGlobsPattern).
+  repeated string files = 14;
+  string files_pattern = 15;
 }
 
 message Plugin {
