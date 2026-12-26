@@ -46,7 +46,7 @@ func Output(data []byte) *v1.AttachEvent {
 
 // Dial is what Client opens a socket with.
 type Dial struct {
-	URL string // ws://host:port/stream/<procedure>
+	URL string // ws://host:port/stream/<procedure>, or /stream/ for a waiting socket
 	// Origins are sent as Origin headers, one each; none sends no Origin.
 	Origins []string
 	// Host overrides the Host header.
@@ -103,7 +103,17 @@ func Body(m proto.Message) ([]byte, error) {
 
 // Send sends the head and the body.
 func (c *Client) Send(ctx context.Context, headers map[string]string, body []byte) error {
-	head, err := json.Marshal(map[string]any{"headers": headers})
+	return c.send(ctx, map[string]any{"headers": headers}, body)
+}
+
+// SendNamed sends the head of a waiting socket, which names procedure (Stream, without its
+// leading slash), and the body.
+func (c *Client) SendNamed(ctx context.Context, procedure string, headers map[string]string, body []byte) error {
+	return c.send(ctx, map[string]any{"headers": headers, "procedure": procedure}, body)
+}
+
+func (c *Client) send(ctx context.Context, fields map[string]any, body []byte) error {
+	head, err := json.Marshal(fields)
 	if err != nil {
 		return fmt.Errorf("marshal head: %w", err)
 	}

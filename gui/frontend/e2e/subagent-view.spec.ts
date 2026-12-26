@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { commandsCurrent, infoCardOff, invocations, invokeAs, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { onStream } from "./streams";
 
 /**
  * The subagent view, drawn as a thread, over the mock's scripted thread s-r1 "Agents panel" in its
@@ -21,8 +22,8 @@ const agentLine = (page: Page, name: string) => threadPane(page).locator('[data-
  */
 function countWatches(page: Page): () => number {
   let n = 0;
-  page.on("websocket", (ws) => {
-    if (ws.url().includes("ThreadService/WatchThread")) n++;
+  onStream(page, (procedure) => {
+    if (procedure === "ThreadService/WatchThread") n++;
   });
   return () => n;
 }

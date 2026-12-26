@@ -14,6 +14,10 @@
  * the upgrade's. Past the body a count ("1048576") moves the window (8 MiB uncounted at
  * most); anything else is the client's close, which cancels the call. A failed write closes
  * 1013.
+ *
+ * A socket at /stream/ alone waits for its stream: its head names the procedure (the same
+ * check as a path) and may come up to a minute later, then the body within 5 s. A head that
+ * names one on any other socket is a bad request. At most 32 wait at once; past that, 503.
  */
 import { request, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
@@ -34,6 +38,10 @@ const BODY_LIMIT = 512 << 10;
 const TOO_BIG = 1009;
 /** defaultFirstFrameTimeout. */
 const FIRST_FRAME_MS = 5000;
+/** defaultWaitingTimeout. */
+const WAITING_MS = 60_000;
+/** defaultMaxWaiting. */
+const MAX_WAITING = 32;
 /** defaultWindow. */
 const WINDOW = 8 << 20;
 
@@ -97,8 +105,14 @@ async function gate(req: IncomingMessage, pagesPort: number): Promise<Refusal | 
   // Only a server-streaming procedure, named plainly: no query, nothing percent-encoded.
   const { pathname, search } = new URL(req.url ?? "/", "http://mock");
   const raw = (req.url ?? "").split("?")[0] ?? "";
-  if (search !== "" || raw !== pathname || raw.includes("%") || !(await streaming).has(pathname.slice(PREFIX.length - 1))) return { status: 404, text: "404 page not found" };
+  const waits = raw === PREFIX && !(req.url ?? "").includes("?");
+  if (!waits && (search !== "" || raw !== pathname || raw.includes("%") || !(await isStream(pathname.slice(PREFIX.length - 1))))) return { status: 404, text: "404 page not found" };
   return handshakeRefusal(req);
+}
+
+/** serverStream: whether path (/<service>/<Method>) is a server-streaming procedure, from a path or a waiting socket's head. */
+async function isStream(path: string): Promise<boolean> {
+  return (await streaming).has(path);
 }
 
 /** The server's shouldUpgradeCallback: only the tunnel's path upgrades; any other upgrade request is plain HTTP, as on the daemon. */
@@ -131,7 +145,7 @@ function allowedHeaders(input: Record<string, unknown>): Record<string, string> 
 
 /** http.Error / http.NotFound on a socket that has not been upgraded. */
 function refuse(socket: import("node:stream").Duplex, status: number, text: string, headers: Record<string, string> = {}): void {
-  const reason = { 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 421: "Misdirected Request", 426: "Upgrade Required" }[status] ?? "";
+  const reason = { 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 421: "Misdirected Request", 426: "Upgrade Required", 503: "Service Unavailable" }[status] ?? "";
   const extra = Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("");
   socket.end(`HTTP/1.1 ${String(status)} ${reason}\r\n${extra}Content-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\nContent-Length: ${String(Buffer.byteLength(text))}\r\n\r\n${text}`);
 }
@@ -207,42 +221,81 @@ function tooBig(ws: WebSocket, data: RawData): boolean {
 export function serveTunnel(server: Server, port: number, pagesPort: () => number): () => void {
   // The body's limit, and READ_LIMIT held to each other message by hand (tooBig).
   const sockets = new WebSocketServer({ noServer: true, maxPayload: BODY_LIMIT });
+  let waitingNow = 0;
   server.on("upgrade", (req, socket, head) => {
     // loopbackHost wraps the tunnel too: a Host that is not a loopback name with this port is 421.
     if (!allowedHost(req.headers.host, port)) {
       refuse(socket, 421, "misdirected request\n");
       return;
     }
-    const proc = new URL(req.url ?? "/", "http://mock").pathname.slice(PREFIX.length - 1);
+    const path = new URL(req.url ?? "/", "http://mock").pathname;
+    const waits = path === PREFIX;
     const origin = req.headersDistinct.origin?.[0] ?? "";
     void gate(req, pagesPort()).then((refused) => {
       if (refused) {
         refuse(socket, refused.status, `${refused.text}\n`, refused.headers);
         return;
       }
+      if (waits && waitingNow >= MAX_WAITING) {
+        refuse(socket, 503, "too many waiting sockets\n");
+        return;
+      }
+      if (waits) waitingNow++;
+      let named = !waits;
+      const stopWaiting = () => {
+        if (!named) waitingNow--;
+        named = true;
+      };
       sockets.handleUpgrade(req, socket, head, (ws) => {
         // An unhandled "error" would end the mock, and with it a worker's whole run.
         ws.on("error", () => {
           ws.terminate();
         });
-        const late = setTimeout(() => {
+        let late = setTimeout(() => {
           ws.close(BAD_REQUEST, "bad request");
-        }, FIRST_FRAME_MS);
-        // A text head, then a binary body, or the socket closes, as in the daemon's readRequest.
+        }, waits ? WAITING_MS : FIRST_FRAME_MS);
+        const bad = () => {
+          clearTimeout(late);
+          ws.close(BAD_REQUEST, "bad request");
+        };
+        // A text head, then a binary body, or the socket closes, as in the daemon's readHead and readBody.
         ws.once("message", (first: RawData, firstBinary: boolean) => {
+          stopWaiting();
           if (tooBig(ws, first)) {
             clearTimeout(late);
             return;
           }
           let headers: Record<string, string>;
+          let procedure: unknown;
           try {
             if (firstBinary) throw new Error("a binary head");
-            const parsed = JSON.parse((first as Buffer).toString()) as { headers?: Record<string, unknown> };
+            const parsed = JSON.parse((first as Buffer).toString()) as { headers?: Record<string, unknown>; procedure?: unknown };
             headers = allowedHeaders(parsed.headers ?? {});
+            procedure = parsed.procedure;
           } catch {
-            clearTimeout(late);
-            ws.close(BAD_REQUEST, "bad request");
+            bad();
             return;
+          }
+          // A waiting socket names its stream, and no other may.
+          if ((procedure !== undefined) !== waits) {
+            bad();
+            return;
+          }
+          if (waits && typeof procedure !== "string") {
+            bad();
+            return;
+          }
+          const proc = waits ? "/" + String(procedure) : path.slice(PREFIX.length - 1);
+          // The body may come in the same breath as the head: listen for it before the check.
+          const known = waits ? isStream(proc) : Promise.resolve(true);
+          void known.then((ok) => {
+            if (!ok) bad();
+          });
+          if (waits) {
+            clearTimeout(late);
+            late = setTimeout(() => {
+              ws.close(BAD_REQUEST, "bad request");
+            }, FIRST_FRAME_MS);
           }
           ws.once("message", (body: RawData, bodyBinary: boolean) => {
             clearTimeout(late);
@@ -250,10 +303,13 @@ export function serveTunnel(server: Server, port: number, pagesPort: () => numbe
               ws.close(BAD_REQUEST, "bad request");
               return;
             }
-            replay(ws, port, proc, origin, headers, body as Buffer);
+            void known.then((ok) => {
+              if (ok) replay(ws, port, proc, origin, headers, body as Buffer);
+            });
           });
         });
         ws.on("close", () => {
+          stopWaiting();
           clearTimeout(late);
         });
       });

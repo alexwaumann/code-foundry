@@ -3,6 +3,7 @@ import { daemon, invalidateOnTransportError } from "@/api/endpoint";
 import { reportClientState, watchEvents, type EventEnvelope, type EventView } from "@/api/events";
 import { HEARTBEAT_MS, onPageStateChange, runStream, type StreamStatus } from "@/api/stream";
 import type { TerminalView } from "@/api/terminal";
+import { keepWaitingSockets } from "@/api/wsFetch";
 import { notify } from "@/lib/notify";
 import { applyActionEvent, useActionsStore } from "./actions";
 import { onActionRunFinished } from "./actionActions";
@@ -330,7 +331,10 @@ export function startEventSync({ observer = false }: { observer?: boolean } = {}
   // The daemon polls GitHub less while no GUI window is visible, and counts an open
   // thread as seen only while a window is visible and focused.
   const unwatchPageState = observer ? () => undefined : onPageStateChange(() => void reportClientState());
+  // A window's next streams start on sockets already open, while it is in use.
+  const letWaitingGo = observer ? () => undefined : keepWaitingSockets();
   return () => {
+    letWaitingGo();
     unwatchPageState();
     clearInterval(silence);
     stop();

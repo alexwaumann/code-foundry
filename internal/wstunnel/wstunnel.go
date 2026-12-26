@@ -11,6 +11,12 @@
 //	client: text    "1048576": the body bytes it has taken so far, sent as it goes
 //	daemon: close   1000 once the handler has returned and no count is due, 1013 if a write failed first
 //
+// A socket opened at Prefix alone waits for its stream instead: the GUI opens a few ahead, so
+// that a stream does not wait for a handshake. Its head names the procedure, with the same
+// checks as a path ("procedure":"codefoundry.v1.EventService/Watch"), and may come up to
+// Options.WaitingTimeout later; then everything is as above. One that leaves unused is not
+// logged.
+//
 // Those counts are the flow control: a browser takes everything off the socket whether or not
 // its page is running, so nothing else tells the daemon that a client has stopped reading. At
 // most Options.Window bytes go uncounted. The head's "counts" is what lets a client send them: a
@@ -71,8 +77,14 @@ const (
 	countStep = 2 << 20
 
 	defaultFirstFrameTimeout = 5 * time.Second
-	defaultWriteTimeout      = 30 * time.Second
-	defaultFinalTimeout      = time.Second
+	// defaultWaitingTimeout is how long a socket may wait for its stream. The GUI closes its
+	// waiting ones before this, and takes none that has waited longer (WAITING_MS in
+	// api/wsFetch.ts), so that a stream does not start on a socket closing under it.
+	defaultWaitingTimeout = time.Minute
+	// defaultMaxWaiting is far past the few the GUI keeps, and bounds what any page could make.
+	defaultMaxWaiting   = 32
+	defaultWriteTimeout = 30 * time.Second
+	defaultFinalTimeout = time.Second
 )
 
 // forwarded are the head's headers a handler sees: Connect's, and the token. The rest are
@@ -96,6 +108,11 @@ type Options struct {
 
 	// FirstFrameTimeout bounds the wait for the head and the body. Zero: 5 s.
 	FirstFrameTimeout time.Duration
+	// WaitingTimeout bounds the wait for the head of a socket opened at Prefix alone. Zero: 1 min.
+	WaitingTimeout time.Duration
+	// MaxWaiting is how many sockets may wait for their head at once; past it one is refused
+	// before the upgrade. Zero: 32.
+	MaxWaiting int
 	// WriteTimeout bounds each message, the wait for room in the window included, so a
 	// client that stopped reading cannot pin a handler. Zero: 30 s.
 	WriteTimeout time.Duration
@@ -113,6 +130,7 @@ type Tunnel struct {
 
 	mu       sync.Mutex
 	draining bool
+	waiting  int // sockets opened at Prefix alone that have not named their stream
 	open     sync.WaitGroup
 }
 
@@ -120,6 +138,12 @@ type Tunnel struct {
 func New(opts Options) *Tunnel {
 	if opts.FirstFrameTimeout == 0 {
 		opts.FirstFrameTimeout = defaultFirstFrameTimeout
+	}
+	if opts.WaitingTimeout == 0 {
+		opts.WaitingTimeout = defaultWaitingTimeout
+	}
+	if opts.MaxWaiting == 0 {
+		opts.MaxWaiting = defaultMaxWaiting
 	}
 	if opts.WriteTimeout == 0 {
 		opts.WriteTimeout = defaultWriteTimeout
@@ -154,16 +178,29 @@ func (t *Tunnel) Drain(ctx context.Context) error {
 	}
 }
 
-// enter counts a tunnel in; false once draining. Under the lock, so that no Add can race
-// Drain's Wait.
-func (t *Tunnel) enter() bool {
+// enter counts a tunnel in, and a waiting one among the waiting; false once draining, or with
+// MaxWaiting waiting. Under the lock, so that no Add can race Drain's Wait.
+func (t *Tunnel) enter(waiting bool) (bool, string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.draining {
-		return false
+		return false, "shutting down"
+	}
+	if waiting {
+		if t.waiting >= t.opts.MaxWaiting {
+			return false, "too many waiting sockets"
+		}
+		t.waiting++
 	}
 	t.open.Add(1)
-	return true
+	return true, ""
+}
+
+// named counts a waiting socket out of the waiting: it has named its stream, or gone.
+func (t *Tunnel) named() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.waiting--
 }
 
 // ServeHTTP checks the upgrade and serves the tunnel. Origin comes first and needs no
@@ -179,15 +216,26 @@ func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	origin := origins[0]
 	proc, ok := procedure(r.URL)
-	if !ok {
+	waiting := !ok && r.URL.Path == Prefix && r.URL.RawPath == "" && r.URL.RawQuery == ""
+	if !ok && !waiting {
 		http.NotFound(w, r)
 		return
 	}
-	if !t.enter() {
-		http.Error(w, "shutting down", http.StatusServiceUnavailable)
+	if ok, why := t.enter(waiting); !ok {
+		http.Error(w, why, http.StatusServiceUnavailable)
 		return
 	}
 	defer t.open.Done()
+	// A waiting socket leaves the waiting once it has named its stream, or however it ends: a
+	// refused upgrade too, or MaxWaiting of those would stop every waiting socket for good.
+	stillWaiting := waiting
+	leave := func() {
+		if stillWaiting {
+			stillWaiting = false
+			t.named()
+		}
+	}
+	defer leave()
 	// InsecureSkipVerify only because Origin has passed AllowOrigin above: the library's
 	// own check passes an empty Origin and refuses wails://localhost, the production page.
 	hj := &hijackCapture{ResponseWriter: w}
@@ -197,10 +245,23 @@ func (t *Tunnel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = c.CloseNow() }()
 	c.SetReadLimit(readLimit)
+	start := time.Now()
+	var named *head
+	if waiting {
+		h, err := t.awaitStream(r, c, hj.conn)
+		leave()
+		if err != nil {
+			// One that was never used says nothing: the GUI lets them go all day.
+			if errors.Is(err, errBadRequest) {
+				t.opts.Log.Info("tunnel closed", "origin", origin, "reason", "no request")
+			}
+			return
+		}
+		proc, named = h.stream, &h
+	}
 	log := t.opts.Log.With("procedure", proc, "origin", origin)
 	log.Info("tunnel open")
-	start := time.Now()
-	reason, cause := t.serve(r, c, hj.conn, proc, origin)
+	reason, cause := t.serve(r, c, hj.conn, proc, origin, named)
 	attrs := []any{"reason", reason, "dur", time.Since(start).Round(time.Millisecond).String()}
 	if cause != nil {
 		attrs = append(attrs, "err", cause.Error())
@@ -222,16 +283,22 @@ func (h *hijackCapture) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return c, rw, err
 }
 
-// procedure is the one value everything downstream uses: the path of the server-streaming
-// procedure u names, or false. Only a name the generated code registered passes, so no
-// path reaches another route, and a unary or client-streaming procedure stops here, before
-// the upgrade: unary calls stay on HTTP, and a client stream's later messages would never be
-// read. Anything percent-encoded is refused rather than decoded into a name.
+// procedure is the server-streaming procedure u names (serverStream), or false. Anything
+// percent-encoded is refused rather than decoded into a name.
 func procedure(u *url.URL) (string, bool) {
 	name, ok := strings.CutPrefix(u.Path, Prefix)
 	if !ok || u.RawPath != "" || u.RawQuery != "" {
 		return "", false
 	}
+	return serverStream(name)
+}
+
+// serverStream is the one value everything downstream uses: the path of the server-streaming
+// procedure name names, from a socket's path or a waiting one's head, or false. Only a name the
+// generated code registered passes, so no path reaches another route, and a unary or
+// client-streaming procedure stops here: unary calls stay on HTTP, and a client stream's later
+// messages would never be read.
+func serverStream(name string) (string, bool) {
 	service, method, ok := strings.Cut(name, "/")
 	if !ok {
 		return "", false
@@ -251,6 +318,21 @@ func procedure(u *url.URL) (string, bool) {
 	return "/" + name, true
 }
 
+// awaitStream reads a waiting socket's head, up to WaitingTimeout: errBadRequest for a bad one,
+// any other error for one that never came, and either way the socket is closed.
+func (t *Tunnel) awaitStream(r *http.Request, c *websocket.Conn, conn net.Conn) (head, error) {
+	ctx, cancel := context.WithTimeout(r.Context(), t.opts.WaitingTimeout)
+	defer cancel()
+	h, err := readHead(ctx, c, true)
+	if err != nil {
+		read, stopRead := context.WithCancel(context.Background())
+		defer stopRead()
+		go readUntilGone(read, c, func([]byte) bool { return false }, func(error) {})
+		t.hangUp(c, conn, websocket.StatusPolicyViolation, "bad request", stopRead)
+	}
+	return h, err
+}
+
 // serve runs one accepted tunnel and says how it ended, and for "client gone" what failed.
 //
 // The socket must outlive the handler's context, or the end of the stream is lost at
@@ -258,13 +340,23 @@ func procedure(u *url.URL) (string, bool) {
 // which closes the socket when it ends, is detached from r's, and so are writes
 // (response.send). The client going cancels the handler; the handler's context ending does
 // not touch the socket.
-func (t *Tunnel) serve(r *http.Request, c *websocket.Conn, conn net.Conn, proc, origin string) (string, error) {
+func (t *Tunnel) serve(r *http.Request, c *websocket.Conn, conn net.Conn, proc, origin string, named *head) (string, error) {
 	read, stopRead := context.WithCancel(context.Background())
 	defer stopRead()
 
 	first, cancelFirst := context.WithTimeout(r.Context(), t.opts.FirstFrameTimeout)
 	defer cancelFirst()
-	header, body, err := readRequest(first, c)
+	var err error
+	if named == nil {
+		var h head
+		h, err = readHead(first, c, false)
+		named = &h
+	}
+	var body []byte
+	if err == nil {
+		body, err = readBody(first, c)
+	}
+	header := named.header
 	if err != nil {
 		// A deadline or an oversized message has only sent the close frame: the socket is
 		// still open, and hangUp ends it.
@@ -511,35 +603,56 @@ func (t *Tunnel) hangUp(c *websocket.Conn, conn net.Conn, code websocket.StatusC
 // client sent: the head holds the token.
 var errBadRequest = errors.New("malformed tunnel request")
 
-// readRequest reads the head and the body.
-func readRequest(ctx context.Context, c *websocket.Conn) (http.Header, []byte, error) {
+// head is a request's first message: its forwarded headers, and for a waiting socket the
+// stream it names.
+type head struct {
+	header http.Header
+	stream string
+}
+
+// readHead reads the head. A waiting socket's names its stream, and any other's may not, so
+// that no head can say something else than its path.
+func readHead(ctx context.Context, c *websocket.Conn, waiting bool) (head, error) {
 	typ, raw, err := c.Read(ctx)
 	if err != nil {
-		return nil, nil, err
+		return head{}, err
 	}
 	if typ != websocket.MessageText {
-		return nil, nil, errBadRequest
+		return head{}, errBadRequest
 	}
-	var head struct {
-		Headers map[string]string `json:"headers"`
+	var h struct {
+		Headers   map[string]string `json:"headers"`
+		Procedure *string           `json:"procedure"`
 	}
-	if json.Unmarshal(raw, &head) != nil {
-		return nil, nil, errBadRequest
+	if json.Unmarshal(raw, &h) != nil || (h.Procedure != nil) != waiting {
+		return head{}, errBadRequest
 	}
-	header, err := allowedHeaders(head.Headers)
+	var stream string
+	if waiting {
+		var ok bool
+		if stream, ok = serverStream(*h.Procedure); !ok {
+			return head{}, errBadRequest
+		}
+	}
+	header, err := allowedHeaders(h.Headers)
 	if err != nil {
-		return nil, nil, err
+		return head{}, err
 	}
+	return head{header, stream}, nil
+}
+
+// readBody reads the body.
+func readBody(ctx context.Context, c *websocket.Conn) ([]byte, error) {
 	c.SetReadLimit(bodyLimit)
 	typ, body, err := c.Read(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	c.SetReadLimit(readLimit)
 	if typ != websocket.MessageBinary {
-		return nil, nil, errBadRequest
+		return nil, errBadRequest
 	}
-	return header, body, nil
+	return body, nil
 }
 
 // allowedHeaders keeps the head's forwarded headers. Two spellings of one name are refused:

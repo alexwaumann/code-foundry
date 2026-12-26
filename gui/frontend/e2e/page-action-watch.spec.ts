@@ -3,6 +3,7 @@ import { devPlugin } from "./devPlugin";
 import { CF, mockPost, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, seedLayout, threadTab } from "./shell";
+import { routeStream } from "./streams";
 
 /**
  * What a page's code finds on the page right after it awaited an action: what the action changed,
@@ -64,9 +65,8 @@ async function openPage(page: Page, kind: string, params: Record<string, string>
  */
 async function valuesLast(page: Page) {
   let held: (() => void)[] | undefined;
-  await page.routeWebSocket(/\.DataService\/Watch$/, (window) => {
-    window.connectToServer().onMessage((message) => {
-      const send = () => { window.send(message); };
+  await routeStream(page, "DataService/Watch", (stream) => {
+    stream.pass((_message, send) => {
       if (held) held.push(send);
       else send();
     });
