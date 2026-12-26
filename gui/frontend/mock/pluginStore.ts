@@ -218,10 +218,33 @@ const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>
 };
 export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
 
+/** Built-ins written but not yet the app's: builtin.go adds a kind when its package replaces the
+ * original. POST /__mock/built-ins?on=projects makes one the app's own for its specs, as the switch will. */
+const comingBuiltIns: Readonly<Record<string, { package: string; surface: string }>> = {
+  projects: { package: "projects", surface: "page" },
+};
+
+/** A kind that is neither the app's built-in nor a coming one: a spec that names it has a typo. */
+function unknownKind(kinds: readonly string[], known: Readonly<Record<string, unknown>>): void {
+  const unknown = kinds.filter((kind) => !Object.hasOwn(known, kind));
+  if (unknown.length > 0) throw new Error(`no built-in for ${unknown.join(", ")}: the kinds are ${Object.keys(known).join(", ")}`);
+}
+
 /** The app as it was before these views had built-ins (POST /__mock/built-ins?off=prs,pr): the specs of
  * the originals that the app keeps for the user's trial draw them so. The reset puts them back. */
 export function builtInsOff(kinds: readonly string[]): void {
+  unknownKind(kinds, { ...appBuiltIns, ...comingBuiltIns });
   for (const kind of kinds) Reflect.deleteProperty(mockBuiltIns, kind);
+}
+
+/** The app as it will be once these views have built-ins (POST /__mock/built-ins?on=projects); the
+ * store then lists their packages (MockPlugins.builtInsChanged). The reset takes them away. */
+export function builtInsOn(kinds: readonly string[]): void {
+  unknownKind(kinds, comingBuiltIns);
+  for (const kind of kinds) {
+    const b = comingBuiltIns[kind];
+    if (b) mockBuiltIns[kind] = { ...b };
+  }
 }
 
 export function resetBuiltIns(): void {
@@ -619,6 +642,18 @@ export class MockPlugins {
     this.secrets = seedSecrets();
     this.logBufs = new Map(seed.plugins.map((p) => [p.name, seedLog(p)]));
     this.dataDirs = new Set(["hello"]);
+  }
+
+  /** Lists the packages of the built-ins turned on since the reset (builtInsOn) as the seed lists the
+   * app's own, so that they draw by the same path. */
+  builtInsChanged(): void {
+    for (const p of seedPlugins().plugins) {
+      if (p.install?.kind !== "bundled" || this.plugins.has(p.name)) continue;
+      this.plugins.set(p.name, p);
+      this.packaged.set(p.name, p.manifest);
+      this.logBufs.set(p.name, seedLog(p));
+      this.changed(p);
+    }
   }
 
   private later(ms: number, fn: () => void): void {
