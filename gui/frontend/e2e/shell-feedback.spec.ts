@@ -14,7 +14,7 @@ type Draft = { id: string; label: string; params: Record<string, string> };
 
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
-const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
 const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const compose = (draft: string): Tab => ({ id: `t-c-${draft}`, kind: "compose", params: { draft } });
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
@@ -46,7 +46,7 @@ const paneBox = async (page: Page, id: string) => page.locator(`[data-testid="sh
 
 /**
  * The owner's layout: a thread (s-1), a column of a draft over a thread (s-3), a pane with a
- * thread (s-4), s-1's diff, Pull Requests and Projects; one thread (s-5) under the row.
+ * thread (s-4), s-1's diff, Usage and Projects; one thread (s-5) under the row.
  */
 function ownerLayout(active: string): Node {
   return split(
@@ -59,7 +59,7 @@ function ownerLayout(active: string): Node {
       [0.33, 0.33, 0.34],
       pane("p-a", [thread("s-1")]),
       split("s-mid", "col", [0.5, 0.5], pane("p-cmp", [compose("d-1")]), pane("p-b", [thread("s-3")])),
-      pane("p-c", [thread("s-4"), diff("s-1"), prs, projects], active),
+      pane("p-c", [thread("s-4"), diff("s-1"), usage, projects], active),
     ),
     pane("p-d", [thread("s-5")]),
   );
@@ -87,7 +87,7 @@ test("at the minimum width, the middle column folds whole instead of being drawn
 });
 
 test("a row too short for its panes folds them to horizontal strips", async ({ page }) => {
-  await seed(split("s-root", "col", [0.5, 0.5], split("s-row", "row", [0.5, 0.5], pane("p-a", [diff("s-1"), thread("s-3")]), pane("p-b", [prs, projects])), pane("p-c", [thread("s-1")])), "p-c", ["t-s-1"]);
+  await seed(split("s-root", "col", [0.5, 0.5], split("s-row", "row", [0.5, 0.5], pane("p-a", [diff("s-1"), thread("s-3")]), pane("p-b", [usage, projects])), pane("p-c", [thread("s-1")])), "p-c", ["t-s-1"]);
   await openShell(page, 1400, 420);
   await expect.poll(() => rails(page)).toEqual(["p-a:horizontal", "p-b:horizontal"]);
   const strip = await page.locator('[data-testid="shell-rail"][data-pane-id="p-a"]').boundingBox();

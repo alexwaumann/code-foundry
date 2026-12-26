@@ -95,8 +95,8 @@ test("cmd+shift+enter shows the pane over the whole grid, the others unmounted; 
 });
 
 test("leaving full screen keeps the keyboard where the user put it, not in the pane a key last moved it to", async ({ page }) => {
-  const prs: Tab = { id: "t-prs", kind: "prs", title: "Pull Requests" };
-  await seed({ t: "split", id: "s-r", dir: "row", kids: [pane("p-1", [prs]), pane("p-2", [diff("s-1")])], sizes: [0.5, 0.5] }, "p-2");
+  const projects: Tab = { id: "t-proj", kind: "projects", title: "Projects" };
+  await seed({ t: "split", id: "s-r", dir: "row", kids: [pane("p-1", [projects]), pane("p-2", [diff("s-1")])], sizes: [0.5, 0.5] }, "p-2");
   await openShell(page);
   // A key moves the focus (and the keyboard) left, then a click puts it back in the diff.
   await paneEl(page, "p-2").getByTestId("shell-pane-body").click({ position: { x: 300, y: 300 } });

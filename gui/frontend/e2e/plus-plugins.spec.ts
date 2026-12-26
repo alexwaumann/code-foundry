@@ -11,9 +11,9 @@ import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
 
 const thread = (id: string) => ({ id: `t-${id}`, kind: "thread", thread: id });
-const prs = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const projects = { id: "t-proj", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Record<string, unknown>[], active = String(tabs[0]?.id)): Node => ({ t: "pane", id, tabs, active });
-const LAYOUT: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-1", [thread("s-1")]), pane("p-2", [prs])], sizes: [0.55, 0.45] };
+const LAYOUT: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-1", [thread("s-1")]), pane("p-2", [projects])], sizes: [0.55, 0.45] };
 
 async function seed(root: Node, focus: string): Promise<void> {
   const state = { v: 1, spaces: [{ id: "sp-main", name: "Main", root, focus, mru: [] }], current_space: "sp-main", default_space: "sp-main" };

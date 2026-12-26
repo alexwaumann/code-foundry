@@ -320,8 +320,8 @@ for (const [name, w, h, stacked, listed, code] of [
     await mockPost("compare/files?count=40");
     await page.setViewportSize({ width: w, height: h });
     if (stacked) {
-      // The diff over the Pull Requests page, in a column right of the thread.
-      const right: Parameters<typeof seedLayout>[0] = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-prs", kind: "prs", title: "Pull Requests" }])], sizes: [0.5, 0.5] };
+      // The diff over the Projects page, in a column right of the thread.
+      const right: Parameters<typeof seedLayout>[0] = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-proj", kind: "projects", title: "Projects" }])], sizes: [0.5, 0.5] };
       await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), right], [0.55, 0.45]), "p-1");
       await openShellApp(page);
       await setPaneSize(page, "p-2", 480);

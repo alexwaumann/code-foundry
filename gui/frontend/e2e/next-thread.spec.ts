@@ -16,7 +16,7 @@ test.beforeEach(async () => {
 
 /** s-3 alone in the left pane (focused), the pull requests in the right one. */
 async function lastThread(): Promise<void> {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-3")]), paneNode("p-2", [{ id: "t-prs", kind: "prs" }])]), "p-1");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-3")]), paneNode("p-2", [{ id: "t-proj", kind: "projects", title: "Projects" }])]), "p-1");
 }
 
 /** The `next` the window sent with the last call of a command. */
