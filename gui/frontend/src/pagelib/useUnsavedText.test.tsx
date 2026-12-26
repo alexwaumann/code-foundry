@@ -26,6 +26,8 @@ async function openPage(disk: Record<string, FakeFile>) {
   /** Hand-ins whose answers are lost: Code Foundry takes them, and the page hears of no answer. */
   // next: the hand-in is taken and its answer lost; untaken: neither reaches Code Foundry.
   const lose = { next: 0, untaken: 0 };
+  /** How long Code Foundry takes to answer a command, by name (ms). */
+  const slow: Record<string, number> = {};
   let texts = 0;
   const fileEtag = (path: string) => disk[path]?.etag() ?? "";
   const stat = (path: string) => ({ ok: true, data: { path, exists: path in disk, dir: false, unsaved: held.has(path), ...(disk[path] && { etag: disk[path].etag(), size: disk[path].size() }) } });
@@ -88,7 +90,7 @@ async function openPage(disk: Record<string, FakeFile>) {
         setTimeout(() => { sdk.deliver("response", { id, result: { ok: false, code: "unavailable", error: "Code Foundry is not running" } }); });
         return;
       }
-      setTimeout(() => { sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result }); });
+      setTimeout(() => { sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result }); }, slow[command] ?? 0);
     }
     if (type !== "cf:view:read") return;
     const h = held.get(target.path);
@@ -100,7 +102,7 @@ async function openPage(disk: Record<string, FakeFile>) {
   });
   sdk.deliver("snapshot", snap);
   return {
-    ...sdk, held, invoked, lose, tell,
+    ...sdk, held, invoked, lose, slow, tell,
     /** Something else writes the file on disk. */
     write(path: string, text: string) { if (disk[path]) disk[path].write(text); else disk[path] = fakeFile(text); tell(path); },
     edits: () => invoked.filter(([c]) => c === "file.edit").map(([, a]) => a.text),
@@ -261,6 +263,41 @@ describe("useUnsavedText", () => {
     expect(page.text("/a")).toBe("two\n");
     expect(page.invoked.map(([c]) => c).slice(-3)).toEqual(["file.write", "file.edit", "file.write"]);
     expect(result.current).toMatchObject({ unsaved: false, failure: null, conflict: null });
+  });
+
+  it("follows a version of the file that came after its save while the save was on its way", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    page.slow["file.write"] = 1500;
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => { saving = result.current.save(); });
+    await soon(() => { expect(page.text("/a")).toBe("two\n"); });
+    // Somebody else writes the file after this save, before its answer comes.
+    page.write("/a", "theirs\n");
+    await rest();
+    expect(result.current.busy).toBe(true);
+    await act(() => saving);
+    expect(result.current).toMatchObject({ text: "theirs\n", unsaved: false, conflict: null, busy: false });
+  });
+
+  it("says that the file moved on when it changed during a save and something was typed meanwhile", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    page.slow["file.write"] = 1500;
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => { saving = result.current.save(); });
+    await soon(() => { expect(page.text("/a")).toBe("two\n"); });
+    type(result, "two\nthree\n");
+    page.write("/a", "theirs\n");
+    await rest();
+    await act(() => saving);
+    expect(result.current).toMatchObject({ unsaved: true, conflict: "changed", busy: false });
   });
 
   it("hands in again a first text that never reached Code Foundry, once it is back", async () => {

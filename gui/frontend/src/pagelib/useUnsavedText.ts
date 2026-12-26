@@ -93,6 +93,8 @@ class Edit {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #chain: Promise<unknown> = Promise.resolve();
   #ended = false;
+  /** The file changed while a save, a discard or the other text was on its way: it is followed once that ends. */
+  #missed = false;
 
   constructor(target: FileTarget, create: boolean) {
     this.#target = target;
@@ -133,9 +135,27 @@ class Edit {
       this.#start();
       return;
     }
-    if (this.#shown.busy) return;
+    if (this.#shown.busy) {
+      this.#missed = true;
+      return;
+    }
+    this.#follow();
+  }
+
+  /** The file is #disk now: nothing typed follows it, and what was typed says that it moved on. */
+  #follow(): void {
+    const disk = this.#disk;
+    if (!disk) return;
     if (!this.#shown.unsaved) this.#over(disk.text, disk.etag, disk.text);
     else this.#set({ conflict: this.#conflictOver() });
+  }
+
+  /** What was on its way is done: a change of the file meanwhile is followed now. */
+  #idle(change: Partial<Shown> = {}): void {
+    this.#set({ ...change, busy: false });
+    if (!this.#missed) return;
+    this.#missed = false;
+    this.#follow();
   }
 
   /** The view is up. The stop is for when it goes: what has not been handed in goes then. */
@@ -170,7 +190,7 @@ class Edit {
     return this.#inTurn(async () => {
       const r = this.#etag !== null && this.#etag !== this.#base ? await client.invoke("file.discard", { ...this.#target, etag: this.#etag }) : null;
       if (r && !r.ok) {
-        this.#set({ busy: false, failure: `Could not drop the edits: ${r.error}` });
+        this.#idle({ failure: `Could not drop the edits: ${r.error}` });
         return { ok: false, code: r.code, error: r.error };
       }
       this.#etag = this.#sent = null;
@@ -195,7 +215,7 @@ class Edit {
         this.#etag = this.#sent = null;
         const disk = this.#disk ?? { etag: "", text: "" };
         this.#over(disk.text, disk.etag, disk.text);
-      } else this.#set({ busy: false, failure: `Could not take the other text: ${r.error}` });
+      } else this.#idle({ failure: `Could not take the other text: ${r.error}` });
     });
   };
 
@@ -206,11 +226,11 @@ class Edit {
       if (r.ok) this.#etag = r.data.etag;
       else if (r.code === "not-found") this.#etag = null;
       else {
-        this.#set({ busy: false, failure: `Could not hand the text in: ${r.error}` });
+        this.#idle({ failure: `Could not hand the text in: ${r.error}` });
         return;
       }
       this.#sent = null;
-      this.#set({ behind: false, busy: false });
+      this.#idle({ behind: false });
       await this.#handIn();
     });
   };
@@ -241,6 +261,8 @@ class Edit {
     this.#baseText = baseText;
     this.#doc = text;
     const unsaved = baseText === null || text !== baseText;
+    // It starts on the file as it is now, or says that it moved on.
+    this.#missed = false;
     this.#set({ text, unsaved, behind: false, conflict: unsaved ? this.#conflictOver() : null, failure: null, busy: false, revision: this.#shown.revision + 1 });
   }
 
@@ -307,24 +329,26 @@ class Edit {
     return this.#inTurn(async () => {
       if (tell && saved) {
         const r = await client.invoke("file.write", { ...this.#target, tell, saved: true });
-        this.#set({ busy: false });
+        this.#idle();
         return r;
       }
       let text = this.#doc;
       const making = this.#create && this.#base === "";
       if (!over && !this.#shown.unsaved && !making) {
-        this.#set({ busy: false });
+        this.#idle();
         return { ok: true, data: null };
       }
       const handedIn = async () => {
         if (await this.#handIn()) return true;
-        this.#set({ busy: false });
+        this.#idle();
         return false;
       };
       const notHandedIn = () => failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#shown.failure ?? "the text could not be handed in"));
       if (!(await handedIn())) return notHandedIn();
       const disk = this.#disk;
       const how = over ? (disk?.etag ? { etag: disk.etag } : { create: true }) : this.#base === "" ? { create: true } : {};
+      // The file as it was known when the save went: what file() hears after it is newer.
+      let sentOn = disk;
       const write = () => client.invoke("file.write", { ...this.#target, ...how, ...(tell && { tell }) });
       let r = await write();
       if (!r.ok && r.code === "changed") {
@@ -333,7 +357,7 @@ class Edit {
         if (stat.ok) this.#disk = { etag: stat.data.exists ? (stat.data.etag ?? "") : "", text: this.#disk?.text ?? "" };
         const conflict = this.#conflictOver();
         if (conflict) {
-          this.#set({ busy: false, conflict });
+          this.#idle({ conflict });
           return r;
         }
         // Or it is, and Code Foundry let go of the text since it was handed in: it restarted
@@ -341,23 +365,28 @@ class Edit {
         this.#sent = null;
         text = this.#doc;
         if (!(await handedIn())) return notHandedIn();
+        sentOn = this.#disk;
         r = await write();
       }
       if (r.ok) {
         const etag = r.data?.etag ?? this.#base;
+        // Another version of the file than this save's came after it.
+        const seen = this.#disk;
+        const after = seen && seen !== sentOn && seen.etag !== etag ? seen : null;
         this.#etag = this.#sent = null;
         this.#base = etag;
         this.#baseText = text;
-        this.#disk = { etag, text };
+        this.#disk = after ?? { etag, text };
+        this.#missed = after !== null;
         // What was typed while it saved goes in over the saved version.
         const unsaved = this.#doc !== text;
-        this.#set({ unsaved, conflict: null, failure: null, busy: false });
+        this.#idle({ unsaved, conflict: null, failure: null });
         if (unsaved) this.change(this.#doc);
         return r;
       }
       // Code Foundry let go of it once more: the next save hands it in again.
       if (r.code === "changed") this.#sent = null;
-      this.#set({ busy: false, failure: `Could not save: ${r.error}` });
+      this.#idle({ failure: `Could not save: ${r.error}` });
       return r;
     });
   }
