@@ -191,6 +191,8 @@ type Surfaces interface {
 	MountedPage(req FrontendCall) (open context.Context, err error)
 	// PrefetchData reads ahead for the next page that reads the same.
 	PrefetchData(ctx context.Context, c DataCall) error
+	// PackageAhead is the package part of the surface's page, for a document loaded before its tab.
+	PackageAhead(plugin, surface string) (*FrontendPage, error)
 	// PageCredential looks up metadata or saves a native editor submission.
 	PageCredential(ctx context.Context, req PageCredentialRequest) (PageCredentialInfo, error)
 	// PagePlugin names the plugin of a page a window shows now, from the shell's binding.

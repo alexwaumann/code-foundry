@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { closeDocument, leaveDocument, leavesFor, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
+import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
 import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
@@ -276,9 +277,11 @@ export function NativePage(props: ({
     const left = group && !current.current.fresh ? takeDocument(group) : undefined;
     // A package's page starts in the window's spare view, if one is up. It loads its own document
     // there as in a new view.
-    const spare = !left && srcDoc !== undefined && packageSession ? takeSpare() : undefined;
+    // Or in the document that a press loaded for this tab (pagePreload.ts).
+    const preloaded = !left && !current.current.fresh && srcDoc !== undefined && packageSession ? takePreloaded(srcDoc, packageSession) : undefined;
+    const spare = !left && !preloaded && srcDoc !== undefined && packageSession ? takeSpare() : undefined;
     spareBusy();
-    const doc = left ?? spare ?? newDocument();
+    const doc = left ?? preloaded ?? spare ?? newDocument();
     const { id } = doc;
     docId.current = id;
     // The document can go on with another tab, where this one has nothing to say to it.
@@ -367,9 +370,10 @@ export function NativePage(props: ({
     const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
       srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
     };
-    if (!left) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background, ...(spare && { take: true }) });
+    const given = left ?? preloaded;
+    if (!given) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background, ...(spare && { take: true }) });
     // Once the tab has rendered with it.
-    else queueMicrotask(() => { if (!gone) left.missed.splice(0).forEach(receive); });
+    else queueMicrotask(() => { if (!gone) given.missed.splice(0).forEach(receive); });
     return () => {
       clearTimeout(timer);
       window.removeEventListener("cf-page-view", receive);
@@ -425,6 +429,10 @@ export function NativePage(props: ({
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);
+  // A document that was loaded before its tab, or kept from another, has another name or none.
+  useLayoutEffect(() => {
+    send.current?.({ type: "label", name: props.name });
+  }, [props.name]);
   return (
     <div
       ref={slot}

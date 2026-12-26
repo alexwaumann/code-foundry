@@ -108,6 +108,17 @@ func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *conn
 	if err := h.needSurfaces(); err != nil {
 		return err
 	}
+	window := capability.CallerFromContext(ctx).Window
+	if r.GetAhead() {
+		if !window {
+			return errNotWindow
+		}
+		return h.sendAhead(r, stream)
+	}
+	held := ""
+	if window {
+		held = r.GetHeldPackage()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // releases the watcher if Send fails
 	ref := surfaceRefFromProto(r)
@@ -140,6 +151,10 @@ func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *conn
 			}
 			beat.Reset()
 			if msg := surfaceUpdateToProto(u); msg != nil {
+				// The window holds this package's files (its load ahead, or an earlier page of it).
+				if f := msg.GetView().GetFrontend(); f != nil && held != "" && f.GetPackageSession() == held {
+					f.Files = nil
+				}
 				if err := stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Plugin{Plugin: msg}}); err != nil {
 					return err
 				}
@@ -330,4 +345,16 @@ func (h *Plugin) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequ
 		return nil, pluginError(err)
 	}
 	return connect.NewResponse(&v1.SurfaceActResponse{Version: ver}), nil
+}
+
+// sendAhead sends the package part of the surface's page, for the window to load before its tab
+// exists: the surface's entry, the package's files and its session, then the stream ends. It has
+// no instance, version, binding, model, reads or context, and opens nothing in the daemon.
+func (h *Plugin) sendAhead(r *v1.SurfaceRef, stream *connect.ServerStream[v1.OpenPageResponse]) error {
+	p, err := h.surfaces.PackageAhead(r.GetPlugin(), r.GetSurface())
+	if err != nil {
+		return pluginError(err)
+	}
+	view := &v1.SurfaceView{Frontend: &v1.FrontendPage{PackageSession: p.PackageSession, Entry: p.Entry, Files: assetsToProto(p.Files)}}
+	return stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Plugin{Plugin: &v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_View{View: view}}}})
 }

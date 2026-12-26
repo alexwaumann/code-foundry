@@ -4,6 +4,7 @@ import { prefetchResource } from "@/api/plugin";
 import { threadOfTarget, type TabTarget } from "@/shell/host";
 import { pullRequestDetailResource, usePollStore } from "./gh";
 import { getViewChoice, pageSurface } from "./pluginViews";
+import { preloadFor } from "@/components/page/pagePreload";
 import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefetch } from "./prefetch";
 
 /**
@@ -109,6 +110,8 @@ export function armPrefetch(key: string, el: Element | null = null, opens: TabTa
 /** The pointer pressed key's row, the surest sign of what opens next: it is read now, with no dwell. */
 export function pressPrefetch(key: string, opens: TabTarget = "current"): void {
   disarmPrefetch(key);
+  // Its tab's page document loads now (pagePreload.ts).
+  preloadFor(DETAIL);
   prefetch(key, opens);
 }
 

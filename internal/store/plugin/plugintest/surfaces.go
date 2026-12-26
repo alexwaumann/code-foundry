@@ -31,6 +31,7 @@ type Surfaces struct {
 	// Mount is MountedPage; nil keeps every page mounted.
 	Mount       func(plugin.FrontendCall) (context.Context, error)
 	Prefetch    func(context.Context, plugin.DataCall) error
+	Ahead       func(name, surface string) (*plugin.FrontendPage, error)
 	Preferences func(string, string, *string) (string, error)
 	Shared      func(string, string, *string) (string, error)
 	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
@@ -253,6 +254,14 @@ func (s *Surfaces) PrefetchData(ctx context.Context, c plugin.DataCall) error {
 		return plugin.ErrFailedPrecondition
 	}
 	return s.Prefetch(ctx, c)
+}
+
+// PackageAhead implements plugin.Surfaces: Ahead, or no package.
+func (s *Surfaces) PackageAhead(name, surface string) (*plugin.FrontendPage, error) {
+	if s.Ahead == nil {
+		return nil, plugin.ErrFailedPrecondition
+	}
+	return s.Ahead(name, surface)
 }
 
 // MountedPage implements plugin.Surfaces: Mount, or every page mounted for good.

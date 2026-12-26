@@ -1919,9 +1919,7 @@ export class MockPlugins {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
       if (frontendOnly(p.manifest)) {
         const context = i.told ?? (i.view.threadId ? { threadId: i.view.threadId } : {});
-        const { files, session } = p.install?.kind === "bundled"
-          ? bundledPackage(p.name)
-          : { files: this.deps.diskFiles?.(p.dev ? p.devPath : this.link(p.name)) ?? {}, session: `${p.name}-${String(p.startedAt?.getTime())}` };
+        const { files, session } = this.packageOf(p);
         i.view.extras = { ...pageView(s.entry ?? "", context, session, files), preferencesId: `page:${i.key}` };
         i.view.pageErrors = [];
         i.view.show({ key: s.id, title: s.title, summary: `${displayName(p.manifest)} ${p.manifest.version}` });
@@ -2046,6 +2044,27 @@ export class MockPlugins {
         if (p.state === PluginState.RUNNING) this.openView(i);
       }
     }
+  }
+
+  /** A page package's files and session, which every page of it shares. */
+  private packageOf(p: MockPlugin): { files: Record<string, Uint8Array>; session: string } {
+    return p.install?.kind === "bundled"
+      ? bundledPackage(p.name)
+      : { files: this.deps.diskFiles?.(p.dev ? p.devPath : this.link(p.name)) ?? {}, session: `${p.name}-${String(p.startedAt?.getTime())}` };
+  }
+
+  /**
+   * PageService.Open with `ahead` (api.Plugin.sendAhead): the package part of the surface's page,
+   * for a document loaded before its tab, and nothing opened.
+   */
+  ahead(ref: SurfaceRef): SurfaceUpdateInit {
+    const p = this.plugins.get(ref.plugin);
+    if (p?.state !== PluginState.RUNNING || !frontendOnly(p.manifest)) throw new ConnectError(`${ref.plugin} has no running page package`, Code.FailedPrecondition);
+    const s = p.manifest.surfaces.find((x) => x.id === ref.surface);
+    if (!s) throw new ConnectError(`${ref.plugin} has no surface ${goQuote(ref.surface)}`, Code.FailedPrecondition);
+    const { files, session } = this.packageOf(p);
+    const f = pageView(s.entry ?? "", {}, session, files).frontend;
+    return { update: { case: "view", value: { frontend: { entry: f?.entry, files: f?.files, packageSession: f?.packageSession } } } };
   }
 
   /** PageService.Open of a plugin's view: the state, the view when there is one, then every update. */

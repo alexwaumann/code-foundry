@@ -522,6 +522,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if ([type isEqual:@"close"]) [self leavePage:page];
             else if ([type isEqual:@"evict"]) [self evictPage:page];
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
+            // The tab's name, for a document that was loaded before its tab or kept from another.
+            else if ([type isEqual:@"label"] && page.direct && [packet[@"name"] isKindOfClass:NSString.class]) page.accessibilityLabel = packet[@"name"];
             else if ([type isEqual:@"shell"] && hasKeyboard(page)) {
                 page.entered = NO;
                 page.lastInput = 0;

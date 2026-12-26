@@ -626,7 +626,8 @@ function routes(base: ConnectRouter): void {
       // A self-contained page's document, a held view of an HTML page, or a plugin's view (internal/api/page_open.go).
       open: (req, ctx) => {
         const page = req.page;
-        if (page.case === "plugin") return tracked("PageService/Open", pluginView(world.plugins.watch(page.value, ctx.signal)));
+        if (page.case === "plugin" && page.value.ahead) return pluginView((async function* () { yield await Promise.resolve(world.plugins.ahead(page.value)); })());
+        if (page.case === "plugin") return tracked("PageService/Open", pluginView(world.plugins.watch(page.value, ctx.signal), page.value.heldPackage));
         if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
         if (page.value.viewId) return tracked("PageService/Open", holdArtifact(world, page.value, ctx.signal));
         if (!page.value.documentId) throw new ConnectError("a page's document_id, or a view_id to hold the view", Code.InvalidArgument);
@@ -898,9 +899,15 @@ function bump(name: string, by: number): void {
   else openStreams.delete(name);
 }
 
-/** A plugin's view as PageService.Open sends it. */
-async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>) {
-  for await (const value of updates) yield { update: { case: "plugin" as const, value } };
+/** A plugin's view as PageService.Open sends it: without the files of the package that the window holds. */
+async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>, held = "") {
+  for await (const value of updates) {
+    const v = value.update?.case === "view" ? value.update.value : undefined;
+    const f = v?.frontend;
+    // A copy: the view is the instance's, which other streams send whole.
+    const sent = v && f && held && f.packageSession === held ? ({ ...value, update: { case: "view", value: { ...v, frontend: { ...f, files: {} } } } } as SurfaceUpdateInit) : value;
+    yield { update: { case: "plugin" as const, value: sent } };
+  }
 }
 
 /** A stream whose first step may throw a command error: mapped to its Connect code, like guard. */

@@ -1,3 +1,4 @@
+import { preloadAnswered, preloadFor } from "@/components/page/pagePreload";
 import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
@@ -688,6 +689,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
       const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command), handsIn };
       calls.current.set(seq, call);
+      // An act that opens a tab: its page's document loads now, if the press did not start it.
+      if (call.navigates) preloadFor(command);
       const acts = readOnly || !allows() ? undefined : gesture.start();
       // A read (a watch has returned above) holds the press it came within until it answers.
       const held = readOnly ? gesture.hold(port.press()) : undefined;
@@ -708,6 +711,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle);
       void promise
         .then(async result => {
+          if (call.navigates) preloadAnswered(command, result.ok);
           declined = !result.ok && result.code === "declined";
           // A view's editor hands the user's unsaved text in as the window's does: the window follows.
           if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
@@ -731,6 +735,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             void followRevert(request, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
+          if (call.navigates) preloadAnswered(command, false);
           if (call.left) tellEnd(command, provider ?? caller ?? page.title, pageFailure(err));
           else if (!controller.signal.aborted) respond(pageFailure(err));
         })

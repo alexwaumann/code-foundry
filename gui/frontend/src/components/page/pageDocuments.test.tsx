@@ -62,7 +62,9 @@ it("is hidden at once, and goes on with the next tab as it is", async () => {
   await act(async () => { await Promise.resolve(); });
   expect(onMessage.mock.calls).toEqual([[{ origin: "null", data: "late" }]]);
   expect(said("mount")).toEqual([id]);
-  expect(packets.slice(before).map((p) => p.type)).toEqual(["layout", "theme"]);
+  // The next tab gives it its theme and its own name.
+  expect(packets.slice(before).map((p) => p.type)).toEqual(["layout", "theme", "label"]);
+  expect(packets.at(-1)).toMatchObject({ type: "label", name: "b" });
   // The tab it had has nothing more to say to it, and its bridge is known to work.
   const sent = packets.length;
   old?.post("late", "*");

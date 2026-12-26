@@ -2084,7 +2084,14 @@ type SurfaceRef struct {
 	// The layout tab that the window opens it in. Only the window's own credential is heard: a
 	// File tab's file that pages may not read opens only in the tab that the user showed it in
 	// (file.show), and is refused with FileNotShown in any other.
-	TabId         string `protobuf:"bytes,6,opt,name=tab_id,json=tabId,proto3" json:"tab_id,omitempty"`
+	TabId string `protobuf:"bytes,6,opt,name=tab_id,json=tabId,proto3" json:"tab_id,omitempty"`
+	// Only the window's, for a page document loaded before its tab exists: the stream sends the
+	// package part of the page this surface draws (its entry, the package's files and session) and
+	// ends. It opens nothing, so nothing can be called with it until a tab opens the surface.
+	Ahead bool `protobuf:"varint,7,opt,name=ahead,proto3" json:"ahead,omitempty"`
+	// Only the window's: the package session whose files it holds. A view of that session comes
+	// without its files.
+	HeldPackage   string `protobuf:"bytes,8,opt,name=held_package,json=heldPackage,proto3" json:"held_package,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2157,6 +2164,20 @@ func (x *SurfaceRef) GetTarget() string {
 func (x *SurfaceRef) GetTabId() string {
 	if x != nil {
 		return x.TabId
+	}
+	return ""
+}
+
+func (x *SurfaceRef) GetAhead() bool {
+	if x != nil {
+		return x.Ahead
+	}
+	return false
+}
+
+func (x *SurfaceRef) GetHeldPackage() string {
+	if x != nil {
+		return x.HeldPackage
 	}
 	return ""
 }
@@ -4393,7 +4414,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x0eregistry_epoch\x18\x06 \x01(\x04H\x00R\rregistryEpochB\a\n" +
 	"\x05event\"B\n" +
 	"\x0ePluginSnapshot\x120\n" +
-	"\aplugins\x18\x01 \x03(\v2\x16.codefoundry.v1.PluginR\aplugins\"\xbe\x01\n" +
+	"\aplugins\x18\x01 \x03(\v2\x16.codefoundry.v1.PluginR\aplugins\"\xf7\x01\n" +
 	"\n" +
 	"SurfaceRef\x12\x16\n" +
 	"\x06plugin\x18\x01 \x01(\tR\x06plugin\x12\x18\n" +
@@ -4401,7 +4422,9 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\acontext\x18\x03 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12\x1a\n" +
 	"\binstance\x18\x04 \x01(\tR\binstance\x12\x16\n" +
 	"\x06target\x18\x05 \x01(\tR\x06target\x12\x15\n" +
-	"\x06tab_id\x18\x06 \x01(\tR\x05tabId\"\xf4\x01\n" +
+	"\x06tab_id\x18\x06 \x01(\tR\x05tabId\x12\x14\n" +
+	"\x05ahead\x18\a \x01(\bR\x05ahead\x12!\n" +
+	"\fheld_package\x18\b \x01(\tR\vheldPackage\"\xf4\x01\n" +
 	"\fSurfaceState\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x122\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x1c.codefoundry.v1.SurfacePhaseR\x05phase\x12\x18\n" +

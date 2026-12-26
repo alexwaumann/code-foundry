@@ -192,6 +192,9 @@ export function installBrowserPageViews(): void {
       case "shell":
         if (document.activeElement === doc.frame) doc.frame.blur();
         break;
+      case "label":
+        doc.frame.setAttribute("aria-label", p.name ?? "");
+        break;
       case "close":
         close(doc);
         break;
