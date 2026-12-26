@@ -179,6 +179,9 @@ func TestPluginLogLineIsPublishedAtOnce(t *testing.T) {
 	if _, err := m.Enable(t.Context(), "teach", true); err != nil {
 		t.Fatal(err)
 	}
+	// Enable returns before the plugin has started, and its start line, written as it starts,
+	// would otherwise come after the line this test reads.
+	e.waitState("teach", plugin.StateRunning)
 	sub := bus.Subscribe[plugin.Logged](e.opts.Bus, 64)
 	defer sub.Close()
 	if _, err := m.SetSkill(t.Context(), "teach", "teach-setup", false); err != nil {
