@@ -6,9 +6,9 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 
 | | Today | Target |
 | --- | --- | --- |
-| Internal names | 86 planned (22 commands are marked internal today) | 67 |
-| Internal arguments | 30 | about 13 |
-| RPCs | 56 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
+| Internal names | 85 commands are marked internal | 69, the list in PLUGIN-ACTIONS |
+| Internal arguments | 28, of 20 names | about 13 |
+| RPCs | 53 | 45: the pull request and diff views' own (`Gh.*` and the compare RPCs of `Project`) go with their originals, but a file's contents and a patch keep theirs |
 
 ## The rule: one way in
 
@@ -82,32 +82,31 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    environments and secrets, on `plugin.list`, `plugin.logs`, `plugin.search` (which now says the installed version) and
    `plugin.secrets.list` (which now says the origin a secret may go to), and a click in a plugin's page, on `plugin.act`
    with the window's own `instance` (70 to 64).
-4. **With the requests to the user:** the page bridge goes from 20 RPCs to 9, and the three ways in which a page acts become
-   one (below). Done: a page's watches, of either kind, on `Data.Watch`, `Data.Change` and `Data.Settle` (64 to 63); what a page
-   keeps, its fetches, a plugin page's errors and its backend, on `Page.Store`, `Page.Fetch`, `Page.Report` and
-   `Page.Backend` (63 to 60); a page's secrets on `Page.Credential` (60 to 59); a page that is shown, of either kind, on
-   `Page.Open` (59 to 57); a page's one-shot reads, of either kind, by name on `Command.Invoke` with its `PageRef` (57 to
-   56); a page's acts, by name on `Command.Invoke` with the gesture, and the user's answer to what one asks there, which
-   `cf.run` makes: it runs a plugin's own commands and nothing else (56).
+4. **Done, with the requests to the user:** the page bridge went from 20 RPCs to 9, and the three ways in which a page acts
+   became one (below). A page's watches, what it keeps, its fetches, a plugin page's errors and backend, and its secrets
+   (#1572, 64 to 59); a page that is shown, of either kind, on `Page.Open` (#1578, 59 to 57); a page's one-shot reads by name
+   on `Command.Invoke` with its `PageRef` (#1586, 57 to 56); a page's acts on `Command.Invoke` with the gesture, and the
+   user's answer to what one asks (#1591), which `cf.run` (#1596), `cf.invoke` (#1603, 56 to 54) and `cfView.invoke` (#1608,
+   54 to 53) make.
 5. **With each built-in view:** its own RPCs go when the original does.
 
 ## The page bridge
 
-Planned, one pull request at a time; each row says when it is built.
+Built (#1572 to #1608).
 
 The nine RPCs that stay take one `PageRef`, which only the window's credential may give: an HTML page (its path, and the
 artifact and document of a self-contained one) or a plugin's page as it is mounted (instance, binding, version and tab).
 
-| RPC | Was | Built |
+| RPC | Was | Pull request |
 | --- | --- | --- |
-| `Data.Watch`, `Data.Change`, `Data.Settle` | `Page.WatchArtifactResources`, `Plugin.WatchFrontendResources`, `Plugin.ChangePageWatches`, `Plugin.SettlePageWatches` | yes |
-| `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | yes |
-| `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | yes |
-| `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | yes |
-| `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | yes |
-| `Command.Invoke` with a `PageRef`: a page's read by name | `Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend` | yes |
-| `Plugin.PrefetchResource` with a `PageRef`: a page's own read ahead | the `prefetch` of both | yes |
-| `Command.Invoke` with a `PageRef` and the gesture: a page's act; with an `answer`, the user's answer to the page's question | `Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`, and the acts and approvals of `Plugin.CallFrontend` | yes |
+| `Data.Watch`, `Data.Change`, `Data.Settle` | `Page.WatchArtifactResources`, `Plugin.WatchFrontendResources`, `Plugin.ChangePageWatches`, `Plugin.SettlePageWatches` | #1572 |
+| `Page.Store` | `Page.PageStorage`, `Page.SetPageStorage`, `Plugin.PagePreferences` | #1572 |
+| `Page.Fetch`, `Page.Report`, `Page.Backend` | the two `ProxyFetch`, `Plugin.ReportPageErrors`, `Plugin.RequestPageBackend` | #1572 |
+| `Page.Credential` | `Page.ArtifactCredential`, `Plugin.PageCredential` | #1572 |
+| `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | #1578 |
+| `Command.Invoke` with a `PageRef`: a page's read by name | `Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend` | #1586 |
+| `Plugin.PrefetchResource` with a `PageRef`: a page's own read ahead | the `prefetch` of both | #1586 |
+| `Command.Invoke` with a `PageRef` and the gesture: a page's act; with an `answer`, the user's answer to the page's question | `Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`, and the acts and approvals of `Plugin.CallFrontend` | #1591, #1596, #1603, #1608 |
 
 A call with a `PageRef` and no gesture is a read, and a name that is no read for its page is refused. With the gesture it is
 an act, which takes `args_json` through the encoder of `cf.invoke`, so that an unknown key or a wrong type is refused before
@@ -116,14 +115,14 @@ Every one of the nine but `Page.Open` is refused to a thread.
 
 How a page acts on `Command.Invoke` (`internal/api/page_act.go`, the questions in `page_asks.go`):
 
-| | Built |
+| | |
 | --- | --- |
 | The question | Comes back as `asked` on the act's own response, with every result field empty and the time it ends. It is held in the daemon's memory, bound to its call, and answered on `Command.Invoke` with the same page and an `answer` (its id, and allow or not), which takes no name, arguments or context. Only the window's credential is given it or answers it: it is in no request list, `request.answer` does not find it, and it is not in the bell, the thread's strip or Needs you. An answer works once; another page's, or a second one, is told it is not found. The yes runs exactly the bound call, after the page's trust, its document or mounted version and its thread are checked again: if the thread changed the call is judged again, and if the rest changed nothing runs and the page hears why. If the call then asks something the dialog did not say, the user is asked again |
 | How it ends unanswered | After 2 minutes, when trust is taken back, when a self-contained page is edited, or when the page closes: the view that its `Page.Open` holds ends, or a plugin's view is unmounted. An HTML page in a frame that holds no view of its own (it read no `file.stat`) has no end that the daemon sees, so its question ends only by the first three. An end counts as a no |
 | Its limits | One open question at a time: an HTML page's counted by path, so a reload or a second tab does not start afresh, and a plugin's by its mount, so that two windows on two pull requests of one view ask apart. An HTML page also waits 5 s after a no, and after 3 noes in a minute until the first is a minute old; a yes leaves no gap. A plugin's page has no such wait, whether the no was the user's, the time's or the page's end: it asks only after a press that the window saw, and a no ends that press, so it cannot ask again without the user. An HTML page in a frame has only what `bridge.js` says of its press. The time the user takes to answer is not the call's: a long call keeps its own limits from when it runs |
 | A plugin's command | `plugin.<name>.<command>` is an HTML page's act by its name, as the menu's commands are: its arguments are what `cf.run` has always taken (a text, a number, a boolean or a list of these; null is left out), the registry checks them against the command's own (an unknown one is refused before anything is asked) and asks what it asks anybody, and the page gets the command's JSON as it is. A result over 2 MiB is refused `too-large`, in words that say the command ran. Without the press it runs nothing and is refused `gesture`, after the page's trust: no plugin command can say that it only reads. The host's own `plugin.*` verbs are not plugins' commands, and a plugin's page runs commands through its plugin |
 | `yes` | Answers a command's own question, as `command.Yes` does, and never a ⚿ question or the consent to run somebody's code |
-| The press | Built for `cf.run`, `cf.invoke` and `cfView.invoke`. In the app's own view of a page, the click or key that the view saw just before the page's message (`PageGesture`): it lets the page start acts for a minute at most, each one for 2 s after the last ended or after a read or fetch that the press started, and a no ends it. In a frame, which the app sees no input of, `bridge.js`'s own activation in the frame and the frame having the user's attention, as for `cf.invoke`. A call without it is refused `gesture`, which says to start it from the click. The one act without it is a plugin page handing in the text typed in it (`file.edit`), as the user types |
+| The press | For `cf.run`, `cf.invoke` and `cfView.invoke`. In the app's own view of a page, the click or key that the view saw just before the page's message (`PageGesture`): it lets the page start acts for a minute at most, each one for 2 s after the last ended or after a read or fetch that the press started, and a no ends it. In a frame, which the app sees no input of, `bridge.js`'s own activation in the frame and the frame having the user's attention, as for `cf.invoke`. A call without it is refused `gesture`, which says to start it from the click. The one act without it is a plugin page handing in the text typed in it (`file.edit`), as the user types |
 | The thread it acts for | `active_thread_id` if that thread is one of the page's owners and live, judged as that thread; otherwise none, judged as sandboxed. It is judged at the call, and again at the yes. A plugin's page acts in its own context |
 | Trust | Held for the whole call, for every page |
 
