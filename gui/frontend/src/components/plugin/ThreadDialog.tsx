@@ -3,10 +3,10 @@ import { useShallow } from "zustand/react/shallow";
 import { useArmed } from "@/components/confirm/useArmed";
 import { detailFresh, type TaskKind } from "@/lib/pr/readiness";
 import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";
-import { pushes, taskVerb } from "@/lib/pr/taskRouting";
+import { pushes, taskVerb, type TaskTarget } from "@/lib/pr/taskRouting";
 import { useReadiness } from "@/lib/pr/useReadiness";
 import { links, useSpaceThreads } from "@/lib/pr/useSpaceThreads";
-import { useTaskRouting } from "@/lib/pr/useTaskRouting";
+import { useTaskRouting, type RowRouting } from "@/lib/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import ComposeDialog from "./ComposeDialog";
@@ -29,11 +29,18 @@ interface Choice {
   run: () => Promise<boolean>;
 }
 
-function Prompt({ request, heading, description, choices, warn }: {
-  request: ThreadRequest; heading: string; description: string; choices: Choice[]; warn?: boolean;
+/** The choice that is chosen and how the user picks another, when the caller keeps them (TaskRequest). */
+interface Pick {
+  selected: string | undefined;
+  select: (id: string) => void;
+}
+
+function Prompt({ request, heading, description, choices, warn, pick }: {
+  request: ThreadRequest; heading: string; description: string; choices: Choice[]; warn?: boolean; pick?: Pick;
 }) {
   const armed = useArmed(true);
-  const [selected, select] = useState(request.intent.operation === "link" ? undefined : choices[0]?.id);
+  const [own, setOwn] = useState(request.intent.operation === "link" ? undefined : choices[0]?.id);
+  const { selected, select } = pick ?? { selected: own, select: setOwn };
   const [busy, setBusy] = useState(false);
   const { pr, caller } = request.intent;
   const choice = choices.find(c => c.id === selected);
@@ -97,10 +104,12 @@ function Link({ request }: { request: ThreadRequest }) {
     description={ids.length ? "Choose a thread in this space. The link is permanent." : "Open a thread in this space first."} />;
 }
 
-/** A task's choices: where the daemon would send it for the page's thread (thread), first. */
-function Task({ request, detail, kind, thread }: { request: ThreadRequest; detail: PullRequestDetailView; kind: TaskKind; thread: string | null }) {
+/** A task's choice: the head it is offered for and the place, so that a new head or another place is another choice. */
+const taskChoice = (head: string, target: TaskTarget): string => JSON.stringify([head, target]);
+
+/** A task's choices: where the daemon would send it for the page's thread, and the other places, in its order. */
+function Task({ request, detail, kind, routing, pick }: { request: ThreadRequest; detail: PullRequestDetailView; kind: TaskKind; routing: RowRouting | null; pick: Pick }) {
   const { pr } = request.intent;
-  const routing = useTaskRouting(pr, thread);
   const readiness = useReadiness(detail);
   const verb = taskVerb(kind, detail, useViewerLogin());
   if (!verb || !readiness.rows.some(r => r.task === kind)) {
@@ -109,7 +118,7 @@ function Task({ request, detail, kind, thread }: { request: ThreadRequest; detai
   if (!routing) return <Prompt request={request} heading="Check pull request status" choices={[]} description="Checking available tasks…" />;
   const menu = kind === "review" ? reviewMenu(routing.review) : taskMenu(kind, verb, routing.tasks);
   const choices = menu.items.map(({ target, text, hint }) => ({
-    id: JSON.stringify([detail.pullRequest.headSha, target]), label: target.kind === "open" ? "Open " + target.name : text,
+    id: taskChoice(detail.pullRequest.headSha, target), label: target.kind === "open" ? "Open " + target.name : text,
     hint, submit: target.kind === "open" ? "Open thread" : target.kind === "new" ? "Start thread" : "Send task",
     run: async () => {
       if (target.kind === "open") {
@@ -123,7 +132,7 @@ function Task({ request, detail, kind, thread }: { request: ThreadRequest; detai
     (kind === "conversations" ? " It also asks the agent to reply on GitHub and resolve addressed conversations." : "") :
     routing.review.state === "current" ? "Open the existing review without sending a task, or start a new review." :
       "Choose a thread for the agent’s review. You decide what to submit on GitHub.";
-  return <Prompt request={request} heading={menu.title} description={description} choices={choices} warn={pushes(kind)} />;
+  return <Prompt request={request} heading={menu.title} description={description} choices={choices} warn={pushes(kind)} pick={pick} />;
 }
 
 function TaskRequest({ request, kind, thread }: { request: ThreadRequest; kind: TaskKind; thread: string | null }) {
@@ -131,11 +140,22 @@ function TaskRequest({ request, kind, thread }: { request: ThreadRequest; kind: 
   const key = pullRequestKey(pr.slug, pr.number);
   const entry = useResource(pullRequestDetailResource, key);
   const detail = usePullRequestDetail(key);
-  if (!detail || entry?.error || !detailFresh(detail)) {
+  // The answer for the page's own thread only: another thread's names other places.
+  const routing = useTaskRouting(pr, thread, true);
+  const fresh = detail && !entry?.error && detailFresh(detail) ? detail : null;
+  // The dialog opens with the place chosen that pr.get's work names for this kind, the place the
+  // page's button names, so that its submit does what the button said. It is chosen once, when the
+  // dialog first knows it: a place that went since (an archived thread) leaves nothing chosen, not
+  // another place. Kept here, a choice outlasts a refresh of the pull request.
+  const [selected, select] = useState<string | null>(null);
+  if (selected === null && fresh && routing) {
+    select(taskChoice(fresh.pullRequest.headSha, (kind === "review" ? routing.review : routing.tasks).default));
+  }
+  if (!fresh) {
     return <Prompt request={request} heading="Check pull request status" choices={[]} description={
       entry?.error || detail?.fetchFailed ? "Could not verify the latest status. Refresh and try again." : "Checking available tasks…"} />;
   }
-  return <Task request={request} kind={kind} detail={detail} thread={thread} />;
+  return <Task request={request} kind={kind} detail={fresh} routing={routing} pick={{ selected: selected ?? undefined, select }} />;
 }
 
 const starts = {

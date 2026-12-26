@@ -65,13 +65,14 @@ function hold(ref: PrRef, thread: string): () => void {
 
 /**
  * Where ref's tasks go for the thread that asks (null for none): the daemon's answer for it, else
- * the last one for ref while that loads; null before any.
+ * the last one for ref while that loads; null before any. `exact` leaves the last one out, for
+ * what chooses from the answer: another thread's names other places.
  */
-export function usePrWork(ref: PrRef, thread: string | null): PrWorkView | null {
+export function usePrWork(ref: PrRef, thread: string | null, exact = false): PrWorkView | null {
   const asks = thread ?? "";
   const { slug, number } = ref;
   useEffect(() => hold({ slug, number }, asks), [slug, number, asks]);
   const key = workKey(ref, asks);
   const pr = pullRequestKey(ref.slug, ref.number);
-  return usePrWorkStore((s) => s.byKey[key] ?? s.last[pr] ?? null);
+  return usePrWorkStore((s) => s.byKey[key] ?? (exact ? null : s.last[pr]) ?? null);
 }

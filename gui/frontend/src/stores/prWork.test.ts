@@ -76,6 +76,18 @@ describe("usePrWork", () => {
     unmount();
   });
 
+  it("with exact, waits for the answer for its own thread", async () => {
+    const shown = renderHook(() => usePrWork(REF, "s-a"));
+    act(() => { watch.send("o/r#7 s-a", goes("s-a")); });
+    await vi.waitFor(() => { expect(shown.result.current?.fix.goes.threadId).toBe("s-a"); });
+    const { result, unmount } = renderHook(() => usePrWork(REF, "s-page", true));
+    expect(result.current).toBeNull();
+    act(() => { watch.send("o/r#7 s-page", goes("")); });
+    await vi.waitFor(() => { expect(result.current?.fix.goes.threadId).toBe(""); });
+    unmount();
+    shown.unmount();
+  });
+
   it("follows the daemon's later answers", async () => {
     const { result, unmount } = renderHook(() => usePrWork(REF, "s-b"));
     act(() => { watch.send("o/r#7 s-b", goes("")); });
