@@ -385,6 +385,30 @@
   const resources = new Map();
   /** Those that lost their last listener in this task. @type {Set<Watch>} */
   const left = new Set();
+  /**
+   * Values that came with the mount, by name and arguments (PluginPageBody: primePage), for the
+   * watches of the same that have no answer yet, until one of them has its own answer after it.
+   * Each is the answer to a read of this page, which any of its watches could have had, so it goes
+   * the way of a watch's first answer (told). It is keyed without a select: a watch with a select
+   * gets the whole value first, and its own answer after it.
+   * @type {Map<string, Reply>}
+   */
+  const primed = new Map();
+  /** @param {string} name @param {unknown} args */
+  function primeKey(name, args) {
+    /** @param {unknown} v @returns {unknown} */
+    const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === "object"
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(/** @type {Record<string, unknown>} */ (v)[k])])) : v;
+    return JSON.stringify([name, sorted(args)]);
+  }
+  let telling = false;
+  /** @param {Watch} at */
+  function primeOne(at) {
+    const value = primed.get(primeKey(at.name, at.args));
+    if (!value || at.last || at.ended) return;
+    telling = true;
+    try { told([{ id: at.id, result: value }]); } finally { telling = false; }
+  }
   /** @param {Watch} at */
   function startResource(at) {
     if (!snapshot || later) return;
@@ -406,10 +430,12 @@
    * @param {Told[]} values @param {number[]} [later]
    */
   function told(values, later = []) {
+    const primedTelling = values.length === 1 && telling;
     /** @type {[{hear: Listener}, Reply][]} */
     const hearing = [];
     for (const { id, result, ended, cleared } of values) {
       const at = resources.get(id);
+      if (at && primed.size && !primedTelling) primed.delete(primeKey(at.name, at.args));
       loading.delete("resource:" + String(id));
       if (at) delete at.later;
       // A picture is of one value of each.
@@ -463,7 +489,10 @@
     watch.listeners.add(listener);
     left.delete(watch);
     // Back in the task that left it, after its list went without it.
-    if (first || watch.unasked) startResource(watch);
+    if (first || watch.unasked) {
+      startResource(watch);
+      if (first && primed.size) queueMicrotask(() => { if (watches.get(key) === watch) primeOne(watch); });
+    }
     else if (watch.ended) {
       // As if the page asked for it alone, since it may work now.
       renumber(watch);
@@ -970,7 +999,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:save", revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:save", revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:primed", name: string, args: unknown, result: Reply} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (item && !item.disabled) item.onSelect();
@@ -978,6 +1007,10 @@
       saver?.();
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
+    } else if (msg?.type === "cf:view:primed") {
+      if (!snapshot || capture || typeof msg.name !== "string" || !msg.result.ok) return;
+      primed.set(primeKey(msg.name, msg.args), msg.result);
+      for (const at of resources.values()) if (at.name === msg.name) primeOne(at);
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
       told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);

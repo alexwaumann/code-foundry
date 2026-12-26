@@ -1,4 +1,4 @@
-import { preloadAnswered, preloadFor } from "@/components/page/pagePreload";
+import { preloadAnswered, preloadFor, takePrimes } from "@/components/page/pagePreload";
 import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
@@ -405,6 +405,26 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     if (loaded && ready && ready === handle.current) ready.post({ type: "cf:view:shared", values: shared, seq: sharedSeq }, "*");
   }, [ready, loaded, shared, sharedSeq]);
 
+  /**
+   * What the press that opened this tab read ahead, read again now for
+   * this page as any read of it is (the daemon checks it against the page's binding), and sent to the
+   * page keyed by name and arguments. Only a read that the page may make. The page gives it to its
+   * first watch of the same name and arguments as that watch's first answer, until the watch's own
+   * answer comes (pageClient.js, primed).
+   */
+  const primePage = useEffectEvent((port: PageHandle) => {
+    const reads = takePrimes(port.id);
+    if (!reads.length || !id || capture || hidden) return;
+    const entry = usePluginSurfacesStore.getState().watches[watchKey];
+    if (entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id || entry.version !== version) return;
+    for (const { command, argsJson } of reads) {
+      if (!page.bundle?.reads?.includes(command)) continue;
+      void readPluginPage({ instance, binding: id, version, command, argsJson, tabId }, AbortSignal.timeout(15000)).then(({ data }) => {
+        if (handle.current === port) port.post({ type: "cf:view:primed", name: command, args: JSON.parse(argsJson) as unknown, result: { ok: true, data } }, "*");
+      }, () => {});
+    }
+  });
+
   const isCovered = useEffectEvent(() => covered);
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
@@ -433,6 +453,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       writes,
       ...(isCovered() && { covered: true }),
     }, "*");
+    primePage(ready);
   }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate]);
 
   // After the snapshot, so a page with another target has ended what waited.

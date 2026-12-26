@@ -110,8 +110,8 @@ export function armPrefetch(key: string, el: Element | null = null, opens: TabTa
 /** The pointer pressed key's row, the surest sign of what opens next: it is read now, with no dwell. */
 export function pressPrefetch(key: string, opens: TabTarget = "current"): void {
   disarmPrefetch(key);
-  // Its tab's page document loads now (pagePreload.ts).
-  preloadFor(DETAIL);
+  // Its tab's page document loads now (pagePreload.ts), with the read its page makes.
+  preloadFor(DETAIL, pageRead(key, opens).argsJson);
   prefetch(key, opens);
 }
 
