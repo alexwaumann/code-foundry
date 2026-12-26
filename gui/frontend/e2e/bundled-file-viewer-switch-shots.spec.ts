@@ -3,8 +3,8 @@ import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./f
 import { nativePages } from "./page-port";
 
 /**
- * SHOTS=<dir>: a File tab's menu with the switch to the original and back, and the toast when the
- * text typed in the original has to stay there, in both schemes. What the switch does is in
+ * SHOTS=<dir>: a File tab's menu with the switch to the original and back, the original that it
+ * switches to, and the toast when the text typed in the original has to stay there, in both schemes. What the switch does is in
  * bundled-file-viewer-edit.spec.ts and FileView.test.tsx.
  */
 const FILE = `${CF}/config.toml`;
@@ -41,8 +41,10 @@ for (const scheme of ["dark", "light"] as const) {
       await menu(page);
       await shot(page, "switch-menu");
       await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Original" }).click();
-
       const file = page.getByTestId("file-tab");
+      await expect(file.locator('[data-content] [data-line="1"]')).toContainText("port = 3000");
+      await shot(page, "switch-original");
+
       const line = file.locator('[data-content][contenteditable="true"] [data-line="1"]');
       await file.getByTestId("file-edit").click();
       await line.click();

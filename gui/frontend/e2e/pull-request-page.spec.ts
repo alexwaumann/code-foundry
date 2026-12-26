@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { appPath, invocations, mockPost, resetMock, SHOWN_PAGE, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { appPath, invocations, mockPost, placeInPane, resetMock, SHOWN_PAGE, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openPrPageBeside, pageIn } from "./prPages";
 import { layoutState, openShellApp, seedLayout, type LayoutNode } from "./shell";
@@ -85,8 +85,8 @@ async function copied(page: Page): Promise<string[]> {
 }
 
 // While the user tries the built-in, the original is one switch away (PluginSurface.test.tsx has
-// the switch): what the browser shows is that the page's own view gives way to it in the pane, and
-// comes back.
+// the switch): what the browser shows is that the page's own view gives way to it in the pane, with
+// the whole tab, and comes back.
 test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
   await openPrPageBeside(page, 145);
   const pane = page.locator(`[data-pane-id="${PR_PANE}"]`);
@@ -94,11 +94,14 @@ test("the tab menu switches to the original and back to the built-in", async ({ 
   await tab.click({ button: "right" });
   await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Original" }).click();
   await expect(pane.getByTestId("pr-surface")).toBeVisible();
+  // Its scroll area: the surface itself is as tall as what it holds.
+  await expect.poll(() => placeInPane(pane.getByTestId("pr-surface").locator("xpath=.."))).toEqual({ above: 0, below: 0 });
   await expect.poll(async () => page.locator(SHOWN_PAGE).evaluateAll((frames) => frames.filter((f) => f.getBoundingClientRect().width > 0).length)).toBe(1);
   await tab.click({ button: "right" });
   await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Built-in" }).click();
   await expect(pane.getByTestId("pr-surface")).toHaveCount(0);
   await expect((await pageIn(page, PR_PANE)).locator(".review-header .repo")).toContainText("#145");
+  await expect.poll(() => placeInPane(pane.getByTestId("plugin-surface"))).toEqual({ above: 0, below: 0 });
 });
 
 // One test a width, as each state is a page of its own to draw.

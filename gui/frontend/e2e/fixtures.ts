@@ -338,6 +338,23 @@ export async function expectTooltip(page: Page, target: Locator, text: string | 
   await expect(openTooltip(page)).toHaveCount(0);
 }
 
+/**
+ * Where what `view` matches is drawn in its pane's body, in px: how far below the body's top it
+ * starts, and how much of the body it leaves free under it. `{ above: 0, below: 0 }` when it has the
+ * whole tab. Several elements count as one, from the top of the first to the bottom of the last.
+ */
+export async function placeInPane(view: Locator): Promise<{ above: number; below: number }> {
+  return view.evaluateAll((els) => {
+    const body = els[0]?.closest('[data-testid="shell-pane-body"]')?.getBoundingClientRect();
+    if (!body) throw new Error("not in a pane's body");
+    const rects = els.map((el) => el.getBoundingClientRect());
+    return {
+      above: Math.round(Math.min(...rects.map((r) => r.top)) - body.top),
+      below: Math.round(body.bottom - Math.max(...rects.map((r) => r.bottom))),
+    };
+  });
+}
+
 /** A minimal valid PDF (mock/pdf.ts, shared with the mock daemon's file fixtures). */
 export { testPdf } from "../mock/pdf";
 
