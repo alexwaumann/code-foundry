@@ -37,8 +37,8 @@ beforeEach(() => {
   });
 });
 
-/** The rows with the built-in's surface for this test's own. */
-const rows = () => viewCopies.map((row) => ({ ...row, to: page.split("/", 2).join("/") }));
+/** The rows of a built-in with its surface for this test's own: the pull request views' unless said. */
+const rows = (of = "pull-requests/") => viewCopies.filter((row) => row.to.startsWith(of)).map((row) => ({ ...row, to: page.split("/", 2).join("/") }));
 const drawn = async (shared = "") => {
   readingShared(page)(shared);
   await copyViewPreferences(page, "id-1", rows());
@@ -53,6 +53,25 @@ it("adds the window's merge methods and recent reviewers to the built-in's share
     "reviewers:acme/api": [{ login: "ada", kind: "user", name: "Ada L" }, { login: "acme/core", kind: "team" }],
   });
   expect(saves).toHaveLength(2);
+});
+
+it("adds the File tab's wrap, split, looks and playback to the File Viewer's shared values, in its shapes", async () => {
+  localStorage.setItem("code-foundry.codeView", JSON.stringify({ state: { diffStyle: "split", wrap: true, preview: { markdown: "source", ansi: "source", csv: "table", image: "source" } }, version: 1 }));
+  localStorage.setItem("code-foundry.mediaPlayer", JSON.stringify({ state: { volume: 0.4, muted: true, rate: 1.5 }, version: 1 }));
+  page = `file-viewer/file${String(n)}/file:/w/a.md`;
+  readingShared(page)("");
+  await copyViewPreferences(page, "id-1", rows("file-viewer/"));
+  expect(sharedValuesOf(page)).toEqual({ wrap: true, split: true, source: { markdown: true, output: true, terminal: true }, playback: { volume: 0.4, muted: true, rate: 1.5 } });
+});
+
+it("leaves out what the File tab kept that the File Viewer has no such value for", async () => {
+  localStorage.setItem("code-foundry.codeView", JSON.stringify({ state: { diffStyle: "both", wrap: "yes", preview: { html: "source", pdf: "pages" } }, version: 1 }));
+  localStorage.setItem("code-foundry.mediaPlayer", JSON.stringify({ state: { volume: 7, muted: 1, rate: 3 }, version: 1 }));
+  page = `file-viewer/odd${String(n)}/file:/w/a.md`;
+  readingShared(page)("");
+  await copyViewPreferences(page, "id-1", rows("file-viewer/"));
+  expect(sharedValuesOf(page)).toEqual({});
+  expect(saves).toEqual([]);
 });
 
 it("runs once for each row: a second page of the built-in, or the next start, copies nothing", async () => {
