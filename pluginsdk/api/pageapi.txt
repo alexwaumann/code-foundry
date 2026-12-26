@@ -1103,6 +1103,7 @@ FileInfo.Etag string `json:"etag,omitempty"`
 FileInfo.Exists bool `json:"exists"`
 FileInfo.MIME string `json:"mime,omitempty"`
 FileInfo.Media MediaKind `json:"media,omitempty"`
+FileInfo.Mode *int `json:"mode,omitempty"`
 FileInfo.ModifiedAt time.Time `json:"modifiedAt,omitzero"`
 FileInfo.OutsideHome bool `json:"outsideHome"`
 FileInfo.Path string `json:"path"`

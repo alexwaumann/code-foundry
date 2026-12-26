@@ -3550,6 +3550,12 @@
           "type": "boolean"
         },
         {
+          "name": "mode",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
           "name": "outsideHome",
           "type": "boolean"
         },

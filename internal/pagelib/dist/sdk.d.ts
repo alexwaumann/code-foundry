@@ -5388,6 +5388,8 @@ declare module "@cf/view" {
       media?: MediaKind;
       /** The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder. */
       viewable: boolean;
+      /** Who may read, write and run it: the permission bits of where its symlinks lead, as a number, such as 420 (0644 in octal) for a file that its owner may read and write and everybody else read. Left out when nothing is there. */
+      mode?: number;
       /** It is in a temp folder or was reached through one, where other programs may replace it. */
       outsideHome: boolean;
       /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */

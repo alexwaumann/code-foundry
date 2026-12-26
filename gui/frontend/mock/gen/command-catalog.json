@@ -4478,6 +4478,7 @@
         "mime",
         "media",
         "viewable",
+        "mode",
         "outsideHome",
         "editable",
         "unsaved",

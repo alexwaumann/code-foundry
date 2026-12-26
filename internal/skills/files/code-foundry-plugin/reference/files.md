@@ -10,7 +10,7 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone), and in a page's read, not a watch, `url` (below). |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `mode` (the permission bits as a number: `(mode & 0o044) !== 0` when others than its owner may read it), `outsideHome`, `editable`, `unsaved` (the user has typed in it in the app's editor and not saved; what they typed is theirs alone), and in a page's read, not a watch, `url` (below). |
 | "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). Also an image or a PDF sent to a thread, by the path in its message, in parts of 1 MiB. |
 
 In React, use [the hooks](#a-file-in-react), which do all that follows.
