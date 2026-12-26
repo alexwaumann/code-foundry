@@ -32,6 +32,9 @@ type logBuffer struct {
 	lines  []LogLine
 	seq    uint64
 	subs   map[chan LogLine]struct{}
+	// logged publishes Logged, when set. It is on the bus, not a subscription of the reader's own,
+	// so that a page's action waits for a line it wrote as for any change of it.
+	logged func()
 }
 
 func newLogBuffer(path string, maxBytes int64, tailCap int, now func() time.Time) *logBuffer {
@@ -63,6 +66,9 @@ func (b *logBuffer) add(source, level, text string) {
 		case ch <- l:
 		default: // a slow follower misses lines; it sees the gap in Seq
 		}
+	}
+	if b.logged != nil {
+		b.logged() // the line is in the tail: a read after the event has it
 	}
 }
 

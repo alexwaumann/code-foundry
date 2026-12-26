@@ -418,6 +418,8 @@ func TestFSEventsFilesEvent(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(f.project, "sub", "deeper"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// These writes are not made again until delivered: a second write would turn new.txt's and
+	// old.txt's Created into Modified. So the test waits (waitDelivered, at most lateMost).
 	mark := rec.mark()
 	writeFile(t, filepath.Join(f.project, "README.md"), "changed\n")
 	writeFile(t, filepath.Join(f.project, "sub", "deeper", "new.txt"), "n\n")

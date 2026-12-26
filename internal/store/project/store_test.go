@@ -169,10 +169,10 @@ func (h *harness) waitFor(what string, pred func(Event) bool) Event {
 	return h.waitUntil(time.After(10*time.Second), what, pred)
 }
 
-// waitForLate is waitFor without a limit, for what a real FSEvents event leads to.
+// waitForLate is waitFor with lateMost for its limit, for what a real FSEvents event leads to.
 func (h *harness) waitForLate(what string, pred func(Event) bool) Event {
 	h.t.Helper()
-	return h.waitUntil(nil, what, pred)
+	return h.waitUntil(time.After(lateMost), what, pred)
 }
 
 func (h *harness) waitUntil(deadline <-chan time.Time, what string, pred func(Event) bool) Event {

@@ -31,12 +31,12 @@ set -euo pipefail
 # arguments, so a []byte changed meanwhile is still reported, as is any race in our code.
 RACE=(-race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false)
 
-# The tests on a real FSEvents stream, alone and before anything else (make fsevents-test): their waits have no limit
-# of their own, and three minutes holds the longest late event seen (67 s) with room.
+# The tests on a real FSEvents stream, alone and before anything else (make fsevents-test). Their
+# waits have no limit of their own; ten minutes holds the probe's five, a stream that stood still
+# for 2m15s, and the tests after it.
 if [ "${1:-}" = fsevents ]; then
-  exec go test "${RACE[@]}" -timeout 3m -run '^TestFSEvents' ./internal/store/project
+  exec go test "${RACE[@]}" -timeout 10m -run '^TestFSEvents' ./internal/store/project
 fi
-
 
 # go takes a -gcflags pattern that matches nothing without a word, so look at what it
 # compiled: expect_race <yes|no> <package> <function> fails unless the function calls the

@@ -617,6 +617,7 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	if !ok {
 		e = &entry{name: name, state: StateDisabled,
 			logs: newLogBuffer(filepath.Join(m.opts.LogDir, name+".log"), m.opts.LogMaxBytes, m.opts.LogTail, m.opts.Now)}
+		e.logs.logged = func() { bus.Publish(m.opts.Bus, Logged{Name: name}) }
 		m.entries[name] = e
 	}
 	changed := e.bundle != f.bundle || e.dir != f.dir || !reflect.DeepEqual(e.manifest, f.manifest) || (e.loadErr == "") != (f.err == nil)

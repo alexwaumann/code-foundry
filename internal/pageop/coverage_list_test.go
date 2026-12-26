@@ -90,6 +90,7 @@ var covered = map[string][]string{
 	"topic backdrop.Changed":            {"backdrop.list"},
 	"topic notification.Event":          {"notification.list"},
 	"topic plugin.Event":                {"plugin.list", "plugin.search"},
+	"topic plugin.Logged":               {"plugin.logs"},
 	"topic request.Changed":             {"request.list"},
 	"topic settings.Changed":            {"settings.get"},
 	"topic skill.Event":                 {"skill.list", "skill.search"},

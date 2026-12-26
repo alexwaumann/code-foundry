@@ -5,7 +5,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -38,7 +37,6 @@ type PluginService interface {
 
 // PluginStore is what the service does not tell a reader (*plugin.Manager).
 type PluginStore interface {
-	FollowLogs(ctx context.Context, name string, n int) (<-chan plugin.LogLine, error)
 	// Menu is what a thread's (menu thread, item its id) or a pull request's menu (pr,
 	// owner/name#123) offers of the plugins' commands.
 	Menu(menu pageapi.PluginMenu, item string) []pageapi.Command
@@ -294,59 +292,13 @@ func (p pluginLogs) Changes(a pageapi.PluginLogsArgs) []plugin.Change {
 	return []plugin.Change{p.logged(a.Plugin)}
 }
 
-// logged is a change at every line of the plugin's log. The log comes and goes with the plugin,
-// so it is followed anew when one of that name is installed.
+// logged is a change at every line of the plugin's log, which the store publishes on the bus as
+// it adds it: an action that writes a line then waits for its read as for any other change. The
+// log comes and goes with the plugin.
 func (p pluginLogs) logged(name string) plugin.Change {
-	var follows atomic.Bool
-	anew := make(chan struct{}, 1)
-	again := func() {
-		select {
-		case anew <- struct{}{}:
-		default:
-		}
-	}
 	return plugin.Paced(calmly,
-		plugin.From(func(ctx context.Context, changed func()) error {
-			go func() {
-				var lines <-chan plugin.LogLine // nil while there is no such plugin
-				stop := func() {}
-				defer func() { stop() }()
-				for {
-					select {
-					case <-ctx.Done():
-						return
-					case _, ok := <-lines:
-						if !ok {
-							lines = nil
-							follows.Store(false)
-							continue
-						}
-						changed()
-					case <-anew:
-						plugin.Guard(ctx, func() {
-							stop()
-							follow, cancel := context.WithCancel(ctx)
-							stop = cancel
-							var err error
-							// With the last line, so that one from before it is followed is a change too.
-							if lines, err = p.Plugins().Store.FollowLogs(follow, name, 1); err != nil {
-								lines = nil
-							}
-							follows.Store(lines != nil)
-						})
-					}
-				}
-			}()
-			return nil
-		}),
-		plugin.Tracked(again, plugin.On(p.Bus, func(e plugin.Event) bool {
-			removed, isRemoved := e.(plugin.Removed)
-			if isRemoved && removed.Name == name || !follows.Load() && installedChanged(name)(e) {
-				again()
-				return true
-			}
-			return false
-		})),
+		plugin.On(p.Bus, func(e plugin.Logged) bool { return e.Name == name }),
+		plugin.On(p.Bus, installedChanged(name)),
 	)
 }
 

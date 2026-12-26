@@ -202,10 +202,10 @@ func TestPluginLogIsWatched(t *testing.T) {
 		store.Put(plugin.Plugin{Name: "demo"})
 		store.AddLog("demo", logLines(504, 504)...)
 		want("installed again", `{"items":[{"seq":503},{"seq":504}]}`)
-		equal(t, "readers of the log", store.Follows("demo"), 1)
+		// It hears of lines on the bus (plugin.Logged), so that an action that writes one waits
+		// for it: it does not follow the log itself.
+		equal(t, "readers of the log", store.Follows("demo"), 0)
 		leave()
-		synctest.Wait()
-		equal(t, "after the page left", store.Follows("demo"), 0)
 	})
 }
 
