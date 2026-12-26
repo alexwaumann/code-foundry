@@ -44,8 +44,8 @@ your page only when the user asks for it: they opened it from the app's own cont
 clicked Show on the card that the tab draws in place of your page until then. Your page in that
 tab may then stat, read, edit and save that file by its `path`, and nothing beside it: not its
 folder, not a search, not the same file in another tab. It lasts until the tab closes or shows
-another file, or your plugin is updated or turned off; after a restart of the app the card is
-there again. Code Foundry's own data stays with the built-in view, but for the files that the
+another file, something else is put at the file's name, another view is chosen, or your plugin
+is updated, turned off or removed; after a restart of the app the card is there again. Code Foundry's own data stays with the built-in view, but for the files that the
 app opens for the user to edit, such as its settings.
 
 For an Edit button, when "file.stat" says `editable`, call "file.open" with the same `path` and

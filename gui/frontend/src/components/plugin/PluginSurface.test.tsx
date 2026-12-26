@@ -3,7 +3,7 @@ import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { FileNotShownSchema, PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -567,6 +567,23 @@ describe("custom plugin pages", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       expect(screen.queryByTestId("builtin-failed")).toBeNull();
       expect(messages.filter((m) => m.type === "mount").length).toBe(before + 1);
+      view.unmount();
+    });
+
+    it("gives way to what offers Show once the daemon refuses it the tab's file, though its page was open", async () => {
+      enable();
+      setPlugins([views]);
+      choose("");
+      const view = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-pr" notShownView={<p>Show it</p>}>{original}</DefaultView>);
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      expect(surface().dataset.builtIn).toBe("");
+      act(() => {
+        drop(new ConnectError("this file is shown to a plugin's view only when the user asks for it in its tab", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]));
+      });
+      await tick();
+      expect(screen.getByText("Show it")).toBeTruthy();
+      expect(screen.queryByTestId("plugin-surface")).toBeNull();
       view.unmount();
     });
   });

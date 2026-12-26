@@ -30,8 +30,9 @@ func RegisterFileShow(r *Registry, shower FileShower) error {
 		NoKeybinding: true,
 		Title:        "Show File in Its View",
 		Description: "The window's Show button on a File tab whose file pages may not read, such as ~/.npmrc: the plugin's view chosen for File tabs " +
-			"may read that file in that tab, and in no other, until the tab closes or goes to another file, another view is chosen, " +
-			"or the plugin is turned off or updated. Of Code Foundry's own data only the files that the app opens for the user, such as its settings, are ever shown.",
+			"may read that file in that tab, and in no other, until the tab closes or goes to another file, something else takes the file's name, " +
+			"another view is chosen, or the plugin is turned off or updated; the built-in view of File tabs reads it on when it takes the tab. " +
+			"Of Code Foundry's own data only the files that the app opens for the user, such as its settings, are ever shown.",
 		Category: "View",
 		Args: []ArgSpec{
 			{Name: "tab", Type: String, Required: true, Description: "The File tab: its id in the layout"},

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -140,6 +141,9 @@ type SurfaceUpdate struct {
 	State *SurfaceState
 	View  *SurfaceView
 	Toast *SurfaceToast
+	// Err ends the stream: the watch went on to its instance again, which refused it, as a view
+	// of a File tab is once its file is not shown there (ErrNotShown).
+	Err error
 }
 
 // ActRequest is one of the actions of an instance's page.
@@ -429,6 +433,10 @@ type toastRec struct {
 // watcher is one WatchSurface stream's cursor.
 type watcher struct {
 	headless bool
+	// tab is the layout tab that the window watches for (SurfaceRef.Tab), and unwatch ends what
+	// FileGrants.Watch began for a File tab's.
+	tab      string
+	unwatch  func()
 	assets   *PageAssets
 	wake     chan struct{}
 	version  uint64
@@ -657,6 +665,10 @@ func (m *Manager) WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-c
 		for m.surf.serve(ctx, in, w, out) && ref.Instance == "" && !m.isClosed() {
 			// The updates name their instance, so one stream can go on with another.
 			if in, w, err = m.surf.attach(ref); err != nil {
+				select {
+				case out <- SurfaceUpdate{Err: err}:
+				case <-ctx.Done():
+				}
 				return
 			}
 		}
@@ -670,7 +682,10 @@ func (h *surfaceHub) attach(ref SurfaceRef) (*instance, *watcher, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	w := &watcher{wake: make(chan struct{}, 1), leave: make(chan struct{}), headless: ref.Headless}
+	w := &watcher{wake: make(chan struct{}, 1), leave: make(chan struct{}), headless: ref.Headless, tab: ref.Tab}
+	if g := h.m.opts.FileGrants; g != nil && ref.Tab != "" && strings.HasPrefix(ref.Target, string(pluginsdk.ScopeFile)+":") {
+		w.unwatch = g.Watch(ref.Tab)
+	}
 	in.mu.Lock()
 	in.headlessOnly = ref.Headless && (len(in.watchers) == 0 || in.headlessOnly)
 	in.watchers[w] = struct{}{}
@@ -722,6 +737,9 @@ func (h *surfaceHub) serve(ctx context.Context, in *instance, w *watcher, out ch
 
 // release drops a watcher; the last one hides the instance and starts the grace.
 func (h *surfaceHub) release(in *instance, w *watcher) {
+	if w.unwatch != nil {
+		w.unwatch()
+	}
 	in.mu.Lock()
 	delete(in.watchers, w)
 	if !w.headless && !in.shownLocked() {

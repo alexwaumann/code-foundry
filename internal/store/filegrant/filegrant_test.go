@@ -3,8 +3,10 @@ package filegrant
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,8 +23,9 @@ import (
 )
 
 const (
-	files = "plugin.files.view"
-	other = "plugin.notes.view"
+	files   = "plugin.files.view"
+	other   = "plugin.notes.view"
+	builtIn = "plugin.viewer.view"
 )
 
 // env is a store over a fake layout, settings and plugins, in a home where a name that starts
@@ -37,28 +40,48 @@ type env struct {
 	mu      sync.Mutex
 	set     *settings.Snapshot
 	plugins map[string]plugin.Plugin
+	lapsed  []string
+	// every is how often the store looks at the names (Options.Every): an hour, as a test looks itself
+	// (Store.lapse), unless it says otherwise.
+	every time.Duration
 }
 
-func newEnv(t *testing.T) *env {
+// viewPlugin is a plugin whose surface view can draw File tabs, on and running.
+func viewPlugin(name string) plugin.Plugin {
+	return plugin.Plugin{Name: name, Enabled: true, State: plugin.StateRunning, Dir: "/p/" + name, Manifest: pluginsdk.Manifest{Version: "1.0.0",
+		Surfaces: []pluginsdk.SurfaceSpec{{ID: "view", Provides: hostkit.ViewFile, Scope: pluginsdk.ScopeFile}}}}
+}
+
+// withBuiltIn gives File tabs a built-in view, the surface view of the plugin viewer.
+func withBuiltIn(e *env) {
+	p := viewPlugin("viewer")
+	p.BuiltIn = map[string]string{"view": hostkit.ViewFile}
+	e.plugins["viewer"] = p
+}
+
+func newEnv(t *testing.T, setup ...func(*env)) *env {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, home: home, bus: bus.New(), plugins: map[string]plugin.Plugin{
-		"files": {Name: "files", Enabled: true, Dir: "/p/files", Manifest: pluginsdk.Manifest{Version: "1.0.0"}},
-		"notes": {Name: "notes", Enabled: true, Dir: "/p/notes", Manifest: pluginsdk.Manifest{Version: "1.0.0"}},
-	}}
+	e := &env{t: t, home: home, bus: bus.New(), plugins: map[string]plugin.Plugin{"files": viewPlugin("files"), "notes": viewPlugin("notes")}, every: time.Hour}
 	e.set = &settings.Snapshot{Revision: 1, Settings: settings.Settings{Plugins: settings.Plugins{Views: map[string]string{hostkit.ViewFile: files}}}}
+	for _, f := range setup {
+		f(e)
+	}
 	e.layout = layouttest.New(e.bus)
 	e.s = New(Options{
 		Home: home, Layout: e.layout, Bus: e.bus,
 		Settings: func() *settings.Snapshot { e.mu.Lock(); defer e.mu.Unlock(); return e.set },
-		Plugin: func(name string) (plugin.Plugin, bool) {
+		Plugins: func() *plugin.Snapshot {
 			e.mu.Lock()
 			defer e.mu.Unlock()
-			p, ok := e.plugins[name]
-			return p, ok
+			snap := &plugin.Snapshot{}
+			for _, name := range slices.Sorted(maps.Keys(e.plugins)) {
+				snap.Plugins = append(snap.Plugins, e.plugins[name])
+			}
+			return snap
 		},
 		Refused: func(p string) bool {
 			return strings.HasPrefix(filepath.Base(p), ".") || strings.HasPrefix(filepath.Base(p), "never")
@@ -67,10 +90,12 @@ func newEnv(t *testing.T) *env {
 			fi, err := os.Stat(p)
 			return err == nil && !fi.IsDir() && !strings.HasPrefix(filepath.Base(p), "never")
 		},
+		Lapsed: func(tab string) { e.mu.Lock(); defer e.mu.Unlock(); e.lapsed = append(e.lapsed, tab) },
+		Every:  e.every,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go e.s.Run(ctx)
+	e.s.Start(ctx)
 	return e
 }
 
@@ -118,6 +143,22 @@ func (e *env) setPlugin(p plugin.Plugin) {
 	bus.Publish[plugin.Event](e.bus, plugin.Changed{Plugin: p})
 }
 
+// change changes the plugin called name, as the plugin store tells it.
+func (e *env) change(name string, f func(*plugin.Plugin)) {
+	e.mu.Lock()
+	p := e.plugins[name]
+	e.mu.Unlock()
+	f(&p)
+	e.setPlugin(p)
+}
+
+func (e *env) remove(name string) {
+	e.mu.Lock()
+	delete(e.plugins, name)
+	e.mu.Unlock()
+	bus.Publish[plugin.Event](e.bus, plugin.Removed{Name: name})
+}
+
 // held reports whether the store still keeps a grant for tab.
 func (e *env) held(tab string) bool {
 	e.s.mu.Lock()
@@ -125,7 +166,7 @@ func (e *env) held(tab string) bool {
 	return e.s.byTab[tab] != nil
 }
 
-// gone waits until Run has ended the grant of tab, which an event ends after the change.
+// gone waits until the store has ended the grant of tab, which an event ends after the change.
 func (e *env) gone(tab string) {
 	e.t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); e.held(tab); {
@@ -202,8 +243,8 @@ func TestShowRefuses(t *testing.T) {
 	}
 }
 
-// TestNothingToGrant: a file that pages read, and a view that is the app's own or a plugin
-// that is off, need no grant, and get none.
+// TestNothingToGrant: a file that pages read, and the app's original view, need no grant, and get
+// none. With no built-in, the original draws File tabs for a plugin that cannot.
 func TestNothingToGrant(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -212,10 +253,9 @@ func TestNothingToGrant(t *testing.T) {
 	}{
 		{"a file that pages read", nil, "notes.txt"},
 		{"the app's own view", func(e *env) { e.setView("") }, ".npmrc"},
-		{"a view whose plugin is off", func(e *env) {
-			e.setPlugin(plugin.Plugin{Name: "files", Dir: "/p/files", Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
-		}, ".npmrc"},
-		{"a view whose plugin is gone", func(e *env) { e.mu.Lock(); delete(e.plugins, "files"); e.mu.Unlock() }, ".npmrc"},
+		{"a view whose plugin is off", func(e *env) { e.change("files", func(p *plugin.Plugin) { p.Enabled = false }) }, ".npmrc"},
+		{"a view whose plugin failed", func(e *env) { e.change("files", func(p *plugin.Plugin) { p.State = plugin.StateFailed }) }, ".npmrc"},
+		{"a view whose plugin is gone", func(e *env) { e.remove("files") }, ".npmrc"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -234,10 +274,28 @@ func TestNothingToGrant(t *testing.T) {
 	}
 }
 
+// viewChanges are what takes File tabs from the view files, and what puts things back as they were.
+var viewChanges = []struct {
+	name         string
+	change, back func(e *env)
+}{
+	{"another view is chosen", func(e *env) { e.setView(other) }, func(e *env) { e.setView(files) }},
+	{"none is chosen", func(e *env) { e.setView("") }, func(e *env) { e.setView(files) }},
+	{"the plugin is turned off",
+		func(e *env) {
+			e.change("files", func(p *plugin.Plugin) { p.Enabled, p.State = false, plugin.StateDisabled })
+		},
+		func(e *env) {
+			e.change("files", func(p *plugin.Plugin) { p.Enabled, p.State = true, plugin.StateRunning })
+		}},
+	{"the plugin is updated", func(e *env) { e.change("files", func(p *plugin.Plugin) { p.Manifest.Version = "1.1.0" }) }, nil},
+	{"the plugin is removed", func(e *env) { e.remove("files") }, func(e *env) { e.setPlugin(viewPlugin("files")) }},
+}
+
 // TestGrantEnds: whatever ends a grant ends it for good. Putting things back as they were shows
 // nothing again.
 func TestGrantEnds(t *testing.T) {
-	for _, tc := range []struct {
+	cases := []struct {
 		name         string
 		change, back func(e *env, tab, file string)
 	}{
@@ -249,25 +307,19 @@ func TestGrantEnds(t *testing.T) {
 			func(e *env, tab, file string) {
 				e.apply(&core.SetTabParams{Tab: tab, Params: map[string]string{"path": file}})
 			}},
-		{"another view draws File tabs", func(e *env, _, _ string) { e.setView(other) }, func(e *env, _, _ string) { e.setView(files) }},
-		{"the app's own view draws them", func(e *env, _, _ string) { e.setView("") }, func(e *env, _, _ string) { e.setView(files) }},
-		{"the plugin is turned off",
-			func(e *env, _, _ string) {
-				e.setPlugin(plugin.Plugin{Name: "files", Dir: "/p/files", Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
-			},
-			func(e *env, _, _ string) {
-				e.setPlugin(plugin.Plugin{Name: "files", Enabled: true, Dir: "/p/files", Manifest: pluginsdk.Manifest{Version: "1.0.0"}})
-			}},
-		{"the plugin is updated", func(e *env, _, _ string) {
-			e.setPlugin(plugin.Plugin{Name: "files", Enabled: true, Dir: "/p/files", Manifest: pluginsdk.Manifest{Version: "1.1.0"}})
-		}, nil},
-		{"the plugin is removed", func(e *env, _, _ string) {
-			e.mu.Lock()
-			delete(e.plugins, "files")
-			e.mu.Unlock()
-			bus.Publish[plugin.Event](e.bus, plugin.Removed{Name: "files"})
-		}, nil},
-	} {
+	}
+	// With no built-in to read on, so does a view that no longer draws File tabs.
+	for _, c := range viewChanges {
+		var back func(e *env, tab, file string)
+		if c.back != nil {
+			back = func(e *env, _, _ string) { c.back(e) }
+		}
+		cases = append(cases, struct {
+			name         string
+			change, back func(e *env, tab, file string)
+		}{c.name, func(e *env, _, _ string) { c.change(e) }, back})
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
 			npmrc := e.write(".npmrc")
@@ -291,6 +343,118 @@ func TestGrantEnds(t *testing.T) {
 				t.Error("the grant came back")
 			}
 		})
+	}
+}
+
+// TestTheBuiltInKeepsAShownFile: the built-in view of File tabs reads what the user showed in its
+// tab to the view that it stands in for, or that the user stopped choosing. That view does not,
+// once it draws again: what the built-in was shown is its alone.
+func TestTheBuiltInKeepsAShownFile(t *testing.T) {
+	for _, tc := range viewChanges {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, withBuiltIn)
+			npmrc := e.write(".npmrc")
+			tab := e.open(npmrc)
+			if err := e.s.Show(tab, npmrc); err != nil {
+				t.Fatal(err)
+			}
+			view, own := e.s.Grant(tab, files, npmrc), e.s.Grant(tab, builtIn, npmrc)
+			if view == nil || own == nil {
+				t.Fatalf("granted %v to the view and %v to the built-in", view, own)
+			}
+			tc.change(e)
+			// Before the store has the event, as after.
+			if e.s.Grant(tab, files, npmrc) != nil || view.Covers(npmrc) {
+				t.Error("the view still reads the file")
+			}
+			if g := e.s.Grant(tab, builtIn, npmrc); g != own || !own.Covers(npmrc) {
+				t.Errorf("the built-in reads %v", g)
+			}
+			if tc.back != nil {
+				tc.back(e)
+			}
+			for _, kind := range []string{files, other} {
+				if e.s.Grant(tab, kind, npmrc) != nil {
+					t.Errorf("%s reads what the built-in was shown", kind)
+				}
+			}
+			if e.s.Grant(tab, builtIn, npmrc) == nil {
+				t.Error("the built-in no longer reads it")
+			}
+			// Shown again, to the view that draws the tab.
+			if err := e.s.Show(tab, npmrc); err != nil {
+				t.Fatal(err)
+			}
+			if e.s.Grant(tab, files, npmrc) == nil {
+				t.Error("shown again, the view does not read it")
+			}
+		})
+	}
+}
+
+// TestTheBuiltInStandsIn: while the chosen plugin cannot draw File tabs, the built-in does. What the
+// user shows then is the built-in's; what they showed the plugin before is still the plugin's.
+func TestTheBuiltInStandsIn(t *testing.T) {
+	down := func(e *env) { e.change("files", func(p *plugin.Plugin) { p.State = plugin.StateFailed }) }
+	up := func(e *env) { e.change("files", func(p *plugin.Plugin) { p.State = plugin.StateRunning }) }
+	t.Run("shown while the plugin is down", func(t *testing.T) {
+		e := newEnv(t, withBuiltIn)
+		down(e)
+		npmrc := e.write(".npmrc")
+		tab := e.open(npmrc)
+		if err := e.s.Show(tab, npmrc); err != nil {
+			t.Fatal(err)
+		}
+		if e.s.Grant(tab, builtIn, npmrc) == nil {
+			t.Fatal("the built-in does not read it")
+		}
+		up(e)
+		if e.s.Grant(tab, files, npmrc) != nil {
+			t.Error("the plugin reads what the built-in was shown")
+		}
+	})
+	t.Run("shown before the plugin went down", func(t *testing.T) {
+		e := newEnv(t, withBuiltIn)
+		npmrc := e.write(".npmrc")
+		tab := e.open(npmrc)
+		if err := e.s.Show(tab, npmrc); err != nil {
+			t.Fatal(err)
+		}
+		view := e.s.Grant(tab, files, npmrc)
+		down(e)
+		// The window opens the file again from its own controls while the built-in draws it.
+		if err := e.s.Show(tab, npmrc); err != nil {
+			t.Fatal(err)
+		}
+		if e.s.Grant(tab, builtIn, npmrc) == nil {
+			t.Error("the built-in does not read it")
+		}
+		up(e)
+		if g := e.s.Grant(tab, files, npmrc); g == nil || g != view {
+			t.Errorf("the plugin reads %v, not its own grant", g)
+		}
+	})
+}
+
+// TestTheBuiltInsOwn: what the user showed the built-in, as the view chosen, is its own: a plugin
+// chosen later asks again.
+func TestTheBuiltInsOwn(t *testing.T) {
+	e := newEnv(t, withBuiltIn)
+	e.setView("")
+	npmrc := e.write(".npmrc")
+	tab := e.open(npmrc)
+	if err := e.s.Show(tab, npmrc); err != nil {
+		t.Fatal(err)
+	}
+	if e.s.Grant(tab, builtIn, npmrc) == nil {
+		t.Fatal("the built-in does not read it")
+	}
+	e.setView(files)
+	if e.s.Grant(tab, files, npmrc) != nil {
+		t.Error("the plugin chosen next reads it")
+	}
+	if e.s.Grant(tab, builtIn, npmrc) == nil {
+		t.Error("the built-in no longer reads it")
 	}
 }
 
@@ -371,12 +535,72 @@ func TestOpenedBeforeItIsPublished(t *testing.T) {
 		return c.Result.Tab
 	}
 	tab, last := opened(npmrc), opened(pypirc)
-	// An event of the layout from before both tabs, which Run hears late, and then one that
+	// An event of the layout from before both tabs, which the store hears late, and then one that
 	// ends the second: once that is heard, so is the first.
 	bus.Publish(e.bus, layoutstore.Event{Rev: before.Rev, State: before.State})
 	e.apply(&core.CloseTab{Tab: last})
 	e.gone(last)
 	if e.s.Grant(tab, files, npmrc) == nil {
 		t.Error("an event from before the tab ended its grant")
+	}
+}
+
+// TestALinkInItsPlace: once something else is at the shown file's name, the grant of a tab on
+// screen ends, and the store says so, so that the view asks the user again without having to open
+// again. A file saved anew is still the file, and a name with nothing at it is one being saved.
+func TestALinkInItsPlace(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		swap  func(e *env, npmrc, key string)
+		lapse bool
+	}{
+		{"saved anew", func(e *env, npmrc, _ string) {
+			if err := os.Rename(e.write("npmrc.tmp"), npmrc); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		{"nothing there", func(_ *env, npmrc, _ string) { replace(t, npmrc, func() error { return nil }) }, false},
+		{"a link to a key", func(_ *env, npmrc, key string) { replace(t, npmrc, func() error { return os.Symlink(key, npmrc) }) }, true},
+		{"a hard link to a key", func(_ *env, npmrc, key string) { replace(t, npmrc, func() error { return os.Link(key, npmrc) }) }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, withBuiltIn)
+			npmrc, key := e.write(".npmrc"), e.write(".ssh/id_ed25519")
+			tab := e.open(npmrc)
+			if err := e.s.Show(tab, npmrc); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(e.s.Watch(tab))
+			tc.swap(e, npmrc, key)
+			e.s.lapse()
+			e.mu.Lock()
+			told := slices.Clone(e.lapsed)
+			e.mu.Unlock()
+			if got := !e.held(tab); got != tc.lapse || slices.Equal(told, []string{tab}) != tc.lapse {
+				t.Errorf("ended %v and told %q, want %v", got, told, tc.lapse)
+			}
+		})
+	}
+}
+
+// TestItLooksAtTheNames: the store looks at the names of the shown files by itself, only while their
+// tabs are on screen: one off screen is checked when it opens its view again.
+func TestItLooksAtTheNames(t *testing.T) {
+	e := newEnv(t, func(e *env) { e.every = time.Millisecond })
+	npmrc, key := e.write(".npmrc"), e.write(".ssh/id_ed25519")
+	tab := e.open(npmrc)
+	if err := e.s.Show(tab, npmrc); err != nil {
+		t.Fatal(err)
+	}
+	replace(t, npmrc, func() error { return os.Symlink(key, npmrc) })
+	time.Sleep(50 * time.Millisecond)
+	if !e.held(tab) {
+		t.Fatal("a tab off screen lapsed")
+	}
+	stop := e.s.Watch(tab)
+	e.gone(tab)
+	stop()
+	if e.s.onScreen() {
+		t.Error("a tab is on screen after its view went")
 	}
 }

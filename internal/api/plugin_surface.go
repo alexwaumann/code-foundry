@@ -135,6 +135,9 @@ func (h *Plugin) WatchSurface(ctx context.Context, req *connect.Request[v1.Watch
 			if !ok {
 				return nil
 			}
+			if u.Err != nil {
+				return notShown(u.Err, pluginError(u.Err))
+			}
 			beat.Reset()
 			if msg := surfaceUpdateToProto(u); msg != nil {
 				if err := stream.Send(msg); err != nil {
@@ -203,6 +206,10 @@ loop:
 				break loop
 			}
 			switch {
+			case u.Err != nil:
+				// It went on to an instance that refused it: the answer is what it had.
+				open = false
+				break loop
 			case u.State != nil:
 				pending = u.State
 				out.State = surfaceStateToProto(u.State)

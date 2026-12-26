@@ -575,6 +575,34 @@ func TestWatchSurfaceOfAFileNotShown(t *testing.T) {
 	}
 }
 
+// A watch that its instance refuses when it goes on to it again (plugin.SurfaceUpdate.Err) ends with
+// that refusal: for a file no longer shown in its tab with FileNotShown, so that the window draws
+// its Show button without opening the view again.
+func TestWatchSurfaceEndsWithItsRefusal(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	surfaces.Available["hello/main"] = true
+	stream, err := c.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: helloRef}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for surfaces.Watches() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	surfaces.Push(plugin.SurfaceUpdate{Err: plugin.ErrNotShown})
+	for stream.Receive() {
+	}
+	var ce *connect.Error
+	if !errors.As(stream.Err(), &ce) || ce.Code() != connect.CodeFailedPrecondition || !slices.ContainsFunc(ce.Details(), func(d *connect.ErrorDetail) bool {
+		v, err := d.Value()
+		_, is := v.(*v1.FileNotShown)
+		return err == nil && is
+	}) {
+		t.Fatalf("the stream ended with %v", stream.Err())
+	}
+}
+
 func TestCallFrontend(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
 	const key = "demo/main/global"

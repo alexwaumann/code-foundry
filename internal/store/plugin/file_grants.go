@@ -3,6 +3,8 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -17,6 +19,9 @@ type FileGrants interface {
 	// Showable reports whether the user may show the file at path to a view of a File tab,
 	// though pages may not read it.
 	Showable(path string) bool
+	// Watch says that the window shows a view of the File tab called tab, until stop: what was
+	// shown there is looked at while it is on screen (ReattachTab).
+	Watch(tab string) (stop func())
 }
 
 // ErrNotShown refuses a view of a File tab whose file pages may not read and the user has not
@@ -43,4 +48,27 @@ func (m *Manager) openFile(model *pluginsdk.UiContext, at tabView) error {
 		model.PathInWorktree = gitSpelling(model.WorktreePath, model.PathInWorktree)
 	}
 	return nil
+}
+
+// ReattachTab sends the views that the window watches for the layout tab called tab through their
+// opening again, after the grant of its file ended (internal/store/filegrant Options.Lapsed): the
+// view of a file that is no longer shown there is refused (ErrNotShown, SurfaceUpdate.Err), and
+// the window draws its Show button in its place, with no wait for the page to read again.
+func (m *Manager) ReattachTab(tab string) {
+	if tab == "" {
+		return
+	}
+	m.surf.mu.Lock()
+	ins := slices.Collect(maps.Values(m.surf.inst))
+	m.surf.mu.Unlock()
+	for _, in := range ins {
+		in.mu.Lock()
+		for w := range in.watchers {
+			if w.tab == tab && !w.left {
+				w.left = true
+				close(w.leave)
+			}
+		}
+		in.mu.Unlock()
+	}
 }

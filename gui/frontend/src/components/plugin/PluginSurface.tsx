@@ -378,6 +378,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   }
 
   if (builtIn) {
+    if (notShown && notShownView !== undefined) return notShownView;
     // What a plugin tab says of a plugin that is down, as one line in the app's card; a plugin
     // that is on its way (starting) keeps the opening bars.
     const failure = broken ? { heading: `${pluginName} cannot run`, reason: lastError }

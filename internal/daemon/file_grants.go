@@ -33,17 +33,21 @@ func openFileGrants(ctx context.Context, home string, p paths.Paths, temps []str
 	g := &fileGrants{}
 	g.Store = filegrant.New(filegrant.Options{
 		Home: home, Layout: layout, Settings: set.Snapshot,
-		Plugin: func(name string) (plugin.Plugin, bool) {
-			m := g.plugins.Load()
-			if m == nil {
-				return plugin.Plugin{}, false
+		Plugins: func() *plugin.Snapshot {
+			if m := g.plugins.Load(); m != nil {
+				return m.Snapshot()
 			}
-			return m.Snapshot().Plugin(name)
+			return nil
 		},
 		Refused: pages.Refused, Showable: preview.NewFloor(home, p).WithTemp(temps).Showable,
+		Lapsed: func(tab string) {
+			if m := g.plugins.Load(); m != nil {
+				m.ReattachTab(tab)
+			}
+		},
 		Bus: events, Log: log,
 	})
-	go g.Run(ctx)
+	g.Start(ctx)
 	return g
 }
 
