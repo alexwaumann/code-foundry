@@ -2,7 +2,7 @@ import { pageClient } from "./pageCalls";
 
 // Resolve host modules inside the dedicated view. The SDK is lazy and its
 // stylesheet is opt-in. It shares no origin or module instance with Wails.
-const imports = JSON.stringify({ imports: {
+const sdk = {
   react: "cf-sdk://v1/react.js",
   "react-dom": "cf-sdk://v1/react-dom.js",
   "react-dom/client": "cf-sdk://v1/react-dom-client.js",
@@ -10,7 +10,11 @@ const imports = JSON.stringify({ imports: {
   "@cf/ui": "cf-sdk://v1/ui.js",
   "@cf/icons": "cf-sdk://v1/icons.js",
   "@cf/view": "cf-sdk://v1/view.js",
-} });
+};
+const imports = JSON.stringify({ imports: sdk });
+
+/** The library's modules that a page imports by name (spareDocument.ts loads them ahead). */
+export const sdkModules: readonly string[] = Object.values(sdk);
 
 // Page code may use the whole network, so a remote script gets what page code has. The
 // main document's origin, its private port and the ban on frames, plugins and forms stay.
