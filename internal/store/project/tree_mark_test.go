@@ -71,6 +71,31 @@ func TestTreeMark(t *testing.T) {
 			lastMark, lastRev = mark, rev
 		})
 	}
+	// What the app writes itself moves the mark before anybody hears of it, without the watcher.
+	for _, w := range []struct {
+		name string
+		do   func()
+	}{
+		{"a file the app wrote", func() {
+			p := filepath.Join(f.path, "keep.txt")
+			writeFile(t, p, "one\nTWO\nthree!\n")
+			f.h.store.FileWritten(p)
+		}},
+		{"a git operation the app ran", func() {
+			if err := f.h.store.AfterOperation(t.Context(), Operated{ProjectID: f.id, Worktree: f.path}); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(w.name, func(t *testing.T) {
+			w.do()
+			if mark, _ := f.h.store.TreeMark(f.id, f.path); mark == lastMark {
+				t.Error("the mark did not move")
+			} else {
+				lastMark = mark
+			}
+		})
+	}
 	if _, ok := f.h.store.TreeMark(f.id, f.base); ok {
 		t.Error("a folder that is no checkout has a mark")
 	}

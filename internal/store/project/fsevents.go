@@ -65,6 +65,9 @@ func fseventsSource(paths []string, events chan []fsevents.Event) (func(), error
 	return es.Stop, nil
 }
 
+// quietSource starts a stream that tells of nothing (Options.QuietStream).
+func quietSource([]string, chan []fsevents.Event) (func(), error) { return func() {}, nil }
+
 type fsWatcher struct {
 	log *slog.Logger
 	// source starts the stream (fseventsSource outside tests).

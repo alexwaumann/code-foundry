@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -123,8 +124,15 @@ func (p *gitCompare) Read(ctx context.Context, a compareArgs) (pageapi.Differenc
 	if err != nil {
 		return pageapi.Differences{}, compareError(ctx, err, doing)
 	}
-	mark, watched := p.Git.TreeMark(a.Project, a.Worktree)
-	raw, ok := p.same.get(args, rev, mark, watched)
+	// Only a feed's read takes the last comparison. An event on its way can leave the mark as it
+	// was for a moment after an edit, and a feed hears of the edit through the status that the
+	// event leads to; who reads once, right after a write, would not.
+	var raw compared
+	ok := false
+	if plugin.Followed(ctx) {
+		mark, watched := p.Git.TreeMark(a.Project, a.Worktree)
+		raw, ok = p.same.get(args, rev, mark, watched)
+	}
 	if !ok {
 		raw, err = p.running.do(ctx, rev+args, func(ctx context.Context) (compared, error) {
 			return p.compare(ctx, a, rev)

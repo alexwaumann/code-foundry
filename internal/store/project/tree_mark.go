@@ -29,6 +29,13 @@ func (g *Git) heardLocked(k jobKey) {
 	}
 }
 
+// madeChange is heardLocked for a change that the app made itself.
+func (g *Git) madeChange(k jobKey) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	g.heardLocked(k)
+}
+
 // TreeMark implements CheckoutReader.
 func (g *Git) TreeMark(projectID, path string) (mark uint64, ok bool) {
 	path = filepath.Clean(path) // as gitWorktree finds it

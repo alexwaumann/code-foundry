@@ -18,12 +18,16 @@ func (g *Git) FileWritten(path string) (read <-chan struct{}) {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	}
-	bus.Publish(g.bus, FileWritten{Path: path})
-	_, w, ok := g.Snapshot().Containing(path)
-	if !ok {
-		return nil
+	_, w, inCheckout := g.Snapshot().Containing(path)
+	key, ok := jobKey{}, false
+	if inCheckout {
+		key, ok = g.statusKey(w.Path)
 	}
-	key, ok := g.statusKey(w.Path)
+	if ok {
+		// Before anyone hears of it: the watcher may tell of the write only later (TreeMark).
+		g.madeChange(key)
+	}
+	bus.Publish(g.bus, FileWritten{Path: path})
 	if !ok {
 		return nil
 	}

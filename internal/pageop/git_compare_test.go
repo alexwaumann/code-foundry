@@ -351,6 +351,12 @@ func (r repository) ask(t *testing.T, op, more string) string {
 
 func newRepository(t *testing.T) repository {
 	t.Helper()
+	return newRepositoryWith(t, func(*project.Options) {})
+}
+
+// newRepositoryWith is newRepository with the project store's options as opts leaves them.
+func newRepositoryWith(t *testing.T, opts func(*project.Options)) repository {
+	t.Helper()
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -378,8 +384,10 @@ func newRepository(t *testing.T) repository {
 	r.write(t, "new.txt", "new\n")
 
 	d := deps()
-	store, err := project.Start(t.Context(), project.Options{DB: dbtest.Open(t), Bus: d.Bus, WorktreeRoot: filepath.Join(base, "wt"),
-		AllowedRoot: base, FetchInterval: -1, PollInterval: -1})
+	o := project.Options{DB: dbtest.Open(t), Bus: d.Bus, WorktreeRoot: filepath.Join(base, "wt"),
+		AllowedRoot: base, FetchInterval: -1, PollInterval: -1}
+	opts(&o)
+	store, err := project.Start(t.Context(), o)
 	if err != nil {
 		t.Fatal(err)
 	}

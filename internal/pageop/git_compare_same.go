@@ -10,9 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// The last comparison of a checkout, for a read that comes when nothing has changed: most
-// often the page's, right after the read ahead of the press that opened it, while the status
-// that the read ahead's follow started has told everyone that the checkout may have changed.
+// The last comparison of a checkout, for a feed's read that comes when nothing has changed: the
+// one after the read ahead of the press that opened a diff, which the status that the read
+// ahead's follow started brings, most often with nothing new.
 // The checkout's revision does not move for a file that its last status found unchanged until
 // the next status, so the file watcher's mark from before the comparison has to be the same
 // too (project.CheckoutReader.TreeMark).

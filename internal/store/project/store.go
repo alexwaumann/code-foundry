@@ -101,6 +101,9 @@ type Options struct {
 	// Now returns the current time. Defaults to time.Now.
 	Now func() time.Time
 
+	// QuietStream is for a test of what comes before the file watcher tells of a change: the
+	// stream starts over its paths and tells of nothing.
+	QuietStream bool
 	// streams starts the fs event stream; nil means fseventsSource. Tests set their
 	// own (fakestream_test.go).
 	streams streamSource
@@ -388,6 +391,9 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 		g.log.Debug("worktree touched", "path", k.path, "debounced", true)
 		g.sched.requestPrio(k, g.eventPrio(k))
 	})
+	if opts.QuietStream {
+		opts.streams = quietSource
+	}
 	g.fs = newFSWatcher(g.log, opts.streams, g.streamPaths, g.onEvents)
 	g.wg.Go(func() { g.fs.run(ctx) })
 	g.wg.Go(g.fs.dispatch)
