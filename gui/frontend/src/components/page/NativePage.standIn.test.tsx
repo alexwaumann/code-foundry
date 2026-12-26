@@ -33,6 +33,9 @@ beforeEach(() => {
   heard.c = [];
   tabs.clear();
   tabs.add("t-a").add("t-b").add("t-c");
+  // The limit is time: the test's own clock, for what standIn.ts reads and the frames alike, so
+  // that a busy machine between two steps cannot run it out.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date", "requestAnimationFrame", "cancelAnimationFrame"] });
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ ...BOX, top: BOX.y, left: BOX.x, right: BOX.x + BOX.width, bottom: BOX.y + BOX.height, toJSON: () => ({}) });
   vi.spyOn(Element.prototype, "getClientRects").mockReturnValue([BOX] as unknown as DOMRectList);
@@ -40,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -66,12 +70,13 @@ function Pane({ a = "gone", b = "gone", c = "gone", opening = false, own = false
   );
 }
 
-const frames = () => act(() => new Promise<void>((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { setTimeout(done); }); }); }));
+/** Two frames on the test's clock (16 ms each), and what they scheduled. */
+const frames = () => act(() => vi.advanceTimersByTimeAsync(32));
 const idOf = (tab: "a" | "b" | "c") => handles[tab]?.id ?? "";
 const layouts = (tab: "a" | "b" | "c") => messages.filter((m) => m.type === "layout" && m.id === idOf(tab));
 const hidden = (m: Record<string, unknown> | undefined) => m?.w === 0 && m.h === 0;
 const standing = () => document.querySelector("section[data-pane-id]")?.hasAttribute("data-page-standing");
-const wait = (ms: number) => act(() => new Promise<void>((done) => { setTimeout(done, ms); }));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 function say(tab: "a" | "b", present: boolean) {
   const packet = { type: "message", origin: "null", json: JSON.stringify({ type: "cf:view:act", key: "go" }) };
   act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: idOf(tab), packet, present, press: present ? 1 : 0 } })); });
@@ -106,7 +111,7 @@ describe("the page a pane showed", () => {
     view.rerender(<Pane a="behind" b="loading" />);
     await frames();
     expect(standing()).toBe(true);
-    await act(() => new Promise((done) => setTimeout(done, STAND_MS + 20)));
+    await wait(STAND_MS + 20);
     await frames();
     expect(hidden(layouts("a").at(-1))).toBe(true);
     expect(layouts("b").at(-1)).toMatchObject({ blocked: true });
