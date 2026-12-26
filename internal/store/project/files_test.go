@@ -387,7 +387,7 @@ func TestFilesEventLiveOnly(t *testing.T) {
 // gitignored and .git paths left out. This is the test of the files job against real
 // FSEvents flags, which are cumulative (a file written earlier carries a stale
 // ItemCreated); TestFilesEventLiveOnly covers the rest with events it makes itself.
-func TestStreamFilesEvent(t *testing.T) {
+func TestFSEventsFilesEvent(t *testing.T) {
 	requireFSEvents(t)
 	f := newFixture(t)
 	const window = 300 * time.Millisecond

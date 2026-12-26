@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -23,14 +24,86 @@ import (
 //     minute late, but does deliver it. A hang in waitDelivered or waitForLate is an event
 //     that never came.
 
-// requireFSEvents skips the test when an FSEvents stream cannot be started here.
+// fseventsTests is the name of every test on a real FSEvents stream. make check runs them in a
+// step of their own, first and alone (fsevents-test in the Makefile): fseventsd serves the whole
+// Mac, and the check's own builds keep it busy.
+const fseventsTests = "TestFSEvents"
+
+// requireFSEvents skips the test when an FSEvents stream cannot be started here, and otherwise
+// waits until the service delivers at all (serviceComesRound), once for the process.
 func requireFSEvents(t *testing.T) {
 	t.Helper()
+	if !strings.HasPrefix(t.Name(), fseventsTests) {
+		t.Fatalf("%s waits on a real FSEvents stream: name it %s… so that make check runs it in its step, first and alone", t.Name(), fseventsTests)
+	}
 	es := &fsevents.EventStream{Paths: []string{t.TempDir()}, Latency: streamLatency, Flags: streamFlags}
 	if err := es.Start(); err != nil {
 		t.Skipf("FSEvents unavailable: %v", err)
 	}
 	es.Stop()
+	serviceOnce.Do(func() { serviceErr = serviceComesRound(serviceWait) })
+	if serviceErr != nil {
+		t.Fatal(serviceErr)
+	}
+}
+
+var (
+	serviceOnce sync.Once
+	serviceErr  error
+)
+
+// serviceWait is how long serviceComesRound waits: within the step's go test -timeout.
+const serviceWait = 2 * time.Minute
+
+// serviceComesRound writes a file into a folder of its own on a stream of its own, a new one
+// each few seconds, until the stream delivers one of them, for at most wait. It tells a machine
+// whose file event service is behind from a test that fails.
+func serviceComesRound(wait time.Duration) error {
+	dir, err := os.MkdirTemp("", "cf-fsevents-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		return err
+	}
+	events := make(chan []fsevents.Event, eventBuffer)
+	es := &fsevents.EventStream{Events: events, Paths: []string{dir}, Latency: streamLatency, Flags: streamFlags}
+	if err := es.Start(); err != nil {
+		return err
+	}
+	defer es.Stop()
+	start := time.Now()
+	deadline := time.After(wait)
+	written := map[string]bool{}
+	write := func() error {
+		p := filepath.Join(dir, fmt.Sprintf("probe-%d", len(written)))
+		written[p] = true
+		return os.WriteFile(p, []byte("probe\n"), 0o644)
+	}
+	if err := write(); err != nil {
+		return err
+	}
+	again := time.NewTicker(5 * time.Second)
+	defer again.Stop()
+	for {
+		select {
+		case b := <-events:
+			for _, e := range b {
+				if written[filepath.Clean(e.Path)] {
+					return nil
+				}
+			}
+		case <-again.C:
+			if err := write(); err != nil {
+				return err
+			}
+		case <-deadline:
+			return fmt.Errorf("this Mac's file event service (fseventsd) delivered no event for %d files written into a new folder in %v: "+
+				"it is behind with other work on the Mac, which is no fault of the branch. Check again when the machine is quieter",
+				len(written), time.Since(start).Round(time.Second))
+		}
+	}
 }
 
 // streamRecorder is a real-FSEvents source that records every event it delivers to the
@@ -143,7 +216,7 @@ func (r *streamRecorder) catchUp(t *testing.T, dir string) {
 // nested files in the main checkout, in a managed worktree, and in a hand-made worktree
 // outside both roots, which the stream gains when a reconcile lists it. What each event
 // leads to is TestStreamPathsFollowTheWorktrees's and the routing tests' concern.
-func TestStreamSeesNestedEdits(t *testing.T) {
+func TestFSEventsNestedEdits(t *testing.T) {
 	requireFSEvents(t)
 	f := newFixture(t)
 	rec := &streamRecorder{}
@@ -332,7 +405,7 @@ func TestResolveMissing(t *testing.T) {
 // A real FSEvents stream reports a missing project's directory coming back, so it
 // reconciles at once rather than at the next poll (the harness never polls): moved
 // away and back, deleted and cloned again, or its parent moved away and back.
-func TestStreamSeesAMissingProjectReturn(t *testing.T) {
+func TestFSEventsMissingProjectReturn(t *testing.T) {
 	requireFSEvents(t)
 	tests := []struct {
 		name string
