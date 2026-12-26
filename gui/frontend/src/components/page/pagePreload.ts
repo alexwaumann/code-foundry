@@ -56,8 +56,13 @@ interface Preload {
 }
 
 let current: Preload | undefined;
-/** The reads of the documents that tabs took, until their page has its snapshot. */
-const primes = new Map<string, PrimeRead[]>();
+/**
+ * The reads of the document that a tab took last, until its page has its snapshot. One at most, and
+ * for PRIMES_MS: a document whose tab closed at once never asks for them, and what was read is old
+ * by then.
+ */
+let primes: { docId: string; reads: PrimeRead[]; timer: ReturnType<typeof setTimeout> } | undefined;
+export const PRIMES_MS = 10_000;
 
 function kept(event: Event): boolean {
   const packet = (event as CustomEvent<{ packet?: { type?: string; json?: string } } | undefined>).detail?.packet;
@@ -165,7 +170,8 @@ export function takePreloaded(srcDoc: string, session: string): PageDocument | u
     return undefined;
   }
   end(p);
-  if (p.reads.length) primes.set(p.doc.id, p.reads);
+  clearTimeout(primes?.timer);
+  primes = p.reads.length ? { docId: p.doc.id, reads: p.reads, timer: setTimeout(() => { primes = undefined; }, PRIMES_MS) } : undefined;
   p.doc.missed.push(...p.heard);
   return p.doc;
 }
@@ -177,7 +183,9 @@ function addRead(p: Preload, command: string, argsJson: string) {
 
 /** The reads that the press of the document's tab read ahead, once: its page's snapshot takes them. */
 export function takePrimes(docId: string): PrimeRead[] {
-  const reads = primes.get(docId) ?? [];
-  primes.delete(docId);
+  if (primes?.docId !== docId) return [];
+  const { reads, timer } = primes;
+  clearTimeout(timer);
+  primes = undefined;
   return reads;
 }

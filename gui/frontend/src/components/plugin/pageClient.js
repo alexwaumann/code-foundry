@@ -255,6 +255,8 @@
         const ms = type === "invoke" ? common.invokeMs(command) : type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
         timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
+        // What the page does may change what came with the mount: a read changes nothing.
+        if (!read && primed.size) forgetPrimed();
         try {
           send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
         } catch {
@@ -376,7 +378,8 @@
    * `later`: when the host said that its value for a change of which others have come is still
    * to come, until that value is there.
    * `unasked`: it ended before its list went, so the app never had it.
-   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean, later?: number, unasked?: boolean}} Watch
+   * `primed`: what it said last came with the mount (primed), not from its own answer.
+   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean, later?: number, unasked?: boolean, primed?: boolean}} Watch
    */
   /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply, ended?: boolean, cleared?: boolean}} Told */
   /** @type {Map<string, Watch>} */
@@ -391,9 +394,20 @@
    * Each is the answer to a read of this page, which any of its watches could have had, so it goes
    * the way of a watch's first answer (told). It is keyed without a select: a watch with a select
    * gets the whole value first, and its own answer after it.
+   * It is only for the watches that the page's first render makes, so it never outlives what the
+   * page itself said or did: a value that a watch of the same already has its own answer for is not
+   * taken, and all of them go when the page makes a call other than a read, when it is given
+   * another target, and PRIMED_MS after they came.
    * @type {Map<string, Reply>}
    */
   const primed = new Map();
+  const PRIMED_MS = 3000;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let primedTimer;
+  function forgetPrimed() {
+    primed.clear();
+    clearTimeout(primedTimer);
+  }
   /** @param {string} name @param {unknown} args */
   function primeKey(name, args) {
     /** @param {unknown} v @returns {unknown} */
@@ -408,6 +422,7 @@
     if (!value || at.last || at.ended) return;
     telling = true;
     try { told([{ id: at.id, result: value }]); } finally { telling = false; }
+    at.primed = true;
   }
   /** @param {Watch} at */
   function startResource(at) {
@@ -435,7 +450,10 @@
     const hearing = [];
     for (const { id, result, ended, cleared } of values) {
       const at = resources.get(id);
-      if (at && primed.size && !primedTelling) primed.delete(primeKey(at.name, at.args));
+      if (at && !primedTelling) {
+        at.primed = false;
+        if (primed.size) primed.delete(primeKey(at.name, at.args));
+      }
       loading.delete("resource:" + String(id));
       if (at) delete at.later;
       // A picture is of one value of each.
@@ -552,6 +570,7 @@
   /** @param {() => void} enter */
   function leaveTarget(enter, turns = 8) {
     later ??= [];
+    forgetPrimed();
     if (endCalls() && turns) {
       common.nextTask(() => { leaveTarget(enter, turns - 1); });
       return;
@@ -1009,8 +1028,15 @@
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:primed") {
       if (!snapshot || capture || typeof msg.name !== "string" || !msg.result.ok) return;
-      primed.set(primeKey(msg.name, msg.args), msg.result);
-      for (const at of resources.values()) if (at.name === msg.name) primeOne(at);
+      const key = primeKey(msg.name, msg.args);
+      const mine = [...resources.values()].filter((at) => at.name === msg.name && primeKey(at.name, at.args) === key);
+      // One of them has an answer of its own, which may be newer: two watches of one value never
+      // show different values of a field.
+      if (mine.some((at) => at.last && !at.primed)) return;
+      primed.set(key, msg.result);
+      clearTimeout(primedTimer);
+      primedTimer = setTimeout(forgetPrimed, PRIMED_MS);
+      for (const at of mine) primeOne(at);
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
       told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }], msg.later);
