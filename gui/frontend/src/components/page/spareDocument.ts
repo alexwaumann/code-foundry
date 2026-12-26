@@ -1,12 +1,13 @@
 /**
- * One started page view per window, with an empty document, for the next page of a plugin's
- * package: that page's document then loads in a process that is already up, instead of one that
- * a new view starts first (about 50 ms). The view goes to the page's own document as any page's
- * does (pageview_darwin.m, mountPage), so the page cannot tell which of the two it got. It costs a
- * process of about 12 MB, which is given up under memory pressure and while the window is out of
- * sight for minutes.
+ * One started page view per window, which has loaded the page library, for the next page of a
+ * plugin's package: that page's document then loads in a process that is already up, instead of
+ * one that a new view starts first (about 50 ms), and finds the library compiled. The view goes to
+ * the page's own document as any page's does (pageview_darwin.m, mountPage), so the page cannot
+ * tell which of the two it got. It costs a process of about 20 MB, which is given up under memory
+ * pressure and while the window is out of sight for minutes.
  */
 import { inHost } from "@/api/host";
+import { sdkModules } from "../plugin/documentSource";
 import { newDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 
@@ -17,8 +18,15 @@ export const HIDDEN_MS = 3 * 60_000;
 /** After memory pressure, or a spare that failed, the next is made this much later at the soonest. */
 export const BACKOFF_MS = 60_000;
 
-/** A document with nothing in it, not even the page client: no page runs in it. */
-const EMPTY = `<!doctype html><meta charset="utf-8">`;
+/**
+ * A document that imports the page library and nothing else: no page client, no page, no network.
+ * The process keeps what it compiled when the view goes to a page's document, so that page's own
+ * imports of the library are about 12 ms sooner. Each module is imported by itself, with its error
+ * caught: @cf/view throws where there is no page, once it has been compiled.
+ */
+export const SPARE_DOCUMENT = `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:; base-uri 'none'; form-action 'none'">
+<script type="module">for (const m of ${JSON.stringify(sdkModules)}) import(m).catch(() => {});</script>`;
 
 export interface SpareHost {
   port: () => Port | undefined;
@@ -62,7 +70,7 @@ export function createSpare(host: SpareHost): Spare {
     const doc = newDocument();
     spare = { doc, ready: false };
     port.postMessage({
-      type: "mount", id: doc.id, spare: true, srcDoc: EMPTY, name: "", assets: {}, packageSession: `spare:${doc.id}`,
+      type: "mount", id: doc.id, spare: true, srcDoc: SPARE_DOCUMENT, name: "", assets: {}, packageSession: `spare:${doc.id}`,
       ...host.theme(),
     });
   };

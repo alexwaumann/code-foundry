@@ -1,7 +1,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NativePage } from "./NativePage";
-import { BACKOFF_MS, createSpare, HIDDEN_MS, IDLE_MS, startSpare, type Spare } from "./spareDocument";
+import { sdkModules } from "../plugin/documentSource";
+import { BACKOFF_MS, createSpare, HIDDEN_MS, IDLE_MS, SPARE_DOCUMENT, startSpare, type Spare } from "./spareDocument";
 
 vi.mock("@/api/host", () => ({ inHost: () => true }));
 
@@ -23,6 +24,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("the spare's document", () => {
+  const doc = new DOMParser().parseFromString(SPARE_DOCUMENT, "text/html");
+  const scripts = [...doc.querySelectorAll("script")];
+
+  it("runs only the library's scripts: no page client, no network, no other origin", () => {
+    const policy = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content");
+    expect(policy?.split(";").map((d) => d.trim())).toEqual(["default-src 'none'", "script-src 'unsafe-inline' cf-sdk:", "base-uri 'none'", "form-action 'none'"]);
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]?.type).toBe("module");
+  });
+
+  it("imports every module a page imports by name, each by itself and with its error caught", () => {
+    // @cf/view throws where there is no page: its import must stop none of the others, nor be left unhandled.
+    const imports = new Map<string, { catch: ReturnType<typeof vi.fn> }>();
+    const load = (m: string) => {
+      const pending = { catch: vi.fn() };
+      imports.set(m, pending);
+      return pending;
+    };
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval -- the spare's own script, run with import() handed in
+    const run = new Function("load", scripts[0]?.textContent.replaceAll("import(", "load(") ?? "") as (l: typeof load) => void;
+    run(load);
+    expect([...imports.keys()]).toEqual(sdkModules);
+    for (const pending of imports.values()) expect(pending.catch).toHaveBeenCalledOnce();
+  });
+});
+
 describe("the window's spare", () => {
   let spare: Spare;
   beforeEach(() => {
@@ -39,14 +67,14 @@ describe("the window's spare", () => {
     return id;
   }
 
-  it("is made once the window is quiet, as an empty document with no page in it", () => {
+  it("is made once the window is quiet, as a document with the library and no page in it", () => {
     vi.advanceTimersByTime(IDLE_MS - 1);
     spare.busy();
     vi.advanceTimersByTime(IDLE_MS - 1);
     expect(mounts()).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(mounts()).toEqual([{
-      type: "mount", id: expect.any(String) as string, spare: true, srcDoc: `<!doctype html><meta charset="utf-8">`, name: "",
+      type: "mount", id: expect.any(String) as string, spare: true, srcDoc: SPARE_DOCUMENT, name: "",
       assets: {}, packageSession: expect.stringMatching(/^spare:/) as string, scheme: "dark", background: "#101010",
     }]);
   });
