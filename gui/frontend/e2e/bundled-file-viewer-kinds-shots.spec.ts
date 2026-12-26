@@ -7,7 +7,12 @@ import { nativePages } from "./page-port";
  * SHOTS=<dir>: the kinds that the bundled file viewer draws itself, in the app's own File tab and
  * in the viewer, side by side, in both schemes. What they do is in bundled-file-viewer-kinds.spec.ts.
  */
-const FILES: Record<string, { text: string; original: string; plugin: string }> = {
+const FILES: Record<string, { text?: string; original: string; plugin: string }> = {
+  "main.ts": { text: 'import { serve } from "./server";\n\n/** Starts on the port the settings name. */\nexport function main(port = 8080): void {\n  serve({ port, log: true });\n}\n', original: "[data-testid=file-code]", plugin: ".code" },
+  "notes.md": { text: "# Notes\n\nThe server starts in `main.ts`.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", original: "[data-testid=file-markdown]", plugin: "article.document" },
+  "data.json": { text: '{"name":"fruit","count":3,"tags":["a","b"],"ok":true,"owner":null}\n', original: "[data-testid=file-json-tree]", plugin: ".json" },
+  "logo.svg": { original: "[data-testid=file-image]", plugin: "img" },
+  "spec.pdf": { original: "[data-testid=file-pdf] canvas", plugin: "canvas.sheet" },
   "fruit.csv": {
     text: "name,colour,qty,price\npear,green,10,0.80\nfig,purple,9,1.20\nkiwi,brown,,0.45\nplum,purple,\"1,200\",0.30\napple,red,64,0.55\n",
     original: "[data-testid=file-table]", plugin: ".grid-table",
@@ -45,7 +50,7 @@ const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:no
 
 test.beforeEach(async () => {
   await resetMock();
-  for (const [name, { text }] of Object.entries(FILES)) await mockPost(`fs/write?path=${encodeURIComponent(`${CF}/docs/${name}`)}`, text);
+  for (const [name, { text }] of Object.entries(FILES)) if (text !== undefined) await mockPost(`fs/write?path=${encodeURIComponent(`${CF}/docs/${name}`)}`, text);
 });
 
 for (const scheme of ["dark", "light"] as const) {
@@ -79,6 +84,7 @@ for (const scheme of ["dark", "light"] as const) {
         expect(await invokeAs("s-r1", "file.open", { path: `${CF}/docs/${name}` })).toMatchObject({ ok: true });
         await expect(viewer(page).locator("header strong")).toHaveText(name);
         await expect(viewer(page).locator(plugin).first()).toBeVisible();
+        await expect(viewer(page).locator("[data-cf-loading]")).toHaveCount(0); // code that is drawn, with its colours
         await shot(page, `plugin-${name}`);
       }
     });

@@ -68,7 +68,7 @@ function Log({ content, wrap, onCopy, structured }) {
         addEventListener("scroll", look);
         return () => { sizes.disconnect(); removeEventListener("scroll", look); };
     }, []);
-    return _jsxs(_Fragment, { children: [!wrap && _jsx("div", { className: "widest", "aria-hidden": "true", children: _jsx(Row, { doc: doc, line: doc.widest }) }), _jsx(VirtualList, { className: wrap ? "log wraps" : "log", label: "Log", items: keys, estimateSize: 20, getText: (key) => rowText(doc, Number(key)), renderItem: (key) => _jsx(Row, { doc: doc, line: Number(key) }) })] });
+    return _jsxs(_Fragment, { children: [!wrap && _jsx("div", { className: "widest", "aria-hidden": "true", children: _jsx(Row, { doc: doc, line: doc.widest }) }), _jsx("div", { className: "log-edge" }), _jsx(VirtualList, { className: wrap ? "log wraps" : "log", label: "Log", items: keys, estimateSize: 20, getText: (key) => rowText(doc, Number(key)), renderItem: (key) => _jsx(Row, { doc: doc, line: Number(key) }) }), _jsx("div", { className: "log-edge" })] });
 }
 /** The levels a `.log` has, with how many lines each, to show one of them. */
 function Levels({ content }) {
@@ -77,11 +77,11 @@ function Levels({ content }) {
     if (!doc.leveled)
         return null;
     const filter = filterCount(doc, picked) > 0 ? picked : "all";
-    return _jsx(RadioGroup, { variant: "segmented", size: "sm", "aria-label": "Show level", value: filter, onValueChange: setPicked, children: FILTERS.filter(([level]) => filterCount(doc, String(level)) > 0).map(([level, name]) => _jsxs(RadioGroupChoice, { value: String(level), children: [name, " ", _jsx("span", { className: "count", children: filterCount(doc, String(level)).toLocaleString("en-US") })] }, level)) });
+    return _jsx(RadioGroup, { variant: "segmented", size: "sm", "aria-label": "Show level", value: filter, onValueChange: setPicked, children: FILTERS.filter(([level]) => filterCount(doc, String(level)) > 0).map(([level, name]) => _jsxs(RadioGroupChoice, { value: String(level), children: [name, _jsx("span", { className: "count", children: /* Read as "Warn 2"; the choice's gap is what shows. */ " " + filterCount(doc, String(level)).toLocaleString("en-US") })] }, level)) });
 }
 const lines = ({ text, whole }) => whole ? countLines(text) : `the last ${countLines(text)}`;
 /** A `.log`: each line's time, level and fields, and terminal colours. */
-export const log = { id: "log", look: "Log", read: "end", shows: endsIn("log"), wraps: true, meta: lines, Controls: Levels, controlsBelow: true,
+export const log = { id: "log", look: "Rendered", read: "end", shows: endsIn("log"), wraps: true, meta: lines, Controls: Levels, controlsBelow: true,
     Body: (props) => _jsx(Log, { ...props, structured: true }) };
 /** Terminal output that something writes to: its colours, and nothing in the text read as more. */
 export const output = { id: "output", look: "Rendered", read: "end", shows: endsIn("out", "ansi"), wraps: true, meta: lines,

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
-import { AudioLines, FileAudio, FileVideo, FolderOpen, Maximize, Minimize, Pause, Play, TriangleAlert, Volume1, Volume2, VolumeX } from "@cf/icons";
+import { AudioLines, FileAudio, FileVideo, Folder, Maximize, Minimize, Pause, Play, TriangleAlert, Volume1, Volume2, VolumeX } from "@cf/icons";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Slider, Tip } from "@cf/ui";
 import { useDraft, useSharedPreference } from "@cf/view";
 import { errorOutcome, formatTime, initialPlayer, mediaDetails, player, playbackOf, playerKeyAction, PLAYBACK, RATES, rateLabel, rangesOf, SEEK_STEP, toggledMute, VOLUME_STEP, withVolume, type PlayerAction, type Playback } from "../media.js";
+import { homeShort } from "../paths.js";
 import { State } from "../states.js";
 import { open } from "../useAct.js";
 import type { BodyProps, Kind } from "./kind.js";
@@ -171,12 +172,12 @@ function Player({ file, content, onDetails, onBroken, onRetry, onProblem }: Body
     },
   };
 
-  const reveal = <Button size="sm" variant="outline" onClick={() => void open.finder(file.path).then((r) => { if (!r.ok) onProblem(r.error); })}><FolderOpen />Show in Finder</Button>;
+  const reveal = <Button size="sm" variant="outline" onClick={() => void open.finder(file.path).then((r) => { if (!r.ok) onProblem(r.error); })}><Folder />Open in Finder</Button>;
   const blocked = state.status === "unplayable" || state.status === "failed";
   const what = video ? "video" : "audio";
 
   return <div ref={setRoot} className="player" tabIndex={0} data-kind={file.media} data-status={state.status} data-playing={state.playing || undefined} onKeyDown={onKey}>
-    {state.status === "unplayable" && <State icon={video ? FileVideo : FileAudio} title={`This ${what} format cannot be played here`} detail={file.path}>{reveal}</State>}
+    {state.status === "unplayable" && <State icon={video ? FileVideo : FileAudio} title={`This ${what} format cannot be played here`} detail={homeShort(file.path, file.outsideHome)}>{reveal}</State>}
     {state.status === "failed" && <State icon={TriangleAlert} title={`Cannot play the ${what}`} detail="The connection to Code Foundry dropped while loading the file.">
       <div className="actions"><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button>{reveal}</div>
     </State>}
@@ -276,5 +277,5 @@ function useFullscreen(el: HTMLElement | null) {
   return { available, active, toggle };
 }
 
-export const video: Kind = { id: "video", read: "address", shows: (file) => file.media === "video", fills: true, Body: Player };
+export const video: Kind = { id: "video", read: "address", shows: (file) => file.media === "video", fills: true, editor: false, Body: Player };
 export const audio: Kind = { ...video, id: "audio", shows: (file) => file.media === "audio" };

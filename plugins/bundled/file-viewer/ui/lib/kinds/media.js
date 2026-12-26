@@ -1,9 +1,10 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AudioLines, FileAudio, FileVideo, FolderOpen, Maximize, Minimize, Pause, Play, TriangleAlert, Volume1, Volume2, VolumeX } from "@cf/icons";
+import { AudioLines, FileAudio, FileVideo, Folder, Maximize, Minimize, Pause, Play, TriangleAlert, Volume1, Volume2, VolumeX } from "@cf/icons";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Slider, Tip } from "@cf/ui";
 import { useDraft, useSharedPreference } from "@cf/view";
 import { errorOutcome, formatTime, initialPlayer, mediaDetails, player, playbackOf, playerKeyAction, PLAYBACK, RATES, rateLabel, rangesOf, SEEK_STEP, toggledMute, VOLUME_STEP, withVolume } from "../media.js";
+import { homeShort } from "../paths.js";
 import { State } from "../states.js";
 import { open } from "../useAct.js";
 /** Where a paused video is put to show its first frame: WebKit paints it black until it decodes one, which loading only the metadata stops short of. */
@@ -180,10 +181,10 @@ function Player({ file, content, onDetails, onBroken, onRetry, onProblem }) {
         },
     };
     const reveal = _jsxs(Button, { size: "sm", variant: "outline", onClick: () => void open.finder(file.path).then((r) => { if (!r.ok)
-            onProblem(r.error); }), children: [_jsx(FolderOpen, {}), "Show in Finder"] });
+            onProblem(r.error); }), children: [_jsx(Folder, {}), "Open in Finder"] });
     const blocked = state.status === "unplayable" || state.status === "failed";
     const what = video ? "video" : "audio";
-    return _jsxs("div", { ref: setRoot, className: "player", tabIndex: 0, "data-kind": file.media, "data-status": state.status, "data-playing": state.playing || undefined, onKeyDown: onKey, children: [state.status === "unplayable" && _jsx(State, { icon: video ? FileVideo : FileAudio, title: `This ${what} format cannot be played here`, detail: file.path, children: reveal }), state.status === "failed" && _jsx(State, { icon: TriangleAlert, title: `Cannot play the ${what}`, detail: "The connection to Code Foundry dropped while loading the file.", children: _jsxs("div", { className: "actions", children: [_jsx(Button, { size: "sm", variant: "outline", onClick: onRetry, children: "Retry" }), reveal] }) }), _jsx("div", { className: "stage", hidden: blocked, onClick: video ? toggle : undefined, children: video
+    return _jsxs("div", { ref: setRoot, className: "player", tabIndex: 0, "data-kind": file.media, "data-status": state.status, "data-playing": state.playing || undefined, onKeyDown: onKey, children: [state.status === "unplayable" && _jsx(State, { icon: video ? FileVideo : FileAudio, title: `This ${what} format cannot be played here`, detail: homeShort(file.path, file.outsideHome), children: reveal }), state.status === "failed" && _jsx(State, { icon: TriangleAlert, title: `Cannot play the ${what}`, detail: "The connection to Code Foundry dropped while loading the file.", children: _jsxs("div", { className: "actions", children: [_jsx(Button, { size: "sm", variant: "outline", onClick: onRetry, children: "Retry" }), reveal] }) }), _jsx("div", { className: "stage", hidden: blocked, onClick: video ? toggle : undefined, children: video
                     ? _jsx("video", { ref: (el) => void (media.current = el), preload: "metadata", playsInline: true, "aria-label": file.path, ...events })
                     : _jsxs(_Fragment, { children: [_jsx("audio", { ref: (el) => void (media.current = el), preload: "metadata", "aria-label": file.path, ...events }), _jsx("div", { className: "tile", "data-playing": state.playing || undefined, children: _jsx(AudioLines, {}) }), _jsx("p", { className: "text-title", children: file.path.slice(file.path.lastIndexOf("/") + 1) })] }) }), !blocked && _jsx(Controls, { state: state, playback: playback, change: change, onToggle: toggle, onScrub: onScrub, onScrubEnd: onScrubEnd, onKey: onKey, fullscreen: canFullscreen ? fullscreen : null, portal: fullscreen.active ? root : null })] });
 }
@@ -223,5 +224,5 @@ function useFullscreen(el) {
     }, [el]);
     return { available, active, toggle };
 }
-export const video = { id: "video", read: "address", shows: (file) => file.media === "video", fills: true, Body: Player };
+export const video = { id: "video", read: "address", shows: (file) => file.media === "video", fills: true, editor: false, Body: Player };
 export const audio = { ...video, id: "audio", shows: (file) => file.media === "audio" };

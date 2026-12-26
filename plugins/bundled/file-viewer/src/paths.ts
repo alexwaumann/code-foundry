@@ -1,8 +1,33 @@
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const folder = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
 
-/** The folder as the header has it: in its checkout, or with ~ for the home folder. */
+/** A path with ~ for the home folder, as the app writes one. */
+export const homeShort = (path: string, outsideHome: boolean) => outsideHome ? path : path.replace(/^\/Users\/[^/]+\//, "~/");
+
+/** The folder as the header has it, with its slash: in its checkout, or with ~ for the home folder. */
 export function shownFolder(path: string, pathInWorktree: string | undefined, outsideHome: boolean): string {
-  if (pathInWorktree !== undefined) return pathInWorktree.includes("/") ? folder(pathInWorktree) : "";
-  return outsideHome ? folder(path) : folder(path).replace(/^\/Users\/[^/]+/, "~");
+  if (pathInWorktree !== undefined) return pathInWorktree.slice(0, pathInWorktree.lastIndexOf("/") + 1);
+  return homeShort(path.slice(0, path.lastIndexOf("/") + 1) || "/", outsideHome);
+}
+
+const ARCHIVES = new Set(["zip", "gz", "tgz", "tar", "bz2", "xz", "7z", "dmg"]);
+const SHELL = new Set(["sh", "bash", "zsh", "fish"]);
+const PROSE = new Set(["md", "markdown", "mdx", "txt", "rst", "adoc"]);
+
+/** The file's icon in the header, by name, as the app's File tab picks it: by the kind for video, audio and a patch, else by the type and the extension. */
+export type FileIconName = "video" | "audio" | "diff" | "image" | "text" | "archive" | "json" | "terminal" | "code" | "file";
+
+export function fileIcon(path: string, mime: string | undefined, kind: string | undefined): FileIconName {
+  if (kind === "video" || kind === "audio") return kind;
+  if (kind === "patch") return "diff";
+  const name = fileName(path);
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  if (mime?.startsWith("image/")) return "image";
+  if (mime === "application/pdf" || ext === "pdf") return "text";
+  if (ARCHIVES.has(ext)) return "archive";
+  if (ext === "json" || ext === "jsonc") return "json";
+  if (SHELL.has(ext)) return "terminal";
+  if (PROSE.has(ext)) return "text";
+  return ext ? "code" : "file";
 }

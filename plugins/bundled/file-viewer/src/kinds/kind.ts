@@ -63,6 +63,8 @@ export interface Kind {
   /** The body fills the tab and scrolls inside. Others make the page as long as they are, and the
    * app then keeps the reader's place. */
   fills?: boolean;
+  /** False: no Open in editor, for a file that an editor would not show, such as a video. */
+  editor?: false;
 }
 
 /** Whether the file's name ends in one of these: endsIn("md", "mdx"). */

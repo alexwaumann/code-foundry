@@ -78,8 +78,10 @@ function Log({ content, wrap, onCopy, structured }: BodyProps & { structured: bo
   }, []);
   return <>
     {!wrap && <div className="widest" aria-hidden="true"><Row doc={doc} line={doc.widest} /></div>}
+    <div className="log-edge" />
     <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20}
       getText={(key) => rowText(doc, Number(key))} renderItem={(key) => <Row doc={doc} line={Number(key)} />} />
+    <div className="log-edge" />
   </>;
 }
 
@@ -91,14 +93,14 @@ function Levels({ content }: ControlsProps) {
   const filter = filterCount(doc, picked) > 0 ? picked : "all";
   return <RadioGroup variant="segmented" size="sm" aria-label="Show level" value={filter} onValueChange={setPicked}>
     {FILTERS.filter(([level]) => filterCount(doc, String(level)) > 0).map(([level, name]) =>
-      <RadioGroupChoice key={level} value={String(level)}>{name} <span className="count">{filterCount(doc, String(level)).toLocaleString("en-US")}</span></RadioGroupChoice>)}
+      <RadioGroupChoice key={level} value={String(level)}>{name}<span className="count">{/* Read as "Warn 2"; the choice's gap is what shows. */" " + filterCount(doc, String(level)).toLocaleString("en-US")}</span></RadioGroupChoice>)}
   </RadioGroup>;
 }
 
 const lines = ({ text, whole }: Content) => whole ? countLines(text) : `the last ${countLines(text)}`;
 
 /** A `.log`: each line's time, level and fields, and terminal colours. */
-export const log: Kind = { id: "log", look: "Log", read: "end", shows: endsIn("log"), wraps: true, meta: lines, Controls: Levels, controlsBelow: true,
+export const log: Kind = { id: "log", look: "Rendered", read: "end", shows: endsIn("log"), wraps: true, meta: lines, Controls: Levels, controlsBelow: true,
   Body: (props) => <Log {...props} structured /> };
 
 /** Terminal output that something writes to: its colours, and nothing in the text read as more. */

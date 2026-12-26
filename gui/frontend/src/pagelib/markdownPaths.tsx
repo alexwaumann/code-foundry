@@ -4,11 +4,12 @@
  * document asks for what is read and not for every span in it. Until the answer, and for a
  * path where nothing the viewer shows is, the span stays code.
  */
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Tip } from "@/components/ui/tooltip";
 import type { PathMatch } from "@/lib/pathChips";
 import { client } from "./client";
 import { candidates, PathChecks } from "./pathChecks";
+import { useFind } from "./useFind";
 
 const Checks = createContext<PathChecks | null>(null);
 
@@ -70,23 +71,22 @@ function Chip({ match, path, onError }: { match: PathMatch; path: string; onErro
   };
   const suffix = match.text.slice(match.path.length);
   const name = match.path.slice(match.path.lastIndexOf("/") + 1);
-  // The name shows, as on the app's chips; the folders stay in the text for find, out of sight.
-  const folders = match.path.slice(0, match.path.length - name.length);
+  // The name shows, as on the app's chips, and ⌘F still finds the path as written, folders and
+  // all: the app's find reads only what is drawn, so the chip tells it its text.
+  const chip = useRef<HTMLSpanElement>(null);
+  useFind(chip, { texts: () => [match.text], element: () => chip.current, reveal: () => undefined });
   return (
-    <>
-      {folders && <span hidden>{folders}</span>}
-      <Tip label={path + suffix}>
-        <span role="button" tabIndex={0} className={CHIP} data-path={match.path} onClick={press}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") press(e); }}>
-          <FileIcon />
-          <span className="flex min-w-0 items-center">
-            {/* Cut at the start, so that the end of the name stays. */}
-            <span className="min-w-0 truncate [direction:rtl]"><bdi>{name}</bdi></span>
-            {suffix && <span className="shrink-0 text-cf-text-muted">{suffix}</span>}
-          </span>
+    <Tip label={path + suffix}>
+      <span ref={chip} role="button" tabIndex={0} className={CHIP} data-path={match.path} onClick={press}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") press(e); }}>
+        <FileIcon />
+        <span className="flex min-w-0 items-center">
+          {/* Cut at the start, so that the end of the name stays. */}
+          <span className="min-w-0 truncate [direction:rtl]"><bdi>{name}</bdi></span>
+          {suffix && <span className="shrink-0 text-cf-text-muted">{suffix}</span>}
         </span>
-      </Tip>
-    </>
+      </span>
+    </Tip>
   );
 }
 

@@ -56,9 +56,12 @@ export function toTsv(rows: Iterable<readonly string[]>): string {
 /** "1 row", "10,234 rows". */
 export const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : one + "s"}`;
 
+/** The widest a column grows, in characters, as in the app's grid; longer values are cut. */
+export const MAX_COLUMN_CH = 48;
+
 /** A column for its values: numeric when each one there is a number, as wide as the first rows need. */
 export function columnOf(name: string, values: readonly (string | undefined)[], isNumber = (value: string) => numberOf(value) !== null): Column {
   const there = values.filter((value): value is string => !!value);
   const width = there.slice(0, 200).reduce((most, value) => Math.max(most, value.length), name.length);
-  return { name, numeric: there.length > 0 && there.every(isNumber), width: Math.min(40, width) };
+  return { name, numeric: there.length > 0 && there.every(isNumber), width: Math.min(MAX_COLUMN_CH, Math.max(3, width)) };
 }

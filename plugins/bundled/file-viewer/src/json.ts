@@ -21,6 +21,31 @@ export function jsonText(value: Json): string {
   return `{${value.members.map(([key, member]) => `${JSON.stringify(key)}:${jsonText(member)}`).join(",")}}`;
 }
 
+/** The objects and lists a tree opens with, as the app's tree does: breadth first, those at most
+ * `deepest` levels under the top, while the rows shown stay within `rows`. */
+export function opening(root: Json, deepest: number, rows: number): Set<Json> {
+  const size = (value: Json) => "members" in value ? value.members.length : 0;
+  const inside = (value: Json): Json[] => value.kind === "object" ? value.members.map(([, member]) => member) : value.kind === "list" ? value.members : [];
+  const open = new Set<Json>();
+  let shown = Math.max(1, size(root));
+  let level = [root];
+  for (let depth = 0; depth <= deepest && level.length > 0; depth++) {
+    const next: Json[] = [];
+    for (const parent of level) for (const child of inside(parent)) {
+      const n = size(child);
+      if (n === 0 || shown + n > rows) continue;
+      open.add(child);
+      shown += n;
+      next.push(child);
+    }
+    level = next;
+  }
+  return open;
+}
+
+/** What a tree's row says, as it is drawn: `name : "value"`, or `name {3}` for one that opens. */
+export const rowText = ({ name, value }: { name: string; value: Json }): string => (name && name + ("text" in value ? " : " : " ")) + shown(value);
+
 /** Every value of a file, in its order. */
 export function allNodes(root: Json): JsonNode[] {
   const nodes: JsonNode[] = [];

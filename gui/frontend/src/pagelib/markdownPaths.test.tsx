@@ -90,3 +90,33 @@ it("leaves code as it is without a base", async () => {
   expect(observers.size).toBe(0);
   expect(page.counts("read")).toBe(0);
 });
+
+it("is found by the path as written, folders and all, which a chip does not draw", async () => {
+  // The page's find marks with CSS highlights, which jsdom does not have.
+  vi.stubGlobal("Highlight", class { priority = 0; });
+  vi.stubGlobal("CSS", { highlights: new Map() });
+  vi.stubGlobal("CSSStyleSheet", class { replaceSync() { /* the colours */ } });
+  Range.prototype.getBoundingClientRect = () => new DOMRect(0, 10, 10, 10);
+  const page = await openPage();
+  const ui = render(<div className="cf-markdown"><page.Markdown base="/r" text="See `internal/api/x.go:12`, and internal/api in prose." /></div>);
+  await soon(() => { expect(observers.size).toBe(1); });
+  const search = async (query: string, id: number) => {
+    page.deliver("find", { id, query });
+    await soon(() => { expect(page.sent("found").at(-1)).toMatchObject({ id }); });
+    return page.sent("found").at(-1)?.total;
+  };
+  try {
+    // While it is code, and once it is a chip: each a find of its own, which reads the page afresh.
+    expect(await search("internal/api", 1)).toBe(2);
+    page.deliver("findEnd", {});
+    show("internal/api/x.go:12");
+    await soon(() => { expect(page.counts("read")).toBe(1); });
+    page.answer("read", { ok: true, data: viewable({ "/r/internal/api/x.go": true }) });
+    expect((await screen.findByRole("button")).textContent).toBe("x.go:12");
+    expect(await search("internal/api", 2)).toBe(2);
+  } finally {
+    // Before the stubs go: an open find paints on each change, unmounting too.
+    page.deliver("findEnd", {});
+  }
+  expect(ui.container.querySelector("[hidden]")).toBeNull();
+});

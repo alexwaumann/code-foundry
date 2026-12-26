@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronRight, FileWarning } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useFind } from "@cf/view";
-import { allNodes, hasComments, parseJson, pathTo, shown, type Json, type JsonNode } from "../json.js";
+import { allNodes, hasComments, opening, parseJson, pathTo, rowText, shown, type Json, type JsonNode } from "../json.js";
 import { State } from "../states.js";
 import { plural } from "../table.js";
 import { endsIn, type BodyProps, type Kind } from "./kind.js";
@@ -16,9 +16,10 @@ interface Goal { path: readonly number[] }
 /** The members that show with the one at `at` among them. */
 const around = (at: number): [number, number] => [at - at % STEP, at - at % STEP + STEP];
 
-export function Node({ name, value, path = [], open = false, goal }: { name: string; value: Json; path?: readonly number[]; open?: boolean; goal?: Goal | undefined }) {
+/** A value and what is in it. `bare`: only what is in it, for the top of a tree, which the app's tree draws so too. */
+export function Node({ name, value, path = [], index = false, bare = false, opens, goal }: { name: string; value: Json; path?: readonly number[]; index?: boolean; bare?: boolean; opens?: ReadonlySet<Json>; goal?: Goal | undefined }) {
   const wanted = goal?.path[path.length];
-  const [opened, setOpened] = useState(open || wanted !== undefined);
+  const [opened, setOpened] = useState(bare || !!opens?.has(value) || wanted !== undefined);
   const [[from, to], setRange] = useState(() => around(wanted ?? 0));
   const [followed, setFollowed] = useState(goal);
   if (goal !== followed) {
@@ -28,22 +29,25 @@ export function Node({ name, value, path = [], open = false, goal }: { name: str
       if (wanted < from || wanted >= to) setRange(around(wanted));
     }
   }
-  const label = name && <span className="json-name">{name}: </span>;
+  // A list's places are muted, an object's keys in a colour of their own.
+  const label = name && <span className={index ? "json-index" : "json-name"}>{name}</span>;
   const at = path.join(".");
-  if ("text" in value) return <li data-at={at}>{label}<span className={"json-" + value.kind}>{shown(value)}</span></li>;
+  if ("text" in value) return <li className="json-leaf" data-at={at}>{label}{label && <span className="json-colon"> : </span>}<span className={"json-" + value.kind}>{shown(value)}</span></li>;
   const { members } = value;
+  const inside = <ul>
+    {from > 0 && <li><Button size="xs" variant="ghost" onClick={() => setRange([Math.max(0, from - STEP), to])}>Show earlier ({from})</Button></li>}
+    {members.slice(from, to).map((member, k) => {
+      // By place: an object can have a key twice.
+      const i = from + k;
+      const [name, value] = Array.isArray(member) ? member : [String(i), member];
+      return <Node key={i} name={name} value={value} path={[...path, i]} index={!Array.isArray(member)} opens={opens} goal={wanted === i ? goal : undefined} />;
+    })}
+    {members.length > to && <li><Button size="xs" variant="ghost" onClick={() => setRange([from, to + STEP])}>Show more ({members.length - to})</Button></li>}
+  </ul>;
+  if (bare) return <li className="json-top" data-at={at}>{inside}</li>;
   return <li>
-    <button className="json-node" data-at={at} aria-expanded={opened} onClick={() => setOpened(!opened)}><ChevronRight />{label}<span className="json-size">{shown(value)}</span></button>
-    {opened && <ul>
-      {from > 0 && <li><Button size="xs" variant="ghost" onClick={() => setRange([Math.max(0, from - STEP), to])}>Show earlier ({from})</Button></li>}
-      {members.slice(from, to).map((member, k) => {
-        // By place: an object can have a key twice.
-        const i = from + k;
-        const [name, value] = Array.isArray(member) ? member : [String(i), member];
-        return <Node key={i} name={name} value={value} path={[...path, i]} goal={wanted === i ? goal : undefined} />;
-      })}
-      {members.length > to && <li><Button size="xs" variant="ghost" onClick={() => setRange([from, to + STEP])}>Show more ({members.length - to})</Button></li>}
-    </ul>}
+    <button className="json-node" data-at={at} aria-expanded={opened} onClick={() => setOpened(!opened)}><ChevronRight />{label}{label && " "}<span className="json-size">{shown(value)}</span></button>
+    {opened && inside}
   </li>;
 }
 
@@ -52,16 +56,18 @@ function Values({ value }: { value: Json }) {
   const list = useRef<HTMLUListElement>(null);
   const nodes = useRef<{ of: Json; all: JsonNode[] }>(undefined);
   const [goal, setGoal] = useState<Goal>();
+  // The top level open, as the app's Tree opens a file.
+  const opens = useMemo(() => opening(value, 0, 400), [value]);
   const all = () => {
     if (nodes.current?.of !== value) nodes.current = { of: value, all: allNodes(value) };
     return nodes.current.all;
   };
   useFind(list, {
-    texts: () => all().map(({ name, value }) => (name && name + ": ") + shown(value)),
+    texts: () => all().map(rowText),
     element: (index) => list.current?.querySelector(`[data-at="${pathTo(all(), index).join(".")}"]`),
     reveal: (index) => setGoal({ path: pathTo(all(), index) }),
   });
-  return <ul ref={list} className="json text-code"><Node name="" value={value} open goal={goal} /></ul>;
+  return <ul ref={list} className="json"><Node name="" value={value} bare opens={opens} goal={goal} /></ul>;
 }
 
 let last: { text: string; path: string; parsed: { value: Json } | { error: string } } | undefined;

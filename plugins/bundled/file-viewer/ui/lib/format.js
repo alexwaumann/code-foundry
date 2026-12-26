@@ -38,3 +38,20 @@ export function hasLongLine(text) {
         start = end + 1;
     }
 }
+/**
+ * Which of a line's parts are shown in `room` px: all that fit, giving up those first in `drop`
+ * (indexes, least useful first). `sep` is the width of what goes between two parts. The last
+ * one left stays even where it does not fit, and is cut off then.
+ */
+export function fitting(widths, drop, sep, room) {
+    const shown = widths.map(() => true);
+    const width = () => widths.reduce((sum, w, i) => sum + (shown[i] ? w : 0), 0) + sep * Math.max(0, shown.filter(Boolean).length - 1);
+    for (const i of drop) {
+        if (width() <= room || shown.filter(Boolean).length <= 1)
+            break;
+        shown[i] = false;
+    }
+    return shown;
+}
+/** The text around each count of lines added or taken away, "+3" and "−1": the counts are at odd places. */
+export const lineCounts = (text) => text.split(/(?<![\w+\u2212])([+\u2212][\d,]+)(?![\w,])/);
