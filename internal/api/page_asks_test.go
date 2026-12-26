@@ -87,12 +87,12 @@ func (q *question) open(s *pageAsks, page, who string, afterYes bool, gone ...co
 // answer is the user's answer to question id, as answerPage gives it.
 func answer(t *testing.T, s *pageAsks, id, who string, allow bool) error {
 	t.Helper()
-	a, err := s.take(id, who)
+	a, err := s.take(id, who, allow)
 	if err != nil {
 		return err
 	}
 	if !allow {
-		s.said(a)
+		a.declined()
 		return nil
 	}
 	_, err = a.yes(t.Context())
@@ -142,6 +142,15 @@ func TestPageAsksAfterANo(t *testing.T) {
 	}
 	_, err := q.open(s, "p", "w2", false) // the gap is the page's, in every tab
 	wantTooOften(t, err, "ask again in 5 s")
+	// A no counts as its question ends, before its command hears it.
+	id, _ = q.open(s, "p", "w", true)
+	a, err := s.take(id, "w", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = q.open(s, "p", "w2", false)
+	wantTooOften(t, err, "ask again in 5 s")
+	a.declined()
 	c.move(4 * time.Second)
 	_, err = q.open(s, "p", "w", false)
 	wantTooOften(t, err, "ask again in 1 s")

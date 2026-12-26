@@ -506,9 +506,8 @@ func TestAPluginPageActs(t *testing.T) {
 	mounts["two"]()
 	mu.Unlock()
 	p.settled()
-	if c := last(); c.ConfirmationID != "slot-two" || c.Approved {
-		t.Fatalf("the mount was not told: %+v", c)
-	}
+	// The question ends before its command hears the no (pageAsks.withdraw).
+	eventually(t, "the mount told of the no", func() bool { c := last(); return c.ConfirmationID == "slot-two" && !c.Approved })
 	if _, err := p.answer(two, q.GetId(), true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a yes after the page went: %v", err)
 	}
