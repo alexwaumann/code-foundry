@@ -11,7 +11,7 @@ const grant = vi.hoisted(() => ({ page: null as unknown }));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand: calls.invoke,
-  listCommands: () => Promise.resolve([{ name: "page.check", readOnly: true, args: [] }, ...WRITES.map((name) => ({ name, args: [] }))]),
+  listCommands: () => Promise.resolve(WRITES.map((name) => ({ name, args: [] }))),
 }));
 vi.mock("@/api/page", async (orig) => ({
   ...(await orig<typeof import("@/api/page")>()),
@@ -31,8 +31,8 @@ vi.mock("@/lib/frameAttention", () => ({ watchFrameAttention: () => ({ present: 
 vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, check: () => {} } }));
 
 const PAGES = "http://127.0.0.1:4100";
-/** One of each kind of write a trusted page runs without a question: commands, and the app's actions. */
-const WRITES = ["search.record", "search.seen", "notification.seen", "ember.task.add"];
+/** One of each kind of write a trusted page runs without a question: its plugin's commands, and the app's actions. */
+const WRITES = ["plugin.demo.post", "plugin.demo.remove"];
 const ACTIONS = ["terminal.remove", "page.export"];
 const { PageCheckStage } = await import("./PageCheckStage");
 const { usePageCheckStage } = await import("./pageCheckRunner");
@@ -72,15 +72,15 @@ async function checked(page: Partial<PageAccessView>) {
 // says: these commands ask no question that would hold them back.
 it("runs a page's reads and none of its writes", async () => {
   const { send, problem } = await checked({});
-  send({ type: "cf:run", id: "read", verb: "page.check", args: {} });
-  await vi.waitFor(() => { expect(calls.invoke).toHaveBeenCalled(); });
+  send({ type: "cf:read", id: "read", name: "pr.list", args: {} });
+  await vi.waitFor(() => { expect(calls.read).toHaveBeenCalled(); });
   for (const verb of WRITES) send({ type: "cf:run", id: verb, verb, args: {} });
   for (const name of ACTIONS) send({ type: "cf:invoke", id: name, name, args: {} });
   await vi.waitFor(() => { expect(problem).toHaveBeenCalledTimes(WRITES.length + ACTIONS.length); });
   for (const verb of [...WRITES, ...ACTIONS]) expect(problem).toHaveBeenCalledWith(expect.objectContaining({ kind: "bridge", call: verb, code: "gesture" }));
   send({ type: "cf:store", id: "s", key: "k", value: "v" });
   send({ type: "cf:open", url: "https://example.org" });
-  expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["page.check"]);
+  expect(calls.invoke).not.toHaveBeenCalled();
   expect(calls.action).not.toHaveBeenCalled();
   expect(calls.store).not.toHaveBeenCalled();
   expect(calls.open).not.toHaveBeenCalled();

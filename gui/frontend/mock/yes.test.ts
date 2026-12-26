@@ -5,8 +5,8 @@ import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_p
 import type { Answer } from "./invoke";
 import { ConfirmNeeded, World } from "./world";
 
-const page = create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath: "/p.html" });
-const unnamed = create(UiContextSchema, { origin: CallOrigin.PAGE });
+const page = create(UiContextSchema, { origin: CallOrigin.PAGE });
+const unnamed = create(UiContextSchema, {});
 let world: World;
 beforeEach(() => { world = new World(); });
 

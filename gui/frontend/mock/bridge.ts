@@ -15,46 +15,47 @@ export function bridgeRoute(pathname: string): { type: string; body: string } | 
   return body === undefined ? undefined : { type: "text/javascript; charset=utf-8", body };
 }
 
-/** One `thread.wait` the mock held: its args, and whether its caller aborted it. */
-export interface MockWait {
+/** One plugin command of a page's that the mock held: its name, args, and whether its caller aborted it. */
+export interface MockHeld {
+  name: string;
   args: Record<string, string>;
   aborted: boolean;
 }
 
-const waits: MockWait[] = [];
+const calls: MockHeld[] = [];
 
 let held = false;
 
-/** POST /__mock/waits/hold: thread.wait over Invoke is held (holdWait) instead of waiting for its thread. */
-export function holdWaits(on: boolean): void {
+/** POST /__mock/page-commands/hold: a page's plugin command is held (holdCommand) instead of run. */
+export function holdCommands(on: boolean): void {
   held = on;
 }
 
-export function waitsHeld(): boolean {
+export function commandsHeld(): boolean {
   return held;
 }
 
 /**
- * CommandService.Invoke("thread.wait") while waits are held: held until the caller aborts
- * the call, as the daemon's wait ends when its request is cancelled, so e2e sees a page's
- * cf:cancel reach the daemon. GET /__mock/waits lists them.
+ * A page's plugin command while they are held: held until the caller aborts the call, as the
+ * daemon's command ends when its request is cancelled, so e2e sees a page's cf:cancel or reload
+ * reach the daemon. GET /__mock/page-commands lists them.
  */
-export function holdWait(args: Record<string, string>, signal: AbortSignal): Promise<never> {
-  const w: MockWait = { args, aborted: false };
-  waits.push(w);
+export function holdCommand(name: string, args: Record<string, string>, signal: AbortSignal): Promise<never> {
+  const c: MockHeld = { name, args, aborted: false };
+  calls.push(c);
   return new Promise((_resolve, reject) => {
     signal.addEventListener("abort", () => {
-      w.aborted = true;
-      reject(new Error("the wait was cancelled"));
+      c.aborted = true;
+      reject(new Error("the command was cancelled"));
     });
   });
 }
 
-export function mockWaits(): readonly MockWait[] {
-  return waits;
+export function mockHeldCommands(): readonly MockHeld[] {
+  return calls;
 }
 
-export function resetWaits(): void {
-  waits.length = 0;
+export function resetHeldCommands(): void {
+  calls.length = 0;
   held = false;
 }

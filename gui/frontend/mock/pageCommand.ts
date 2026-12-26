@@ -10,6 +10,7 @@ import { CommandError } from "./errors";
 import { PLUGIN_NAMES } from "./gen";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { commandsHeld, holdCommand } from "./bridge";
 import { ConfirmNeeded, type World } from "./world";
 
 /** plugin.PluginCommand: plugin.<name>.<command>, and none of the host's own plugin.* verbs. */
@@ -51,6 +52,8 @@ export function pageCommandArgs(name: string, json: string): Record<string, stri
 /** The command's run, for the page's thread (or none) and its own yes (said). */
 export function pluginCommand(world: World, name: string, args: Record<string, string>, thread: string, said: boolean): Run {
   return async (yes, signal): Promise<Outcome> => {
+    // Held until the caller aborts it (mock/bridge.ts holdCommand).
+    if (commandsHeld()) return holdCommand(name, args, signal);
     try {
       const out = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, activeThreadId: thread }), args, yes || (said && "yes"), true, signal);
       if (typeof out === "string") return { result: { message: out } };

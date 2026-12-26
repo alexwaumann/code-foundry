@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
 import { InvokeCommandRequestSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PageRefSchema } from "../src/gen/codefoundry/v1/data_pb";
+import { PageAccessSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { EventHub } from "./eventHub";
 import { HOME } from "./filesystem";
 import { MockPages } from "./pages";
@@ -87,7 +88,7 @@ it("takes of an act and of an answer only what is theirs", async () => {
     { answer: { requestId: "pq-1", allow: true }, gesture: true },
     { name: "pr.revert", gesture: true, args: { repo: "org/repo" } },
     { name: "pr.revert", gesture: true, confirmed: true },
-    { name: "pr.revert", gesture: true, context: { pagePath: "/x" } },
+    { name: "pr.revert", gesture: true, context: { activeView: "thread" } },
     { name: "pr.revert", gesture: true, argsJson: '{"repo":"org/repo","number":"seven"}' },
   ]) {
     await expect(call(req)).rejects.toMatchObject({ code: Code.InvalidArgument });
@@ -114,4 +115,12 @@ it("runs a plugin's command by its name after a click, its JSON as it is, and no
   await expect(run("plugin.demo.hello", false)).rejects.toMatchObject({ code: Code.PermissionDenied });
   await expect(run("plugin.demo.hello", true)).rejects.toMatchObject({ code: Code.PermissionDenied });
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it("tells a page whose trust ended what its trust is now, for the window to redraw it", async () => {
+  const { act, untrust } = fixture();
+  untrust();
+  const err = ConnectError.from(await act().catch((e: unknown) => e));
+  expect(err.code).toBe(Code.PermissionDenied);
+  expect(err.findDetails(PageAccessSchema)).toMatchObject([{ path: HOME + "/dashboard.html", trusted: false }]);
 });

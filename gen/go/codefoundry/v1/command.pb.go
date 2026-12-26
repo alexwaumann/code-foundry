@@ -31,8 +31,8 @@ const (
 	// The GUI's own controls, which also send a view. With no view the caller is
 	// unnamed: the daemon asks before any command that is not read-only.
 	CallOrigin_CALL_ORIGIN_UNSPECIFIED CallOrigin = 0
-	// A page shown in the app. Only the GUI's bridge host sets it, never the page. It goes
-	// with page_path: without one the caller is unnamed.
+	// A page shown in the app: what List offers a page. Invoke and Watch refuse it, since a
+	// page's call names its page (InvokeCommandRequest.page).
 	CallOrigin_CALL_ORIGIN_PAGE CallOrigin = 1
 	// A plugin: host/invoke, or a command button of its panel.
 	CallOrigin_CALL_ORIGIN_PLUGIN CallOrigin = 2
@@ -157,10 +157,6 @@ type UiContext struct {
 	// a composer or page is for. Empty for project threads and from the CLI.
 	ActiveWorkspaceId string     `protobuf:"bytes,6,opt,name=active_workspace_id,json=activeWorkspaceId,proto3" json:"active_workspace_id,omitempty"`
 	Origin            CallOrigin `protobuf:"varint,8,opt,name=origin,proto3,enum=codefoundry.v1.CallOrigin" json:"origin,omitempty"`
-	// The page a call comes from (PageAccess.path; the GUI's bridge host sets it, never the
-	// page): Invoke refuses the call PermissionDenied, with a PageAccess detail, unless the
-	// page is trusted. Empty for a call that comes from no page.
-	PagePath string `protobuf:"bytes,9,opt,name=page_path,json=pagePath,proto3" json:"page_path,omitempty"`
 	// The pull request tab that is active, "owner/name#123": the GUI's focused tab, or the
 	// CLI's --context-pr. A plugin command's pr arg defaults to it, else to the active
 	// thread's pull request.
@@ -246,13 +242,6 @@ func (x *UiContext) GetOrigin() CallOrigin {
 		return x.Origin
 	}
 	return CallOrigin_CALL_ORIGIN_UNSPECIFIED
-}
-
-func (x *UiContext) GetPagePath() string {
-	if x != nil {
-		return x.PagePath
-	}
-	return ""
 }
 
 func (x *UiContext) GetActivePullRequest() string {
@@ -1470,7 +1459,7 @@ var File_codefoundry_v1_command_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\x1a\x19codefoundry/v1/data.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\"\xb2\x03\n" +
+	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\x1a\x19codefoundry/v1/data.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\"\xa6\x03\n" +
 	"\tUiContext\x12,\n" +
 	"\x12active_terminal_id\x18\x01 \x01(\tR\x10activeTerminalId\x12(\n" +
 	"\x10active_thread_id\x18\x02 \x01(\tR\x0eactiveThreadId\x12*\n" +
@@ -1479,10 +1468,10 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\vactive_view\x18\x05 \x01(\tR\n" +
 	"activeView\x12.\n" +
 	"\x13active_workspace_id\x18\x06 \x01(\tR\x11activeWorkspaceId\x122\n" +
-	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12\x1b\n" +
-	"\tpage_path\x18\t \x01(\tR\bpagePath\x12.\n" +
+	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12.\n" +
 	"\x13active_pull_request\x18\n" +
-	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\x9c\x04\n" +
+	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bJ\x04\b\t\x10\n" +
+	"R\x17active_session_renderedR\tpage_path\"\x9c\x04\n" +
 	"\aArgSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.codefoundry.v1.ArgTypeR\x04type\x12\x1a\n" +

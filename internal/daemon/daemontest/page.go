@@ -75,7 +75,8 @@ func openPage(t *testing.T, d *Daemon) *page {
 	return p
 }
 
-// command runs a command as the user does in the app, or as the open page does with cf.run.
+// command runs a command as the user does in the app, or as the CLI outside a thread does with
+// --yes. A page calls only what it reads and does by name (page.act).
 func (d *Daemon) command(t *testing.T, user bool, name string, args map[string]any) (resultJSON string) {
 	t.Helper()
 	res, err := d.run(t, user, name, args)
@@ -86,14 +87,14 @@ func (d *Daemon) command(t *testing.T, user bool, name string, args map[string]a
 }
 
 func (d *Daemon) run(t *testing.T, user bool, name string, args map[string]any) (resultJSON string, err error) {
-	from := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: d.Root + "/page.html"}
+	from := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}
 	if user {
 		from = &v1.UiContext{ActiveView: "settings", ActiveWorktreePath: d.Active}
 	}
 	req := &v1.InvokeCommandRequest{Name: name, Context: from, Yes: true, Confirmed: user}
 	out, err := invoke(t, d.Client, req, args)
-	// What speaks for the user asks them though the page said yes: the window calls again with
-	// their yes and what the question bound, as the page bridge does (bridgeHost.ts).
+	// What speaks for the user asks them though the caller said yes: the user answers it, with
+	// what the question bound.
 	if cr := confirmation(err); cr != nil && !user {
 		bound := maps.Clone(args)
 		for k, v := range cr.GetBind() {

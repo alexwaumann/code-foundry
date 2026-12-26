@@ -591,7 +591,7 @@ function requireGit(project: MockProject): void {
 
 export interface Invocation {
   name: string;
-  context: Omit<UiContext, "$typeName" | "$unknown" | "origin" | "pagePath"> | null;
+  context: Omit<UiContext, "$typeName" | "$unknown" | "origin"> | null;
   args: Record<string, string>;
   confirmed: boolean;
   yes?: boolean;

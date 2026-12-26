@@ -389,6 +389,10 @@ export function HtmlFrame({
       focusOwnPane(paneRef.current);
     });
     const userPresent = () => native.current?.present() ?? attention.present();
+    // A browser frame tells no click from the user being in it, which is then what lets a page act, as before.
+    const press = () => native.current ? native.current.press() : null;
+    // A browser frame says nothing here either: the user's presence there needs it on screen.
+    const sight = () => native.current?.sight() ?? "shown";
     const h = createBridgeHost({
       page: JSON.parse(access) as PageBridge,
       get pageName() {
@@ -396,6 +400,8 @@ export function HtmlFrame({
       },
       onStale: () => staleRef.current?.(),
       userPresent,
+      press,
+      sight,
       onOutdated: (outdated) => outdatedRef.current?.(outdated),
       updateDismissed: () => dismissedRef.current,
       resources: (path, thread, answer, lost, gate) => framedResources(path, thread, answer, lost, gate, prompt),

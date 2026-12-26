@@ -38,12 +38,10 @@ interface Counters {
 /** The app's dev hook (stores/bridgeHost.ts): live hosts, their subscriptions, posts so far. */
 const bridgeCounters = (page: Page): Promise<Counters> => page.evaluate(() => ({ ...((window as { __cfBridge?: Counters }).__cfBridge ?? { hosts: -1, subscriptions: -1, posts: -1 }) }));
 
-test("a page in a thread is ready with its thread and the read-only verbs", async ({ page }) => {
+test("a page in a thread is ready with its thread and its storage", async ({ page }) => {
   await openBridgeThread(page);
-  const body = doc(page).locator("body");
   await expect(doc(page).locator("#thread")).not.toHaveText("no thread");
   await expect(doc(page).locator("#thread")).not.toHaveText("…");
-  expect(Number(await body.getAttribute("data-readonly"))).toBeGreaterThan(0);
   // cf.storage, read from the daemon in cf:ready.
   await expect(doc(page).locator("#visits")).toHaveText("1");
 });
@@ -251,11 +249,12 @@ test("a click in the card shows in the tab, and one in the tab in the card, with
 /** The frame's nonce, as the page reads it from its own URL (lib/bridge.ts withNonce). */
 const NONCE = () => /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
 
-/** The mock's thread.wait calls, each held until its caller aborts it (mock/bridge.ts). */
-const holdWaits = async (): Promise<void> => {
-  await fetch(`${mockUrl}/__mock/waits/hold?on=true`, { method: "POST" });
+/** A page's plugin commands at the mock, each held until its caller aborts it (mock/bridge.ts). */
+const holdCommands = async (): Promise<void> => {
+  await fetch(`${mockUrl}/__mock/page-commands/hold?on=true`, { method: "POST" });
 };
-const mockWaitList = async (): Promise<unknown> => (await fetch(`${mockUrl}/__mock/waits`)).json();
+const mockHeldList = async (): Promise<unknown> => (await fetch(`${mockUrl}/__mock/page-commands`)).json();
+const RUN = "plugin.test-watcher.run";
 
 test("a frame led to another grant's page, or to its own without its nonce, has no bridge there", async ({ page }) => {
   await openBridgeThread(page);
@@ -373,45 +372,48 @@ test("an untrusted File tab page is opaque: it cannot reach a thread's page besi
   await expect(page.frameLocator('[data-testid="file-html-frame"]').locator("body")).toHaveAttribute("data-probe", /^blocked(,blocked)*$/);
 });
 
-test("a run id already in flight is refused, and a page's cancel or reload aborts the daemon's wait", async ({ page }) => {
+test("a run id already in flight is refused, and a page's cancel aborts the daemon's command, where a reload does not", async ({ page }) => {
   await openBridgeThread(page);
-  // Held, so the waits stay open until the page's cancel or reload ends them.
-  await holdWaits();
+  // Held, so the commands stay open until the page's cancel ends them.
+  await holdCommands();
+  // A plugin's command is an act: the user's click in the frame lets the posts below run it.
+  await doc(page).locator("#thread").click();
   // Raw posts, as a page could send without the script (it reads its own nonce).
   const results = await doc(page)
     .locator("body")
-    .evaluate(async () => {
+    .evaluate(async (_body, verb) => {
       const nonce = /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
       const got: unknown[] = [];
       addEventListener("message", (e: MessageEvent<{ type?: string; id?: string }>) => {
         if (e.data.type === "cf:result" && e.data.id === "dup") got.push(e.data);
       });
-      const run = { cf: 1, type: "cf:run", id: "dup", verb: "thread.wait", args: { thread: "s-1" }, nonce };
+      const run = { cf: 1, type: "cf:run", id: "dup", verb, args: { thread: "s-1" }, nonce };
       parent.postMessage(run, "*");
       parent.postMessage(run, "*");
       await new Promise((r) => setTimeout(r, 500));
       return got;
-    });
+    }, RUN);
   expect(results).toEqual([{ type: "cf:result", id: "dup", result: { ok: false, code: "invalid", error: "a call with id dup is already running" } }]);
-  await expect.poll(mockWaitList).toEqual([{ args: { thread: "s-1" }, aborted: false }]);
+  await expect.poll(mockHeldList).toEqual([{ name: RUN, args: { thread: "s-1" }, aborted: false }]);
   await doc(page)
     .locator("body")
-    .evaluate(() => {
+    .evaluate((_body, verb) => {
       const nonce = /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
       parent.postMessage({ cf: 1, type: "cf:cancel", id: "dup", nonce }, "*");
-      parent.postMessage({ cf: 1, type: "cf:run", id: "next", verb: "thread.wait", args: { thread: "s-2" }, nonce }, "*");
-    });
-  await expect.poll(mockWaitList).toEqual([
-    { args: { thread: "s-1" }, aborted: true },
-    { args: { thread: "s-2" }, aborted: false },
+      parent.postMessage({ cf: 1, type: "cf:run", id: "next", verb, args: { thread: "s-2" }, nonce }, "*");
+    }, RUN);
+  await expect.poll(mockHeldList).toEqual([
+    { name: RUN, args: { thread: "s-1" }, aborted: true },
+    { name: RUN, args: { thread: "s-2" }, aborted: false },
   ]);
-  // The page goes: its wait goes with it.
+  // The page goes, and the act it started goes on: the user hears how it ends.
   await doc(page).locator("body").evaluate(() => {
     location.reload();
   });
-  await expect.poll(mockWaitList).toEqual([
-    { args: { thread: "s-1" }, aborted: true },
-    { args: { thread: "s-2" }, aborted: true },
+  await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "1");
+  expect(await mockHeldList()).toEqual([
+    { name: RUN, args: { thread: "s-1" }, aborted: true },
+    { name: RUN, args: { thread: "s-2" }, aborted: false },
   ]);
 });
 

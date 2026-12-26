@@ -210,8 +210,8 @@ after it needs the next major version.
 * **One client.** A page reads, watches, invokes and fetches the same way in a plugin (`cfView`) and
   in an HTML page (`window.cf`), with one result: `{ok: true, data, message?}` or
   `{ok: false, code, error, data?}` (a failed read or watch keeps its last value), the codes
-  declared in `pluginsdk/pageapi/errors.go`. An HTML page also has `cf.run` for the verbs
-  that are no operation: it answers `invalid` for one that is, and names the call
+  declared in `pluginsdk/pageapi/errors.go`. An HTML page also has `cf.run` for an installed
+  plugin's own commands: it answers `invalid` for any other name, and names the call of an operation
   (`runsAsOperation`), so that a name has one set of arguments in a page. A plugin backend gets no daemon token: what it needs is a public
   operation or a host call.
 * **A version says what it was written for.** A plugin's manifest has `protocol: 2`

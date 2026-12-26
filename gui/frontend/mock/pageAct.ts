@@ -114,7 +114,7 @@ export function pageActs(world: World) {
       } else {
         const checked = checkedArgs(req.name, req.argsJson);
         args = checked;
-        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, pagePath: doc.path, activeThreadId: thread }, req.yes);
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread }, req.yes);
       }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());

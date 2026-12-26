@@ -5,6 +5,7 @@ import { spareBusy, takeSpare } from "./spareDocument";
 import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
+import type { PageSight } from "@/components/plugin/pageGesture";
 import "./nativePage.css";
 
 export type PageMessage = { origin: string; data: unknown };
@@ -16,6 +17,8 @@ export type PageHandle = {
   press: () => number;
   /** A key press went to the page within two seconds before this message, also if it is behind another tab now. */
   keyed: () => boolean;
+  /** Whether the user can see the page now: "away" behind another tab, "covered" under something the app draws over it (blocked). */
+  sight: () => PageSight;
   element: HTMLElement;
   /** The app takes the keyboard from the page. For a message of the page that came with it, what takes it next gives it back. */
   focusShell: () => void;
@@ -296,6 +299,7 @@ export function NativePage(props: ({
       present: () => present,
       press: () => press,
       keyed: () => keyed,
+      sight: () => current.current.backgrounded ? "away" : current.current.blocked ? "covered" : "shown",
       focusShell: () => {
         write({ type: "shell" });
         if (present) keys.hold();

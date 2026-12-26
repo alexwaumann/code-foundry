@@ -60,6 +60,8 @@
       "cf:key", "cf:chord", "cf:files", "cf:going", "cf:here", "cf:loader", "cf:open", "cf:refused", "cf:removed",
       "cf:resize", "cf:script-error", "cf:scroll", "cf:theme:ack", "cf:unsupported", "cf:view:found",
     ]);
+    // A run or an invoke acts, and a read or a fetch holds the input that it came just after (bridgeHost.ts).
+    const inputs = new Set(["cf:run", "cf:invoke", "cf:read", "cf:fetch"]);
     /** @type {(() => void) | undefined} */
     let left;
     // The view closes (leavePage in pageview_darwin.m), of which WebKit would tell the page nothing
@@ -81,7 +83,7 @@
       if (!data || !requests.has(data.type)) return;
       let json;
       try { json = JSON.stringify(data); } catch { return; }
-      if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json });
+      if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json, input: inputs.has(data.type) });
     }, true);
   } else {
     addEventListener("message", connect, true);

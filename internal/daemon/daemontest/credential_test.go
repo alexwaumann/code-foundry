@@ -53,15 +53,14 @@ func TestAThreadsCredential(t *testing.T) {
 		return at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": name}), "thread.id")
 	}
 	worker, other := start("Worker"), start("Other")
-	openPage(t, d) // which the user trusts
-	const cli, page, plug = v1.CallOrigin_CALL_ORIGIN_CLI, v1.CallOrigin_CALL_ORIGIN_PAGE, v1.CallOrigin_CALL_ORIGIN_PLUGIN
+	shown := openPage(t, d) // which the user trusts
+	const cli, plug = v1.CallOrigin_CALL_ORIGIN_CLI, v1.CallOrigin_CALL_ORIGIN_PLUGIN
 	claims := map[string]*v1.UiContext{
 		"itself":         {Origin: cli, ActiveThreadId: worker},
 		"no thread":      {Origin: cli},
 		"Ember":          {Origin: cli, ActiveThreadId: ember},
 		"another thread": {Origin: cli, ActiveThreadId: other},
 		"the window":     {ActiveView: "settings", ActiveThreadId: ember},
-		"a page":         {Origin: page, PagePath: d.Root + "/page.html", ActiveThreadId: ember},
 		"a plugin":       {Origin: plug, ActiveView: "thread", ActiveThreadId: ember},
 	}
 	as := d.as(t, worker)
@@ -105,6 +104,10 @@ func TestAThreadsCredential(t *testing.T) {
 		{"thread.send", "keys and Code Foundry's own data may not be read", map[string]any{"thread": other, "text": "x", "attachments": key}},
 		{"thread.new", "keys and Code Foundry's own data may not be read", map[string]any{"project": project, "prompt": "x", "attachments": key}},
 		{"composer.stage", "is Ember's chat", map[string]any{"thread": ember, "text": "x"}},
+	}
+	// A page's call names its page, which only the window may: one that says it is a page's is refused.
+	if _, err := run(t, as, &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, ActiveThreadId: ember}, "thread.list", nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a worker that says it is a page: %v", err)
 	}
 	for name, claim := range claims {
 		t.Run("a worker that says it is "+name, func(t *testing.T) {
@@ -227,7 +230,13 @@ func TestAThreadsCredential(t *testing.T) {
 		for who, list := range map[string]func() (string, error){
 			"the user": func() (string, error) { return d.run(t, true, "artifact.list", nil) },
 			"Ember":    func() (string, error) { return d.runAs(t, ember, "artifact.list", nil) },
-			"a page":   func() (string, error) { return d.run(t, false, "artifact.list", nil) },
+			"a page": func() (string, error) {
+				res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "artifact.list", Page: shown.ref(), ArgsJson: "{}"}))
+				if err != nil {
+					return "", err
+				}
+				return res.Msg.GetResultJson(), nil
+			},
 		} {
 			if res, err := list(); err != nil || strings.Contains(res, embers) != (who != "a page") {
 				t.Errorf("artifact.list by %s: %q, %v", who, res, err)
@@ -255,7 +264,6 @@ func TestAThreadsCredential(t *testing.T) {
 			{"the user", true, func() (string, error) { return d.run(t, true, "thread.wait", map[string]any{"thread": ember}) }},
 			{"Ember", true, func() (string, error) { return d.runAs(t, ember, "thread.wait", map[string]any{"thread": ember}) }},
 			{"a worker", false, func() (string, error) { return d.runAs(t, worker, "thread.wait", map[string]any{"thread": ember}) }},
-			{"a page", false, func() (string, error) { return d.run(t, false, "thread.wait", map[string]any{"thread": ember}) }},
 		} {
 			// What its Claude told the user (text-table.jsonl).
 			if res, err := c.result(); err != nil || strings.Contains(res, "Mercury") != c.said || !strings.Contains(res, ember) {

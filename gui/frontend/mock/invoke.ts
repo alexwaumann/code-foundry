@@ -144,11 +144,9 @@ export function blank(ctx: UiContext | undefined, name: string): boolean {
   return (ctx as Partial<CallContext> | undefined)?.blank?.has(name) ?? false;
 }
 
-/** Context.Unnamed: a caller that named neither an origin nor a view, or a page that named no file (internal/api callerContext). */
+/** Context.Unnamed: a caller that named neither an origin nor a view (internal/api callerContext). */
 export function unnamed(ctx: UiContext | undefined): boolean {
-  const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
-  if (origin === CallOrigin.PAGE) return !ctx?.pagePath;
-  return origin === CallOrigin.UNSPECIFIED && !ctx?.activeView;
+  return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && !ctx?.activeView;
 }
 
 /** Context.FromWindow: a window's own controls asked (the app's origin with a view). */

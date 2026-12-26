@@ -1,7 +1,7 @@
 /**
  * The host side of the bridge: one per mounted HtmlFrame. A page shown in a thread asks
- * through `/cf/v1/bridge.js`; this answers. `cf:run` becomes CommandService.Invoke with the
- * context and args the CLI inside the owning thread would send (pageContext, fillPageArgs),
+ * through `/cf/v1/bridge.js`; this answers. `cf:run` runs a plugin's own command as the page's act
+ * (api/pageAct.ts), with the args that the CLI inside the owning thread would send (fillPageArgs),
  * so a page never talks to the API. The message shapes are lib/bridge.ts's.
  *
  * The frame (HtmlFrame) hands on only messages from its own window, at its origin, with its
@@ -17,21 +17,24 @@
  * every call refused, whichever thread owns it.
  *
  * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight per document, a run
- * id unique among them; past that a call is refused `too-many`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
- * daemon-side wait (thread.wait, action.output --watch) ends with it.
+ * id unique among them; past that a call is refused `too-many`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so the
+ * plugin's command ends with it, and so does its question if the daemon asked one.
  *
- * A verb that is not read-only runs only while the user is in the frame
- * (BridgeFrame.userPresent), whatever the page's script checked: past that it answers
- * `gesture`. A name that is no command is answered `invalid` first, gesture or not:
- * cf:ready names every command, so the page sends such a call here instead of asking for
- * a click it does not need. A run that has to ask the user tells the page (`cf:pending`)
- * as its question is queued, so the page's clock stops until the answer (`cf:resume`); a page that gives up
+ * cf.run runs what cf:ready names: a plugin's own commands (plugin.<name>.<command>), which
+ * change something, so each needs the page's click or key (BridgeFrame.press, as PageGesture
+ * judges it): past that it answers `gesture`. A name that is no such command is answered
+ * `invalid` first, gesture or not, with what to call instead: cf:ready names every one, so the
+ * page sends such a call here instead of asking for a click it does not need. The daemon keeps
+ * the question of a run that has to ask the user (InvokeCommandResponse.asked) and runs the call
+ * it was about on the window's yes. The run tells the page (`cf:pending`) as its question is
+ * queued, so the page's clock stops until the answer (`cf:resume`); a page that gives up
  * (`cf:cancel`), or goes, takes its question with it, declined, and the command never runs.
- * A question is guarded (stores/confirm.ts). A frame has one open at a time. A question the
- * user did not say yes to (a no, a dismiss, the page giving up) holds the next back
- * PAGE_ASKS.gapMs, and PAGE_ASKS.perMinute of those in a minute hold it back until the
- * oldest is a minute old: past those a call is refused `unavailable`, with the seconds to wait.
- * A yes holds nothing back. These last across its documents.
+ * A question is guarded (stores/confirm.ts) and goes when the daemon lets it go. A frame has one
+ * open at a time. A question the user did not say yes to (a no, a dismiss, the page giving up)
+ * holds the next back PAGE_ASKS.gapMs, and PAGE_ASKS.perMinute of those in a minute hold it back
+ * until the oldest is a minute old: past those a call is refused `unavailable`, with the seconds
+ * to wait. A yes holds nothing back. These last across its documents, and the daemon keeps the
+ * same for the page's runs in every window.
  *
  * A page that says yes up front (`yes` beside the args) is not asked what the daemon takes it
  * for an answer to (command.Yes): no question, so none of the above. It needs the gesture as
@@ -75,23 +78,27 @@
  * its runs, fetches and ready are counted in flight, its cf.storage writes are kept in the
  * page's copy and never saved, and it never asks the user.
  *
- * The daemon has the last word on a page's access: a run names its page (pageContext's
- * pagePath), and Invoke refuses it unless the page is trusted now. A refusal for the page's
+ * The daemon has the last word on a page's access: a run names its page (InvokeCommandRequest.page),
+ * and Invoke refuses it unless the page is trusted now. A refusal for the page's
  * access (that one, PageService's, a storage that cannot be read at ready) tells the page the
  * truth and calls `onStale` once, so the frame reads its grant again and makes a new host
  * under it.
  */
-import { listCommands, whyNoCommand, type CommandView, type UiContextView } from "@/api/command";
+import { confirmButtonLabel, listCommands, whyNoCommand, type CommandView, type UiContextView } from "@/api/command";
 import { artifactActions } from "@/api/artifactActions";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
+import { actPage, answerPage, type PageActView, type PageAskView } from "@/api/pageAct";
+import { htmlPageRef } from "@/api/pageRef";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { failed, pageFailure } from "@/api/pageFailure";
 import type { PageErrorCode } from "@/pagelib/operations";
 import type { PageFailure, PageResult } from "@/pagelib/result";
 import type { FramedResources, ResourceCall } from "@/components/page/framedResources";
 import type { QuestionGate } from "@/components/plugin/pageAction";
+import { PageGesture, type GestureAction, type PageSight } from "@/components/plugin/pageGesture";
 import {
+  appCommand,
   BRIDGE_LIMITS,
   declinedRun,
   fetchCall,
@@ -122,7 +129,7 @@ import { READ_REPORTED, REPORTED_CODES, type PageError } from "@/lib/pageErrors"
 import { tildify } from "@/lib/path";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
-import { invokeConfirmed } from "./commands";
+import { commandTitle } from "./commands";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
 import { isAbort } from "@/api/stream";
 import { emptyContext } from "./context";
@@ -160,15 +167,13 @@ function quotedName(name: string): string {
 }
 
 /**
- * What a page's call runs in: its thread and nothing else, which is what the CLI inside
- * that thread sends (UiContext.active_view's proto comment), and the origin that tells the
- * two apart. The page cannot change it: the host builds this. A verb on a worktree or
- * terminal takes it in its args, as from the CLI.
+ * What a page is offered (Command.List): its thread and nothing else, which is what the CLI
+ * inside that thread sends (UiContext.active_view's proto comment), and the origin that has the
+ * daemon list what cf.run runs. The page cannot change it: the host builds this.
  */
-export function pageContext(threadId: string, pagePath: string): UiContextView {
-  // threadId is "" for a page no thread owns: the context of the CLI outside any thread. The
-  // daemon runs the call only while the page it names is trusted.
-  return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page", pagePath };
+export function pageContext(threadId: string): UiContextView {
+  // threadId is "" for a page no thread owns: the context of the CLI outside any thread.
+  return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page" };
 }
 
 export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | PendingMessage | ResumeMessage | StorageMessage;
@@ -262,6 +267,20 @@ export interface BridgeFrame {
   pageName: string;
   /** Whether the user is in this frame now (lib/frameAttention.ts). */
   userPresent: () => boolean;
+  /**
+   * The real click or key that the message being handled came just after (PageHandle.press),
+   * later ones higher, 0 for none: what lets a run act (PageGesture). Read as the message arrives.
+   * null: the frame cannot tell (a browser's), and the user's presence lets a run act, as it is
+   * all that the browser itself has.
+   */
+  press: () => number | null;
+  /**
+   * Whether the user can see the page now (PageHandle.sight). A page that is not shown acts on
+   * nothing. Behind another tab the press it had ends, as a plugin's page's does when hidden: what
+   * it does next needs a new click once it is back. Under the app's dialog, such as the question
+   * for its own act, it keeps it: the yes there is as good as a click.
+   */
+  sight: () => PageSight;
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
   /** The reads, watches and actions of one document of the trusted page at path, whose actions run in thread (components/page/framedResources.ts). */
@@ -309,13 +328,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   let outdated = false;
   /** The runs whose question is open or queued, by call id: cancel declines it. */
   const asking = new Map<CallId, { cancelled: boolean; req: ConfirmRequest }>();
-  /** The document's runs in flight, by call id: cancel aborts them. A new document does too, but
-   * for one that `acts`: that one goes on, and the user hears how it ends (`left`). */
-  const running = new Map<CallId, { abort: AbortController; acts?: boolean; left?: true }>();
+  /** The document's runs and fetches in flight, by call id: cancel aborts them. A new document does
+   * too, but for a run that `acts`: that one goes on, and the user hears how it ends (`left`).
+   * `held`: a fetch's hold on the page's click (PageGesture.hold). */
+  const running = new Map<CallId, { abort: AbortController; acts?: boolean; left?: true; held?: Pick<GestureAction, "end"> | undefined }>();
+  /** What the document's clicks and keys let it do, which a new document starts over. */
+  const gesture = new PageGesture();
   /** The document's reads, watches and actions, from its first one on. */
   let resources: FramedResources | null = null;
-  /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. */
-  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean }>();
+  /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. `held`: a read's
+   * hold on the page's click, or an action that runs, which the next run may follow (PageGesture). */
+  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean; held?: Pick<GestureAction, "end"> | undefined }>();
   /** Whether a document said hello since the frame's last load. */
   let greeted = false;
   /** Whether onStale was called. */
@@ -356,9 +379,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   /** Whether an action of this document is refused, as it may mean something else by now. */
   const heldBack = () => outdated && !frame.updateDismissed?.();
 
-  const listed = (path: string): Promise<readonly CommandView[]> => {
+  const listed = (): Promise<readonly CommandView[]> => {
     commands ??= Promise.resolve()
-      .then(() => listCommands(pageContext(tid, path), { includeUnavailable: true }))
+      .then(() => listCommands(pageContext(tid), { includeUnavailable: true }))
       .catch((err: unknown) => {
       // Asked again by the next ready or run.
       commands = null;
@@ -369,13 +392,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
 
   const ready = (forDoc: number) => {
     if (page.kind === "refused") {
-      post(forDoc, readyMessage({ kind: "none", refusal: page.error.error }, publishedTheme(), []));
+      post(forDoc, readyMessage({ kind: "none", refusal: page.error.error }, publishedTheme()));
       return;
     }
     const { path } = page;
     frame.check?.busy(1);
     const access = tid ? { kind: "thread" as const, thread: { id: tid, name: useThreadsStore.getState().byId[tid]?.name ?? "" } } : { kind: "page" as const };
-    const verbs = listed(path).then(
+    const verbs = listed().then(
       (cmds) => cmds,
       () => [],
     );
@@ -385,9 +408,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       stale();
       return {};
     });
+    // The daemon lists a page its plugins' commands alone, which are all that cf.run runs.
     void Promise.all([verbs, storage]).then(([cmds, values]) => {
-      const runs = cmds.filter((c) => !runsAsOperation(c.name));
-      post(forDoc, readyMessage(access, publishedTheme(), runs.filter((c) => c.readOnly).map((c) => c.name), values, runs.map((c) => c.name)));
+      post(forDoc, readyMessage(access, publishedTheme(), values, cmds.map((c) => c.name)));
       frame.check?.busy(-1);
     });
   };
@@ -427,6 +450,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     const r = reading.get(id);
     if (!r) return;
     reading.delete(id);
+    r.held?.end();
     resources?.stop(id);
     if (r.waiting) frame.check?.busy(-1);
     if (r.kind === "watch" && dev) dev.subscriptions--;
@@ -438,6 +462,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (call.acts) call.left = true;
       else call.abort.abort();
     }
+    gesture.reset();
     running.clear();
     // First, as a call that is stopped by itself is one that the page gave up on.
     resources?.close();
@@ -516,7 +541,37 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     return tid ? `${name} in thread ${quotedName(useThreadsStore.getState().byId[tid]?.name || tid)}` : `${name} at ${tildify(path)}`;
   };
 
-  const run = async (forDoc: number, { id, verb, args, yes }: Extract<PageMessage, { kind: "run" }>, present: boolean) => {
+  /** The user's answer to the question of a run's act: null for a yes, otherwise why it does not go on. `later`: a question of a
+   * call that the user said yes to already, which asks again since what it was about changed, and is no new one. */
+  const askAbout = async (forDoc: number, id: CallId, verb: string, path: string, q: PageAskView, call: { left?: true }, later: boolean): Promise<PageFailure | null> => {
+    if (call.left) return declinedRun(null);
+    const why = later ? null : askRefusal();
+    if (why !== null) return failed("unavailable", why);
+    const title = q.title || commandTitle(verb);
+    const req: ConfirmRequest = {
+      title, message: q.message, confirmLabel: confirmButtonLabel(title, q.label), command: verb,
+      guarded: true, caller: "a page", callerDetail: callerDetail(path),
+      ...(q.tone === "success" || q.tone === "neutral" ? { tone: q.tone } : {}),
+    };
+    // The daemon lets go of it then, as a no.
+    const until = { expired: false };
+    const timer = setTimeout(() => {
+      until.expired = true;
+      withdrawConfirm(req);
+    }, Math.max(0, q.expiresAtMs - Date.now()));
+    try {
+      if (await confirm(forDoc, id, req)) {
+        post(forDoc, { type: "cf:resume", id });
+        return null;
+      }
+      return until.expired ? failed("timeout", "the user did not answer in time") : declinedRun(null);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  /** cf.run. `allowed`: whether the page's click or key let it act when it came (PageGesture). */
+  const run = async (forDoc: number, { id, verb, args, yes }: Extract<PageMessage, { kind: "run" }>, allowed: boolean) => {
     frame.check?.call();
     if (page.kind === "refused") {
       answer(forDoc, id, verb, page.error, QUIET);
@@ -532,24 +587,26 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     const call: { abort: AbortController; acts?: boolean; left?: true } = { abort };
     running.set(id, call);
     frame.check?.busy(1);
-    const question = { declined: false, refused: null as PageFailure | null, started: false };
+    let act: GestureAction | undefined;
+    let declined = false;
     try {
-      const cmds = await listed(path).catch(() => []);
+      const cmds = await listed().catch(() => []);
       const spec = cmds.find((c) => c.name === verb);
-      // A name that is no command says so, not that it needs a click (the daemon would say the
-      // same after one), in the daemon's words: a command of a plugin that is disabled or needs an
-      // update says what to do, and one that was renamed its new name. No list (the daemon did
-      // not answer) leaves the name to the daemon.
+      // A name that cf.run does not run says so, not that it needs a click (the daemon would say
+      // the same after one), in the daemon's words where it has some: a command of a plugin that
+      // is disabled or needs an update says what to do, one that was renamed its new name, and a
+      // command of the app's what to call instead. No list (the daemon did not answer) leaves the
+      // name to the daemon.
       if (cmds.length > 0 && !spec) {
-        const said = await whyNoCommand(verb, pageContext(tid, path), undefined, { signal: abort.signal });
-        answer(forDoc, id, verb, said?.code === "unavailable" ? said : unknownVerb(verb, said?.error));
+        const said = await whyNoCommand(verb, { ...emptyContext, activeView: "", activeThreadId: tid }, undefined, { signal: abort.signal });
+        answer(forDoc, id, verb, said?.code === "unavailable" ? said : said ? unknownVerb(verb, said.error) : appCommand(verb));
         return;
       }
-      if (!present && !spec?.readOnly) {
+      if (!allowed) {
         answer(forDoc, id, verb, needsGesture(verb));
         return;
       }
-      if (!spec?.readOnly && heldBack()) {
+      if (heldBack()) {
         answer(forDoc, id, verb, NEEDS_UPDATE, QUIET);
         return;
       }
@@ -561,40 +618,32 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const callArgs = spec ? fillPageArgs(args, spec.args, { threadId: tid, cwd }) : args;
       const gaveUp = () => abort.signal.aborted;
       if (gaveUp()) return;
-      // One that was told to wait ends with whoever waits.
-      call.acts = !!spec && !spec.readOnly && callArgs.wait !== "true";
+      call.acts = true;
+      act = gesture.start();
       const began = Date.now();
-      const res = await invokeConfirmed(verb, callArgs, pageContext(tid, path), undefined, {
-        signal: abort.signal,
-        ...(yes && { yes }),
-        ask: async (req) => {
-          if (call.left) {
-            question.declined = true;
-            return false;
-          }
-          // A later stage of a run is the same question going on, not a new one.
-          const why = question.started ? null : askRefusal();
-          if (why !== null) {
-            question.refused = failed("unavailable", why);
-            return false;
-          }
-          question.started = true;
-          const yes = await confirm(forDoc, id, { ...req, guarded: true, caller: "a page", callerDetail: callerDetail(path) });
-          if (!yes) question.declined = true;
-          else post(forDoc, { type: "cf:resume", id });
-          return yes;
-        },
-      });
-      // What the page watches shows it what the verb did before it hears that it is done.
-      if (!spec?.readOnly && !question.refused && !question.declined && !call.left) await resources?.settled(began);
+      const ref = htmlPageRef({ path });
+      let res: PageActView = await actPage(ref, verb, JSON.stringify(callArgs), { threadId: tid, yes: !!yes, signal: abort.signal });
+      for (let later = false; res.asked; later = true) {
+        const asked = res.asked;
+        const stopped = await askAbout(forDoc, id, verb, path, asked, call, later);
+        if (stopped) {
+          // A question nobody said yes to is the daemon's to let go of now, not when it times out.
+          void answerPage(ref, asked.id, false).catch(() => undefined);
+          declined = stopped.code === "declined";
+          if (call.left) tellEnd(verb, frame.pageName, stopped);
+          else if (!gaveUp()) answer(forDoc, id, verb, stopped);
+          return;
+        }
+        act.agreed();
+        res = await answerPage(ref, asked.id, true, { signal: abort.signal });
+      }
+      // What the page watches shows it what the command did before it hears that it is done.
+      if (!call.left) await resources?.settled(began);
+      const result = runResult(res);
+      // A git operation has a toast of its own.
       if (call.left) {
-        // Of a question that went with the page the user hears only what was done before it. A git
-        // operation has a toast of its own.
-        const result = question.refused ?? (question.declined && !res ? declinedRun(res) : runResult(res));
-        if (!isGitOpResult(res?.resultJson ?? "")) tellEnd(verb, frame.pageName, result);
-      } else if (question.refused) answer(forDoc, id, verb, question.refused);
-      else if (question.declined) answer(forDoc, id, verb, declinedRun(res));
-      else if (!gaveUp()) answer(forDoc, id, verb, runResult(res));
+        if (!isGitOpResult(res.resultJson)) tellEnd(verb, frame.pageName, result);
+      } else if (!gaveUp()) answer(forDoc, id, verb, result);
     } catch (err) {
       // An aborted call's page gave up on it, or is gone: nobody to answer.
       if (abort.signal.aborted && isAbort(err)) return;
@@ -611,16 +660,18 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         return;
       }
       const e = pageFailure(err);
-      // A verb that acts on the caller's thread by default, from a page that has none.
+      // A command that acts on the caller's thread by default, from a page that has none.
       if (!tid && e.error.includes(NO_ACTIVE_THREAD)) answer(forDoc, id, verb, failed("unavailable", `${needsThread(verb).error} unless its args name the thread: ${e.error}`));
       else answer(forDoc, id, verb, e);
     } finally {
+      act?.end(declined);
       if (running.get(id) === call) running.delete(id);
       frame.check?.busy(-1);
     }
   };
 
-  const fetch = async (forDoc: number, m: Extract<PageMessage, { kind: "fetch" }>) => {
+  /** cf.fetch. `press`: the click or key it came just after, which it holds while it runs (PageGesture.hold). */
+  const fetch = async (forDoc: number, m: Extract<PageMessage, { kind: "fetch" }>, press: number) => {
     const call = fetchCall(m.url);
     frame.check?.call();
     if (page.kind === "refused") {
@@ -633,7 +684,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       return;
     }
     const abort = new AbortController();
-    const started = { abort };
+    const started = { abort, held: gesture.hold(press) };
     running.set(m.id, started);
     frame.check?.busy(1);
     const req: ProxyFetchCall = { url: m.url, method: m.method, headers: m.headers, body: m.body, timeoutMs: m.timeout };
@@ -644,6 +695,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (isTrustError(err)) stale();
       answer(forDoc, m.id, call, pageErrorOf(err));
     } finally {
+      started.held?.end();
       if (running.get(m.id) === started) running.delete(m.id);
       frame.check?.busy(-1);
     }
@@ -670,22 +722,30 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       answer(forDoc, m.id, m.name, refused, page.kind === "refused" || refused === NEEDS_UPDATE ? QUIET : REPORTED_CODES);
       return;
     }
-    start(forDoc, m, m.name);
+    // A run may follow it, as it follows a run: it notes the click it came with (none in a browser,
+    // where presence lets the run).
+    gesture.allows(readPress());
+    start(forDoc, m, m.name, gesture.start());
   };
 
-  const resource = (forDoc: number, m: Exclude<ResourceCall, { kind: "invoke" }>) => {
+  /** cf.read or cf.watch. `press`: the click or key it came just after, which a read holds until it is answered (PageGesture.hold). */
+  const resource = (forDoc: number, m: Exclude<ResourceCall, { kind: "invoke" }>, press: number) => {
     const call = `cf.${m.kind}(${JSON.stringify(m.name)})`;
     frame.check?.call();
     if (page.kind === "refused") {
       answerResources(forDoc, [{ id: m.id, result: page.error }], () => call, QUIET);
       return;
     }
-    start(forDoc, m, call);
+    // A watch holds nothing, as it never ends.
+    start(forDoc, m, call, m.kind === "read" ? gesture.hold(press) : undefined);
   };
 
-  const start = (forDoc: number, m: ResourceCall, call: string) => {
-    if (page.kind === "refused" || reading.has(m.id)) return;
-    reading.set(m.id, { kind: m.kind, call, waiting: true });
+  const start = (forDoc: number, m: ResourceCall, call: string, held?: Pick<GestureAction, "end">) => {
+    if (page.kind === "refused" || reading.has(m.id)) {
+      held?.end();
+      return;
+    }
+    reading.set(m.id, { kind: m.kind, call, waiting: true, held });
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
@@ -693,6 +753,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const values = came.filter(({ id, result }) => {
         const r = reading.get(id);
         if (r?.kind !== "invoke") return !!r;
+        // The user's no ends what the click let the page do.
+        r.held?.end(!result.ok && result.code === "declined");
+        r.held = undefined;
         answer(forDoc, id, r.call, result);
         endResource(id);
         // A written file's notice opens it in the thread's panel: a page with no thread has none.
@@ -727,6 +790,26 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (!earlier) frame.onOutdated?.(false);
   };
 
+  /** Whether the page's click or key, as the message being handled came, lets it act. */
+  const allows = (): boolean => {
+    if (inSight() !== "shown") return false;
+    const press = frame.press();
+    return press === null ? frame.userPresent() : gesture.allows(press);
+  };
+
+  /** Where the page is for the user, after ending the press of one behind another tab. */
+  const inSight = (): PageSight => {
+    const sight = frame.sight();
+    if (sight === "away") gesture.reset();
+    return sight;
+  };
+
+  /** The press that a read or fetch came with, which it holds (PageGesture.hold): none at a check, and none for a page out of sight. */
+  const readPress = (): number => {
+    if (frame.check) return 0;
+    return inSight() === "shown" ? (frame.press() ?? 0) : 0;
+  };
+
   /** Acts on one call of the document now in the frame. */
   const dispatch = (m: Exclude<PageMessage, { kind: "hello" | "bye" }>) => {
     const forDoc = doc;
@@ -736,7 +819,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       case "run":
         // Now, not after the await for the verb's spec.
         // Nobody is at a page check, whatever took the hidden window's focus.
-        void run(forDoc, m, !frame.check && frame.userPresent());
+        void run(forDoc, m, !frame.check && allows());
         return;
       case "invoke":
         invoke(forDoc, m, !frame.check && frame.userPresent());
@@ -752,13 +835,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         return;
       case "read":
       case "watch":
-        resource(forDoc, m);
+        resource(forDoc, m, readPress());
         return;
       case "unwatch":
         endResource(m.id);
         return;
       case "fetch":
-        void fetch(forDoc, m);
+        void fetch(forDoc, m, readPress());
         return;
       case "bad":
         answer(forDoc, m.id, m.call, failed("invalid", m.message));

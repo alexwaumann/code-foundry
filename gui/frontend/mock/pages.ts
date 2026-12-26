@@ -12,8 +12,8 @@
  * (`artifact=<id>`), the user's trust (`trusted=true|false`), a saved key (`key=<name>`, with
  * `service=<origin>`), a file that is no page (`unavailable=<reason>`).
  * Paths are resolved through the mock's links (POST /__mock/fs/link), as the daemon follows
- * symlinks. Trust is enforced here as there: storage, fetch and a command naming a page
- * (UiContext.page_path) that is not trusted are refused whatever the GUI sends. A new
+ * symlinks. Trust is enforced here as there: storage, fetch and a call naming a page
+ * (InvokeCommandRequest.page) that is not trusted are refused whatever the GUI sends. A new
  * owner or decision is published on the page source; world.ts publishes a removed thread there
  * too.
  */
@@ -336,18 +336,19 @@ export class MockPages {
   }
 
   /**
-   * Throws unless a command from the page at `path` (UiContext.page_path) may run, as the
-   * daemon's Invoke: PermissionDenied with the page's access as a detail for a page that is
-   * not trusted.
+   * A refusal of a call of the HTML page at `path` (Invoke with the page), with the page's access
+   * as a detail when its trust is why, as the daemon's (internal/api page.go withAccess): the
+   * window redraws the page's trust from it. Any other error as it is.
    */
-  checkInvoke(path: string): void {
-    if (!path) return;
+  withAccess(path: string, err: unknown): unknown {
+    if (!(err instanceof ConnectError) || err.code !== Code.PermissionDenied) return err;
     try {
       this.allowed(path);
-    } catch (err) {
-      if (!(err instanceof ConnectError) || err.code !== Code.PermissionDenied || !err.rawMessage.startsWith("refused")) throw err;
+      return err;
+    } catch (why) {
+      if (!(why instanceof ConnectError) || why.code !== Code.PermissionDenied || !why.rawMessage.startsWith("refused")) return err;
       const access = create(PageAccessSchema, this.getPage(path).page);
-      throw new ConnectError(err.rawMessage, Code.PermissionDenied, undefined, [{ desc: PageAccessSchema, value: access }]);
+      return new ConnectError(err.rawMessage, Code.PermissionDenied, undefined, [{ desc: PageAccessSchema, value: access }]);
     }
   }
 

@@ -6,7 +6,7 @@ import { ConfirmNeeded, World } from "./world";
 
 const PLUGIN = "test-watcher";
 const window = create(UiContextSchema, { activeView: "thread" });
-const page = create(UiContextSchema, { activeView: "thread", origin: CallOrigin.PAGE, pagePath: "/p.html" });
+const page = create(UiContextSchema, { activeView: "thread", origin: CallOrigin.PAGE });
 const cli = create(UiContextSchema, { origin: CallOrigin.CLI });
 
 async function outcome(world: World, name: string, ctx: UiContext, args: Record<string, string> = {}, confirmed = false): Promise<unknown> {

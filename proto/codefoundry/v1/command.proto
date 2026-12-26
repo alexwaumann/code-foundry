@@ -31,8 +31,8 @@ enum CallOrigin {
   // The GUI's own controls, which also send a view. With no view the caller is
   // unnamed: the daemon asks before any command that is not read-only.
   CALL_ORIGIN_UNSPECIFIED = 0;
-  // A page shown in the app. Only the GUI's bridge host sets it, never the page. It goes
-  // with page_path: without one the caller is unnamed.
+  // A page shown in the app: what List offers a page. Invoke and Watch refuse it, since a
+  // page's call names its page (InvokeCommandRequest.page).
   CALL_ORIGIN_PAGE = 1;
   // A plugin: host/invoke, or a command button of its panel.
   CALL_ORIGIN_PLUGIN = 2;
@@ -57,10 +57,9 @@ message UiContext {
   reserved 7;
   reserved "active_session_rendered";
   CallOrigin origin = 8;
-  // The page a call comes from (PageAccess.path; the GUI's bridge host sets it, never the
-  // page): Invoke refuses the call PermissionDenied, with a PageAccess detail, unless the
-  // page is trusted. Empty for a call that comes from no page.
-  string page_path = 9;
+  // 9 was page_path until 2026-12-26: a page's call names its page (InvokeCommandRequest.page).
+  reserved 9;
+  reserved "page_path";
   // The pull request tab that is active, "owner/name#123": the GUI's focused tab, or the
   // CLI's --context-pr. A plugin command's pr arg defaults to it, else to the active
   // thread's pull request.

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -13,17 +14,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/detached"
-	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
 // Command implements codefoundryv1connect.CommandServiceHandler over a command.Registry.
 type Command struct {
-	reg   *command.Registry
-	pages PageStore
-	home  string
-	data  DataSource
+	reg  *command.Registry
+	data DataSource
 	// The pages that the window shows, whose reads Invoke makes when it names one (WithPageReads).
 	pageReads *Page
 }
@@ -32,13 +30,6 @@ var _ codefoundryv1connect.CommandServiceHandler = (*Command)(nil)
 
 // NewCommand returns a CommandService handler for reg.
 func NewCommand(reg *command.Registry) *Command { return &Command{reg: reg} }
-
-// WithPages makes Invoke refuse a call from a page no thread owns that the user has not
-// allowed (UiContext.page_path; checkPage). home expands a "~/" path.
-func (h *Command) WithPages(pages PageStore, home string) *Command {
-	h.pages, h.home = pages, home
-	return h
-}
 
 // WithPageReads is the pages that Invoke reads for, when the window names one.
 func (h *Command) WithPageReads(pages *Page) *Command {
@@ -61,6 +52,11 @@ func (h *Command) Route(opts ...connect.HandlerOption) Route {
 // List returns the commands available in the request's context.
 func (h *Command) List(ctx context.Context, req *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
 	listed := h.reg.List(identified(ctx, contextFromProto(req.Msg.GetContext())), req.Msg.GetIncludeUnavailable())
+	if req.Msg.GetContext().GetOrigin() == v1.CallOrigin_CALL_ORIGIN_PAGE {
+		// What cf.run offers a page: a plugin's own commands, which run as the page's acts
+		// (InvokeCommandRequest.page). The app's are operations, which a page calls by their names.
+		listed = slices.DeleteFunc(listed, func(c command.Listed) bool { return !plugin.PluginCommand(c.Name) })
+	}
 	out := make([]*v1.Command, len(listed))
 	for i, c := range listed {
 		out[i] = commandToProto(c)
@@ -93,8 +89,8 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if req.Msg.GetArgsJson() != "" || len(req.Msg.GetSelect()) > 0 || req.Msg.GetGesture() || req.Msg.GetAnswer() != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("args_json, select, gesture and answer are a page's, which names its page"))
 	}
-	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
-		return nil, err
+	if req.Msg.GetContext().GetOrigin() == v1.CallOrigin_CALL_ORIGIN_PAGE {
+		return nil, errPageOrigin
 	}
 	uctx := identified(ctx, callerContext(req.Msg.GetContext()))
 	res, err := h.reg.Invoke(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs(), answers(uctx, req.Msg)...)
@@ -144,6 +140,9 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 		data, err = h.pageReads.readPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), q.GetSelect())
 		res = &v1.InvokeCommandResponse{ResultJson: data}
 	}
+	if err != nil && doc != nil {
+		err = h.pageReads.withAccess(ctx, doc.Path, err)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -167,8 +166,8 @@ func (h *Command) Watch(ctx context.Context, req *connect.Request[v1.WatchComman
 			return connect.NewError(connect.CodePermissionDenied, err)
 		}
 	}
-	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
-		return err
+	if req.Msg.GetContext().GetOrigin() == v1.CallOrigin_CALL_ORIGIN_PAGE {
+		return errPageOrigin
 	}
 	if h.data == nil {
 		return connect.NewError(connect.CodeUnavailable, errors.New("this host has no data to watch"))
@@ -187,32 +186,10 @@ func (h *Command) Watch(ctx context.Context, req *connect.Request[v1.WatchComman
 	return sendWatch(ctx, ch, stream.Send)
 }
 
-// checkPage refuses a call from the page at path (UiContext.page_path) unless the page is
-// trusted now. The GUI gates the page too, but a trust revoked in another window or from the
-// CLI reaches it only with the page event, so the daemon is the one that holds. An untrusted
-// page is PermissionDenied with the page's access as a detail (not FailedPrecondition, which
-// an Invoke answers for a command unavailable in its context); another path error is
-// PageService's. "" is no page's call.
-func (h *Command) checkPage(ctx context.Context, path string) error {
-	if path == "" || h.pages == nil {
-		return nil
-	}
-	path = ExpandPagePath(h.home, path)
-	_, err := h.pages.Allow(ctx, path)
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, page.ErrRefused) {
-		return pageError(err)
-	}
-	out := connect.NewError(connect.CodePermissionDenied, err)
-	if a, aerr := h.pages.Access(ctx, path); aerr == nil {
-		if d, derr := connect.NewErrorDetail(PageAccessProto(a)); derr == nil {
-			out.AddDetail(d)
-		}
-	}
-	return out
-}
+// errPageOrigin refuses a call that says it is a page's without naming its page: an older
+// window's, whose page the daemon could not check. A page's call names its page (page), whose
+// trust the daemon holds for the call.
+var errPageOrigin = connect.NewError(connect.CodeInvalidArgument, errors.New("a page's call names its page, and has no page origin"))
 
 // commandError maps registry and command errors to Connect errors. Errors that already
 // carry a Connect code (from a store-backed command's backend) keep it. A command that
@@ -319,14 +296,11 @@ func (w *worded) Error() string { return w.msg }
 func (w *worded) Unwrap() error { return w.err }
 
 // callerContext is an Invoke's context. The app's controls always send a view and a CLI
-// says it is one, so a call with neither is from something that did not say who it is
-// (a page in a GUI older than the origin field), and gets the strict path. So does a page
-// that names no file: checkPage had no trust to look up.
+// says it is one, so a call with neither is from something that did not say who it is, and
+// gets the strict path.
 func callerContext(c *v1.UiContext) command.Context {
 	uctx := contextFromProto(c)
-	switch {
-	case uctx.Origin == v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED && uctx.ActiveView == "",
-		uctx.Origin == command.OriginPage && c.GetPagePath() == "":
+	if uctx.Origin == v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED && uctx.ActiveView == "" {
 		uctx.Origin = command.OriginUnknown
 	}
 	return uctx

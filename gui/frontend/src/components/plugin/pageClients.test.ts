@@ -44,7 +44,7 @@ function framed(): Page {
   const run = new Function("window", "navigator", "document", "location", pageTakes + CALLS + BRIDGE) as (...globals: unknown[]) => void;
   run(window, { userActivation: { isActive: true } }, document, { search: `?cf-nonce=${NONCE}`, hash: "" });
   const say = (data: object) => { hear({ source: parent, data }); };
-  say({ type: "cf:ready", cf: 1, thread: null, readOnly: [], verbs: [], actions, storage: {}, refusal: "" });
+  say({ type: "cf:ready", cf: 1, thread: null, verbs: [], actions, storage: {}, refusal: "" });
   return {
     cf: window.cf as Calls,
     sent: kind => posted.filter(m => m.type === `cf:${kind}`).map(({ id, name, args, select, yes, url, method, headers, body, timeout }) => ({

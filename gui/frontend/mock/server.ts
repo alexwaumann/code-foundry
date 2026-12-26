@@ -11,8 +11,8 @@
  * Non-RPC control endpoints for tests live under /__mock/:
  *
  *   GET  /__mock/invocations | writes | threads | streams
- *   GET  /__mock/waits                            (every thread.wait held, until its caller aborts it: mock/bridge.ts)
- *   POST /__mock/waits/hold?on=true|false         (thread.wait over Invoke is held instead of waiting for the thread)
+ *   GET  /__mock/page-commands                    (every plugin command of a page's held, until its caller aborts it: mock/bridge.ts)
+ *   POST /__mock/page-commands/hold?on=true|false (a page's plugin command is held instead of run)
  *   GET  /__mock/fetches                          (every proxied page fetch: mock/proxyFetch.ts)
  *   POST /__mock/page?path=…[&artifact=id|&artifact=][&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&trusted=true|false][&key=<name>&service=<origin>][&unavailable=<reason>]
  *        (a page file's owner, trust and saved key, or why it is no page: mock/pages.ts; answers its PageAccess)
@@ -358,7 +358,7 @@ import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState }
 import { watchCommand } from "./commandWatch";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
-import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
+import { commandsHeld, holdCommands, mockHeldCommands, resetHeldCommands } from "./bridge";
 import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
@@ -367,7 +367,8 @@ import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { holdArtifact, resolvedPage, watchArtifactResources } from "./artifactResources";
-import { invokeForPage, pageArgsWithoutPage } from "./pageInvoke";
+import { invokeForPage, pageArgsWithoutPage, pageOrigin } from "./pageInvoke";
+import { isPluginCommand } from "./pageCommand";
 import type { SurfaceUpdateInit } from "./plugins";
 import { areaService } from "./areas";
 import { watchPluginPage } from "./areas/plugins";
@@ -657,16 +658,17 @@ function routes(base: ConnectRouter): void {
   router.service(GhService, areaService(GhService, world, {}));
 
   router.service(CommandService, areaService(CommandService, world, {
-    list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
-    watch: (req, ctx) => tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError)),
+    // What cf.run offers a page: a plugin's own commands (internal/api command.go List).
+    list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable).filter((c) => req.context?.origin !== CallOrigin.PAGE || isPluginCommand(c.name)) }),
+    watch: (req, ctx) => {
+      if (req.context?.origin === CallOrigin.PAGE) throw pageOrigin();
+      return tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError));
+    },
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
       if (req.page) return invokeForPage(world, req, ctx.signal);
       pageArgsWithoutPage(req);
-      // An untrusted page runs nothing, as the daemon's Invoke: before any command.
-      world.pages.checkInvoke(req.context?.pagePath ?? "");
-      // Held until the caller aborts it (mock/bridge.ts holdWait).
-      if (req.name === "thread.wait" && waitsHeld()) return holdWait(req.args, ctx.signal);
+      if (req.context?.origin === CallOrigin.PAGE) throw pageOrigin();
       try {
         const out = await world.invoke(req.name, req.context, req.args, req.confirmed || (req.yes && "yes"), true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
@@ -1684,12 +1686,12 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "GET /__mock/invocations":
       json(res, 200, world.invocations);
       break;
-    case "GET /__mock/waits":
-      json(res, 200, mockWaits());
+    case "GET /__mock/page-commands":
+      json(res, 200, mockHeldCommands());
       break;
-    case "POST /__mock/waits/hold":
-      holdWaits(q.get("on") !== "false");
-      json(res, 200, { held: waitsHeld() });
+    case "POST /__mock/page-commands/hold":
+      holdCommands(q.get("on") !== "false");
+      json(res, 200, { held: commandsHeld() });
       break;
     case "GET /__mock/fetches":
       json(res, 200, mockFetches());
@@ -1719,7 +1721,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetIgnored();
       mockFiles.reset();
       treeWindows.drop();
-      resetWaits();
+      resetHeldCommands();
       resetFetches();
       resetMockTheme();
       resetDaemonEnv();

@@ -2,7 +2,9 @@ package daemontest
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -70,4 +72,76 @@ func (p *page) asks(t *testing.T, thread, name string, args map[string]any) bool
 		t.Fatalf("%s in %s: %v", name, thread, stream.Err())
 	}
 	return stream.Msg().GetResult().GetConfirmation() != nil
+}
+
+// What a page that starts a turn and shows how it went relies on, now that thread.wait is no
+// call of a page's (the pages skill's recipe): by the time thread.new or thread.send resolves,
+// the thread's watch shows that turn, busy or already over with a later statusChangedAt, so that
+// the state from before is never taken for its end. The end is then a status other than busy.
+func TestAPageFollowsTheTurnItStarted(t *testing.T) {
+	d := Start(t, nil)
+	claude("text-table.jsonl", "text-table.jsonl")(t, &world{Daemon: d})
+	p := openPage(t, d)
+	type row struct {
+		ID, Status, StatusReason string
+		StatusChangedAt          time.Time
+	}
+	shown := func(call, id string) (r row, ok bool) {
+		var list struct{ Items []row }
+		if err := json.Unmarshal([]byte(p.shows[call]), &list); err != nil {
+			return row{}, false
+		}
+		i := slices.IndexFunc(list.Items, func(r row) bool { return r.ID == id })
+		if i < 0 {
+			return row{}, false
+		}
+		return list.Items[i], true
+	}
+	ended := func(call, id string) row {
+		t.Helper()
+		for {
+			if r, ok := shown(call, id); ok && r.Status != "busy" {
+				return r
+			}
+			if !p.take(t) {
+				t.Fatalf("the turn never ended: %s", p.shows[call])
+			}
+		}
+	}
+
+	const all = "thread.list"
+	p.watch(t, []string{all}, nil)
+	p.settle(t)
+	res, err := p.act(t, "thread.new", map[string]any{"noProject": true, "prompt": "Hello", "name": "Turns", "focus": false})
+	var made struct{ Thread struct{ ID string } }
+	if err == nil {
+		err = json.Unmarshal([]byte(res), &made)
+	}
+	if err != nil || made.Thread.ID == "" {
+		t.Fatalf("thread.new: %s, %v", res, err)
+	}
+	id := made.Thread.ID
+	p.settleFor(t, "thread.new")
+	if r, ok := shown(all, id); !ok || (r.Status != "busy" && r.StatusReason != "finished") {
+		t.Fatalf("when thread.new resolved, the page showed %+v (listed %v), not its turn", r, ok)
+	}
+	// A turn that the user has not seen yet is attention, one they have idle: finished either way.
+	if r := ended(all, id); r.StatusReason != "finished" {
+		t.Fatalf("the first turn ended as %+v", r)
+	}
+
+	one := `thread.list {"thread":["` + id + `"]}`
+	p.watch(t, []string{one}, []string{all})
+	p.settle(t)
+	before, _ := shown(one, id)
+	if _, err := p.act(t, "thread.send", map[string]any{"thread": id, "text": "Once more"}); err != nil {
+		t.Fatal(err)
+	}
+	p.settleFor(t, "thread.send")
+	if r, _ := shown(one, id); r.Status != "busy" && !r.StatusChangedAt.After(before.StatusChangedAt) {
+		t.Fatalf("when thread.send resolved, the page showed %+v, as before it: the end of the last turn would pass for this one's", r)
+	}
+	if r := ended(one, id); r.StatusReason != "finished" || !r.StatusChangedAt.After(before.StatusChangedAt) {
+		t.Fatalf("the second turn ended as %+v", r)
+	}
 }

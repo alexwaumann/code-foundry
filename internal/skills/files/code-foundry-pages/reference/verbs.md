@@ -4,8 +4,9 @@
 
 For the code-foundry-pages skill: what pages call most to change something. Two calls, and a name
 works in one of them alone. An operation of the app (an action, or a read of `cf.read` and
-`cf.watch`) goes through its own call, also when the CLI has a verb of that name: `cf.run` answers
-`invalid` and says which call it is.
+`cf.watch`) goes through its own call, also when the CLI has a verb of that name; `cf.run` runs a
+plugin's own commands and nothing else, and answers `invalid` for any other name, saying which call
+it is.
 
 ## Actions: cf.invoke
 
@@ -53,17 +54,51 @@ result's `data` is the action's own, often null.
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
 
-## Commands: cf.run
+## A plugin's commands: cf.run
 
-Every verb of the CLI that is no operation works the same way (`thread.wait`…), as
-`cf.run(verb, {flag: value})`: flags by name without the dashes; a value is a text, a number,
-a boolean, or a list of these for a flag that takes several;
-`code-foundry help <verb>` has the rest. A result's `data` is what the verb prints with `--json`,
-and `message` what it prints without.
+An installed plugin's own command, `plugin.<name>.<command>` as `code-foundry command.list` lists
+it, runs as `cf.run(command, {arg: value})`, from a click like an action: a value is a text, a
+number, a boolean, or a list of these. A result's `data` is the command's JSON, and `message` its
+text. No plugin command only reads, so each one needs the click.
 
-| Verb | Args |
-|---|---|
-| `cf.run("thread.wait")` (read) | `thread` an id; `until` settled, idle, attention, error or disconnected; `for` at most this long, such as 2m (pass `{timeout: 0}` as a third arg when it is longer than 60 s); the data says why it ended |
+## A thread's turn
+
+To start a turn and show how it went, follow the thread: a page holds no call open while a turn
+runs. thread.new and thread.send resolve once the watch shows their turn, busy or already over, so
+note the thread's `statusChangedAt` before the call: the turn is over at the first value after the
+call resolved whose `status` is not busy and whose `statusChangedAt` is another. That value says how
+it went:
+
+- `needsAnswer` true: it waits for the user, `needs` says for what (permission, question or request).
+- `status` "error": it failed. `statusReason` says how (interrupted, crashed…), `error` what went wrong.
+- Otherwise the turn ended: `statusReason` is "finished", and `status` attention until the user has
+  seen it, idle after. `needs` "failed" is a turn that ended in an error of Claude's API, "budget" one
+  stopped at the thread's budget. thread.read has what Claude said.
+
+A message to a thread that is busy already may wait in line behind the turn that runs, and the
+recipe then shows the end of that turn, before Claude has read the message: to follow the message's
+own turn, send only while the thread is not busy, as the example does.
+
+```js
+let thread = null; // the thread as the watch last showed it
+let before = null; // its statusChangedAt before the send, once the send has resolved
+const over = () => before !== null && thread && thread.status !== "busy" && (thread.statusChangedAt ?? "") !== before;
+cf.watch("thread.list", { thread: [id] }, (r) => {
+  thread = r.ok ? r.data.items[0] : null;
+  if (over()) { before = null; show(thread); }
+});
+sendButton.addEventListener("click", async () => {
+  if (thread?.status === "busy") return (status.textContent = "The thread is still working");
+  const was = thread?.statusChangedAt ?? "";
+  const r = await cf.invoke("thread.send", { thread: id, text: input.value });
+  if (!r.ok) return (status.textContent = r.error);
+  before = was;
+  if (over()) { before = null; show(thread); } // it may be over already
+});
+```
+
+For a new thread there is no value before: watch it by the id in thread.new's result once that
+resolves, and the turn is over at its first value that is not busy.
 
 **Skipping the question.** Where a table says "asks", the app's dialog asks on the click.
 `cf.invoke("pr.merge", {…}, {yes: true})` says yes to it up front and merges at once. Only when the

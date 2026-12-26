@@ -14,11 +14,13 @@ func TestUnknownActions(t *testing.T) {
 		want       []string
 	}{
 		{"actions with their arguments", bridged + `cf.invoke("thread.archive", {thread: t.id, archived: true}); cf.invoke('pr.merge', {repo, number, method: "squash", head: pr.head.sha}, {yes: true})`, nil},
-		{"a verb of cf.run", bridged + `cf.invoke("thread.wait", {text})`, []string{`cf.invoke("thread.wait") (no such action; a verb goes through cf.run)`}},
-		{"twice", bridged + `cf.invoke("thread.wait", {text}); cf.invoke("thread.wait", {text})`, []string{`cf.invoke("thread.wait") (no such action; a verb goes through cf.run)`}},
+		{"a verb of the CLI", bridged + `cf.invoke("thread.wait", {text})`, []string{`cf.invoke("thread.wait") (no such action)`}},
+		{"twice", bridged + `cf.invoke("thread.wait", {text}); cf.invoke("thread.wait", {text})`, []string{`cf.invoke("thread.wait") (no such action)`}},
+		{"a plugin's command", bridged + `cf.invoke("plugin.notes.add", {text}); cf.run("plugin.notes.add", {text})`, []string{`cf.invoke("plugin.notes.add") (no such action; a plugin's command goes through cf.run)`}},
 		{"a flag of the verb of that name", bridged + `cf.invoke("thread.open", {thread: t.id, pane: "p-1"})`, []string{`cf.invoke("thread.open") (does not take pane; it takes thread, item, focus)`}},
 		{"an operation with cf.run", bridged + `cf.run("thread.archive", {id}); cf.run("thread.list").then(show); cf.run("thread.wait", {text}); app.run("thread.list")`, []string{
-			`cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)`, `cf.run("thread.list") (a read: use cf.read or cf.watch)`}},
+			`cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)`, `cf.run("thread.list") (a read: use cf.read or cf.watch)`,
+			`cf.run("thread.wait") (cf.run runs a plugin's own commands alone, plugin.<name>.<command>)`}},
 		{"a flag's own spelling", bridged + "cf.invoke(\n  \"pr.merge\",\n  { repo, number, method: 'merge', \"head-sha\": sha })", []string{`cf.invoke("pr.merge") (does not take head-sha; it takes repo, number, method, head, deleteBranch)`}},
 		{"a read", bridged + `cf.invoke("pr.get", {repo, number})`, []string{`cf.invoke("pr.get") (a read: use cf.read or cf.watch)`}},
 		{"a read of the commands", bridged + `cf.invoke("command.list", {})`, []string{`cf.invoke("command.list") (a read: use cf.read or cf.watch)`}},

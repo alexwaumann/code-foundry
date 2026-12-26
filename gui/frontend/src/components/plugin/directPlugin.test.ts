@@ -75,7 +75,7 @@ it("tells a page whose view closes that it goes, and is done once all it said th
     receive?.({ isTrusted: true, source: world, origin, data, stopImmediatePropagation: stop });
   }
   await left;
-  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify({ type: "cf:store" }) });
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify({ type: "cf:store" }), input: false });
   // The page never sees the relay's own message.
   expect(stop).toHaveBeenCalledOnce();
 });
@@ -90,7 +90,14 @@ it("isolates the verified preview channel from SDK ports, subframes and host rep
     { data: { type: "cf:ready" } }, { data: { type: "cf:view:invoke" } }]) receive?.({ ...event, ...partial });
   expect(postMessage).not.toHaveBeenCalled();
   receive?.(event);
-  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify(data) });
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify(data), input: false });
+  // A run, an invoke, a read and a fetch carry the input they came just after (bridgeHost.ts), and nothing else does.
+  for (const type of ["cf:run", "cf:read", "cf:fetch", "cf:invoke", "cf:store"]) {
+    postMessage.mockClear();
+    receive?.({ ...event, data: { type } });
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify({ type }), input: type !== "cf:store" });
+  }
+  postMessage.mockClear();
   world.deliver({ type: "post", data }, "stale");
   world.deliver({ type: "post", data }, href);
   expect(world.postMessage).toHaveBeenCalledExactlyOnceWith(data, origin);
