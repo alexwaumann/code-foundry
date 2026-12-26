@@ -37,7 +37,7 @@ export function missingText(missing: Missing) {
 
 /**
  * A pull request's row as a detail with everything else empty, for the header and the readiness
- * box while the detail is on its way, as the original's seed (lib/pr/seed.ts). It grants nothing,
+ * box while the detail is on its way. It grants nothing,
  * so no action is drawn from it, and its merge state is unknown: the verdict waits for the detail.
  */
 export function seedDetail(pr: PullRequest): Detail {

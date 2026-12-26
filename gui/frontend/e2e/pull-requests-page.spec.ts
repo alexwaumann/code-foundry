@@ -1,14 +1,15 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import { devPlugin } from "./devPlugin";
 import { invokeAs, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
-import { choosePreview, openPreviewPrs, previewIn } from "./prPreview";
+import { nativePages } from "./page-port";
+import { openPrsPage, pageIn } from "./prPages";
 import { layoutState, paneNode, paneOf, paletteRun, tabOfKind, threadTab } from "./shell";
-import { openLayout } from "./shell-pages";
+import { openLayout, PRS_TAB } from "./shell-pages";
 
 /**
- * The Pull Requests page as the pull requests preview draws it (plugins/bundled/pull-requests-preview,
- * chosen under Default views), in its tab against the mock daemon: what only a browser shows. The
- * sections, counts, columns per width, filters and row text are the plugin's own tests
- * (plugins/bundled/pull-requests-preview/test).
+ * The Pull Requests page, which the app's own plugin draws (plugins/bundled/pull-requests), in its
+ * tab against the mock daemon: what only a browser shows. The sections, counts, columns per width,
+ * filters and row text are the plugin's own tests (plugins/bundled/pull-requests/test).
  */
 
 test.beforeEach(async () => {
@@ -42,7 +43,7 @@ async function detailReads(): Promise<number> {
 test("End and Home bring a long list's cursor row into view, the rows past the window drawn as it gets there", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockPost("gh/many-prs?count=150");
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   await goToTab(page, frame);
   const inView = () => frame.locator("body").evaluate(() => {
     const row = document.activeElement;
@@ -62,7 +63,7 @@ test("End and Home bring a long list's cursor row into view, the rows past the w
 
 test("the five cards sit in one row under the charts, and wrap in a narrow pane with none cut off", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   const cards = frame.locator(".queue-groups button");
   await expect(cards).toHaveCount(5);
   const row = () => cards.evaluateAll((all) => {
@@ -95,7 +96,7 @@ test("the five cards sit in one row under the charts, and wrap in a narrow pane 
 
 test("in a narrow pane the tables drop columns instead of running past their right edge", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   /** How far any cell of a row or heading reaches past its row's right edge (px), and the review table's columns. */
   const measure = () => frame.locator("body").evaluate(() => {
     let over = 0;
@@ -116,7 +117,7 @@ test("in a narrow pane the tables drop columns instead of running past their rig
 
 test("a chart's month shows its tooltip under the pointer, one at a time, and leaving clears it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   const plots = frame.locator(".charts .plot");
   await expect(plots).toHaveCount(2);
   const tips = frame.locator(".chart-tip:visible");
@@ -140,7 +141,7 @@ test("a chart's month shows its tooltip under the pointer, one at a time, and le
 });
 
 test("Enter on a row opens its pull request in the page's pane, shown", async ({ page }) => {
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   await goToTab(page, frame);
   await page.keyboard.press("ArrowDown");
   const second = (await rows(frame).nth(1).getAttribute("aria-description"))?.split(",")[0] ?? "";
@@ -148,22 +149,33 @@ test("Enter on a row opens its pull request in the page's pane, shown", async ({
   expect(number).not.toBe("");
   await page.keyboard.press("Enter");
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveText(`#${number}`);
-  const detail = await previewIn(page, "p-1");
+  const detail = await pageIn(page, "p-1");
   await expect(detail.locator(".detail-nav .diff")).toBeVisible();
 });
 
+test("a plugin chosen for the Pull Requests page draws it in place of the app's own", async ({ page }) => {
+  await devPlugin("/Users/dev/src/other-list", {
+    "plugin.json": JSON.stringify({ name: "other-list", protocol: 2, version: "1.0.0", surfaces: [{ id: "list", title: "List", icon: "list", scope: "global", provides: "prs", entry: "ui/index.html" }] }),
+    "ui/index.html": "<!doctype html><title>Other</title><h1>Another list</h1>",
+  });
+  await mockPost("settings/external?plugins.pull_requests_view=plugin.other-list.list");
+  await nativePages(page);
+  await openLayout(page, paneNode("p-1", [PRS_TAB]), "p-1");
+  await expect((await pageIn(page, "p-1")).locator("h1")).toHaveText("Another list");
+});
+
 test("the palette's Show Pull Requests and the CLI's pr.dashboard.open draw the page in its tab", async ({ page }) => {
-  await choosePreview(page);
+  await nativePages(page);
   await openLayout(page, paneNode("p-1", [threadTab("s-1")]), "p-1");
   await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
   await paletteRun(page, "Show Pull Requests", "pr.dashboard.open");
-  await expect(rows(await previewIn(page, "p-1")).first()).toBeVisible();
+  await expect(rows(await pageIn(page, "p-1")).first()).toBeVisible();
 
   // The CLI's (the user's, outside a thread) shows the space's one Pull Requests tab again.
   await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').click();
   await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
   expect((await invokeAs("", "pr.dashboard.open")).ok).toBe(true);
-  await expect(rows(await previewIn(page, "p-1")).first()).toBeVisible();
+  await expect(rows(await pageIn(page, "p-1")).first()).toBeVisible();
   const kinds = async () => {
     const root = (await layoutState()).spaces[0]?.root;
     return root?.t === "pane" ? root.tabs.map((t) => String(t.kind)) : [];
@@ -173,7 +185,7 @@ test("the palette's Show Pull Requests and the CLI's pr.dashboard.open draw the 
 
 test("a pointer resting on a row reads its detail once; a sweep across the table reads at most the row it ends on", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
-  const frame = await openPreviewPrs(page);
+  const frame = await openPrsPage(page);
   const box = async (n: number) => {
     const b = await rows(frame).nth(n).boundingBox();
     if (!b) throw new Error(`row ${String(n)} is not on screen`);

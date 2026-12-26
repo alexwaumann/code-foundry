@@ -8,9 +8,11 @@ import { World } from "./world";
 // internal/store/plugin's TestBuiltInSurfaceHasNoShowCommand and internal/api's
 // TestBuiltInSurfaceShowsNoCommand: a view's built-in surface has no show command, since the app's
 // command for the view opens it, and the package's other surfaces keep theirs. The mock does not
-// check the map as builtin.go does, so hello's pull request surface stands in for a built-in here.
+// check the map as builtin.go does, so hello's pull request surface stands in for a built-in here,
+// in place of the real one (pull-requests' detail), which each test puts back.
+const real = { ...mockBuiltIns };
 afterEach(() => {
-  delete mockBuiltIns.pr;
+  Object.assign(mockBuiltIns, real);
 });
 
 it("leaves out the show command of a view's built-in surface, and keeps the package's others", () => {

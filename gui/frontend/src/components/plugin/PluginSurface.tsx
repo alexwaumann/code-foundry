@@ -242,6 +242,8 @@ export interface PluginSurfaceBodyProps {
   originalIsBuiltIn?: boolean;
   /** This is a view's built-in: no header of its own, and the app's card when it fails. */
   builtIn?: BuiltInPage | undefined;
+  /** With `builtIn`: the original it replaced, while the app still has it (PluginPageBody). */
+  original?: ReactNode;
   /** In place of the provider's page while the daemon refuses it a file that the user has not
    * shown it in this tab (SurfaceEntry.notShown): what offers Show. */
   notShownView?: ReactNode;
@@ -287,7 +289,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, notShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, original, notShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -393,7 +395,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
       <ViewContext.Provider value={ctx}>
         <div className="@container flex min-h-0 min-w-0 flex-1 flex-col" data-testid="plugin-surface" data-kind={kind} data-phase={phase} data-version={version || undefined} data-built-in="">
           {pageDocument && !failure
-            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable} />
+            ? <PluginPageBody key={documentKey} {...pageDocument} provider={pluginName} builtIn={builtIn} above={above} location={location} setLocation={setLocation} reusable={reusable}>{original}</PluginPageBody>
             : (
               <>
                 {above}

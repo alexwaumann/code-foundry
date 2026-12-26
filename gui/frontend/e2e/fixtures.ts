@@ -95,6 +95,15 @@ export async function threadsOpenAsTabs(): Promise<void> {
 }
 
 /**
+ * The pull request views as their originals draw them, for the originals' specs: the app keeps
+ * them one switch away in the tab menu while the user tries the built-in, and the mock without
+ * the built-ins draws them as it did before the switch. They go with the originals.
+ */
+export async function originalPrViews(): Promise<void> {
+  await mockPost("built-ins?off=prs,pr");
+}
+
+/**
  * Makes a fresh copy the composer's default Work in choice (the default is the project
  * folder itself), for specs that exercise the new-worktree flow: the base picker,
  * thread.new --new-worktree.

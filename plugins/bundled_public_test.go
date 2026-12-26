@@ -441,13 +441,12 @@ func names(op pageapi.Operation, args ...string) bool {
 }
 
 // supports are the packages held to support their kind, each with what it does not call and why.
-// Until a kind has a built-in, the pull requests preview stands in for one. It calls every
-// operation about a pull request today, so it lists no gaps.
+// The pull requests built-in calls every operation about a pull request, so it lists no gaps.
 var supports = []struct {
 	kind, pkg string
 	gaps      map[string]string
 }{
-	{"pr", "pull-requests-preview", map[string]string{}},
+	{"pr", "pull-requests", map[string]string{}},
 }
 
 func TestBuiltInSupportsEveryOperationOfItsKind(t *testing.T) {

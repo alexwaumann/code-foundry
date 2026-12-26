@@ -2,9 +2,9 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { Button, DropdownMenuItem, DropdownMenuItemContent } from "@cf/ui";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Check, ChevronDown, CircleAlert, CircleCheck, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
-import { useDraft, useSharedPreference, useView, view } from "@cf/view";
+import { useDraft, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
-import { Time } from "./common.js";
+import { Time, useRepositoryPreference } from "./common.js";
 import { usePrompt } from "./compose.js";
 import { allowedMethods, keepBranchReason, mergeGuard, methodHint, methods, optionalChecks, preferredMethod, readiness, stands } from "./readiness.js";
 const labels = {
@@ -23,7 +23,7 @@ export function Lifecycle(props) {
     const snapshot = useView();
     const grants = snapshot?.commands;
     // The method chosen last in this repository, in every pull request of it.
-    const [chosen, select] = useSharedPreference("method:" + target.repo.toLowerCase(), null);
+    const [chosen, select] = useRepositoryPreference("method", target.repo, null);
     const allowed = allowedMethods(detail.merging.methods);
     const method = preferredMethod(allowed, chosen);
     const { pullRequest: pr, commit } = detail;
@@ -68,7 +68,7 @@ export function Lifecycle(props) {
                     return;
                 }
                 const args = { ...target, method: chosen, head: commit.sha };
-                // This dialog is the confirmation, as the original's merge dialog is: the app asks nothing more.
+                // This dialog is the confirmation: the app asks nothing more.
                 if (auto)
                     void actions.run(key, () => view.invoke("pr.auto-merge", args, { yes: true }), message => record(key, { text: message || "Auto-merge requested" }));
                 else

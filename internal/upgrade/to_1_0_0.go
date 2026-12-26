@@ -72,6 +72,77 @@ var to100 = []Step{
 		Does: "A key you changed for Save File follows it to its new name",
 		Run:  renameKeys(keysFileSave),
 	},
+	{
+		To: "1.0.0", Name: "pull-requests-preview",
+		Does: "If you chose the Pull Requests Preview for the pull request views, they go back to Code Foundry's own, which it became",
+		Run:  previewViews,
+	},
+}
+
+// previewViews: the pull requests preview became the built-in of the pull request views, as the
+// package pull-requests. A choice of the preview names a package that is gone, and the window would
+// say so above the built-in: it goes, and the built-in draws them as the app's own. A choice of
+// another plugin stays, and only the line of a choice goes, as defaultModel takes its own.
+func previewViews(ctx context.Context, h *Home) error {
+	path := filepath.Join(h.Paths.Home(), "settings.toml")
+	text, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// without is what the file sets besides the choices of the preview, and how many there are.
+	without := func(text []byte) (doc map[string]any, chosen int, err error) {
+		if err := toml.Unmarshal(text, &doc); err != nil {
+			return nil, 0, err
+		}
+		plugins, ok := doc["plugins"].(map[string]any)
+		if !ok {
+			return doc, 0, nil
+		}
+		for _, key := range []string{"pull_requests_view", "pull_request_view"} {
+			if v, ok := plugins[key].(string); ok && strings.HasPrefix(v, "plugin.pull-requests-preview.") {
+				delete(plugins, key)
+				chosen++
+			}
+		}
+		if len(plugins) == 0 {
+			delete(doc, "plugins")
+		}
+		return doc, chosen, nil
+	}
+	rest, chosen, err := without(text)
+	if err != nil {
+		return err
+	}
+	next := text
+	for chosen > 0 {
+		lines := bytes.SplitAfter(next, []byte("\n"))
+		took := false
+		for i, line := range lines {
+			if !bytes.Contains(line, []byte("plugin.pull-requests-preview.")) {
+				continue
+			}
+			candidate := bytes.Join(slices.Delete(slices.Clone(lines), i, i+1), nil)
+			if left, n, err := without(candidate); err != nil || n != chosen-1 || !reflect.DeepEqual(left, rest) {
+				continue
+			}
+			next, chosen, took = candidate, chosen-1, true
+			break
+		}
+		if !took {
+			h.Log.Warn("upgrade: a choice of the pull requests preview shares its line with other settings, so it stays; choose the view again in Settings", "path", path)
+			break
+		}
+	}
+	if bytes.Equal(next, text) {
+		return nil
+	}
+	if err := h.Backup(ctx, path); err != nil {
+		return err
+	}
+	return h.Replace(path, next)
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that

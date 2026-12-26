@@ -4,7 +4,8 @@ import { appPath, mockUrl, resetMock, threadPrompt } from "./fixtures";
 /**
  * Go to Pull Request (pr.goto), only what needs a browser: keystrokes typed fast into cmd+k
  * surviving the switch to the page (none lost, the caret after them), Backspace back to a
- * focused command list, and Enter handing the keyboard to the pull request's tab. The rows,
+ * focused command list, and Enter handing the keyboard to the pull request's tab (its page:
+ * pull-request-page.spec.ts). The rows,
  * their order, statuses, the jump's rule and what Enter opens are vitest
  * (lib/gotoPullRequest.test.ts, components/palette/GotoPullRequest.test.tsx).
  */
@@ -57,7 +58,6 @@ test("typed fast into cmd+k, a number becomes the page's query whole; Backspace 
   await expect(field(page)).toHaveValue("142");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("palette")).toHaveCount(0);
-  await expect(page.getByTestId("pr-surface")).toBeVisible();
   await expect(threadPrompt(page)).not.toBeFocused();
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toHaveCount(1);
 });

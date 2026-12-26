@@ -582,6 +582,30 @@ describe("custom plugin pages", () => {
       view.unmount();
     });
 
+    it("keeps the original it replaced one switch away in the tab menu, while the app has it", async () => {
+      enable();
+      setPlugins([views, replacement]);
+      choose("");
+      const view = open();
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      const first = mount();
+      expect(screen.queryByText(original)).toBeNull();
+      chooseTabItem("host-pr", "Switch to Original");
+      expect(messages).toContainEqual({ type: "close", id: first });
+      expect(screen.getByText(original)).toBeTruthy();
+      chooseTabItem("host-pr", "Switch to Built-in");
+      expect(screen.queryByText(original)).toBeNull();
+      expect(mount()).not.toBe(first);
+      view.unmount();
+      // Without it, or behind a chosen plugin, there is nothing to switch to.
+      const bare = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-bare">{null}</DefaultView>);
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      expect(() => { chooseTabItem("host-bare", "Switch to Original"); }).toThrow();
+      bare.unmount();
+    });
+
     it("says in a card of the app's when it fails itself: one line, Retry and where else it opens", async () => {
       enable();
       daemon.commands = [...daemon.commands, command("plugin.restart", "Restart Plugin"), command("url.open", "Open URL")];

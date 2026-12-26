@@ -1,16 +1,17 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { appPath, invocations, mockPost, resetMock, threadPrompt, threadsOpenAsTabs } from "./fixtures";
-import { choosePreview, openPreviewPrBesidePage, previewIn } from "./prPreview";
+import { appPath, invocations, mockPost, resetMock, SHOWN_PAGE, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { nativePages } from "./page-port";
+import { openPrPageBeside, pageIn } from "./prPages";
 import { layoutState, openShellApp, seedLayout, type LayoutNode } from "./shell";
 import { PR_PANE, SLUG, tabIn } from "./shell-pages";
 
 /**
- * A pull request's tab as the pull requests preview draws it (plugins/bundled/pull-requests-preview,
- * chosen under Default views), beside its Pull Requests page, against the mock daemon's fixtures
+ * A pull request's tab, which the app's own plugin draws (plugins/bundled/pull-requests), beside
+ * its Pull Requests page, against the mock daemon's fixtures
  * (mock/prDetail.ts): #145 open with failing checks, threads, labels and reviewers; #138 merged and
  * revertable; #131 closed; #140 read-only; #142 mergeable; #139 a teammate's, awaiting the viewer's
  * review; #160-#164 the readiness's other states. What only a browser shows: the readiness, the
- * texts and the actions' arguments are the plugin's own tests (plugins/bundled/pull-requests-preview/test).
+ * texts and the actions' arguments are the plugin's own tests (plugins/bundled/pull-requests/test).
  */
 
 test.beforeEach(async ({ page }) => {
@@ -42,8 +43,8 @@ async function showPr(page: Page, n: number, paneId = PR_PANE): Promise<FrameLoc
   };
   await expect.poll(tabId).not.toBe("");
   await page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => m.applyLayout({ op: "focus_tab", tab: ${JSON.stringify(await tabId())} }))`);
-  await expect.poll(async () => (await previewIn(page, paneId)).locator(".review-header .repo").textContent().catch(() => "")).toContain(`#${String(n)}`);
-  const frame = await previewIn(page, paneId);
+  await expect.poll(async () => (await pageIn(page, paneId)).locator(".review-header .repo").textContent().catch(() => "")).toContain(`#${String(n)}`);
+  const frame = await pageIn(page, paneId);
   await expect(frame.locator(".detail-nav .diff")).toBeVisible();
   return frame;
 }
@@ -83,12 +84,29 @@ async function copied(page: Page): Promise<string[]> {
   return all.flat();
 }
 
+// While the user tries the built-in, the original is one switch away (PluginSurface.test.tsx has
+// the switch): what the browser shows is that the page's own view gives way to it in the pane, and
+// comes back.
+test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
+  await openPrPageBeside(page, 145);
+  const pane = page.locator(`[data-pane-id="${PR_PANE}"]`);
+  const tab = pane.locator('[data-testid="shell-tab"][data-kind="pullrequest"]');
+  await tab.click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Original" }).click();
+  await expect(pane.getByTestId("pr-surface")).toBeVisible();
+  await expect.poll(async () => page.locator(SHOWN_PAGE).evaluateAll((frames) => frames.filter((f) => f.getBoundingClientRect().width > 0).length)).toBe(1);
+  await tab.click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: "Switch to Built-in" }).click();
+  await expect(pane.getByTestId("pr-surface")).toHaveCount(0);
+  await expect((await pageIn(page, PR_PANE)).locator(".review-header .repo")).toContainText("#145");
+});
+
 // One test a width, as each state is a page of its own to draw.
 for (const width of [1000, 760, 560, 420, 320]) {
   test(`at ${String(width)}px the header and the cards fit in every state: nothing overflows or overlaps`, async ({ page }) => {
     // Wide enough for a 1000px pane beside the page's 480px minimum and the sidebar.
     await page.setViewportSize({ width: 1900, height: 900 });
-    await openPreviewPrBesidePage(page, 145, width);
+    await openPrPageBeside(page, 145, width);
     for (const n of [145, 160, 161, 162, 163, 164, 142, 139, 140, 131, 138]) {
       const frame = await showPr(page, n);
       expect(await problems(frame), `#${String(n)}`).toEqual([]);
@@ -97,7 +115,7 @@ for (const width of [1000, 760, 560, 420, 320]) {
 }
 
 test("a pane under 480px tall tightens the header", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 142);
+  const frame = await openPrPageBeside(page, 142);
   const height = () => frame.locator(".review-header").evaluate((e) => e.getBoundingClientRect().height);
   const tall = await height();
   await page.setViewportSize({ width: 1280, height: 520 });
@@ -105,7 +123,7 @@ test("a pane under 480px tall tightens the header", async ({ page }) => {
 });
 
 test("shift+cmd+c copies the link once while the page has the keyboard", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   await frame.locator(".review-header h1").click();
   await page.keyboard.press("Meta+Shift+c");
   await expect.poll(() => copied(page)).toEqual([`https://github.com/${SLUG}/pull/145`]);
@@ -115,7 +133,7 @@ test("shift+cmd+c copies the link once while the page has the keyboard", async (
 // native host has: the browser's pages cannot show them.
 
 test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay inside the page, and the review dialog fits the window", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145, 280);
+  const frame = await openPrPageBeside(page, 145, 280);
   expect(await problems(frame)).toEqual([]);
   const insidePage = (selector: string) => frame.locator(selector).last().evaluate((el) => {
     const b = el.getBoundingClientRect();
@@ -149,7 +167,7 @@ test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay insi
 
 test("long conversations and timelines draw only what is near the window, and reach their ends", async ({ page }) => {
   await mockPost("gh/pr-comment?number=145&count=45&body=Note");
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   await expect(frame.getByRole("button", { name: /^Comments \(\d+\)/ })).toContainText("Comments (54)");
   expect(await frame.locator(".discussion article").count()).toBeLessThan(40);
   // Scrolled to the end, the oldest (the outdated thread) is drawn and in view.
@@ -169,7 +187,7 @@ test("long conversations and timelines draw only what is near the window, and re
 });
 
 test("a review location opens the Diff tab at its line; an outdated one opens the file alone", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   /** The pull request's Diff tab's place: its file and the line it marks. */
   const diffTab = async () => {
     const tabs: Record<string, unknown>[] = [];
@@ -187,24 +205,24 @@ test("a review location opens the Diff tab at its line; an outdated one opens th
   await expect.poll(diffTab).toEqual({ path: "internal/store/terminal/actor.go", line: "214", side: "" });
 
   await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
-  await (await previewIn(page, PR_PANE)).getByRole("button", { name: "internal/store/terminal/terminal.go:40" }).click();
+  await (await pageIn(page, PR_PANE)).getByRole("button", { name: "internal/store/terminal/terminal.go:40" }).click();
   await expect.poll(diffTab).toEqual({ path: "internal/store/terminal/terminal.go", line: "", side: "" });
 });
 
 test("a description's task box ticks through the daemon and stays ticked when read again", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   const box = (f: FrameLocator) => f.locator(".markdown").getByRole("checkbox", { name: /resize a thread while it prints/ });
   await expect(box(frame)).not.toBeChecked();
   await box(frame).click();
   await expect(box(frame)).toBeChecked();
   // Read again: this is the mock's body now, not the click's state.
   await openShellApp(page);
-  await expect(box(await previewIn(page, PR_PANE))).toBeChecked();
+  await expect(box(await pageIn(page, PR_PANE))).toBeChecked();
 });
 
 test("the fetch landing behind a stale copy leaves the page where it was scrolled", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 500 });
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   const scrollTop = (to = -1) => frame.locator("body").evaluate((_, y) => {
     if (y >= 0) scrollTo(0, y);
     return Math.round(scrollY);
@@ -221,7 +239,7 @@ test("the fetch landing behind a stale copy leaves the page where it was scrolle
 });
 
 test("Explain this PR starts a thread and selects it; the pull request's tab stays where it was", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   await frame.getByRole("button", { name: "Pull request actions" }).click();
   await frame.getByRole("menuitem", { name: /Explain this PR/ }).click();
   // A page's thread action is confirmed in the app's dialog, its answer armed after a pause.
@@ -233,11 +251,11 @@ test("Explain this PR starts a thread and selects it; the pull request's tab sta
   const id = String(await selected.getAttribute("data-row-key")).slice(2);
   await expect(page.locator(`[data-testid="thread-pane"][data-thread-id="${id}"]`)).toBeVisible();
   await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
-  await expect((await previewIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
+  await expect((await pageIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
 });
 
 test("a readiness task's dialog opens with the place its button names chosen", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 145);
+  const frame = await openPrPageBeside(page, 145);
   // The page's words and the window's choice both come from pr.get's work for the page's thread.
   const button = frame.locator(".requirements button.control").first();
   await expect(button).toHaveText("Fix in new thread");
@@ -252,7 +270,7 @@ test("a readiness task's dialog opens with the place its button names chosen", a
 });
 
 test("#142 merges from its page after one question, and the dashboard moves it to recently merged", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 142);
+  const frame = await openPrPageBeside(page, 142);
   await frame.locator(".review-header").getByRole("button", { name: /merge/i }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -260,7 +278,7 @@ test("#142 merges from its page after one question, and the dashboard moves it t
   await expect(dialog).toHaveCount(0);
   await expect(frame.locator(".review-header .status")).toContainText("Merged");
   // The daemon announces the dashboard change: the row moves to recently merged.
-  const board = await previewIn(page, "p-1");
+  const board = await pageIn(page, "p-1");
   const card = (name: string) => board.locator(".queue-groups button", { hasText: name });
   await card("Merged").click();
   await expect(board.locator(".queue-row", { hasText: "#142" })).toBeVisible();
@@ -270,7 +288,7 @@ test("#142 merges from its page after one question, and the dashboard moves it t
 });
 
 test("Review on #139 opens the app's dialog with its box focused; Enter is a newline and cmd+Enter submits", async ({ page }) => {
-  const frame = await openPreviewPrBesidePage(page, 139);
+  const frame = await openPrPageBeside(page, 139);
   await frame.getByRole("button", { name: "Review", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -290,7 +308,7 @@ test("Review on #139 opens the app's dialog with its box focused; Enter is a new
 });
 
 test("Go to Pull Request typed fast into cmd+k: Enter opens the pull request's page in its tab", async ({ page }) => {
-  await choosePreview(page);
+  await nativePages(page);
   const root = { t: "pane", id: "p-1", tabs: [{ id: "t-s-1", kind: "thread", thread: "s-1" }], active: "t-s-1" } as LayoutNode;
   await seedLayout(root, "p-1");
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -303,5 +321,5 @@ test("Go to Pull Request typed fast into cmd+k: Enter opens the pull request's p
   await expect(page.getByTestId("palette")).toHaveCount(0);
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toHaveCount(1);
   const pane = await page.locator('[data-testid="shell-pane"]', { has: page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]') }).getAttribute("data-pane-id");
-  await expect((await previewIn(page, String(pane))).locator(".review-header .repo")).toContainText("#142");
+  await expect((await pageIn(page, String(pane))).locator(".review-header .repo")).toContainText("#142");
 });

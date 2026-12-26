@@ -210,10 +210,24 @@ interface Found {
   forAuthor?: string;
 }
 
-/** The built-in views by kind, as internal/store/plugin's builtin.go has them: empty until a view's
- * built-in replaces its original. A package named here is always on, asks nothing and stays; one in
- * plugins/bundled is there from the start (bundledBuiltIns). */
-export const mockBuiltIns: Record<string, { package: string; surface: string }> = {};
+/** The built-in views by kind, as internal/store/plugin's builtin.go has them. A package named here
+ * is always on, asks nothing and stays; one in plugins/bundled is there from the start (bundledBuiltIns). */
+const appBuiltIns: Readonly<Record<string, { package: string; surface: string }>> = {
+  prs: { package: "pull-requests", surface: "queue" },
+  pr: { package: "pull-requests", surface: "detail" },
+};
+export const mockBuiltIns: Record<string, { package: string; surface: string }> = { ...appBuiltIns };
+
+/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=prs,pr): the specs of
+ * the originals that the app keeps for the user's trial draw them so. The reset puts them back. */
+export function builtInsOff(kinds: readonly string[]): void {
+  for (const kind of kinds) Reflect.deleteProperty(mockBuiltIns, kind);
+}
+
+export function resetBuiltIns(): void {
+  for (const kind of Object.keys(mockBuiltIns)) Reflect.deleteProperty(mockBuiltIns, kind);
+  Object.assign(mockBuiltIns, appBuiltIns);
+}
 
 /** The surfaces of a package that are built-ins, with their views. */
 function builtInOf(name: string): Record<string, string> {

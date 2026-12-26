@@ -25,7 +25,10 @@ type BuiltIn struct {
 // builtIns is the one map of the built-in views, by kind. Only it makes a package built-in,
 // never a manifest, so that no other package can claim to be one. A kind's built-in is added
 // when it replaces the original view (docs/PLUGIN-VIEWS.md, section 6).
-var builtIns = map[string]BuiltIn{}
+var builtIns = map[string]BuiltIn{
+	"prs": {Package: "pull-requests", Surface: "queue"},
+	"pr":  {Package: "pull-requests", Surface: "detail"},
+}
 
 // BuiltIns are the app's built-in views, by kind: Options.BuiltIns unless a test sets its own.
 func BuiltIns() map[string]BuiltIn { return maps.Clone(builtIns) }

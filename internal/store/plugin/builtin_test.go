@@ -3,6 +3,7 @@ package plugin_test
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,9 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // viewsCatalog is a catalog with one package, views, whose surface detail can draw a pull request.
@@ -201,7 +204,7 @@ func TestBuiltInCopyIsOrdinary(t *testing.T) {
 // built-in. Another entry is left out, and the package stays an ordinary bundled one.
 func TestCheckBuiltIns(t *testing.T) {
 	for name, c := range map[string]struct {
-		catalog fstest.MapFS
+		catalog fs.FS
 		views   map[string]plugin.BuiltIn
 		want    string
 	}{
@@ -215,7 +218,7 @@ func TestCheckBuiltIns(t *testing.T) {
 		"some files":    {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "table"}}, "has to draw every file"},
 		"file viewer":   {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "file"}}, ""},
 		"no gallery":    {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "images"}}, "has to draw the Gallery tabs too"},
-		"the app's map": {viewsCatalog(t), plugin.BuiltIns(), ""},
+		"the app's map": {plugins.Bundled, plugin.BuiltIns(), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := plugin.CheckBuiltIns(c.catalog, c.views)
@@ -229,5 +232,40 @@ func TestCheckBuiltIns(t *testing.T) {
 	m := e.start()
 	if p, ok := m.Snapshot().Plugin("views"); !ok || p.Enabled || !p.NeedsConsent || len(p.BuiltIn) != 0 {
 		t.Fatalf("with an entry left out %+v", p)
+	}
+}
+
+// A plugin chosen for the pull request views before they had built-ins keeps them after: the app's
+// own (its map, from its catalog) draw them only where nothing chosen can.
+func TestChosenPluginKeepsThePullRequestViews(t *testing.T) {
+	e := newEnv(t, func(o *plugin.Options) { o.Bundled = plugins.Bundled })
+	m := e.start()
+	e.waitState("pull-requests", plugin.StateRunning)
+	dir := t.TempDir()
+	manifest := `{"name":"third","protocol":2,"version":"1.0.0","surfaces":[
+		{"id":"list","title":"List","scope":"global","provides":"prs","entry":"ui/index.html"},
+		{"id":"one","title":"One","scope":"pr","provides":"pr","entry":"ui/index.html"}]}`
+	for name, text := range map[string]string{"plugin.json": manifest, "ui/index.html": "<p>third</p>"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := m.Dev(t.Context(), dir, true, false, false); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("third", plugin.StateRunning)
+	for view, c := range map[string]struct{ chosen, builtIn string }{
+		hostkit.ViewPRs: {"plugin.third.list", "plugin.pull-requests.queue"},
+		hostkit.ViewPR:  {"plugin.third.one", "plugin.pull-requests.detail"},
+	} {
+		if got := m.Snapshot().DrawnBy(view, c.chosen, ""); got != c.chosen {
+			t.Errorf("%s chosen: DrawnBy = %q, want the choice", view, got)
+		}
+		if got := m.Snapshot().DrawnBy(view, "", ""); got != c.builtIn {
+			t.Errorf("%s with none chosen: DrawnBy = %q, want %q", view, got, c.builtIn)
+		}
 	}
 }

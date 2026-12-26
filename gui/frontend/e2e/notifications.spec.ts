@@ -118,7 +118,7 @@ test("a GitHub card's Open PR opens the pull request's tab in the app, focused; 
     await card.getByTestId("notification-action").filter({ hasText: "Open PR" }).click();
   };
   await press();
-  await expect(page.getByTestId("pr-surface")).toHaveAttribute("data-pr", "alexwaumann/code-foundry#139");
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toContainText("#139");
   const focusedOne = async () => {
     const t = await prTabs();
     return t.ids.length === 1 && t.focused === t.ids[0] ? t.focused : `${String(t.ids.length)} tabs, ${t.focused} focused`;

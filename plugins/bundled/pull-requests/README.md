@@ -1,20 +1,15 @@
-# Pull Requests Preview
+# Pull Requests
 
-This is a standalone page plugin. It uses only the public page SDK.
-The app supplies GitHub data, the theme, React, icons and Markdown.
-You can run the packaged UI without a build step.
+Code Foundry's own Pull Requests page and pull request tab are this plugin.
+It is a standalone page plugin that uses only the public page SDK: the app
+supplies GitHub data, the theme, React, icons and Markdown, and the packaged
+UI runs without a build step. It comes with the app and is always on.
 
-Enable the plugin in Settings → Plugins. Open **Show Pull Requests Preview**
-from the command palette to try it separately. The tab is named by the
-pull request's number, as the app's own tab is, and in a pane the next one
+The tab is named by the pull request's number, and in a pane the next one
 opens in the same document, as files and diffs do. While a pull request
-loads, the tab shows what the app already knows of it. In a standalone queue, a
-row opens this package's own Review tab. Choose **Open in app** to go to
-the usual PR tab. When you choose the dashboard under **Default views**,
-rows respect the separate preference for individual PRs. Right-click the tab and
-choose **Switch to Original** to return to the built-in view. The same
-menu offers Refresh, Copy link and Open on GitHub on PRs, or filter
-actions on the queue.
+loads, the tab shows what the app already knows of it. Right-click the tab
+for Refresh, Copy link and Open on GitHub on a pull request, or the filter
+actions on the list.
 
 Select the search icon or press `/` to filter by repository, author,
 title, branch, status or number. Navigate with the arrow keys or J and K, Home and End,
@@ -42,16 +37,17 @@ available for retry while the dialog remains open.
 
 Use **+** under **Reviewers** to search by name, request a team
 by entering `org/team`, withdraw a pending request or ask again. The
-picker keeps the eight most recent reviewers per repository.
+picker keeps the eight most recent reviewers per repository. When what it
+remembers grows past what a plugin may keep, the reviewers of the
+repositories used longest ago go first; merge methods stay longest.
 
 Overview lists check results and merge requirements. Expand **All checks**
 for individual runs. Use **⋯** to convert to draft or close. Depending on your access and the current state,
 you can mark ready, reopen, merge, set or cancel auto-merge, or create
 a revert PR. Choosing a method makes it this plugin's default for the repository.
-As in Original, **Delete remote branch** starts checked when eligible.
+**Delete remote branch** starts checked when eligible.
 Uncheck it to keep the branch. **Merge** in that dialog merges: it is the
-confirmation, so Code Foundry asks nothing more. The host PR tab follows a successful revert. A standalone view
-offers **Open #…**.
+confirmation, so Code Foundry asks nothing more. The tab follows a successful revert to its pull request.
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings or link an open thread in this space. The status rows can
@@ -62,8 +58,8 @@ when you confirm.
 **Diff** opens the changes in the app's diff tab. Select a review location
 to open its file there, with its line marked unless the thread is outdated.
 
-Version 0.7 adds **Comments** to Overview, with the full review threads
-and an independent sort direction. Activity shows when the PR opened,
+**Comments** in Overview has the full review threads, with a sort
+direction of its own. Activity shows when the PR opened,
 commits, reviews, comments and the closing or merge event. Use Home
 and End to jump in long conversations. Press ⇧⌘C to copy the PR link
 or use the copy button next to the head branch for its name.
@@ -77,7 +73,11 @@ For large, private or unsupported images use **Open on GitHub**.
 
 Choose **Create editable copy** in the plugin menu. The new folder
 contains TypeScript, the running JavaScript, styling and the public SDK
-declarations. The copy starts off; turn it on in Settings.
+declarations. The copy starts off; turn it on in Settings, then choose it
+under **Default views**. Until you do, and whenever the copy is off or
+fails, this one draws the views. A copy also has a tab of its own: its
+show command opens it, a row of its list opens its own Review tab, and
+**Open in app** goes to the pull request's usual tab.
 
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
@@ -86,8 +86,7 @@ declarations. The copy starts off; turn it on in Settings.
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
   emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.
-  Restart the copy from Settings after rebuilding. Select it under
-  **Default views** when ready.
+  Restart the copy from Settings after rebuilding.
 
 In a Code Foundry checkout run `bash scripts/bundled-plugins.sh --write`
 from the repository root after editing TypeScript. This keeps dependencies

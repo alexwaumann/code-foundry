@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { emit, invocations, invokeAs, mockPost, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { emit, invocations, invokeAs, mockPost, originalPrViews, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { layoutState, openShellApp, paneNode, paneOf, paletteRun, seedLayout, threadTab } from "./shell";
 import { openPrsTab } from "./shell-pages";
 
@@ -9,6 +9,7 @@ import { openPrsTab } from "./shell-pages";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalPrViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
 });

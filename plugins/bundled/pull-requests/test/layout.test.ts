@@ -22,7 +22,7 @@ it("keeps the review reason and title aligned when less important columns drop o
   }
 });
 
-it("uses the original dashboard's whole-count axis for empty and populated plots", () => {
+it("uses a whole-count axis for empty and populated plots", () => {
   expect(countScale(0)).toEqual({ top: 1, ticks: [0, 1] });
   expect(countScale(9).ticks).toEqual([0, 2, 4, 6, 8, 10]);
   expect(countScale(28).ticks).toEqual([0, 10, 20, 30]);

@@ -6010,7 +6010,7 @@ declare module "@cf/view" {
       scope: PluginScope;
       /** The condition under which it is offered. */
       when?: string;
-      /** The command that opens it. None for a view's built-in, which the app's command for that view opens. */
+      /** The command that opens it. It can be "" for a view's built-in, which has none: the app's command for that view opens it. */
       showCommand: string;
       /** Its whole name: plugin.<plugin>.<id>. */
       kind: string;

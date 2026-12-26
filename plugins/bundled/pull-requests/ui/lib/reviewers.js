@@ -2,9 +2,11 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { Button, Popover, PopoverContent, PopoverTrigger, Command, CommandInput, CommandList, CommandGroup, CommandItem } from "@cf/ui";
 import { useEffect, useState } from "react";
 import { Check, Plus, Users, X } from "@cf/icons";
-import { useSharedPreference, view } from "@cf/view";
+import { view } from "@cf/view";
+import { useRepositoryPreference } from "./common.js";
 import { Avatar } from "./images.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin } from "./feedback.js";
+const NONE = [];
 export function ReviewerPicker(props) {
     return _jsxs(Popover, { children: [_jsx(PopoverTrigger, { asChild: true, children: _jsx(Button, { size: "icon-xs", variant: "ghost", title: "Manage reviewers", "aria-label": "Manage reviewers", disabled: !props.writable || !!props.actions.busy, children: _jsx(Plus, {}) }) }), _jsx(PopoverContent, { align: "start", sideOffset: 4, className: "reviewer-picker w-72 p-0", "aria-label": "Manage reviewers", children: _jsx(ReviewerSearch, { ...props }) })] });
 }
@@ -13,7 +15,7 @@ function ReviewerSearch(props) {
     const [input, setInput] = useState("");
     const [result, setResult] = useState();
     // Those asked last in this repository, in every pull request of it.
-    const [recent, setRecent] = useSharedPreference("reviewers:" + target.repo.toLowerCase(), []);
+    const [recent, setRecent] = useRepositoryPreference("reviewers", target.repo, NONE);
     const [confirmed, setConfirmed] = useState(new Map());
     const term = input.trim().replace(/^@/, "");
     const team = teamLogin(target.repo, term);

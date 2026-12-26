@@ -38,10 +38,9 @@ test("the sidebar tag opens its pull requests as tabs in the thread's panel, the
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   await row(page, "s:s-3").getByTestId("row-linked-prs").click();
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-3");
-  await expect(page.getByTestId("pr-surface")).toBeVisible();
   // s-3 works on fix/resize, so it also has that branch's #145 (a branch link, as the
   // daemon's); a draft with failing checks, it is the worst state and the one shown.
-  await expect(page.getByTestId("pr-repo")).toHaveText("alexwaumann/code-foundry #145");
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toContainText("#145");
   // All three are tabs linked to s-3, in one pane beside the thread's.
   const prTabs = page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]');
   await expect(prTabs).toHaveCount(3);

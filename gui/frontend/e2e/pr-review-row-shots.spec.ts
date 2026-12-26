@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, resetMock } from "./fixtures";
+import { mockPost, originalPrViews, resetMock } from "./fixtures";
 import { openPrBesidePage, PR_PANE, SLUG } from "./shell-pages";
 
 /**
@@ -17,6 +17,7 @@ const GP = "alexwaumann/ghostty-playground";
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalPrViews();
 });
 
 for (const scheme of ["dark", "light"] as const) {

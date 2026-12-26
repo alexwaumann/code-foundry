@@ -12,7 +12,7 @@ import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
  * (components/shell/PaneTabStrip.test.tsx, shell/closeTab.test.ts).
  */
 
-const prs = { id: "t-prs", kind: "prs", title: "Pull Requests" };
+const projects = { id: "t-proj", kind: "projects", title: "Projects" };
 
 test.beforeEach(async () => {
   await resetMock();
@@ -41,7 +41,7 @@ async function recordCmdW(page: Page): Promise<void> {
 const cmdW = (page: Page): Promise<boolean[]> => page.evaluate(() => (window as unknown as { __cmdw: boolean[] }).__cmdw);
 
 test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab reaches the ×", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), prs])]), "p-2");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), projects])]), "p-2");
   await openShellApp(page);
   const tabs = stripTabs(paneOf(page, "p-2"));
   await expect(tabs).toHaveCount(2);
@@ -53,7 +53,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(paneOf(page, "p-2").getByTestId("prs-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
   await tabs.nth(0).focus();
   await page.keyboard.press(" ");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -63,7 +63,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-active] [data-testid="shell-tab-close"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs).toHaveCount(1);
-  await expect(paneOf(page, "p-2").getByTestId("prs-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
 });
 
 test("the palette hands the keyboard back to the pane it was opened from", async ({ page }) => {
@@ -81,24 +81,25 @@ test("the palette hands the keyboard back to the pane it was opened from", async
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
 });
 
-test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard goes back to the Pull Requests list", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [prs]), paneNode("p-2", [diffTab("s-1")])]), "p-1");
+test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard goes back to the Projects list", async ({ page }) => {
+  await seedLayout(rowNode([paneNode("p-1", [projects]), paneNode("p-2", [diffTab("s-1")])]), "p-1");
   await openShellApp(page);
   await recordCmdW(page);
-  // The Pull Requests page has the keyboard (its tab pressed), then the diff's pane.
+  // The Projects page has the keyboard (its tab pressed), then the diff's pane.
   await paneOf(page, "p-1").getByRole("tab").click();
-  await page.getByTestId("prs-list").focus();
-  await expect(page.getByTestId("prs-list")).toBeFocused();
+  await page.getByTestId("projects-list").focus();
+  await expect(page.getByTestId("projects-list")).toBeFocused();
   await paneOf(page, "p-2").getByRole("tab").click();
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
 
   await page.keyboard.press("Meta+w");
   await expect(paneOf(page, "p-2")).toHaveCount(0);
   await expect.poll(() => cmdW(page)).toEqual([true]);
-  await expect(page.getByTestId("prs-list")).toBeFocused();
+  await expect(page.getByTestId("projects-list")).toBeFocused();
   // Its keys work at once.
-  await page.keyboard.press("j");
-  await expect(page.getByTestId("prs-list").locator('[aria-selected="true"]')).toHaveCount(1);
+  const before = await page.getByTestId("projects-list").getAttribute("aria-activedescendant");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("projects-list")).not.toHaveAttribute("aria-activedescendant", before ?? "");
 });
 
 test("a gutter takes the keyboard and its arrow keys move it; a double click evens its panes", async ({ page }) => {
