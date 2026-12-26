@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { errorMessage } from "@/api/stream";
+import { errorMessage, PAGE_STATE_SETTLE_MS } from "@/api/stream";
+import { isWindowKey } from "@/api/windowKey";
 import { listPrompts, type ListPromptsOptions, type PromptScopeView, type PromptsOf, type SentPromptView } from "@/api/thread";
 import { inSidebar } from "@/lib/inSidebar";
 import { getThreadsById } from "@/stores/threads";
@@ -278,10 +279,19 @@ export function usePromptPicker(opts: {
 
   const onBlur = (e: React.FocusEvent) => {
     if (!latest.current.state.open) return;
-    // Another app took the window's focus: the picker is still there on return.
-    if (!document.hasFocus()) return;
     if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
-    close();
+    if (document.hasFocus()) {
+      close();
+      return;
+    }
+    // The keyboard left the shell's document: for a page, whose web view takes it while the
+    // window stays key, the picker closes as for a click anywhere else; for another app it is
+    // still there on return. The host tells which a moment after the blur (windowKey.ts).
+    const el = e.currentTarget;
+    setTimeout(() => {
+      const back = document.hasFocus() && el.contains(document.activeElement);
+      if (latest.current.state.open && isWindowKey() && !back) close();
+    }, PAGE_STATE_SETTLE_MS);
   };
 
   const loaded = list.status === "ready";

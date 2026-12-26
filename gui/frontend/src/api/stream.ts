@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { isWindowKey, onWindowKeyChange } from "./windowKey";
 
 /** Lifecycle of a long-lived server stream, for the daemon status row and tests. */
 export type StreamStatus = "connecting" | "open" | "retrying" | "stopped";
@@ -94,11 +95,11 @@ export function isPageVisible(): boolean {
 
 /**
  * Whether the page's window is key now, so keystrokes go to it (true outside a
- * browser). In WKWebView the document has focus while the window is key: an in-app
- * dialog keeps it, another app (or its window) takes it.
+ * browser): an in-app dialog keeps it, another app (or its window) takes it, and a page
+ * that has the keyboard in its own web view does not (windowKey.ts).
  */
 export function isPageFocused(): boolean {
-  return typeof document === "undefined" || document.hasFocus();
+  return isWindowKey();
 }
 
 /**
@@ -108,7 +109,7 @@ export function isPageFocused(): boolean {
  * daemon's presence uses the same rule over every GUI client.
  */
 export function isPageAttended(): boolean {
-  return typeof document === "undefined" || (document.visibilityState === "visible" && document.hasFocus());
+  return typeof document === "undefined" || (document.visibilityState === "visible" && isWindowKey());
 }
 
 /** How long onPageStateChange waits for the page's visibility and focus to settle. */
@@ -116,10 +117,11 @@ export const PAGE_STATE_SETTLE_MS = 100;
 
 /**
  * Calls `cb` once the page's visibility or focus changed and then held still for
- * `settleMs` (visibilitychange on the document, focus and blur on the window), so a
- * quick flip (a blur and focus in a row as a native menu or sheet opens and closes)
- * becomes one call or none worth acting on. `cb` reads the state itself. Returns the
- * unsubscribe function.
+ * `settleMs` (visibilitychange on the document, the window's key state: windowKey.ts),
+ * so a quick flip (a blur and focus in a row as a native menu or sheet opens and closes,
+ * or the keyboard going from the shell to a page, which blurs the shell's document while
+ * the window stays key) becomes one call or none worth acting on. `cb` reads the state
+ * itself. Returns the unsubscribe function.
  */
 export function onPageStateChange(cb: () => void, settleMs = PAGE_STATE_SETTLE_MS): () => void {
   if (typeof window === "undefined" || typeof document === "undefined") return () => undefined;
@@ -132,13 +134,11 @@ export function onPageStateChange(cb: () => void, settleMs = PAGE_STATE_SETTLE_M
     }, settleMs);
   };
   document.addEventListener("visibilitychange", onChange);
-  window.addEventListener("focus", onChange);
-  window.addEventListener("blur", onChange);
+  const unwatchKey = onWindowKeyChange(onChange);
   return () => {
     if (timer !== null) clearTimeout(timer);
     document.removeEventListener("visibilitychange", onChange);
-    window.removeEventListener("focus", onChange);
-    window.removeEventListener("blur", onChange);
+    unwatchKey();
   };
 }
 
