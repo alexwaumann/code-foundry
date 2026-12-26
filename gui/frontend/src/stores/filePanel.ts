@@ -8,6 +8,8 @@ import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { resolvePath } from "@/lib/filePath";
 import { isUnplaced } from "@/lib/threadSetup";
 import { findTab, openTab, tabPlace, targetOf, threadOfTarget, type Tab, type TabTarget } from "@/shell/host";
+import { viewRoles } from "@/api/viewRoles";
+import { preloadFor } from "@/components/page/pagePreload";
 import { pressComparison } from "./diffPrefetch";
 import { showFileAgain } from "./fileShows";
 import { useProjectsStore } from "./projects";
@@ -41,6 +43,19 @@ export function openFileInPanel(target: TabTarget, file: FileTarget, opts: { beh
   const opened = openTab(target, fileTab({ ...file, ...keeps }), opts);
   if (opened && old && opts.focus !== false && opts.behind === undefined) showFileAgain(old.id, resolvePath(file.base, file.path));
   return opened;
+}
+
+/** An HTML page shows as the app's own page in its tab (file.open's look), not in the file view. */
+const appPage = /\.html?$/i;
+
+/**
+ * The pointer pressed something whose click opens the file's tab (openFileInPanel): when a
+ * plugin's page draws files, its document loads from now (pagePreload.ts), and not from the click.
+ * Nothing when the file's tab is open already: the click only shows it.
+ */
+export function pressFile(target: TabTarget, file: FileTarget): void {
+  if (appPage.test(file.path) || findTab(target, fileTab(file).id)) return;
+  preloadFor(viewRoles.file.opens);
 }
 
 /**
