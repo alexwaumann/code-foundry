@@ -25,7 +25,7 @@ const SCRIPT = `
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
 /** The streams of pages' watches: one for a page, however many it has. */
-const watches = async () => ((await (await fetch(`${mockUrl}/__mock/streams`)).json()) as Record<string, number>)["PageService/WatchArtifactResources"] ?? 0;
+const watches = async () => ((await (await fetch(`${mockUrl}/__mock/streams`)).json()) as Record<string, number>)["DataService/Watch"] ?? 0;
 
 test.beforeEach(async () => {
   await resetMock();

@@ -38,9 +38,6 @@ const (
 	// PageServiceReadArtifactResourceProcedure is the fully-qualified name of the PageService's
 	// ReadArtifactResource RPC.
 	PageServiceReadArtifactResourceProcedure = "/codefoundry.v1.PageService/ReadArtifactResource"
-	// PageServiceWatchArtifactResourcesProcedure is the fully-qualified name of the PageService's
-	// WatchArtifactResources RPC.
-	PageServiceWatchArtifactResourcesProcedure = "/codefoundry.v1.PageService/WatchArtifactResources"
 	// PageServiceHoldArtifactProcedure is the fully-qualified name of the PageService's HoldArtifact
 	// RPC.
 	PageServiceHoldArtifactProcedure = "/codefoundry.v1.PageService/HoldArtifact"
@@ -70,9 +67,6 @@ type PageServiceClient interface {
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
 	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
-	// Everything that one view of a page watches, on one stream. As
-	// PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
-	WatchArtifactResources(context.Context, *connect.Request[v1.WatchArtifactResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchArtifactResourcesResponse], error)
 	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
 	// an empty message once it is held. A read that names the view may give the page what works
 	// only while it is open (file.stat's url), and that ends with the stream.
@@ -129,12 +123,6 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
 			connect.WithClientOptions(opts...),
 		),
-		watchArtifactResources: connect.NewClient[v1.WatchArtifactResourcesRequest, v1.WatchArtifactResourcesResponse](
-			httpClient,
-			baseURL+PageServiceWatchArtifactResourcesProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("WatchArtifactResources")),
-			connect.WithClientOptions(opts...),
-		),
 		holdArtifact: connect.NewClient[v1.HoldArtifactRequest, v1.HoldArtifactResponse](
 			httpClient,
 			baseURL+PageServiceHoldArtifactProcedure,
@@ -182,16 +170,15 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // pageServiceClient implements PageServiceClient.
 type pageServiceClient struct {
-	getPage                *connect.Client[v1.GetPageRequest, v1.GetPageResponse]
-	readArtifactResource   *connect.Client[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse]
-	watchArtifactResources *connect.Client[v1.WatchArtifactResourcesRequest, v1.WatchArtifactResourcesResponse]
-	holdArtifact           *connect.Client[v1.HoldArtifactRequest, v1.HoldArtifactResponse]
-	invokeArtifactAction   *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
-	approveArtifactAction  *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
-	pageStorage            *connect.Client[v1.PageFileStorageRequest, v1.PageFileStorageResponse]
-	setPageStorage         *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
-	proxyFetch             *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
-	artifactCredential     *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
+	getPage               *connect.Client[v1.GetPageRequest, v1.GetPageResponse]
+	readArtifactResource  *connect.Client[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse]
+	holdArtifact          *connect.Client[v1.HoldArtifactRequest, v1.HoldArtifactResponse]
+	invokeArtifactAction  *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
+	approveArtifactAction *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
+	pageStorage           *connect.Client[v1.PageFileStorageRequest, v1.PageFileStorageResponse]
+	setPageStorage        *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
+	proxyFetch            *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
+	artifactCredential    *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
 }
 
 // GetPage calls codefoundry.v1.PageService.GetPage.
@@ -202,11 +189,6 @@ func (c *pageServiceClient) GetPage(ctx context.Context, req *connect.Request[v1
 // ReadArtifactResource calls codefoundry.v1.PageService.ReadArtifactResource.
 func (c *pageServiceClient) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
 	return c.readArtifactResource.CallUnary(ctx, req)
-}
-
-// WatchArtifactResources calls codefoundry.v1.PageService.WatchArtifactResources.
-func (c *pageServiceClient) WatchArtifactResources(ctx context.Context, req *connect.Request[v1.WatchArtifactResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchArtifactResourcesResponse], error) {
-	return c.watchArtifactResources.CallServerStream(ctx, req)
 }
 
 // HoldArtifact calls codefoundry.v1.PageService.HoldArtifact.
@@ -252,9 +234,6 @@ type PageServiceHandler interface {
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
 	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
-	// Everything that one view of a page watches, on one stream. As
-	// PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
-	WatchArtifactResources(context.Context, *connect.Request[v1.WatchArtifactResourcesRequest], *connect.ServerStream[v1.WatchArtifactResourcesResponse]) error
 	// HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
 	// an empty message once it is held. A read that names the view may give the page what works
 	// only while it is open (file.stat's url), and that ends with the stream.
@@ -307,12 +286,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceWatchArtifactResourcesHandler := connect.NewServerStreamHandler(
-		PageServiceWatchArtifactResourcesProcedure,
-		svc.WatchArtifactResources,
-		connect.WithSchema(pageServiceMethods.ByName("WatchArtifactResources")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pageServiceHoldArtifactHandler := connect.NewServerStreamHandler(
 		PageServiceHoldArtifactProcedure,
 		svc.HoldArtifact,
@@ -361,8 +334,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceGetPageHandler.ServeHTTP(w, r)
 		case PageServiceReadArtifactResourceProcedure:
 			pageServiceReadArtifactResourceHandler.ServeHTTP(w, r)
-		case PageServiceWatchArtifactResourcesProcedure:
-			pageServiceWatchArtifactResourcesHandler.ServeHTTP(w, r)
 		case PageServiceHoldArtifactProcedure:
 			pageServiceHoldArtifactHandler.ServeHTTP(w, r)
 		case PageServiceInvokeArtifactActionProcedure:
@@ -392,10 +363,6 @@ func (UnimplementedPageServiceHandler) GetPage(context.Context, *connect.Request
 
 func (UnimplementedPageServiceHandler) ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ReadArtifactResource is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) WatchArtifactResources(context.Context, *connect.Request[v1.WatchArtifactResourcesRequest], *connect.ServerStream[v1.WatchArtifactResourcesResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.WatchArtifactResources is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) HoldArtifact(context.Context, *connect.Request[v1.HoldArtifactRequest], *connect.ServerStream[v1.HoldArtifactResponse]) error {

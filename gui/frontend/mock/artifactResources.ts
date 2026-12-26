@@ -2,7 +2,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import type { ArtifactResourceQuery, HoldArtifactRequest, WatchArtifactResourcesRequest } from "../src/gen/codefoundry/v1/page_pb";
+import type { HtmlPageRef } from "../src/gen/codefoundry/v1/data_pb";
+import type { ArtifactResourceQuery, HoldArtifactRequest } from "../src/gen/codefoundry/v1/page_pb";
 import { nowCalled, pageReadRefused } from "./pageReadFailed";
 import { pageResource, type PageCaller } from "./pageResources";
 import { watchPage } from "./pageWatches";
@@ -39,9 +40,10 @@ export async function artifactResource(world: World, q: ArtifactResourceQuery | 
   return pageResource(world, artifactCaller(world, q, false), q as ArtifactResourceQuery, signal);
 }
 
-export async function* watchArtifactResources(world: World, q: WatchArtifactResourcesRequest, signal: AbortSignal) {
+/** DataService.Watch of one view of an HTML page, while it is trusted. */
+export async function* watchArtifactResources(world: World, q: HtmlPageRef, session: string, signal: AbortSignal) {
   if (!authorized(world, q)) throw refused();
-  yield* watchPage(world, q.session, resource => artifactCaller(world, { ...q, resource }, true), signal);
+  yield* watchPage(world, session, resource => artifactCaller(world, { ...q, resource }, true), signal);
 }
 
 const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);

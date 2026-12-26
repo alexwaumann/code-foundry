@@ -42,6 +42,9 @@ type Client struct {
 	Plugin codefoundryv1connect.PluginServiceClient
 	// Page carries native credential submissions over the local socket.
 	Page codefoundryv1connect.PageServiceClient
+	// Data is the window's alone (DataService): the tests that stand in for the window watch
+	// a page with it.
+	Data codefoundryv1connect.DataServiceClient
 	// Dictation is for the Wails host, which streams the microphone with
 	// DictationService.Audio while Watch says LISTENING.
 	Dictation codefoundryv1connect.DictationServiceClient
@@ -83,6 +86,7 @@ func newClient(hc *http.Client, baseURL string) *Client {
 		Events:    codefoundryv1connect.NewEventServiceClient(hc, baseURL),
 		Plugin:    codefoundryv1connect.NewPluginServiceClient(hc, baseURL),
 		Page:      codefoundryv1connect.NewPageServiceClient(hc, baseURL),
+		Data:      codefoundryv1connect.NewDataServiceClient(hc, baseURL),
 		Dictation: codefoundryv1connect.NewDictationServiceClient(hc, baseURL),
 		Layout:    codefoundryv1connect.NewLayoutServiceClient(hc, baseURL),
 	}

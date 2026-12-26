@@ -16,13 +16,11 @@ import (
 func TestPageWatchStreams(t *testing.T) {
 	p := newOperationPages(t)
 	ctx := t.Context()
-	mounted, err := p.client.plugin.WatchFrontendResources(ctx, connect.NewRequest(&v1.WatchFrontendResourcesRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Session: "mounted"}))
+	mounted, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: "mounted", Page: p.mountedRef()}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := p.client.page.WatchArtifactResources(ctx, connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-		Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: "file"}))
+	file, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: "file", Page: p.fileRef()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +37,7 @@ func TestPageWatchStreams(t *testing.T) {
 			func() { p.pages.trust(t, p.file.Path, false) }, connect.CodePermissionDenied},
 	}
 	change := func(session string, start ...*v1.PageWatch) error {
-		_, err := p.client.plugin.ChangePageWatches(ctx, connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: start}))
+		_, err := p.client.data.Change(ctx, connect.NewRequest(&v1.ChangeDataRequest{Session: session, Start: start}))
 		return err
 	}
 	dashboard := func(title string) {
@@ -100,8 +98,7 @@ func TestPageWatchStreams(t *testing.T) {
 			t.Fatalf("%s: a change after its end: %v", pg.session, err)
 		}
 	}
-	stream, err := p.client.page.WatchArtifactResources(ctx, connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-		Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: "untrusted"}))
+	stream, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: "untrusted", Page: p.fileRef()}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,11 +119,11 @@ func TestPageWatchAfterAnEdit(t *testing.T) {
 	} {
 		p := newOperationPages(t)
 		doc := p.pages.artifact(t, tc.name, tc.text)
-		q := &v1.WatchArtifactResourcesRequest{Path: doc.Path, Session: tc.name}
+		q := &v1.WatchDataRequest{Page: htmlRef(doc.Path, "", ""), Session: tc.name}
 		if tc.ends {
-			q.ArtifactId, q.DocumentId = doc.ArtifactID, doc.DocumentID
+			q.Page = htmlRef(doc.Path, doc.ArtifactID, doc.DocumentID)
 		}
-		stream, err := p.client.page.WatchArtifactResources(t.Context(), connect.NewRequest(q))
+		stream, err := p.client.data.Watch(t.Context(), connect.NewRequest(q))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +138,7 @@ func TestPageWatchAfterAnEdit(t *testing.T) {
 		if !stream.Receive() {
 			t.Fatal(stream.Err())
 		}
-		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: tc.name,
+		if _, err := p.client.data.Change(t.Context(), connect.NewRequest(&v1.ChangeDataRequest{Session: tc.name,
 			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.list", ArgsJson: "{}", Select: []string{"items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}

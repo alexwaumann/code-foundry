@@ -110,36 +110,3 @@ func (h *Page) HoldArtifact(ctx context.Context, req *connect.Request[v1.HoldArt
 		}
 	}
 }
-
-// WatchArtifactResources is everything that one view of a page watches, for as long as the page
-// is trusted and the same.
-func (h *Page) WatchArtifactResources(ctx context.Context, req *connect.Request[v1.WatchArtifactResourcesRequest], stream *connect.ServerStream[v1.WatchArtifactResourcesResponse]) error {
-	if h.resources == nil {
-		return connect.NewError(connect.CodeUnimplemented, nil)
-	}
-	q := req.Msg
-	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
-	active, release, err := h.store.BeginArtifactUse(ctx, doc)
-	if err != nil {
-		return pageError(err)
-	}
-	defer release()
-	if active, err = h.withOwners(active, doc); err != nil {
-		return pageError(err)
-	}
-	w, err := h.resources.WatchArtifactResources(active, q.Session)
-	if err != nil {
-		return pageCallError(err)
-	}
-	return sendPageWatches(w, 0, func() error {
-		if cause := context.Cause(active); cause != nil {
-			return pageError(cause)
-		}
-		if err := h.store.CheckArtifactUse(active, doc); err != nil {
-			return pageError(err)
-		}
-		return nil
-	}, func(m pageWatchMessage) error {
-		return stream.Send(&v1.WatchArtifactResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number, Later: m.later})
-	})
-}

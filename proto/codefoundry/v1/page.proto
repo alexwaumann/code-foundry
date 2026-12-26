@@ -23,9 +23,6 @@ service PageService {
   // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
   // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
-  // Everything that one view of a page watches, on one stream. As
-  // PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
-  rpc WatchArtifactResources(WatchArtifactResourcesRequest) returns (stream WatchArtifactResourcesResponse) {}
   // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
   // an empty message once it is held. A read that names the view may give the page what works
   // only while it is open (file.stat's url), and that ends with the stream.
@@ -209,23 +206,6 @@ message ReadArtifactResourceRequest {
 
 message ReadArtifactResourceResponse {
   string data_json = 1;
-}
-
-message WatchArtifactResourcesRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  // Made by the window, another one for every stream it opens.
-  string session = 4;
-}
-
-// As WatchFrontendResourcesResponse.
-message WatchArtifactResourcesResponse {
-  repeated PageWatchValue values = 1;
-  StreamHeartbeat heartbeat = 2;
-  uint64 number = 3;
-  // As WatchFrontendResourcesResponse.later.
-  repeated uint64 later = 4;
 }
 
 message PageFileStorageRequest {

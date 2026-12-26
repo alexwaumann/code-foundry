@@ -57,9 +57,9 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose window acts for a plugin's page with plugin.act --instance and reads a
-// plugin's installedVersion from plugin.search: an older daemon lacks both.
-export const OLDEST_DAEMON = "v0.30.0-tip.488";
+// The first tip whose window watches a page's reads with DataService, which an older daemon
+// lacks.
+export const OLDEST_DAEMON = "v0.30.0-tip.495";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

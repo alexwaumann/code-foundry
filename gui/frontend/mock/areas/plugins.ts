@@ -19,6 +19,7 @@ import {
   SurfaceActRequestSchema,
   SurfaceRefSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
+import type { PluginPageRef } from "../../src/gen/codefoundry/v1/data_pb";
 import type { PluginCatalog, PluginLog, Plugins } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
@@ -30,7 +31,7 @@ import { prefetchForTab } from "./data";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
 import { pluginPageActions } from "../artifactActions";
-import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches";
+import { watchPage } from "../pageWatches";
 import {
   enabledMessage,
   formatBrowse,
@@ -578,6 +579,12 @@ function installConsent(world: World, ref: string, force: boolean): string {
   return `Install and enable ${what}? ${runs}${takes}`;
 }
 
+/** DataService.Watch of a plugin's mounted page. The window's watches have the file that the user showed in the tab that they name. */
+export function watchPluginPage(world: World, page: PluginPageRef, session: string, signal: AbortSignal) {
+  world.plugins.pageCaller(page);
+  return watchPage(world, session, resource => world.plugins.pageCaller(page, resource, true, false, true), signal);
+}
+
 // -------------------------------------------------------------------------------------
 // PluginService (internal/api/plugin*.go); WatchSurface is mock/server.ts's
 
@@ -597,13 +604,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
       await prefetchForTab(world, req, ctx.signal);
       return {};
     },
-    watchFrontendResources: (req, ctx) => {
-      plugins.pageCaller(req);
-      // The window's watches have the file that the user showed in the tab that they name.
-      return watchPage(world, req.session, resource => plugins.pageCaller(req, resource, true, false, true), ctx.signal);
-    },
-    changePageWatches: (req) => changePageWatches(world, req),
-    settlePageWatches: (req) => settlePageWatches(world, req),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
     // A page fetches through its mounted document, and no mock plugin has one.

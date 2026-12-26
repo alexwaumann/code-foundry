@@ -331,6 +331,7 @@ import { CallOrigin, CommandFailedSchema, CommandService, ConfirmationRequiredSc
 import { SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
+import { DataService } from "../src/gen/codefoundry/v1/data_pb";
 import { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { CheckRollupState, GhService } from "../src/gen/codefoundry/v1/gh_pb";
 import { HealthService } from "../src/gen/codefoundry/v1/health_pb";
@@ -367,6 +368,8 @@ import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { watchArtifactResources } from "./artifactResources";
 import { areaService } from "./areas";
+import { watchPluginPage } from "./areas/plugins";
+import { changePageWatches, settlePageWatches } from "./pageWatches";
 import {
   completionCalls,
   folderExists,
@@ -618,7 +621,17 @@ function routes(base: ConnectRouter): void {
     ...areaService(PageService, world, {
       proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
     }),
-    watchArtifactResources: (req, ctx) => tracked("PageService/WatchArtifactResources", watchArtifactResources(world, req, ctx.signal)),
+  });
+  // A page's watches, of either kind, are counted here (internal/api/page_data.go).
+  router.service(DataService, {
+    watch: (req, ctx) => {
+      const page = req.page?.page;
+      if (page?.case === "html") return tracked("DataService/Watch", watchArtifactResources(world, page.value, req.session, ctx.signal));
+      if (page?.case === "plugin") return tracked("DataService/Watch", watchPluginPage(world, page.value, req.session, ctx.signal));
+      throw new ConnectError("no page named", Code.InvalidArgument);
+    },
+    change: (req) => changePageWatches(world, req),
+    settle: (req) => settlePageWatches(world, req),
   });
   // GhService is mock/areas/github.ts's.
   router.service(GhService, areaService(GhService, world, {}));

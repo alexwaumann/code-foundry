@@ -64,14 +64,14 @@ async function openPage(page: Page, kind: string, params: Record<string, string>
  */
 async function valuesLast(page: Page) {
   let held: (() => void)[] | undefined;
-  await page.routeWebSocket(/\/Watch(?:Frontend|Artifact)Resources$/, (window) => {
+  await page.routeWebSocket(/\.DataService\/Watch$/, (window) => {
     window.connectToServer().onMessage((message) => {
       const send = () => { window.send(message); };
       if (held) held.push(send);
       else send();
     });
   });
-  await page.route(/\/SettlePageWatches$/, async (route) => {
+  await page.route(/\.DataService\/Settle$/, async (route) => {
     await route.fulfill({ response: await route.fetch() });
     for (const send of held ?? []) send();
     held = undefined;

@@ -17,6 +17,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -57,6 +58,8 @@ type operationPages struct {
 	client   struct {
 		plugin codefoundryv1connect.PluginServiceClient
 		page   codefoundryv1connect.PageServiceClient
+		// data is the window's: DataService hears only the window.
+		data codefoundryv1connect.DataServiceClient
 	}
 	mounted *v1.CallFrontendRequest
 	file    *v1.ArtifactResourceQuery
@@ -141,15 +144,19 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	for _, r := range []Route{NewPlugin(m).WithSurfaces(m).Route(), NewPage(p.pages.store, p.pages.root, nil).WithResources(m).Route()} {
+	plugins, pages := NewPlugin(m).WithSurfaces(m), NewPage(p.pages.store, p.pages.root, nil).WithResources(m)
+	for _, r := range []Route{plugins.Route(), pages.Route()} {
 		mux.Handle(r.Path, r.Handler)
 	}
+	data := NewPageData(pages, plugins).Route()
+	mux.Handle(data.Path, asWindow(data.Handler))
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	p.client.plugin = codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 	p.client.page = codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+	p.client.data = codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL)
 
 	p.manager = m
 	tab, closeTab := context.WithCancel(t.Context())
@@ -243,8 +250,7 @@ func (p *operationPages) followMounted(ctx context.Context, op, args string, fie
 	p.t.Helper()
 	p.session++
 	session := fmt.Sprint("mounted ", p.session)
-	stream, err := p.client.plugin.WatchFrontendResources(ctx, connect.NewRequest(&v1.WatchFrontendResourcesRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Session: session}))
+	stream, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: session, Page: p.mountedRef()}))
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -261,8 +267,7 @@ func (p *operationPages) followFile(ctx context.Context, op, args string, fields
 	p.t.Helper()
 	p.session++
 	session := fmt.Sprint("file ", p.session)
-	stream, err := p.client.page.WatchArtifactResources(ctx, connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-		Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: session}))
+	stream, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: session, Page: p.fileRef()}))
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -280,7 +285,7 @@ func (p *operationPages) follow(ctx context.Context, session string, w *v1.PageW
 	if _, err := receive(); err != nil {
 		p.t.Fatal(err)
 	}
-	if _, err := p.client.plugin.ChangePageWatches(ctx, connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: []*v1.PageWatch{w}})); err != nil {
+	if _, err := p.client.data.Change(ctx, connect.NewRequest(&v1.ChangeDataRequest{Session: session, Start: []*v1.PageWatch{w}})); err != nil {
 		p.t.Fatal(err)
 	}
 	return func() string {
@@ -431,8 +436,7 @@ func TestBranchOperationNeedsTrust(t *testing.T) {
 	p.watch(t.Context(), featureOne)()
 	refused := func(when string) {
 		t.Helper()
-		stream, err := p.client.page.WatchArtifactResources(t.Context(), connect.NewRequest(&v1.WatchArtifactResourcesRequest{
-			Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: when}))
+		stream, err := p.client.data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Session: when, Page: p.fileRef()}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,4 +526,26 @@ func TestListSelection(t *testing.T) {
 			t.Errorf("a path that is not declared: %v", err)
 		}
 	}
+}
+
+// asWindow serves next as the app's window does with its token.
+func asWindow(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: true})))
+	})
+}
+
+// htmlRef names an HTML page as the window does.
+func htmlRef(path, artifact, document string) *v1.PageRef {
+	return &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: path, ArtifactId: artifact, DocumentId: document}}}
+}
+
+// fileRef is the trusted file's page.
+func (p *operationPages) fileRef() *v1.PageRef {
+	return htmlRef(p.file.Path, p.file.ArtifactId, p.file.DocumentId)
+}
+
+// mountedRef is the plugin's page that is mounted first.
+func (p *operationPages) mountedRef() *v1.PageRef {
+	return &v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: p.mounted.Instance, Binding: p.mounted.Binding, Version: p.mounted.Version}}}
 }

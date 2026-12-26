@@ -576,6 +576,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		dictationAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
+		api.NewPageData(pageAPI, pluginAPI).Route(),
 		api.NewLayout(st.layout).WithOpened(openedByUser).WithShown(shown.opened).Route(),
 		eventsAPI.Route(),
 	}

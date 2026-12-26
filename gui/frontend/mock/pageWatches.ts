@@ -1,7 +1,7 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 /** Everything that one page watches, on one stream (internal/store/plugin page_watches.go). */
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { ChangePageWatchesRequest, PageWatch, SettlePageWatchesRequest } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { ChangeDataRequest, PageWatch, SettleDataRequest } from "../src/gen/codefoundry/v1/data_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { pageReadFailed } from "./pageReadFailed";
 import { pageParts } from "./pageReads";
@@ -47,12 +47,12 @@ class Session {
 
   constructor(private readonly world: World, private readonly caller: (resource: string) => PageCaller) {}
 
-  change({ start, end }: Pick<ChangePageWatchesRequest, "start" | "end">) {
+  change({ start, end }: Pick<ChangeDataRequest, "start" | "end">) {
     for (const id of end) this.end(id);
     for (const watch of start) this.start(watch);
   }
 
-  /** The number of the message that has all that has changed by now (SettlePageWatches), of the reads in `of` if given. */
+  /** The number of the message that has all that has changed by now (DataService.Settle), of the reads in `of` if given. */
   async settled(began?: number, of?: readonly string[]) {
     // A change is heard of in the task that it is made in (outdate), so in the next one all are.
     await new Promise(resolve => { setImmediate(resolve); });
@@ -255,16 +255,16 @@ export async function* watchPage(world: World, name: string, caller: (resource: 
   }
 }
 
-/** PluginService.ChangePageWatches */
-export function changePageWatches(world: World, q: ChangePageWatchesRequest) {
+/** DataService.Change */
+export function changePageWatches(world: World, q: ChangeDataRequest) {
   const session = sessionsOf(world).get(q.session);
   if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
   session.change(q);
   return {};
 }
 
-/** PluginService.SettlePageWatches */
-export async function settlePageWatches(world: World, q: SettlePageWatchesRequest) {
+/** DataService.Settle */
+export async function settlePageWatches(world: World, q: SettleDataRequest) {
   const session = sessionsOf(world).get(q.session);
   if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
   // An action that the page may ask for says what it changes; without one, anything may have.
