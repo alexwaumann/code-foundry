@@ -71,7 +71,10 @@ async function openPage(disk: Record<string, FakeFile>) {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args?: Args };
     const target = args ?? { path: "" };
     if (type === "cf:view:unwatchResource") watches.delete(id);
-    if (type === "cf:view:watchResource") { watches.set(id, target.path); setTimeout(() => { if (watches.has(id)) sdk.deliver("resource", { id, result: stat(target.path) }); }); }
+    for (const watch of type === "cf:view:watchResources" ? (data as { watches: { id: number; args: Args }[] }).watches : []) {
+      watches.set(watch.id, watch.args.path);
+      setTimeout(() => { if (watches.has(watch.id)) sdk.deliver("resource", { id: watch.id, result: stat(watch.args.path) }); });
+    }
     if (type === "cf:view:invoke") {
       invoked.push([command, target]);
       if (command === "file.edit" && lose.untaken > 0) {

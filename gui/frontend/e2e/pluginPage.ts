@@ -113,7 +113,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string } }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string }; watches?: { id: number; command: string; args?: { path: string; base?: string } }[] }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
@@ -136,12 +136,15 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
         served.location = Object.fromEntries(Object.entries(now).filter(([, value]) => value !== null));
         snapshot(theme);
       }
-      if (data.type === "cf:view:watchResource" && args && served) {
-        watches.set(id, command);
-        port.postMessage({ type: "cf:view:resource", id, result: answer(command, args) });
-      } else if (data.type === "cf:view:watchResource" && args) {
-        watches.set(id, full(args));
-        port.postMessage({ type: "cf:view:resource", id, result: stat(full(args)) });
+      for (const watch of data.type === "cf:view:watchResources" ? data.watches ?? [] : []) {
+        if (!watch.args) continue;
+        if (served) {
+          watches.set(watch.id, watch.command);
+          port.postMessage({ type: "cf:view:resource", id: watch.id, result: answer(watch.command, watch.args) });
+        } else {
+          watches.set(watch.id, full(watch.args));
+          port.postMessage({ type: "cf:view:resource", id: watch.id, result: stat(full(watch.args)) });
+        }
       }
       if (data.type === "cf:view:ready") snapshot(theme);
       if ((data.type !== "cf:view:draft" && data.type !== "cf:view:remember") || data.instance !== instance) return;

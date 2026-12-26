@@ -24,7 +24,10 @@ vi.mock("@/api/artifactResources", async original => ({
 
 const doc = { path: "/boards/a.html", artifactId: "a", documentId: "d" };
 const read = { type: "cf:view:read", id: 1, command: "pr.list", args: {}, version: 1 };
-const watch = { ...read, type: "cf:view:watchResource", id: 2 };
+const watchOne = { id: 2, command: "pr.list", args: {}, version: 1 };
+// A page sends the watches that one task began as one list.
+const asWatch = (entry: object) => ({ type: "cf:view:watchResources", watches: [entry] });
+const watch = asWatch(watchOne);
 const result: PageResult<unknown> = { ok: true, data: { authenticated: false } };
 
 function pendingRead() {
@@ -180,14 +183,14 @@ it("hands the fields of a read and of a watch on, and refuses what is no list of
   vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
   const select = ["account.login"];
   client.receive({ ...read, select });
-  client.receive({ ...watch, select });
+  client.receive(asWatch({ ...watchOne, select }));
   const query = { ...doc, resource: "pr.list", argsJson: "{}", select };
   expect(readArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
   await vi.waitFor(() => { expect(watchDaemon.started()).toEqual([{ id: 2, resource: "pr.list", argsJson: "{}", select }]); });
   expect(watchDaemon.streams[0]?.page).toEqual(doc);
   for (const wrong of ["account.login", null, [1], { 0: "viewer" }]) {
-    for (const [msg, type] of [[read, "response"], [watch, "resource"]] as const) {
-      client.receive({ ...msg, id: 9, select: wrong });
+    for (const [msg, type] of [[{ ...read, id: 9, select: wrong }, "response"], [asWatch({ ...watchOne, id: 9, select: wrong }), "resource"]] as const) {
+      client.receive(msg);
       expect(post).toHaveBeenLastCalledWith({ type: `cf:view:${type}`, id: 9, result: { ok: false, code: "invalid", error: "select is a list of paths to fields" } }, "*");
     }
   }
@@ -199,7 +202,7 @@ it("hands the fields of a read and of a watch on, and refuses what is no list of
 it("rejects one-shot watches before opening a stream", () => {
   const { post, client } = open();
   for (const command of ["thread.search", "project.inspect", "repo.get", "diff.open", "constructor"]) {
-    client.receive({ ...watch, command });
+    client.receive(asWatch({ ...watchOne, command }));
   }
   expect(watchDaemon.streams).toEqual([]);
   expect(post).toHaveBeenCalledTimes(5);

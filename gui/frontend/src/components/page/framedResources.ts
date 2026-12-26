@@ -25,7 +25,7 @@ export interface FramedResources {
   close: () => void;
 }
 
-const starts = { read: "cf:view:read", watch: "cf:view:watchResource", invoke: "cf:view:invoke" } as const;
+const starts = { read: "cf:view:read", invoke: "cf:view:invoke" } as const;
 const ends = { read: "cf:view:cancelRead", watch: "cf:view:unwatchResource", invoke: "cf:view:cancelInvoke" } as const;
 
 /** `answer` hears together what came together. `lost` hears that the page at `path` (PageAccess.path) is not trusted any more. Its actions run in `thread`, the one it belongs to ("" for none). */
@@ -59,7 +59,9 @@ export function framedResources(path: string, thread: string, answer: (values: R
       const number = ++last;
       numbers.set(id, number);
       calls.set(number, { id, kind });
-      resources.receive({ type: starts[kind], id: number, version: 1, command: name, args, ...options });
+      const ask = { id: number, version: 1, command: name, args, ...options };
+      // A watch goes as a list of one, the only way in for one.
+      resources.receive(kind === "watch" ? { type: "cf:view:watchResources", watches: [ask] } : { type: starts[kind], ...ask });
     },
     stop: (id) => {
       const number = numbers.get(id);

@@ -229,7 +229,7 @@ it("runs no late call for the new target, whose version is the same, and answers
   receive(A, { ...call, type: "cf:view:read", id: 1, command: "diff.file" });
   receive(A, { ...call, type: "cf:view:invoke", id: 2, command: "thread.pin" });
   receive(A, { type: "cf:view:fetch", id: 3, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 } });
-  receive(A, { ...call, type: "cf:view:watchResource", id: 4, command: "diff.file" });
+  receive(A, { type: "cf:view:watchResources", watches: [{ ...call, id: 4, command: "diff.file" }] });
   receive(A, { type: "cf:view:act", id: 5, command: "click", version: 1 });
   receive(A, { type: "cf:view:watch", source: "thread" });
   // One that has said yes to the question already runs no more than the others.
@@ -352,11 +352,20 @@ it("keeps a document loaded while what the user typed in it is unsaved", async (
   act(() => { useFileEditStore.setState({ held: {} }); });
 });
 
+it("opens one stream with the first watches of a page, and changes it for none of them", async () => {
+  await opened();
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
+  receive(A, { type: "cf:view:watchResources", watches: [1, 2, 3, 4].map((id) => ({ version: 1, args: { id }, id, command: "diff.file" })) });
+  await vi.waitFor(() => { expect(posts("resource")).toHaveLength(1); });
+  expect(watchDaemon.opened).toEqual([[1, 2, 3, 4]]);
+  expect(watchDaemon.changes).toEqual([]);
+});
+
 it("hands a page the result of an action, a request or an element after what they changed", async () => {
   const tab = await opened();
   const call = { version: 1, args: {} };
   watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
-  receive(A, { ...call, type: "cf:view:watchResource", id: 1, command: "diff.file" });
+  receive(A, { type: "cf:view:watchResources", watches: [{ ...call, id: 1, command: "diff.file" }] });
   await vi.waitFor(() => { expect(posts("resource")).toHaveLength(1); });
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
   vi.mocked(requestPageBackend).mockResolvedValue({ ok: true, data: 1 });

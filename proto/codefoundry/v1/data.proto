@@ -9,8 +9,8 @@ import "google/protobuf/timestamp.proto";
 // alike. Only the app's window may call it, since only the window shows pages: any other
 // credential is PermissionDenied.
 service DataService {
-  // Everything that one view of a page watches, on one stream: none to begin with, and then what
-  // Change starts. The first message is empty: the stream's session can be changed. Uses the same
+  // Everything that one view of a page watches, on one stream: those that the request starts, and
+  // then what Change starts. The first message is empty: the stream's session can be changed. Uses the same
   // binding, grants and typed arguments as a one-shot read of the page. A window has room for
   // about two hundred streams, so a page's watches share one. For an HTML page, the stream ends
   // when the page is no longer trusted or its document is replaced.
@@ -58,6 +58,9 @@ message WatchDataRequest {
   PageRef page = 1;
   // Made by the window, another one for every stream it opens.
   string session = 2;
+  // Watches to start with, as a Change would at once: their values follow the empty first message
+  // without another call. One that cannot start says so with its first value.
+  repeated PageWatch start = 3;
 }
 
 // The watches with another value than before. What one revision of a resource changes is in one

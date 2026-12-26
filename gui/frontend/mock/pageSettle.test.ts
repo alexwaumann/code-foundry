@@ -13,7 +13,7 @@ afterEach(() => { stop.at.abort(); vi.useRealTimers(); });
 
 it("says which message has what an action did, as the daemon does", async () => {
   const world = new World();
-  const stream = watchPage(world, "s", () => ({ path: HOME + "/a.html", view: "v", check: () => {} }), stop.at.signal);
+  const stream = watchPage(world, "s", [], () => ({ path: HOME + "/a.html", view: "v", check: () => {} }), stop.at.signal);
   const next = async () => {
     const { values = [], number = 0n } = ((await stream.next()).value ?? {}) as { values?: { id: bigint; dataJson?: string }[]; number?: bigint };
     return { number, values: Object.fromEntries(values.map(({ id, dataJson = "null" }) => [String(id), JSON.parse(dataJson) as unknown])) };

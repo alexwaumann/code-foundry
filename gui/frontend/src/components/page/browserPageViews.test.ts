@@ -111,9 +111,9 @@ describe("a page's document in a browser", () => {
     views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
     frame.focus();
     relay("input", { pointer: true });
-    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResource"]) relay("message", { json: message(type) });
+    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResources"]) relay("message", { json: message(type) });
     vi.advanceTimersByTime(2001);
-    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResource"]) relay("message", { json: message(type) });
+    for (const type of ["cf:view:read", "cf:view:fetch", "cf:view:watchResources"]) relay("message", { json: message(type) });
     const messages = heard.filter((d) => d.packet.type === "message");
     expect(messages.map((d) => d.present)).toEqual([true, true, true, false, false, true]);
     expect(messages.map((d) => d.press > 0)).toEqual([true, true, true, false, false, true]);

@@ -3,7 +3,7 @@ import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { bindPageSave } from "@/stores/pageOnSave";
 import { PageStreams } from "./pageStreams";
-import { PageWatches } from "./pageWatches";
+import { maxWatches, PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
 import { PageGesture } from "./pageGesture";
@@ -19,7 +19,7 @@ import { opensTab } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
-import { watchFrontendResources } from "@/api/pageWatches";
+import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/page/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/page/frameInput";
@@ -63,9 +63,15 @@ const enterWait = 500;
 const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
-  "cf:view:act": "response", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
+  "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
   "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
+
+/**
+ * Marks one watch of a page's list (cf:view:watchResources) as it takes the checks of every ask: a
+ * message of the page cannot carry it, so the list is the only way in for a watch.
+ */
+const watchEntry = Symbol("watch");
 
 /** What changes the user's unsaved text that the daemon holds, which only a view of a File tab may do of its own file. */
 const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "file.write"]);
@@ -298,6 +304,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const mounted = useRef({ instance, binding: id ?? "", version, tabId });
   useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version, tabId }; });
   const resources = useRef<PageWatches>(undefined);
+  /** The watches of the list being taken, which start together once all of them are checked. */
+  const listed = useRef<{ watches: PageWatch[]; ids: Set<number> } | null>(null);
   const endCalls = useCallback(() => {
     resources.current?.clear();
     for (const call of calls.current.values()) leave(call);
@@ -488,6 +496,26 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (ready !== port) return;
+    if (msg.type === "cf:view:watchResources") {
+      // Each takes the checks of an ask, and one that fails is refused alone.
+      const list = Array.isArray(msg.watches) && msg.watches.length <= maxWatches ? msg.watches as unknown[] : [];
+      const taken = { watches: [] as PageWatch[], ids: new Set<number>() };
+      listed.current = taken;
+      try {
+        for (const entry of list) {
+          if (entry && typeof entry === "object" && !Array.isArray(entry)) receive({ origin, data: { ...entry, type: undefined, instance: msg.instance, [watchEntry]: true } });
+        }
+      } finally {
+        listed.current = null;
+      }
+      if (!taken.watches.length) return;
+      resources.current ??= new PageWatches(feeds, {
+        open: (session, start, signal) => watchFrontendResources(mounted.current, session, start, signal),
+        tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
+      });
+      resources.current.add(taken.watches);
+      return;
+    }
     if (msg.type === "cf:view:entered" || msg.type === "cf:view:drawn") {
       if (msg.instance === instance) setStage(msg.type === "cf:view:drawn" ? "drawn" : now => now === "given" ? "entered" : now);
       return;
@@ -538,7 +566,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
     if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
       // A call of a target that the page has left since, or of none. It never runs for this one.
-      const answer = answers[String(msg.type)];
+      const answer = watchEntry in msg ? "resource" : answers[String(msg.type)];
       if (answer && Number.isSafeInteger(msg.id)) {
         port.post({ type: "cf:view:" + answer, id: msg.id, result: failed("cancelled", "the page was given another target") }, "*");
       }
@@ -577,14 +605,18 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     const backend = msg.type === "cf:view:request";
     const service = msg.type === "cf:view:credentialFetch";
     const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
-    if (windowPrompt || dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
+    const watch = watchEntry in msg && !!listed.current;
+    if (windowPrompt || dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || watch) {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
-      const watch = msg.type === "cf:view:watchResource";
       const hostRead = watch || msg.type === "cf:view:read";
       // What it asks the app itself goes on while its backend sends it other models.
       const ownCall = hostRead || msg.type === "cf:view:invoke";
       if (resources.current?.has(seq)) return;
+      if (watch) {
+        if (listed.current?.ids.has(seq)) return;
+        listed.current?.ids.add(seq);
+      }
       const respond = (result: PageResult<unknown>) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
@@ -631,11 +663,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const request = { instance, binding: id, version: entry?.version ?? version, argsJson, tabId, ...fields };
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
-        resources.current ??= new PageWatches(feeds, {
-          open: (session, signal) => watchFrontendResources(mounted.current, session, signal),
-          tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
-        });
-        resources.current.add({ id: seq, resource: command, argsJson, ...fields });
+        listed.current?.watches.push({ id: seq, resource: command, argsJson, ...fields });
         return;
       }
       const controller = new AbortController();

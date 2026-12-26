@@ -28,13 +28,17 @@ it("waits for the first value of a watch, a read and fonts before measuring a cu
     bridge.cfView.watch("pr.list", {}, seen);
     deliver("snapshot", { capture: true, version: 4, theme: {}, reads: ["thread.list", "pr.list"] });
     const rows = bridge.cfView.read("thread.list");
-    const id = (type: string) => (send.mock.calls.find(([m]) => (m as { type: string }).type === "cf:view:" + type)?.[0] as { id: number } | undefined)?.id;
+    type Sent = { type: string; id?: number; watches?: { id: number }[] };
+    const id = (type: string) => {
+      const sent = send.mock.calls.find(([m]) => (m as Sent).type === "cf:view:" + type)?.[0] as Sent | undefined;
+      return sent?.watches?.[0]?.id ?? sent?.id;
+    };
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);
     ready();
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);
-    deliver("resource", { id: id("watchResource"), result: { ok: true, data: 1 } });
+    deliver("resource", { id: id("watchResources"), result: { ok: true, data: 1 } });
     expect(seen).toHaveBeenCalledExactlyOnceWith({ ok: true, data: 1 });
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);

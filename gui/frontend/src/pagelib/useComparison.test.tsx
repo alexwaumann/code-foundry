@@ -49,9 +49,9 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
   sdk.post.mockImplementation((data) => {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args?: Ask };
     if (type === "cf:view:unwatchResource") watches.delete(id);
-    if (type === "cf:view:watchResource") {
-      watches.add(id);
-      setTimeout(() => { sdk.deliver("resource", { id, result: { ok: true, data: { etag: String(revision) } } }); });
+    for (const watch of type === "cf:view:watchResources" ? (data as { watches: { id: number }[] }).watches : []) {
+      watches.add(watch.id);
+      setTimeout(() => { sdk.deliver("resource", { id: watch.id, result: { ok: true, data: { etag: String(revision) } } }); });
     }
     if (type !== "cf:view:read" || !args) return;
     if (page.hidden) {

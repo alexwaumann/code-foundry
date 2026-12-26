@@ -11,7 +11,7 @@ const heard: unknown[] = [];
 let feeds: PageStreams;
 let watches: PageWatches;
 const ok = (data: unknown) => ({ refused: false, result: { ok: true, data } as const });
-const add = (...ids: number[]) => { for (const id of ids) watches.add({ id, resource: "file.stat", argsJson: JSON.stringify({ id }) }); };
+const add = (...ids: number[]) => { watches.add(ids.map(id => ({ id, resource: "file.stat", argsJson: JSON.stringify({ id }) }))); };
 const pass = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const say = (stream: number, ...values: [id: number, data: unknown][]) => { watchDaemon.streams[stream]?.say(values.map(([id, data]) => ({ id, ...ok(data) }))); };
 /** An action of the page has succeeded. */
@@ -25,7 +25,7 @@ beforeEach(() => {
   heard.length = 0;
   feeds = new PageStreams();
   watches = new PageWatches(feeds, {
-    open: (session, signal) => watchFakes.watchFrontendResources({}, session, signal),
+    open: (session, start, signal) => watchFakes.watchFrontendResources({}, session, start, signal),
     tell: values => { heard.push(...values.map(({ id, result }) => `${String(id)}: ${String(result.ok ? result.data : result.error)}`)); },
   });
 });

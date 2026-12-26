@@ -12,11 +12,20 @@ import (
 )
 
 // A page's watches on one stream: what one value changes is one message for both kinds of
-// page, a watch is refused alone, and the stream ends with the page or its trust.
+// page, a watch is refused alone, and the stream ends with the page or its trust. The first
+// watches start with the stream's request or with a change after it.
 func TestPageWatchStreams(t *testing.T) {
 	p := newOperationPages(t)
 	ctx := t.Context()
-	mounted, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: "mounted", Page: p.mountedRef()}))
+	watch := func(id uint64, resource string, fields ...string) *v1.PageWatch {
+		return &v1.PageWatch{Id: id, Resource: resource, ArgsJson: "{}", Select: fields}
+	}
+	dashboard := func(title string) {
+		p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{{Repo: "o/r", Number: 7, Title: title}}})
+	}
+	dashboard("First")
+	first := []*v1.PageWatch{watch(1, "pr.list", "items.title"), watch(2, "pr.list", "items.title", "items.number")}
+	mounted, err := p.client.data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Session: "mounted", Page: p.mountedRef(), Start: first}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,18 +39,16 @@ func TestPageWatchStreams(t *testing.T) {
 		err     func() error
 		end     func()
 		code    connect.Code
+		started bool
 	}
 	pages := []page{
-		{"mounted", func() ([]*v1.PageWatchValue, bool) { ok := mounted.Receive(); return mounted.Msg().GetValues(), ok }, mounted.Err, p.closeTab, 0},
+		{"mounted", func() ([]*v1.PageWatchValue, bool) { ok := mounted.Receive(); return mounted.Msg().GetValues(), ok }, mounted.Err, p.closeTab, 0, true},
 		{"file", func() ([]*v1.PageWatchValue, bool) { ok := file.Receive(); return file.Msg().GetValues(), ok }, file.Err,
-			func() { p.pages.trust(t, p.file.Path, false) }, connect.CodePermissionDenied},
+			func() { p.pages.trust(t, p.file.Path, false) }, connect.CodePermissionDenied, false},
 	}
 	change := func(session string, start ...*v1.PageWatch) error {
 		_, err := p.client.data.Change(ctx, connect.NewRequest(&v1.ChangeDataRequest{Session: session, Start: start}))
 		return err
-	}
-	dashboard := func(title string) {
-		p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{{Repo: "o/r", Number: 7, Title: title}}})
 	}
 	for _, pg := range pages {
 		dashboard("First")
@@ -62,11 +69,10 @@ func TestPageWatchStreams(t *testing.T) {
 		if values, ok := pg.receive(); !ok || len(values) != 0 {
 			t.Fatalf("%s: the first message has %v, %v", pg.session, values, pg.err())
 		}
-		watch := func(id uint64, resource string, fields ...string) *v1.PageWatch {
-			return &v1.PageWatch{Id: id, Resource: resource, ArgsJson: "{}", Select: fields}
-		}
-		if err := change(pg.session, watch(1, "pr.list", "items.title"), watch(2, "pr.list", "items.title", "items.number")); err != nil {
-			t.Fatal(err)
+		if !pg.started {
+			if err := change(pg.session, first...); err != nil {
+				t.Fatal(err)
+			}
 		}
 		row := func(title string) string {
 			return fmt.Sprintf("1={\"items\":[{\"title\":%q}]} false\n2={\"items\":[{\"number\":7,\"title\":%q}]} false\n", title, title)

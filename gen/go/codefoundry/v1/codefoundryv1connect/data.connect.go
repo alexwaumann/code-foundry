@@ -43,8 +43,8 @@ const (
 
 // DataServiceClient is a client for the codefoundry.v1.DataService service.
 type DataServiceClient interface {
-	// Everything that one view of a page watches, on one stream: none to begin with, and then what
-	// Change starts. The first message is empty: the stream's session can be changed. Uses the same
+	// Everything that one view of a page watches, on one stream: those that the request starts, and
+	// then what Change starts. The first message is empty: the stream's session can be changed. Uses the same
 	// binding, grants and typed arguments as a one-shot read of the page. A window has room for
 	// about two hundred streams, so a page's watches share one. For an HTML page, the stream ends
 	// when the page is no longer trusted or its document is replaced.
@@ -116,8 +116,8 @@ func (c *dataServiceClient) Settle(ctx context.Context, req *connect.Request[v1.
 
 // DataServiceHandler is an implementation of the codefoundry.v1.DataService service.
 type DataServiceHandler interface {
-	// Everything that one view of a page watches, on one stream: none to begin with, and then what
-	// Change starts. The first message is empty: the stream's session can be changed. Uses the same
+	// Everything that one view of a page watches, on one stream: those that the request starts, and
+	// then what Change starts. The first message is empty: the stream's session can be changed. Uses the same
 	// binding, grants and typed arguments as a one-shot read of the page. A window has room for
 	// about two hundred streams, so a page's watches share one. For an HTML page, the stream ends
 	// when the page is no longer trusted or its document is replaced.

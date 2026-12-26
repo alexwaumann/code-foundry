@@ -36,7 +36,7 @@ type Props = ArtifactDocument & {
 /** The first line of a self-contained page, with what it is written for. One without that is from an earlier version. */
 const marker = /^\s*<!-- cf:artifact( v1)? -->/;
 /** What a page asks the app for; the rest of its messages are about itself. */
-const asks = new Set(["cf:view:read", "cf:view:watchResource", "cf:view:invoke", "cf:view:fetch", "cf:view:prefetch", "cf:view:credential", "cf:view:credentialStatus", "cf:view:credentialFetch", "cf:view:gone"]);
+const asks = new Set(["cf:view:read", "cf:view:watchResources", "cf:view:invoke", "cf:view:fetch", "cf:view:prefetch", "cf:view:credential", "cf:view:credentialStatus", "cf:view:credentialFetch", "cf:view:gone"]);
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */

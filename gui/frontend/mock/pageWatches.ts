@@ -239,10 +239,12 @@ class Session {
 }
 
 /** `caller` says who asks for a resource, or throws when the page may not have it. */
-export async function* watchPage(world: World, name: string, caller: (resource: string) => PageCaller, signal: AbortSignal) {
+export async function* watchPage(world: World, name: string, start: PageWatch[], caller: (resource: string) => PageCaller, signal: AbortSignal) {
   const open = sessionsOf(world);
   if (!name || open.has(name)) throw new ConnectError("a page's watches need a name of their own", Code.InvalidArgument);
   const session = new Session(world, caller);
+  // As a change at once: their values follow the empty first message.
+  session.change({ start, end: [] });
   const end = () => { session.finish(); };
   open.set(name, session);
   signal.addEventListener("abort", end, { once: true });

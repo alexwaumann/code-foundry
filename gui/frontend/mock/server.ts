@@ -645,8 +645,8 @@ function routes(base: ConnectRouter): void {
   router.service(DataService, {
     watch: (req, ctx) => {
       const page = req.page?.page;
-      if (page?.case === "html") return tracked("DataService/Watch", watchArtifactResources(world, page.value, req.session, ctx.signal));
-      if (page?.case === "plugin") return tracked("DataService/Watch", watchPluginPage(world, page.value, req.session, ctx.signal));
+      if (page?.case === "html") return tracked("DataService/Watch", watchArtifactResources(world, page.value, req.session, req.start, ctx.signal));
+      if (page?.case === "plugin") return tracked("DataService/Watch", watchPluginPage(world, page.value, req.session, req.start, ctx.signal));
       throw new ConnectError("no page named", Code.InvalidArgument);
     },
     change: (req) => changePageWatches(world, req),

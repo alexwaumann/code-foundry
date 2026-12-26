@@ -101,6 +101,8 @@ async function send(...updates: SurfaceUpdateView[]): Promise<void> {
 }
 
 const surface = () => screen.getByTestId("plugin-surface");
+/** A page sends the watches that one task began as one list. */
+const asWatch = (entry: Record<string, unknown>) => ({ type: "cf:view:watchResources", watches: [entry] });
 
 beforeEach(async () => {
   await resetFakeLayout(threadSeed("s-3"));
@@ -640,7 +642,7 @@ describe("custom plugin pages", () => {
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
     expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "unavailable" } });
-    receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.list", args: {} });
+    receive(doc, asWatch({ version: 2, id: 3, command: "pr.list", args: {} }));
     await tick();
     expect(watchDaemon.started()).toMatchObject([{ id: 3, resource: "pr.list" }]);
     receive(doc, { type: "cf:view:unwatchResource", id: 3 });
@@ -1330,12 +1332,12 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.list", version: 2, args: {}, binding: "forged" };
-    receive(doc, { ...msg, command: "thread.archive" }, true);
-    receive(doc, { ...msg, version: 1 });
+    const msg = { id: 6, command: "pr.list", version: 2, args: {}, binding: "forged" };
+    receive(doc, asWatch({ ...msg, command: "thread.archive" }), true);
+    receive(doc, asWatch({ ...msg, version: 1 }));
     expect(streams).toEqual([]);
-    receive(doc, msg);
-    receive(doc, msg);
+    receive(doc, asWatch(msg));
+    receive(doc, asWatch(msg));
     await tick();
     expect(streams).toHaveLength(1);
     expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2, tabId: "t-n1" });
@@ -1349,7 +1351,7 @@ describe("custom plugin pages", () => {
     expect(streams[0]?.signal.aborted).toBe(false);
     receive(doc, { type: "cf:view:unwatchResource", id: 6 });
     expect(streams[0]?.signal.aborted).toBe(true);
-    receive(doc, { ...msg, id: 8 });
+    receive(doc, asWatch({ ...msg, id: 8 }));
     await tick();
     chooseTabItem(demoTab.id, "Plugin details");
     expect(streams[1]?.signal.aborted).toBe(true);
@@ -1381,7 +1383,8 @@ describe("custom plugin pages", () => {
     interface Answer { id?: number; result?: object }
     const answers = () => messages.filter(m => m.id === doc && m.type === "post").flatMap(m => { const data = m.data as Answer & { values?: Answer[] }; return data.values ?? [data]; });
     const call = async (type: "read" | "watchResource" | "invoke", id: number, name: string, select?: unknown) => {
-      receive(doc, { type: `cf:view:${type}`, id, command: name, version: 2, args: {}, ...(select !== undefined && { select }) }, type === "invoke");
+      const msg = { id, command: name, version: 2, args: {}, ...(select !== undefined && { select }) };
+      receive(doc, type === "watchResource" ? asWatch(msg) : { type: `cf:view:${type}`, ...msg }, type === "invoke");
       await tick();
       return answers().filter(m => m.id === id).map(m => m.result);
     };
@@ -1416,7 +1419,10 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["pr.list"], commands: ["thread.pin"] }); });
-    const call = (type: string, id: number, command: string) => { receive(doc, { type: "cf:view:" + type, id, command, version: 2, args: {} }, true); };
+    const call = (type: string, id: number, command: string) => {
+      const msg = { id, command, version: 2, args: {} };
+      receive(doc, type === "watchResource" ? asWatch(msg) : { type: "cf:view:" + type, ...msg }, true);
+    };
     call("watchResource", 1, "pr.list");
     await tick();
     await send(model(3));
@@ -1457,8 +1463,8 @@ describe("custom plugin pages", () => {
     const id = mount();
     receive(id, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.list", version: 2, args: {} };
-    receive(id, msg);
+    const msg = { type: "cf:view:read", id: 6, command: "pr.list", version: 2, args: {} };
+    receive(id, asWatch({ id: 6, command: "pr.list", version: 2, args: {} }));
     await tick();
     vi.useFakeTimers();
     try {
@@ -1476,6 +1482,8 @@ describe("custom plugin pages", () => {
       act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs); });
       expect(streams[0]?.signal.aborted).toBe(true);
       view.rerender(show(false));
+      // The next stream opens a task later, with all that the page watches.
+      await act(() => vi.advanceTimersByTimeAsync(0));
     } finally {
       vi.useRealTimers();
     }
@@ -1570,8 +1578,8 @@ describe("custom plugin pages", () => {
     const id = mount();
     receive(id, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 10, command: "pr.list", version: 2, args: {} };
-    receive(id, msg);
+    const msg = { type: "cf:view:read", id: 10, command: "pr.list", version: 2, args: {} };
+    receive(id, asWatch({ id: 10, command: "pr.list", version: 2, args: {} }));
     await tick();
     vi.useFakeTimers();
     try {
@@ -1595,6 +1603,7 @@ describe("custom plugin pages", () => {
       expect(api).toHaveBeenCalledOnce();
       expect(lastPost()?.data).toEqual({ type: "cf:view:held", id: 13 });
       view.rerender(<Dashboard hidden />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
       expect(streams).toHaveLength(2);
       expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:resume" });
       view.unmount();
@@ -1702,7 +1711,7 @@ describe("custom plugin pages", () => {
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
-    receive(doc, { type: "cf:view:watchResource", id: 1, version: 2, command: "thread.list", args: {} });
+    receive(doc, asWatch({ id: 1, version: 2, command: "thread.list", args: {} }));
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource" }); });
     // Its answer waits for what the page watches, and the tab goes meanwhile.
     watchDaemon.settle = () => new Promise(() => {});

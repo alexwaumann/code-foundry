@@ -5,7 +5,7 @@ import { frameNonce } from "@/lib/bridge";
 import type { PageStreams } from "./pageStreams";
 
 /** How many watches one page may have: maxWatches of the page (pageClient.js) and of the daemon (internal/store/plugin resources.go). */
-const maxWatches = 1000;
+export const maxWatches = 1000;
 /** How long a value of a new stream waits for the others at most, as a change does in the daemon (pageWait in internal/store/plugin page_group.go). */
 const restartWait = 250;
 /**
@@ -34,7 +34,8 @@ type Result = PageWatchValue["result"];
 export interface WatchTold { id: number; result: Result; ended?: true; cleared?: true }
 
 interface Source {
-  open: (session: string, signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
+  /** A stream that begins with the watches in `start`, which need no change. */
+  open: (session: string, start: PageWatch[], signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
   /**
    * All that one message of the daemon says goes to the page in one, so that it shows it in one
    * frame. `later` are the watches whose value for what changed is still to come, as the page may
@@ -85,13 +86,19 @@ export class PageWatches {
 
   has(id: number) { return this.watches.has(id); }
 
-  add(watch: PageWatch) {
-    if (this.watches.size >= maxWatches) {
-      this.source.tell([{ id: watch.id, result: tooMany, ended: true }], []);
-      return;
+  /**
+   * Starts the watches that a page asked for together. All of them are in before the stream opens
+   * or the next change goes, so a page's first stream starts with every watch of its first render.
+   */
+  add(watches: PageWatch[]) {
+    const room = Math.max(0, maxWatches - this.watches.size);
+    const over = watches.slice(room);
+    if (over.length) this.source.tell(over.map(({ id }) => ({ id, result: tooMany, ended: true })), []);
+    if (!room || !watches.length) return;
+    for (const watch of watches.slice(0, room)) {
+      this.watches.set(watch.id, watch);
+      this.start.add(watch.id);
     }
-    this.watches.set(watch.id, watch);
-    this.start.add(watch.id);
     if (this.close) this.change();
     else this.close = this.feeds.subscribe(() => {
       const stop = runStream<PageWatchMessage>({
@@ -178,8 +185,10 @@ export class PageWatches {
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
     const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); }, number: 0 };
+    // What the stream starts with: the first change is only what the page asked for or ended since.
+    const opened = new Set(this.watches.keys());
     try {
-      for await (const update of this.source.open(session, signal)) {
+      for await (const update of this.source.open(session, [...this.watches.values()], signal)) {
         if (update !== HEARTBEAT && "number" in update) {
           live.number = update.number;
           this.wake();
@@ -187,8 +196,10 @@ export class PageWatches {
         }
         if (update !== HEARTBEAT && !update.values.length && !update.later.length) {
           this.live = live;
+          this.start.clear();
           this.end.clear();
-          for (const id of this.watches.keys()) this.start.add(id);
+          for (const id of this.watches.keys()) if (!opened.has(id)) this.start.add(id);
+          for (const id of opened) if (!this.watches.has(id)) this.end.add(id);
           this.restarted();
           this.change();
           this.wake();

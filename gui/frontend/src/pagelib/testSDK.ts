@@ -28,6 +28,12 @@ export async function loadSDK() {
   function deliver(type: string, fields: object) {
     act(() => { receive(type, fields); });
   }
-  const sent = (type: string) => post.mock.calls.map(([msg]) => msg as { type: string } & Record<string, unknown>).filter((msg) => msg.type === "cf:view:" + type);
+  type Sent = { type: string } & Record<string, unknown>;
+  // "watch": each watch of the lists that the page sent (cf:view:watchResources), in order.
+  const sent = (type: string) => post.mock.calls.flatMap(([m]): Sent[] => {
+    const msg = m as Sent;
+    if (type === "watch") return msg.type === "cf:view:watchResources" ? (msg.watches as Record<string, unknown>[]).map((w) => ({ type: "watch", ...w })) : [];
+    return msg.type === "cf:view:" + type ? [msg] : [];
+  });
   return { post, named, deliver, sent, counts: (type: string) => sent(type).length, page, ...await import("./view") };
 }

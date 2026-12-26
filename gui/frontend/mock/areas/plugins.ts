@@ -19,7 +19,7 @@ import {
   SurfaceActRequestSchema,
   SurfaceRefSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
-import type { PageRef, PluginPageRef } from "../../src/gen/codefoundry/v1/data_pb";
+import type { PageRef, PageWatch, PluginPageRef } from "../../src/gen/codefoundry/v1/data_pb";
 import type { PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { PluginCatalog, PluginLog, Plugins } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
@@ -581,9 +581,9 @@ function installConsent(world: World, ref: string, force: boolean): string {
 }
 
 /** DataService.Watch of a plugin's mounted page. The window's watches have the file that the user showed in the tab that they name. */
-export function watchPluginPage(world: World, page: PluginPageRef, session: string, signal: AbortSignal) {
+export function watchPluginPage(world: World, page: PluginPageRef, session: string, start: PageWatch[], signal: AbortSignal) {
   world.plugins.pageCaller(page);
-  return watchPage(world, session, resource => world.plugins.pageCaller(page, resource, true, false, true), signal);
+  return watchPage(world, session, start, resource => world.plugins.pageCaller(page, resource, true, false, true), signal);
 }
 
 /** The plugin's page that ref names: Report and Backend have no other. */
