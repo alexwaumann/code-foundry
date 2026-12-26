@@ -15,7 +15,7 @@ import (
 type tabsOver struct{ store layoutstore.Store }
 
 func (o tabsOver) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement) (core.Result, error) {
-	c, err := o.store.Apply(ctx, &core.OpenSurface{Pane: at.Pane, Tab: tb, Focus: at.Focus, Merge: at.Merge}, layoutstore.ApplyOptions{KeepFocus: !at.Focus})
+	c, err := o.store.Apply(ctx, &core.OpenSurface{Pane: at.Pane, Tab: tb, Focus: at.Focus, Merge: at.Merge, Own: at.Own}, layoutstore.ApplyOptions{KeepFocus: !at.Focus})
 	return c.Result, err
 }
 

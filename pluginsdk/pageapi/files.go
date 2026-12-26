@@ -123,10 +123,17 @@ type FileWritten struct {
 // FileOpenArgs are file.open's.
 type FileOpenArgs struct {
 	FileTarget
-	Line    int  `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1."`
-	EndLine int  `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line. The app's own viewer marks the first alone."`
-	Edit    bool `json:"edit,omitempty" doc:"Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told."`
+	Line    int      `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1."`
+	EndLine int      `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line. The app's own viewer marks the first alone."`
+	Edit    bool     `json:"edit,omitempty" doc:"Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told."`
+	Look    FileLook `json:"look,omitempty" doc:"How the tab shows an HTML file: rendered, the page that it makes; source, its text in the viewer chosen for files. A tab of the file that is open changes where it is, the page's own when it is the file's view, and rendered ends its being open to edit, but not a thread's request to edit it. Invalid for any file but .html and .htm, and with edit."`
 }
+
+// FileLook is how a File tab shows an HTML file: the page that it makes, as the app runs it, or
+// its source, in the viewer chosen for files.
+type FileLook string
+
+func (FileLook) Values() []string { return []string{"rendered", "source"} }
 
 // FileEditArgs are file.edit's.
 type FileEditArgs struct {

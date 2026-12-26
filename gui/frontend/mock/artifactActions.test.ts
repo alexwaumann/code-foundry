@@ -69,7 +69,10 @@ function fixture() {
     board, { name: "plugin.open", argsJson: JSON.stringify(args), yes: false }, ctx.signal);
   const answerPlugin = (requestId: string, allow: boolean) =>
     acts.answer(create(PageRefSchema, { page: { case: "plugin", value: { ...board, version: 1n } } }), requestId, allow, "", ctx.signal);
-  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open };
+  /** file.open from a plugin's view of an HTML file, which the window shows in the tab t-v. */
+  const view = (args: object) => acts.actPlugin({ path: "", view: "fv/file", check: () => undefined, file: HOME + "/notes/p.html", tab: "t-v" },
+    { instance: "fv/file", binding: "f" }, { name: "file.open", argsJson: JSON.stringify(args), yes: false }, ctx.signal);
+  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open, files, view };
 }
 
 /** The question of a reply that asks one. */
@@ -252,6 +255,22 @@ it("opens a file for the user, and tells the page nothing of one that it may not
     [{ path: "~/notes" }, HOME + "/notes is a folder", Code.InvalidArgument],
     [{ path: "~/notes/a.go", endLine: 4 }, "endLine is the last line of a range, and line is its first", Code.InvalidArgument],
   ] as const) await expect(run("file.open", args)).rejects.toMatchObject({ rawMessage, code });
+  expect(apply).not.toHaveBeenCalled();
+});
+
+it("shows an HTML file in a look, in the tab of the view that asks, and refuses a look of any other file", async () => {
+  const { run, apply, files, view } = fixture();
+  files.writeFile({ path: HOME + "/notes/p.html", baseDir: "", contents: new TextEncoder().encode("<p>"), modifiedAt: 0n, size: 0n, force: true, create: false });
+  const tab = { id: "", kind: "file", title: "p.html", params: { project: "p-1", base: HOME + "/notes", path: HOME + "/notes/p.html", look: "rendered" } };
+  expect(await run("file.open", { path: "~/notes/p.html", look: "rendered" })).toEqual(done());
+  expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, tab });
+  await view({ path: HOME + "/notes/p.html", look: "rendered" });
+  expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, tab, own: "t-v" });
+  apply.mockClear();
+  for (const [args, rawMessage] of [
+    [{ path: "~/notes/a.go", look: "source" }, `${HOME}/notes/a.go is not an .html or .htm file: the app shows only an HTML page as it is itself, and how any other file looks, Markdown too, is the business of the viewer chosen for files`],
+    [{ path: "~/notes/p.html", look: "rendered", edit: true }, "look goes without edit, which opens the file to edit"],
+  ] as const) await expect(run("file.open", args)).rejects.toMatchObject({ rawMessage, code: Code.InvalidArgument });
   expect(apply).not.toHaveBeenCalled();
 });
 

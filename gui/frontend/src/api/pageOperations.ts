@@ -513,6 +513,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       line: { type: "number", required: false, min: 1 },
       endLine: { type: "number", required: false, min: 1 },
       edit: { type: "boolean", required: false },
+      look: { type: "string", required: false, values: ["rendered", "source"] },
     },
     argsLimit: 8192,
     changes: ["artifact.list", "layout.get"],

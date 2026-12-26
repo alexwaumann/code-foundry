@@ -33,6 +33,7 @@ import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, give
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
+import { tildePath } from "../requests";
 import { goG, identify, layoutChange, layoutRpcError, panes, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, spaceOf, threadTabId, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
@@ -1376,6 +1377,21 @@ function editCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
 /** editNext: what the model does after --edit. */
 const EDIT_NEXT = "; the user is asked to edit it: end your turn, a message says when it is saved; then continue without reading its values";
 
+/** lookCheck: file.open --look's check, readCheck's for an HTML file, with the look in the tab's params (commands_view_file_look.go). */
+function lookCheck(world: World, ctx: Ctx, thread: string, a: Args): Record<string, string> {
+  if (a.edit === "true") invalid("not with --edit, which opens the file to edit");
+  if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
+  const { params } = readCheck(world, ctx, thread, a);
+  const path = params.path ?? "";
+  if (!/\.html?$/i.test(path)) {
+    invalid(`${tildePath(path)} is not an .html or .htm file: the app shows only an HTML page as it is itself, and how any other file looks, Markdown too, is the business of the viewer chosen for files`);
+  }
+  return { ...params, look: a.look ?? "" };
+}
+
+/** lookShown: what follows file.open --look's message. */
+const lookShown = (look: string) => look === "source" ? "; it shows the file's source, in the viewer chosen for files" : "; it shows the page that the file makes";
+
 /** The thread that asked: the CLI's caller when it runs in another thread (runPanelFile, runPanelDiff). */
 function askerOf(ctx: Ctx, id: string): string {
   const caller = callerThread(ctx);
@@ -1679,7 +1695,7 @@ function itemCommands(world: World): CommandEntry[] {
       when: hasThread,
       run: (ctx, a) => {
         if (givenArg(ctx, "images")) {
-          for (const arg of ["path", "line", "end-line", "edit", "note"]) if (givenArg(ctx, arg)) invalid("a file or --images, not both");
+          for (const arg of ["path", "line", "end-line", "edit", "note", "look"]) if (givenArg(ctx, arg)) invalid("a file or --images, not both");
           return gallery(ctx, a);
         }
         if (givenArg(ctx, "title")) invalid("only with --images: it names the Gallery tab");
@@ -1688,7 +1704,9 @@ function itemCommands(world: World): CommandEntry[] {
         if (!id) invalid(NEEDS_THREAD);
         const asker = askerOf(ctx, id);
         const edit = a.edit === "true";
+        const look = givenArg(ctx, "look");
         const res = showTab(world, ctx, a, id, "file", (t) => {
+          if (look) return lookCheck(world, ctx, t, a);
           if (edit) return editCheck(world, ctx, t, a, asker);
           if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
           return readCheck(world, ctx, t, a).params;
@@ -1696,6 +1714,7 @@ function itemCommands(world: World): CommandEntry[] {
         // Opening the file of an artifact kept from the caller is no way into it (artifactsKept.ts).
         if (!world.artifacts.find(a.path).some((r) => artifactsKeptFor(world, ctx)?.kept(r))) world.artifacts.opened(id, a.path, callerIsUser(ctx) ? "user" : "open");
         if (edit && windowsOf(world) > 0 && res.message) res.message += EDIT_NEXT;
+        if (look && res.message) res.message += lookShown(a.look ?? "");
         return Promise.resolve(res);
       },
     });

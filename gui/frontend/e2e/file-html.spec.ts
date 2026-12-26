@@ -6,8 +6,8 @@ import { nativePages } from "./page-port";
 /**
  * An HTML file in a File tab: shown Rendered, it is the app's own page whatever view is chosen for
  * File tabs, and its Source is that view's, which edits it, or the app's own viewer's. The look is
- * the tab's. Which tab goes to which body: src/components/files/FileView.test.tsx; the page
- * itself: page-*.spec.ts.
+ * the tab's, which file.open's look changes in place. Which tab goes to which body:
+ * src/components/files/FileView.test.tsx; the page itself: page-*.spec.ts.
  */
 const FILE = `${CF}/out/page.html`;
 const rendered = (page: Page) => page.frameLocator('[data-testid="file-html-frame"]');
@@ -60,6 +60,35 @@ test.describe("with the bundled viewer chosen", () => {
     await expect(viewer(page).locator(".request")).toContainText("Say hello to the world");
     await expect(viewer(page).locator('[data-content][contenteditable="true"] [data-line="1"]')).toHaveText("<h1>Hello</h1>");
     await expect(page.getByTestId("file-html-frame")).toHaveCount(0);
+  });
+
+  test("Rendered in the viewer's switch shows the app's page in the same tab", async ({ page }) => {
+    await nativePages(page);
+    await openApp(page);
+    await row(page, "s:s-r1").click();
+    expect(await invokeAs("s-r1", "file.open", { path: FILE, look: "source" })).toMatchObject({ ok: true });
+    await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("<h1>Hello</h1>");
+    await viewer(page).getByRole("radio", { name: "Rendered" }).click();
+    await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
+    await expect(page.locator(SHOWN_PAGE)).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "page.html" })).toHaveCount(1);
+  });
+
+  test("file.open with look rendered shows the page over text Code Foundry holds, and Source shows that text again", async ({ page }) => {
+    // Held before the window starts, which reads what the daemon holds then.
+    await mockPost(`unsaved?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("<h1>Held</h1>\n")}`);
+    await nativePages(page);
+    await openApp(page);
+    await row(page, "s:s-r1").click();
+    expect(await invokeAs("s-r1", "file.open", { path: FILE })).toMatchObject({ ok: true });
+    const typed = viewer(page).locator('[data-content][contenteditable="true"] [data-line="1"]');
+    await expect(typed).toHaveText("<h1>Held</h1>");
+    expect(await invokeAs("s-r1", "file.open", { path: FILE, look: "rendered" })).toMatchObject({ ok: true });
+    await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "page.html" }).getByTestId("tab-unsaved")).toBeVisible();
+    await page.getByTestId("file-mode-source").click();
+    await expect(typed).toHaveText("<h1>Held</h1>");
+    await expect(page.getByRole("tab", { name: "page.html" })).toHaveCount(1);
   });
 
   test("the pencil hands the tab to the viewer with its editor on", async ({ page }) => {

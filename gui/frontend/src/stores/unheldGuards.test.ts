@@ -214,6 +214,27 @@ describe("opening a thread", () => {
   });
 });
 
+describe("showing an HTML file Rendered", () => {
+  const html = (id: string, base: string, path: string): LayoutTabView => tab(id, "file", "", { name: `${id}.txt`, params: { base, path } });
+
+  it("asks about its File tabs whose page holds such text, by the path or its end; Keep editing stops it", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [html("f-1", "/Users/me/repo", "site/index.html"), html("f-2", "/Users/me/repo", "other.html")]), "p-1", { id: "sp-a", name: "Main" })], 4));
+    unheld("f-1", "f-2");
+    for (const path of ["site/index.html", "./site/index.html", "/Users/me/repo/site/index.html", "~/repo/site/index.html"]) {
+      expect(await questions("file.open", { path, look: "rendered" }), path).toEqual({ titles: [ask("f-1")], ran: true });
+    }
+    expect(await questions("file.open", { path: "index.html", look: "rendered" }, 0)).toEqual({ titles: [ask("f-1")], ran: false });
+  });
+
+  it("asks nothing for Source, an open without a look, or another file", async () => {
+    await seedLayout(layoutOf([space(pane("p-1", [html("f-1", "/Users/me/repo", "index.html")]), "p-1", { id: "sp-a", name: "Main" })], 4));
+    unheld("f-1");
+    for (const args of [{ path: "index.html", look: "source" }, { path: "index.html" }, { path: "dex.html", look: "rendered" }, { path: "/elsewhere/index.html", look: "rendered" }] as Record<string, string>[]) {
+      expect(guardCommand("file.open", args, ctx), JSON.stringify(args)).toBe(true);
+    }
+  });
+});
+
 describe("spaceByRef", () => {
   it("resolves an id, a name in any case, and a unique id suffix of four or more", async () => {
     await seedLayout(layoutOf([space(null, "", { id: "sp-a1b2c3", name: "Main" }), space(null, "", { id: "sp-zzz9", name: "Review" })], 5));

@@ -4118,6 +4118,15 @@
           "values": []
         },
         {
+          "name": "look",
+          "type": "enum",
+          "description": "How the tab shows an HTML file: rendered, the page that it makes; source, its text in the viewer chosen for files. An open tab of the file changes that alone, where it is, and rendered ends its being open to edit, but not a thread's request to edit it. Only for an .html or .htm file, and not with --edit",
+          "values": [
+            "rendered",
+            "source"
+          ]
+        },
+        {
           "name": "note",
           "type": "string",
           "description": "With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most 500 characters",

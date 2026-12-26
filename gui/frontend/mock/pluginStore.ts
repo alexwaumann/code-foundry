@@ -1949,7 +1949,7 @@ export class MockPlugins {
     // the page; none that pages may not read, unless the user showed it there.
     const real = window && told ? (this.deps.realOf?.(told) ?? told) : "";
     const file = real && (!pageRefused(real) || grant?.covers(real)) ? real : "";
-    return { path: "", view: this.openPage(q.instance), check, ...(threadId && { thread: threadId }), ...(file && { file }), ...(grant && { grant }) };
+    return { path: "", view: this.openPage(q.instance), check, ...(threadId && { thread: threadId }), ...(file && { file }), ...(window && q.tabId && { tab: q.tabId }), ...(grant && { grant }) };
   }
 
   /**

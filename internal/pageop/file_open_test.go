@@ -45,6 +45,7 @@ func openPages(t *testing.T) (*filePages, *openedTabs) {
 	p, tabs := newFilePages(t), &openedTabs{}
 	p.write("repo/src/a.go", "package a\n")
 	p.write("notes/b.md", "# B\n")
+	p.write("notes/p.html", "<p>P</p>\n")
 	p.write(".ssh/id", "key")
 	if err := os.Symlink(p.at(".ssh/id"), p.at("notes/key")); err != nil {
 		t.Fatal(err)
@@ -80,6 +81,8 @@ func TestFileOpen(t *testing.T) {
 		{"that no page may read", pageapi.FileOpenArgs{FileTarget: in("~/.ssh/id", "")}, ".ssh/id", map[string]string{"project": "", "base": p.at(".ssh")}},
 		{"that no page may read and is not there", pageapi.FileOpenArgs{FileTarget: in("~/.ssh/none", "")}, ".ssh/none", map[string]string{"project": "", "base": p.at(".ssh")}},
 		{"that leads to one", pageapi.FileOpenArgs{FileTarget: in("key", notes)}, "notes/key", map[string]string{"project": "", "base": notes}},
+		{"an HTML file in a look", pageapi.FileOpenArgs{FileTarget: in("p.html", notes), Look: "source"}, "notes/p.html",
+			map[string]string{"project": "", "base": notes, "look": "source"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tabs.tabs = nil
@@ -116,6 +119,9 @@ func TestFileOpen(t *testing.T) {
 		{"a range without a start", map[string]any{"path": p.at("notes/b.md"), "endLine": 4}, pageapi.Invalid, "endLine"},
 		{"a range that ends before it", map[string]any{"path": p.at("notes/b.md"), "line": 5, "endLine": 4}, pageapi.Invalid, "endLine"},
 		{"a thread", map[string]any{"path": p.at("notes/b.md"), "thread": "s-1"}, pageapi.Invalid, "thread"},
+		{"a look of what is not HTML", map[string]any{"path": p.at("notes/b.md"), "look": "rendered"}, pageapi.Invalid, "not an .html or .htm file"},
+		{"a look to edit", map[string]any{"path": p.at("notes/p.html"), "look": "source", "edit": true}, pageapi.Invalid, "without edit"},
+		{"another look", map[string]any{"path": p.at("notes/p.html"), "look": "preview"}, pageapi.Invalid, "look"},
 	} {
 		if _, code, err := p.does("file.open", tc.args); code != tc.code || err == nil || !strings.Contains(plugin.PageErrorText(err), tc.want) {
 			t.Errorf("%s: %q %v, want %s %q", tc.name, code, err, tc.code, tc.want)

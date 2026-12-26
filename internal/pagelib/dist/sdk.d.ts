@@ -2641,6 +2641,8 @@ declare module "@cf/view" {
               endLine?: number;
               /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
               edit?: boolean;
+              /** How the tab shows an HTML file: rendered, the page that it makes; source, its text in the viewer chosen for files. A tab of the file that is open changes where it is, the page's own when it is the file's view, and rendered ends its being open to edit, but not a thread's request to edit it. Invalid for any file but .html and .htm, and with edit. */
+              look?: FileLook;
           },
           NavigationResult
       ];
@@ -5298,6 +5300,11 @@ declare module "@cf/view" {
       /** The same for the project's name. */
       projectPositions: number[];
   }
+  /**
+   * FileLook is how a File tab shows an HTML file: the page that it makes, as the app runs it, or
+   * its source, in the viewer chosen for files.
+   */
+  export type FileLook = "rendered" | "source";
   /** FilePart is file.read's result. */
   export interface FilePart {
       /** The file's when the read began. */

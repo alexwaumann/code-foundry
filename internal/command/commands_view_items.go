@@ -94,6 +94,7 @@ func (d ViewDeps) itemCommands() []Command {
 				{Name: "line", Type: Int, Description: "1-based line to scroll to and mark"},
 				{Name: "end-line", Type: Int, Description: "The last line of a range that begins at --line; the viewer marks the first"},
 				{Name: "edit", Type: Bool, Description: "Ask the user to edit the file: the tab opens editing, with a band naming this thread and Save and tell thread, whose message says only that it was saved"},
+				fileLookArg,
 				notForPages(ArgSpec{Name: "note", Type: String, Description: fmt.Sprintf("With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most %d characters", maxEditNote)}),
 				notForPages(ArgSpec{Name: "images", Type: String, FileOrStdin: true,
 					Description: fmt.Sprintf(`Images in order instead of a file, a JSON array: [{"path":"/tmp/a.png","caption":"Before"},{"path":"b.png"}]`+FileInput+". "+
@@ -143,7 +144,7 @@ func (d ViewDeps) itemCommands() []Command {
 // runFileOpen is file.open: a File tab, or with --images a Gallery tab.
 func (d ViewDeps) runFileOpen(ctx context.Context, uctx Context, a Args) (Result, error) {
 	if a.Given("images") {
-		for _, arg := range []string{"path", "line", "end-line", "edit", "note"} {
+		for _, arg := range []string{"path", "line", "end-line", "edit", "note", "look"} {
 			if a.Given(arg) {
 				return Result{}, InvalidArg(arg, "a file or --images, not both")
 			}
@@ -175,6 +176,8 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 	}
 	res, err := d.showItem(ctx, uctx, a, id, tabFile, func(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
 		switch {
+		case a.Given("look"):
+			return d.lookCheck(ctx, t, a)
 		case a.Bool("edit"):
 			return d.editCheck(ctx, t, a, asker)
 		case a.Given("note"):
@@ -187,6 +190,9 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 	}
 	if out, ok := res.JSON.(PanelResult); ok && err == nil && a.Bool("edit") && out.Windows > 0 && res.Message != "" {
 		res.Message += editNext
+	}
+	if err == nil && a.Given("look") && res.Message != "" {
+		res.Message += lookShown(a.String("look"))
 	}
 	return res, err
 }

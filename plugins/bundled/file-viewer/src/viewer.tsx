@@ -8,6 +8,7 @@ import { BehindBand, ConflictBand, EditButtons, EditStatus, FailedBand, RequestB
 import { ago, countLines, formatSize, hasLongLine } from "./format.js";
 import { Header } from "./header.js";
 import { kindIn, kindOf } from "./kinds/index.js";
+import { endsIn } from "./kinds/kind.js";
 import { fileIcon, fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
@@ -16,6 +17,8 @@ import { useNow } from "./useNow.js";
 const icons = { video: FileVideo, audio: FileAudio, diff: FileDiff, image: FileImage, text: FileText, archive: FileArchive, json: FileJson, terminal: FileTerminal, code: FileCode, file: File };
 /** The kinds whose source the reader chose, for every file. */
 const none: Record<string, boolean> = {};
+/** An HTML page, whose Rendered is the app's own: the app shows the page in the tab in place of the view. */
+const appPage = endsIn("html", "htm");
 /** A save makes a file that is not there only when the text began on none, so this holds for every file. */
 const CREATE = { create: true } as const;
 
@@ -110,16 +113,24 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
   const read = text.data;
   const sniffed = useMemo(() => !named && read && !read.binary ? kindIn(file, read.text) : null, [named, read, file]);
   const kind = named ?? sniffed;
-  const source = editing || !kind || !!kind.look && (toLine || !!sources[kind.id]);
+  // An HTML page is the app's to draw: here it is its source, and the switch's Rendered asks the
+  // app for the page in this tab (file.open's look), which comes back here for Source.
+  const page = appPage(file);
+  const source = page || editing || !kind || !!kind.look && (toLine || !!sources[kind.id]);
+  const { act, problem, setProblem } = useAct();
   const showSource = useCallback((on: boolean) => {
+    if (page) {
+      // The page leaves the editor too, once the app shows it.
+      if (!on) void act(view.invoke("file.open", { path, look: "rendered" })).then((r) => { if (r.ok) setPencil((p) => ({ ...p, on: false })); });
+      return;
+    }
     if (!kind) return;
     // The look leaves the editor: one with text typed in it offers no look.
     if (editing && !on) setPencil((p) => ({ ...p, on: false }));
     setLeft(location?.seq ?? null);
     setSources((all) => ({ ...all, [kind.id]: on }));
-  }, [kind, editing, location, setLeft, setSources]);
+  }, [page, act, path, kind, editing, location, setLeft, setSources]);
 
-  const { act, problem, setProblem } = useAct();
   const [selected, setSelected] = useState<LineRange | null>(null);
   // Where an editor opens: at the selection, else where the reader is.
   const top = useRef(1);
@@ -228,7 +239,7 @@ function Shown({ model, path, location, file, error, home, onRetry, edits }: Sho
     <Header icon={icons[fileIcon(path, file.mime, kind?.id)]}
       name={fileName(path)} folder={shownFolder(path, model.pathInWorktree, file.outsideHome, home)} path={path}
       copy={editing && !creating ? docText : whole && !creating ? () => !source && copies.current?.() || read!.text : null}
-      look={there && !typed?.unsaved && !creating ? kind?.look : undefined} source={source} onSource={showSource}
+      look={there && !typed?.unsaved && !creating ? page ? "Rendered" : kind?.look : undefined} source={source} onSource={showSource}
       controls={!kind?.controlsBelow && controls} below={!!kind?.controlsBelow && controls}
       wrap={editing || there && !read?.binary && (source || kind.wraps) ? wrap : null} longLine={longLine} onWrap={setWrap} onRefresh={needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload}
       edit={pencilShown && !creating ? { on: editing, unsaved: typed.unsaved, onClick: onPencil } : null}

@@ -124,9 +124,7 @@ func evalOr(p string) string {
 // file.open's, plus home only (a temp folder is everyone's, and the bridge acts as the
 // thread) and the params that make the tab the thread's page.
 func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
-	switch strings.ToLower(filepath.Ext(a.Path("path"))) {
-	case ".html", ".htm":
-	default:
+	if !htmlFile(a.Path("path")) {
 		return nil, InvalidArg("path", "%s is not an .html or .htm file (file.open shows any file)", a.Path("path"))
 	}
 	params, outsideHome, err := d.readCheck(ctx, t, a)
@@ -157,9 +155,7 @@ func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[stri
 // links it, as it would a tab.
 func (d ViewDeps) pageInBrowser(ctx context.Context, uctx Context, a Args, thread string) (Result, error) {
 	path := a.Path("path")
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".html", ".htm":
-	default:
+	if !htmlFile(path) {
 		return Result{}, InvalidArg("path", "%s is not an .html or .htm file", path)
 	}
 	for _, other := range []string{"title", "focus", "pane"} {

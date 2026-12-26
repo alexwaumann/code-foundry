@@ -29,6 +29,10 @@ export function fileTabOf(world: World, a: Args): { title: string; params: Recor
   const path = resolve(a);
   const files = disk(world);
   if (!pageRefused(path) && !pageRefused(files.realOf(path)) && somethingAt(files, path).isDir) throw pageReadRefused(`${path} is a folder`);
+  // As the command file.open --look has it (internal/command htmlFile).
+  if (a.look && !/\.html?$/i.test(path)) {
+    throw pageReadRefused(`${path} is not an .html or .htm file: the app shows only an HTML page as it is itself, and how any other file looks, Markdown too, is the business of the viewer chosen for files`);
+  }
   const at = worktreeAt(world, path);
   const line = Number(a.line ?? 0), endLine = Number(a.endLine ?? 0);
   return {
@@ -38,6 +42,8 @@ export function fileTabOf(world: World, a: Args): { title: string; params: Recor
       ...(line ? { line: String(line), seq: String(Date.now()) } : {}),
       ...(endLine > line ? { endLine: String(endLine) } : {}),
       ...(a.edit ? { edit: "1" } : {}),
+      // An open tab of the file changes its look alone (layout reopenFile).
+      ...(a.look ? { look: String(a.look) } : {}),
     },
   };
 }

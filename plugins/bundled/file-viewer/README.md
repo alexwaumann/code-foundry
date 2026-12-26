@@ -23,7 +23,7 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | Patches | `.patch`, `.diff` | As the app draws a diff, unified or split, or source |
 
 Folders stay with the app's own viewer, and so does an HTML page shown Rendered: this viewer
-shows its source.
+shows its source, and **Rendered** in its switch shows the page again in the tab.
 
 A text opens with its first 4 MiB. **Show more** adds as much again. Select lines by their
 numbers or their text to comment on them: **Add to message** puts the place, the lines and

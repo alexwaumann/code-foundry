@@ -27,20 +27,20 @@ import { useFileHold } from "./useFileHold";
 
 /**
  * A File tab's body: the app's own viewer (FileTab), or the page of the plugin chosen for it in
- * Settings (pluginsdk/unstable/hostkit/view_role.go, role "file"). Nothing here waits for a plugin: without one
- * that is chosen and running, the viewer is drawn at once.
+ * Settings (pluginsdk/unstable/hostkit/view_role.go, role "file"). Nothing here waits for a plugin:
+ * without one that is chosen and running, the viewer is drawn at once.
  *
  * An HTML file shown Rendered, a thread's page (page.open) too, is the app's own body whatever is
- * chosen (HtmlFile): it runs as itself, and acts for a thread. Its Source goes where any other
- * file goes (FileTarget.look), and so, until the user picks a look in the tab, does one opened at
- * a line or to edit, with a request to edit it, or with text that Code Foundry holds. Some files stay with the viewer whatever is chosen:
- * one that the viewer edits, after a switch to it. So do a folder and a file
- * the daemon cannot read, and one that no page may ever read (the daemon refuses the surface, and
- * DefaultView shows its children). A thread's request to edit a file, a file opened to edit and
- * a tab that waits for its thread's checkout go to the page, which hears of them in its location. A file that pages may not
- * read but the user may show, such as ~/.npmrc, goes to the plugin's page in the tab where the
- * user opened it from the window or pressed Show, which the tab offers in its place until then
- * (internal/store/filegrant).
+ * chosen (HtmlFile): it runs as itself, and acts for a thread. Its Source goes where any other file
+ * goes (FileTarget.look), and so, until the user picks a look in the tab, does one opened at a line
+ * or to edit, with a request to edit it, or with text that Code Foundry holds. Some files stay with
+ * the viewer whatever is chosen: one that the viewer edits, after a switch to it. So do a folder
+ * and a file the daemon cannot read, and one that no page may ever read (the daemon refuses the
+ * surface, and DefaultView shows its children). A thread's request to edit a file, a file opened to
+ * edit and a tab that waits for its thread's checkout go to the page, which hears of them in its
+ * location. A file that pages may not read but the user may show, such as ~/.npmrc, goes to the
+ * plugin's page in the tab where the user opened it from the window or pressed Show, which the tab
+ * offers in its place until then (internal/store/filegrant).
  */
 export function FileView({ tabId, target }: { tabId: string; target: FileTarget }) {
   const pane = useShellPane();

@@ -158,7 +158,7 @@ as the reads and return no data. `ok: false` comes with the reason in `error`.
 
 | Operation | Arguments | Effect |
 | --- | --- | --- |
-| "file.open" | `{ path, base?, line?, endLine?, edit? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
+| "file.open" | `{ path, base?, line?, endLine?, edit?, look? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
 | "file.open-in" | `{ path, base?, line?, app? }` or `{ workspace, app? }` | The user's own editor, or `app`, an editor's id from "file.apps", at no line; `app: "com.apple.finder"` selects it in Finder, never opened or run. Takes a folder too, and `workspace`, a workspace's id or name, for its folder. |
 
 ```js
@@ -172,6 +172,10 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
   comes back at the reader's place, not at that line. Show an Edit button
   only when "file.stat" has `editable: true`: any other file opens in the viewer and you are not
   told.
+- `look` is for an HTML file: `"rendered"` shows the page that it makes, as the app runs it, and
+  `"source"` its text in the viewer chosen for files. A tab of the file that is open changes where
+  it is, and so does your own when your view shows the file. `"rendered"` ends its being open to
+  edit, but not a thread's request to edit it. Any other file, and `look` with `edit`, is refused.
 - Nothing at the path, and for "file.open" a folder, is an error. Only ["file.write"](#writing-a-file)
   makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since

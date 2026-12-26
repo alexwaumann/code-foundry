@@ -244,6 +244,10 @@ type Context struct {
 	// page's call may start, never has it, nor does what a command runs on its own (asker).
 	// Not quite always a press: a view's file.edit, which hands in its text unpressed, has it too.
 	AfterClick bool
+	// ViewTab is the layout tab that the window shows the page that asks in, for a call that the
+	// window relays: opening what that tab shows uses that tab, where it is (layout.OpenSurface.Own).
+	// Only the plugin store sets it, from the window's relay and never from the call.
+	ViewTab string
 }
 
 // ViewOf reports whether a plugin's view asks about the file of its own File tab: real, where

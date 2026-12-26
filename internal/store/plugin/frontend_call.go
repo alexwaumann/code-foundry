@@ -252,6 +252,9 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	by.name, by.window, by.yes, by.reask = g.name, req.Interactive, req.Yes, req.Reask
 	// The tab's file, which the daemon knows and the page never says: only a view's own call has it.
 	by.context.ViewFile = g.file
+	if req.Window {
+		by.context.ViewTab = req.Tab
+	}
 	act, err := m.action(spec, g.call(req), by)
 	if err != nil {
 		return FrontendResult{}, err
