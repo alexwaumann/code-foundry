@@ -97,3 +97,54 @@ func TestDefaultModel(t *testing.T) {
 		}
 	})
 }
+
+// A choice of the pull requests preview goes, line by line, and the built-in draws the views; a
+// choice of another plugin, and everything else in the file, stays.
+func TestPreviewViews(t *testing.T) {
+	const queue, detail = `pull_requests_view = "plugin.pull-requests-preview.queue"`, `pull_request_view = "plugin.pull-requests-preview.detail"`
+	const other = `pull_request_view = "plugin.my-prs.detail"`
+	const before, after = "# mine\n[plugins]\n", "\nbackground_tabs = 2\n[mystery]\nanswer = 42\n"
+	tests := []struct {
+		name string
+		file string
+		want string // the file after the start; "" when it stays as it is
+	}{
+		{name: "both views go, and nothing else", file: before + queue + "\n" + detail + after, want: before + after[1:]},
+		{name: "one view, as the last line", file: before + queue, want: before},
+		{name: "dotted keys", file: "plugins." + detail + "\n[mystery]\nanswer = 42\n", want: "[mystery]\nanswer = 42\n"},
+		{name: "another plugin's choice stays", file: before + queue + "\n" + other + after, want: before + other + after},
+		{name: "only another plugin is chosen", file: before + other + after},
+		{name: "the same words in a comment", file: "# " + queue + "\n" + before + queue + "\n", want: "# " + queue + "\n" + before},
+		{name: "on one line with another setting", file: "plugins = { background_tabs = 2, " + queue + " }\n"},
+		{name: "none is chosen", file: "[appearance]\nfont_size = 15\n"},
+		{name: "no settings file"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := oldHome(t)
+			if tt.file != "" {
+				h.write("settings.toml", tt.file)
+			}
+			want, copies := tt.want, 1
+			if want == "" {
+				want, copies = tt.file, 0
+			}
+			// The second start is that of a daemon killed before it recorded the step.
+			for range 2 {
+				if err := h.start(step100(t, "pull-requests-preview")); err != nil {
+					t.Fatal(err)
+				}
+				if got := h.read("settings.toml"); got != want {
+					t.Errorf("the file is %q, want %q", got, want)
+				}
+				if h.read("upgrades/done") != "1.0.0/pull-requests-preview\n" {
+					t.Errorf("record %q", h.read("upgrades/done"))
+				}
+				h.write("upgrades/done", "")
+			}
+			if got := h.copies(); len(got) != copies {
+				t.Errorf("copies %v, want %d", got, copies)
+			}
+		})
+	}
+}

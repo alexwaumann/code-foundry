@@ -151,8 +151,8 @@ function Board({ data, hosted }) {
         document.addEventListener("keydown", navigate);
         return () => document.removeEventListener("keydown", navigate);
     }, [items, active, setCursor, filters, showFilters, selected, setGroup, setQuery, setRepository, setAttention]);
-    // The original's list takes the keyboard as it opens. A page gets the keyboard from the app, or
-    // from a click in it: given it without a click, the cursor's row has it, so the arrows start there.
+    // The list takes the keyboard as it opens. A page gets the keyboard from the app, or from a click
+    // in it: given it without a click, the cursor's row has it, so the arrows start there.
     const cursorRow = useRef(active);
     cursorRow.current = active;
     useEffect(() => {

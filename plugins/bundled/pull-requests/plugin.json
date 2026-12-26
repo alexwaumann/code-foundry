@@ -1,0 +1,11 @@
+{
+  "name": "pull-requests",
+  "displayName": "Pull Requests",
+  "version": "1.0.0",
+  "protocol": 2,
+  "description": "Triage pull requests, check merge readiness, start agent tasks, review changes, manage reviewers, merge, close, reopen and revert.",
+  "surfaces": [
+    { "id": "queue", "title": "Pull Requests", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "global", "provides": "prs" },
+    { "id": "detail", "title": "Pull Request", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "pr", "provides": "pr" }
+  ]
+}

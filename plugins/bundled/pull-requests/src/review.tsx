@@ -134,7 +134,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const comment = useFeedback("comment", d, prTarget, login, writable && !!granted.comment, actions);
   const review = useFeedback("review", d, prTarget, login, writable && !!granted.review, actions);
   const refreshing = busy === "refresh" || !!d?.refreshing;
-  // A copy the app is still refreshing, as the original says it after two seconds: quiet, and nothing on a normal open.
+  // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
   const updating = useLate(!!d?.refreshing && !stale, 2000);
   function refresh() { void run("refresh", () => view.read("pr.get", { ...prTarget, fresh: true }, { select: ["fetchedAt"] }), "Refreshed"); }
   useEffect(() => view.setTabMenu?.([

@@ -80,7 +80,7 @@ export function Time({ value, now, relative }: { value?: string; now: number; re
   return value ? <time dateTime={value} title={new Date(value).toLocaleString()}>{text}{relative && /^\d+[mhd]$/.test(text) && " ago"}</time> : null;
 }
 
-/** page: the whole page says it, centred in the pane as the original's does. */
+/** page: the whole page says it, centred in the pane. */
 export function Empty({ title, detail, icon: Icon = GitPullRequest, page, children }: {
   title: string; detail?: string; icon?: typeof GitPullRequest; page?: boolean; children?: ReactNode;
 }) {

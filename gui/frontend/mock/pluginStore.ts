@@ -210,10 +210,12 @@ interface Found {
   forAuthor?: string;
 }
 
-/** The built-in views by kind, as internal/store/plugin's builtin.go has them: empty until a view's
- * built-in replaces its original. A package named here is always on, asks nothing and stays; one in
- * plugins/bundled is there from the start (bundledBuiltIns). */
-export const mockBuiltIns: Record<string, { package: string; surface: string }> = {};
+/** The built-in views by kind, as internal/store/plugin's builtin.go has them. A package named here
+ * is always on, asks nothing and stays; one in plugins/bundled is there from the start (bundledBuiltIns). */
+export const mockBuiltIns: Record<string, { package: string; surface: string }> = {
+  prs: { package: "pull-requests", surface: "queue" },
+  pr: { package: "pull-requests", surface: "detail" },
+};
 
 /** The surfaces of a package that are built-ins, with their views. */
 function builtInOf(name: string): Record<string, string> {

@@ -12,6 +12,8 @@ complete. List such files in the second one's `shared.txt`, and
 
 Use the same public SDK as independently installed plugins.
 New packages start disabled. The user agrees to each before it first runs.
+The package of a built-in view (`internal/store/plugin/builtin.go`) is the
+exception: it is the app's own view, always on, and asks nothing.
 
 ## Design and review
 
@@ -23,7 +25,7 @@ package. Build menus, anchored pickers and panel navigation with the public
 components. Use `view.dialogs` for window-wide prompts and `view.setTabMenu`
 for tab actions. The host supplies fallback and recovery.
 
-Compare Original and the package in dark and light, including 320px and
+Compare the original view and the package in dark and light, including 320px and
 840px panes, keyboard navigation, focus, menu dismissal and window overlays.
 Test a copy as an ordinary installed plugin. Record the intentional differences.
 Third-party packages may still use plain HTML, CSS and JavaScript.

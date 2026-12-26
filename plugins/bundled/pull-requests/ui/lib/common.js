@@ -78,7 +78,7 @@ export function Time({ value, now, relative }) {
     const text = age(value, now);
     return value ? _jsxs("time", { dateTime: value, title: new Date(value).toLocaleString(), children: [text, relative && /^\d+[mhd]$/.test(text) && " ago"] }) : null;
 }
-/** page: the whole page says it, centred in the pane as the original's does. */
+/** page: the whole page says it, centred in the pane. */
 export function Empty({ title, detail, icon: Icon = GitPullRequest, page, children }) {
     return _jsxs("div", { className: page ? "empty page" : "empty", role: "status", children: [_jsx(Icon, {}), _jsx("h2", { className: "text-heading", children: title }), detail && _jsx("p", { className: "text-body muted", children: detail }), children] });
 }

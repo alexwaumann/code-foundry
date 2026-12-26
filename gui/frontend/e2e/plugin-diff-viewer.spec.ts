@@ -3,7 +3,8 @@ import { devPlugin } from "./devPlugin";
 import { CF, invokeAs, mockPost, openApp, resetMock, row, threadsOpenAsTabs, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, paneOf, seedLayout, threadTab } from "./shell";
-import { openPrBesidePage, PR_PANE } from "./shell-pages";
+import { diffButton, openPrPageBeside, pageIn } from "./prPages";
+import { PR_PANE } from "./shell-pages";
 
 /**
  * A plugin chosen for the Diff tabs, for what only the whole app shows: one document through every
@@ -167,15 +168,16 @@ test("a thread's words are in the app's band above the page, and stay while the 
 
 test("a pull request's Diff button opens the viewer chosen for the Diff tabs", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
-  await nativePages(page);
-  await openPrBesidePage(page, 142, 760);
+  const frame = await openPrPageBeside(page, 142, 760);
   const pane = paneOf(page, PR_PANE);
-  await pane.getByTestId("pr-diff-button").click();
-  await expect(viewer(page).locator("#of")).toHaveText(/#142$/);
+  await diffButton(frame).click();
+  await expect(pane.locator('[data-testid="shell-tab"][data-kind="prdiff"][data-active]')).toContainText("Diff #142");
+  // The Pull Requests page beside is a page too: the viewer is the one in this pane.
+  const shown = await pageIn(page, PR_PANE);
+  await expect(shown.locator("#of")).toHaveText(/#142$/);
   await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
-  await expect(pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]')).toContainText("Diff #142");
-  await expect(viewer(page).locator("#files")).toContainText("diff --git a/");
-  await viewer(page).locator("#file").click();
-  await expect(viewer(page).locator("#now")).toContainText("src/next.ts");
-  await expect(viewer(page).locator("#failed")).toBeEmpty();
+  await expect(shown.locator("#files")).toContainText("diff --git a/");
+  await shown.locator("#file").click();
+  await expect(shown.locator("#now")).toContainText("src/next.ts");
+  await expect(shown.locator("#failed")).toBeEmpty();
 });

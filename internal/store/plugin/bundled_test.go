@@ -293,17 +293,16 @@ func TestBundleCollision(t *testing.T) {
 	}
 }
 
-func TestBundledPreviewCopy(t *testing.T) {
+// The pull request views' built-in is on, asks nothing and runs no program; a copy of it is an
+// ordinary plugin that waits for the user, with both views to choose.
+func TestBundledPullRequestsCopy(t *testing.T) {
 	e := bundledEnv(t)
 	e.opts.Bundled = plugins.Bundled
 	m := e.start()
-	const name = "pull-requests-preview"
+	const name = "pull-requests"
 	original, ok := m.Snapshot().Plugin(name)
-	if !ok || original.Enabled || !original.NeedsConsent || len(original.Manifest.Exec) > 0 {
-		t.Fatalf("expected disabled frontend-only preview, got %+v", original)
-	}
-	if _, err := m.Enable(t.Context(), name, true); err != nil {
-		t.Fatal(err)
+	if !ok || !original.Enabled || original.NeedsConsent || len(original.Manifest.Exec) > 0 || original.BuiltIn["queue"] != hostkit.ViewPRs || original.BuiltIn["detail"] != hostkit.ViewPR {
+		t.Fatalf("expected the built-in of both views, got %+v", original)
 	}
 	c, err := m.CopyBundled(t.Context(), name, "my-queue", "")
 	if err != nil {
@@ -331,8 +330,9 @@ func TestBundleCatalog(t *testing.T) {
 		if !d.IsDir() {
 			continue
 		}
+		// Off until the user agrees, but for a view's built-in, which is on and asks nothing.
 		p, ok := m.Snapshot().Plugin(d.Name())
-		if !ok || p.Enabled || p.Installed == nil || p.Installed.Kind != plugin.KindBundled || len(p.Issues) > 0 {
+		if !ok || p.Enabled != (len(p.BuiltIn) > 0) || p.NeedsConsent == p.Enabled || p.Installed == nil || p.Installed.Kind != plugin.KindBundled || len(p.Issues) > 0 {
 			t.Errorf("invalid shipped package %s: %+v", d.Name(), p)
 		}
 	}

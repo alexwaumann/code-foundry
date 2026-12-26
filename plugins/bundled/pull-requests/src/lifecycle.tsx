@@ -72,7 +72,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
           latest.writable && login === latest.login && !!latest.grants?.includes(commands[key]), latest.login);
         if (problem || !chosen) { actions.fail(problem || "Select a merge method."); return; }
         const args = { ...target, method: chosen, head: commit.sha };
-        // This dialog is the confirmation, as the original's merge dialog is: the app asks nothing more.
+        // This dialog is the confirmation: the app asks nothing more.
         if (auto) void actions.run(key, () => view.invoke("pr.auto-merge", args, { yes: true }),
           message => record(key, { text: message || "Auto-merge requested" }));
         else void actions.run(key, () => view.invoke("pr.merge", { ...args, deleteBranch: answer.checked }, { yes: true }), (message, data) => {

@@ -68,7 +68,7 @@ export function Lifecycle(props) {
                     return;
                 }
                 const args = { ...target, method: chosen, head: commit.sha };
-                // This dialog is the confirmation, as the original's merge dialog is: the app asks nothing more.
+                // This dialog is the confirmation: the app asks nothing more.
                 if (auto)
                     void actions.run(key, () => view.invoke("pr.auto-merge", args, { yes: true }), message => record(key, { text: message || "Auto-merge requested" }));
                 else

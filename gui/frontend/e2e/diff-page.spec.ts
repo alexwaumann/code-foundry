@@ -3,7 +3,8 @@ import { bundledPlugin, devPlugin } from "./devPlugin";
 import { mockPost, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
-import { openPrBesidePage, PR_PANE, SLUG } from "./shell-pages";
+import { diffButton, openPrPageBeside, pageIn } from "./prPages";
+import { PR_PANE } from "./shell-pages";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
@@ -283,7 +284,7 @@ for (const [name, w, h, stacked, listed, code] of [
     await page.setViewportSize({ width: w, height: h });
     if (stacked) {
       await builtIn(page);
-      const column: LayoutNode = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-prs", kind: "prs", title: "Pull Requests" }])], sizes: [0.5, 0.5] };
+      const column: LayoutNode = { t: "split", id: "s-c", dir: "col", kids: [paneNode("p-2", [diffTab("s-1")]), paneNode("p-3", [{ id: "t-proj", kind: "projects", title: "Projects" }])], sizes: [0.5, 0.5] };
       await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), column], [0.55, 0.45]), "p-1");
       await openShellApp(page);
       await setPaneSize(page, "p-2", 480);
@@ -299,10 +300,8 @@ for (const [name, w, h, stacked, listed, code] of [
   });
 }
 
-// #142, where the original's spec has #145: the mock's #145 has no head commit, which a page's read
-// needs and the daemon always has. Both have the mock's one diff.
+// #142: the mock's #145 has no head commit, which a page's read needs and the daemon always has.
 const PR = 142;
-const openPrDiff = (page: Page) => page.evaluate(`__cfModule("/src/stores/prDiffPanel.ts").then((m) => m.openPullRequestDiff({ slug: "${SLUG}", number: ${String(PR)} }))`);
 
 /** The tabs of the pull request's pane, in strip order, and the one it shows. */
 async function prPaneTabs(): Promise<{ kinds: string[]; active: string }> {
@@ -315,29 +314,31 @@ async function prPaneTabs(): Promise<{ kinds: string[]; active: string }> {
 test("a pull request's diff opens beside its tab, a second open shows that one, and the code scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await builtIn(page);
-  await openPrBesidePage(page, PR, 760);
-  await openPrDiff(page);
+  await diffButton(await openPrPageBeside(page, PR, 760)).click();
   await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
   const pane = paneOf(page, PR_PANE);
   await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
-  await expect(list(page)).toBeVisible();
+  // The Pull Requests page beside is a page too: the viewer is the one in this pane.
+  const files = async () => (await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" });
+  await expect(await files()).toBeVisible();
   await expect(pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]')).toContainText(`Diff #${String(PR)}`);
 
-  // Back on the pull request, the same call shows the diff tab it has: no second one.
+  // Back on the pull request, the button shows the diff tab it has: no second one.
   await pane.locator('[data-testid="shell-tab"][data-kind="pullrequest"] [role="tab"]').click();
   await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "pullrequest" });
-  await openPrDiff(page);
+  await diffButton(await pageIn(page, PR_PANE)).click();
   await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
 
   // The longest file's code scrolls inside the tab, under its header.
-  await list(page).getByRole("option").filter({ hasText: "greeting.ts" }).click();
-  const code = shown(page).getByRole("region");
+  await (await files()).getByRole("option").filter({ hasText: "greeting.ts" }).click();
+  const viewerShown = (await pageIn(page, PR_PANE)).locator("section.shown");
+  const code = viewerShown.getByRole("region");
   await expect(code.locator("[data-line-type='change-addition']").filter({ hasText: "RangeError" }).first()).toBeVisible();
-  const header = await box(shown(page).locator("header"));
+  const header = await box(viewerShown.locator("header"));
   const at = await box(code);
   await page.mouse.move(at.x + 100, at.y + 100);
   await page.mouse.wheel(0, 400);
   await expect.poll(() => code.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  expect(await box(shown(page).locator("header"))).toEqual(header);
+  expect(await box(viewerShown.locator("header"))).toEqual(header);
 });
 
