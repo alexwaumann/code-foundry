@@ -88,10 +88,11 @@ function Body({ d }: { d: DashboardView }) {
     };
   }, [cursorPr]);
   const rootRef = useRef<HTMLDivElement>(null);
-  // On mount the page takes the keyboard, unless it opens in a shell pane without the focus.
+  // On mount the page takes the keyboard, unless it opens in a shell pane without the focus, or
+  // late (standing in for a view that could not draw) while a menu the user opened has it.
   const takesFocus = useServesFocusRequests();
   useEffect(() => {
-    if (takesFocus) rootRef.current?.focus({ preventScroll: true });
+    if (takesFocus && !document.activeElement?.closest('[role="menu"][data-state="open"]')) rootRef.current?.focus({ preventScroll: true });
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
   const has = (s: Section) => shown.includes(s);
