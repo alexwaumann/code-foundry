@@ -413,6 +413,9 @@ declare module "@cf/view" {
       /** On a file scope, the file's path in `worktreePath` as Git has it, which "diff.file" and
        * "diff.get" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
       pathInWorktree?: string;
+      /** On a file scope, the home folder of the user that Code Foundry runs as, symlinks resolved:
+       * what "~" leads to in a path. */
+      home?: string;
       threadId?: string;
       projectId?: string;
       worktreePath?: string;

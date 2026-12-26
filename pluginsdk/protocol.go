@@ -28,6 +28,9 @@ type UiContext struct {
 	// That file's path in WorktreePath, as Git has it: what diff.file takes. Symlinks are
 	// resolved, so WorktreePath need not be a prefix of Path.
 	PathInWorktree string `json:"pathInWorktree,omitempty"`
+	// Home is the daemon's home folder, symlinks resolved, on a file surface: what "~" leads to
+	// in a path, so that a view can write the file's folder as the app does without asking.
+	Home string `json:"home,omitempty"`
 	// The stable target of an item or pull request surface, independent of selection.
 	Item string `json:"item,omitempty"`
 	// Repo and Number are the pull request's, Repo as owner/name.

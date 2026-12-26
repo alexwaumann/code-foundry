@@ -142,6 +142,22 @@ func TestFileSurfaceContext(t *testing.T) {
 }
 
 // The path in the checkout is Git's, whatever spelling the file was opened by.
+// A file view writes the file's folder with ~ as the app does, without asking for the home folder.
+func TestFileSurfaceHome(t *testing.T) {
+	// The plugin's own folder must be in it too.
+	home, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newReaderEnvWith(t, func(o *plugin.Options) { o.Home = home })
+	if _, model := e.open(filepath.Join(home, "notes.md"), "s-1"); model.Home != home || model.Path != filepath.Join(home, "notes.md") {
+		t.Fatalf("context %+v", model)
+	}
+	if _, model := e.open("/wt/one/a.go", ""); model.Home != home {
+		t.Fatalf("a file outside the home folder: context %+v", model)
+	}
+}
+
 func TestFileSurfacePathInWorktree(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

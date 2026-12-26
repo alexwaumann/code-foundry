@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ansiLine } from "../src/ansi";
 import { parseRows, readTable } from "../src/csv";
 import { ago, countLines, fitting, formatChord, formatSize, lineCounts } from "../src/format";
-import { fileIcon, homeShort, shownFolder } from "../src/paths";
+import { fileIcon, homeShort, seldomText, shownFolder } from "../src/paths";
 import { staged } from "../src/quote";
 
 test("separated values: quotes, line breaks in them, and the last line with or without its break", () => {
@@ -87,4 +87,9 @@ test("a chord as the app's menus show it, from a keybinding's setting", () => {
   expect(formatChord("cmd+f5")).toBe("⌘F5");
   // Unbound, or what is no chord: nothing to show.
   for (const none of ["", "none", "hyper+s", "cmd+"]) expect(formatChord(none)).toBe("");
+});
+
+test("a name that says media or a binary is not read before its stat; one that says text, or nothing, is", () => {
+  expect(["/w/a.png", "/w/b.JPG", "/w/c.pdf", "/w/d.mp4", "/w/e.tar.gz", "/w/f.woff2"].map(seldomText)).toEqual([true, true, true, true, true, true]);
+  expect(["/w/a.ts", "/w/README.md", "/w/Makefile", "/w/.env", "/w/x.json", "/w/v1.2/notes"].map(seldomText)).toEqual([false, false, false, false, false, false]);
 });

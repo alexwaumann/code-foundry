@@ -15,6 +15,7 @@ import { fileMatcher } from "../src/api/fileGlobs";
 import { viewRoles } from "../src/api/viewRoles";
 import { fileGlobsPattern } from "./fileGlobs";
 import type { FileGrants } from "./fileGrants";
+import { HOME } from "./filesystem";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
 
@@ -95,7 +96,7 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
       if (!shownIn?.tab || !grants.grant(shownIn.tab, shownIn.kind, path)) throw notShown();
     }
     const at = deps.checkout(path);
-    const context = { path, ...(threadId && { threadId }), ...(at && { projectId: at.projectId, worktreePath: at.worktreePath, pathInWorktree: posix.relative(at.worktreePath, path) }) };
+    const context = { path, home: HOME, ...(threadId && { threadId }), ...(at && { projectId: at.projectId, worktreePath: at.worktreePath, pathInWorktree: posix.relative(at.worktreePath, path) }) };
     return { scope: scopeId("file", path, threadId, at?.projectId ?? "", at?.worktreePath ?? ""), context };
   },
   // "<path>", or "<frame>:<path>" for a tab that a thread framed, of which the page is not told.

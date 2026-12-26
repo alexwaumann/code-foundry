@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import data from "../../../pluginsdk/unstable/hostkit/testdata/file_globs.json";
 import { fileGlobProblem, fileGlobsPattern } from "./fileGlobs";
+import { HOME } from "./filesystem";
 import { placeTarget } from "./pluginPages";
 import { loadManifest } from "./pluginSource";
 import { PROTOCOL } from "./pluginValidate";
@@ -30,7 +31,7 @@ it("loads a manifest's files with the daemon's words for a wrong one", () => {
 it("refuses a file view the files that it is not for", () => {
   const deps = { checkout: () => undefined };
   const files = { id: "table", globs: ["*.csv", "*.tsv"] };
-  expect(placeTarget("file", ["file"], "file:/r/DATA.CSV", "", deps, undefined, { id: files.id, provides: "file", globs: files.globs }).context).toEqual({ path: "/r/DATA.CSV" });
+  expect(placeTarget("file", ["file"], "file:/r/DATA.CSV", "", deps, undefined, { id: files.id, provides: "file", globs: files.globs }).context).toEqual({ path: "/r/DATA.CSV", home: HOME });
   expect(() => placeTarget("file", ["file"], "file:/r/notes.md", "", deps, undefined, { id: files.id, provides: "file", globs: files.globs })).toThrow("invalid argument: table is for *.csv, *.tsv: notes.md is not one of them");
 });
 

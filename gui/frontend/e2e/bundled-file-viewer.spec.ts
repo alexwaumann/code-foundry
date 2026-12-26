@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { invoked, openPluginPage, showFile, threadOffScreen, writeFile } from "./pluginPage";
+import { holdStats, invoked, openPluginPage, releaseStats, showFile, threadOffScreen, writeFile } from "./pluginPage";
 
 /**
  * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
@@ -38,6 +38,25 @@ test("one page shows file after file, each at its line or where it was left", as
   await expect(row(page, 600)).toBeInViewport();
   expect(await page.evaluate(() => document.body.dataset.same)).toBe("yes");
   expect(errors).toEqual([]);
+});
+
+test("a text is read beside its stat, not after it, and a read of another version than the stat's is read again", async ({ page }) => {
+  const reads = () => page.evaluate(() => (window as unknown as { pluginHost: { sent: { type: string; command?: string; args?: { path: string } }[] } }).pluginHost.sent
+    .filter((m) => m.type === "cf:view:read" && m.command === "file.read").map((m) => m.args?.path));
+  await writeFile(page, "/r/shot.png", "not text");
+  await holdStats(page);
+  await showFile(page, { path: "/r/a.ts" });
+  await expect.poll(reads).toEqual(["/r/a.ts"]);
+  // The text read has the file as it was; the stat, once it answers, has a newer one.
+  await writeFile(page, "/r/a.ts", code(900).replace("line1 ", "first "));
+  await releaseStats(page);
+  await expect(row(page, 1)).toContainText("first");
+  // A picture is not read before its stat says what it is, nor after.
+  await holdStats(page);
+  await showFile(page, { path: "/r/shot.png" });
+  await releaseStats(page);
+  await expect(title(page)).toHaveText("shot.png");
+  expect((await reads()).filter((path) => path === "/r/shot.png")).toEqual([]);
 });
 
 test("files that follow each other faster than they are read leave only the last", async ({ page }) => {

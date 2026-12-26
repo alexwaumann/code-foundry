@@ -32,6 +32,7 @@ operations on [the linked thread](pages.md#reading-and-changing-application-data
 | `projectId`, `worktreePath` | The project and checkout that hold the file. Not there for a file outside every project. |
 | `pathInWorktree` | The file's path in that checkout, as "diff.file" and "diff.get" take it. Never cut it out of `path`, which can lead through a symlink. |
 | `threadId` | The thread the tab belongs to. Not there for a tab without one. |
+| `home` | The home folder of the user that Code Foundry runs as, symlinks resolved: what `~` leads to in a path. |
 
 A path that a thread got slightly wrong is put right before your page hears of it. The file can
 still be missing: "file.stat" then says `exists: false`, and tells when it appears. Read it with
