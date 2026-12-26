@@ -71,7 +71,7 @@ it("refuses another file, and a page with no File tab, and says nothing of the t
   expect(await failure(read({ path: own }, ""))).toMatchObject({ page: "failed", message: expect.stringContaining("only for a plugin's view of a File tab") as string });
   // A page that says it is a view, or the CLI: the window's and the view's alone.
   for (const origin of [CallOrigin.PAGE, CallOrigin.CLI]) {
-    const ctx = Object.assign(create(UiContextSchema, { origin, pagePath: `${HOME}/notes/x.html` }), { viewFile: other });
+    const ctx = Object.assign(create(UiContextSchema, { origin }), { viewFile: other });
     const err = ConnectError.from(await (async () => world.invoke("file.discard", ctx, { path: other }, false, true))().catch((e: unknown) => e));
     expect(err.code).toBe(Code.PermissionDenied);
   }

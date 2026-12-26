@@ -27,6 +27,8 @@ function host(trusted = true) {
     pageName: "page.html",
     resources: framedResources,
     userPresent: () => true,
+    press: () => null,
+    sight: () => "shown" as const,
     post: (m) => posts.push(m as unknown as Record<string, unknown>),
     onError: (e) => errors.push(e),
     onStale: stale,

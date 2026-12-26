@@ -8,9 +8,10 @@ import type { PageHandle } from "./NativePage";
 const run = vi.hoisted(() => vi.fn());
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/api/artifactActions", async orig => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: run }));
+vi.mock("@/api/pageAct", () => ({ actPage: run, answerPage: vi.fn() }));
 vi.mock("@/api/command", async orig => ({
-  ...(await orig<typeof import("@/api/command")>()), invokeCommand: run,
-  listCommands: () => Promise.resolve(["demo.add", "layout.get"].map(name => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true, readOnly: name === "layout.get" }))),
+  ...(await orig<typeof import("@/api/command")>()),
+  listCommands: () => Promise.resolve([{ name: "plugin.demo.add", title: "Add", description: "", category: "", args: [], keybindings: [], available: true }]),
 }));
 
 /** What a page was posted, in order: the values of its watch, or how its action ended. */
@@ -36,13 +37,13 @@ const kinds: Record<string, () => Page> = {
   "a page in a frame": () => {
     const posts: Posts = [];
     const host = createBridgeHost({
-      page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => true,
+      page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => true, press: () => null, sight: () => "shown" as const,
       post: m => { posts.push(m.type === "cf:resource" ? m.values.map(v => String(v.result.ok ? v.result.data : v.result.error)).join() : m.type === "cf:result" && m.result.ok ? "done" : "failed"); },
     });
     return {
       posts,
       watch: () => { host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.list", args: {} }); },
-      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "demo.add", args: {} }); },
+      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "plugin.demo.add", args: {} }); },
       cancel: () => { host.receive({ cf: 1, type: "cf:cancel", id: "r" }); },
     };
   },
@@ -115,14 +116,4 @@ it("says of an action that is done that it is, though its page went behind anoth
   expect(page.posts).toEqual([]);
   settle(0);
   await vi.waitFor(() => { expect(page.posts).toEqual(["done"]); });
-});
-
-it("does not hold the answer of a verb in a frame that only reads", async () => {
-  watchDaemon.settle = () => new Promise(() => {});
-  const posts: string[] = [];
-  const host = createBridgeHost({ page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => false, post: m => { posts.push(m.type); } });
-  host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.list", args: {} });
-  await vi.waitFor(() => { expect(watchDaemon.started()).toHaveLength(1); });
-  host.receive({ cf: 1, type: "cf:run", id: "r", verb: "layout.get", args: {} });
-  await vi.waitFor(() => { expect(posts).toEqual(["cf:result"]); });
 });

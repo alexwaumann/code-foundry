@@ -53,9 +53,9 @@ var renderings = []Rendering{
 		"cf.read(name, args, {select, signal}) reads; cf.watch(name, args, fn, {select}) calls fn with the same now and after each change, and returns " +
 		"what stops it; cf.invoke(name, args, {yes, signal}) does an action or opens something: pull requests, threads, files, git and more " +
 		"(" + strings.Join([]string{pageapi.PRList.Name, pageapi.FileStat.Name, pageapi.ThreadOpen.Name}, ", ") + "), the fields in select only. Watch for live data. " +
-		"cf.run(verb, {flag: value}, {yes, timeout, signal}) runs any command that is none of those operations, as your thread's CLI would (the same verbs and flags; values are strings, numbers, " +
-		"booleans or a list of these), data being what the verb prints with --json (zero fields left out). " +
-		"What changes anything (every action, and all verbs but reads such as settings get) runs only from a click or key press in the page, within 5 seconds of it, so " +
+		"cf.run(command, {arg: value}, {yes, timeout, signal}) runs an installed plugin's own command, plugin.<name>.<command> (values are strings, numbers, " +
+		"booleans or a list of these), data being the command's JSON; a page follows a thread's turn with cf.watch, as it holds no call open while the turn runs. " +
+		"What changes anything (every action and plugin command) runs only from a click or key press in the page, within 5 seconds of it, so " +
 		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; {yes: true} " +
 		"answers it up front, only for a button that says exactly what it does or a user who wants no question. " +
 		"cf.onTheme(fn) hears theme changes (the script applies them and acks); the card follows the page's height by itself " +

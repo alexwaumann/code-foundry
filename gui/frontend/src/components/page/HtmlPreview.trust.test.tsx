@@ -113,7 +113,7 @@ describe("an untrusted page", () => {
     const { say, of } = framePage();
     say("cf:hello");
     await waitFor(() => { expect(of("cf:ready")).toHaveLength(1); });
-    expect(of("cf:ready")[0]).toMatchObject({ thread: null, storage: {}, readOnly: [], actions: [], refusal: "this page is not trusted to use Code Foundry" });
+    expect(of("cf:ready")[0]).toMatchObject({ thread: null, storage: {}, verbs: [], actions: [], refusal: "this page is not trusted to use Code Foundry" });
     expect(footerText()).toBe("Untrusted · Sandboxed" + REST);
     expect(screen.getByTestId("page-trust")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();

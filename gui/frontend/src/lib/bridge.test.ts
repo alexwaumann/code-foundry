@@ -127,27 +127,26 @@ describe("a read and a watch", () => {
 });
 
 describe("replies", () => {
-  it("ready names the thread, and its read-only verbs (sorted)", () => {
+  it("ready names the thread, and the commands cf.run runs (sorted)", () => {
     const theme = { id: "github-dark", scheme: "dark" as const, vars: { "--cf-text": "#ffffff" } };
-    expect(readyMessage({ kind: "thread", thread: { id: "t", name: "Fix" } }, theme, ["thread.list", "action.list"], { n: "3" })).toEqual({
+    expect(readyMessage({ kind: "thread", thread: { id: "t", name: "Fix" } }, theme, { n: "3" }, ["plugin.notes.post", "plugin.notes.add"])).toEqual({
       type: "cf:ready",
       cf: 1,
       thread: { id: "t", name: "Fix" },
       theme,
-      readOnly: ["action.list", "thread.list"],
-      verbs: ["action.list", "thread.list"],
+      verbs: ["plugin.notes.add", "plugin.notes.post"],
       storage: { n: "3" },
       actions: expect.arrayContaining(["pr.close", "file.open"]) as string[],
       refusal: "",
     });
   });
   it("ready for a page alone has no thread, and storage, fetch and verbs all the same", () => {
-    const m = readyMessage({ kind: "page" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], storage: { n: "3" }, refusal: "" });
+    const m = readyMessage({ kind: "page" }, { id: "x", scheme: "light", vars: {} }, { n: "3" }, ["plugin.notes.add"]);
+    expect(m).toMatchObject({ thread: null, verbs: ["plugin.notes.add"], storage: { n: "3" }, refusal: "" });
   });
   it("ready with no bridge offers nothing and says why", () => {
-    const m = readyMessage({ kind: "none", refusal: "this page is not trusted to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: [], verbs: [], actions: [], storage: {}, refusal: "this page is not trusted to use Code Foundry" });
+    const m = readyMessage({ kind: "none", refusal: "this page is not trusted to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, { n: "3" }, ["plugin.notes.add"]);
+    expect(m).toMatchObject({ thread: null, verbs: [], actions: [], storage: {}, refusal: "this page is not trusted to use Code Foundry" });
   });
   it.each([
     ["its JSON, and its text beside", { message: "done", resultJson: '{"a":1}' }, { ok: true, data: { a: 1 }, message: "done" }],

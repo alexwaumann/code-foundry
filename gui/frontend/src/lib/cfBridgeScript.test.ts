@@ -122,7 +122,8 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
       cf: 1, nonce: N,
       thread: { id: "t-1", name: "Thread one" },
       theme: { id: "github-dark", scheme: "dark", vars: { "--cf-text": "#fff" } },
-      readOnly: ["thread.list"], verbs: ["thread.list", "thread.send", "thread.archive", "thread.pin", "pr.merge"], actions: ["pr.close"], storage: {}, refusal: "",
+      // thread.list is no command of the ready message's, so it goes to the app without a click.
+      verbs: ["thread.send", "thread.archive", "thread.pin", "pr.merge"], actions: ["pr.close"], storage: {}, refusal: "",
       ...extra,
     });
   };
@@ -328,7 +329,7 @@ describe("bridge.js", () => {
 
   it("ignores messages from anything but its parent", async () => {
     const h = load();
-    h.send({ type: "cf:ready", thread: { id: "evil", name: "" }, readOnly: ["thread.send"] }, {});
+    h.send({ type: "cf:ready", thread: { id: "evil", name: "" }, verbs: ["thread.send"] }, {});
     expect(h.cf.thread).toBeNull();
     h.ready();
     await h.cf.ready;
@@ -781,7 +782,7 @@ describe("bridge.js: a page no thread owns", () => {
   it("refused: storage is empty and throws nothing, and a write is refused as untrusted and put back", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
+    h.ready({ thread: null, storage: {}, refusal: why });
     await h.cf.ready;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const s = h.cf.storage("notes");
@@ -800,7 +801,7 @@ describe("bridge.js: a page no thread owns", () => {
   it("refused: fetch says why, and never that the page should await cf.ready", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], storage: {}, refusal: why });
+    h.ready({ thread: null, storage: {}, refusal: why });
     await h.cf.ready;
     const p = h.cf.fetch("https://a.example/");
     await flush();
@@ -811,7 +812,7 @@ describe("bridge.js: a page no thread owns", () => {
   it("refused: a run goes to the app, which says the page is not trusted, never that it needs a click", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], verbs: [], storage: {}, refusal: why });
+    h.ready({ thread: null, verbs: [], storage: {}, refusal: why });
     await h.cf.ready;
     const p = h.cf.run("thread.list");
     await flush();

@@ -8,8 +8,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The check of the actions a page names. A page that calls a verb of cf.run with cf.invoke or an
-// operation with cf.run, or an action with another's argument, shows fine and fails only when
+// The check of the actions a page names. A page that calls a plugin's command with cf.invoke, or
+// anything else with cf.run, or an action with another's argument, shows fine and fails only when
 // somebody presses the button, which page.check does not do.
 
 // WarnUnknownAction takes the calls, each with what is wrong with it.
@@ -46,19 +46,21 @@ func unknownActions(p page) []string {
 		call := client + "." + does + `("` + name + `")`
 		op, ok := pageapi.Lookup(name)
 		ok = ok && !op.PluginPagesOnly()
-		if does == "run" && (client != "cf" || p.self || !ok) {
-			continue // no cf.run, or a verb
+		if does == "run" && (client != "cf" || p.self || (!ok && pluginCommandName(name))) {
+			continue // no cf.run, or a plugin's command
 		}
 		var wrong string
 		switch {
+		case does == "run" && !ok:
+			wrong = call + " (cf.run runs a plugin's own commands alone, plugin.<name>.<command>)"
 		case does == "run" && op.Kind == pageapi.Read:
 			wrong = call + " (a read: use cf.read or cf.watch)"
 		case does == "run":
 			wrong = call + " (an action: use cf.invoke, with its arguments in camelCase)"
 		case !ok:
-			wrong = call + " (no such action; a verb goes through cf.run)"
-			if p.self {
-				wrong = call + " (no such action)"
+			wrong = call + " (no such action)"
+			if !p.self && pluginCommandName(name) {
+				wrong = call + " (no such action; a plugin's command goes through cf.run)"
 			}
 		case op.Kind == pageapi.Read:
 			wrong = call + " (a read: use " + client + ".read or " + client + ".watch)"
@@ -156,4 +158,12 @@ func skipSpace(s string, i int) int {
 		break
 	}
 	return i
+}
+
+// pluginCommandName reports whether name is spelt as a plugin's command, plugin.<name>.<command>.
+// The host's own plugin.* verbs are spelt so too; a page is refused them when it runs them, and
+// the check, which reads only text, lets them be.
+func pluginCommandName(name string) bool {
+	rest, ok := strings.CutPrefix(name, "plugin.")
+	return ok && strings.Contains(rest, ".")
 }

@@ -10,7 +10,7 @@
  *   cf.invoke(name, args?, opts?)    an action or a navigation; opts {signal, yes}
  *   cf.fetch(url, init?)             an HTTP request that the app makes: no CORS; init {method,
  *                                    headers, body, timeout, signal}
- *   cf.run(verb, flags?, opts?)      a command of the CLI that is none of the operations above;
+ *   cf.run(verb, flags?, opts?)      a plugin's own command (plugin.<name>.<command>), from a click;
  *                                    opts {signal, yes, timeout}
  *   cf.copyText(text)                copies text on a click or key press; resolves to whether it did
  *   cf.ready                         a Promise, resolved once the app said hello (cf:ready)
@@ -97,7 +97,6 @@
   var readyMsg = null;
   var readyWaiters = [];
   var readyTimer = 0;
-  var readOnly = {};
   var lastGesture = 0;
   var lastHeight = 0;
 
@@ -304,10 +303,9 @@
       label: verb,
       timeout: typeof options.timeout === "number" ? options.timeout : RUN_MS,
       signal: options.signal,
-      still: !!readOnly[verb],
       // A name that is no command goes to the app all the same, which says so, instead of sending
       // the page after a click it does not need.
-      refusal: function () { return !readOnly[verb] && !gesture && known(readyMsg.verbs, verb) ? needsGesture(verb) : null; },
+      refusal: function () { return !gesture && known(readyMsg.verbs, verb) ? needsGesture(verb) : null; },
     });
   }
 
@@ -823,9 +821,6 @@
         readyMsg = m;
         clearTimeout(readyTimer);
         cf.thread = m.thread && typeof m.thread === "object" ? { id: String(m.thread.id || ""), name: String(m.thread.name || "") } : null;
-        readOnly = {};
-        (Array.isArray(m.readOnly) ? m.readOnly : []).forEach(function (v) { readOnly[v] = true; });
-        cf.readOnly = Object.keys(readOnly);
         restore(m.storage);
         if (m.theme) applyTheme(m.theme);
         readyWaiters.splice(0).forEach(function (w) {
@@ -883,7 +878,6 @@
     ready: ready,
     thread: null,
     theme: null,
-    readOnly: [],
     read: read,
     watch: watchResource,
     invoke: invoke,

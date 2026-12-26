@@ -558,7 +558,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		Day: devTidyDay(log, opts.Dev),
 	})()
-	commandAPI := api.NewCommand(commands).WithPages(pages, st.home).WithData(plugins).WithPageReads(pageAPI)
+	commandAPI := api.NewCommand(commands).WithData(plugins).WithPageReads(pageAPI)
 	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Artifacts(), opts.Version, commandAPI, settingsAPI, st.settings)
 	// The install carried the plugins' skills over; one whose name a skill of this build
 	// takes now is reported on its plugin.

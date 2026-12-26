@@ -9,6 +9,13 @@
  * on: it gains nothing that the minute does not bound. A watch holds nothing, as it never ends.
  */
 
+/**
+ * Where a page is for the user. "covered": under something the app draws over it, such as the
+ * question for its own act, where it gets no input but keeps what its click let it do. "away":
+ * behind another tab, where what it had ends (PageGesture.reset).
+ */
+export type PageSight = "shown" | "covered" | "away";
+
 /** How long after the end of an action the next can start. The native view has the same for an input. */
 const followMs = 2000;
 /** How long after a click it is over, whatever still follows. */
@@ -74,7 +81,7 @@ export class PageGesture {
     this.state.ended = performance.now();
   }
 
-  /** The page is another one or out of sight. */
+  /** The page is another one, or behind another tab. */
   reset() {
     this.state = none();
   }

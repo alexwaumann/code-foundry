@@ -117,6 +117,9 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.read` of `layout.get`. Ember's requests are for the user and Ember alone |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `usage.get`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.read`, of `thread.list` and `terminal.list` with a `plugin` |
+| `cf.run("thread.wait", {thread})` | `cf.watch("thread.list", {thread: [id]})` until the thread is no longer busy: `verbs.md`, "A thread's turn" |
+| `cf.run` of `daemon.start`, `plugin.new`, `plugin.check`, `page.get` | Nothing: a page that runs has its app; an agent makes and checks a plugin with the CLI; the app gives a page what it needs as it opens it |
+| `cf.readOnly`, and the read verbs that `cf.run` ran without a click | Gone: `cf.run` runs a plugin's own commands, from a click, and the app's reads are `cf.read` and `cf.watch` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
 | `search.activity` | `search.list`: the `state` and `unseen` of its `items` |

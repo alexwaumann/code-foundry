@@ -31,7 +31,7 @@
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/page/previewGrant.ts.)
  *
  * Host → page:
- * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, verbs, actions, storage, refusal }`
+ * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, verbs, actions, storage, refusal }`
  * - `{ type: "cf:result", id, result }`, result a PageResult (pagelib/result.ts): `data` is the JSON
  *   of a run or an action, `message` its text; a fetch's `data` is
  *   `{ status, statusText, headers, body, url }`, whatever the status
@@ -294,8 +294,7 @@ export interface ReadyMessage {
   /** The thread the page acts for; null for a page no thread owns (allowed or not). */
   thread: { id: string; name: string } | null;
   theme: PublishedTheme;
-  readOnly: string[];
-  /** Every command's name, so the page asks for a click only for one there is: a name that is no command goes to the host, which says so. */
+  /** Every plugin command's name, so the page asks for a click only for one there is: a name that is no command goes to the host, which says so. */
   verbs: string[];
   /** The same for cf.invoke. */
   actions: string[];
@@ -314,9 +313,8 @@ export type ReadyAccess = { kind: "thread"; thread: { id: string; name: string }
 export function readyMessage(
   access: ReadyAccess,
   theme: PublishedTheme,
-  readOnly: readonly string[],
   storage: Readonly<Record<string, string>> = {},
-  verbs: readonly string[] = readOnly,
+  verbs: readonly string[] = [],
 ): ReadyMessage {
   const some = access.kind !== "none";
   return {
@@ -324,7 +322,6 @@ export function readyMessage(
     cf: 1,
     thread: access.kind === "thread" ? access.thread : null,
     theme,
-    readOnly: some ? [...readOnly].sort() : [],
     verbs: some ? [...verbs].sort() : [],
     actions: some ? [...artifactActions] : [],
     storage: some ? { ...storage } : {},
@@ -410,7 +407,7 @@ export function needsGesture(call: string): PageFailure<never> {
 
 /** The refusal of a name that is no command, whatever the gesture: the page's author guessed or misspelt it. */
 export function unknownVerb(verb: string, said?: string): PageFailure<never> {
-  const where = "cf.readOnly lists the reads, and code-foundry help the rest";
+  const where = "code-foundry command.list lists the commands, a plugin's as plugin.<name>.<command>";
   // The daemon's words, when it said why: one from before 1.0.0 has another name now.
   return failed("invalid", said ? `${said} (${where})` : `unknown command ${JSON.stringify(verb)}: ${where}`);
 }
@@ -428,6 +425,22 @@ export function runsAsOperation(name: string): PageFailure<never> | null {
   return failed("invalid", `${name} is an operation of the app and no verb for cf.run: call ${how}, with its arguments in camelCase`);
 }
 
+/** What a page uses instead of a command of the app's that cf.run ran before 1.0.0, where there is more to say than that. */
+const INSTEAD: Readonly<Record<string, string>> = {
+  "page.check": "a page has no use for it; an agent checks with the CLI",
+  "page.get": "the app gives a page what it needs as it opens it, and cf.thread says whom it acts for",
+  "plugin.secrets.list": "a plugin's secrets are its own: a self-contained page keeps its own with cfView.credentials",
+  // A page follows what it waits for rather than holding a call open for as long as a turn runs.
+  "thread.wait": 'a page follows the turn with cf.watch("thread.list", {thread: [id]}) until its status is no longer busy',
+};
+
+/** The refusal of a command of the app's in cf.run, which runs a plugin's own commands only (what cf:ready names). */
+export function appCommand(verb: string): PageFailure<never> {
+  const instead = INSTEAD[verb];
+  return failed("invalid", instead ? `${verb} is not for a page: ${instead}`
+    : `${verb} is no command that cf.run runs: it runs a plugin's own commands (plugin.<name>.<command>), and the app's are operations, for cf.invoke and cf.read`);
+}
+
 /** Where each kind of name is listed, for whoever wrote the page: no command lists the actions. */
 export const LISTED = {
   action: "the reference of the code-foundry-plugin skill lists the actions",
@@ -436,7 +449,7 @@ export const LISTED = {
 
 /** The same for cf.invoke. */
 export function unknownAction(name: string): PageFailure<never> {
-  return failed("invalid", `unknown action ${JSON.stringify(name)}: ${LISTED.action}, and cf.run runs the other commands (code-foundry command.list)`);
+  return failed("invalid", `unknown action ${JSON.stringify(name)}: ${LISTED.action}, and cf.run runs a plugin's own commands (code-foundry command.list)`);
 }
 
 /** The refusal of `yes` among a command's args, where the CLI's `--yes` would be. */

@@ -164,6 +164,36 @@ func TestCommandList(t *testing.T) {
 	}
 }
 
+// What List offers a page is what cf.run runs for it: a plugin's own commands, not the app's
+// (an operation's name, or a host verb such as plugin.secrets.list).
+func TestCommandListForAPage(t *testing.T) {
+	reg := command.NewRegistry()
+	for _, name := range []string{"plugin.notes.add", "plugin.secrets.list", "thread.archive", "daemon.start"} {
+		if err := reg.Register(command.Command{Name: name, Title: name, Category: "X", Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+			return command.Result{}, nil
+		}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func(origin v1.CallOrigin) []string {
+		res, err := NewCommand(reg).List(context.Background(), connect.NewRequest(&v1.ListCommandsRequest{Context: &v1.UiContext{Origin: origin}, IncludeUnavailable: true}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, c := range res.Msg.GetCommands() {
+			out = append(out, c.GetName())
+		}
+		return out
+	}
+	if got := names(v1.CallOrigin_CALL_ORIGIN_PAGE); len(got) != 1 || got[0] != "plugin.notes.add" {
+		t.Errorf("a page is offered %v, want only plugin.notes.add", got)
+	}
+	if got := names(v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED); len(got) != 4 {
+		t.Errorf("the window is offered %v, want all four", got)
+	}
+}
+
 // A row goes over with its call and what it gives: the GUI's keys, palette and menus read it.
 func TestCommandListHasRows(t *testing.T) {
 	reg := command.NewRegistry()
@@ -263,8 +293,7 @@ func TestCallerContext(t *testing.T) {
 		{"the app's controls", &v1.UiContext{ActiveView: "thread", ActiveThreadId: "s-1"}, v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED},
 		{"the CLI", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, command.OriginCLI},
 		{"a thread's CLI", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, command.OriginCLI},
-		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: "/p.html"}, command.OriginPage},
-		{"a page that names no file", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, command.OriginUnknown},
+		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, command.OriginPage},
 		{"a plugin", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, command.OriginPlugin},
 	}
 	for _, tt := range tests {
@@ -276,9 +305,8 @@ func TestCallerContext(t *testing.T) {
 	}
 }
 
-// The rule holds through the API: a caller that does not say who it is, or a page that does
-// not say which file it is (so its trust was never looked up), runs a write only confirmed,
-// and the question reaches the client as ConfirmationRequired.
+// The rule holds through the API: a caller that does not say who it is runs a write only
+// confirmed, and the question reaches the client as ConfirmationRequired.
 func TestInvokeAsksAnUnnamedCallerThroughTheAPI(t *testing.T) {
 	reg := command.NewRegistry()
 	ran := 0
@@ -296,9 +324,6 @@ func TestInvokeAsksAnUnnamedCallerThroughTheAPI(t *testing.T) {
 		confirmed bool
 		runs      bool
 	}{
-		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: "/p.html"}, false, true},
-		{"a page that names no file", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, false, false},
-		{"a page that names no file, confirmed", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, true, true},
 		{"no context", nil, false, false},
 		{"no origin, a thread", &v1.UiContext{ActiveThreadId: "s-1"}, false, false},
 		{"the CLI", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, false, true},

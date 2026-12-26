@@ -27,6 +27,19 @@ const acts = new WeakMap<World, ReturnType<typeof pageActs>>();
 
 /** Invoke with a page: refused anything that is not the page's, as the daemon refuses it. */
 export async function invokeForPage(world: World, req: InvokeCommandRequest, signal: AbortSignal) {
+  const page = req.page?.page;
+  try {
+    return await pageCall(world, req, signal);
+  } catch (err) {
+    // A refusal for the page's trust says what its trust is now (internal/api command.go invokePage).
+    throw page?.case === "html" ? world.pages.withAccess(resolvedPage(page.value).path, err) : err;
+  }
+}
+
+/** Invoke with a page and the page origin in its context: a page's call names its page instead (internal/api command.go). */
+export const pageOrigin = () => new ConnectError("a page's call names its page, and has no page origin", Code.InvalidArgument);
+
+async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSignal) {
   const of = acts.get(world) ?? pageActs(world);
   acts.set(world, of);
   const args = Object.keys(req.args).length > 0;

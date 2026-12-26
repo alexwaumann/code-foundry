@@ -139,10 +139,8 @@ func TestRenderPagesSkill(t *testing.T) {
 		}
 	}
 	// Reads it names are reads of cf.read and cf.watch.
-	readOnly := map[string]bool{}
 	args := map[string][]string{}
 	for _, c := range src.Commands {
-		readOnly[c.GetName()] = c.GetReadOnly()
 		args[c.GetName()] = []string{} // a verb with no args is a verb too
 		for _, a := range c.GetArgs() {
 			args[c.GetName()] = append(args[c.GetName()], a.GetName())
@@ -154,19 +152,22 @@ func TestRenderPagesSkill(t *testing.T) {
 		}
 	}
 
-	// Every cf.run in the skill calls a real verb with its real args.
+	// cf.run runs a plugin's own commands, which no build has: earlier-pages.md alone names the
+	// app's verbs that pages ran with it, each a real verb with its real args.
 	n := 0
 	for _, f := range pagesSkillFiles {
 		for _, m := range cfRun.FindAllStringSubmatch(string(files[f]), -1) {
 			n++
 			verb, obj := m[1], m[2]
+			if !strings.HasSuffix(f, "earlier-pages.md") {
+				if !strings.HasPrefix(verb, "plugin.") {
+					t.Errorf("%s: cf.run(%q) is refused: cf.run runs a plugin's own commands", f, verb)
+				}
+				continue
+			}
 			known, ok := args[verb]
 			if !ok {
 				t.Errorf("%s: cf.run(%q): no such verb", f, verb)
-				continue
-			}
-			if op, is := pageapi.Lookup(verb); is && op.Needs != pageapi.InstalledPlugin && !strings.HasSuffix(f, "earlier-pages.md") {
-				t.Errorf("%s: cf.run(%q) is refused: it is an operation", f, verb)
 				continue
 			}
 			for _, k := range argKey.FindAllStringSubmatch(obj, -1) {
@@ -177,8 +178,7 @@ func TestRenderPagesSkill(t *testing.T) {
 			}
 		}
 	}
-	// Most of what a page does is an operation now, which cf.run refuses: one call shows that the
-	// pattern still matches.
+	// earlier-pages.md's calls show that the pattern still matches.
 	if n < 1 {
 		t.Errorf("found %d cf.run calls in the pages skill; the pattern no longer matches", n)
 	}
@@ -229,47 +229,6 @@ func TestRenderPagesSkill(t *testing.T) {
 				t.Errorf("actions table: %q is not an argument of %s", a[1], cols[0])
 			}
 		}
-	}
-
-	// "Verbs pages use": each row's verbs are real, its backticked words are their args,
-	// and the marks match the registry (read: read-only; asks: a confirmation).
-	confirms := map[string]bool{}
-	for _, c := range src.Commands {
-		confirms[c.GetName()] = c.GetRequiresConfirmation()
-	}
-	// In reference/verbs.md (page-library: moved out of SKILL.md for the React skeleton).
-	verbsRef := string(files[skills.Pages+"/reference/verbs.md"])
-	_, table, _ := strings.Cut(verbsRef, "| Verb | Args |\n")
-	rows := 0
-	for _, line := range strings.Split(table, "\n") {
-		cols := strings.Split(line, " | ")
-		if len(cols) != 2 || !strings.HasPrefix(line, "| `") {
-			continue
-		}
-		rows++
-		verbs := calledIn(t, cols[0], "run")
-		var known []string
-		for _, v := range verbs {
-			if _, ok := args[v]; !ok {
-				t.Errorf("verbs table: no such verb %q", v)
-			}
-			known = append(known, args[v]...)
-			if strings.Contains(cols[0], "(read)") != readOnly[v] && len(verbs) == 1 {
-				t.Errorf("verbs table: %s marked read %v, registry %v", v, strings.Contains(cols[0], "(read)"), readOnly[v])
-			}
-			if strings.Contains(cols[0], "(asks") && !confirms[v] {
-				t.Errorf("verbs table: %s marked as asking first but has no confirmation", v)
-			}
-		}
-		for _, a := range backticked.FindAllStringSubmatch(cols[1], -1) {
-			if !slices.Contains(known, a[1]) && a[1] != "headSha" {
-				t.Errorf("verbs table: %q is not an arg of %s", a[1], cols[0])
-			}
-		}
-	}
-	// Fewer as verbs become actions, of cf.invoke's table; none would mean the pattern broke.
-	if rows == 0 {
-		t.Errorf("verbs table has %d rows", rows)
 	}
 
 	// What a page watches is a declared resource that can be watched, with fields it has.

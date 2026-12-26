@@ -114,8 +114,9 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 		if strings.Join(files, " ") != tc.files || v.RefusedFiles != tc.refused || v.Totals.Files != len(files) || v.Totals.Added != tc.added || v.SkippedNames != 0 {
 			t.Errorf("%s to %s: %q, %d refused, totals %+v", tc.base, tc.head, files, v.RefusedFiles, v.Totals)
 		}
+		named := withoutEtags(t, got)
 		for _, name := range []string{"ssh", "netrc", "aws", "token", "hard", "link", "moved"} {
-			if strings.Contains(got, name) {
+			if strings.Contains(named, name) {
 				t.Errorf("%s to %s names %s: %s", tc.base, tc.head, name, got)
 			}
 		}
@@ -123,4 +124,37 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 	if got := r.ask(t, "diff.get", `,"paths":["."]`); !strings.Contains(got, `"refusedFiles":`) {
 		t.Errorf("the whole checkout by its name: %s", got)
 	}
+}
+
+// withoutEtags is the JSON text got with every etag blanked: an etag is a random-looking word that
+// may spell a refused file's name by chance, and the names are sought in everything else.
+func withoutEtags(t *testing.T, got string) string {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal([]byte(got), &v); err != nil {
+		t.Fatalf("%s: %v", got, err)
+	}
+	var blank func(any)
+	blank = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, x := range v {
+				if strings.HasSuffix(strings.ToLower(k), "etag") {
+					v[k] = ""
+				} else {
+					blank(x)
+				}
+			}
+		case []any:
+			for _, x := range v {
+				blank(x)
+			}
+		}
+	}
+	blank(v)
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }

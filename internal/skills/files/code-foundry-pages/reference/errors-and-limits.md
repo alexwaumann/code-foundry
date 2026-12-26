@@ -31,8 +31,8 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
   - `failed`: it ran and failed: show the message, keep the rest working. A verb that ends with an
     error has its `--json` as `data` beside it.
   - `timeout`: no answer in time (`cf.run`: 60 s, `{timeout: ms}` as a third arg, 0 waits): offer a retry.
-  - `running`: an action that takes longer than the call goes on by itself (a push, a merge, a run
-    with `wait`): show it as under way and watch the read that `error` names. Offer no retry.
+  - `running`: an action that takes longer than the call goes on by itself (a push, a merge, an
+    `action.run` with `wait`): show it as under way and watch the read that `error` names. Offer no retry.
 
 A read's codes in detail: the table in the code-foundry-plugin skill's `reference/reads.md`. A
 watch that failed with `unavailable` or `timeout` tries again by itself, and one cut off from the app says so after 5 s. If it had a value that may still be right, as while the user is offline, the failure has it
@@ -46,8 +46,8 @@ get the same object as `data`: do not change it in place. So let each row of a l
 - **On screen only.** A page runs only while it is on screen: a closed viewer or
   another thread stops it, and one behind another tab or in another space is unloaded and loads
   afresh when shown (keep in `cf.storage` what should come back). An action that has begun
-  (`cf.invoke`, a `cf.run` that changes something) goes on, and the app tells the user in a toast
-  that it failed, or what it said. An open question is taken back, and a run with `wait` ends. To be told or have it done
+  (`cf.invoke`, `cf.run`) goes on, and the app tells the user in a toast
+  that it failed, or what it said. An open question is taken back. To be told or have it done
   later, that is a wake.
 - **No sign-in.** SSO and OAuth redirects fail. For an external API ask the user to paste an API
   token into a password field, keep it in `cf.storage`, send it in a header with `cf.fetch` (CORS
@@ -72,5 +72,4 @@ get the same object as `data`: do not change it in place. So let each row of a l
   Trust this page under it. Never ask the user for permissions: there are none.
 - **A trusted page no thread owns**: `cf.thread` is null, a verb runs with no thread (pass ids:
   `thread.snooze` needs `thread`).
-- **Data no resource has**: a read verb of `cf.readOnly` through `cf.run`, else the
-  service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.
+- **Data no resource has**: the service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.

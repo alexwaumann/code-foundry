@@ -439,10 +439,11 @@ function unknownActions(p: Page): string[] {
     const call = `${client}.${does}("${name}")`;
     const found = pageOperations.get(name);
     const op = found?.pluginPagesOnly ? undefined : found;
-    if (does === "run" && (client !== "cf" || p.self || !op)) continue;
+    if (does === "run" && (client !== "cf" || p.self || (!op && pluginCommandName(name)))) continue;
     let wrong: string;
-    if (does === "run") wrong = `${call} (${op?.kind === "read" ? "a read: use cf.read or cf.watch" : "an action: use cf.invoke, with its arguments in camelCase"})`;
-    else if (!op) wrong = call + (p.self ? " (no such action)" : " (no such action; a verb goes through cf.run)");
+    if (does === "run" && !op) wrong = `${call} (cf.run runs a plugin's own commands alone, plugin.<name>.<command>)`;
+    else if (does === "run") wrong = `${call} (${op?.kind === "read" ? "a read: use cf.read or cf.watch" : "an action: use cf.invoke, with its arguments in camelCase"})`;
+    else if (!op) wrong = call + (!p.self && pluginCommandName(name) ? " (no such action; a plugin's command goes through cf.run)" : " (no such action)");
     else if (op.kind === "read") wrong = `${call} (a read: use ${client}.read or ${client}.watch)`;
     else {
       const takes = Object.keys(op.args);
@@ -456,6 +457,9 @@ function unknownActions(p: Page): string[] {
   }
   return out;
 }
+
+/** pluginCommandName: spelt as a plugin's command, plugin.<name>.<command> (the host's own plugin.* verbs too). */
+const pluginCommandName = (name: string): boolean => name.startsWith("plugin.") && name.slice("plugin.".length).includes(".");
 
 function literalKeys(s: string, from: number): string[] {
   let i = skipSpace(s, from);

@@ -247,7 +247,7 @@ export function artifactActionHandlers(world: World): Handlers {
       // (internal/daemon page_thread.go).
       const thread = req.threadId && world.threads.get(req.threadId);
       const activeThreadId = thread && thread.archivedAt === null ? req.threadId : "";
-      const run = running(world, command, args, { origin: CallOrigin.PAGE, pagePath: req.path, activeThreadId }, req.yes);
+      const run = running(world, command, args, { origin: CallOrigin.PAGE, activeThreadId }, req.yes);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(document) ?? new Set<string>();
       if (calls.has(key)) throw pageReadFailed("this action is already in progress", "unavailable");

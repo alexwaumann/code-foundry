@@ -228,7 +228,7 @@ such promise.
 
 When an action of the page has succeeded, the page's watches already show what it changed by the
 time the code after the `await` runs, and React has drawn it. This goes for the methods `invoke`,
-`request` and `act` of a plugin's page, and for `cf.run` in an HTML file. So watch what an action
+`request` and `act` of a plugin's page, and for `cf.invoke` and `cf.run` in an HTML file. So watch what an action
 changes, and do not read it again, keep a copy of the new value, or wait for the watch. What the page
 got with `read` stays as it was.
 

@@ -121,6 +121,21 @@ func UnavailablePage(err error) *v1.PageAccess {
 	return &v1.PageAccess{UnavailableReason: reason}
 }
 
+// withAccess is err, a refusal of the HTML page at path, with the page's access as a detail when
+// it is refused for its trust: the window draws the page's trust card again from it.
+func (h *Page) withAccess(ctx context.Context, path string, err error) error {
+	var ce *connect.Error
+	if !errors.Is(err, page.ErrRefused) || !errors.As(err, &ce) {
+		return err
+	}
+	if a, aerr := h.store.Access(ctx, path); aerr == nil {
+		if d, derr := connect.NewErrorDetail(PageAccessProto(a)); derr == nil {
+			ce.AddDetail(d)
+		}
+	}
+	return ce
+}
+
 // pageError is a page store error as a Connect error.
 func pageError(err error) error {
 	var ce *connect.Error

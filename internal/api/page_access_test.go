@@ -20,28 +20,20 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A call from a page names the page (UiContext.page_path), and Invoke runs it only while the
-// page is trusted, whichever thread owns it. An untrusted one is PermissionDenied with the
-// page's access as a detail, whatever the GUI thought; a path that is no page is
-// PageService's error; no path is no page's call.
+// A page's call names its page, and Invoke runs it only while the page is trusted, whichever
+// thread owns it. An untrusted one is PermissionDenied with the page's access as a detail, which
+// the window draws the trust card from, whatever the GUI thought. A call that says it is a
+// page's without naming its page is refused.
 func TestInvokeChecksThePage(t *testing.T) {
 	e := newPageEnv(t)
-	reg := command.NewRegistry()
-	ran := 0
-	if err := reg.Register(command.Command{Name: "x.list", Title: "List", Category: "X", ReadOnly: true,
-		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
-			ran++
-			return command.Result{}, nil
-		}}); err != nil {
-		t.Fatal(err)
-	}
-	h := NewCommand(reg).WithPages(e.store, e.root)
+	provider := &artifactProvider{reading: make(chan context.Context, 64), finish: make(chan struct{})}
+	close(provider.finish)
+	client, _ := pageReadsOf(t, NewPage(e.store, e.root, nil).WithResources(provider))
 	for _, tc := range []struct {
 		path   string
 		code   connect.Code // 0: runs
 		detail bool
 	}{
-		{"", 0, false},
 		{"made.html", 0, false},
 		{".code-foundry/pages/t-1/own.html", 0, false},
 		{"trusted.html", 0, false},
@@ -50,21 +42,23 @@ func TestInvokeChecksThePage(t *testing.T) {
 		{"shown.html", connect.CodePermissionDenied, true},
 		{"new.html", connect.CodePermissionDenied, true},
 		{".ssh/key.html", connect.CodePermissionDenied, false},
-		{"notes.txt", connect.CodeInvalidArgument, false},
-		{"missing.html", connect.CodeNotFound, false},
+		// What is no page is refused as an untrusted one is (BeginArtifactUse).
+		{"notes.txt", connect.CodePermissionDenied, false},
+		{"missing.html", connect.CodePermissionDenied, false},
 	} {
 		path := tc.path
-		if path != "" && path[0] != '~' {
+		if path[0] != '~' {
 			path = filepath.Join(e.root, path)
 		}
-		before := ran
-		_, err := h.Invoke(context.Background(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "x.list",
-			Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: path}}))
+		_, err := client.Invoke(t.Context(), htmlRead(htmlRef(path, "", ""), "pr.list", "{}"))
 		if code := connect.CodeOf(err); (tc.code == 0) != (err == nil) || (tc.code != 0 && code != tc.code) {
 			t.Errorf("%q: %v, want code %v", tc.path, err, tc.code)
 		}
-		if want := before + map[bool]int{true: 1}[tc.code == 0]; ran != want {
-			t.Errorf("%q: ran %d times, want %d", tc.path, ran-before, want-before)
+		if read := len(provider.reading); read != map[bool]int{true: 1}[tc.code == 0] {
+			t.Errorf("%q: read %d times", tc.path, read)
+		}
+		for len(provider.reading) > 0 {
+			<-provider.reading
 		}
 		var ce *connect.Error
 		if tc.detail {
@@ -77,10 +71,21 @@ func TestInvokeChecksThePage(t *testing.T) {
 			}
 		}
 	}
-	// Without a page store the path is not checked (a daemon composed without one).
-	if _, err := NewCommand(reg).Invoke(context.Background(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "x.list",
-		Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: filepath.Join(e.root, "revoked.html")}})); err != nil {
-		t.Errorf("no page store: %v", err)
+	// A page origin with no page, as an older window sent it: refused, not taken as unnamed.
+	reg := command.NewRegistry()
+	if err := reg.Register(command.Command{Name: "x.list", Title: "List", Category: "X", ReadOnly: true,
+		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+			t.Error("ran a page origin's call")
+			return command.Result{}, nil
+		}}); err != nil {
+		t.Fatal(err)
+	}
+	page := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}
+	if _, err := NewCommand(reg).Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "x.list", Context: page})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("Invoke with a page origin: %v", err)
+	}
+	if err := NewCommand(reg).Watch(t.Context(), connect.NewRequest(&v1.WatchCommandRequest{Name: "x.list", Context: page}), nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("Watch with a page origin: %v", err)
 	}
 }
 

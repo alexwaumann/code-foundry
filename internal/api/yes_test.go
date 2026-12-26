@@ -31,8 +31,8 @@ func revertCommand(ran *atomic.Int32) command.Command {
 	}
 }
 
-// cf.run in a trusted page and what a plugin asks the user in the window are commands the window
-// invokes. A page that does not say which file it is has no say.
+// What a plugin asks the user in the window is a command the window invokes, and the plugin's
+// yes answers it. A page's yes is its act's (TestAPageActs, TestAPageRunsAPluginsCommand).
 func TestInvokeWithYes(t *testing.T) {
 	var ran atomic.Int32
 	reg := command.NewRegistry()
@@ -40,18 +40,12 @@ func TestInvokeWithYes(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := NewCommand(reg)
-	page := func(path string) *v1.UiContext {
-		return &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: path}
-	}
 	for _, tt := range []struct {
 		name string
 		ctx  *v1.UiContext
 		yes  bool
 		runs bool
 	}{
-		{"a page", page("/p.html"), true, true},
-		{"a page without it", page("/p.html"), false, false},
-		{"a page that names no file", page(""), true, false},
 		{"a plugin", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, true, true},
 		{"a plugin without it", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, false, false},
 		{"no context", nil, true, false},

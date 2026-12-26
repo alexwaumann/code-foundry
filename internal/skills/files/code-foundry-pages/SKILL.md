@@ -58,7 +58,7 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
   import { createRoot } from "react-dom/client";
   import { Button } from "@cf/ui";
   import { Archive } from "@cf/icons";
-  await cf.ready; // cf.thread and cf.readOnly are set now
+  await cf.ready; // cf.thread is set now
   function App() { /* cf.watch in an effect: react.md */ }
   createRoot(document.getElementById("root")!).render(<App />);
 </script>
@@ -74,10 +74,11 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 ```
 
 - `cf.invoke(action, args)` for actions, arguments in camelCase: `cf.invoke("thread.new", {prompt,
-  newWorktree: true})`. `cf.run(verb, flags)` for the other verbs, flags without the dashes:
-  `cf.run("thread.wait", {thread})`. Never pass `force`.
-- **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.list, thread.read, pr.get, settings.get), and the verbs in `cf.readOnly`.
-- **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
+  newWorktree: true})`. `cf.run(command, args)` for an installed plugin's own commands
+  (`plugin.<name>.<command>`). Never pass `force`. To wait for a thread's turn, watch the thread
+  (`verbs.md`, "A thread's turn").
+- **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.list, thread.read, pr.get, settings.get).
+- **Actions and plugin commands run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start all at once: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more give `unavailable`): no loop.

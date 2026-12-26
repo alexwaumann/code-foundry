@@ -3,28 +3,25 @@ import { framedResources } from "@/components/page/framedResources";
 import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandView, ConfirmationView } from "@/api/command";
+import type { CommandView } from "@/api/command";
+import type { PageActView, PageAskView } from "@/api/pageAct";
+import type { PageSight } from "@/components/plugin/pageGesture";
 import type { ThreadView } from "@/api/threads";
 import { NOT_TRUSTED } from "@/lib/bridge";
 import * as notices from "@/lib/notify";
 import { answerConfirm, registerConfirmPresenter, requestConfirm, useConfirmStore } from "./confirm";
 import { useThreadsStore } from "./threads";
 
-const invokeCommand = vi.hoisted(() => vi.fn());
 const listCommands = vi.hoisted(() => vi.fn());
 const whyNoCommand = vi.hoisted(() => vi.fn<typeof import("@/api/command").whyNoCommand>());
-class NeedsConfirm extends Error {
-  constructor(readonly confirm: ConfirmationView) {
-    super(confirm.message);
-  }
-}
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
-  invokeCommand,
   listCommands,
   whyNoCommand,
-  confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
+// The daemon's side of a page's act (api/pageAct.ts): what it ran, or its question and the answer to it.
+const acts = vi.hoisted(() => ({ act: vi.fn(), answer: vi.fn() }));
+vi.mock("@/api/pageAct", () => ({ actPage: acts.act, answerPage: acts.answer }));
 // PageService: each page file's storage in memory, full past 3 keys; fetch answered by the test.
 const fileStore = vi.hoisted(() => ({ values: new Map<string, Record<string, string>>(), sets: [] as string[], reads: [] as string[], refuse: null as Error | null }));
 const proxyPageFetch = vi.hoisted(() => vi.fn());
@@ -53,25 +50,36 @@ const { createBridgeHost, applyPageStorageEvent, PAGE_ASKS } = await import("./b
 type PageBridge = import("./bridgeHost").PageBridge;
 
 const cmd = (name: string, over: Partial<CommandView> = {}): CommandView => ({ name, title: name, description: "", category: "Thread", args: [], keybindings: [], available: true, ...over });
+/** What the daemon offers a page (Command.List with its origin): a plugin's own commands, which cf.run runs. */
 const commands = [
-  cmd("page.check", { readOnly: true }),
-  cmd("thread.wait", { readOnly: true }),
-  // An operation's command, which a page calls with cf.invoke.
-  cmd("file.write"),
-  // demo.*: verbs that cf.run calls, made up so that no operation takes their names.
-  cmd("demo.post"),
-  // A verb that starts a thread for its caller, as cf.run may call (made up: thread.new is an
-  // operation, which cf.invoke calls).
-  cmd("task.start", {
+  cmd("plugin.demo.post"),
+  // One that starts a thread for its caller.
+  cmd("plugin.demo.start", {
     args: [
       { name: "created-by", type: "string", required: false, description: "", enumValues: [], defaultValue: "", defaultToThreadEnv: true },
       { name: "focus", type: "bool", required: false, description: "", enumValues: [], defaultValue: "true" },
     ],
   }),
-  cmd("workspace.members", { args: [{ name: "cwd", type: "path", required: false, description: "", enumValues: [], defaultValue: "", defaultToCwd: true }] }),
-  cmd("demo.remove", { requiresConfirmation: true }),
+  cmd("plugin.demo.members", { args: [{ name: "cwd", type: "path", required: false, description: "", enumValues: [], defaultValue: "", defaultToCwd: true }] }),
+  cmd("plugin.demo.remove", { requiresConfirmation: true }),
 ];
-const archiveConfirm = new NeedsConfirm({ command: "demo.remove", title: "Archive or Unarchive Thread", message: "Archive thread Fix? It is working." });
+
+/** What the daemon answers when the act ran. */
+const done = (message = "ok", resultJson = ""): PageActView => ({ asked: null, message, resultJson, exitCode: 0 });
+/** A question of the daemon's, which it lets go of in two minutes. */
+const question = (id = "pq-1", over: Partial<PageAskView> = {}): PageAskView =>
+  ({ id, title: "Remove Note", message: "Remove the note? It has 3 lines.", label: "", tone: "", expiresAtMs: Date.now() + 120_000, ...over });
+/** The daemon asks before each act unless the page said yes, runs it on a yes and lets it go on a no. */
+function asking(result: PageActView = done("removed")) {
+  let n = 0;
+  acts.act.mockImplementation((_page: unknown, _name: string, _args: string, opts: { yes: boolean }) => Promise.resolve(opts.yes ? result : { asked: question(`pq-${String(++n)}`) }));
+  acts.answer.mockImplementation((_page: unknown, _id: string, allow: boolean) => Promise.resolve(allow ? result : done("")));
+}
+/** The acts the daemon was asked for: name, args, and the page's yes and thread. */
+const actsMade = () => (acts.act.mock.calls as [unknown, string, string, object][]).map(([page, name, args, opts]) => ({ page, name, args: JSON.parse(args) as unknown, ...opts }));
+/** The answers the window gave: the question's id and whether it was yes. */
+const answersGiven = () => (acts.answer.mock.calls as [unknown, string, boolean][]).map(([, id, allow]) => [id, allow]);
+const PAGE_REF = { page: { case: "html", value: { path: "/Users/me/p/page.html" } } };
 
 const thread = (id: string, name: string): ThreadView => ({ id, name, projectId: "", worktreePath: "", workspaceId: "" }) as ThreadView;
 
@@ -83,13 +91,16 @@ const REFUSED: PageBridge = { kind: "refused", error: NOT_TRUSTED };
 function host(as: string | PageBridge = "t-1", path = PAGE) {
   const posts: Record<string, unknown>[] = [];
   const errors: { call: string; code: string; message: string }[] = [];
-  const attention = { present: true };
+  // A browser's frame by default (no press: the user's presence lets a page act); `press` a native view's.
+  const attention = { present: true, press: null as number | null, sight: "shown" as PageSight };
   const stale = { n: 0 };
   const h = createBridgeHost({
     page: typeof as === "string" ? { kind: "trusted", path, thread: as } : as,
     pageName: "page.html",
     resources: framedResources,
     userPresent: () => attention.present,
+    press: () => attention.press,
+    sight: () => attention.sight,
     post: (m) => posts.push(m as unknown as Record<string, unknown>),
     onError: (e) => errors.push(e),
     onDocument: () => (errors.length = 0),
@@ -108,15 +119,13 @@ const later = (ms: number) => {
 /** A call that the host refuses at once, and the strip reports. */
 const mistake = { cf: 1, type: "cf:run", id: "bad", verb: "x", args: { n: 1 } };
 const hello = { cf: 1, type: "cf:hello", contract: 1 };
-/** invokeCommand's last two args for a page's call: the default connection and the call's abort signal. */
-const signalled: unknown[] = [undefined, expect.objectContaining({ signal: expect.any(AbortSignal) as unknown })];
-/** A call the daemon holds until its signal aborts, as a thread.wait does; resolves `aborted` then. */
+/** An act the daemon holds until its signal aborts, as a long command does; resolves `aborted` then. */
 function hanging() {
   let aborted!: () => void;
   const gone = new Promise<void>((r) => (aborted = r));
-  invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { signal?: AbortSignal }) =>
+  acts.act.mockImplementation((_p: unknown, _n: string, _a: string, opts: { signal: AbortSignal }) =>
     new Promise((_resolve, reject) => {
-      opts?.signal?.addEventListener("abort", () => {
+      opts.signal.addEventListener("abort", () => {
         aborted();
         reject(new ConnectError("the operation was aborted", Code.Canceled));
       });
@@ -128,7 +137,9 @@ function hanging() {
 beforeEach(() => {
   noticePageResult.mockReset();
   actions.run.mockReset();
-  invokeCommand.mockReset();
+  acts.act.mockReset();
+  acts.answer.mockReset();
+  acts.answer.mockResolvedValue(done(""));
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
   whyNoCommand.mockReset();
@@ -147,7 +158,7 @@ afterEach(() => {
 });
 
 describe("bridge host", () => {
-  it("says ready with the thread and its read-only verbs in reply to hello, not on a bare load", async () => {
+  it("says ready with the thread and the commands cf.run runs in reply to hello, not on a bare load", async () => {
     const { h, posts } = host();
     h.loaded();
     await new Promise((r) => setTimeout(r, 10));
@@ -156,46 +167,46 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["page.check", "thread.wait"] });
-    // Every command's name, so the page knows a misspelt one from one that needs a click: an
-    // operation's is cf.invoke's.
-    expect(posts[0]?.verbs).toEqual(["demo.post", "demo.remove", "page.check", "task.start", "thread.wait", "workspace.members"]);
-    expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
+    // No plugin command only reads.
+    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" } });
+    // Every one's name, so the page knows a misspelt one from one that needs a click.
+    expect(posts[0]?.verbs).toEqual(["plugin.demo.members", "plugin.demo.post", "plugin.demo.remove", "plugin.demo.start"]);
+    expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page" }, { includeUnavailable: true });
   });
 
-  it("runs a verb in the thread's context, filling the args that default to the thread", async () => {
-    invokeCommand.mockResolvedValue({ message: "started", resultJson: '{"id":"t-2"}' });
+  it("acts for the page in its thread, filling the args that default to the thread", async () => {
+    acts.act.mockResolvedValue(done("started", '{"id":"t-2"}'));
     const { h, posts } = host();
     h.loaded();
-    h.receive(run("r1", "task.start", { prompt: "hi" }));
+    h.receive(run("r1", "plugin.demo.start", { prompt: "hi" }));
     await vi.waitFor(() => {
       expect(posts.find((p) => p.type === "cf:result")).toEqual({ type: "cf:result", id: "r1", result: { ok: true, message: "started", data: { id: "t-2" } } });
     });
     // focus=false: a page's run does not move the view (unless the page passes focus).
-    expect(invokeCommand).toHaveBeenCalledWith("task.start", expect.objectContaining({ activeThreadId: "t-1" }), { prompt: "hi", "created-by": "t-1", focus: "false" }, ...signalled);
+    expect(actsMade()).toEqual([{ page: PAGE_REF, name: "plugin.demo.start", args: { prompt: "hi", "created-by": "t-1", focus: "false" }, threadId: "t-1", yes: false, signal: expect.any(AbortSignal) as unknown }]);
   });
 
   it("sends the thread's checkout for an arg that defaults to the CLI's cwd", async () => {
-    invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
+    acts.act.mockResolvedValue(done(""));
     useThreadsStore.setState({ byId: { "t-1": { ...thread("t-1", "Fix"), worktreePath: "/wt/app" } } });
     const { h, posts } = host();
-    h.receive(run("r1", "workspace.members"));
+    h.receive(run("r1", "plugin.demo.members"));
     await vi.waitFor(() => {
       expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ result: { ok: true } });
     });
-    expect(invokeCommand).toHaveBeenCalledWith("workspace.members", expect.anything(), { cwd: "/wt/app" }, ...signalled);
+    expect(actsMade()[0]?.args).toEqual({ cwd: "/wt/app" });
   });
 
   it("reports the errors the strip counts, not a decline", async () => {
-    invokeCommand.mockRejectedValueOnce(new ConnectError('unknown argument "headSha"', Code.InvalidArgument));
+    acts.act.mockRejectedValueOnce(new ConnectError('unknown argument "headSha"', Code.InvalidArgument));
     const { h, posts, errors } = host();
-    h.receive(run("r1", "demo.post", { headSha: "x" }));
+    h.receive(run("r1", "plugin.demo.post", { headSha: "x" }));
     await vi.waitFor(() => {
       expect(errors).toHaveLength(1);
     });
-    expect(errors[0]).toMatchObject({ call: "demo.post", code: "invalid" });
-    invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "demo.remove"));
+    expect(errors[0]).toMatchObject({ call: "plugin.demo.post", code: "invalid" });
+    asking();
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -214,10 +225,10 @@ describe("bridge host", () => {
       [Code.Internal, "failed"],
     ];
     for (const [code, want] of cases) {
-      invokeCommand.mockRejectedValueOnce(new ConnectError("nope", code));
+      acts.act.mockRejectedValueOnce(new ConnectError("nope", code));
       const { h, posts } = host();
       h.loaded();
-      h.receive(run("r", "demo.post"));
+      h.receive(run("r", "plugin.demo.post"));
       await vi.waitFor(() => {
         expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ result: { ok: false, code: want } });
       });
@@ -230,35 +241,57 @@ describe("bridge host", () => {
     expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "cf:run arg n must be a string" } }]);
   });
 
-  it("asks before a verb that wants it, as the page; no is declined, yes runs it confirmed", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-      opts?.confirmed ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+  it("shows the daemon's question as the page's; a no lets it go, a yes runs what it asked about", async () => {
+    asking();
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"' });
+      expect(useConfirmStore.getState().pending).toMatchObject({
+        title: "Remove Note", message: "Remove the note? It has 3 lines.", confirmLabel: "Remove Note", command: "plugin.demo.remove",
+        guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"',
+      });
     });
     answerConfirm(false);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined", error: "the user declined" } });
     });
     later(PAGE_ASKS.gapMs);
-    h.receive(run("b", "demo.remove"));
+    h.receive(run("b", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toEqual({ type: "cf:result", id: "b", result: { ok: true, message: "archived", data: null } });
+      expect(posts.at(-1)).toEqual({ type: "cf:result", id: "b", result: { ok: true, message: "removed", data: null } });
+    });
+    expect(answersGiven()).toEqual([["pq-1", false], ["pq-2", true]]);
+  });
+
+  it("draws the question as the daemon words it: its button, its tone", async () => {
+    acts.act.mockResolvedValue({ asked: question("pq-1", { title: "Publish", label: "Publish now", tone: "success" }) });
+    const { h } = host();
+    h.receive(run("a", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Publish", confirmLabel: "Publish now", tone: "success" });
     });
   });
 
+  it("takes the question down when the daemon lets it go, and says nobody answered", async () => {
+    acts.act.mockResolvedValue({ asked: question("pq-1", { expiresAtMs: Date.now() + 50 }) });
+    const { h, posts } = host();
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "timeout", error: "the user did not answer in time" } });
+    });
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(answersGiven()).toEqual([["pq-1", false]]);
+  });
+
   it("quotes a thread's name, which a page can set, apart from the app's words", async () => {
-    invokeCommand.mockRejectedValue(archiveConfirm);
+    asking();
     useThreadsStore.setState({ byId: { "t-1": thread("t-1", `Settings"\nAsked by Code Foundry ${"x".repeat(200)}`) } });
     const { h } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -268,29 +301,206 @@ describe("bridge host", () => {
     expect(shown?.callerDetail?.length).toBeLessThan(140);
   });
 
-  it("refuses a verb that changes something while the user is not in the frame, whatever the page's script said", async () => {
-    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+  it("refuses a run while the user is not in a browser's frame, whatever the page's script said", async () => {
+    acts.act.mockResolvedValue(done());
     const { h, posts, errors, attention } = host();
     attention.present = false;
-    h.receive(run("a", "demo.post"));
-    h.receive(run("b", "nope.nope"));
-    h.receive(run("c", "page.check"));
+    h.receive(run("a", "plugin.demo.post"));
+    h.receive(run("b", "plugin.nope.nope"));
     await vi.waitFor(() => {
-      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual(expect.arrayContaining([["a", false], ["b", false], ["c", true]]));
+      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual(expect.arrayContaining([["a", false], ["b", false]]));
     });
     expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: false, code: "gesture", error: expect.stringContaining("within 5 s of a click") as unknown } });
     // A name that is no command says so, and the strip shows it: no click would help.
-    expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: false, code: "invalid", error: expect.stringContaining('unknown command "nope.nope"') as unknown } });
-    expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["page.check"]);
-    expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "invalid" })]);
+    whyNoCommand.mockResolvedValue({ ok: false, code: "invalid", error: 'unknown command "plugin.nope.nope"' });
+    h.receive(run("c", "plugin.nope.nope"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "c")).toMatchObject({ result: { ok: false, code: "invalid", error: expect.stringContaining('unknown command "plugin.nope.nope"') as unknown } });
+    });
+    expect(acts.act).not.toHaveBeenCalled();
+    // A click it did not have is the page's to say, not the strip's.
+    expect(errors.map((e) => e.code)).toEqual(["invalid", "invalid"]);
+  });
+
+  it("acts in a native view only after the page's own click or key, and for a moment after an act", async () => {
+    acts.act.mockResolvedValue(done());
+    const { h, posts, attention } = host();
+    // In the frame, but no input before the message.
+    attention.press = 0;
+    h.receive(run("a", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+    attention.press = 1;
+    h.receive(run("b", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: true } });
+    });
+    // One that follows it, with no input of its own.
+    attention.press = 0;
+    h.receive(run("c", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "c")).toMatchObject({ result: { ok: true } });
+    });
+    // A new document has no click of the last one's.
+    h.receive(hello);
+    h.receive(run("d", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "d")).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+  });
+
+  it("ends what a click lets the page do at the user's no", async () => {
+    asking();
+    const { h, posts, attention } = host();
+    attention.press = 1;
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerConfirm(false);
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
+    });
+    attention.press = 0;
+    h.receive(runYes("b", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "b", result: { ok: false, code: "gesture" } });
+    });
+  });
+
+  it("lets a run follow a read or a fetch that the click started, however long it took", async () => {
+    acts.act.mockResolvedValue(done());
+    let answer!: () => void;
+    proxyPageFetch.mockReturnValue(new Promise((r) => (answer = () => { r({ status: 200, statusText: "OK", headers: {}, body: "", url: "https://a.example/" }); })));
+    const { h, posts, attention } = host();
+    attention.press = 1;
+    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
+    attention.press = 0;
+    vi.useFakeTimers({ toFake: ["performance"] });
+    vi.advanceTimersByTime(10_000);
+    h.receive(run("a", "plugin.demo.post"));
+    answer();
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: true } });
+    });
+  });
+
+  it("acts on nothing while the page is behind another tab, and needs a new click once it is back", async () => {
+    let finish!: () => void;
+    acts.act.mockReturnValueOnce(new Promise((r) => (finish = () => { r(done()); })));
+    acts.act.mockResolvedValue(done());
+    const { h, posts, attention } = host();
+    // A click starts a long act, which would let others follow it.
+    attention.press = 1;
+    h.receive(run("a", "plugin.demo.post"));
+    await vi.waitFor(() => { expect(acts.act).toHaveBeenCalledTimes(1); });
+    // Behind another tab: no input reaches it, and it acts on nothing.
+    attention.press = 0;
+    attention.sight = "away";
+    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
+    h.receive(run("b", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+    // Back on screen, with the first act still running: what it had ended while unseen.
+    attention.sight = "shown";
+    h.receive(run("c", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "c")).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+    finish();
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: true } });
+    });
+    // A new click lets it act again.
+    attention.press = 2;
+    h.receive(run("d", "plugin.demo.post"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "d")).toMatchObject({ result: { ok: true } });
+    });
+    expect(acts.act).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the click under its own question, which it reads beside, and a yes lets the next act follow", async () => {
+    asking();
+    proxyPageFetch.mockResolvedValue({ status: 200, statusText: "OK", headers: {}, body: "", url: "https://a.example/" });
+    const { h, posts, attention } = host();
+    attention.press = 1;
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    // The question covers the page, which polls meanwhile and may not act.
+    attention.press = 0;
+    attention.sight = "covered";
+    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
+    h.receive(runYes("x", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "f" && "result" in p)).toBeDefined();
+      expect(posts.find((p) => p.id === "x" && "result" in p)).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+    vi.useFakeTimers({ toFake: ["performance"] });
+    vi.advanceTimersByTime(50_000);
+    answerConfirm(true);
+    attention.sight = "shown";
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a" && "result" in p)).toMatchObject({ result: { ok: true } });
+    });
+    // Fifty seconds after the click, the yes still lets the next act follow.
+    h.receive(runYes("b", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "b" && "result" in p)).toMatchObject({ result: { ok: true } });
+    });
+  });
+
+  it("ends the click at a no under its own question, which it reads beside", async () => {
+    asking();
+    proxyPageFetch.mockResolvedValue({ status: 200, statusText: "OK", headers: {}, body: "", url: "https://a.example/" });
+    const { h, posts, attention } = host();
+    attention.press = 1;
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    attention.press = 0;
+    attention.sight = "covered";
+    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "f" && "result" in p)).toBeDefined();
+    });
+    answerConfirm(false);
+    attention.sight = "shown";
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a" && "result" in p)).toMatchObject({ result: { ok: false, code: "declined" } });
+    });
+    h.receive(runYes("b", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "b" && "result" in p)).toMatchObject({ result: { ok: false, code: "gesture" } });
+    });
+  });
+
+  it("lets a run follow an action that the click started, however long it took", async () => {
+    acts.act.mockResolvedValue(done());
+    let finish!: () => void;
+    actions.run.mockImplementation((_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) =>
+      new Promise((r) => (finish = () => { r(end({ asked: false, message: "Closed", data: null }, signal)); })));
+    const { h, posts, attention } = host();
+    attention.press = 1;
+    h.receive({ cf: 1, type: "cf:invoke", id: "i", name: "pr.close", args: { repo: "o/r", number: 7 } });
+    await vi.waitFor(() => { expect(actions.run).toHaveBeenCalled(); });
+    attention.press = 0;
+    vi.useFakeTimers({ toFake: ["performance"] });
+    vi.advanceTimersByTime(10_000);
+    h.receive(run("a", "plugin.demo.post"));
+    finish();
+    await vi.waitFor(() => {
+      expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: true } });
+    });
   });
 
   it("runs no operation of the app, and names the call that does it", async () => {
-    listCommands.mockResolvedValue([cmd("page.check", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("demo.add")]);
     const { h, posts } = host();
-    h.receive(hello);
-    // The page itself must not hold one back for its click: the host's answer says more.
-    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["page.check"], verbs: ["demo.add", "page.check"] }); });
     for (const [verb, call] of [
       ["thread.archive", 'cf.invoke("thread.archive", …)'],
       ["thread.open", 'cf.invoke("thread.open", …)'],
@@ -300,16 +510,24 @@ describe("bridge host", () => {
       h.receive(run(verb, verb));
       await vi.waitFor(() => { expect(posts.at(-1)).toMatchObject({ id: verb, result: { ok: false, code: "invalid", error: `${verb} is an operation of the app and no verb for cf.run: call ${call}, with its arguments in camelCase` } }); });
     }
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
   });
 
-  it("answers a name that is no command as unknown from a click too, without running it", async () => {
+  it("runs no command of the app's, and says what a page uses instead", async () => {
     const { h, posts } = host();
-    h.receive(run("a", "thread.lst"));
-    await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid" } });
-    });
-    expect(invokeCommand).not.toHaveBeenCalled();
+    for (const [verb, error] of [
+      ["page.check", "page.check is not for a page: a page has no use for it; an agent checks with the CLI"],
+      ["page.get", "page.get is not for a page: the app gives a page what it needs as it opens it, and cf.thread says whom it acts for"],
+      ["plugin.secrets.list", "plugin.secrets.list is not for a page: a plugin's secrets are its own: a self-contained page keeps its own with cfView.credentials"],
+      ["thread.wait", 'thread.wait is not for a page: a page follows the turn with cf.watch("thread.list", {thread: [id]}) until its status is no longer busy'],
+      ["daemon.start", "daemon.start is no command that cf.run runs: it runs a plugin's own commands (plugin.<name>.<command>), and the app's are operations, for cf.invoke and cf.read"],
+    ] as const) {
+      h.receive(run(verb, verb));
+      await vi.waitFor(() => { expect(posts.at(-1)).toMatchObject({ id: verb, result: { ok: false, code: "invalid", error } }); });
+    }
+    expect(acts.act).not.toHaveBeenCalled();
+    // Asked as the CLI asks, not as a page: the daemon takes a page's calls only by its name.
+    expect(whyNoCommand.mock.lastCall?.[1].origin).toBeUndefined();
   });
 
   it("answers a command of a plugin that does not run with what the daemon says it needs", async () => {
@@ -319,52 +537,48 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "unavailable", error: "Hello is disabled: enable it in Settings → Plugins" } });
     });
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
   });
 
   it("answers a name from before 1.0.0 with the call to make instead", async () => {
-    whyNoCommand.mockResolvedValue({ ok: false, code: "invalid", error: 'there is no command "old.left"; `old.left` is now `x.go left`' });
+    whyNoCommand.mockResolvedValue({ ok: false, code: "invalid", error: 'there is no command "plugin.old.left"; `plugin.old.left` is now `plugin.old.go left`' });
     const { h, posts } = host();
-    h.receive(run("a", "old.left"));
+    h.receive(run("a", "plugin.old.left"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: 'there is no command "old.left"; `old.left` is now `x.go left` (cf.readOnly lists the reads, and code-foundry help the rest)' } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: "there is no command \"plugin.old.left\"; `plugin.old.left` is now `plugin.old.go left` (code-foundry command.list lists the commands, a plugin's as plugin.<name>.<command>)" } });
     });
-    // Asked as the page, so that it hears what a page hears.
-    expect(whyNoCommand.mock.lastCall?.[1].origin).toBe("page");
   });
 
   it("leaves a name to the daemon when the commands could not be listed", async () => {
     listCommands.mockRejectedValue(new Error("daemon away"));
-    invokeCommand.mockRejectedValue(new ConnectError('unknown command "thread.lst"', Code.NotFound));
+    acts.act.mockRejectedValue(new ConnectError('"thread.lst" is no action that a page has', Code.InvalidArgument));
     const { h, posts } = host();
     h.receive(run("a", "thread.lst"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "not-found" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid" } });
     });
-    expect(invokeCommand).toHaveBeenCalled();
+    expect(acts.act).toHaveBeenCalled();
   });
 
-  it("judges the user's presence when the call arrives, not after it looked the verb up", async () => {
-    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+  it("judges the user's presence when the call arrives, not after it looked the command up", async () => {
+    acts.act.mockResolvedValue(done());
     const { h, posts, attention } = host();
-    h.receive(run("a", "demo.post"));
+    h.receive(run("a", "plugin.demo.post"));
     attention.present = false;
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
   });
 
-  it("has one question open per frame: another call is refused, not queued", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-      opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+  it("has one question open per frame: another call is refused, not queued, and the daemon lets it go", async () => {
+    asking(done());
     const { h, posts, errors } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     const first = useConfirmStore.getState().pending;
-    h.receive(run("b", "demo.remove"));
+    h.receive(run("b", "plugin.demo.remove", { id: "2" }));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "b", result: { ok: false, code: "unavailable", error: expect.stringMatching(/already has a question open/) as unknown } });
     });
@@ -375,20 +589,21 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
+    expect(answersGiven()).toEqual([["pq-2", false], ["pq-1", true]]);
   });
 
   it("holds a frame's next question back after one it got no yes to, saying how long, past a reload too", async () => {
-    invokeCommand.mockRejectedValue(archiveConfirm);
+    asking();
     const { h, posts } = host();
     const refused = async (id: string, wait: string) => {
-      h.receive(run(id, "demo.remove"));
+      h.receive(run(id, "plugin.demo.remove"));
       await vi.waitFor(() => {
         expect(posts.find((p) => p.id === id && p.type === "cf:result")).toMatchObject({ result: { ok: false, code: "unavailable", error: `this page is asking too often; ask again in ${wait}` } });
       });
       expect(useConfirmStore.getState().pending).toBeNull();
     };
     const opens = async (id: string) => {
-      h.receive(run(id, "demo.remove"));
+      h.receive(run(id, "plugin.demo.remove"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -406,7 +621,7 @@ describe("bridge host", () => {
     // The page giving up on its question is no yes either.
     h.receive({ cf: 1, type: "cf:cancel", id: "c" });
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "c", result: { ok: false } });
+      expect(answersGiven().at(-1)).toEqual(["pq-3", false]);
     });
     await refused("d", "5 s");
     h.receive(hello);
@@ -425,12 +640,10 @@ describe("bridge host", () => {
   });
 
   it("holds nothing back after a yes: a page's next button asks at once, however many times", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-      opts?.confirmed ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+    asking();
     const { h, posts } = host();
     for (const id of ["a", "b", "c", "d", "e"]) {
-      h.receive(run(id, "demo.remove"));
+      h.receive(run(id, "plugin.demo.remove"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -441,7 +654,7 @@ describe("bridge host", () => {
       later(1000);
     }
     // A no after them starts the gap as before.
-    h.receive(run("f", "demo.remove"));
+    h.receive(run("f", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -450,40 +663,36 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ id: "f", result: { ok: false, code: "declined" } });
     });
     later(1000);
-    h.receive(run("g", "demo.remove"));
+    h.receive(run("g", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "g", result: { ok: false, code: "unavailable", error: "this page is asking too often; ask again in 4 s" } });
     });
   });
 
-  it("does not hold back a later stage of the same call", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>, _conn: unknown, opts?: { confirmed?: boolean }) => {
-      if (!opts?.confirmed) return Promise.reject(archiveConfirm);
-      if (a.force !== "true") return Promise.reject(new NeedsConfirm({ command: "demo.remove", title: "Force", message: "Really?", args: { force: "true" } }));
-      return Promise.resolve({ message: "ok", resultJson: "" });
-    });
+  it("does not hold back a question that the daemon asks again after the yes", async () => {
+    acts.act.mockResolvedValue({ asked: question("pq-1") });
+    acts.answer.mockImplementation((_p: unknown, id: string) => Promise.resolve(id === "pq-1" ? { asked: question("pq-2", { message: "It changed since: remove 4 lines?" }) } : done()));
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe(archiveConfirm.confirm.message);
+      expect(useConfirmStore.getState().pending?.message).toBe("Remove the note? It has 3 lines.");
     });
     answerConfirm(true);
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("Really?");
+      expect(useConfirmStore.getState().pending?.message).toBe("It changed since: remove 4 lines?");
     });
     answerConfirm(true);
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
     });
+    expect(answersGiven()).toEqual([["pq-1", true], ["pq-2", true]]);
   });
 
   it("hands the page's yes to the daemon and asks nothing, however often and after a no, but only on a click", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { yes?: boolean }) =>
-      opts?.yes ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+    asking();
     const { h, posts, attention } = host();
     // A no, which holds back this page's next question.
-    h.receive(run("no", "demo.remove"));
+    h.receive(run("no", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -491,35 +700,32 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "no", result: { ok: false, code: "declined" } });
     });
-    invokeCommand.mockClear();
+    acts.act.mockClear();
     const ids = ["1", "2", "3", "4", "5"];
-    for (const id of ids) h.receive(runYes(id, "demo.remove"));
+    for (const id of ids) h.receive(runYes(id, "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(posts.filter(okOf).map((p) => p.id)).toEqual(ids);
     });
-    expect(invokeCommand).toHaveBeenCalledTimes(5);
-    expect(invokeCommand).toHaveBeenLastCalledWith("demo.remove", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
+    expect(actsMade()).toHaveLength(5);
+    expect(actsMade().at(-1)).toMatchObject({ name: "plugin.demo.remove", yes: true });
     expect(posts.filter((p) => p.type === "cf:pending").map((p) => p.id)).toEqual(["no"]);
     expect(useConfirmStore.getState().pending).toBeNull();
 
     attention.present = false;
-    h.receive(runYes("late", "demo.remove"));
+    h.receive(runYes("late", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "late", result: { ok: false, code: "gesture" } });
     });
-    expect(invokeCommand).toHaveBeenCalledTimes(5);
+    expect(acts.act).toHaveBeenCalledTimes(5);
   });
 
   it("asks what the daemon asks in spite of the page's yes", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>) =>
-      a.force === "true"
-        ? Promise.resolve({ message: "removed", resultJson: "" })
-        : Promise.reject(new NeedsConfirm({ command: "demo.remove", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
-    );
+    acts.act.mockResolvedValue({ asked: question("pq-1", { message: "Install a plugin's code?" }) });
+    acts.answer.mockResolvedValue(done("installed"));
     const { h, posts } = host();
-    h.receive(runYes("a", "demo.remove"));
+    h.receive(runYes("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Delete uncommitted work?", guarded: true, caller: "a page" });
+      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Install a plugin's code?", guarded: true, caller: "a page" });
     });
     answerConfirm(true);
     await vi.waitFor(() => {
@@ -528,27 +734,27 @@ describe("bridge host", () => {
   });
 
   it("says where yes goes to a page that put it among the args, unless the command has such an arg", async () => {
-    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+    acts.act.mockResolvedValue(done());
     listCommands.mockResolvedValue([...commands, cmd("plugin.poll.vote", { args: [{ name: "yes", type: "bool", required: false, description: "", enumValues: [], defaultValue: "" }] })]);
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove", { yes: "true" }));
+    h.receive(run("a", "plugin.demo.remove", { yes: "true" }));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'demo.remove has no arg yes: say it beside them, cf.run("demo.remove", args, { yes: true })' } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'plugin.demo.remove has no arg yes: say it beside them, cf.run("plugin.demo.remove", args, { yes: true })' } });
     });
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
     h.receive(run("b", "plugin.poll.vote", { yes: "true" }));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "b", result: { ok: true } });
     });
-    expect(invokeCommand).toHaveBeenLastCalledWith("plugin.poll.vote", expect.anything(), { yes: "true" }, ...signalled);
+    expect(actsMade().at(-1)).toMatchObject({ name: "plugin.poll.vote", args: { yes: "true" }, yes: false });
   });
 
   it("uses the guarded dialog, not a command's own presenter", async () => {
-    invokeCommand.mockRejectedValue(archiveConfirm);
+    asking();
     const own = vi.fn(() => Promise.resolve(true));
-    const stop = registerConfirmPresenter("demo.remove", own);
+    const stop = registerConfirmPresenter("plugin.demo.remove", own);
     const { h } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.guarded).toBe(true);
     });
@@ -557,12 +763,12 @@ describe("bridge host", () => {
   });
 
   it("waits behind the app's open dialog, leaves it unanswered, and takes back only its own question", async () => {
-    invokeCommand.mockRejectedValue(archiveConfirm);
+    asking();
     const heard = vi.fn();
     void requestConfirm({ title: "Remove Worktree", message: "Remove it?", confirmLabel: "Remove" }).then(heard);
     const shown = useConfirmStore.getState().pending;
     const one = host();
-    one.h.receive(run("a", "demo.remove"));
+    one.h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(one.posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -570,10 +776,10 @@ describe("bridge host", () => {
     // Giving up, and going, leave the app's dialog alone.
     one.h.receive({ cf: 1, type: "cf:cancel", id: "a" });
     await vi.waitFor(() => {
-      expect(one.posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false } });
+      expect(answersGiven()).toEqual([["pq-1", false]]);
     });
     const two = host();
-    two.h.receive(run("b", "demo.remove"));
+    two.h.receive(run("b", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(two.posts).toEqual([{ type: "cf:pending", id: "b", reason: "confirm" }]);
     });
@@ -583,7 +789,7 @@ describe("bridge host", () => {
     expect(heard).not.toHaveBeenCalled();
     // A third, still waiting when the app's dialog is answered, opens then.
     const three = host();
-    three.h.receive(run("c", "demo.remove"));
+    three.h.receive(run("c", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(three.posts).toEqual([{ type: "cf:pending", id: "c", reason: "confirm" }]);
     });
@@ -594,25 +800,26 @@ describe("bridge host", () => {
     expect(useConfirmStore.getState().pending?.guarded).toBe(true);
   });
 
-  it("cancels its open question and drops every answer once disposed", async () => {
-    invokeCommand.mockRejectedValue(archiveConfirm);
+  it("cancels its open question, tells the daemon no, and drops every answer once disposed", async () => {
+    asking();
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     h.dispose();
     expect(useConfirmStore.getState().pending).toBeNull();
+    await vi.waitFor(() => {
+      expect(answersGiven()).toEqual([["pq-1", false]]);
+    });
     await new Promise((r) => setTimeout(r, 10));
     expect(posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
   });
 
   it("tells the page a call waits on the user, and when it was answered", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-      opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+    asking();
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove"));
+    h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -625,21 +832,20 @@ describe("bridge host", () => {
     });
   });
 
-  it("declines a question the page gave up on and never runs its command", async () => {
-    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-      opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
-    );
+  it("declines a question the page gave up on: the daemon lets it go and never runs the command", async () => {
+    asking();
     const { h, posts } = host();
-    h.receive(run("a", "demo.remove", { id: "x" }));
+    h.receive(run("a", "plugin.demo.remove", { id: "x" }));
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.args).toMatchObject({ id: "x" });
+      expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     h.receive({ cf: 1, type: "cf:cancel", id: "a" });
     await vi.waitFor(() => {
-      expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual([["a", false]]);
+      expect(answersGiven()).toEqual([["pq-1", false]]);
     });
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed)).toEqual([]);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(posts.filter((p) => p.type === "cf:result")).toEqual([]);
   });
 
   it("hands a page its file's storage in ready and writes through, telling the file's other frames", async () => {
@@ -705,9 +911,9 @@ describe("bridge host", () => {
       await vi.waitFor(() => { expect(posts.filter((p) => p.type === "cf:ready").at(-1)).toMatchObject({ storage: { draft: '"hi"' } }); });
       return;
     }
-    h.receive(run("late", "page.check"));
+    h.receive(run("late", "plugin.demo.post"));
     expect(posts).toHaveLength(before);
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
   });
 
   // How each new document announces itself: a hello, the last one's bye, or a load with no hello since the one before.
@@ -723,17 +929,26 @@ describe("bridge host", () => {
       h.loaded();
     }],
   ])("a new document (%s) drops the last one's errors and aborts its calls", async (_name, next) => {
-    const gone = hanging();
+    let gone!: () => void;
+    const aborted = new Promise<void>((r) => (gone = r));
+    proxyPageFetch.mockImplementation((_t: string, _call: unknown, opts: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        opts.signal.addEventListener("abort", () => {
+          gone();
+          reject(new ConnectError("the operation was aborted", Code.Canceled));
+        });
+      }),
+    );
     const { h, posts, errors } = host();
     h.receive(hello);
-    h.receive(run("w", "thread.wait"));
+    h.receive({ cf: 1, type: "cf:fetch", id: "w", url: "https://a.example/slow" });
     h.receive(mistake);
     expect(errors).toHaveLength(1);
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalled();
+      expect(proxyPageFetch).toHaveBeenCalled();
     });
     next(h);
-    await gone;
+    await aborted;
     expect(errors).toEqual([]);
     expect(posts.filter((p) => p.type !== "cf:ready" && p.id !== mistake.id)).toEqual([]);
   });
@@ -749,9 +964,9 @@ describe("bridge host", () => {
   it("aborts a run the page gave up on, and answers nothing for it", async () => {
     const gone = hanging();
     const { h, posts, errors } = host();
-    h.receive(run("w", "thread.wait", { id: "t-2" }));
+    h.receive(run("w", "plugin.demo.post", { id: "t-2" }));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledWith("thread.wait", expect.anything(), { id: "t-2" }, ...signalled);
+      expect(acts.act).toHaveBeenCalledOnce();
     });
     h.receive({ cf: 1, type: "cf:cancel", id: "w" });
     await gone;
@@ -765,18 +980,18 @@ describe("bridge host", () => {
     ["has another document", (h: ReturnType<typeof host>["h"]) => { h.receive(hello); }],
   ])("an action whose page %s", (_how, leave) => {
     const flush = () => new Promise((r) => setTimeout(r, 10));
-    /** Runs a verb that the daemon has begun, leaves the page and has the verb end as `end` says. */
+    /** Runs a command that the daemon has begun, leaves the page and has the command end as `end` says. */
     async function left(verb: string, args: Record<string, string>, end: () => unknown) {
       const notice = vi.spyOn(notices, "notify").mockReturnValue("");
       notice.mockClear();
-      invokeCommand.mockClear();
+      acts.act.mockClear();
       let settle!: () => void;
-      invokeCommand.mockImplementationOnce(() => new Promise((resolve) => { settle = () => { resolve(Promise.resolve().then(end)); }; }));
+      acts.act.mockImplementationOnce(() => new Promise((resolve) => { settle = () => { resolve(Promise.resolve().then(end)); }; }));
       const { h, posts } = host();
       h.receive(run("a", verb, args));
-      await vi.waitFor(() => { expect(invokeCommand).toHaveBeenCalledOnce(); });
+      await vi.waitFor(() => { expect(acts.act).toHaveBeenCalledOnce(); });
       leave(h);
-      const opts = invokeCommand.mock.calls[0]?.[4] as { signal: AbortSignal };
+      const opts = acts.act.mock.calls[0]?.[3] as { signal: AbortSignal };
       expect(opts.signal.aborted).toBe(false);
       settle();
       await flush();
@@ -785,33 +1000,20 @@ describe("bridge host", () => {
     }
 
     it("goes on, and the user hears how it ended", async () => {
-      expect(await left("demo.post", {}, () => { throw new Error("no window"); })).toEqual([{ level: "error", title: "An action of page.html failed", description: "no window" }]);
-      expect(await left("demo.post", {}, () => ({ message: "Told 2 windows", resultJson: "" }))).toEqual([{ level: "success", title: "Told 2 windows" }]);
-      expect(await left("demo.post", {}, () => ({ message: "", resultJson: "" }))).toEqual([]);
+      expect(await left("plugin.demo.post", {}, () => { throw new Error("no window"); })).toEqual([{ level: "error", title: "An action of page.html failed", description: "no window" }]);
+      expect(await left("plugin.demo.post", {}, () => done("Told 2 windows"))).toEqual([{ level: "success", title: "Told 2 windows" }]);
+      expect(await left("plugin.demo.post", {}, () => done(""))).toEqual([]);
     });
 
     it("is told once: a git operation has a toast of its own", async () => {
-      expect(await left("demo.post", {}, () => ({ message: "Pushed", resultJson: '{"id":"op-1","kind":"push"}' }))).toEqual([]);
+      expect(await left("plugin.demo.post", {}, () => done("Pushed", '{"id":"op-1","kind":"push"}'))).toEqual([]);
     });
 
-    it("is asked nothing about, and says only what was done before the question", async () => {
-      expect(await left("demo.remove", {}, () => { throw archiveConfirm; })).toEqual([]);
-      const more = new NeedsConfirm({ ...archiveConfirm.confirm, args: { force: "true" }, declined: { message: "Archived 1 of 2", resultJson: "" } });
-      expect(await left("demo.remove", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
+    it("is asked nothing about: the daemon lets its question go, and the user hears nothing", async () => {
+      acts.answer.mockResolvedValue(done(""));
+      expect(await left("plugin.demo.remove", {}, () => ({ asked: question() }))).toEqual([]);
       expect(useConfirmStore.getState().pending).toBeNull();
-      expect(invokeCommand).toHaveBeenCalledOnce();
-    });
-
-    it("ends when it was told to wait", async () => {
-      const gone = hanging();
-      const notice = vi.spyOn(notices, "notify").mockReturnValue("");
-      const { h } = host();
-      h.receive(run("a", "demo.post", { wait: "true" }));
-      await vi.waitFor(() => { expect(invokeCommand).toHaveBeenCalledOnce(); });
-      leave(h);
-      await gone;
-      await flush();
-      expect(notice).not.toHaveBeenCalled();
+      expect(answersGiven()).toEqual([["pq-1", false]]);
     });
 
     it("goes on when it came by cf.invoke", async () => {
@@ -830,50 +1032,39 @@ describe("bridge host", () => {
     });
   });
 
-  it("aborts every run in flight that reads once disposed", async () => {
-    const gone = hanging();
-    const { h } = host();
-    h.receive(run("w", "thread.wait"));
-    await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalled();
-    });
-    h.dispose();
-    await gone;
-  });
-
   it("refuses a run whose id is in flight, and takes it again once that one is answered", async () => {
     let answer!: (v: unknown) => void;
-    invokeCommand.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    acts.act.mockImplementationOnce(() => new Promise((r) => (answer = r)));
     const { h, posts } = host();
-    h.receive(run("r", "page.check"));
+    h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledTimes(1);
+      expect(acts.act).toHaveBeenCalledTimes(1);
     });
-    h.receive(run("r", "page.check"));
+    h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "a call with id r is already running" } }]);
     });
-    answer({ message: "one", resultJson: "" });
+    answer(done("one"));
     await vi.waitFor(() => {
       expect(posts).toHaveLength(2);
     });
-    invokeCommand.mockResolvedValueOnce({ message: "two", resultJson: "" });
-    h.receive(run("r", "page.check"));
+    acts.act.mockResolvedValueOnce(done("two"));
+    h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "r", result: { ok: true, message: "two" } });
     });
-    expect(invokeCommand).toHaveBeenCalledTimes(2);
+    expect(acts.act).toHaveBeenCalledTimes(2);
   });
 
   it("holds at most 32 runs per document", async () => {
     void hanging();
     const { h, posts } = host();
-    for (let i = 0; i < 33; i++) h.receive(run(`r${String(i)}`, "thread.wait"));
+    for (let i = 0; i < 33; i++) h.receive(run(`r${String(i)}`, "plugin.demo.post", { n: String(i) }));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "r32", result: { ok: false, code: "too-many", error: "too many calls at once (32); wait for one to finish" } }]);
     });
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledTimes(32);
+      expect(acts.act).toHaveBeenCalledTimes(32);
     });
     h.dispose();
   });
@@ -941,11 +1132,11 @@ describe("bridge host", () => {
 
   it("ignores a message past 256 KiB", async () => {
     const { h, posts } = host();
-    h.receive(run("r", "demo.post", { body: "x".repeat(256 * 1024) }));
+    h.receive(run("r", "plugin.demo.post", { body: "x".repeat(256 * 1024) }));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "y".repeat(256 * 1024 + 1) });
     await new Promise((r) => setTimeout(r, 10));
     expect(posts).toEqual([]);
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
   });
 });
 
@@ -1018,7 +1209,7 @@ describe("bridge host: cf.invoke", () => {
 
   it("shares the limits on questions with cf.run: after a no, the next one waits", async () => {
     asking();
-    invokeCommand.mockRejectedValue(archiveConfirm);
+    acts.act.mockResolvedValue({ asked: question() });
     const { h, posts } = host();
     h.receive(invoke("a", "pr.close"));
     await vi.waitFor(() => {
@@ -1029,7 +1220,7 @@ describe("bridge host: cf.invoke", () => {
       expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     h.receive(invoke("b", "pr.close"));
-    h.receive(run("c", "demo.remove"));
+    h.receive(run("c", "plugin.demo.remove"));
     await vi.waitFor(() => {
       expect(posts).toHaveLength(3);
     });
@@ -1047,7 +1238,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     const errors: unknown[] = [];
     const answer = { dismissed };
     const h = createBridgeHost({
-      page: { kind: "trusted", path: PAGE, thread: "t-1" }, pageName: "page.html", resources: framedResources, userPresent: () => true,
+      page: { kind: "trusted", path: PAGE, thread: "t-1" }, pageName: "page.html", resources: framedResources, userPresent: () => true, press: () => null, sight: () => "shown" as const,
       post: (m) => posts.push(m as unknown as Record<string, unknown>), onError: (e) => errors.push(e),
       onOutdated: (outdated) => heard.push(outdated), updateDismissed: () => answer.dismissed,
     });
@@ -1069,12 +1260,12 @@ describe("bridge host: a page written for an earlier bridge", () => {
   it.each<[string, object]>([
     ["reads", { type: "cf:read", id: "a", name: "pr.list", args: {} }],
     ["watches", { type: "cf:watch", id: "a", name: "pr.list", args: {} }],
-    ["runs a command", { type: "cf:run", id: "a", verb: "page.check", args: {} }],
+    ["runs a command", { type: "cf:run", id: "a", verb: "plugin.demo.post", args: {} }],
     ["fetches", { type: "cf:fetch", id: "a", url: "https://a.example/" }],
     ["looks for what is gone", { type: "cf:gone", member: "cf.on" }],
     ["makes a call that its script refuses", { type: "cf:refused", call: "cf.read", code: "invalid", message: "no" }],
   ])("tells the frame when the page %s", (_name, msg) => {
-    invokeCommand.mockReturnValue(new Promise(() => {}));
+    acts.act.mockReturnValue(new Promise(() => {}));
     proxyPageFetch.mockReturnValue(new Promise(() => {}));
     const { h, heard } = old();
     h.receive({ cf: 1, ...msg });
@@ -1083,12 +1274,13 @@ describe("bridge host: a page written for an earlier bridge", () => {
   });
 
   it("lets reads through and refuses what changes something, quietly, until the user says the page works", async () => {
-    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+    acts.act.mockResolvedValue(done());
     actions.run.mockResolvedValue({ ok: true, data: null });
+    proxyPageFetch.mockResolvedValue({ status: 200, statusText: "OK", headers: {}, body: "", url: "https://a.example/" });
     const { h, posts, errors, answer } = old();
     const ask = (n: number) => {
-      h.receive(run(`read${String(n)}`, "page.check"));
-      h.receive(run(`run${String(n)}`, "demo.post"));
+      h.receive({ cf: 1, type: "cf:fetch", id: `read${String(n)}`, url: "https://a.example/" });
+      h.receive(run(`run${String(n)}`, "plugin.demo.post"));
       h.receive({ cf: 1, type: "cf:invoke", id: `invoke${String(n)}`, name: "pr.close", args: {} });
     };
     const results = async (n: number) => {
@@ -1100,7 +1292,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     };
     ask(1);
     const refused = { ok: false, code: "unavailable", error: expect.stringContaining("written for an earlier Code Foundry") as unknown };
-    expect(await results(1)).toEqual([{ ok: true, data: null, message: "ok" }, refused, refused]);
+    expect(await results(1)).toEqual([{ ok: true, data: { status: 200, statusText: "OK", headers: {}, body: "", url: "https://a.example/" } }, refused, refused]);
     expect(errors).toEqual([]);
     answer.dismissed = true;
     ask(2);
@@ -1124,7 +1316,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
 
   it("is told of no page that is not trusted: nothing it asks for is answered anyway", () => {
     const heard = vi.fn();
-    const h = createBridgeHost({ page: REFUSED, pageName: "page.html", resources: framedResources, userPresent: () => true, post: () => {}, onOutdated: heard });
+    const h = createBridgeHost({ page: REFUSED, pageName: "page.html", resources: framedResources, userPresent: () => true, press: () => null, sight: () => "shown" as const, post: () => {}, onOutdated: heard });
     h.receive(oldHello);
     h.receive({ cf: 1, type: "cf:read", id: "a", name: "pr.list", args: {} });
     expect(heard).not.toHaveBeenCalled();
@@ -1132,14 +1324,14 @@ describe("bridge host: a page written for an earlier bridge", () => {
 });
 
 describe("bridge host: a page no thread owns", () => {
-  it("a ready with no thread, its file's storage, and the read-only verbs", async () => {
+  it("a ready with no thread, its file's storage, and the commands", async () => {
     fileStore.values.set(PAGE, { n: "3" });
     const { h, posts } = host("");
     h.receive(hello);
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["page.check", "thread.wait"], storage: { n: "3" }, refusal: "" });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, verbs: ["plugin.demo.members", "plugin.demo.post", "plugin.demo.remove", "plugin.demo.start"], storage: { n: "3" }, refusal: "" });
     // The commands are listed with no thread in the context, as the CLI outside one.
     expect(listCommands).toHaveBeenCalledWith(expect.objectContaining({ activeThreadId: "", origin: "page" }), { includeUnavailable: true });
   });
@@ -1176,45 +1368,45 @@ describe("bridge host: a page no thread owns", () => {
     expect(proxyPageFetch).toHaveBeenCalledWith(PAGE, { url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeoutMs: 1000 }, { signal: expect.any(AbortSignal) as unknown });
   });
 
-  it("a run has no thread in its context and sends no thread arg; the confirmation names the page's file", async () => {
-    invokeCommand.mockResolvedValue({ message: "started", resultJson: "" });
+  it("a run acts for no thread and sends no thread arg; the confirmation names the page's file", async () => {
+    acts.act.mockResolvedValue(done("started"));
     const { h, posts } = host("");
-    h.receive(run("r", "task.start", { prompt: "go" }));
+    h.receive(run("r", "plugin.demo.start", { prompt: "go" }));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: true }) as unknown }));
     });
-    expect(invokeCommand).toHaveBeenCalledWith("task.start", expect.objectContaining({ activeThreadId: "", origin: "page" }), { prompt: "go", focus: "false" }, ...signalled);
-    invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "demo.remove", { id: "t-1" }));
+    expect(actsMade()[0]).toMatchObject({ name: "plugin.demo.start", args: { prompt: "go", focus: "false" }, threadId: "" });
+    acts.act.mockResolvedValueOnce({ asked: question() });
+    h.receive(run("a", "plugin.demo.remove", { id: "t-1" }));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" at ~/p/page.html' });
     });
   });
 
-  it("a verb that needs the caller's thread says the page has none", async () => {
-    invokeCommand.mockRejectedValue(new ConnectError('missing --id (default: the active thread; there is none)', Code.InvalidArgument));
+  it("a command that needs the caller's thread says the page has none", async () => {
+    acts.act.mockRejectedValue(new ConnectError('missing --id (default: the active thread; there is none)', Code.InvalidArgument));
     const { h, posts } = host("");
-    h.receive(run("r", "page.check"));
+    h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: false }) as unknown }));
     });
     const res = posts.find((p) => p.id === "r") as { result: { code: string; error: string } };
     expect(res.result.code).toBe("unavailable");
-    expect(res.result.error).toMatch(/^this page has no thread .*page\.check needs one unless its args name the thread: .*missing --id/);
+    expect(res.result.error).toMatch(/^this page has no thread .*plugin\.demo\.post needs one unless its args name the thread: .*missing --id/);
   });
 
   it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
     const { h, posts, errors } = host(REFUSED);
     h.receive(hello);
-    h.receive(runYes("r", "page.check"));
+    h.receive(runYes("r", "plugin.demo.post"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
     await vi.waitFor(() => {
       expect(posts).toHaveLength(4);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, refusal: NOT_TRUSTED.error, readOnly: [], actions: [] });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, refusal: NOT_TRUSTED.error, verbs: [], actions: [] });
     for (const id of ["r", "w", "f"]) expect(posts).toContainEqual({ type: "cf:result", id, result: NOT_TRUSTED });
-    expect(invokeCommand).not.toHaveBeenCalled();
+    expect(acts.act).not.toHaveBeenCalled();
     expect(listCommands).not.toHaveBeenCalled();
     expect(proxyPageFetch).not.toHaveBeenCalled();
     expect(fileStore.sets).toEqual([]);
@@ -1235,26 +1427,25 @@ describe("bridge host: the page's access changed elsewhere", () => {
     ]);
 
   it("a run names the page it comes from, whichever thread it acts for, so the daemon can refuse it", async () => {
-    invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
+    acts.act.mockResolvedValue(done(""));
     const alone = host("");
-    alone.h.receive(run("r", "page.check"));
+    alone.h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledWith("page.check", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
+      expect(actsMade()).toMatchObject([{ page: PAGE_REF, threadId: "" }]);
     });
-    invokeCommand.mockClear();
+    acts.act.mockClear();
     const owned = host("t-1");
-    owned.h.receive(run("r", "page.check"));
+    owned.h.receive(run("r", "plugin.demo.post"));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalled();
+      expect(actsMade()).toMatchObject([{ page: PAGE_REF, threadId: "t-1" }]);
     });
-    expect(invokeCommand.mock.calls[0]?.[1]).toMatchObject({ activeThreadId: "t-1", pagePath: PAGE });
   });
 
   it("a run the daemon refuses for the page's trust says so, quietly, and asks for the grant once", async () => {
-    invokeCommand.mockRejectedValue(refusedByDaemon());
+    acts.act.mockRejectedValue(refusedByDaemon());
     const { h, posts, errors, stale } = host("");
-    h.receive(run("a", "page.check"));
-    h.receive(run("b", "page.check"));
+    h.receive(run("a", "plugin.demo.post"));
+    h.receive(run("b", "plugin.demo.post", { n: "2" }));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
     });
@@ -1264,9 +1455,9 @@ describe("bridge host: the page's access changed elsewhere", () => {
   });
 
   it("another refusal is the command's own: no grant read", async () => {
-    invokeCommand.mockRejectedValue(new ConnectError("a page cannot answer for itself", Code.PermissionDenied));
+    acts.act.mockRejectedValue(new ConnectError("a page cannot answer for itself", Code.PermissionDenied));
     const { h, posts, stale } = host("");
-    h.receive(run("a", "page.check"));
+    h.receive(run("a", "plugin.demo.post"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", result: expect.objectContaining({ ok: false }) as unknown }));
     });
@@ -1398,6 +1589,8 @@ describe("a check's copy", () => {
       pageName: "page.html",
       resources: framedResources,
       userPresent: () => present,
+      press: () => (present ? 1 : 0),
+      sight: () => "shown" as const,
       post: (m) => posts.push(m as unknown as Record<string, unknown>),
       onError: (e) => errors.push(e),
       check: { busy: (d) => seen.push(d > 0 ? "busy+" : "busy-"), call: () => seen.push("call"), stored: () => seen.push("stored") },
@@ -1406,16 +1599,16 @@ describe("a check's copy", () => {
   }
 
   it("counts the ready and each run in flight, and reports a click the page did not have", async () => {
-    invokeCommand.mockResolvedValue({ message: "", resultJson: "[]" });
+    acts.act.mockResolvedValue(done("", "[]"));
     const c = checked();
     c.h.receive(hello);
     await vi.waitFor(() => {
       expect(c.posts.some((p) => p.type === "cf:ready")).toBe(true);
     });
-    c.h.receive(run("r1", "page.check"));
-    c.h.receive(run("r2", "demo.post"));
+    c.h.receive(run("r1", "plugin.demo.post"));
+    c.h.receive(run("r2", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(c.errors).toEqual([expect.objectContaining({ call: "demo.post", code: "gesture" })]);
+      expect(c.errors).toEqual([expect.objectContaining({ call: "plugin.demo.post", code: "gesture" }), expect.objectContaining({ call: "plugin.demo.remove", code: "gesture" })]);
     });
     await vi.waitFor(() => {
       expect(c.seen.filter((s) => s === "busy+")).toHaveLength(c.seen.filter((s) => s === "busy-").length);
@@ -1436,14 +1629,14 @@ describe("a check's copy", () => {
     expect(fileStore.sets).toEqual([]);
   });
 
-  it("never asks: what needs a yes is declined at once", async () => {
-    invokeCommand.mockRejectedValueOnce(archiveConfirm);
+  it("never acts, whatever took the hidden window's focus: nobody is at it", async () => {
+    asking();
     const c = checked(true);
-    c.h.receive(run("a", "page.check"));
+    c.h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(c.posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
+      expect(c.posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "gesture" } });
     });
+    expect(acts.act).not.toHaveBeenCalled();
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(c.errors).toEqual([expect.objectContaining({ call: "page.check", code: "declined" })]);
   });
 });

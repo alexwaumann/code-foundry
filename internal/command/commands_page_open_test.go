@@ -54,7 +54,7 @@ func TestPageOpen(t *testing.T) {
 		{name: "no window open", args: map[string]string{"path": "/wt/welcome.html"}, files: page("/wt/welcome.html", bridged), noWindow: true,
 			wantParams: map[string]string{"path": "/wt/welcome.html", "project": "r1", "base": "/wt", "page": "1"}, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; no app window is open"},
 		{name: "cf.* without the bridge warns", args: map[string]string{"path": "/wt/p.html"},
-			files:      page("/wt/p.html", `<link rel="stylesheet" href="/cf/v1/theme.css"><script>cf.run("thread.wait")</script>`),
+			files:      page("/wt/p.html", `<link rel="stylesheet" href="/cf/v1/theme.css"><script>cf.run("plugin.notes.add")</script>`),
 			wantParams: map[string]string{"path": "/wt/p.html", "project": "r1", "base": "/wt", "page": "1"}, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1",
 			wantWarnings: []string{command.WarnNoBridge}},
 		{name: "no bridge, no card height to warn about", args: map[string]string{"path": "/wt/plain.html"}, files: page("/wt/plain.html", "<p>hi</p>"),

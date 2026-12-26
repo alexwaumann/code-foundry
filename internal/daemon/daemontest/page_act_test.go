@@ -1,6 +1,8 @@
 package daemontest
 
 import (
+	"encoding/json"
+	"errors"
 	"os/exec"
 	"strings"
 	"testing"
@@ -237,5 +239,38 @@ func TestAPageRunsAPluginsCommand(t *testing.T) {
 	yes, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Page: html, Answer: &v1.PageAnswer{RequestId: q.GetAsked().GetId(), Allow: true}}))
 	if err != nil || yes.Msg.GetMessage() != "reset 2" {
 		t.Fatalf("the yes: %v %v", yes, err)
+	}
+}
+
+// A page whose trust the user took back is refused what it reads and does, with its access, from
+// which the window draws its trust card again.
+func TestAnUntrustedPageHearsItsAccess(t *testing.T) {
+	d := Start(t, nil)
+	p := openPage(t, d)
+	var seen struct {
+		ETag string `json:"etag"`
+	}
+	if err := json.Unmarshal([]byte(d.command(t, true, "page.get", map[string]any{"path": p.doc.Path})), &seen); err != nil {
+		t.Fatal(err)
+	}
+	d.command(t, true, "page.trust", map[string]any{"path": p.doc.Path, "etag": seen.ETag, "action": "untrust"})
+	for _, req := range []*v1.InvokeCommandRequest{
+		{Name: "thread.list", Page: p.ref(), ArgsJson: "{}"},
+		{Name: "memory.add", Page: p.ref(), ArgsJson: `{"text":"Likes tables"}`, Gesture: true},
+	} {
+		_, err := d.Command.Invoke(t.Context(), connect.NewRequest(req))
+		var ce *connect.Error
+		if !errors.As(err, &ce) || ce.Code() != connect.CodePermissionDenied {
+			t.Fatalf("%s: %v, want PermissionDenied", req.GetName(), err)
+		}
+		var access *v1.PageAccess
+		for _, detail := range ce.Details() {
+			if v, err := detail.Value(); err == nil {
+				access, _ = v.(*v1.PageAccess)
+			}
+		}
+		if access == nil || access.GetPath() != p.doc.Path || access.GetTrusted() {
+			t.Errorf("%s: access %v", req.GetName(), access)
+		}
 	}
 }

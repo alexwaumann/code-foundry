@@ -104,10 +104,8 @@ export interface UiContextView {
   activeView: string;
   /** The workspace that owns the active thread (or the composer's workspace); "" otherwise. */
   activeWorkspaceId: string;
-  /** What asked, when not the app's own controls (CallOrigin): a page, or a plugin's panel. */
+  /** What asked, when not the app's own controls (CallOrigin): a plugin's panel; or a page, which only List takes (what cf.run runs). */
   origin?: "page" | "plugin";
-  /** The page a page with no thread is (its PageAccess.path): the daemon runs its call only while the page may use Code Foundry. */
-  pagePath?: string;
   /** The pull request tab the user is on, owner/name#123 (a plugin command's pr arg defaults to it); absent for none. */
   activePullRequest?: string;
 }
@@ -221,7 +219,6 @@ export function toUiContext(ctx: UiContextView): UiContext {
     activeView: ctx.activeView,
     activeWorkspaceId: ctx.activeWorkspaceId,
     origin: ctx.origin === "page" ? CallOrigin.PAGE : ctx.origin === "plugin" ? CallOrigin.PLUGIN : CallOrigin.UNSPECIFIED,
-    pagePath: ctx.pagePath ?? "",
     activePullRequest: ctx.activePullRequest ?? "",
   });
 }

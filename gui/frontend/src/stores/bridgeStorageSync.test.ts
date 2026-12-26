@@ -73,6 +73,8 @@ async function frame(thread: string) {
     pageName: "counter.html",
     resources: framedResources,
     userPresent: () => true,
+    press: () => null,
+    sight: () => "shown" as const,
     post: (m) => {
       const data = structuredClone(m);
       queueMicrotask(() => {

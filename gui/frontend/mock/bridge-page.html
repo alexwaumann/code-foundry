@@ -67,7 +67,6 @@ cf.ready.then(
     $("thread").textContent = r.thread ? r.thread.name : "no thread";
     $("theme").textContent = r.theme.scheme;
     document.body.dataset.ready = "1";
-    document.body.dataset.readonly = String(r.readOnly.length);
   },
   (e) => {
     // No bridge here (a frame that followed a link to this page).
@@ -110,7 +109,7 @@ $("export").addEventListener("click", () =>
 );
 $("missing").addEventListener("click", () => show($("error-out"), cf.run("no.such.verb")));
 $("invalid").addEventListener("click", () => show($("error-out"), cf.invoke("notification.post", {})));
-$("misspelt").addEventListener("click", () => show($("error-out"), cf.run("thread.wait", { archivd: "true" })));
+$("misspelt").addEventListener("click", () => show($("error-out"), cf.run("plugin.test-watcher.run", { archivd: "true" })));
 // A page starts a thread: no project; created by the page's thread, so out of the sidebar.
 let started = 0;
 $("start").addEventListener("click", () =>

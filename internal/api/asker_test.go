@@ -36,17 +36,16 @@ func asIf(t *testing.T, by capability.Caller, r Route) *httptest.Server {
 // nobody else: not the user, the window, a page, a plugin or another thread. What the call says
 // it is about stays.
 func TestAnAgentCannotSayWhoItIs(t *testing.T) {
-	const cli, page, plug = v1.CallOrigin_CALL_ORIGIN_CLI, v1.CallOrigin_CALL_ORIGIN_PAGE, v1.CallOrigin_CALL_ORIGIN_PLUGIN
+	// A page's origin is refused to anybody (TestInvokeChecksThePage).
+	const cli, plug = v1.CallOrigin_CALL_ORIGIN_CLI, v1.CallOrigin_CALL_ORIGIN_PLUGIN
 	claims := map[string]*v1.UiContext{
-		"nothing":               nil,
-		"its thread":            {Origin: cli, ActiveThreadId: "s-1"},
-		"no thread":             {Origin: cli},
-		"another thread":        {Origin: cli, ActiveThreadId: "s-ember"},
-		"a CLI with a view":     {Origin: cli, ActiveView: "settings"},
-		"the window":            {ActiveView: "settings", ActiveThreadId: "s-ember"},
-		"a page":                {Origin: page, PagePath: "/p.html", ActiveThreadId: "s-ember"},
-		"a page without a file": {Origin: page},
-		"a plugin":              {Origin: plug, ActiveThreadId: "s-ember", ActiveView: "thread"},
+		"nothing":           nil,
+		"its thread":        {Origin: cli, ActiveThreadId: "s-1"},
+		"no thread":         {Origin: cli},
+		"another thread":    {Origin: cli, ActiveThreadId: "s-ember"},
+		"a CLI with a view": {Origin: cli, ActiveView: "settings"},
+		"the window":        {ActiveView: "settings", ActiveThreadId: "s-ember"},
+		"a plugin":          {Origin: plug, ActiveThreadId: "s-ember", ActiveView: "thread"},
 	}
 	for _, own := range []string{"s-1", ""} {
 		for name, claim := range claims {
