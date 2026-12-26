@@ -32,6 +32,7 @@ import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
 import { changeShared } from "./sharedPreferences";
 import { DefaultView } from "./DefaultView";
+import { GalleryView } from "@/components/gallery/GalleryView";
 import { useSettingsStore } from "@/stores/settings";
 import { listSetting } from "@/lib/settingList";
 
@@ -466,6 +467,29 @@ describe("custom plugin pages", () => {
     await tick();
     expect(screen.getByText("Original list")).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
+    unmount();
+    useSettingsStore.setState({ snapshot: null });
+  });
+
+  it("gives a gallery re-opened with other images one document, once its new page has come", async () => {
+    enable();
+    const grid = { id: "grid", title: "Grid", kind: "plugin.hello.grid", provides: "file", scope: "file", when: "", icon: "", showCommand: "plugin.hello.show.grid", gallery: true };
+    usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [grid] }] }));
+    useSettingsStore.setState({ snapshot: { values: { "plugins.file_view": grid.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    const images = (...paths: string[]) => JSON.stringify(paths.map((path) => ({ path })));
+    const mounts = () => messages.filter((m) => m.type === "mount").length;
+    const show = async (instance: string) => { await send({ kind: "state", instance, phase: "live", message: "", pluginState: "running" }, { ...update(1), instance }); };
+    const { rerender, unmount } = render(<GalleryView tabId="host-g" base="" images={images("/r/a.png", "/r/b.png")} open={undefined} />);
+    await tick();
+    await show("hello/grid/gallery:host-g@1");
+    expect(mounts()).toBe(1);
+    rerender(<GalleryView tabId="host-g" base="" images={images("/r/a.png", "/r/b.png", "/r/c.png")} open={undefined} />);
+    await tick();
+    expect(surfaces.streams).toHaveLength(1);
+    // Not the old watch's page in a document of its own first, given up as that watch ends.
+    expect(mounts()).toBe(1);
+    await show("hello/grid/gallery:host-g@2");
+    expect(mounts()).toBe(2);
     unmount();
     useSettingsStore.setState({ snapshot: null });
   });

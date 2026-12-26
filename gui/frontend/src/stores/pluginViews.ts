@@ -69,12 +69,24 @@ export interface ViewChoice {
   standIn: string;
 }
 
-/** `path`: the file that a File tab shows. A file view that is for some files only (its manifest's
- * files) leaves the others to be drawn as if nothing were chosen, with no stand-in. */
-export function viewChoice(state: PluginsState, view: ProvidedView, kind: string | undefined, onScreen = false, path?: string): ViewChoice {
-  const builtIn = builtInSurface(state, view);
-  let choice = kind && kind !== builtIn?.kind ? kind : undefined;
-  if (choice && path !== undefined && surfaceManifestOf(choice, state)?.forFile?.(path) === false) choice = undefined;
+/** What a tab of the view "file" shows: a File tab's path, or the paths of a Gallery tab's images. */
+export type FileShown = string | readonly string[];
+
+/** Whether a surface of the view "file" draws what a tab shows: a surface for some files only (its
+ * manifest's files) draws those, and a gallery only with `gallery` and every image one of them. */
+function draws(surface: SurfaceManifest | null, shows: FileShown | undefined): boolean {
+  if (!surface || shows === undefined) return true;
+  if (typeof shows === "string") return surface.forFile?.(shows) !== false;
+  return !!surface.gallery && (!surface.forFile || shows.every(surface.forFile));
+}
+
+/** `shows`: what a tab of the view "file" shows. A surface that does not draw it leaves it to be
+ * drawn as if nothing were chosen, with no stand-in. */
+export function viewChoice(state: PluginsState, view: ProvidedView, kind: string | undefined, onScreen = false, shows?: FileShown): ViewChoice {
+  const found = builtInSurface(state, view);
+  const builtIn = draws(found, shows) ? found : null;
+  let choice = kind && kind !== found?.kind ? kind : undefined;
+  if (choice && !draws(surfaceManifestOf(choice, state), shows)) choice = undefined;
   const chosen = selectedProvider(state, view, choice, onScreen);
   return { chosen, builtIn, standIn: builtIn && choice && !chosen ? choice : "" };
 }
@@ -89,24 +101,24 @@ function useOnScreen(choice: string | undefined): boolean {
 }
 
 /** The surface chosen in Settings for a view, while its plugin can draw it (and the file at path). */
-export function useChosenSurface(view: ProvidedView, path?: string): SurfaceManifest | null {
-  return useViewChoice(view, path).chosen;
+export function useChosenSurface(view: ProvidedView, shows?: FileShown): SurfaceManifest | null {
+  return useViewChoice(view, shows).chosen;
 }
 
 /** What a view draws (viewChoice), as the settings and the plugins say now. */
-export function useViewChoice(view: ProvidedView, path?: string): ViewChoice {
+export function useViewChoice(view: ProvidedView, shows?: FileShown): ViewChoice {
   const choice = useSettingValue(viewRoles[view].setting);
   const onScreen = useOnScreen(choice);
-  const chosen = usePluginsStore(useShallow((s) => viewChoice(s, view, choice, onScreen, path).chosen));
-  const builtIn = usePluginsStore(useShallow((s) => builtInSurface(s, view)));
-  const standIn = usePluginsStore((s) => viewChoice(s, view, choice, onScreen, path).standIn);
+  const chosen = usePluginsStore(useShallow((s) => viewChoice(s, view, choice, onScreen, shows).chosen));
+  const builtIn = usePluginsStore(useShallow((s) => viewChoice(s, view, choice, onScreen, shows).builtIn));
+  const standIn = usePluginsStore((s) => viewChoice(s, view, choice, onScreen, shows).standIn);
   return { chosen, builtIn, standIn };
 }
 
 /** useViewChoice for code outside React. */
-export function getViewChoice(view: ProvidedView, path?: string): ViewChoice {
+export function getViewChoice(view: ProvidedView, shows?: FileShown): ViewChoice {
   const choice = useSettingsStore.getState().snapshot?.values[viewRoles[view].setting];
-  return viewChoice(usePluginsStore.getState(), view, choice, onScreen(usePluginSurfacesStore.getState(), choice), path);
+  return viewChoice(usePluginsStore.getState(), view, choice, onScreen(usePluginSurfacesStore.getState(), choice), shows);
 }
 
 /** The surface whose page draws a view: the one chosen, else the view's built-in; null while the

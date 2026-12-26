@@ -102,6 +102,8 @@ message PluginSurface {
   // name for them, with the flags "isu" (hostkit.FileGlobsPattern).
   repeated string files = 14;
   string files_pattern = 15;
+  // With provides "file": it draws the app's Gallery tabs too (the manifest's gallery).
+  bool gallery = 16;
 }
 
 message Plugin {

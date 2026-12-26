@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { mockPost, resetMock } from "./fixtures";
+import { mockPost, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 import { openPrBesidePage, PR_PANE, SLUG } from "./shell-pages";
@@ -20,9 +20,9 @@ import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 const DV = bundledPlugin("diff-viewer");
 /** The page of the tab in view. */
-const viewer = (page: Page): FrameLocator => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page): FrameLocator => page.frameLocator(SHOWN_PAGE);
 /** The frame of the page in view, as large as the tab's body. */
-const frame = (page: Page): Locator => page.locator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const frame = (page: Page): Locator => page.locator(SHOWN_PAGE);
 const files = (page: Page) => viewer(page).getByRole("region", { name: "Files" });
 const list = (page: Page) => viewer(page).getByRole("listbox", { name: "Changed files" });
 /** The list's own scroller. */

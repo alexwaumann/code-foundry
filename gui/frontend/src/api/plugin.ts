@@ -96,6 +96,8 @@ export interface PluginSurfaceView {
    * and whether it is for the file at a path. Without them it is for every file. */
   files?: readonly string[];
   forFile?: (path: string) => boolean;
+  /** With provides "file": it draws the app's Gallery tabs too. */
+  gallery?: boolean;
   id: string;
   title: string;
   /** A kebab lucide name. */
@@ -220,6 +222,7 @@ export function toPluginView(p: Plugin): PluginView {
       provides: s.provides,
       builtInFor: s.builtInFor || undefined,
       ...(s.files.length > 0 && { files: sameFiles(s.files), forFile: fileMatcher(s.filesPattern) }),
+      ...(s.gallery && { gallery: true }),
       title: s.title,
       icon: s.icon,
       scope: s.scope,

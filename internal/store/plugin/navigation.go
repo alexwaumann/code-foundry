@@ -21,7 +21,9 @@ type location struct {
 	spec  pluginsdk.SurfaceSpec
 	scope string
 	model pluginsdk.UiContext
-	facts map[string]json.RawMessage
+	// gallery is a Gallery tab's, for a gallery target; nil for another.
+	gallery *pageGallery
+	facts   map[string]json.RawMessage
 }
 
 func (m *Manager) locate(ref SurfaceRef) (location, error) {
@@ -51,7 +53,13 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 			target = scope
 		}
 	}
-	if target != "" {
+	if word, tab, ok := strings.Cut(target, ":"); ok && word == string(scopeGallery) && spec.Provides == hostkit.ViewFile {
+		scope, model, gallery, err := m.gallery(spec, tab, tabView{tab: ref.Tab, kind: SurfaceKind(ref.Plugin, ref.Surface)})
+		if err != nil {
+			return l, err
+		}
+		l.scope, l.model, l.gallery = scope, model, gallery
+	} else if target != "" {
 		scope, model, err := m.target(spec, target, ref.Context, tabView{tab: ref.Tab, kind: SurfaceKind(ref.Plugin, ref.Surface)})
 		if err != nil {
 			return l, err

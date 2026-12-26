@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { bundledPlugin, devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -9,7 +9,7 @@ import { nativePages } from "./page-port";
  * they do is in bundled-file-viewer-mermaid.spec.ts and file-previews-mermaid.spec.ts.
  */
 const FILES = ["docs/architecture.mmd", "docs/broken.mmd", "docs/diagrams.md"];
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
 
 test.beforeEach(async () => { await resetMock(); });

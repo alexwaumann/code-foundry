@@ -125,6 +125,7 @@ type PluginSurface struct {
 	Provides    string      `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
 	BuiltInFor  string      `json:"builtInFor,omitempty" doc:"The app's view that it draws unless the user chose another, as the app's own."`
 	Files       []string    `json:"files" doc:"With provides file: globs on a file's name, such as *.csv, for the files it draws. Others are drawn as if it were not chosen. Empty: every file."`
+	Gallery     bool        `json:"gallery" doc:"With provides file: it draws the app's Gallery tabs too, several images at once."`
 }
 
 // PluginScope is what one tab or page of a plugin is about.

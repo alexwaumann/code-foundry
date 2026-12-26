@@ -4,6 +4,13 @@ import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 export const mockUrl = `http://127.0.0.1:${String(MOCK_PORT)}`;
 export const CF = "/Users/dev/src/code-foundry";
 
+/**
+ * The page frame drawn in a pane, as the user sees it: laid out, and not the one held unseen
+ * behind a page that stands in for it until it has drawn (standIn.ts). While one stands in, for
+ * at most 150 ms, this is the old page, under the new tab's name.
+ */
+export const SHOWN_PAGE = '[data-testid="native-page"]:not([style*="width: 0px"]):not([style*="opacity: 0"])';
+
 /** What every send from the composer adds to thread.new's args. */
 export const BACKGROUND = { "background-setup": "true", "draft-json": expect.any(String) as unknown as string };
 

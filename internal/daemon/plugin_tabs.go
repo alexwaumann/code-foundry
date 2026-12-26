@@ -24,3 +24,14 @@ func (p pluginTabs) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placeme
 	}
 	return c.Result, err
 }
+
+// tab is the layout tab called id, nil for none (plugin.Options.TabOf). It is the layout's own:
+// the caller only reads it.
+func (p pluginTabs) tab(id string) *core.Tab {
+	snap := p.layout.Snapshot()
+	if snap == nil || snap.State == nil {
+		return nil
+	}
+	_, _, t := snap.State.FindTab(id)
+	return t
+}

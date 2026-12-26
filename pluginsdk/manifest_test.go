@@ -248,3 +248,15 @@ func TestSurfaceFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaceGallery(t *testing.T) {
+	mf, warnings, err := LoadManifest([]byte(`{"name":"viewer","protocol":2,"version":"1.0.0","surfaces":[{"id":"file","title":"File","scope":"file","entry":"ui/index.html","provides":"file","gallery":true}]}`))
+	if err != nil || len(warnings) != 0 || !mf.Surfaces[0].Gallery {
+		t.Fatalf("load: %+v %v %v", mf, warnings, err)
+	}
+	m := Manifest{Name: "viewer", Version: "1.0.0", Protocol: ProtocolVersion,
+		Surfaces: []SurfaceSpec{{ID: "diff", Title: "Diff", Entry: "ui/index.html", Scope: ScopeWorktree, Provides: hostkit.ViewDiff, Gallery: true}}}
+	if err := m.validate(); err == nil || !strings.Contains(err.Error(), `surfaces[0].gallery: only a surface with provides "file" draws the app's Gallery tabs`) {
+		t.Fatalf("a diff surface with gallery: %v", err)
+	}
+}

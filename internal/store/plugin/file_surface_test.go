@@ -51,7 +51,8 @@ func (r *readerEnv) install(version int) {
 		r.t.Fatal(err)
 	}
 	manifest := fmt.Sprintf(`{"name":"reader","protocol":2,"version":"1.0.0","surfaces":[
-		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
+		{"id":"file","title":"File","scope":"file","provides":"file","gallery":true,"entry":"ui/index.html","preferenceVersion":%d},
+		{"id":"pics","title":"Pictures","scope":"file","provides":"file","gallery":true,"files":["*.png"],"entry":"ui/index.html"},
 		{"id":"table","title":"Table","scope":"file","provides":"file","files":["*.csv","*.tsv"],"entry":"ui/index.html"},
 		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
 		{"id":"pr","title":"Pull request","scope":"pr","provides":"pr","entry":"ui/index.html"},

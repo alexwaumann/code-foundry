@@ -5,6 +5,6 @@
   "protocol": 2,
   "description": "Shows code, Markdown, diagrams, images, PDFs, video, audio, logs, tables, JSON and patches in the app's File tabs. A starting point for a viewer of your own.",
   "surfaces": [
-    { "id": "file", "title": "File", "icon": "file-text", "entry": "ui/index.html", "scope": "file", "provides": "file" }
+    { "id": "file", "title": "File", "icon": "file-text", "entry": "ui/index.html", "scope": "file", "provides": "file", "gallery": true }
   ]
 }

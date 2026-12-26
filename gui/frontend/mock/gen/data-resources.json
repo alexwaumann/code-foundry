@@ -1861,6 +1861,7 @@
         "items.surfaces.provides",
         "items.surfaces.builtInFor",
         "items.surfaces.files",
+        "items.surfaces.gallery",
         "items.wakes",
         "items.wakes.name",
         "items.wakes.title",

@@ -22,6 +22,8 @@ func viewsCatalog(t *testing.T, exec ...string) fstest.MapFS {
 			{ID: "detail", Title: "Detail", Entry: "ui/index.html", Scope: "pr", Provides: "pr"},
 			{ID: "board", Title: "Board", Entry: "ui/index.html", Scope: "global"},
 			{ID: "table", Title: "Table", Entry: "ui/index.html", Scope: "file", Provides: "file", Files: []string{"*.csv"}},
+			{ID: "file", Title: "File", Entry: "ui/index.html", Scope: "file", Provides: "file", Gallery: true},
+			{ID: "images", Title: "Images", Entry: "ui/index.html", Scope: "file", Provides: "file"},
 		}}
 	data, err := json.Marshal(mf)
 	if err != nil {
@@ -211,6 +213,8 @@ func TestCheckBuiltIns(t *testing.T) {
 		"no such view":  {viewsCatalog(t), map[string]plugin.BuiltIn{"inbox": {Package: "views", Surface: "detail"}}, `no view is called "inbox"`},
 		"another kind":  {viewsCatalog(t), map[string]plugin.BuiltIn{"diff": {Package: "views", Surface: "detail"}}, `has to provide "diff"`},
 		"some files":    {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "table"}}, "has to draw every file"},
+		"file viewer":   {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "file"}}, ""},
+		"no gallery":    {viewsCatalog(t), map[string]plugin.BuiltIn{"file": {Package: "views", Surface: "images"}}, "has to draw the Gallery tabs too"},
 		"the app's map": {viewsCatalog(t), plugin.BuiltIns(), ""},
 	} {
 		t.Run(name, func(t *testing.T) {

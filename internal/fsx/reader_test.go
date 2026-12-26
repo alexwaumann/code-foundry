@@ -247,3 +247,11 @@ func TestUnchanged(t *testing.T) {
 		t.Errorf("removed: not noticed, %v", err)
 	}
 }
+
+// A page tells a refused file from other invalid reads by these words
+// (plugins/bundled/file-viewer/src/thumbs.ts, refused): a new wording changes both.
+func TestRefusedWords(t *testing.T) {
+	if !strings.Contains(fsx.ErrRefused.Error(), "may not be read") {
+		t.Fatalf("ErrRefused = %q: the file viewer's refused() looks for \"may not be read\"", fsx.ErrRefused)
+	}
+}

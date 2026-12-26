@@ -394,6 +394,7 @@ func carryOver(same, req *Tab) {
 	}
 	keepSeq(same, req)
 	reopenFile(same, req)
+	keepGalleryOpen(same, req)
 }
 
 // takeRequest gives the open tab same the params and the title of a request to open it again.

@@ -393,6 +393,7 @@ type instance struct {
 	uctx         command.Context
 	target       string
 	pctx         pluginsdk.UiContext
+	gallery      *pageGallery // a gallery target's, which its scope id says all of (gallery_target.go)
 	facts        map[string]json.RawMessage
 	watchers     map[*watcher]struct{}
 	frontend     *FrontendPage // nil for a plugin with a backend
@@ -607,7 +608,7 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 	if err != nil {
 		return nil, err
 	}
-	scope, pctx, facts := l.scope, l.model, l.facts
+	scope, pctx, gallery, facts := l.scope, l.model, l.gallery, l.facts
 	key := InstanceKey(ref.Plugin, ref.Surface, scope)
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -627,7 +628,7 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 		// A retained headless model is valid only for its original context.
 		in.closePageLocked()
 	}
-	in.facts, in.uctx, in.target, in.pctx = facts, ref.Context, ref.Target, pctx
+	in.facts, in.uctx, in.target, in.pctx, in.gallery = facts, ref.Context, ref.Target, pctx, gallery
 	in.mu.Unlock()
 	return in, nil
 }

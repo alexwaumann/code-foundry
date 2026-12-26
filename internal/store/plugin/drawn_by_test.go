@@ -11,11 +11,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// fileViewCatalog is a catalog with one package, viewer, whose surface file draws File tabs.
+// fileViewCatalog is a catalog with one package, viewer, whose surface file draws File and Gallery tabs.
 func fileViewCatalog(t *testing.T) fstest.MapFS {
 	t.Helper()
 	mf := pluginsdk.Manifest{Name: "viewer", DisplayName: "Viewer", Protocol: pluginsdk.ProtocolVersion, Version: "1.0.0",
-		Surfaces: []pluginsdk.SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: pluginsdk.ScopeFile, Provides: hostkit.ViewFile}}}
+		Surfaces: []pluginsdk.SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: pluginsdk.ScopeFile, Provides: hostkit.ViewFile, Gallery: true}}}
 	data, err := json.Marshal(mf)
 	if err != nil {
 		t.Fatal(err)

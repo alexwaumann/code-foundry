@@ -320,6 +320,8 @@ export interface PluginDeps {
   checkout: TargetDeps["checkout"];
   /** The files that the user showed to a File tab's view. */
   fileGrants?: TargetDeps["fileGrants"];
+  /** The window's layout tab called id: a Gallery tab's images. */
+  tabOf?: TargetDeps["tabOf"];
   /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
   fireWake?: (plugin: string, display: string, source: string, match: Record<string, string>, title: string, payload: unknown) => number;
 }
@@ -706,6 +708,7 @@ export class MockPlugins {
           builtInFor: builtInOf(p.name)[s.id] ?? "",
           files: [...(s.files ?? [])],
           filesPattern: fileGlobsPattern(s.files ?? []),
+          gallery: s.gallery ?? false,
           // A view's built-in has no show command of its own (Manager.showCommands).
           showCommand: builtInOf(p.name)[s.id] ? "" : `plugin.${p.name}.show.${s.id}`,
           kind: `plugin.${p.name}.${s.id}`,
@@ -1879,7 +1882,7 @@ export class MockPlugins {
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
     // tabThread (target.go): a pull request surface that draws none of the app's views is told of no thread.
     const thread = s.scope === "pr" && !s.provides ? "" : (this.env(ref.context).thread?.id ?? "");
-    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps, { tab: ref.tabId, kind: `plugin.${ref.plugin}.${ref.surface}` }, s.files ? { id: s.id, globs: s.files } : undefined) : undefined;
+    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps, { tab: ref.tabId, kind: `plugin.${ref.plugin}.${ref.surface}` }, { id: s.id, provides: s.provides, globs: s.files, gallery: s.gallery }) : undefined;
     const { scope, why, threadId } = target ? { scope: target.scope, why: "", threadId: target.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);

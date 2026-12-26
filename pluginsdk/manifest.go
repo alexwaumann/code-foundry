@@ -225,6 +225,9 @@ type SurfaceSpec struct {
 	// such as *.csv: * is any run of characters, ? is one, case does not count. Other files are
 	// drawn as if no plugin were chosen. None is every file. hostkit.FileGlobProblem has the rules.
 	Files []string `json:"files,omitempty"`
+	// Gallery: a surface with provides "file" draws the app's Gallery tabs too, several images
+	// with their captions (snapshot.model.images). Without it they keep the app's own gallery.
+	Gallery bool `json:"gallery,omitempty"`
 }
 
 func validCommandName(name string) bool {
@@ -338,7 +341,7 @@ func jsonFieldNames(schema any) []string {
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
-		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "when", "provides", "files"}
+		return []string{"entry", "id", "title", "preferenceVersion", "icon", "scope", "when", "provides", "files", "gallery"}
 	case WakeSpec:
 		return []string{"name", "title", "description", "args"}
 	case WakeArgSpec:
@@ -474,6 +477,9 @@ func (m Manifest) validate() error {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
 		validateFiles(f, s, bad)
+		if s.Gallery && s.Provides != hostkit.ViewFile {
+			bad(f+".gallery", "only a surface with provides %q draws the app's Gallery tabs", hostkit.ViewFile)
+		}
 	}
 	validateWakes(m.Wakes, bad)
 	if m.Skills != "" {

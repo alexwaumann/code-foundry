@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -12,7 +12,7 @@ import { nativePages } from "./page-port";
  * FileView.test.tsx. SHOTS=<dir> saves the card and the page after Show, in both schemes.
  */
 const NPMRC = "/Users/dev/.npmrc";
-const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
+const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
 /** A bundled plugin's folder, without what it ships of others. */
 function bundled(name: string): Record<string, string> {

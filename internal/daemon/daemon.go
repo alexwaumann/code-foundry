@@ -358,7 +358,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version,
 		Providers: pageReads, FileRefused: pageFiles.Refused, FileGrants: shown, WriteRefused: grants.KeptFromThreads,
-		Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser},
+		Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser}, TabOf: pluginTabs{layout: st.layout}.tab,
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
 		Wakes: pluginWakeSink{threads: st.thread},

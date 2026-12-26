@@ -31,6 +31,9 @@ export interface PageContext {
   repo?: string;
   number?: number;
   item?: string;
+  /** A gallery target's (gallery_target.go pageGallery), after the rest. */
+  title?: string;
+  images?: { path: string; caption: string }[];
 }
 
 // pack.assetTypes: what a package's ui/ may hold, by extension.
@@ -58,6 +61,8 @@ export interface TargetDeps {
   checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
   /** The files that the user showed to a File tab's view (plugin.FileGrants, mock/fileGrants.ts). */
   fileGrants?: () => Pick<FileGrants, "showable" | "grant">;
+  /** The window's layout tab called id (plugin.Options.TabOf): a Gallery tab's images. */
+  tabOf?: (id: string) => { kind: string; thread?: string | undefined; params?: Readonly<Record<string, string>> | undefined } | undefined;
 }
 
 /** The layout tab that a surface is opened for, and its kind ("plugin.<name>.<surface>"): a File tab's view, for the file that the user showed there. */
@@ -112,16 +117,54 @@ export function targetKinds({ scope, provides }: { scope: string; provides?: str
   return role?.scopes.includes(scope) ? role.scopes : [scope];
 }
 
+/** Manager.gallery (gallery_target.go): a Gallery tab's images, for the tab that the window opens
+ * the surface in and for no other. */
+function placeGallery(tab: string, deps: TargetDeps, at: TabView | undefined, surface: SurfaceOfTarget): Placed {
+  if (!surface.gallery) throw invalid(`${surface.id} draws no Gallery tabs: its manifest says gallery: true for that`);
+  if (!at?.tab || at.tab !== tab) throw new ConnectError("failed precondition: a gallery target is drawn only in its own tab, which the window opens it in: open the Gallery tab and the view draws it there", Code.FailedPrecondition);
+  const t = deps.tabOf?.(tab);
+  if (!t) throw new ConnectError(`not found: no tab ${tab}: open the gallery again with file.open --images`, Code.NotFound);
+  if (t.kind !== "gallery") throw invalid(`tab ${tab} is no Gallery tab: a file surface draws a File tab with file:<path>`);
+  const params = t.params ?? {};
+  let list: unknown;
+  try {
+    list = JSON.parse(params.images ?? "");
+  } catch {
+    list = null;
+  }
+  if (!Array.isArray(list)) throw new ConnectError(`failed precondition: tab ${tab} has no images that the daemon can read: open the gallery again with file.open --images`, Code.FailedPrecondition);
+  const base = params.base?.startsWith("/") ? params.base : "";
+  const images: { path: string; caption: string }[] = [];
+  for (const v of list as { path?: unknown; caption?: unknown }[]) {
+    const given = typeof v.path === "string" ? v.path : "";
+    // galleryPath (gallery_target.go): what the window makes of the path too.
+    const path = given.startsWith("/") ? posix.normalize(given) : !base || !given || given === "~" || given.startsWith("~/") ? "" : posix.join(base, given);
+    if (!path) continue;
+    if (surface.globs?.length && !fileMatcher(fileGlobsPattern(surface.globs))(path)) {
+      throw invalid(`${surface.id} is for ${surface.globs.join(", ")}: ${posix.basename(path)} is not one of them`);
+    }
+    images.push({ path, caption: typeof v.caption === "string" ? v.caption : "" });
+  }
+  const thread = t.thread ?? "";
+  const context: PageContext = { ...(thread && { threadId: thread }), ...(params.project && { projectId: params.project }), ...(base && { worktreePath: base }), title: params.title ?? "", images };
+  return { scope: scopeId("gallery", tab, thread, params.title ?? "", params.images ?? "", params.project ?? "", base), context };
+}
+
+/** What placeTarget needs of the surface: its id, its manifest's files of a file view that is for
+ * some files only, and whether it draws the Gallery tabs. */
+export interface SurfaceOfTarget { id: string; provides?: string | undefined; globs?: readonly string[] | undefined; gallery?: boolean | undefined }
+
 /** Manager.target: the scope id of a surface with a target, and what its page is told. `kinds`: the
- * scopes of the targets it takes (targetKinds), its own and those of the view it draws. `files`:
- * the manifest's, of a file view that is for some files only. */
-export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps, at?: TabView, files?: { id: string; globs: readonly string[] }): Placed {
+ * scopes of the targets it takes (targetKinds), its own and those of the view it draws. */
+export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps, at?: TabView, surface?: SurfaceOfTarget): Placed {
+  if (target.startsWith("gallery:") && surface?.provides === "file") return placeGallery(target.slice("gallery:".length), deps, at, surface);
+  const files = surface?.globs?.length ? { id: surface.id, globs: surface.globs } : undefined;
   const cut = target.indexOf(":");
   if (cut < 0 || !kinds.includes(target.slice(0, cut))) throw invalid(`target does not match ${scope} surface`);
   const place = targetScopes[target.slice(0, cut)];
   if (!place) throw invalid(`a ${scope} surface takes no target`);
   const value = target.slice(cut + 1);
-  if (target.startsWith("file:") && files?.globs.length && isCleanPath(value) && !fileMatcher(fileGlobsPattern(files.globs))(value)) {
+  if (target.startsWith("file:") && files && isCleanPath(value) && !fileMatcher(fileGlobsPattern(files.globs))(value)) {
     throw invalid(`${files.id} is for ${files.globs.join(", ")}: ${posix.basename(value)} is not one of them`);
   }
   return place(value, threadId, deps, at);

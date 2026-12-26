@@ -68,6 +68,10 @@ func checkBuiltIn(root fs.FS, kind string, v BuiltIn) error {
 	if s.Files != nil {
 		return fmt.Errorf("built-in %s of %q: its surface %q has to draw every file, without files", v.Package, kind, v.Surface)
 	}
+	// The built-in draws what the chosen plugin does not, so it has to draw the galleries too.
+	if kind == hostkit.ViewFile && !s.Gallery {
+		return fmt.Errorf("built-in %s of %q: its surface %q has to draw the Gallery tabs too, with gallery", v.Package, kind, v.Surface)
+	}
 	return nil
 }
 

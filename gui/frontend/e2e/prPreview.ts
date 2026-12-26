@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
-import { invokeAs, mockPost, mockUrl } from "./fixtures";
+import { invokeAs, mockPost, mockUrl, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { paneNode, rowNode } from "./shell";
 import { openLayout, PR_PANE, PRS_TAB, prTab, sizePane } from "./shell-pages";
@@ -39,7 +39,7 @@ export async function choosePreview(page: Page, views: readonly ("prs" | "pr")[]
 
 /** The page shown in pane `paneId`: the native page that lies over that pane's body. */
 export async function previewIn(page: Page, paneId: string): Promise<FrameLocator> {
-  const pages = page.locator('[data-testid="native-page"]');
+  const pages = page.locator(SHOWN_PAGE);
   await expect.poll(async () => {
     const pane = await page.locator(`[data-pane-id="${paneId}"]`).boundingBox();
     if (!pane) return -1;

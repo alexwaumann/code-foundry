@@ -100,7 +100,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 		return
 	}
 	spec := m.Surfaces[i]
-	contextJSON, _ := json.Marshal(in.pctx)
+	contextJSON := pageModel(in.pctx, in.gallery)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
 	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: displayName(m) + " " + m.Version}
 	in.version++

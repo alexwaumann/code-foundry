@@ -247,6 +247,8 @@ export function carryOver(same: Tab, req: Tab): void {
   // keepSeq (merge.go): the number of a diff's last opening never goes back.
   if ((same.kind === "diff" || same.kind === "prdiff") && req.params && !req.params.seq && same.params?.seq) req.params.seq = same.params.seq;
   reopenFile(same, req);
+  // keepGalleryOpen (gallery.go): the image a plugin's page has open stays across a re-open.
+  if (same.kind === "gallery" && req.params && !req.params.open && same.params?.open) req.params.open = same.params.open;
 }
 
 /** takeRequest: the open tab takes the params and the title of a request to open it again. */
