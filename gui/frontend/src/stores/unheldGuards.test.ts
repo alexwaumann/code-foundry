@@ -4,7 +4,10 @@ import type { LayoutTabView } from "@/api/layout";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 import { guardCommand } from "./commandGuards";
 import { answerConfirm, useConfirmStore } from "./confirm";
+import { THREADS_OPEN_AS_KEY } from "@/shell/threadsOpenAs";
 import { markUnheld } from "./pageUnheld";
+import { useSettingsStore } from "./settings";
+import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
 import { spaceByRef, startUnheldGuards } from "./unheldGuards";
 
@@ -41,6 +44,7 @@ afterEach(() => {
   stop();
   for (const unmark of marks.splice(0)) unmark();
   useConfirmStore.setState({ pending: null });
+  useSettingsStore.setState({ snapshot: null });
 });
 
 /** The questions a command asks, in turn, answered with Keep editing at `keepAt` (else Discard each); then whether it ran. */
@@ -140,6 +144,13 @@ describe("moving a tab", () => {
     expect(guardCommand("tab.move", { tab: "f-1", space: "Main" }, ctx)).toBe(true); // its space's focused pane is its own
     expect(guardCommand("tab.move", { tab: "f-3", pane: "p-1" }, ctx)).toBe(true);
   });
+
+  it("asks nothing for a pane's only tab split off its own pane, which stays", async () => {
+    unheld("f-u");
+    expect(guardCommand("tab.move", { tab: "f-u", edge: "right" }, ctx)).toBe(true);
+    expect(guardCommand("tab.move", { tab: "f-u", beside: "p-3", edge: "left" }, ctx)).toBe(true);
+    expect(await questions("tab.move", { tab: "f-u", beside: "p-1", edge: "left" })).toEqual({ titles: [ask("f-u")], ran: true });
+  });
 });
 
 describe("moving a pane", () => {
@@ -154,6 +165,52 @@ describe("moving a pane", () => {
     for (const args of [{ pane: "p-2", beside: "p-3", edge: "right" }, { pane: "p-2", outer: "left" }, { pane: "p-2", direction: "left" }, { pane: "p-2", space: "Other" }, { space: "Other" }] as Record<string, string>[]) {
       expect(guardCommand("pane.move", args, ctx), JSON.stringify(args)).toBe(true);
     }
+  });
+});
+
+describe("opening a thread", () => {
+  const openAs = (mode: string) => {
+    useSettingsStore.setState({ snapshot: { values: { [THREADS_OPEN_AS_KEY]: mode } } as never });
+  };
+  const asks = (name: string, args: Record<string, string>) => guardCommand(name, args, ctx) !== true;
+
+  it("under Panes and Single asks about every tab with such text that closes with its thread, unless the thread it names is open", async () => {
+    unheld("f-1", "f-2", "f-3", "f-u");
+    for (const mode of ["panes", "single"]) {
+      openAs(mode);
+      expect(await questions("thread.open", { thread: "s-5" }), mode).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: true });
+    }
+    expect(await questions("composer.open", {}, 1)).toEqual({ titles: [ask("f-1"), ask("f-3")], ran: false });
+    expect(asks("thread.next", {})).toBe(true);
+    expect(asks("thread.next", { among: "waiting" })).toBe(false); // a Needs you popup
+    expect(asks("thread.open", { thread: "s-3" })).toBe(false);
+  });
+
+  it("goes by the thread of the command's tab or terminal", () => {
+    openAs("panes");
+    unheld("f-1");
+    useTerminalsStore.setState({ byId: { a: { labels: { thread: "s-2" } }, b: { labels: { thread: "s-1" } } } as never });
+    expect([asks("thread.diff", { tab: "f-c" }), asks("terminal.cycle", { tab: "f-c" }), asks("terminal.quick", { thread: "s-2" }), asks("terminal.open", { terminal: "a" })]).toEqual([true, true, true, true]);
+    // s-1's tab is open (f-1, the focused tab, is s-1's); f-u belongs to no thread.
+    expect([asks("thread.diff", {}), asks("terminal.quick", {}), asks("terminal.open", { terminal: "b" }), asks("terminal.cycle", { tab: "f-u" })]).toEqual([false, false, false, false]);
+  });
+
+  it("asks when a thread's tab or a pane holding one goes into another pane, which its thread then takes", () => {
+    openAs("panes");
+    unheld("f-1");
+    expect(asks("tab.move", { tab: "t-s3", pane: "p-3" })).toBe(true);
+    expect(asks("pane.move", { pane: "p-1", into: "p-3" })).toBe(true);
+    expect(asks("tab.move", { tab: "t-s3", beside: "p-3", edge: "left" })).toBe(false);
+    openAs("tabs");
+    expect(asks("tab.move", { tab: "t-s3", pane: "p-3" })).toBe(false);
+  });
+
+  it("under Tabs asks only for a preview, about the last preview's tabs", async () => {
+    await seedLayout(layoutOf([space(row("r-1", [pane("p-1", [tab("t-s1", "thread", "s-1"), tab("t-s3", "thread", "s-3", { preview: true })]), pane("p-2", [file("f-1", "s-1"), file("f-3", "s-3")])]), "p-2", { id: "sp-a", name: "Main" })], 4));
+    unheld("f-1", "f-3");
+    expect(await questions("thread.open", { thread: "s-5", preview: "true" })).toEqual({ titles: [ask("f-3")], ran: true });
+    expect(asks("thread.open", { thread: "s-5" })).toBe(false);
+    expect(asks("composer.open", {})).toBe(false);
   });
 });
 
