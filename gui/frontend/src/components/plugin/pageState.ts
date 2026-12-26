@@ -7,6 +7,7 @@ import { useLayoutStore } from "@/stores/layout";
 import { savedPlace, withPlace } from "@/pagelib/code/place";
 import type { PageResult } from "@/pagelib/result";
 import { readingShared } from "./sharedPreferences";
+import { copyViewPreferences } from "./viewCopies";
 
 interface TabState {
   tabId: string;
@@ -69,7 +70,11 @@ export async function loadPreferences(instance: string, id: string, signal: Abor
   const pending = writing.get(id)?.json;
   const takeShared = readingShared(instance);
   const { state, shared } = await pagePreferences(instance, id, {}, signal);
-  if (!signal.aborted) takeShared(shared);
+  if (!signal.aborted) {
+    takeShared(shared);
+    // What the window's own view kept, once, for the built-in that took its place.
+    void copyViewPreferences(instance, id);
+  }
   const json = pending ?? state;
   return json ? JSON.parse(json) as unknown : null;
 }

@@ -13,7 +13,8 @@ import type { PageResult } from "@/pagelib/result";
 export type SharedValues = Readonly<Record<string, unknown>>;
 
 const NONE: SharedValues = {};
-const MAX_BYTES = 8 * 1024;
+/** What the pages of a surface may share together, as JSON. */
+export const SHARED_MAX_BYTES = 8 * 1024;
 
 /** By surface: "<plugin>/<surface>". */
 const useSharedStore = create<Readonly<Record<string, SharedValues>>>()(() => ({}));
@@ -40,6 +41,21 @@ export function useSharedPreferences(instance: string): SharedValues {
   return useSharedStore((s) => s[surfaceOf(instance)] ?? NONE);
 }
 
+/** useSharedPreferences outside React. */
+export function sharedValuesOf(instance: string): SharedValues {
+  return useSharedStore.getState()[surfaceOf(instance)] ?? NONE;
+}
+
+/** The size that values take against SHARED_MAX_BYTES. */
+export function sharedBytes(values: SharedValues): number {
+  return new TextEncoder().encode(JSON.stringify(values)).length;
+}
+
+/** Whether values are small enough for a surface to share (changeShared refuses more). */
+export function sharedFits(values: SharedValues): boolean {
+  return sharedBytes(values) <= SHARED_MAX_BYTES;
+}
+
 /** Starts a read of the daemon's record. The result takes its answer, unless this window has changed the values since. */
 export function readingShared(instance: string): (json: string) => void {
   const surface = surfaceOf(instance);
@@ -58,7 +74,7 @@ export function changeShared(instance: string, id: string | undefined, patch: Sh
   const surface = surfaceOf(instance);
   const values = { ...useSharedStore.getState()[surface], ...patch };
   const kept = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null));
-  if (new TextEncoder().encode(JSON.stringify(kept)).length > MAX_BYTES) return Promise.resolve(failed("too-large", "the values that the pages of a surface share take at most 8 KiB of JSON together"));
+  if (!sharedFits(kept)) return Promise.resolve(failed("too-large", "the values that the pages of a surface share take at most 8 KiB of JSON together"));
   useSharedStore.setState({ [surface]: kept });
   if (!id) return Promise.resolve(failed("unavailable", "this app keeps these values only for as long as it is open"));
   const w = writes.get(surface) ?? { count: 0, busy: false, next: null, told: [], by: { instance, id } };
