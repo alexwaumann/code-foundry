@@ -138,7 +138,7 @@ test("a row dragged into a strip opens its thread at the place the bar shows", a
 
 test("a row dropped on a rail opens its thread in that folded pane", async ({ page }) => {
   // Two panes; at a 520px grid (less than the two minimums) the unfocused left one folds to a rail.
-  const root: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [{ id: "t-proj", kind: "projects", title: "Projects" }]), pane("p-m", [thread("s-1")])], sizes: [0.5, 0.5] };
+  const root: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [{ id: "t-usage", kind: "usage", title: "Usage" }]), pane("p-m", [thread("s-1")])], sizes: [0.5, 0.5] };
   await seed(root, "p-m");
   await openShell(page);
   const grid = await box(page, '[data-testid="shell-grid"]');
@@ -149,7 +149,7 @@ test("a row dropped on a rail opens its thread in that folded pane", async ({ pa
   await liftRow(page, "s-sb-trip", "Plan the spring trip", { x: to.x + to.width / 2, y: to.y + to.height / 2 });
   await expect(page.getByTestId("shell-drop-preview")).toHaveAttribute("data-kind", "pane");
   await page.mouse.up();
-  await expect.poll(async () => outline(await storedRoot())).toBe("row([projects,s-sb-trip] [s-1])");
+  await expect.poll(async () => outline(await storedRoot())).toBe("row([usage,s-sb-trip] [s-1])");
   expect((await invocations()).find((i) => i.name === "thread.open")?.args).toMatchObject({ thread: "s-sb-trip", pane: "p-l" });
 });
 

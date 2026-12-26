@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 import { paneNode, paneOf, rowNode } from "./shell";
-import { openLayout, PROJECTS_TAB, sizePane } from "./shell-pages";
+import { openLayout, sizePane, USAGE_TAB } from "./shell-pages";
 
 /**
  * The composers' model pill and its popover (components/compose/ModelControls.tsx). Which
@@ -18,10 +18,10 @@ test.beforeEach(async () => {
   await resetMock();
 });
 
-/** Thread s-r1 in a pane of `width` px beside the Projects page. */
+/** Thread s-r1 in a pane of `width` px beside the Usage page. */
 async function narrowThread(page: Page, width: number): Promise<void> {
   await mockPost("thread?state=idle");
-  await openLayout(page, rowNode([paneNode("p-1", [PROJECTS_TAB]), paneNode(THREAD_PANE, [{ id: "t-s-r1", kind: "thread", thread: "s-r1" }])], [0.55, 0.45]), THREAD_PANE);
+  await openLayout(page, rowNode([paneNode("p-1", [USAGE_TAB]), paneNode(THREAD_PANE, [{ id: "t-s-r1", kind: "thread", thread: "s-r1" }])], [0.55, 0.45]), THREAD_PANE);
   await expect(paneOf(page, THREAD_PANE).getByTestId("thread-controls")).toBeVisible();
   await sizePane(page, THREAD_PANE, width);
 }

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resetMock } from "./fixtures";
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
+import { nativePages } from "./page-port";
+import { pageIn } from "./prPages";
+import { PRS_TAB } from "./shell-pages";
 import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
 
 /**
@@ -12,7 +15,7 @@ import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
  * (components/shell/PaneTabStrip.test.tsx, shell/closeTab.test.ts).
  */
 
-const projects = { id: "t-proj", kind: "projects", title: "Projects" };
+const usage = { id: "t-usage", kind: "usage", title: "Usage" };
 
 test.beforeEach(async () => {
   await resetMock();
@@ -41,7 +44,7 @@ async function recordCmdW(page: Page): Promise<void> {
 const cmdW = (page: Page): Promise<boolean[]> => page.evaluate(() => (window as unknown as { __cmdw: boolean[] }).__cmdw);
 
 test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab reaches the ×", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), projects])]), "p-2");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), usage])]), "p-2");
   await openShellApp(page);
   const tabs = stripTabs(paneOf(page, "p-2"));
   await expect(tabs).toHaveCount(2);
@@ -53,7 +56,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("usage-page")).toBeVisible();
   await tabs.nth(0).focus();
   await page.keyboard.press(" ");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -63,7 +66,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-active] [data-testid="shell-tab-close"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs).toHaveCount(1);
-  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("usage-page")).toBeVisible();
 });
 
 test("the palette hands the keyboard back to the pane it was opened from", async ({ page }) => {
@@ -81,25 +84,29 @@ test("the palette hands the keyboard back to the pane it was opened from", async
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
 });
 
-test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard goes back to the Projects list", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [projects]), paneNode("p-2", [diffTab("s-1")])]), "p-1");
+test("cmd+w on a pane's last tab is handled and closes the pane; the keyboard goes back to the Pull Requests list", async ({ page }) => {
+  // The window's own page view: a page is what hands its list the keyboard back.
+  await nativePages(page);
+  await seedLayout(rowNode([paneNode("p-1", [PRS_TAB]), paneNode("p-2", [diffTab("s-1")])]), "p-1");
   await openShellApp(page);
   await recordCmdW(page);
-  // The Projects page has the keyboard (its tab pressed), then the diff's pane.
+  const frame = await pageIn(page, "p-1");
+  const rows = frame.locator(".queue-row");
+  // The page has the keyboard (its tab pressed), its cursor on the second row; then the diff's pane.
   await paneOf(page, "p-1").getByRole("tab").click();
-  await page.getByTestId("projects-list").focus();
-  await expect(page.getByTestId("projects-list")).toBeFocused();
+  await expect(rows.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
   await paneOf(page, "p-2").getByRole("tab").click();
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
 
   await page.keyboard.press("Meta+w");
   await expect(paneOf(page, "p-2")).toHaveCount(0);
   await expect.poll(() => cmdW(page)).toEqual([true]);
-  await expect(page.getByTestId("projects-list")).toBeFocused();
+  await expect(rows.nth(1)).toBeFocused();
   // Its keys work at once.
-  const before = await page.getByTestId("projects-list").getAttribute("aria-activedescendant");
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByTestId("projects-list")).not.toHaveAttribute("aria-activedescendant", before ?? "");
+  await expect(rows.nth(2)).toBeFocused();
 });
 
 test("a gutter takes the keyboard and its arrow keys move it; a double click evens its panes", async ({ page }) => {
