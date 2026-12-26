@@ -310,19 +310,39 @@ class Edit {
         this.#set({ busy: false });
         return r;
       }
-      const text = this.#doc;
+      let text = this.#doc;
       const making = this.#create && this.#base === "";
       if (!over && !this.#shown.unsaved && !making) {
         this.#set({ busy: false });
         return { ok: true, data: null };
       }
-      if (!(await this.#handIn())) {
+      const handedIn = async () => {
+        if (await this.#handIn()) return true;
         this.#set({ busy: false });
-        return failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#shown.failure ?? "the text could not be handed in"));
-      }
+        return false;
+      };
+      const notHandedIn = () => failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#shown.failure ?? "the text could not be handed in"));
+      if (!(await handedIn())) return notHandedIn();
       const disk = this.#disk;
       const how = over ? (disk?.etag ? { etag: disk.etag } : { create: true }) : this.#base === "" ? { create: true } : {};
-      const r = await client.invoke("file.write", { ...this.#target, ...how, ...(tell && { tell }) });
+      const write = () => client.invoke("file.write", { ...this.#target, ...how, ...(tell && { tell }) });
+      let r = await write();
+      if (!r.ok && r.code === "changed") {
+        // The file is not the version the text is typed over any more: the user says what wins.
+        const stat = await client.read("file.stat", this.#target);
+        if (stat.ok) this.#disk = { etag: stat.data.exists ? (stat.data.etag ?? "") : "", text: this.#disk?.text ?? "" };
+        const conflict = this.#conflictOver();
+        if (conflict) {
+          this.#set({ busy: false, conflict });
+          return r;
+        }
+        // Or it is, and Code Foundry let go of the text since it was handed in: it restarted
+        // before the watch said so. Handed in again, it is saved after all.
+        this.#sent = null;
+        text = this.#doc;
+        if (!(await handedIn())) return notHandedIn();
+        r = await write();
+      }
       if (r.ok) {
         const etag = r.data?.etag ?? this.#base;
         this.#etag = this.#sent = null;
@@ -335,18 +355,8 @@ class Edit {
         if (unsaved) this.change(this.#doc);
         return r;
       }
-      if (r.code === "changed") {
-        // The file is not the version the text is typed over any more; or it is, and Code
-        // Foundry let go of the text between the two (it restarted): the next save hands it in.
-        const stat = await client.read("file.stat", this.#target);
-        if (stat.ok) this.#disk = { etag: stat.data.exists ? (stat.data.etag ?? "") : "", text: this.#disk?.text ?? "" };
-        const conflict = this.#conflictOver();
-        if (conflict) {
-          this.#set({ busy: false, conflict });
-          return r;
-        }
-        this.#sent = null;
-      }
+      // Code Foundry let go of it once more: the next save hands it in again.
+      if (r.code === "changed") this.#sent = null;
       this.#set({ busy: false, failure: `Could not save: ${r.error}` });
       return r;
     });

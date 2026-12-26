@@ -249,6 +249,20 @@ describe("useUnsavedText", () => {
     expect(result.current.behind).toBe(false);
   });
 
+  it("saves after Code Foundry restarted before the page heard, by handing the text in again", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    await rest();
+    // A restart that the watch has not told of yet: nothing is held.
+    page.held.clear();
+    expect(await act(() => result.current.save())).toMatchObject({ ok: true, data: { unsaved: false } });
+    expect(page.text("/a")).toBe("two\n");
+    expect(page.invoked.map(([c]) => c).slice(-3)).toEqual(["file.write", "file.edit", "file.write"]);
+    expect(result.current).toMatchObject({ unsaved: false, failure: null, conflict: null });
+  });
+
   it("hands in again a first text that never reached Code Foundry, once it is back", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);
