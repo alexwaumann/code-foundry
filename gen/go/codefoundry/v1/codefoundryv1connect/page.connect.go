@@ -35,9 +35,6 @@ const (
 const (
 	// PageServiceOpenProcedure is the fully-qualified name of the PageService's Open RPC.
 	PageServiceOpenProcedure = "/codefoundry.v1.PageService/Open"
-	// PageServiceReadArtifactResourceProcedure is the fully-qualified name of the PageService's
-	// ReadArtifactResource RPC.
-	PageServiceReadArtifactResourceProcedure = "/codefoundry.v1.PageService/ReadArtifactResource"
 	// PageServiceInvokeArtifactActionProcedure is the fully-qualified name of the PageService's
 	// InvokeArtifactAction RPC.
 	PageServiceInvokeArtifactActionProcedure = "/codefoundry.v1.PageService/InvokeArtifactAction"
@@ -75,10 +72,10 @@ type PageServiceClient interface {
 	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
 	// to a thread (plugin check), and what it gets does not let either act as that page.
 	Open(context.Context, *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error)
-	// The shell binds both calls to the document it delivered, or for a page in a frame
+	// The shell binds the call to the document it delivered, or for a page in a frame
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-	// The daemon checks the page's trust before access and delivery.
-	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
+	// The daemon checks the page's trust before access and delivery. A page's reads are
+	// CommandService.Invoke with the page.
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
@@ -126,12 +123,6 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+PageServiceOpenProcedure,
 			connect.WithSchema(pageServiceMethods.ByName("Open")),
-			connect.WithClientOptions(opts...),
-		),
-		readArtifactResource: connect.NewClient[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse](
-			httpClient,
-			baseURL+PageServiceReadArtifactResourceProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
 			connect.WithClientOptions(opts...),
 		),
 		invokeArtifactAction: connect.NewClient[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse](
@@ -182,7 +173,6 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // pageServiceClient implements PageServiceClient.
 type pageServiceClient struct {
 	open                  *connect.Client[v1.OpenPageRequest, v1.OpenPageResponse]
-	readArtifactResource  *connect.Client[v1.ReadArtifactResourceRequest, v1.ReadArtifactResourceResponse]
 	invokeArtifactAction  *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
 	approveArtifactAction *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
 	store                 *connect.Client[v1.StorePageRequest, v1.StorePageResponse]
@@ -195,11 +185,6 @@ type pageServiceClient struct {
 // Open calls codefoundry.v1.PageService.Open.
 func (c *pageServiceClient) Open(ctx context.Context, req *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error) {
 	return c.open.CallServerStream(ctx, req)
-}
-
-// ReadArtifactResource calls codefoundry.v1.PageService.ReadArtifactResource.
-func (c *pageServiceClient) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
-	return c.readArtifactResource.CallUnary(ctx, req)
 }
 
 // InvokeArtifactAction calls codefoundry.v1.PageService.InvokeArtifactAction.
@@ -256,10 +241,10 @@ type PageServiceHandler interface {
 	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
 	// to a thread (plugin check), and what it gets does not let either act as that page.
 	Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error
-	// The shell binds both calls to the document it delivered, or for a page in a frame
+	// The shell binds the call to the document it delivered, or for a page in a frame
 	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-	// The daemon checks the page's trust before access and delivery.
-	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
+	// The daemon checks the page's trust before access and delivery. A page's reads are
+	// CommandService.Invoke with the page.
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
@@ -303,12 +288,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		PageServiceOpenProcedure,
 		svc.Open,
 		connect.WithSchema(pageServiceMethods.ByName("Open")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pageServiceReadArtifactResourceHandler := connect.NewUnaryHandler(
-		PageServiceReadArtifactResourceProcedure,
-		svc.ReadArtifactResource,
-		connect.WithSchema(pageServiceMethods.ByName("ReadArtifactResource")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pageServiceInvokeArtifactActionHandler := connect.NewServerStreamHandler(
@@ -357,8 +336,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case PageServiceOpenProcedure:
 			pageServiceOpenHandler.ServeHTTP(w, r)
-		case PageServiceReadArtifactResourceProcedure:
-			pageServiceReadArtifactResourceHandler.ServeHTTP(w, r)
 		case PageServiceInvokeArtifactActionProcedure:
 			pageServiceInvokeArtifactActionHandler.ServeHTTP(w, r)
 		case PageServiceApproveArtifactActionProcedure:
@@ -384,10 +361,6 @@ type UnimplementedPageServiceHandler struct{}
 
 func (UnimplementedPageServiceHandler) Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Open is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ReadArtifactResource is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error {

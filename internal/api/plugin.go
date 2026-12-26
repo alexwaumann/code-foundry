@@ -27,6 +27,8 @@ type Plugin struct {
 	beat     time.Duration      // a plugin view's heartbeat interval; zero is HeartbeatInterval
 	// The plugins dir and the parent of the data dirs, as List reports them (WithDirs).
 	pluginsDir, dataDir string
+	// The pages that the window shows, for a page's own read ahead (WithPages).
+	pages *Page
 }
 
 var _ codefoundryv1connect.PluginServiceHandler = (*Plugin)(nil)
@@ -34,6 +36,12 @@ var _ codefoundryv1connect.PluginServiceHandler = (*Plugin)(nil)
 // NewPlugin returns a PluginService handler. b must be the bus the store publishes
 // plugin.Event on.
 func NewPlugin(store plugin.Store) *Plugin { return &Plugin{store: store} }
+
+// WithPages is the pages that PrefetchResource reads ahead for, when the window names one.
+func (h *Plugin) WithPages(pages *Page) *Plugin {
+	h.pages = pages
+	return h
+}
 
 // WithDirs sets the directories List reports: the packages' (paths.Plugins) and the parent
 // of each plugin's data dir (paths.PluginData), so the GUI names the real ones.

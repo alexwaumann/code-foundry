@@ -850,7 +850,18 @@ type InvokeCommandRequest struct {
 	Confirmed bool `protobuf:"varint,4,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
 	// A page's or a plugin's yes to that question, given before anybody asked. It answers what
 	// the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
-	Yes           bool `protobuf:"varint,5,opt,name=yes,proto3" json:"yes,omitempty"`
+	Yes bool `protobuf:"varint,5,opt,name=yes,proto3" json:"yes,omitempty"`
+	// The page that the window shows and that reads: the call is then the page's read of the
+	// operation called name, as its kind of page may read it (an HTML page's owners' sandbox, a
+	// plugin page's instance, grant and tab), with the page's argument object in args_json and
+	// args and context empty. Only the app's window names a page; any other credential is
+	// PermissionDenied. A call with a page is a read: a name that is no read for that page is
+	// refused, as a page's read of an action always was.
+	Page *PageRef `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
+	// The page's argument object, as JSON; "" for none. Only with page.
+	ArgsJson string `protobuf:"bytes,7,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
+	// The paths of the fields wanted, none for the whole value. Only with page.
+	Select        []string `protobuf:"bytes,8,rep,name=select,proto3" json:"select,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -918,6 +929,27 @@ func (x *InvokeCommandRequest) GetYes() bool {
 		return x.Yes
 	}
 	return false
+}
+
+func (x *InvokeCommandRequest) GetPage() *PageRef {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *InvokeCommandRequest) GetArgsJson() string {
+	if x != nil {
+		return x.ArgsJson
+	}
+	return ""
+}
+
+func (x *InvokeCommandRequest) GetSelect() []string {
+	if x != nil {
+		return x.Select
+	}
+	return nil
 }
 
 // A command's --watch: its name, its arguments and who asks, as for Invoke.
@@ -1348,7 +1380,7 @@ var File_codefoundry_v1_command_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\"\xb2\x03\n" +
+	"\x1ccodefoundry/v1/command.proto\x12\x0ecodefoundry.v1\x1a\x19codefoundry/v1/data.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\"\xb2\x03\n" +
 	"\tUiContext\x12,\n" +
 	"\x12active_terminal_id\x18\x01 \x01(\tR\x10activeTerminalId\x12(\n" +
 	"\x10active_thread_id\x18\x02 \x01(\tR\x0eactiveThreadId\x12*\n" +
@@ -1421,16 +1453,20 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\x8c\x02\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xf4\x02\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
 	"\x04args\x18\x03 \x03(\v2..codefoundry.v1.InvokeCommandRequest.ArgsEntryR\x04args\x12\x1c\n" +
 	"\tconfirmed\x18\x04 \x01(\bR\tconfirmed\x12\x10\n" +
-	"\x03yes\x18\x05 \x01(\bR\x03yes\x1a7\n" +
+	"\x03yes\x18\x05 \x01(\bR\x03yes\x12+\n" +
+	"\x04page\x18\x06 \x01(\v2\x17.codefoundry.v1.PageRefR\x04page\x12\x1b\n" +
+	"\targs_json\x18\a \x01(\tR\bargsJson\x12\x16\n" +
+	"\x06select\x18\b \x03(\tR\x06select\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xda\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\t\x10\n" +
+	"\"\xda\x01\n" +
 	"\x13WatchCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12A\n" +
@@ -1524,7 +1560,8 @@ var file_codefoundry_v1_command_proto_goTypes = []any{
 	nil,                           // 16: codefoundry.v1.WatchCommandRequest.ArgsEntry
 	nil,                           // 17: codefoundry.v1.ConfirmationRequired.ArgsEntry
 	nil,                           // 18: codefoundry.v1.ConfirmationRequired.BindEntry
-	(*StreamHeartbeat)(nil),       // 19: codefoundry.v1.StreamHeartbeat
+	(*PageRef)(nil),               // 19: codefoundry.v1.PageRef
+	(*StreamHeartbeat)(nil),       // 20: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_command_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.UiContext.origin:type_name -> codefoundry.v1.CallOrigin
@@ -1536,23 +1573,24 @@ var file_codefoundry_v1_command_proto_depIdxs = []int32{
 	5,  // 6: codefoundry.v1.ListCommandsResponse.commands:type_name -> codefoundry.v1.Command
 	2,  // 7: codefoundry.v1.InvokeCommandRequest.context:type_name -> codefoundry.v1.UiContext
 	15, // 8: codefoundry.v1.InvokeCommandRequest.args:type_name -> codefoundry.v1.InvokeCommandRequest.ArgsEntry
-	2,  // 9: codefoundry.v1.WatchCommandRequest.context:type_name -> codefoundry.v1.UiContext
-	16, // 10: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
-	19, // 11: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	17, // 12: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
-	11, // 13: codefoundry.v1.ConfirmationRequired.declined:type_name -> codefoundry.v1.InvokeCommandResponse
-	18, // 14: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
-	6,  // 15: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
-	8,  // 16: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
-	9,  // 17: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
-	7,  // 18: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
-	11, // 19: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
-	10, // 20: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	19, // 9: codefoundry.v1.InvokeCommandRequest.page:type_name -> codefoundry.v1.PageRef
+	2,  // 10: codefoundry.v1.WatchCommandRequest.context:type_name -> codefoundry.v1.UiContext
+	16, // 11: codefoundry.v1.WatchCommandRequest.args:type_name -> codefoundry.v1.WatchCommandRequest.ArgsEntry
+	20, // 12: codefoundry.v1.WatchCommandResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	17, // 13: codefoundry.v1.ConfirmationRequired.args:type_name -> codefoundry.v1.ConfirmationRequired.ArgsEntry
+	11, // 14: codefoundry.v1.ConfirmationRequired.declined:type_name -> codefoundry.v1.InvokeCommandResponse
+	18, // 15: codefoundry.v1.ConfirmationRequired.bind:type_name -> codefoundry.v1.ConfirmationRequired.BindEntry
+	6,  // 16: codefoundry.v1.CommandService.List:input_type -> codefoundry.v1.ListCommandsRequest
+	8,  // 17: codefoundry.v1.CommandService.Invoke:input_type -> codefoundry.v1.InvokeCommandRequest
+	9,  // 18: codefoundry.v1.CommandService.Watch:input_type -> codefoundry.v1.WatchCommandRequest
+	7,  // 19: codefoundry.v1.CommandService.List:output_type -> codefoundry.v1.ListCommandsResponse
+	11, // 20: codefoundry.v1.CommandService.Invoke:output_type -> codefoundry.v1.InvokeCommandResponse
+	10, // 21: codefoundry.v1.CommandService.Watch:output_type -> codefoundry.v1.WatchCommandResponse
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_command_proto_init() }
@@ -1560,6 +1598,7 @@ func file_codefoundry_v1_command_proto_init() {
 	if File_codefoundry_v1_command_proto != nil {
 		return
 	}
+	file_codefoundry_v1_data_proto_init()
 	file_codefoundry_v1_heartbeat_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

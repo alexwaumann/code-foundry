@@ -26,26 +26,31 @@ var errPluginPageOnly = connect.NewError(connect.CodeInvalidArgument, errors.New
 
 // pluginPage is the plugin's page that ref names, as windowPage hears it, refusing an HTML page.
 func (h *Page) pluginPage(ctx context.Context, ref *v1.PageRef) (*plugin.FrontendCall, error) {
-	doc, mounted, err := windowPage(ctx, ref)
+	doc, mounted, err := h.windowPage(ctx, ref)
 	if err != nil {
 		return nil, err
 	}
 	if doc != nil {
 		return nil, errPluginPageOnly
 	}
-	if h.plugins == nil {
-		return nil, connect.NewError(connect.CodeUnimplemented, nil)
-	}
-	if err := h.plugins.needSurfaces(); err != nil {
+	if err := h.needPlugins(); err != nil {
 		return nil, err
 	}
 	return mounted, nil
 }
 
+// needPlugins refuses a plugin's page where no plugin's view is served.
+func (h *Page) needPlugins() error {
+	if h.plugins == nil {
+		return connect.NewError(connect.CodeUnimplemented, nil)
+	}
+	return h.plugins.needSurfaces()
+}
+
 // Store reads or changes what a page keeps: an HTML page's storage, by its path, or a plugin
 // page's preferences and what its surface's pages share.
 func (h *Page) Store(ctx context.Context, req *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error) {
-	doc, _, err := windowPage(ctx, req.Msg.GetPage())
+	doc, _, err := h.windowPage(ctx, req.Msg.GetPage())
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +60,7 @@ func (h *Page) Store(ctx context.Context, req *connect.Request[v1.StorePageReque
 	if req.Msg.GetPreferences() != nil {
 		return nil, errPluginPageOnly
 	}
-	path := h.path(doc.Path)
+	path := doc.Path
 	var vals map[string]string
 	if set := req.Msg.GetSet(); set != nil {
 		vals, err = h.store.SetStorage(ctx, path, set.GetKey(), set.Value)
@@ -98,7 +103,7 @@ func (h *Page) storePlugin(ctx context.Context, q *v1.StorePageRequest) (*connec
 // Fetch makes one HTTP request for a page: a trusted HTML page, capped per page file, or a
 // mounted plugin's page, capped per plugin.
 func (h *Page) Fetch(ctx context.Context, req *connect.Request[v1.FetchPageRequest]) (*connect.Response[v1.FetchPageResponse], error) {
-	doc, _, err := windowPage(ctx, req.Msg.GetPage())
+	doc, _, err := h.windowPage(ctx, req.Msg.GetPage())
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +183,7 @@ func (h *Page) Backend(ctx context.Context, req *connect.Request[v1.PageBackendR
 // Credential returns only editor metadata or a bounded service response, for a key of a trusted
 // HTML page's or a plugin page's secrets.
 func (h *Page) Credential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
-	doc, _, err := windowPage(ctx, req.Msg.GetPage())
+	doc, _, err := h.windowPage(ctx, req.Msg.GetPage())
 	if err != nil {
 		return nil, err
 	}

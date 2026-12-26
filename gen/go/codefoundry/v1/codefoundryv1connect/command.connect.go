@@ -48,7 +48,8 @@ type CommandServiceClient interface {
 	// use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
 	// knows by the token of the call.
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
-	// Invoke runs a command with string-encoded args.
+	// Invoke runs a command with string-encoded args. With a page, it is that page's read of the
+	// operation of that name instead (InvokeCommandRequest.page).
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
 	// reads it once: the value now and each later one, until the caller goes. Only a command with
@@ -118,7 +119,8 @@ type CommandServiceHandler interface {
 	// use (Command.internal, ArgSpec.internal) is listed for the window, which the daemon
 	// knows by the token of the call.
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
-	// Invoke runs a command with string-encoded args.
+	// Invoke runs a command with string-encoded args. With a page, it is that page's read of the
+	// operation of that name instead (InvokeCommandRequest.page).
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
 	// reads it once: the value now and each later one, until the caller goes. Only a command with

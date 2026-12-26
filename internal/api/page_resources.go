@@ -24,23 +24,24 @@ func (h *Page) WithResources(provider ArtifactResources) *Page {
 	return h
 }
 
-func (h *Page) beginResource(ctx context.Context, q *v1.ArtifactResourceQuery, watch bool) (page.ArtifactDocument, context.Context, func(), error) {
-	doc := page.ArtifactDocument{Path: q.GetPath(), ArtifactID: q.GetArtifactId(), DocumentID: q.GetDocumentId()}
-	if !plugin.ArtifactRead(q.GetResource(), watch) {
-		return doc, nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact resource"+plugin.NowCalled(q.GetResource())))
+// beginResource is doc's use for a read of name, while the page is trusted and the same, with
+// its owners for the read to answer to (withOwners).
+func (h *Page) beginResource(ctx context.Context, doc page.ArtifactDocument, name string) (context.Context, func(), error) {
+	if !plugin.ArtifactRead(name, false) {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact resource"+plugin.NowCalled(name)))
 	}
 	if h.resources == nil {
-		return doc, nil, nil, connect.NewError(connect.CodeUnimplemented, nil)
+		return nil, nil, connect.NewError(connect.CodeUnimplemented, nil)
 	}
 	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
-		return doc, nil, nil, pageError(err)
+		return nil, nil, pageError(err)
 	}
 	if active, err = h.withOwners(active, doc); err != nil {
 		release()
-		return doc, nil, nil, pageError(err)
+		return nil, nil, pageError(err)
 	}
-	return doc, active, release, nil
+	return active, release, nil
 }
 
 // withOwners is ctx for the reads of doc, which answer to the sandbox of the threads that own it:
@@ -57,29 +58,68 @@ func (h *Page) withOwners(ctx context.Context, doc page.ArtifactDocument) (conte
 	return plugin.WithPageOwners(ctx, owners), nil
 }
 
-func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
-	q := req.Msg.Query
-	doc, active, release, err := h.beginResource(ctx, q, false)
+// readPage is the page ref's one-shot read of the operation called name, as that page reads it:
+// an HTML page's while it is trusted and the same, answering to its owners' sandbox, with what
+// its held view gets (view); a plugin's page's in its mount, with its tab's grant and budget.
+// Only the window names a page (windowPage).
+func (h *Page) readPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args string, fields []string) (string, error) {
+	if mounted != nil {
+		if err := h.needPlugins(); err != nil {
+			return "", err
+		}
+		call := *mounted
+		call.Command, call.ArgsJSON, call.Select, call.ReadOnly = name, args, fields, true
+		res, err := h.plugins.surfaces.CallFrontend(ctx, call)
+		if err != nil {
+			return "", pageCallError(err)
+		}
+		return string(res.JSON), nil
+	}
+	active, release, err := h.beginResource(ctx, *doc, name)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer release()
-	if q.Prefetch {
-		if err := h.resources.PrefetchArtifactResource(active, q.Resource, q.ArgsJson); err != nil {
-			return nil, pageCallError(err)
-		}
-		return connect.NewResponse(&v1.ReadArtifactResourceResponse{}), nil
-	}
 	read := active
-	if open, ok := h.store.HeldArtifact(doc, q.ViewId); ok {
+	if open, ok := h.store.HeldArtifact(*doc, view); ok {
 		read = plugin.WithOpenPage(active, open)
 	}
-	result := h.resources.ReadArtifactResource(read, q.Resource, q.ArgsJson, q.Select...)
-	if err := h.store.CheckArtifactUse(active, doc); err != nil {
-		return nil, pageError(err)
+	result := h.resources.ReadArtifactResource(read, name, args, fields...)
+	if err := h.store.CheckArtifactUse(active, *doc); err != nil {
+		return "", pageError(err)
 	}
 	if result.Err != nil {
-		return nil, pageCallError(result.Err)
+		return "", pageCallError(result.Err)
 	}
-	return connect.NewResponse(&v1.ReadArtifactResourceResponse{DataJson: string(result.Data)}), nil
+	return string(result.Data), nil
+}
+
+// prefetchPage is readPage for a value that the page does not need yet: the daemon keeps it for
+// the page's next read or watch of the same, and the page hears nothing of it. A plugin's page
+// spends none of its calls on it.
+func (h *Page) prefetchPage(ctx context.Context, ref *v1.PageRef, name, args string) error {
+	doc, mounted, err := h.windowPage(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if mounted != nil {
+		if err := h.needPlugins(); err != nil {
+			return err
+		}
+		call := *mounted
+		call.Command, call.ArgsJSON, call.ReadOnly, call.Prefetch = name, args, true, true
+		if _, err := h.plugins.surfaces.CallFrontend(ctx, call); err != nil {
+			return pageCallError(err)
+		}
+		return nil
+	}
+	active, release, err := h.beginResource(ctx, *doc, name)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := h.resources.PrefetchArtifactResource(active, name, args); err != nil {
+		return pageCallError(err)
+	}
+	return nil
 }

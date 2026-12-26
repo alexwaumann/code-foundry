@@ -6,12 +6,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "../src/api/pageOperations";
-import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   Differences, GitFileVersion, GitHistory, ProjectRefs, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, Worktree, WorktreeListResult,
 } from "../src/pagelib/operations";
-import { artifactCaller, artifactResource } from "./artifactResources";
+import { artifactCaller, artifactResource, type ArtifactQuery } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
 import { pageReads } from "./pageReads";
@@ -21,7 +20,7 @@ import { sampleUsage, type MockUsage } from "./usage";
 import { World } from "./world";
 
 /** One watch of the page that q names. */
-const follow = (world: World, q: ArtifactResourceQuery, signal: AbortSignal) => watchPageResource(world, artifactCaller(world, q, true), q, signal);
+const follow = (world: World, q: ArtifactQuery, signal: AbortSignal) => watchPageResource(world, artifactCaller(world, q, true), q, signal);
 
 /** A world with a trusted page, and its reads. */
 function trustedPage() {
@@ -38,8 +37,8 @@ function trustedPage() {
   // Trusting again is another document: the one refused does not come back.
   const decide = (trusted: boolean) => { ({ documentId } = pages.script(path, { trusted: String(trusted) })); };
   const signal = new AbortController().signal;
-  const query = (resource: string, args: object | string, select: readonly string[] = []) => create(ArtifactResourceQuerySchema, {
-    resource, argsJson: typeof args === "string" ? args : JSON.stringify(args), path, artifactId, documentId, select: [...select] });
+  const query = (resource: string, args: object | string, select: readonly string[] = []) => ({
+    resource, argsJson: typeof args === "string" ? args : JSON.stringify(args), path, artifactId, documentId: documentId ?? "", select: [...select] });
   const read = async <T>(resource: string, args: object | string = {}, select?: readonly string[]) => JSON.parse(await artifactResource(world, query(resource, args, select), signal)) as T;
   const failure = (resource: string, args: object | string = {}, select?: readonly string[]) => read(resource, args, select).then(
     value => { throw new Error("read " + JSON.stringify(value)); },

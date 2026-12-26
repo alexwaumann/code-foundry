@@ -32,7 +32,8 @@ async function openBeside(page: Page, kind: string, params: Record<string, strin
 async function changeBehind(page: Page, kind: string): Promise<void> {
   const reads: string[] = [];
   page.on("request", (r) => {
-    if (/CallFrontend$|ReadArtifactResource$/.test(r.url())) reads.push(r.url());
+    // A page's one-shot read is Invoke with the page, by the read's name.
+    if (r.url().endsWith("CommandService/Invoke") && r.postDataBuffer()?.includes("diff.get")) reads.push(r.url());
   });
   const shown = page.frameLocator('[data-testid="native-page"]');
   await expect(shown.locator("#files")).toContainText("README.md");

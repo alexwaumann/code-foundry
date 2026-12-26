@@ -72,9 +72,9 @@ func ExpandPagePath(home, path string) string {
 func (h *Page) path(p string) string { return ExpandPagePath(h.home, p) }
 
 // fetcher is the page a request is for: the trusted self-contained page whose document it
-// names, or the trusted page at its path.
+// names, or the trusted page at its path, which windowPage resolved.
 func (h *Page) fetcher(ctx context.Context, doc page.ArtifactDocument) (page.Access, error) {
-	path := h.path(doc.Path)
+	path := doc.Path
 	if doc.DocumentID == "" {
 		return h.store.Allow(ctx, path)
 	}

@@ -51,11 +51,13 @@ const (
 type PluginServiceClient interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error)
-	// Run a supported command on behalf of a mounted frontend.
+	// Run an action on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
-	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
-	// page that reads or watches the same, in a tab that the window is about to open (a pull
-	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
+	// A read for the next page that reads or watches the same, whose value the daemon keeps for a
+	// while: the window's own, in a tab that it is about to open (a pull request's, from the tag
+	// the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
+	// would read it (CommandService.Invoke with the page). Only the window may ask. It answers no
+	// data, and the page hears nothing of it.
 	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
@@ -136,11 +138,13 @@ func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Requ
 type PluginServiceHandler interface {
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error
-	// Run a supported command on behalf of a mounted frontend.
+	// Run an action on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
-	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
-	// page that reads or watches the same, in a tab that the window is about to open (a pull
-	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
+	// A read for the next page that reads or watches the same, whose value the daemon keeps for a
+	// while: the window's own, in a tab that it is about to open (a pull request's, from the tag
+	// the pointer rests on), as the user; or with a page, that page's own read ahead, as the page
+	// would read it (CommandService.Invoke with the page). Only the window may ask. It answers no
+	// data, and the page hears nothing of it.
 	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds

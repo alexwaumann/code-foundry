@@ -510,7 +510,7 @@ func TestCallFrontendKnowsTheWindow(t *testing.T) {
 	}
 	// The tab that the call names is heard from the window alone.
 	req := connect.NewRequest(&v1.CallFrontendRequest{Instance: "viewer/file/file:/a", Binding: "bound", Version: 1,
-		Command: "file.unsaved", ArgsJson: `{"path":"/a"}`, ReadOnly: true, TabId: "t-1"})
+		Command: "file.write", ArgsJson: `{"path":"/a"}`, TabId: "t-1"})
 	for _, by := range []context.Context{
 		capability.WithCaller(t.Context(), capability.Caller{Window: true}),
 		capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}),
@@ -645,26 +645,46 @@ func TestAViewEndsWithItsRefusal(t *testing.T) {
 	}
 }
 
+// A plugin page's read is Invoke's with its page, its read ahead PrefetchResource's, and its action
+// CallFrontend's, each as the call that the mount checks (FrontendCall): only the read is
+// ReadOnly, only the read ahead Prefetch, and only the window's read or read ahead has its tab.
 func TestCallFrontend(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, c := newSurfaceServer(t)
 	const key = "demo/main/global"
+	var calls []string
 	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
-		if r.Instance != key || r.Binding != "bound" || r.Version != 5 || r.Command != "thread.list" || !r.ReadOnly || !r.Prefetch || r.ArgsJSON != `{"limit":1}` {
+		if r.Instance != key || r.Binding != "bound" || r.Version != 5 || r.ArgsJSON != `{"limit":1}` {
 			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
 		}
+		calls = append(calls, fmt.Sprint(r.Command, " read ", r.ReadOnly, " ahead ", r.Prefetch, " window ", r.Window, " tab ", r.Tab, " select ", r.Select))
 		var out plugin.FrontendResult
 		out.JSON = []byte(`{"threads":[]}`)
 		out.Message = "none"
 		return out, nil
 	}
-	req := &v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.list", ArgsJson: `{"limit":1}`, ReadOnly: true, Prefetch: true}
-	got, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
-	if err != nil || got.Msg.DataJson != `{"threads":[]}` || got.Msg.Message != "none" || got.Msg.Asked {
+	page := NewPage(nil, "", nil).WithPlugins(h)
+	h.WithPages(page)
+	reads, ahead := pageReadsOf(t, page)
+	ref := &v1.PageRef{Page: &v1.PageRef_Plugin{Plugin: &v1.PluginPageRef{Instance: key, Binding: "bound", Version: 5, TabId: "t-1"}}}
+
+	got, err := reads.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "thread.list", Page: ref, ArgsJson: `{"limit":1}`, Select: []string{"threads"}}))
+	if err != nil || got.Msg.ResultJson != `{"threads":[]}` || got.Msg.Message != "" {
 		t.Fatal(got, err)
 	}
-	req.ReadOnly = false
-	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := ahead.PrefetchResource(t.Context(), connect.NewRequest(&v1.PrefetchResourceRequest{Resource: "thread.list", ArgsJson: `{"limit":1}`, Page: ref})); err != nil {
 		t.Fatal(err)
+	}
+	act, err := c.CallFrontend(t.Context(), connect.NewRequest(&v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.archive", ArgsJson: `{"limit":1}`}))
+	if err != nil || act.Msg.DataJson != `{"threads":[]}` || act.Msg.Message != "none" || act.Msg.Asked {
+		t.Fatal(act, err)
+	}
+	want := []string{
+		"thread.list read true ahead false window true tab t-1 select [threads]",
+		"thread.list read true ahead true window true tab t-1 select []",
+		"thread.archive read false ahead false window false tab  select []",
+	}
+	if !slices.Equal(calls, want) {
+		t.Errorf("the calls:\n%s\nwant\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
 	}
 }
 

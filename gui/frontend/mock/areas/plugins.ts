@@ -29,6 +29,7 @@ import type { InvokeOut } from "../gitops";
 import { answerIn, byUser, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
 import { prefetchForTab } from "./data";
+import { prefetchForPage } from "../pageInvoke";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
 import { pluginPageActions } from "../artifactActions";
@@ -614,14 +615,10 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
   return {
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
-    callFrontend: async (req, ctx) => {
-      const { command: resource, argsJson, prefetch, select } = req;
-      // The window relays its pages' calls (FrontendCall.Window): plugin check and plugin act, above, do not.
-      const page = plugins.pageCaller(req, resource, req.readOnly, true);
-      return req.readOnly ? { dataJson: await pageResource(world, page, { resource, argsJson, prefetch, select }, ctx.signal) } : act(page, req, ctx.signal);
-    },
+    // A page's action; its reads are CommandService.Invoke's with the page (mock/pageInvoke.ts).
+    callFrontend: (req, ctx) => act(plugins.pageCaller(req, req.command, false, true), req, ctx.signal),
     prefetchResource: async (req, ctx) => {
-      await prefetchForTab(world, req, ctx.signal);
+      await (req.page ? prefetchForPage(world, req, ctx.signal) : prefetchForTab(world, req, ctx.signal));
       return {};
     },
   };
