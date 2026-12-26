@@ -43,15 +43,41 @@ export interface ViewContext {
   terminalId?: string;
 }
 
-/** Where in its file a page with the role "file" was opened. */
+/** What a page with the role "file" is to do with its file: where it was opened, and what for. */
 export interface ViewLocation {
-  /** 1-based. */
-  line: number;
+  /** The line it was opened at, 1-based. Left out without one. */
+  line?: number;
   /** The last line of a range, when the link named one. */
   endLine?: number;
-  /** Another number for each opening, also at the same line. Go to the line when it is not the
-   * one last followed, and keep that one with the page's state. */
+  /** Another number for each opening at a line, also at the same one, and 0 without a line. Go to
+   * the line when it is not the one last followed, and keep that one with the page's state. */
   seq: number;
+  /** Open the file in the editor: a thread asked the user to edit it (`ask`). */
+  edit?: true;
+  /** A file that is not there is made: open it empty in the editor, and save it with "file.write"
+   * and `create`. Comes with `ask`. */
+  create?: true;
+  /** A thread's request that the user edit the file, while it stands. */
+  ask?: FileAsk;
+  /** Why the file cannot be edited now, as the tab says it: it was opened for a thread that had no
+   * worktree yet, so this is the project's own checkout. Show it, and offer no editor. Once the
+   * thread has one, the tab moves to the file there, which is another target. */
+  readOnlyReason?: string;
+}
+
+/** A thread's request to edit a file (file.open with `edit`, from a thread). */
+export interface FileAsk {
+  /** This request: the `tell` of the "file.write" that answers it. Another request, also with the
+   * same note, has another id. */
+  id: string;
+  /** The thread that asked, and its name now. */
+  threadId: string;
+  threadName: string;
+  /** What the thread said it wants, as plain text: no markup, one paragraph. Empty without one. */
+  note: string;
+  /** The etag a save of the user's left since the request, while the file still has it: Save and
+   * tell then writes nothing ("file.write" with `tell` and `saved`). */
+  saved?: string;
 }
 
 /** One commit that the tab is at: chosen from a list of commits, with the way back from it. */
@@ -110,6 +136,9 @@ export interface LocationChange {
   /** It goes with a `head` that is this commit, here or already in the tab. Another side without
    * it leaves the commit, and null does with the same sides. */
   commit?: DiffCommit | null;
+  /** "file": only null, when the user dismissed the thread's request. Nobody is told, and the
+   * editor stays. To answer it, save with `tell`. */
+  ask?: null;
 }
 
 export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
@@ -127,7 +156,7 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   model: Model;
   /**
    * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
-   * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation
+   * a ViewLocation, or null for a file opened with nothing more. "diff": a DiffLocation
    * of a checkout, a PullRequestDiffLocation of a pull request. It changes while `instance` stays, and the
    * same object comes back until it does. A page behind another tab hears of the last change once
    * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the

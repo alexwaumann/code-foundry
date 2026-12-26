@@ -69,7 +69,8 @@ var viewRoles = []ViewRole{
 	{
 		Name: ViewFile, Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
 		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
-		Reuse: true,
+		// A page sets ask only to null: the user dismissed the thread's request (pageLocation.ts).
+		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"file": {"ask"}},
 	},
 	{
 		Name: ViewDiff, Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",

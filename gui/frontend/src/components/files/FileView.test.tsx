@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { DefaultView } from "@/components/plugin/DefaultView";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { fileEditKey, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
@@ -14,6 +15,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { registerFileFindHost } from "@/stores/fileFind";
 import { useUiStore } from "@/stores/ui";
 import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { fileLocation } from "@/surfaces/pageLocation";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { FileView } from "./FileView";
 import { findMissing } from "./findMissing";
@@ -330,7 +332,12 @@ describe("the plugin's page", () => {
     receive({ type: "cf:view:ready" });
     receive({ type: "cf:view:location", instance: INSTANCE, change: { line: 3 } });
     await tick();
-    expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "setLocation: a page cannot set the location of this view" }]);
+    expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "setLocation: line is not for the page to set" }]);
+    // Dismiss with no request standing: taken, and nothing changes.
+    const reports = vi.mocked(reportPageErrors).mock.calls.length;
+    receive({ type: "cf:view:location", instance: INSTANCE, change: { ask: null } });
+    await tick();
+    expect(vi.mocked(reportPageErrors).mock.calls).toHaveLength(reports);
   });
 
   it.each(["thread:s-1", ""])("keeps its watch and its document whatever else is selected (tab of %j)", async (panelKey) => {
@@ -388,6 +395,36 @@ describe("the plugin's page", () => {
     await tick();
     expect(screen.getByTestId("file-not-shown")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show" })).toHaveProperty("disabled", false);
+  });
+
+  // FileView keeps a request's tab with the viewer for now; this is the gate it relies on then.
+  it("tells a page of a thread's request only once the user showed it the file in its tab", async () => {
+    surfaces.refusal = new ConnectError("not shown", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
+    const asked: FileTarget = { project: "", base: "/h", path: ".npmrc", edit: true, ask: { id: "r-1", thread: "s-1", note: "rotate the token" } };
+    const location = fileLocation(asked, "Fix login", null);
+    const body = (shows: number) => (
+      <PanelKeyContext value="thread:s-1">
+        <ShellPaneContext value={{ paneId: "p", tabId: "t-1", focused: true }}>
+          <DefaultView key={shows} view="file" tabId="t-1" target="file:/h/.npmrc" location={location} notShownView={<p data-testid="file-not-shown" />}>
+            <p data-testid="viewer" />
+          </DefaultView>
+        </ShellPaneContext>
+      </PanelKeyContext>
+    );
+    const tab = render(body(0));
+    await tick();
+    expect(screen.getByTestId("file-not-shown")).toBeTruthy();
+    expect(mounts()).toHaveLength(0);
+    expect(messages.some((m) => JSON.stringify(m).includes("rotate the token"))).toBe(false);
+    // Shown in this tab: the view opens anew (FileView's key), and its page hears of the request.
+    surfaces.refusal = null;
+    tab.rerender(body(1));
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref.tabId)).toEqual(["t-1"]);
+    expect(snapshots().at(-1)?.location).toEqual({ seq: 0, edit: true, create: true, ask: { id: "r-1", threadId: "s-1", threadName: "Fix login", note: "rotate the token" } });
   });
 
   it("is another target when the file is in another checkout now", async () => {

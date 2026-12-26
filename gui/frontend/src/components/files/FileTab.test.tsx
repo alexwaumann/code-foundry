@@ -18,6 +18,7 @@ import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
 import { tooltipText } from "@/test/tooltip";
 import { FileTab } from "./FileTab";
+import { useFileHold } from "./useFileHold";
 import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 // readFile answers from `files`; pdf.js does not run in jsdom (no canvas), so lib/pdf is a
@@ -785,10 +786,14 @@ describe("a file opened before its thread had a checkout", () => {
     if (!target) throw new Error("no file tab");
     return target;
   };
+  // FileView holds the tab, whichever draws it.
+  function Held({ target }: { target: FileTarget }) {
+    return <FileTab target={target} held={useFileHold(target, KEY)} />;
+  }
   const show = (target: FileTarget) =>
     render(
       <PanelKeyContext.Provider value={KEY}>
-        <FileTab target={target} />
+        <Held target={target} />
       </PanelKeyContext.Provider>,
     );
 

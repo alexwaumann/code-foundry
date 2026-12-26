@@ -28,7 +28,6 @@ import { pickMode, previewKindOf, previewModes } from "./previews/registry";
 import { SOURCE, type PreviewBodyProps, type PreviewKind, type PreviewRead } from "./previews/types";
 import { FileFindBar } from "./FileFind";
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
-import { useFileHold } from "./useFileHold";
 import { useDebounced, useFileChanges, useOnWindowVisible, useTabRead, useWorktreeChanges } from "@/components/viewer/useTabRead";
 
 /**
@@ -55,7 +54,8 @@ const READS: Record<PreviewRead, typeof readFile> = { whole: readFile, tail: rea
 const readOf = (p: string) => READS[previewKindOf(p, null)?.read ?? "whole"];
 const GONE_TOO = { gone: true } as const;
 
-export function FileTab({ target }: { target: FileTarget }) {
+/** `held` is why the tab cannot edit, from FileView (useFileHold); null for a tab that is not held. */
+export function FileTab({ target, held = null }: { target: FileTarget; held?: string | null }) {
   const { project, base, path, line, page, ask } = target;
   const wantsNew = ask !== undefined;
   const key = `${base}\u0000${path}`;
@@ -91,7 +91,6 @@ export function FileTab({ target }: { target: FileTarget }) {
   const { reload, replace } = read;
   const later = useDebounced(reload);
   // Opened before its thread had a checkout: the project's file, not the thread's.
-  const held = useFileHold(target, panelKey);
   const session = useFileEdit(editKey);
   const editing = session?.view != null;
   const dirty = session?.dirty === true;

@@ -175,6 +175,47 @@ func TestTellAfterASaveElsewhere(t *testing.T) {
 	}
 }
 
+// A plugin's view of the file's own File tab answers the request as the window does. A view of
+// another file, and a caller with no view, such as a thread, are refused and tell nobody; nor
+// does a write of given text, which is no answer to what the user typed.
+func TestAViewOfTheFileTells(t *testing.T) {
+	a := newAskHome(t)
+	rows := filepath.Join(a.checkout, "rows.csv")
+	asked := a.open(t, rows, "a-1", "s-1")
+	a.edit(t, rows, "key=secret\n", a.etag(t, rows))
+	tell := map[string]string{"path": rows, "tell": "a-1"}
+	refused := map[string]struct {
+		uctx command.Context
+		args map[string]string
+		want string
+	}{
+		"a view of another file": {command.Context{Origin: command.OriginPlugin, ViewFile: filepath.Join(a.checkout, "other.csv")}, tell, "only for the file of its own File tab"},
+		"no view":                {command.Context{}, tell, "only the app's window and a plugin's view"},
+		"with text":              {inWindow, map[string]string{"path": rows, "tell": "a-1", "text": "x"}, "goes without text"},
+		"saved with text":        {inWindow, map[string]string{"path": rows, "tell": "a-1", "saved": "true", "text": "x"}, "goes without text"},
+	}
+	for name, c := range refused {
+		_, err := a.reg.Invoke(context.Background(), c.uctx, "file.write", c.args)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+	if len(a.sends()) != 0 || a.read(t, rows) == "key=secret\n" {
+		t.Fatalf("a refused call sent %+v or wrote the file", a.sends())
+	}
+	view := command.Context{Origin: command.OriginPlugin, ViewFile: rows}
+	res, err := a.reg.Invoke(context.Background(), view, "file.write", tell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Warnings) != 0 || len(a.sends()) != 1 || a.sends()[0].ThreadID != "s-1" || a.read(t, rows) != "key=secret\n" {
+		t.Fatalf("warnings %q, sent %+v, file %q", res.Warnings, a.sends(), a.read(t, rows))
+	}
+	if _, ok := a.params(t, asked)["askId"]; ok {
+		t.Error("the request still stands")
+	}
+}
+
 // Without a save of the user's since, or once something else wrote the file, --saved tells
 // nobody and writes nothing.
 func TestTellOnlyWhatTheUserSaved(t *testing.T) {

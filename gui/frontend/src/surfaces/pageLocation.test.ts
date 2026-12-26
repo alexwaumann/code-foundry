@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { viewCommit } from "@/components/diff/commits";
 import type { DiffSource } from "@/pagelib/operations";
 import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, diffOfTab, diffTab, EMPTY_TREE, type DiffTarget } from "./diffTarget";
-import { checkedChange, diffLocation, diffViewTarget, movedDiff, movedPrDiff, prDiffLocation } from "./pageLocation";
+import type { FileTarget } from "./fileTarget";
+import { checkedChange, diffLocation, diffViewTarget, fileLocation, movedDiff, movedPrDiff, prDiffLocation } from "./pageLocation";
 
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: "/w", base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: false, ...o });
 
@@ -47,6 +48,32 @@ describe("what a page is told of a Diff tab", () => {
     expect(prDiffLocation({ slug: "o/r", number: 1, file: "" })).toEqual({ seq: 0 });
     expect(prDiffLocation({ slug: "o/r", number: 1, file: "a.ts", seq: 2 })).toEqual({ path: "a.ts", seq: 2 });
     expect(prDiffLocation({ slug: "o/r", number: 1, file: "a.ts", seq: 2, mark: { line: 3, side: "head" } })).toEqual({ path: "a.ts", seq: 2, line: 3, side: "head" });
+  });
+});
+
+describe("what a page is told of a File tab", () => {
+  const file = (o: Partial<FileTarget> = {}): FileTarget => ({ project: "web", base: "/w", path: "/w/a.ts", ...o });
+  const ask = { id: "a-1", thread: "s-1", note: "Put the key on line 2" };
+
+  it("is null for a file opened with nothing more", () => {
+    expect(fileLocation(file(), "", null)).toBeNull();
+    expect(fileLocation(file({ seq: 3 }), "", null)).toBeNull();
+  });
+
+  it("has the line it was opened at", () => {
+    expect(fileLocation(file({ line: 4, seq: 2 }), "", null)).toEqual({ line: 4, seq: 2 });
+    expect(fileLocation(file({ line: 4, endLine: 9 }), "", null)).toEqual({ line: 4, endLine: 9, seq: 0 });
+  });
+
+  it("has a thread's request, which opens the editor and lets a missing file be made", () => {
+    expect(fileLocation(file({ edit: true, ask, line: 2, seq: 1 }), "Keys", null)).toEqual({
+      line: 2, seq: 1, edit: true, create: true, ask: { id: "a-1", threadId: "s-1", threadName: "Keys", note: "Put the key on line 2" },
+    });
+    expect(fileLocation(file({ edit: true, ask: { ...ask, saved: "e1" } }), "", null)?.ask).toEqual({ id: "a-1", threadId: "s-1", threadName: "", note: ask.note, saved: "e1" });
+  });
+
+  it("says why a held tab cannot edit", () => {
+    expect(fileLocation(file({ heldFor: "s-1" }), "", "Read-only until this thread's worktree is ready")).toEqual({ seq: 0, readOnlyReason: "Read-only until this thread's worktree is ready" });
   });
 });
 
@@ -121,6 +148,7 @@ describe("what a page sets", () => {
     expect(checkedChange("diff", PR, { path: "a.ts" })).toEqual({ path: "a.ts" });
     // What the page may set is by its target: the same view of a pull request has a file alone.
     expect(checkedChange("diff", PR, { path: "a b.ts" })).toEqual({ path: "a b.ts" });
+    expect(checkedChange("file", "file:/r/a.ts", { ask: null })).toEqual({ ask: null });
   });
 
   const side = (s: object) => ({ base: s as DiffSource });
@@ -133,7 +161,10 @@ describe("what a page sets", () => {
     ["what a thread narrowed it to", W, { paths: ["a.ts"] }, /^paths is not for the page/],
     ["what a thread hid", W, { hide: [] }, /^hide is not for the page/],
     ["a side of a pull request", PR, side({ kind: "index" }), /^base is not for the page/],
-    ["anything of a file", "file:/r/a.ts", { line: 3 }, /^a page cannot set the location of this view$/],
+    ["the line of a file", "file:/r/a.ts", { line: 3 }, /^line is not for the page/],
+    ["a thread's request", "file:/r/a.ts", { ask: { id: "a-1", threadId: "s-1", note: "" } }, /^ask can only be set to null/],
+    ["a request by its id", "file:/r/a.ts", { ask: "a-1" }, /^ask can only be set to null/],
+    ["the request of a diff", W, { ask: null }, /^ask is not for the page/],
     ["a word for a side", W, { base: "staged" }, /^base is not a side/],
     ["the app's own word for a side", W, side({ kind: "staged" }), /^base is not a side/],
     ["a side with more to it", W, side({ kind: "index", path: "a" }), /^base is not a side/],

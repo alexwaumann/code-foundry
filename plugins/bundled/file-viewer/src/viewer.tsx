@@ -39,7 +39,7 @@ function Shown({ model, path, location, file, error, onRetry }: { model: ViewCon
   const [sources, setSources] = useSharedPreference("source", none);
   // A line is in the source. The reader can still leave it for the kind's own look.
   const [left, setLeft] = useDraft<number | null>("leftLine", null);
-  const toLine = !!location && left !== location.seq && !named?.keepsLook;
+  const toLine = !!location?.line && left !== location.seq && !named?.keepsLook;
   const there = file.exists && !file.dir;
   // A file of no kind is read as text. A kind may then take it by what is in it.
   const needs = !there ? null : !named || named.look && (toLine || sources[named.id]) ? "text" : named.read;
@@ -93,7 +93,7 @@ function Shown({ model, path, location, file, error, onRetry }: { model: ViewCon
     if (!source) return <kind.Body key={refreshes} file={file} content={content} wrap={wrap}
       onDetails={onDetails} onBroken={address.onError} onSource={onSource} onRetry={onRetry} onProblem={setProblem} onCopy={onCopy} />;
     return <Code className="code" onSelect={setSelected} onTop={onTop} name={path} text={read!.text} wrap={wrap} {...(kind?.language && { language: kind.language })}
-      marked={location && { start: location.line, end: location.endLine ?? location.line }} {...(location && { reveal: location.seq })} />;
+      marked={location?.line ? { start: location.line, end: location.endLine ?? location.line } : null} {...(location?.line && { reveal: location.seq })} />;
   }
 
   return <main className={source || kind.fills || !there || read?.binary ? "fills" : "scrolls"}>

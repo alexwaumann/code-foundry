@@ -578,6 +578,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       etag: { type: "string", required: false },
       create: { type: "boolean", required: false },
       saveAs: { type: "boolean", required: false },
+      tell: { type: "string", required: false },
+      saved: { type: "boolean", required: false },
     },
     argsLimit: 401408,
     changes: ["file.stat", "worktree.list"],

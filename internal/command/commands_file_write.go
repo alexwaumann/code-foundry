@@ -98,8 +98,9 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 			{Name: "etag", Type: String, Description: "The etag of the file that is there (file.stat, file.read): it is replaced only while it has this one"},
 			{Name: "create", Type: Bool, Description: "Make a new file: refused if anything is at the path"},
 			{Name: "save-as", Type: Bool, Description: "Let the user pick the place in the Mac's save dialog, in the app's window in front: the path is where it opens and the name it suggests. Not from a thread"},
-			{Name: "tell", Type: String, Internal: ForWindow, Description: "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends"},
-			{Name: "saved", Type: Bool, Internal: ForWindow, Description: "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"},
+			// The window and the view of the file's own tab answer a request (save, mayHoldText).
+			{Name: "tell", Type: String, Description: "Without text: the request to edit the file (file.open --edit, its id) whose thread to tell that it was saved, once the save stood; the request then ends"},
+			{Name: "saved", Type: Bool, Description: "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"},
 		},
 		Run: d.run,
 	}}, d.unsavedCommands()...)...)
@@ -114,6 +115,9 @@ func (d FileWriteDeps) run(ctx context.Context, uctx Context, a Args) (Result, e
 	}
 	if !a.Given("text") && !a.Blank("text") && !a.Given("contents") && !a.Blank("contents") {
 		return d.save(ctx, uctx, a)
+	}
+	if a.Given("tell") || a.Bool("saved") {
+		return Result{}, InvalidArg("tell", "answers a request to edit the file with what the user typed in the app's editor, so it goes without text or contents")
 	}
 	contents, err := writeContents(a)
 	if err != nil {
