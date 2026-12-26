@@ -157,6 +157,23 @@ it("expires a chooser without sending or leaving the slot occupied", async () =>
   expect(recheck).not.toHaveBeenCalled();
 });
 
+it("gives a pick's yes and what it runs their own time, past the chooser's 90 s", async () => {
+  services.start.mockResolvedValue("new-thread");
+  let agreed!: () => void;
+  const recheck = vi.fn(() => new Promise<void>(resolve => { agreed = resolve; }));
+  const { arm, submit, answer } = mount(ask, recheck);
+  arm();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this change?" } });
+  act(() => { submit("Ask in new thread"); });
+  expect(recheck).toHaveBeenCalledOnce();
+  act(() => { vi.advanceTimersByTime(3 * 60_000); });
+  await act(async () => {
+    agreed();
+    expect(await answer).toBe("done");
+  });
+  expect(services.start).toHaveBeenCalledOnce();
+});
+
 it("keeps the question after a failed dispatch and rechecks before retry", async () => {
   services.start.mockResolvedValueOnce(null).mockResolvedValueOnce("new-thread");
   const { arm, submit, answer, recheck } = mount(ask);

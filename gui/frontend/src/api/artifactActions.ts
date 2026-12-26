@@ -53,7 +53,12 @@ export async function runArtifactAction(doc: ArtifactDocument, action: ArtifactA
       return replyOf(view);
     };
     const result = await end(until(first), signal, {
-      agree: async (q) => until(await answerPage(page, q.id, true, { signal })),
+      // The question ends with the yes: what it runs has its own time, however long, and the timer
+      // must not stop it halfway.
+      agree: async (q) => {
+        clearTimeout(timer);
+        return until(await answerPage(page, q.id, true, { signal }));
+      },
       // A no, or the page that went: the daemon lets go of it now rather than at its time.
       withdraw: (q) => { if (!ended.expired) void answerPage(page, q.id, false).catch(() => undefined); },
     });

@@ -112,6 +112,40 @@ it("takes the dialog down when the daemon lets go of the question, and tells the
   expect(answers()).toEqual([]);
 });
 
+it.each([
+  ["the question", false],
+  ["the question asked again after a yes", true],
+])("runs a yes to %s to its end, however long past the question's time it takes", async (_name, again) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  const { session, post } = open();
+  let finish!: () => void;
+  const ran = new Promise<void>(resolve => { finish = resolve; });
+  let signal: AbortSignal | undefined;
+  const soon = () => ({ expiresAt: timestampFromMs(Date.now() + 1000) });
+  rpc.invoke.mockImplementation(async (c: Call, options: { signal: AbortSignal }) => {
+    if (c.gesture) return asks(soon());
+    if (again && c.answer?.requestId === "secret") return asks({ id: "again", message: "Revert #7 now?", ...soon() });
+    ({ signal } = options);
+    await ran;
+    return done({ resultJson: '{"number":8}' });
+  });
+  session.receive(request);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  answerConfirm(true);
+  if (again) {
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: "Revert #7 now?" }); });
+    answerConfirm(true);
+  }
+  await vi.waitFor(() => { expect(signal).toBeDefined(); });
+  // The question's time goes by while what the yes runs is under way.
+  vi.advanceTimersByTime(3 * 60_000);
+  expect(signal?.aborted).toBe(false);
+  expect(post).not.toHaveBeenCalled();
+  finish();
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
+});
+
 it("asks again when what the user said yes to has changed, and runs only on the second yes", async () => {
   const { session, post } = open();
   rpc.invoke.mockImplementation((c: Call) => Promise.resolve(
