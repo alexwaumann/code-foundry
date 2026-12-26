@@ -15,17 +15,21 @@ which is a separate file and is not touched by the steps below.
   1024x1024, no alpha, full bleed. It is the single layer of the Icon Composer bundle (`appicon.icon/icon.json`:
   scale 1.0, system mask, specular on, translucency off). Compiling the bundle to
   `darwin/Assets.car` needs `actool` from a full Xcode install; without it
-  `wails3 generate icons` skips that step silently, and nothing ships the `.car` anyway.
+  `wails3 generate icons` skips that step silently, and nothing ships the `.car` anyway
+  (only the `.dev.app` of `make gui-dev` carries it).
 - `gui/build/appicon.png` is the render masked to a superellipse (n=5, close to Apple's
   squircle) at 824px on a transparent 1024px canvas, the Apple icon grid.
-  `wails3 generate icons` turns it into `gui/build/darwin/icons.icns`.
+  `wails3 generate icons` turns it into `gui/build/darwin/icons.icns` (with actool, the
+  `.icns` comes from the Icon Composer bundle instead).
 - `gui/build/dockicon.png` is `appicon.png` at 512px. The GUI ships as a bare executable
   with no bundle for `icons.icns`, so it embeds this PNG and sets it as the Dock icon at
   startup (`gui/icon.go`). macOS draws that image as-is: no Liquid Glass treatment and
   no dark, clear or tinted variants, which is why the render carries its own glass
   bezel. The same image serves light and dark mode.
 
-Regenerate everything from the layer PNG, from `gui/build`:
+Regenerate everything from the layer PNG: first `appicon.png`, from `gui/build`, then the
+rest with `make icons` (it needs Xcode 26 or later for actool). A build uses the committed
+files and generates none of them.
 
 ```
 python3 - <<'EOF'
@@ -46,6 +50,4 @@ out = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
 out.paste(art, ((CANVAS-ICON)//2,)*2, art)
 out.save('appicon.png')
 EOF
-sips -Z 512 appicon.png --out dockicon.png
-wails3 generate icons -input appicon.png -windowsfilename "" -macfilename darwin/icons.icns -iconcomposerinput appicon.icon -macassetdir darwin
 ```

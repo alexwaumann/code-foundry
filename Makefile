@@ -81,7 +81,7 @@ plugins:
 	done
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-test frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
-        dev drive gui-build gui-drive gui-dev gui-e2e gui-mock mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
+        dev drive gui-build gui-drive gui-dev gui-e2e gui-mock icons mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
         guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status starve
 
 all: build
@@ -316,6 +316,15 @@ dev: build
 ## unsigned bundles).
 gui-build: build
 	cd gui && $(WAILS3) build
+
+## icons: regenerate gui/build/dockicon.png, darwin/icons.icns and darwin/Assets.car after
+## gui/build/appicon.png changed (docs/brand/README.md). Commit the result. A build never does
+## this: Assets.car, and the icns that goes with it, need Xcode 26's actool, and without it
+## wails3 writes a different icns from the PNG, so the files would change with the Mac.
+icons:
+	@/usr/bin/actool --version >/dev/null 2>&1 || { echo "make icons needs Xcode 26 or later: without actool, wails3 makes icons.icns from appicon.png and leaves Assets.car as it was, so the two would not match." >&2; exit 1; }
+	cd gui/build && sips -Z 512 appicon.png --out dockicon.png
+	cd gui && $(WAILS3) task common:generate:icons
 
 ## gui-e2e: Playwright (WebKit, one mock daemon per worker; E2E_WORKERS=4) against the mock
 ## daemon. Not part of `check`: it needs the browser (`bunx --cwd gui/frontend playwright install webkit`).
