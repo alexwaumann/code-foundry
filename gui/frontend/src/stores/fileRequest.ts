@@ -15,19 +15,22 @@
  * true: with no write since the request and nothing to write, there is nothing to tell, and
  * cmd+S does nothing, as anywhere.
  */
-import { readFile, versionStamp } from "@/api/files";
+import type { LayoutTabView } from "@/api/layout";
+import { versionStamp } from "@/api/files";
 import { errorMessage } from "@/api/stream";
-import { saveText } from "@/api/unsaved";
+import { dropText, listUnsaved, saveText } from "@/api/unsaved";
 import { fileName } from "@/lib/filePath";
+import { notify } from "@/lib/notify";
 import { tildify } from "@/lib/path";
 import { plainLine, plainName, plainPath } from "@/lib/plainText";
 import { ASK_PARAMS, fileOfTab, fileTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
 import { requestChoice } from "./confirm";
-import { discardEdit, fileEditKey, fileEditOf, focusEditor, focusedEdit, heldShownElsewhere, isHeld, noteEditFailure, pageSaveInFront, resumeEdit, returnFromPalette, saveFile, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
+import { discardEdit, fileEditKey, fileEditKeyOfTab, fileEditOf, focusEditor, focusedEdit, heldChanged, isHeld, noteEditFailure, pageSaveInFront, returnFromPalette, saveFile, shownBy, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
 import { afterRev } from "@/shell/commands";
 import { activateTab, findTab, setTabParams, type Tab } from "@/shell/host";
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
+import { useLayoutStore } from "./layout";
 import { useThreadsStore } from "./threads";
 
 function tabOf(s: FileEdit): Tab | undefined {
@@ -167,26 +170,22 @@ const CLOSE_LOSES = "Unsaved edits are lost if you discard them.";
  * Asked before a File tab closes (SurfaceSpec.beforeClose): a dirty one asks Save, Discard
  * or Keep editing. A save that does not go through keeps the tab, on screen, showing why.
  * Discard throws the edits away now: a closed tab's dirty session would otherwise wait for the
- * file to come back (stores/fileEdit.ts prune). A tab that has not opened its file's unsaved
- * text yet (the daemon holds it: after a reload, or from another tab) asks the same, unless
- * another tab shows the file, which keeps it.
+ * file to come back (stores/fileEdit.ts prune). A tab with no session whose file has unsaved text
+ * in the daemon asks the same about that text (askEndHeld), unless another tab shows the file,
+ * which keeps it.
  */
 export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boolean> {
   const key = fileEditKey(panelKey, tab.id);
   const s = fileEditOf(key);
   if (s?.dirty) return askEnd(key, s, { title: tab.title, message: CLOSE_LOSES });
-  const target = s ? null : fileOfTab(tab);
-  const path = target ? (fileTab(target).params.path ?? "") : "";
-  if (!target || !isHeld(path) || heldShownElsewhere(path, key)) return true;
+  const open = s ? undefined : Object.values(useLayoutStore.getState().tabs).find((t) => fileEditKeyOfTab(t) === key);
+  const held = open && heldTabOf(open, true);
+  if (!held || shownBy(held.path, (k) => k === key)) return true;
   return (async () => {
-    try {
-      await resumeEdit(key, { panelKey, tabId: tab.id, base: target.base }, await readFile(target.base, path));
-    } catch {
-      // The text stays with the daemon, where the file's next tab finds it.
-      return true;
-    }
-    const now = fileEditOf(key);
-    return !now?.dirty || askEnd(key, now, { title: tab.title, message: CLOSE_LOSES });
+    const drops: HeldDrop[] = [];
+    if (!(await askEndHeld(held, { title: tab.title, message: CLOSE_LOSES }, (k) => k === key, drops))) return false;
+    void dropHeld(drops, false);
+    return true;
   })();
 }
 
@@ -194,15 +193,183 @@ export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boo
  * Asked before something the user does ends dirty edit sessions for good (archiving or
  * removing their thread, removing a space, restarting the app: stores/fileEditGuards.ts), one file at a time: Save, Discard or
  * Keep editing. Resolves true when every one was saved or discarded; false at the first Keep
- * editing or failed save, and then nothing is to happen. `why` says what ends them.
+ * editing or failed save, and then nothing is to happen. `why` says what ends them. `held`: tabs
+ * whose file's text only the daemon holds (heldTabs), asked the same after the sessions; what
+ * the user discards of theirs goes only once every file has its answer, so a later Keep editing
+ * keeps it. `now`: that text goes before the call resolves (a restart), not once its tab has gone.
  */
-export async function confirmEndEdits(keys: readonly string[], why: string, ends: (key: string) => boolean = (key) => keys.includes(key)): Promise<boolean> {
+export async function confirmEndEdits(keys: readonly string[], why: string, ends: (key: string) => boolean = (key) => keys.includes(key), held: readonly HeldTab[] = [], now = false): Promise<boolean> {
+  const opts = { title: "", message: `${why} Unsaved edits are lost if you discard them.` };
   for (const key of keys) {
     const s = fileEditOf(key);
     if (!s?.dirty) continue;
-    if (!(await askEnd(key, s, { title: "", message: `${why} Unsaved edits are lost if you discard them.` }, ends))) return false;
+    if (!(await askEnd(key, s, opts, ends))) return false;
   }
+  const drops: HeldDrop[] = [];
+  for (const h of held) {
+    if (!(await askEndHeld(h, opts, ends, drops))) return false;
+  }
+  const dropped = dropHeld(drops, now);
+  if (now) await dropped;
   return true;
+}
+
+/**
+ * A File tab, open or put away with its thread, whose file has unsaved text that only the daemon
+ * holds: no session of this window's has it, as a plugin's view typed it, or the window reloaded
+ * since. Its question is about that text where it is: nothing of it is read into the window, so
+ * no part of a file, nor a binary one, becomes what an edit starts from, and no editor of the
+ * window's takes the tab.
+ */
+export interface HeldTab {
+  /** Its session key, which no session has. */
+  key: string;
+  panelKey: string;
+  /** Its id in the layout while it is open; "" put away. */
+  tabId: string;
+  /** The file, absolute, as the tab names it. */
+  path: string;
+  ask: FileAsk | null;
+}
+
+/** Such a tab, of a tab in the layout (`open`) or one put away with its thread; null for any other. */
+export function heldTabOf(tab: Pick<LayoutTabView, "id" | "kind" | "thread" | "params">, open: boolean): HeldTab | null {
+  const key = fileEditKeyOfTab(tab);
+  const target = fileOfTab(tab);
+  if (key === null || !target || fileEditOf(key)) return null;
+  const path = fileTab(target).params.path ?? "";
+  return isHeld(path) ? { key, panelKey: tab.thread ? `thread:${tab.thread}` : "", tabId: open ? tab.id : "", path, ask: target.ask ?? null } : null;
+}
+
+/**
+ * The held tabs that `goes` takes, open (with their pane) or put away with their thread, each file
+ * once: not one whose file a tab that `ends` does not end (by its session key) shows, which keeps
+ * its text.
+ */
+export function heldTabs(goes: (tab: LayoutTabView & { paneId?: string }) => boolean, ends: (key: string) => boolean): HeldTab[] {
+  const l = useLayoutStore.getState();
+  const open = Object.values(l.tabs).filter(goes).map((t) => heldTabOf(t, true));
+  const away = Object.values(l.threads).flatMap((t) => t.remembered.map((r) => r.tab)).filter(goes).map((t) => heldTabOf(t, false));
+  const byPath = new Map<string, HeldTab>();
+  for (const h of [...open, ...away]) if (h && !byPath.has(h.path) && !shownBy(h.path, ends)) byPath.set(h.path, h);
+  return [...byPath.values()];
+}
+
+/**
+ * The Save, Discard, Keep editing question about the daemon's text of a held tab; true once it may
+ * end. Save writes that text over the version it was typed over (file.write without text), and
+ * tells the thread while a request stands. Discard notes that text in `drops` for dropHeld, unless
+ * a tab that `ends` does not end shows the file.
+ */
+async function askEndHeld(h: HeldTab, opts: { title: string; message: string }, ends: (key: string) => boolean, drops: HeldDrop[]): Promise<boolean> {
+  const answer = await requestChoice({
+    title: `Save changes to ${fileName(h.path) || opts.title}?`,
+    message: opts.message,
+    confirmLabel: h.ask ? "Save and tell thread" : "Save",
+    alternateLabel: "Discard",
+    cancelLabel: "Keep editing",
+    centered: true,
+  });
+  if (answer === "cancel") return false;
+  if (answer === "alternate") {
+    if (!shownBy(h.path, ends)) await noteDrop(h, drops);
+    return true;
+  }
+  return saveHeld(h);
+}
+
+/**
+ * Save, or Save and tell, of the daemon's text. One that fails (the file changed on disk under
+ * the text, the daemon out of reach) keeps the tab, in front while it is open, and says why in
+ * a toast: a page that draws the tab knows nothing of the window's save. A thread not told is
+ * said the same way, and the tab goes, as the save stood.
+ */
+async function saveHeld(h: HeldTab): Promise<boolean> {
+  const name = fileName(h.path);
+  const release = h.ask ? holdFailedNotice(h.ask.thread) : () => {};
+  try {
+    const r = await saveText(getUiContext(), h.path, h.ask ? { tell: h.ask.id } : {});
+    if (r.untold !== undefined) {
+      release();
+      notify({ level: "warning", title: `Saved ${name}`, description: `${askerLabel(useThreadsStore.getState().byId[h.ask?.thread ?? ""]?.name, "The thread")} was not told: ${plainName(r.untold, MAX_WHY)}` });
+    }
+    if (r.layoutRevision) await afterRev(r.layoutRevision);
+    return true;
+  } catch (err) {
+    release();
+    notify({ level: "error", title: `Could not save ${name}`, description: errorMessage(err) });
+    if (h.tabId) activateTab(h.panelKey, h.tabId);
+    return false;
+  } finally {
+    heldChanged();
+  }
+}
+
+/** The daemon's text of a held tab that the user discarded, as it was then. */
+interface HeldDrop {
+  h: HeldTab;
+  etag: string;
+}
+
+/** Notes the daemon's text of `h` as it is now: text handed in later is not what the user discarded. Out of reach, nothing is noted, and so nothing goes. */
+async function noteDrop(h: HeldTab, drops: HeldDrop[]): Promise<void> {
+  try {
+    const etag = (await listUnsaved(getUiContext())).find((f) => f.path === h.path || f.asked === h.path)?.etag;
+    if (etag !== undefined) drops.push({ h, etag });
+  } catch {
+    // Kept, as said.
+  }
+}
+
+/**
+ * How long an open tab's discarded text waits for the tab to go. Archiving a thread takes its tabs
+ * once its process, shells and strays have stopped, which takes up to about 15 s on a busy one
+ * (internal/store/thread: CloseTimeout, ShellStopGrace, StrayGrace); a close that failed has said
+ * so long before.
+ */
+const DROP_LAPSE_MS = 20_000;
+
+/**
+ * Drops the text the user discarded, once every file of the question has its answer, and only as
+ * it was then: text handed in since is kept. A tab put away goes at once, as does each with `now`.
+ * An open tab's text goes not before the tab has gone, as a page still on screen hands its text in
+ * again when the daemon holds none of it (which is how it comes back from a restart); and not at
+ * all when the tab is still there after DROP_LAPSE_MS. Then its close did not go through, and a
+ * later close that asks nothing (the thread's model or the CLI archiving it) keeps the text, as it
+ * keeps any; the next question asks about it again.
+ */
+async function dropHeld(drops: readonly HeldDrop[], now: boolean): Promise<void> {
+  if (drops.length === 0) return;
+  const ctx = getUiContext();
+  await Promise.all(
+    drops.map(async ({ h, etag }) => {
+      try {
+        if (!now && h.tabId && !(await tabGone(h.tabId, DROP_LAPSE_MS))) return;
+        await dropText(ctx, h.path, etag);
+      } catch {
+        // Kept: out of reach, or newer text came.
+      }
+    }),
+  );
+  heldChanged();
+}
+
+/** Resolves true once the layout has no tab `id`; false when it still has it after `ms`. */
+function tabGone(id: string, ms: number): Promise<boolean> {
+  if (!useLayoutStore.getState().tabs[id]) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop();
+      resolve(false);
+    }, ms);
+    stop = useLayoutStore.subscribe((l) => {
+      if (l.tabs[id]) return;
+      stop();
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
 }
 
 /**

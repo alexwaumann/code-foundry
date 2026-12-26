@@ -7,7 +7,7 @@
  * Unsaved edits are never discarded unless the user says so: a session whose tab is gone ends only
  * when it is clean. A dirty one waits for its file to be opened again for that thread; the user's
  * own closes that would end it for good ask first (stores/fileRequest.ts confirmCloseFile,
- * confirmEndEdits).
+ * confirmEndEdits), as they do about text only the daemon holds, which no session reads in.
  *
  * The edited text itself is the library's (lib/codeEditor.ts), and the daemon holds a copy in
  * its memory (api/unsaved.ts), so that it outlives this window: a reload, a crash, a close. It is
@@ -536,8 +536,8 @@ function end(key: string, daemon: "keep" | "leave" | "release" | "clean" = "clea
   void h.chain.then(() => handIns.delete(was.sid));
 }
 
-/** Whether a File tab in the layout that `ends` does not end (by its session key) shows `path`. */
-function shownBy(path: string, ends: (key: string) => boolean): boolean {
+/** Whether a File tab in the layout that `ends` does not end (by its session key) shows `path`, and so keeps its unsaved text. */
+export function shownBy(path: string, ends: (key: string) => boolean): boolean {
   return Object.values(useLayoutStore.getState().tabs).some((t) => {
     const key = fileEditKeyOfTab(t);
     if (key === null || ends(key)) return false;
@@ -549,11 +549,6 @@ function shownBy(path: string, ends: (key: string) => boolean): boolean {
 /** Whether the daemon holds unsaved text of the file at `path` (a tab's path), as this window last heard. */
 export function isHeld(path: string): boolean {
   return useFileEditStore.getState().held[path] !== undefined;
-}
-
-/** Whether a File tab other than `key`'s shows `path`, and so keeps its unsaved text when this one closes. */
-export function heldShownElsewhere(path: string, key: string): boolean {
-  return shownBy(path, (k) => k === key);
 }
 
 /**
