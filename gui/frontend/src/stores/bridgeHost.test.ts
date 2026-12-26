@@ -68,7 +68,7 @@ const commands = [
 const done = (message = "ok", resultJson = ""): PageActView => ({ asked: null, message, resultJson, exitCode: 0 });
 /** A question of the daemon's, which it lets go of in two minutes. */
 const question = (id = "pq-1", over: Partial<PageAskView> = {}): PageAskView =>
-  ({ id, title: "Remove Note", message: "Remove the note? It has 3 lines.", label: "", tone: "", expiresAtMs: Date.now() + 120_000, ...over });
+  ({ id, caller: "Page \"page.html\"", title: "Remove Note", message: "Remove the note? It has 3 lines.", label: "", tone: "", expiresAtMs: Date.now() + 120_000, ...over });
 /** The daemon asks before each act unless the page said yes, runs it on a yes and lets it go on a no. */
 function asking(result: PageActView = done("removed")) {
   let n = 0;

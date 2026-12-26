@@ -140,7 +140,7 @@ func TestPluginNavigation(t *testing.T) {
 	// An HTML page names the plugin whose view it opens, for the thread it acts for.
 	pageFor := func(thread, raw string) (plugin.ActionResult, error) {
 		t.Helper()
-		a, err := m.ArtifactAction("plugin.open", raw, "a file", thread, false)
+		a, err := m.PageAct("plugin.open", raw, "a file", thread, false)
 		if err != nil {
 			return plugin.ActionResult{}, err
 		}

@@ -16,10 +16,10 @@ export type ThreadOutcome = "done" | "declined" | "timeout" | "cancelled" | "fai
 /** Asks which thread a pull request is for and takes it there, after `agree` has told the daemon. */
 export type ThreadPrompt = (intent: ThreadIntent, signal: AbortSignal, agree: () => Promise<void>) => Promise<ThreadOutcome>;
 
-/** The daemon's side of a question: what comes of a yes, and how to take the question back. */
+/** The daemon's side of a question: what comes of a yes to it, which may ask again, and how to take it back. */
 export interface Answer {
-  agree: () => Promise<PageReply>;
-  withdraw: () => void;
+  agree: (question: PageQuestion) => Promise<PageReply>;
+  withdraw: (question: PageQuestion) => void;
 }
 
 function task(value: string): value is TaskKind {
@@ -65,30 +65,40 @@ function either(a: AbortSignal, b: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
-/** Ends an action of a page: asks the user what the daemon asks. The page gets the result and
- * does not learn the question. Its promise stays pending until then. `shown` ends what needs the page on screen. `agreed`
- * hears the user's yes. */
+/** Ends an action of a page: asks the user what the daemon asks, and again when what a yes was
+ * about has changed since. The page gets the result and does not learn the question. Its promise
+ * stays pending until then. `shown` ends what needs the page on screen. `agreed` hears the user's
+ * yes. */
 export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown, agreed: onAgreed }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined; agreed?: (() => void) | undefined } = {}): Promise<PageResult<unknown>> {
   const signal = shown ? either(life, shown) : life;
   let done = reply;
-  const { question } = reply;
-  if (question) {
-    if (!question.id || !reply.asked) throw new Error("Invalid action confirmation");
+  for (let again = false; done.question; again = true) {
+    const { question } = done;
+    if (!question.id || !done.asked) throw new Error("Invalid action confirmation");
     let agreed: PageReply | undefined;
     const agree = () => {
       onAgreed?.();
-      return answer.agree();
+      return answer.agree(question);
     };
-    // Nobody is asked for a page that has gone meanwhile.
-    const stopped = signal.aborted ? cancelled : await gate(() => question.thread
-      ? pickThread(question, signal, async () => { agreed = await agree(); }, prompt)
-      : confirmAction(command, question, signal));
-    if (!agreed && (stopped || signal.aborted)) answer.withdraw();
+    // One yes per question: the daemon takes it with the first, so a pick tried again after the
+    // app's part failed gets that yes's reply and runs only the app's part. A yes that failed is
+    // sent again, and the daemon says what is true then.
+    let yes: Promise<PageReply> | undefined;
+    const agreeOnce = () => yes ??= agree().catch((err: unknown) => {
+      yes = undefined;
+      throw err;
+    });
+    const ask = () => question.thread
+      ? pickThread(question, signal, async () => { agreed = await agreeOnce(); }, prompt)
+      : confirmAction(command, question, signal);
+    // Nobody is asked for a page that has gone meanwhile. Asked again after a yes, it is no new question to count.
+    const stopped = signal.aborted ? cancelled : await (again ? ask() : gate(ask));
+    if (!agreed && (stopped || signal.aborted)) answer.withdraw(question);
     if (stopped) return stopped;
     if (!agreed && signal.aborted) return cancelled;
     done = agreed ?? await agree();
-    if (done.question || done.asked) throw new Error("Action needs another confirmation");
   }
+  if (done.asked) throw new Error("Invalid action confirmation");
   // What it says of itself with an exit code, which a terminal shows, is a failure here.
   if (done.exitCode) return { ...failed("failed", done.message), ...(done.data !== undefined && { data: done.data }) };
   return { ok: true, data: done.data, ...(done.message && { message: done.message }) };

@@ -367,7 +367,7 @@ import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { holdArtifact, resolvedPage, watchArtifactResources } from "./artifactResources";
-import { invokeForPage, pageArgsWithoutPage, pageOrigin } from "./pageInvoke";
+import { invokeForPage, pageArgsWithoutPage, pageOrigin, resetPageActs } from "./pageInvoke";
 import { isPluginCommand } from "./pageCommand";
 import type { SurfaceUpdateInit } from "./plugins";
 import { areaService } from "./areas";
@@ -1715,6 +1715,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       releaseStageHold();
       releaseReadHold();
       world.reset();
+      resetPageActs(world);
       resetClones();
       resetCompletion();
       resetText();

@@ -107,12 +107,12 @@ artifact and document of a self-contained one) or a plugin's page as it is mount
 | `Page.Open` | `Plugin.WatchSurface`, `Page.HoldArtifact`, `Page.GetPage` (whose path alone is `page.get`). A thread may open a plugin's page only, for `plugin check` | yes |
 | `Command.Invoke` with a `PageRef`: a page's read by name | `Page.ReadArtifactResource`, and the reads of `Plugin.CallFrontend` | yes |
 | `Plugin.PrefetchResource` with a `PageRef`: a page's own read ahead | the `prefetch` of both | yes |
-| `Command.Invoke` with a `PageRef` and the gesture: a page's act; with an `answer`, the user's answer to the page's question | `Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`, and the acts and approvals of `Plugin.CallFrontend` | the call, and `cf.run` on it |
+| `Command.Invoke` with a `PageRef` and the gesture: a page's act; with an `answer`, the user's answer to the page's question | `Page.InvokeArtifactAction`, `Page.ApproveArtifactAction`, and the acts and approvals of `Plugin.CallFrontend` | the call, `cf.run` and `cf.invoke` on it |
 
 A call with a `PageRef` and no gesture is a read, and a name that is no read for its page is refused. With the gesture it is
 an act, which takes `args_json` through the encoder of `cf.invoke`, so that an unknown key or a wrong type is refused before
-anything is asked; a read's name with the gesture is still a read. `cf.run` acts on it. Next, `cf.invoke` and `cfView.invoke`
-move onto it one at a time (`Page.InvokeArtifactAction`, `Page.ApproveArtifactAction` and `Plugin.CallFrontend` go). Every one of the
+anything is asked; a read's name with the gesture is still a read. `cf.run` and `cf.invoke` act on it. Next,
+`cfView.invoke` moves onto it, and `Plugin.CallFrontend` goes. Every one of the
 nine but `Page.Open` is refused to a thread.
 
 How a page acts on `Command.Invoke` (`internal/api/page_act.go`, the questions in `page_asks.go`):

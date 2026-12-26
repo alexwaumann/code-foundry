@@ -21,7 +21,7 @@ const { createBridgeHost } = await import("./bridgeHost");
  */
 const verb = "plugin.deploy.ship";
 const question = "Ship build 42 to production?";
-const asked: PageActView = { asked: { id: "pq-1", title: "Ship", message: question, label: "Ship", tone: "", expiresAtMs: Date.now() + 120_000 } };
+const asked: PageActView = { asked: { id: "pq-1", caller: "Page \"board.html\"", title: "Ship", message: question, label: "Ship", tone: "", expiresAtMs: Date.now() + 120_000 } };
 const args = { build: "42" };
 /** The yeses the window gave the daemon: only those run the command. */
 const answers = () => acts.answer.mock.calls as [unknown, string, boolean][];

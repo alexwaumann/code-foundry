@@ -40,7 +40,7 @@ func TestAPagesYes(t *testing.T) {
 
 	for name, asks := range map[string]bool{byCommand.Name: false, byActor.Name: true} {
 		ran = nil
-		a, err := e.m.ArtifactAction(name, desk, "a file", "", true)
+		a, err := e.m.PageAct(name, desk, "a file", "", true)
 		if err != nil {
 			t.Fatal(err)
 		}

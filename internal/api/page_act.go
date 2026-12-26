@@ -89,7 +89,7 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 		return nil, err
 	}
 	// One call of the same at a time, and 8 of a document, as for the page's other actions.
-	_, finish, err := h.actions.begin(cmp.Or(doc.DocumentID, doc.Path), action.Key())
+	finish, err := h.actions.begin(cmp.Or(doc.DocumentID, doc.Path), action.Key())
 	if err != nil {
 		release()
 		return nil, err

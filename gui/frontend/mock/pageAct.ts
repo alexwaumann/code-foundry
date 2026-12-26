@@ -82,10 +82,25 @@ export function pageActs(world: World) {
       a.end();
       throw pageCallError(err);
     }
+    // Done, and the user hears of it: a page that went meanwhile, or is no longer trusted, gets no more (page_act.go htmlStep).
+    if (!out.question && out.result?.dataJson) {
+      try {
+        a.check();
+      } catch {
+        out = { result: { ...out.result, dataJson: "" } };
+      }
+    }
     return settle(a, out, yes);
   }
 
   return {
+    /** A new home, as a daemon on it starts: no question open and no no counted. */
+    reset() {
+      for (const a of asks.values()) clearTimeout(a.timer);
+      asks.clear();
+      counts.clear();
+      active.clear();
+    },
     async act(ref: PageRef, req: InvokeCommandRequest, signal: AbortSignal): Promise<Response> {
       const page = ref.page;
       if (page.case === "plugin") {

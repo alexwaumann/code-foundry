@@ -15,7 +15,6 @@ import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
-import { artifactActionHandlers } from "../artifactActions";
 import { resolvedPage } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
@@ -635,7 +634,6 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 });
 
 export const pageService: AreaService<typeof PageService> = (world) => ({
-  ...artifactActionHandlers(world),
   // What a page keeps: an HTML page's storage by its path, a plugin page's preferences (internal/api/page_bridge.go).
   store: (req) => {
     const page = req.page?.page, change = req.change;

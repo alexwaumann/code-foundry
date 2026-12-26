@@ -37,13 +37,6 @@ service PageService {
   // Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
   // to a thread (plugin check), and what it gets does not let either act as that page.
   rpc Open(OpenPageRequest) returns (stream OpenPageResponse) {}
-  // The shell binds the call to the document it delivered, or for a page in a frame
-  // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-  // The daemon checks the page's trust before access and delivery. A page's reads are
-  // CommandService.Invoke with the page.
-  // One gesture, an optional host question, then one result. Never reconnect.
-  rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
-  rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
   // Store is what a page keeps for itself. An HTML page has one JSON object per page file
   // (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
   // back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
@@ -177,38 +170,6 @@ message OpenedHtmlPage {
   // The exact bytes of the document asked for.
   optional bytes artifact_html = 2;
 }
-
-message InvokeArtifactActionRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  string command = 4;
-  string args_json = 5;
-  // The page says yes to the command's question up front (InvokeCommandRequest.yes).
-  bool yes = 6;
-  // The thread the page acts for, which the window's host sends and never the page: the
-  // thread its bridge runs cf.run in (UiContext.active_thread_id), else the page's first
-  // owner. The command runs as in that thread's page. A thread the daemon does not know, or
-  // an archived one, is none.
-  string thread_id = 7;
-}
-
-// What a plugin's page gets for the same action. A response with a confirmation is followed by
-// another one if the user agrees.
-message ArtifactActionResponse {
-  reserved 1 to 3;
-  CallFrontendResponse result = 4;
-}
-
-// Only the originating shell receives the ID. Dismissal cancels the stream.
-message ApproveArtifactActionRequest {
-  string document_id = 1;
-  string confirmation_id = 2;
-  // The page, for one in a frame, which has no document_id.
-  string path = 3;
-}
-
-message ApproveArtifactActionResponse {}
 
 // PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
 // so a client showing one reads its access again (FilesystemService.PreviewFile or page.get)

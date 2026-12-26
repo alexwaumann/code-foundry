@@ -3,16 +3,12 @@ package api
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -22,8 +18,6 @@ import (
 // fails with the command's words.
 func TestPageOpensThreadsAndTerminals(t *testing.T) {
 	e := newPageEnv(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
 	p := e.artifact(t, "open.html", "<!-- cf:artifact -->open")
 	var (
 		mu    sync.Mutex
@@ -50,22 +44,11 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 	if err := reg.RegisterAll(opener("thread.open", "thread", map[string]bool{"s-1": true}), opener("terminal.open", "terminal", map[string]bool{"t-1": false})); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil)
-	srv := httptest.NewServer(h.Route().Handler)
-	t.Cleanup(srv.Close)
-	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+	pages := newActingPages(t, e, reg, nil)
 	invoke := func(name, args string) (string, error) {
 		t.Helper()
-		req := &v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: name, ArgsJson: args}
-		s, err := client.InvokeArtifactAction(ctx, connect.NewRequest(req))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = s.Close() }()
-		if !s.Receive() {
-			return "", s.Err()
-		}
-		return s.Msg().GetResult().GetDataJson(), nil
+		res, err := pages.act(artifactRef(p), name, args, "", false)
+		return res.GetResultJson(), err
 	}
 
 	e.trust(t, p.Path, false)
