@@ -188,13 +188,14 @@ test("files are read as they come into view, two at a time", async ({ page }) =>
   await page.evaluate((text) => {
     const { diffPage } = window as unknown as { diffPage: { show: (props: object) => void } };
     const asked: string[] = [];
-    const state = { files: Array.from({ length: 30 }, (_, i): object => { const path = `f${String(i)}.ts`; return { path, status: "added", added: 40, deleted: 0, load: () => { asked.push(path); } }; }) };
+    // Short files: the first one read, drawn at once, leaves the next ones in view.
+    const state = { files: Array.from({ length: 30 }, (_, i): object => { const path = `f${String(i)}.ts`; return { path, status: "added", added: 3, deleted: 0, load: () => { asked.push(path); } }; }) };
     diffPage.show({ name: "Long", folded: { "f1.ts": true }, files: state.files });
     Object.assign(window, { asked, give: (path: string) => {
       state.files = state.files.map((file) => ((file as { path: string }).path === path ? { path, status: "added", base: null, head: text } : file));
       diffPage.show({ files: state.files });
     } });
-  }, textOf(numbered(40)));
+  }, textOf(numbered(3)));
   const asked = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
   const give = (path: string) => page.evaluate((path) => { (window as unknown as { give: (path: string) => void }).give(path); }, path);
   await expect.poll(asked).toEqual(["f0.ts", "f2.ts"]);

@@ -55,7 +55,7 @@ declare module "@cf/ui" {
    */
   export const buttonVariants: (props?: ({
       variant?: "link" | "default" | "destructive" | "secondary" | "outline" | "ghost" | null | undefined;
-      size?: "icon" | "default" | "xs" | "sm" | "lg" | "icon-xs" | "icon-sm" | "icon-lg" | null | undefined;
+      size?: "default" | "icon" | "xs" | "sm" | "lg" | "icon-xs" | "icon-sm" | "icon-lg" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   export function Button({ className, variant, size, asChild, ...props }: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & {
       asChild?: boolean;
@@ -1431,7 +1431,7 @@ declare module "@cf/view" {
   function MermaidFence({ code, block }: {
       code: string;
       block: ReactNode;
-  }): string | number | bigint | boolean | import("react").JSX.Element | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | null | undefined;
+  }): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
   export interface SortableProps {
       label: string;
       items: readonly string[];
