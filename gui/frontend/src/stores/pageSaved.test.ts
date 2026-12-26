@@ -12,6 +12,8 @@ const { noticePageResult, savedPath } = await import("./pageSaved");
 
 /** file.write's result. */
 const written = (path: string) => ({ path, etag: "12.1.a", size: 12, created: true });
+/** page.export's result. */
+const exported = (path: string) => ({ path, size: 2048, replaced: false, warnings: [] });
 const thread = (over: Partial<ThreadView>): ThreadView => ({ id: "t-1", name: "Fix", projectId: "p-1", worktreePath: "/Users/me/wt/fix", workspaceId: "", ...over }) as ThreadView;
 
 interface Shown {
@@ -33,6 +35,7 @@ beforeEach(() => {
 describe("savedPath", () => {
   it.each([
     ["file.write with an absolute path", "file.write", written("/Users/me/wt/fix/rows.csv"), "/Users/me/wt/fix/rows.csv"],
+    ["page.export", "page.export", exported("/Users/me/report.html"), "/Users/me/report.html"],
     ["another action", "thread.rename", written("/Users/me/wt/fix/rows.csv"), ""],
     ["no result", "file.write", null, ""],
     ["a result that is no object", "file.write", "saved", ""],
@@ -61,6 +64,13 @@ describe("noticePageResult", () => {
       { path: "/Users/me/wt/fix/out/rows.csv", base: "/Users/me/wt/fix", app: "com.apple.finder" },
       expect.objectContaining({ activeProjectId: "p-1", activeWorktreePath: "/Users/me/wt/fix" }),
     );
+  });
+
+  it("says where page.export wrote the page, as a write does", () => {
+    noticePageResult("t-1", "page.export", exported("/Users/me/wt/fix/report.html"));
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(shown().title).toBe("Saved report.html");
+    expect(shown().description).toBe("~/wt/fix/report.html");
   });
 
   it("reveals in the file's folder when the thread is not loaded", () => {
