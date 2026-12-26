@@ -4,7 +4,7 @@ import { NativePage, type PageHandle } from "./NativePage";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import type { SurfaceEntry } from "@/stores/pluginSurfaces";
 import { documentSource } from "@/components/plugin/documentSource";
-import { AFTER_REPLY_MS, dropPreload, LIFETIME_MS, preloadAnswered, preloadFor, takePreloaded } from "./pagePreload";
+import { AFTER_REPLY_MS, dropPreload, LIFETIME_MS, preloadAnswered, preloadFor, PRIMES_MS, takePreloaded, takePrimes } from "./pagePreload";
 
 let chosen: { plugin: string; id: string } | null = { plugin: "prs", id: "detail" };
 vi.mock("@/stores/pluginViews", () => ({
@@ -98,6 +98,22 @@ describe("a page document loaded at the press", () => {
     say(id, { type: "message", json: JSON.stringify({ type: "cf:view:ready" }) });
     expect(doc?.missed).toHaveLength(3);
     expect(closes()).toEqual([]);
+  });
+
+  it("keeps its reads for its page's snapshot: once, for the last document taken, and not for long", () => {
+    preloadFor("pr.get", '{"number":7}');
+    const first = takePreloaded(srcDoc, "pkg-1")?.id ?? "";
+    expect(takePrimes(first)).toEqual([{ command: "pr.get", argsJson: '{"number":7}' }]);
+    expect(takePrimes(first)).toEqual([]);
+    // A tab closed before its page had a snapshot: the next document's reads take their place.
+    preloadFor("pr.get", '{"number":8}');
+    const closed = takePreloaded(srcDoc, "pkg-1")?.id ?? "";
+    preloadFor("pr.get", '{"number":9}');
+    const next = takePreloaded(srcDoc, "pkg-1")?.id ?? "";
+    expect([closed, next].every(Boolean) && closed !== next).toBe(true);
+    expect(takePrimes(closed)).toEqual([]);
+    vi.advanceTimersByTime(PRIMES_MS);
+    expect(takePrimes(next)).toEqual([]);
   });
 
   it("is one at most: the same press keeps it, a press on another package replaces it", () => {
