@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
+import { CF, mockPost, mockUrl, openApp, originalFileViews, resetMock } from "./fixtures";
 import { holdColours, watch } from "./frames";
 import { openShellApp } from "./shell";
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
@@ -70,6 +70,7 @@ async function ends(within: Locator): Promise<{ from: { x: number; y: number }; 
 
 test.beforeEach(async ({ page }) => {
   await resetMock();
+  await originalFileViews();
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 

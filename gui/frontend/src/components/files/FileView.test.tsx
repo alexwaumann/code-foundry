@@ -107,18 +107,26 @@ afterEach(() => {
 });
 
 describe("without a plugin chosen", () => {
-  it("draws the viewer at once and asks nothing, while settings and plugins load too", async () => {
+  it("starts neither until the plugins are known, then the viewer where the view has no built-in, and asks nothing", async () => {
     choose(null);
     act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
     render(view(file));
-    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:");
-    // Known now: still none, and the viewer that is up stays.
+    expect(screen.getByTestId("plugin-opening")).toBeTruthy();
+    expect(viewers.mounted).toBe(0);
     plugins(reader);
     choose("");
     await tick();
+    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:");
     expect(viewers.mounted).toBe(1);
     expect(lookAtPath).not.toHaveBeenCalled();
     expect(surfaces.streams).toHaveLength(0);
+  });
+
+  it("keeps the viewer of an edit while the plugins load", () => {
+    act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
+    act(() => { useFileEditStore.setState({ sessions: { [fileEditKey("thread:s-1", fileTab(file).id)]: { view: null } as FileEdit } }); });
+    render(view(file));
+    expect(screen.getByTestId("viewer")).toBeTruthy();
   });
 
   it("draws it for a chosen plugin that is off, missing or asks for consent", () => {
@@ -129,6 +137,53 @@ describe("without a plugin chosen", () => {
       cleanup();
     }
     expect(lookAtPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("the view's built-in", () => {
+  // The daemon's map of built-ins: the bundled File Viewer draws the view when nothing is chosen.
+  const builtIn = {
+    name: "file-viewer", displayName: "File Viewer", enabled: true, state: "running", needsConsent: false, builtIn: true,
+    surfaces: [{ id: "file", title: "File", kind: "plugin.file-viewer.file", provides: "file", builtInFor: "file", scope: "file", when: "", icon: "", showCommand: "", gallery: true }],
+  } as unknown as PluginView;
+  const instance = "file-viewer/file/file:1:/w/src/a.ts";
+  const menu = () => useMenus.getState().get("t-1")?.fallback;
+
+  it("draws a file when nothing is chosen, with the viewer one switch away in the tab menu while the app has it", async () => {
+    plugins(reader, builtIn);
+    choose("");
+    render(view(file));
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref)).toEqual([expect.objectContaining({ plugin: "file-viewer", surface: "file", target: "file:/w/src/a.ts" })]);
+    await send({ ...state("live"), instance }, { ...page, instance });
+    receive({ type: "cf:view:ready" });
+    await tick();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(mounts()).toHaveLength(1);
+    expect(menu()?.title).toBe("Switch to Original");
+    act(() => { menu()?.run(); });
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(menu()?.title).toBe("Switch to Built-in");
+    act(() => { menu()?.run(); });
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(viewers).toEqual({ mounted: 1, gone: 1 });
+  });
+
+  it("stands in for a chosen plugin that cannot draw", async () => {
+    plugins({ ...reader, enabled: false }, builtIn);
+    render(view(file));
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["file-viewer"]);
+    expect(screen.queryByTestId("viewer")).toBeNull();
+  });
+
+  it("leaves a folder to the viewer", async () => {
+    plugins(builtIn);
+    choose("");
+    vi.mocked(lookAtPath).mockResolvedValueOnce({ path: "/w/src", isDir: true, notFound: false });
+    render(view({ ...file, path: "src" }));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
   });
 });
 

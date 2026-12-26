@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, mockPost, openApp, openThreadChanges, resetMock, row, threadPrompt } from "./fixtures";
+import { CF, mockPost, openApp, openThreadChanges, originalFileViews, resetMock, row, threadPrompt } from "./fixtures";
 
 /**
  * Find in a File tab, for what only a browser shows: the chord reaching the tab from its
@@ -45,6 +45,7 @@ const longText = `${Array.from({ length: 600 }, (_, i) => `line ${String(i + 1)}
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
 });
 
 test("from the code: cmd+f finds in the file, steps scroll a long file to matches off screen, Escape selects the match", async ({ page }) => {

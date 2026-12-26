@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, openApp, openThreadChanges, resetMock, row } from "./fixtures";
+import { CF, openApp, openThreadChanges, originalFileViews, resetMock, row } from "./fixtures";
 
 /**
  * Selecting and copying read-only code: @pierre/diffs draws in a shadow root, which
@@ -43,6 +43,7 @@ async function box(l: Locator): Promise<{ x: number; y: number; w: number; h: nu
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
 });
 
 test("the File tab's code selects by drag, double-click and shift-click and copies without line numbers", async ({ page }) => {

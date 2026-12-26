@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, openApp, originalFileViews, resetMock, row } from "./fixtures";
 import { paneWith, setPaneSize, threadTabOpen } from "./shell-surfaces";
 
 /**
@@ -33,6 +33,7 @@ const setPanelWidth = async (page: Page, width: number) => setPaneSize(page, Str
 
 test.beforeEach(async ({ page }) => {
   await resetMock();
+  await originalFileViews();
   await openApp(page);
 });
 

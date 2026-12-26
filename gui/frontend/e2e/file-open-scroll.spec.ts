@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, openApp, resetMock } from "./fixtures";
+import { CF, openApp, originalFileViews, resetMock } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
@@ -41,6 +41,7 @@ async function view(page: Page, at?: number): Promise<{ first: number | null; at
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
 });
 
 test("a long file opened with no line opens at its top, and a Refresh keeps the reader's place", async ({ page }) => {

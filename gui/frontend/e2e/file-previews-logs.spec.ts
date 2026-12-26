@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { CF, mockPost, openApp, originalFileViews, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
@@ -39,6 +39,7 @@ const topRow = (page: Page) =>
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
 });

@@ -36,11 +36,14 @@ const current = (page: Page, at = viewer(page)) => inPage(page, () => {
   return { match: range.toString(), text, seen: !!hit && (hit.contains(range.startContainer) || range.startContainer.contains(hit)) };
 }, at);
 
-async function openFile(page: Page, dir: string, files: Record<string, string>, path: string) {
-  const name = dir.split("/").at(-1) ?? "";
+/** `plugin` chosen for File tabs, else the built-in File Viewer draws the file. */
+async function openFile(page: Page, path: string, plugin?: { dir: string; files: Record<string, string> }) {
   await mockPost("thread?state=idle"); // s-r1, in the project
-  await devPlugin(dir, files);
-  await mockPost(`settings/external?plugins.file_view=plugin.${name}.${(JSON.parse(files["plugin.json"] ?? "{}") as { surfaces: { id: string }[] }).surfaces[0]?.id ?? ""}`);
+  if (plugin) {
+    const { dir, files } = plugin;
+    await devPlugin(dir, files);
+    await mockPost(`settings/external?plugins.file_view=plugin.${dir.split("/").at(-1) ?? ""}.${(JSON.parse(files["plugin.json"] ?? "{}") as { surfaces: { id: string }[] }).surfaces[0]?.id ?? ""}`);
+  }
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
@@ -72,7 +75,7 @@ const PLAIN = `<style>body { margin: 12px } header { position: sticky; top: 0; h
 test.beforeEach(async () => { await resetMock(); });
 
 test("the app's bar finds in a page that does nothing for it, and gives the keyboard back", async ({ page }) => {
-  await openFile(page, "/Users/dev/src/plain", { "ui/index.html": PLAIN, "plugin.json": manifest("plain", {}) }, `${CF}/src/app.ts`);
+  await openFile(page, `${CF}/src/app.ts`, { dir: "/Users/dev/src/plain", files: { "ui/index.html": PLAIN, "plugin.json": manifest("plain", {}) } });
   await viewer(page).locator("#start").click();
   await page.keyboard.press("Meta+f");
   await expect(field(page)).toBeFocused();
@@ -160,7 +163,7 @@ test("the same bar finds in an HTML page that allows itself nothing and knows no
 });
 
 test("several parts that draw some of what they have, and the text around them, are one search", async ({ page }) => {
-  await openFile(page, "/Users/dev/src/parts", { "ui/index.html": PARTS, "plugin.json": manifest("parts", {}) }, `${CF}/src/app.ts`);
+  await openFile(page, `${CF}/src/app.ts`, { dir: "/Users/dev/src/parts", files: { "ui/index.html": PARTS, "plugin.json": manifest("parts", {}) } });
   await expect(viewer(page).locator("[data-line]").first()).toBeVisible();
   await viewer(page).locator("p").first().click();
   await page.keyboard.press("Meta+f");
@@ -192,7 +195,7 @@ const CODE = Array.from({ length: 1200 }, (_, i) => i === 1099 ? "  const heron 
 test("the bundled file viewer finds in all of a file", async ({ page }) => {
   const path = `${CF}/src/long.ts`;
   await writeFile(path, CODE);
-  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+  await openFile(page, path);
   await viewer(page).locator("[data-line='3']").click();
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("heron");
@@ -206,7 +209,7 @@ test("the bundled file viewer finds in all of a file", async ({ page }) => {
 test("a bar that opens on an earlier query brings out its match, as a typed one does", async ({ page }) => {
   const path = `${CF}/src/long.ts`;
   await writeFile(path, CODE);
-  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+  await openFile(page, path);
   await viewer(page).locator("[data-line='3']").click();
   // Opened and given its query at once: the page's first query is "heron", with no empty one before it.
   await page.evaluate(`__cfModule("/src/stores/pageFind.ts").then((m) => {
@@ -227,7 +230,7 @@ test.describe("each kind that draws some of a file", () => {
     test(file, async ({ page }) => {
       const path = `${CF}/${file}`;
       await writeFile(path, text);
-      await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+      await openFile(page, path);
       await viewer(page).getByText(/tick 5\d\d|bird 1$|birds \[/).first().click();
       await page.keyboard.press("Meta+f");
       await page.keyboard.type("heron");
@@ -241,7 +244,7 @@ test("a match under a table's row numbers is brought out", async ({ page }) => {
   const path = `${CF}/wide.csv`;
   const cells = (row: number) => Array.from({ length: 40 }, (_, c) => row === 1 && c === 20 ? "heron" : `value ${String(row)} ${String(c)}`).join(",");
   await writeFile(path, [0, 1, 2].map(cells).join("\n"));
-  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+  await openFile(page, path);
   const heron = viewer(page).getByText("heron", { exact: true });
   await viewer(page).getByText("value 2 0", { exact: true }).click();
   await heron.evaluate((el) => { scrollTo(el.getBoundingClientRect().left, 0); });
@@ -282,7 +285,7 @@ for (const scheme of ["dark", "light"] as const) {
     test("a plain page", async ({ page }) => {
       const rows = ["Kestrel,ready,12", "Lynx,waiting,4", "Marten,ready,31", "Lynx cub,ready,2", "Otter,late,9", "Pine marten,ready,18"].map((r) => `<tr>${r.split(",").map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
       const html = `<style>body{margin:24px;font:14px system-ui;color:var(--cf-text);background:var(--cf-surface)}table{border-collapse:collapse;width:100%}td,th{padding:8px 12px;text-align:left;border-bottom:1px solid var(--cf-divider)}</style><h1>Orders</h1><p>Six orders today. The lynx ones go out first.</p><table><tr><th>Name</th><th>State</th><th>Count</th></tr>${rows}</table>`;
-      await openFile(page, "/Users/dev/src/plain", { "ui/index.html": html, "plugin.json": manifest("plain", {}) }, `${CF}/src/app.ts`);
+      await openFile(page, `${CF}/src/app.ts`, { dir: "/Users/dev/src/plain", files: { "ui/index.html": html, "plugin.json": manifest("plain", {}) } });
       await viewer(page).locator("h1").click();
       await shot(page, "plain", "lynx");
     });
@@ -296,7 +299,7 @@ for (const scheme of ["dark", "light"] as const) {
       const body = readFileSync(new URL("../src/lib/threadFind.ts", import.meta.url), "utf8").slice(0, 9000);
       const path = `${CF}/src/find.ts`;
       await writeFile(path, body);
-      await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
+      await openFile(page, path);
       await viewer(page).locator("[data-line='3']").click();
       await expect(viewer(page).locator("[data-cf-loading]")).toHaveCount(0);
       await shot(page, "file-viewer", "matchIndex");

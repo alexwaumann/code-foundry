@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, openApp, openThreadChanges, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { CF, openApp, openThreadChanges, originalFileViews, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
 
@@ -39,6 +39,7 @@ const changeRow = (page: Page, path: string) => page.locator(`[data-nav-key="f:$
 
 test.beforeEach(async () => {
   await resetMock();
+  await originalFileViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
 });

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { bundledPlugin, devPlugin } from "./devPlugin";
 import { CF, invocations, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
@@ -36,8 +35,6 @@ async function fromThread(name: string, args: Record<string, string>): Promise<v
 async function opened(page: Page): Promise<void> {
   await mockPost("thread?state=idle"); // s-r1, in the project
   await writeDisk(FILE, "port = 1\nhost = \"a\"\n");
-  await devPlugin("/Users/dev/src/file-viewer", bundledPlugin("file-viewer"));
-  await mockPost("settings/external?plugins.file_view=plugin.file-viewer.file");
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
@@ -329,17 +326,19 @@ test.describe("the text typed in the page is taken up again", () => {
     expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
 
-  test("after the page crashes, by the app's viewer that takes its place", async ({ page }) => {
+  test("after the page crashes, by the page again on Retry", async ({ page }) => {
     await typed(page);
     await page.evaluate(() => { (window as unknown as { webkit: { messageHandlers: { pageViews: { crash: () => void } } } }).webkit.messageHandlers.pageViews.crash(); });
-    // The page cannot be shown, so the app's own viewer stands in, on the text Code Foundry holds.
-    const file = page.getByTestId("file-tab");
-    const first = file.locator('[data-content][contenteditable="true"] [data-line="1"]');
-    await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
-    await expect(first).toHaveText("port = 10");
-    await first.click();
+    // A built-in that fails says so in its place, and Code Foundry holds the text meanwhile.
+    await expect(page.getByTestId("builtin-failed")).toBeVisible();
+    await expect(page.getByTestId("file-tab")).toHaveCount(0);
+    await expect(dot(page)).toBeVisible();
+    await page.getByTestId("builtin-retry").click();
+    await expect(status(page)).toHaveText("Unsaved");
+    await expect(line(page, 1)).toHaveText("port = 10");
+    await line(page, 1).click();
     await page.keyboard.press("Meta+s");
-    await expect(file.getByTestId("file-edit-status")).toHaveText("Editing");
+    await expect(status(page)).toHaveText("Editing");
     await expect(dot(page)).toHaveCount(0);
     expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
