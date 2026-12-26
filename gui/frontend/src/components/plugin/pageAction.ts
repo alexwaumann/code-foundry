@@ -80,8 +80,16 @@ export async function endAction(command: string, reply: PageReply, life: AbortSi
       onAgreed?.();
       return answer.agree(question);
     };
+    // One yes per question: the daemon takes it with the first, so a pick tried again after the
+    // app's part failed gets that yes's reply and runs only the app's part. A yes that failed is
+    // sent again, and the daemon says what is true then.
+    let yes: Promise<PageReply> | undefined;
+    const agreeOnce = () => yes ??= agree().catch((err: unknown) => {
+      yes = undefined;
+      throw err;
+    });
     const ask = () => question.thread
-      ? pickThread(question, signal, async () => { agreed = await agree(); }, prompt)
+      ? pickThread(question, signal, async () => { agreed = await agreeOnce(); }, prompt)
       : confirmAction(command, question, signal);
     // Nobody is asked for a page that has gone meanwhile. Asked again after a yes, it is no new question to count.
     const stopped = signal.aborted ? cancelled : await (again ? ask() : gate(ask));

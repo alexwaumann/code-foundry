@@ -201,6 +201,43 @@ it("keeps PR thread decisions in the host and waits for the daemon", async () =>
   expect(JSON.stringify(post.mock.calls)).not.toMatch(/secret|private/);
 });
 
+it("sends one yes for a pick tried again after the app's part failed", async () => {
+  // The first run fails and the user picks again: the second pick runs only the app's part.
+  const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => {
+    await Promise.all([check(), check()]);
+    await check();
+    return "done";
+  });
+  const { session, post } = open(ask);
+  prompt({ thread, caller: "private" }, done({ resultJson: '{"number":8}' }));
+  session.receive({ ...request, command: "pr.task" });
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+  expect(answers()).toEqual([{ requestId: "secret", allow: true }]);
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: { number: 8 } } });
+});
+
+it("sends the yes again for a pick tried again after the yes itself failed", async () => {
+  const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => {
+    await check().catch(() => undefined);
+    await check();
+    return "done";
+  });
+  const { session, post } = open(ask);
+  let first = true;
+  rpc.invoke.mockImplementation((c: Call) => {
+    if (c.gesture) return Promise.resolve(asks({ thread, caller: "private" }));
+    if (first) {
+      first = false;
+      return Promise.reject(new ConnectError("the daemon went away", Code.Unavailable));
+    }
+    return Promise.resolve(done());
+  });
+  session.receive({ ...request, command: "pr.task" });
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+  expect(answers()).toEqual([{ requestId: "secret", allow: true }, { requestId: "secret", allow: true }]);
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: null } });
+});
+
 it("withdraws the host chooser when the page goes before the decision", async () => {
   const ask = vi.fn<ThreadPrompt>((_intent, signal) => new Promise(resolve => {
     signal.addEventListener("abort", () => { resolve("cancelled"); });
