@@ -28,8 +28,8 @@ import (
 )
 
 // The real daemon: EventService.Watch through the tunnel on the loopback listener, the route
-// absent from the pages listener, and at shutdown the end of stream, a clean close, and Run
-// returning with the tunnel drained.
+// absent from the pages listener, a page's acts as the window sends them beside it, and at
+// shutdown the end of stream, a clean close, and Run returning with the tunnel drained.
 func TestTunnelOnTheRunningDaemon(t *testing.T) {
 	home, err := os.MkdirTemp("/tmp", "cf-ws-e2e-")
 	if err != nil {
@@ -83,8 +83,8 @@ func TestTunnelOnTheRunningDaemon(t *testing.T) {
 		t.Errorf("pages listener: resp %v, err %v", resp, err)
 	}
 
-	longestAction(ctx, t, root, ep.Token)
-	exportThroughTheRelay(ctx, t, root, ep)
+	longestAction(ctx, t, ep)
+	exportAsTheWindowDoes(ctx, t, ep)
 
 	stop()
 	for {
@@ -119,37 +119,23 @@ func TestTunnelOnTheRunningDaemon(t *testing.T) {
 	}
 }
 
-// longestAction sends an action of a trusted HTML file with as many bytes of arguments as any
-// may have (pluginsdk/pageapi). It has to reach its handler, which knows no such file.
-func longestAction(ctx context.Context, t *testing.T, root, token string) {
+// longestAction sends a page's act with as many bytes of arguments as any may have
+// (pluginsdk/pageapi), as the window does: a unary call, which goes over fetch and not the tunnel.
+// It has to reach its handler, which knows no such file.
+func longestAction(ctx context.Context, t *testing.T, ep client.Endpoint) {
 	t.Helper()
 	longest := slices.MaxFunc(pageapi.Operations(), func(a, b pageapi.Operation) int { return cmp.Compare(a.ArgsLimit(), b.ArgsLimit()) })
-	c, _, err := wstunneltest.Dial{URL: root + codefoundryv1connect.PageServiceInvokeArtifactActionProcedure, Origins: []string{"wails://localhost"}}.Open(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = c.Conn.CloseNow() }()
-	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{
-		Path: "/" + strings.Repeat("p", 4<<10), ArtifactId: "a", DocumentId: "d",
-		Command: longest.Name, ArgsJson: strings.Repeat(" ", longest.ArgsLimit()),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Send(ctx, wstunneltest.Headers(token), body); err != nil {
-		t.Fatal(err)
-	}
-	if head, err := c.ReadHead(ctx); err != nil || head.Status != http.StatusOK {
-		t.Fatalf("%s with %d bytes of arguments: head %+v, err %v", longest.Name, longest.ArgsLimit(), head, err)
-	}
-	if f, err := c.ReadFrame(ctx); err != nil || !f.Contains(`"error"`) {
-		t.Errorf("%s with %d bytes of arguments: frame %+v, err %v", longest.Name, longest.ArgsLimit(), f, err)
+	page := &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: "/" + strings.Repeat("p", 4<<10), ArtifactId: "a", DocumentId: "d"}}}
+	_, err := client.NewLoopback(ep.BaseURL, ep.Token).Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
+		Name: longest.Name, Page: page, Gesture: true, ArgsJson: strings.Repeat(" ", longest.ArgsLimit())}))
+	if code := connect.CodeOf(err); code != connect.CodeInvalidArgument {
+		t.Errorf("%s with %d bytes of arguments: %v, want the page's path refused", longest.Name, longest.ArgsLimit(), err)
 	}
 }
 
-// exportThroughTheRelay has a trusted page's Export write a CSV of 200 KiB with file.write, its
-// call sent as the window sends it, through the tunnel.
-func exportThroughTheRelay(ctx context.Context, t *testing.T, root string, ep client.Endpoint) {
+// exportAsTheWindowDoes has a trusted page's Export write a CSV of 200 KiB with file.write, its
+// call sent as the window sends it.
+func exportAsTheWindowDoes(ctx context.Context, t *testing.T, ep client.Endpoint) {
 	t.Helper()
 	home := os.Getenv("HOME")
 	page := filepath.Join(home, "page.html")
@@ -187,23 +173,9 @@ func exportThroughTheRelay(ctx context.Context, t *testing.T, root string, ep cl
 	if err != nil {
 		t.Fatal(err)
 	}
-	tunnel, _, err := wstunneltest.Dial{URL: root + codefoundryv1connect.PageServiceInvokeArtifactActionProcedure, Origins: []string{"wails://localhost"}}.Open(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tunnel.Conn.CloseNow() }()
-	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: "file.write", ArgsJson: string(args)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := tunnel.Send(ctx, wstunneltest.Headers(ep.Token), body); err != nil {
-		t.Fatal(err)
-	}
-	if head, err := tunnel.ReadHead(ctx); err != nil || head.Status != http.StatusOK {
-		t.Fatalf("file.write of %d bytes as sent: head %+v, err %v", len(args), head, err)
-	}
-	if f, err := tunnel.ReadFrame(ctx); err != nil || f.End() {
-		t.Fatalf("file.write of %d bytes as sent: frame %q, err %v", len(args), f.Payload, err)
+	ref := &v1.PageRef{Page: &v1.PageRef_Html{Html: &v1.HtmlPageRef{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID}}}
+	if _, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "file.write", Page: ref, Gesture: true, ArgsJson: string(args)})); err != nil {
+		t.Fatalf("file.write of %d bytes as sent: %v", len(args), err)
 	}
 	written, err := os.ReadFile(filepath.Join(home, "rows.csv"))
 	if err != nil || string(written) != csv.String() {

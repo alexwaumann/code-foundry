@@ -25,6 +25,11 @@ function readFor(world: World, ref: PageRef | undefined, query: Query, signal: A
 
 const acts = new WeakMap<World, ReturnType<typeof pageActs>>();
 
+/** The pages' questions and their counts start afresh with /__mock/reset's new home. */
+export function resetPageActs(world: World): void {
+  acts.get(world)?.reset();
+}
+
 /** Invoke with a page: refused anything that is not the page's, as the daemon refuses it. */
 export async function invokeForPage(world: World, req: InvokeCommandRequest, signal: AbortSignal) {
   const page = req.page?.page;

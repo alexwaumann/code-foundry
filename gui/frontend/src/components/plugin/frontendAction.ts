@@ -6,7 +6,12 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
   if (req.readOnly && reply.question) throw new Error("Invalid answer to a read");
   const confirmationId = reply.question?.id ?? "";
   return endAction(req.command, reply, signal, {
-    agree: () => callFrontend(req, signal, { confirmationId, approved: true }),
+    agree: async () => {
+      const done = await callFrontend(req, signal, { confirmationId, approved: true });
+      // A plugin's page is asked once (frontend_actions.go).
+      if (done.question || done.asked) throw new Error("Action needs another confirmation");
+      return done;
+    },
     // Release the slot even after the originating document disappears.
     // A lost dismissal expires on the daemon and can never run the command.
     withdraw: () => { void callFrontend(req, new AbortController().signal, { confirmationId, approved: false }).catch(() => {}); },

@@ -35,12 +35,6 @@ const (
 const (
 	// PageServiceOpenProcedure is the fully-qualified name of the PageService's Open RPC.
 	PageServiceOpenProcedure = "/codefoundry.v1.PageService/Open"
-	// PageServiceInvokeArtifactActionProcedure is the fully-qualified name of the PageService's
-	// InvokeArtifactAction RPC.
-	PageServiceInvokeArtifactActionProcedure = "/codefoundry.v1.PageService/InvokeArtifactAction"
-	// PageServiceApproveArtifactActionProcedure is the fully-qualified name of the PageService's
-	// ApproveArtifactAction RPC.
-	PageServiceApproveArtifactActionProcedure = "/codefoundry.v1.PageService/ApproveArtifactAction"
 	// PageServiceStoreProcedure is the fully-qualified name of the PageService's Store RPC.
 	PageServiceStoreProcedure = "/codefoundry.v1.PageService/Store"
 	// PageServiceFetchProcedure is the fully-qualified name of the PageService's Fetch RPC.
@@ -72,13 +66,6 @@ type PageServiceClient interface {
 	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
 	// to a thread (plugin check), and what it gets does not let either act as that page.
 	Open(context.Context, *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error)
-	// The shell binds the call to the document it delivered, or for a page in a frame
-	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-	// The daemon checks the page's trust before access and delivery. A page's reads are
-	// CommandService.Invoke with the page.
-	// One gesture, an optional host question, then one result. Never reconnect.
-	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
-	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// Store is what a page keeps for itself. An HTML page has one JSON object per page file
 	// (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
 	// back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
@@ -125,18 +112,6 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("Open")),
 			connect.WithClientOptions(opts...),
 		),
-		invokeArtifactAction: connect.NewClient[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse](
-			httpClient,
-			baseURL+PageServiceInvokeArtifactActionProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("InvokeArtifactAction")),
-			connect.WithClientOptions(opts...),
-		),
-		approveArtifactAction: connect.NewClient[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse](
-			httpClient,
-			baseURL+PageServiceApproveArtifactActionProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("ApproveArtifactAction")),
-			connect.WithClientOptions(opts...),
-		),
 		store: connect.NewClient[v1.StorePageRequest, v1.StorePageResponse](
 			httpClient,
 			baseURL+PageServiceStoreProcedure,
@@ -172,29 +147,17 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // pageServiceClient implements PageServiceClient.
 type pageServiceClient struct {
-	open                  *connect.Client[v1.OpenPageRequest, v1.OpenPageResponse]
-	invokeArtifactAction  *connect.Client[v1.InvokeArtifactActionRequest, v1.ArtifactActionResponse]
-	approveArtifactAction *connect.Client[v1.ApproveArtifactActionRequest, v1.ApproveArtifactActionResponse]
-	store                 *connect.Client[v1.StorePageRequest, v1.StorePageResponse]
-	fetch                 *connect.Client[v1.FetchPageRequest, v1.FetchPageResponse]
-	report                *connect.Client[v1.ReportPageRequest, v1.ReportPageResponse]
-	backend               *connect.Client[v1.PageBackendRequest, v1.PageBackendResponse]
-	credential            *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
+	open       *connect.Client[v1.OpenPageRequest, v1.OpenPageResponse]
+	store      *connect.Client[v1.StorePageRequest, v1.StorePageResponse]
+	fetch      *connect.Client[v1.FetchPageRequest, v1.FetchPageResponse]
+	report     *connect.Client[v1.ReportPageRequest, v1.ReportPageResponse]
+	backend    *connect.Client[v1.PageBackendRequest, v1.PageBackendResponse]
+	credential *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 }
 
 // Open calls codefoundry.v1.PageService.Open.
 func (c *pageServiceClient) Open(ctx context.Context, req *connect.Request[v1.OpenPageRequest]) (*connect.ServerStreamForClient[v1.OpenPageResponse], error) {
 	return c.open.CallServerStream(ctx, req)
-}
-
-// InvokeArtifactAction calls codefoundry.v1.PageService.InvokeArtifactAction.
-func (c *pageServiceClient) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error) {
-	return c.invokeArtifactAction.CallServerStream(ctx, req)
-}
-
-// ApproveArtifactAction calls codefoundry.v1.PageService.ApproveArtifactAction.
-func (c *pageServiceClient) ApproveArtifactAction(ctx context.Context, req *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error) {
-	return c.approveArtifactAction.CallUnary(ctx, req)
 }
 
 // Store calls codefoundry.v1.PageService.Store.
@@ -241,13 +204,6 @@ type PageServiceHandler interface {
 	// Only the app's window opens an HTML page. A plugin's view is also open to the user's CLI and
 	// to a thread (plugin check), and what it gets does not let either act as that page.
 	Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error
-	// The shell binds the call to the document it delivered, or for a page in a frame
-	// (window.cf) to its path, with no IDs: the frame loads it again after an edit.
-	// The daemon checks the page's trust before access and delivery. A page's reads are
-	// CommandService.Invoke with the page.
-	// One gesture, an optional host question, then one result. Never reconnect.
-	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error
-	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// Store is what a page keeps for itself. An HTML page has one JSON object per page file
 	// (cf.storage), whichever thread the page acts for and whether or not a thread owns it, handed
 	// back to the page as it loads: PermissionDenied for a page that is not trusted. A plugin's page
@@ -290,18 +246,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("Open")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceInvokeArtifactActionHandler := connect.NewServerStreamHandler(
-		PageServiceInvokeArtifactActionProcedure,
-		svc.InvokeArtifactAction,
-		connect.WithSchema(pageServiceMethods.ByName("InvokeArtifactAction")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pageServiceApproveArtifactActionHandler := connect.NewUnaryHandler(
-		PageServiceApproveArtifactActionProcedure,
-		svc.ApproveArtifactAction,
-		connect.WithSchema(pageServiceMethods.ByName("ApproveArtifactAction")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pageServiceStoreHandler := connect.NewUnaryHandler(
 		PageServiceStoreProcedure,
 		svc.Store,
@@ -336,10 +280,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case PageServiceOpenProcedure:
 			pageServiceOpenHandler.ServeHTTP(w, r)
-		case PageServiceInvokeArtifactActionProcedure:
-			pageServiceInvokeArtifactActionHandler.ServeHTTP(w, r)
-		case PageServiceApproveArtifactActionProcedure:
-			pageServiceApproveArtifactActionHandler.ServeHTTP(w, r)
 		case PageServiceStoreProcedure:
 			pageServiceStoreHandler.ServeHTTP(w, r)
 		case PageServiceFetchProcedure:
@@ -361,14 +301,6 @@ type UnimplementedPageServiceHandler struct{}
 
 func (UnimplementedPageServiceHandler) Open(context.Context, *connect.Request[v1.OpenPageRequest], *connect.ServerStream[v1.OpenPageResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.Open is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.InvokeArtifactAction is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ApproveArtifactAction is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) Store(context.Context, *connect.Request[v1.StorePageRequest]) (*connect.Response[v1.StorePageResponse], error) {

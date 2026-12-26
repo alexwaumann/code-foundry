@@ -6,6 +6,8 @@ import { ms } from "./timestamp";
 /** A question that a page's act waits on. Only the window gets it, and answers it with answerPage. */
 export interface PageAskView {
   id: string;
+  /** What the user knows the page by. */
+  caller: string;
   title: string;
   message: string;
   /** The words on the button that says yes, "" for the command's own. */
@@ -14,6 +16,8 @@ export interface PageAskView {
   tone: string;
   /** When the daemon ends it unanswered, as a no: the dialog goes by then. */
   expiresAtMs: number;
+  /** Set instead of the texts: the window asks which thread is to have this pull request, does that, then answers yes. */
+  thread?: { repo: string; number: number; operation: string; task: string };
 }
 
 /** What a page's act answered: a question for the user, nothing run yet, or what it did. */
@@ -22,7 +26,11 @@ export type PageActView = { asked: PageAskView } | { asked: null; message: strin
 function actView(res: InvokeCommandResponse): PageActView {
   const q = res.asked;
   if (!q) return { asked: null, message: res.message, resultJson: res.resultJson, exitCode: res.exitCode };
-  return { asked: { id: q.id, title: q.title, message: q.message, label: q.label, tone: q.tone, expiresAtMs: ms(q.expiresAt) ?? Date.now() } };
+  const t = q.thread;
+  return { asked: {
+    id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone, expiresAtMs: ms(q.expiresAt) ?? Date.now(),
+    ...(t && { thread: { repo: t.repo, number: t.number, operation: t.operation, task: t.task } }),
+  } };
 }
 
 /**

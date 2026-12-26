@@ -1,17 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { basename } from "node:path";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pageOperations } from "../src/api/pageOperations";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import type { CallFrontendRequest, CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
-import { authorized } from "./artifactResources";
 import { diffRefused } from "./diffShow";
-import { goQuote } from "./invoke";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { resolve } from "./pageFiles";
@@ -224,74 +218,5 @@ export function pluginPageActions(world: World) {
     } catch (err) {
       throw pageCallError(err);
     }
-  };
-}
-
-type Handlers = Pick<ServiceImpl<typeof PageService>, "invokeArtifactAction" | "approveArtifactAction">;
-export function artifactActionHandlers(world: World): Handlers {
-  const questions = new Map<string, { document: string; approve: () => void }>();
-  const active = new Map<string, Set<string>>();
-  return {
-    approveArtifactAction(req) {
-      const pending = questions.get(req.confirmationId);
-      if (!pending || pending.document !== (req.documentId || req.path)) throw new ConnectError("confirmation no longer available", Code.FailedPrecondition);
-      questions.delete(req.confirmationId);
-      pending.approve();
-      return {};
-    },
-    async *invokeArtifactAction(req, { signal }) {
-      const { command } = req;
-      // A page in a frame is named by its path.
-      const document = req.documentId || req.path;
-      const spec = pageOperations.get(command);
-      if (!spec || spec.kind === "read" || spec.pluginPagesOnly) throw pageReadRefused(`${goQuote(command)} is no action that a page has`);
-      const refused = new ConnectError("refused", Code.PermissionDenied);
-      const check = () => {
-        signal.throwIfAborted();
-        if (!authorized(world, req)) throw refused;
-      };
-      check();
-      const args = checkedArgs(command, req.argsJson);
-      // The window's own word for the page's thread; one that is gone or archived is none
-      // (internal/daemon page_thread.go).
-      const thread = req.threadId && world.threads.get(req.threadId);
-      const activeThreadId = thread && thread.archivedAt === null ? req.threadId : "";
-      const run = running(world, command, args, { origin: CallOrigin.PAGE, activeThreadId }, req.yes);
-      const key = command + JSON.stringify(args, Object.keys(args).sort());
-      const calls = active.get(document) ?? new Set<string>();
-      if (calls.has(key)) throw pageReadFailed("this action is already in progress", "unavailable");
-      if (calls.size >= 8) throw pageReadFailed("too many pending actions", "too-many");
-      active.set(document, calls);
-      calls.add(key);
-      try {
-        let done = await run(false, signal);
-        if (done.question) {
-          check();
-          const id = randomUUID();
-          const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);
-          const approved = new Promise<void>(approve => { questions.set(id, { document, approve }); });
-          try {
-            yield { result: { asked: true, confirmation: { ...done.question, id, caller: "Page " + JSON.stringify(basename(req.path)) } } };
-            await Promise.race([approved, (async () => {
-              for await (const event of live) if (event.source === EventSource.PAGE) check();
-              throw new ConnectError("disconnected", Code.Canceled);
-            })()]);
-            check();
-          } finally {
-            questions.delete(id);
-            leave();
-          }
-          done = await run(true, signal);
-        }
-        // Done, and the user hears of it. A page that has changed meanwhile gets no more.
-        const { result = {} } = done;
-        yield { result: authorized(world, req) ? result : { message: result.message ?? "", exitCode: result.exitCode ?? 0 } };
-      } catch (err) {
-        throw err === refused ? refused : pageCallError(err);
-      } finally {
-        calls.delete(key);
-        if (!calls.size) active.delete(document);
-      }
-    },
   };
 }

@@ -88,7 +88,7 @@ func TestSaveAsWaitsForTheUserBothWaysIn(t *testing.T) {
 
 	t.Run("an HTML page", func(t *testing.T) {
 		r, written := saveAsEnv(t, place)
-		act, err := r.m.ArtifactAction("file.write", string(args), `Page "x.html"`, "", false)
+		act, err := r.m.PageAct("file.write", string(args), `Page "x.html"`, "", false)
 		if err != nil {
 			t.Fatal(err)
 		}

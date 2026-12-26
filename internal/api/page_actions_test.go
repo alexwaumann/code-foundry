@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/layout"
@@ -60,42 +57,15 @@ func actionsTaking(t *testing.T, reg *command.Registry, callTime time.Duration) 
 	return m
 }
 
-func TestArtifactActions(t *testing.T) {
+// How an HTML page's act ended is told to it as a plugin's page is told: why it failed, what it
+// did, or that its trust ended while it ran, which stops it.
+func TestAPageActTellsHowItEnded(t *testing.T) {
 	e := newPageEnv(t)
-	// No limit of its own: how long some forty calls take says how busy the machine is.
-	ctx := t.Context()
-	const html = "<!-- cf:artifact v1 -->activity"
-	p := e.artifact(t, "activity.html", html)
-	path := p.Path
-	retrust := func() {
-		t.Helper()
-		e.trust(t, path, false)
-		p = e.trust(t, path, true)
-	}
+	art := e.artifact(t, "activity.html", "<!-- cf:artifact v1 -->activity")
 	reg := command.NewRegistry()
 	var runs atomic.Int32
 	running := make(chan struct{}, 1)
-	if err := reg.RegisterAll(command.Command{
-		Name: "thread.rename", Title: "Rename", Category: "Test",
-		Args: []command.ArgSpec{{Name: "thread", Type: command.String, Context: command.ContextThread}, {Name: "name", Type: command.String, Required: true}},
-		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
-			runs.Add(1)
-			if c.Origin != command.OriginPage || c.CallerThreadID != "" || c.ActiveThreadID != "s-1" || a.String("name") != "Example" {
-				t.Errorf("wrong target %+v", c)
-			}
-			return command.Result{Message: "private", JSON: &v1.Thread{Id: "s-1", Name: "private"}}, nil
-		},
-	}, command.Command{
-		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String, Internal: command.ForQuestion}},
-		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
-			runs.Add(1)
-			if c.Origin != command.OriginPage || a.String("repo") != "org/repo" || a.Int("number") != 7 || a.String("digest") != command.ConfirmDigest("Revert #7?") {
-				t.Errorf("wrong confirmed call %+v %+v", c, a)
-			}
-			return command.Result{Message: "private", JSON: map[string]any{"number": 8, "private": "private"}}, nil
-		},
-	}, command.Command{
+	if err := reg.Register(command.Command{
 		Name: "pr.comment", Title: "Comment", Category: "Test",
 		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "body", Type: command.String}},
 		Run: func(ctx context.Context, _ command.Context, a command.Args) (command.Result, error) {
@@ -110,177 +80,60 @@ func TestArtifactActions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil)
-	srv := httptest.NewServer(h.Route().Handler)
-	t.Cleanup(srv.Close)
-	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
-	type stream = connect.ServerStreamForClient[v1.ArtifactActionResponse]
-	invoke := func(ctx context.Context, name, raw string) *stream {
-		t.Helper()
-		req := &v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: name, ArgsJson: raw}
-		s, err := client.InvokeArtifactAction(ctx, connect.NewRequest(req))
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = s.Close() })
-		return s
+	p := newActingPages(t, e, reg, nil)
+	ref := artifactRef(art)
+	comment := func(body string) error {
+		_, err := p.act(ref, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+body+`"}`, "", false)
+		return err
 	}
-	approve := func(doc, id string, want connect.Code) {
-		t.Helper()
-		_, err := client.ApproveArtifactAction(ctx, connect.NewRequest(&v1.ApproveArtifactActionRequest{DocumentId: doc, ConfirmationId: id}))
-		if (want == 0 && err != nil) || (want != 0 && connect.CodeOf(err) != want) {
-			t.Fatalf("approval %v want %v", err, want)
-		}
-	}
-	fail := func(s *stream, want connect.Code) {
-		t.Helper()
-		if s.Receive() || connect.CodeOf(s.Err()) != want || strings.Contains(s.Err().Error(), "private") {
-			t.Fatalf("got %v %v want %v", s.Msg(), s.Err(), want)
-		}
-	}
-	result := func(s *stream, want string) {
-		t.Helper()
-		if !s.Receive() || s.Msg().GetResult().GetDataJson() != want || s.Receive() || s.Err() != nil {
-			t.Fatalf("wanted %q got %v %v", want, s.Msg(), s.Err())
-		}
-	}
-	asks := func(s *stream, message string) *v1.FrontendConfirmation {
-		t.Helper()
-		if !s.Receive() {
-			t.Fatalf("missing confirmation: %v", s.Err())
-		}
-		r := s.Msg().GetResult()
-		q := r.GetConfirmation()
-		if !r.GetAsked() || q.GetId() == "" || q.Caller != `Page "activity.html"` || q.Message != message {
-			t.Fatalf("wrong question %v", r)
-		}
-		return q
-	}
-	question := func(s *stream) string { t.Helper(); return asks(s, "Revert #7?").Id }
-	const rename = `{"thread":"s-1","name":"Example"}`
-	const target = `{"repo":"Org/Repo","number":7}`
-	const askTarget = `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`
-	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)
-	fail(invoke(ctx, "plugin.open", `{"view":"main"}`), connect.CodeInvalidArgument)
-	e.trust(t, path, false)
-	fail(invoke(ctx, "thread.rename", rename), connect.CodePermissionDenied)
-	p = e.trust(t, path, true)
-	fail(invoke(ctx, "thread.rename", `{"name":"Example"}`), connect.CodeInvalidArgument)
-	result(invoke(ctx, "thread.rename", rename), "")
-	fail(invoke(ctx, "pr.revert", `{"repo":"org/repo","number":7,"digest":"forged"}`), connect.CodeInvalidArgument)
-	s := invoke(ctx, "pr.revert", target)
-	id := question(s)
-	fail(invoke(ctx, "pr.revert", `{"number":7,"repo":"org/repo"}`), connect.CodeFailedPrecondition)
-	approve("other", id, connect.CodeFailedPrecondition)
-	approve(p.DocumentID, "bad", connect.CodeFailedPrecondition)
-	if runs.Load() != 1 {
-		t.Fatal("ran before confirmation")
-	}
-	approve(p.DocumentID, id, 0)
-	result(s, `{"number":8}`)
-	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
 
-	pending := invoke(ctx, "pr.revert", target)
-	id = question(pending)
-	old := p.DocumentID
-	retrust()
-	fail(pending, connect.CodePermissionDenied)
-	approve(old, id, connect.CodeFailedPrecondition)
-
-	// A command with no confirmation of its own runs without a question, whatever its length.
-	// The page hears why it failed, in the words a plugin's page gets.
-	comment := func(body string) *stream {
-		return invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+body+`"}`)
-	}
+	// A command with no question of its own runs without one, whatever its length. The page hears
+	// why it failed, in the words a plugin's page gets.
 	for body, want := range map[string]string{
 		strings.Repeat("x", 801): "failed_precondition: the comment is locked",
 		" ":                      "invalid_argument: a body is required",
 	} {
-		if s := comment(body); s.Receive() || s.Err() == nil || s.Err().Error() != want {
-			t.Fatalf("got %v %v, want %s", s.Msg(), s.Err(), want)
+		if err := comment(body); err == nil || err.Error() != want {
+			t.Fatalf("got %v, want %s", err, want)
 		}
 	}
-	if runs.Load() != 3 {
-		t.Fatal("unexpected invocation count")
+	if runs.Load() != 1 {
+		t.Fatalf("ran %d, want the one with a body", runs.Load())
 	}
 
-	// Revoked while it runs, the command stops. The client returns only with the first
-	// message, so the call has a goroutine of its own.
+	// Its trust ended while it ran, the command stops.
 	stopped := make(chan error, 1)
-	waiting := &v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID,
-		Command: "pr.comment", ArgsJson: `{"repo":"org/repo","number":7,"body":"wait"}`}
-	go func() {
-		s, err := client.InvokeArtifactAction(ctx, connect.NewRequest(waiting))
-		if err == nil {
-			s.Receive()
-			err = s.Err()
-			_ = s.Close()
-		}
-		stopped <- err
-	}()
+	go func() { stopped <- comment("wait") }()
 	<-running
-	retrust()
+	e.trust(t, art.Path, false)
 	if err := <-stopped; connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("got %v, want the revoked page refused", err)
 	}
-	runs.Store(3)
+	art = e.trust(t, art.Path, true)
+	ref = artifactRef(art)
 
-	lost, stop := context.WithCancel(ctx)
-	abandoned := invoke(lost, "pr.revert", target)
-	id = question(abandoned)
-	stop()
-	_ = abandoned.Close()
-	for {
-		h.actions.mu.Lock()
-		idle := len(h.actions.active) == 0
-		h.actions.mu.Unlock()
-		if idle {
-			break
-		}
-		time.Sleep(time.Millisecond) // a slot left after the close keeps the test here
-	}
-	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
-
-	// A navigation is asked and answered in the same way, and says where it leads to the
-	// window alone.
-	task := invoke(ctx, "pr.task", askTarget)
-	q := asks(task, "")
-	if w := q.Thread; w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "task" || w.GetTask() != "ask" {
+	// A navigation says where it leads to the window alone, and asks which thread is to have it
+	// even with the page's yes.
+	q := p.asked(p.act(ref, "pr.task", `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`, "", true))
+	if w := q.GetThread(); w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "task" || w.GetTask() != "ask" {
 		t.Fatalf("wrong work %v", q)
 	}
-	approve("other", q.Id, connect.CodeFailedPrecondition)
-	approve(p.DocumentID, q.Id, 0)
-	result(task, "")
-	approve(p.DocumentID, q.Id, connect.CodeFailedPrecondition)
-	task = invoke(ctx, "pr.task", askTarget)
-	q = asks(task, "")
-	old = p.DocumentID
-	retrust()
-	fail(task, connect.CodePermissionDenied)
-	approve(old, q.Id, connect.CodeFailedPrecondition)
-
-	result(invoke(ctx, "pr.open", target), `{"existing":true,"focused":true}`)
-
-	changed := invoke(ctx, "pr.revert", target)
-	id = question(changed)
-	if err := os.WriteFile(path, []byte(html+"!"), 0600); err != nil {
-		t.Fatal(err)
+	if res, err := p.answer(ref, q.GetId(), true); err != nil || res.GetAsked() != nil || res.GetResultJson() != "" {
+		t.Fatalf("yes: %v %v", res, err)
 	}
-	approve(p.DocumentID, id, 0)
-	fail(changed, connect.CodePermissionDenied)
-	if runs.Load() != 3 {
-		t.Fatal("ran stale action")
+	if res, err := p.act(ref, "pr.open", `{"repo":"Org/Repo","number":7}`, "", false); err != nil || res.GetResultJson() != `{"existing":true,"focused":true}` {
+		t.Fatalf("pr.open: %v %v", res, err)
 	}
 }
 
 // The file of a page can change while its action runs, by the action itself or an agent. What
 // was done is told all the same, without what only the page that asked may have.
-func TestArtifactActionOutlivesAnEdit(t *testing.T) {
+func TestAPageActOutlivesAnEdit(t *testing.T) {
 	for name, fail := range map[string]error{"done": nil, "failed": errors.New("the branch is protected")} {
 		t.Run(name, func(t *testing.T) {
 			e := newPageEnv(t)
 			const html = "<!-- cf:artifact v1 -->activity"
-			p := e.artifact(t, "activity.html", html)
+			art := e.artifact(t, "activity.html", html)
 			reg := command.NewRegistry()
 			running, release := make(chan struct{}), make(chan struct{})
 			if err := reg.Register(command.Command{
@@ -294,30 +147,23 @@ func TestArtifactActionOutlivesAnEdit(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil).Route().Handler)
-			defer srv.Close()
+			p := newActingPages(t, e, reg, nil)
 			go func() {
 				<-running
-				if err := os.WriteFile(p.Path, []byte(html+"!"), 0600); err != nil {
+				if err := os.WriteFile(art.Path, []byte(html+"!"), 0o600); err != nil {
 					t.Error(err)
 				}
 				close(release)
 			}()
-			s, err := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL).InvokeArtifactAction(t.Context(), connect.NewRequest(&v1.InvokeArtifactActionRequest{
-				Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: "pr.revert", ArgsJson: `{"repo":"org/repo","number":7}`}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = s.Close() }()
-			got := s.Receive()
+			res, err := p.act(artifactRef(art), "pr.revert", `{"repo":"org/repo","number":7}`, "", false)
 			if fail != nil {
-				if got || connect.CodeOf(s.Err()) != connect.CodeFailedPrecondition || !strings.Contains(s.Err().Error(), fail.Error()) {
-					t.Fatalf("got %v %v, want why it failed", s.Msg(), s.Err())
+				if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), fail.Error()) {
+					t.Fatalf("got %v %v, want why it failed", res, err)
 				}
 				return
 			}
-			if r := s.Msg().GetResult(); !got || r.GetMessage() != "Reverted" || r.GetDataJson() != "" {
-				t.Fatalf("got %v %v, want the message alone", r, s.Err())
+			if err != nil || res.GetMessage() != "Reverted" || res.GetResultJson() != "" {
+				t.Fatalf("got %v %v, want the message alone", res, err)
 			}
 		})
 	}

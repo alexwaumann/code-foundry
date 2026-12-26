@@ -487,7 +487,6 @@ var changes = []string{
 	"rpc Dictation.Audio", "rpc Dictation.Report", "rpc Dictation.Start", "rpc Dictation.Stop",
 	"rpc Event.SetClientState",
 	"rpc Layout.Apply",
-	"rpc Page.ApproveArtifactAction", "rpc Page.InvokeArtifactAction",
 	"rpc Page.Backend", "rpc Page.Credential", "rpc Page.Report", "rpc Page.Store",
 	"rpc Plugin.CallFrontend",
 	"rpc Project.Clone",

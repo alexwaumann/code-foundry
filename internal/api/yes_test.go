@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,64 +60,6 @@ func TestInvokeWithYes(t *testing.T) {
 				t.Errorf("err = %v, want the question", err)
 			}
 		})
-	}
-}
-
-// A self-contained page's yes runs a command that asks, once the page is trusted. Which
-// thread gets its work is asked still.
-func TestArtifactActionWithYes(t *testing.T) {
-	e := newPageEnv(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
-	p := e.artifact(t, "activity.html", "<!-- cf:artifact v1 -->activity")
-	var ran atomic.Int32
-	reg := command.NewRegistry()
-	if err := reg.Register(revertCommand(&ran)); err != nil {
-		t.Fatal(err)
-	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil)
-	srv := httptest.NewServer(h.Route().Handler)
-	t.Cleanup(srv.Close)
-	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
-	// first is the action's first answer, a question or its result. It leaves no question open.
-	first := func(name, raw string, yes bool) (*v1.CallFrontendResponse, error) {
-		t.Helper()
-		for open := true; open; time.Sleep(time.Millisecond) {
-			h.actions.mu.Lock()
-			open = len(h.actions.active) > 0
-			h.actions.mu.Unlock()
-			if ctx.Err() != nil {
-				t.Fatal("a question stayed open")
-			}
-		}
-		ctx, stop := context.WithCancel(ctx)
-		defer stop()
-		s, err := client.InvokeArtifactAction(ctx, connect.NewRequest(&v1.InvokeArtifactActionRequest{
-			Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: name, ArgsJson: raw, Yes: yes}))
-		if err != nil {
-			return nil, err
-		}
-		defer func() { _ = s.Close() }()
-		if !s.Receive() {
-			return nil, s.Err()
-		}
-		return s.Msg().GetResult(), nil
-	}
-	const target = `{"repo":"org/repo","number":7}`
-
-	e.trust(t, p.Path, false)
-	if _, err := first("pr.revert", target, true); connect.CodeOf(err) != connect.CodePermissionDenied || ran.Load() != 0 {
-		t.Errorf("untrusted: %v, ran %d", err, ran.Load())
-	}
-	p = e.trust(t, p.Path, true)
-	if r, err := first("pr.revert", target, true); err != nil || r.GetAsked() || r.GetDataJson() != `{"number":8}` || ran.Load() != 1 {
-		t.Errorf("with yes: %v %v, ran %d", r, err, ran.Load())
-	}
-	if r, err := first("pr.revert", target, false); err != nil || !r.GetAsked() || ran.Load() != 1 {
-		t.Errorf("without yes: %v %v, ran %d", r, err, ran.Load())
-	}
-	if r, err := first("pr.task", `{"repo":"org/repo","number":7,"kind":"ask","pick":true}`, true); err != nil || !r.GetAsked() || r.GetConfirmation().GetId() == "" {
-		t.Errorf("pr.task: %v %v, want its question", r, err)
 	}
 }
 
