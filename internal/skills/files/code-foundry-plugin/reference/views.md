@@ -75,7 +75,8 @@ nothing were chosen: by the built-in view, with no notice, exactly as before. On
 viewer is chosen at a time, so the other files cannot go to a second plugin. Settings shows your
 globs after the surface's name, such as "CSV Tools · Table (*.csv, *.tsv)", and says under it
 who draws the other files. The app never gives your page a file that does not match, also when
-the tab goes to another file: that one gets the built-in view.
+the tab goes to another file: that one gets the built-in view. When the user shows such a file
+that pages may not read, it is shown to the built-in, and your page cannot read it.
 
 `*.html` is allowed, but an HTML file's Rendered look stays the app's: it is a page with its own
 trust and bridge, and your view gets no HTML file, whatever `files` says.

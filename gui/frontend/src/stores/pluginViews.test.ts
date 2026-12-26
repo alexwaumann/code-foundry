@@ -4,6 +4,7 @@ import { shallow } from "zustand/shallow";
 import { toPluginView, type PluginView } from "@/api/plugin";
 import { PluginSchema, PluginState } from "@/gen/codefoundry/v1/plugin_pb";
 import { fileMatcher } from "@/api/fileGlobs";
+import tableJson from "../../../../internal/store/plugin/testdata/drawn_by.json?raw";
 import { viewRoles } from "@/api/viewRoles";
 import { applyPluginEvent, usePluginsStore, type PluginsState } from "./plugins";
 import { builtInSurface, getViewChoice, pageSurface, providersForView, viewChoice } from "./pluginViews";
@@ -74,6 +75,25 @@ describe("a view's choice", () => {
   it("only a plugin the daemon says is built in has a built-in surface, and it is no replacement", () => {
     expect(builtInSurface(state({ ...views, builtIn: false }), "pr")).toBeNull();
     expect(providersForView(state(views, hello), "pr").map((p) => p.name)).toEqual(["hello"]);
+  });
+});
+
+/** internal/store/plugin/testdata/drawn_by.json, which Go's TestDrawnByFiles and the mock's drawnBy test read too. */
+interface DrawnByTable {
+  plugins: { name: string; builtIn?: string; enabled?: boolean; failed?: boolean; surfaces: { id: string; provides: string; files?: string[]; pattern?: string }[] }[];
+  cases: { why: string; chosen: string; path: string | null; noBuiltIn?: boolean; want: string }[];
+}
+const drawnByTable = JSON.parse(tableJson) as DrawnByTable;
+
+// The window draws a File tab of a file with what the daemon grants that file's reads to (Snapshot.DrawnBy).
+describe("what draws a File tab of a file, as the daemon says", () => {
+  const all = drawnByTable.plugins.map((p) => toPluginView(create(PluginSchema, {
+    name: p.name, displayName: p.name, builtIn: p.builtIn !== undefined, enabled: p.enabled !== false, state: p.failed ? PluginState.FAILED : PluginState.RUNNING,
+    surfaces: p.surfaces.map((s) => ({ id: s.id, title: s.id, scope: "file", provides: s.provides, kind: `plugin.${p.name}.${s.id}`, builtInFor: p.builtIn ?? "", files: s.files ?? [], filesPattern: s.pattern ?? "" })),
+  })));
+  it.each(drawnByTable.cases)("$why", ({ chosen, path, noBuiltIn, want }) => {
+    const c = viewChoice(state(...all.filter((p) => !(noBuiltIn && p.builtIn))), "file", chosen, false, path ?? undefined);
+    expect(c.chosen?.kind ?? c.builtIn?.kind ?? "").toBe(want);
   });
 });
 

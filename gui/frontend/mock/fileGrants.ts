@@ -17,8 +17,8 @@ export interface FileGrantDeps {
   layout: () => State;
   /** The plugins.file_view setting now: "plugin.<name>.<surface>", or "" for the app's own. */
   view: () => string;
-  /** Snapshot.DrawnBy: the kind of the surface that draws File tabs, chosen being the setting's: "" for the original. */
-  drawnBy: (chosen: string) => string;
+  /** Snapshot.DrawnBy: the kind of the surface that draws a File tab of path, chosen being the setting's: "" for the original. */
+  drawnBy: (chosen: string, path: string) => string;
   /** Snapshot.BuiltInOf: the kind of the built-in of File tabs, "" for none. */
   builtIn: () => string;
   /** A plugin's release as a grant is bound to it (filegrant releaseOf); "" when it is not there or is off. */
@@ -72,7 +72,7 @@ export class FileGrants {
   showIn(tab: string): void {
     const file = this.fileOf(tab);
     if (file === undefined) throw new CommandError("notfound", `no such File tab: ${tab}`);
-    const kind = this.deps.drawnBy(this.deps.view()), real = this.deps.realOf(file);
+    const kind = this.deps.drawnBy(this.deps.view(), file), real = this.deps.realOf(file);
     if (!kind || !pageRefused(real)) return;
     if (!this.showable(file)) throw new ConnectError(`this file is never shown to a plugin's view: ${file}`, Code.PermissionDenied);
     const g: Grant = { kind, builtIn: kind === this.deps.builtIn(), release: this.deps.release(pluginOf(kind)), file, real, moved: false };

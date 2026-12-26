@@ -1336,7 +1336,7 @@ export class World {
   readonly fileGrants = new FileGrants({
     layout: () => this.layout.state(),
     view: () => this.settings.value("plugins.file_view"),
-    drawnBy: (chosen) => this.plugins.drawnBy("file", chosen),
+    drawnBy: (chosen, path) => this.plugins.drawnBy("file", chosen, path),
     builtIn: () => this.plugins.builtInKind("file"),
     release: (plugin) => this.plugins.releaseOf(plugin),
     realOf: (path) => this.files?.realOf(path) ?? path,

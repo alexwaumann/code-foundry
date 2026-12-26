@@ -46,6 +46,7 @@ import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
+import { drawnBy } from "./drawnBy";
 import { fileGlobsPattern } from "./fileGlobs";
 import { folderInfo, HOME } from "./filesystem";
 import type { DeclaredArg, DeclaredCommand } from "./gen";
@@ -621,16 +622,14 @@ export class MockPlugins {
     return `${this.dirs().pluginsDir}/${name}`;
   }
 
-  /** Snapshot.DrawnBy (drawn_by.go): the kind of the surface that draws `view` now, `chosen` being
-   * the setting's kind: it while its plugin is on and runs and its surface provides the view,
-   * else the view's built-in, else "" for the original. */
-  drawnBy(view: string, chosen: string): string {
-    const [, name = "", id = ""] = /^plugin\.([^.]+)\.([^.]+)$/.exec(chosen) ?? [];
-    const p = this.plugins.get(name);
-    const s = p?.manifest.surfaces.find((x) => x.id === id);
-    const role = (viewRoles as Record<string, { scopes: readonly string[] } | undefined>)[view];
-    if (p && s && role && p.enabled && !this.needs(p) && p.state === PluginState.RUNNING && s.provides === view && role.scopes.includes(s.scope || "thread") && !s.when) return chosen;
-    return this.builtInKind(view);
+  /** Snapshot.DrawnBy (mock/drawnBy.ts): the kind of the surface that draws `view` now, `chosen`
+   * being the setting's kind and `path` the file a File tab shows. */
+  drawnBy(view: string, chosen: string, path?: string): string {
+    const pluginOf = (name: string) => {
+      const p = this.plugins.get(name);
+      return p && { runs: p.enabled && !this.needs(p) && p.state === PluginState.RUNNING, surfaces: p.manifest.surfaces };
+    };
+    return drawnBy(pluginOf, this.builtInKind(view), view, chosen, path);
   }
 
   /** Snapshot.BuiltInOf: the kind of the surface that draws `view` as the app's own, "" for none. */
