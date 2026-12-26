@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invocations, invokeAs, mockPost, mockUrl, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invocations, invokeAs, mockPost, mockUrl, openApp, placeInPane, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -315,24 +315,45 @@ test("such text asks before another thread opens in its thread's place, and Keep
   await expect.poll(opens).toBe(1);
 });
 
+/** Picks `name` in config.toml's tab menu. */
+async function switchTo(page: Page, name: string): Promise<void> {
+  await page.getByRole("tab", { name: "config.toml" }).click({ button: "right" });
+  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name }).click();
+}
+
+const whole = { above: 0, below: 0 };
+
 // While the user tries the built-in, the app's own viewer is one switch away (FileView.test.tsx has
-// the switch): what the whole app shows is that the text typed in either goes along.
+// the switch). The page stays behind it, so what the browser shows is that the viewer has the
+// whole tab all the same, with or without an edit, and the page again after the switch back.
+test("the original that the tab menu switches to has the whole tab, and the built-in after the switch back", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
+  await switchTo(page, "Switch to Original");
+  const file = page.getByTestId("file-tab");
+  await expect(file.locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
+  await expect.poll(() => placeInPane(file)).toEqual(whole);
+  await switchTo(page, "Switch to Built-in");
+  await expect(file).toHaveCount(0);
+  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
+  await expect.poll(() => placeInPane(page.getByTestId("plugin-surface"))).toEqual(whole);
+});
+
+// What the whole app shows is that the text typed in either goes along.
 test("the tab menu switches to the original and back, and the text typed in either goes along", async ({ page }) => {
   await typed(page);
-  const switchTo = async (name: string) => {
-    await page.getByRole("tab", { name: "config.toml" }).click({ button: "right" });
-    await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name }).click();
-  };
-  await switchTo("Switch to Original");
+  await switchTo(page, "Switch to Original");
   const file = page.getByTestId("file-tab");
   const own = (n: number) => file.locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
   await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
   await expect(own(1)).toHaveText("port = 10");
+  await expect.poll(() => placeInPane(file)).toEqual(whole);
   await own(2).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" # own");
 
-  await switchTo("Switch to Built-in");
+  await switchTo(page, "Switch to Built-in");
   await expect(file).toHaveCount(0);
   await expect(status(page)).toHaveText("Unsaved");
   await expect(line(page, 2)).toHaveText("host = \"a\" # own");
@@ -360,6 +381,7 @@ test.describe("the text typed in the page is taken up again", () => {
     // A built-in that fails says so in its place, and Code Foundry holds the text meanwhile.
     await expect(page.getByTestId("builtin-failed")).toBeVisible();
     await expect(page.getByTestId("file-tab")).toHaveCount(0);
+    await expect.poll(() => placeInPane(page.getByTestId("plugin-surface"))).toEqual(whole);
     await expect(dot(page)).toBeVisible();
     await page.getByTestId("builtin-retry").click();
     await expect(status(page)).toHaveText("Unsaved");

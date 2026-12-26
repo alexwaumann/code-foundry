@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, placeInPane, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -163,6 +163,12 @@ test("the files of a pane share two documents, and none is seen with another's t
   await tab("bad").click();
   await expect(page.getByTestId("page-failure")).toContainText("no such grammar");
   await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("x");
+  // Why, with Retry, above the built-in, which has the rest of the tab.
+  const band = page.getByTestId("page-failure").locator("xpath=..");
+  const builtIn = band.locator('xpath=following-sibling::*[@data-testid="plugin-surface"][1]');
+  await expect.poll(() => placeInPane(band.or(builtIn))).toEqual({ above: 0, below: 0 });
+  const [top, rest] = [await band.boundingBox(), await builtIn.boundingBox()];
+  expect(Math.round(rest?.y ?? 0)).toBe(Math.round((top?.y ?? 0) + (top?.height ?? 0)));
   await tab("one").click();
   await expect(viewer(page).locator("#path")).toHaveText(at("one"));
 

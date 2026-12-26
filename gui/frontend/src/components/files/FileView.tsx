@@ -118,8 +118,10 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
   return (
     <>
       {paged && (!own || gaveWay) && (
-        // What the plugin's side has to say, such as Retry, is not for a file being edited.
-        <div className={own ? "hidden" : "contents"}>
+        // What the plugin's side has to say, such as Retry, is not for a file being edited. Once the
+        // page has given way, that goes above the viewer, which has the rest of the tab: a built-in's
+        // surface grows (flex-1) though it draws nothing then, and would take half.
+        <div className={own ? "hidden" : gaveWay ? "flex shrink-0 flex-col" : "contents"}>
           <PageView key={shows} tabId={shownIn} target={target} held={held}>
             <GaveWay tell={tell} />
           </PageView>
