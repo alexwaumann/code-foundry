@@ -1731,6 +1731,8 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 	}
 
 	out, err := g.runner.Run(ctx, path, statusArgs...)
+	// What this run shows is as read now: a look from here on asks for another (look.go).
+	g.sched.markRead(jobKey{kind: jobStatus, projectID: projectID, path: path})
 	var info statusInfo
 	if err == nil {
 		info, err = parseStatusV2(out)

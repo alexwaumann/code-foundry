@@ -71,8 +71,11 @@ type jobKey struct {
 }
 
 type jobState struct {
-	queued    bool
-	running   bool
+	queued  bool
+	running bool
+	// read: the run under way has read what it shows (markRead), so that a request now wants
+	// a run after it, not this one.
+	read      bool
 	rerun     bool
 	prio      priority // priority of queued entry
 	rerunPrio priority // highest priority requested for pending rerun
@@ -159,12 +162,21 @@ func (s *scheduler) requestPrio(k jobKey, p priority) <-chan struct{} {
 	return ch
 }
 
-// running reports whether a run of k is under way.
-func (s *scheduler) running(k jobKey) bool {
+// reading reports whether a run of k is under way and has not yet read what it shows.
+func (s *scheduler) reading(k jobKey) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.jobs[k]
-	return st != nil && st.running
+	return st != nil && st.running && !st.read
+}
+
+// markRead tells that the run of k under way has read what it shows. Called by that run.
+func (s *scheduler) markRead(k jobKey) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if st := s.jobs[k]; st != nil && st.running {
+		st.read = true
+	}
 }
 
 // wait requests every key at prioHigh and blocks until all have run or ctx is done.
@@ -219,7 +231,7 @@ func (s *scheduler) work(ctx context.Context, run func(context.Context, jobKey))
 		}
 		k := s.popLocked()
 		st := s.jobs[k]
-		st.queued, st.running = false, true
+		st.queued, st.running, st.read = false, true, false
 		waiters := st.waiters
 		st.waiters = nil
 		s.mu.Unlock()
