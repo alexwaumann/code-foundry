@@ -415,6 +415,17 @@ message SurfaceView {
   // A pluginsdk.Page: its key, title, summary, model, actions and requests, as the daemon
   // validated and encoded it, never the plugin's bytes as sent.
   string page_json = 8;
+  // What PageService.Store would have answered for preferences_id as this view was sent, so that
+  // the page's first snapshot waits for no read. Only in a view the window gets on
+  // PageService.Open; absent when they could not be read: the page then asks Store, which says why.
+  PagePreferences preferences = 9;
+}
+
+// PagePreferences is what a plugin's page keeps: its own values and what all pages of its surface
+// share, each JSON ("" for none).
+message PagePreferences {
+  string state_json = 1;
+  string shared_json = 2;
 }
 
 message FrontendPage {

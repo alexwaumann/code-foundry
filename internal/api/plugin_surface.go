@@ -155,12 +155,34 @@ func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *conn
 				if f := msg.GetView().GetFrontend(); f != nil && held != "" && f.GetPackageSession() == held {
 					f.Files = nil
 				}
+				if window {
+					h.withPreferences(msg.GetView())
+				}
 				if err := stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Plugin{Plugin: msg}}); err != nil {
 					return err
 				}
 			}
 		}
 	}
+}
+
+// withPreferences puts in a view what Store would answer for its binding now
+// (SurfaceView.preferences), read as it is sent so that no change since the view was made is
+// missed. A read that fails leaves them out: the page asks Store, which says why.
+func (h *Plugin) withPreferences(view *v1.SurfaceView) {
+	id := view.GetPreferencesId()
+	if id == "" {
+		return
+	}
+	state, err := h.surfaces.PagePreferences(view.GetInstance(), id, nil)
+	if err != nil {
+		return
+	}
+	shared, err := h.surfaces.SharedPreferences(view.GetInstance(), id, nil)
+	if err != nil {
+		return
+	}
+	view.Preferences = &v1.PagePreferences{StateJson: state, SharedJson: shared}
 }
 
 // defaultSurfaceWait is how long GetSurface waits for a view by default.

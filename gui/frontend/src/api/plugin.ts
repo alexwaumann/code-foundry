@@ -54,6 +54,10 @@ export interface PluginPage {
   /** What the app shows of the page without its document. */
   details: { summary?: string; labels: Record<string, string>; requests?: string[] };
   preferencesId?: string;
+  /** What Store would have answered for preferencesId as the daemon sent the view (SurfaceView.preferences):
+   * `since` is when the window opened the stream that brought it (performance.now()), so that no
+   * write that ended later is taken for older. None from a daemon that does not send them. */
+  preferences?: PagePreferencesView;
   /** The plugin's executable publishes the model. Without it the package is only its files. */
   packaged?: boolean;
   bundle?: { packageSession?: string; backgroundOwner?: string; entry: string; assets: Record<string, { mime: string; data: string }>; reads?: string[]; commands?: string[] };
@@ -63,6 +67,9 @@ export interface PluginPage {
   model?: unknown;
   actions?: string[];
 }
+
+/** A plugin page's preferences as a view brought them (PluginPage.preferences). */
+export interface PagePreferencesView { state: string; shared: string; since: number }
 
 // ---------------------------------------------------------------------------------------
 // Plugins
@@ -460,7 +467,7 @@ function documentAssets(p: FrontendPage | PageAssets, plugin = "") {
 
 /** A view's page. An executable's files come with the first view and when they change: `previous`
  * has them otherwise, so its document stays mounted under a fresh model. */
-function toPage(v: SurfaceView, previous: PluginPage | undefined, plugin = ""): PluginPage | null {
+function toPage(v: SurfaceView, previous: PluginPage | undefined, plugin = "", since?: number): PluginPage | null {
   const p = JSON.parse(v.pageJson) as { key: string; title: string; summary?: string; model?: unknown; actions?: { name: string; label: string }[]; requests?: { name: string }[] };
   const own = v.frontend;
   const files = own ?? v.pageAssets;
@@ -472,6 +479,7 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined, plugin = ""): 
     actions: p.actions?.map((a) => a.name) ?? [],
     details: { ...(p.summary && { summary: p.summary }), labels: Object.fromEntries(p.actions?.map((a) => [a.name, a.label]) ?? []), ...(p.requests && { requests: p.requests.map((r) => r.name) }) },
     ...(v.preferencesId && { preferencesId: v.preferencesId }),
+    ...(v.preferences && since !== undefined && { preferences: { state: v.preferences.stateJson, shared: v.preferences.sharedJson, since } }),
     bundle: files ? { ...doc.bundle, reads: files.reads, commands: files.commands, ...(own && { packageSession: own.packageSession, backgroundOwner: own.backgroundOwner }) } : doc.bundle,
     ...(!own && { packaged: true }),
   };
@@ -562,13 +570,13 @@ export async function reportPageErrors(page: { instance: string; preferencesId: 
   await c.report({ page: pluginPageRef({ instance: page.instance, binding: page.preferencesId, version: page.version }), errors: [...errors] }, { timeoutMs: 15000 });
 }
 
-export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage, plugin = ""): SurfaceUpdateView | null {
+export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage, plugin = "", since?: number): SurfaceUpdateView | null {
   const e = u.update;
   switch (e.case) {
     case "state":
       return { kind: "state", instance: e.value.instance, phase: phases[e.value.phase], message: e.value.message, pluginState: pluginStates[e.value.pluginState] };
     case "view":
-      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), page: toPage(e.value, previous, plugin) };
+      return { kind: "view", instance: e.value.instance, version: Number(e.value.version), page: toPage(e.value, previous, plugin, since) };
     case "toast":
       return {
         kind: "toast",
@@ -615,6 +623,8 @@ export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, co
     // Leaving the loop does not end a Connect stream (its iterable has no return): this does.
     const open = new AbortController();
     let lost = false;
+    // Every view of this stream was sent after this.
+    const since = performance.now();
     try {
       for await (const { update: u } of c.open({ page: { case: "plugin", value: { ...value, heldPackage: held } } }, { signal: AbortSignal.any([signal, open.signal]) })) {
         if (u.case === "heartbeat") yield HEARTBEAT;
@@ -624,7 +634,7 @@ export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, co
           lost = true;
           break;
         }
-        const v = u.case === "plugin" ? toSurfaceUpdateView(u.value, previous, ref.plugin) : null;
+        const v = u.case === "plugin" ? toSurfaceUpdateView(u.value, previous, ref.plugin, since) : null;
         if (v?.kind === "view") previous = v.page ?? undefined;
         if (v) yield v;
       }

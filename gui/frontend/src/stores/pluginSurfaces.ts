@@ -11,6 +11,7 @@ import type { UiContextView } from "@/api/command";
 import { failed, pageFailure } from "@/api/pageFailure";
 import type { PageResult } from "@/pagelib/result";
 import { errorMessage, isAbort, runStream } from "@/api/stream";
+import { takeViewShared } from "@/components/plugin/sharedPreferences";
 
 export interface SurfaceEntry {
   plugin: string;
@@ -138,6 +139,8 @@ function onUpdate(watchKey: string, u: SurfaceUpdateView): void {
     notify(pluginToastNotice(u));
     return;
   }
+  // What the pages of its surface share, for every page of it, as Store would answer it now.
+  if (u.kind === "view" && u.page?.preferences) takeViewShared(u.instance || usePluginSurfacesStore.getState().watches[watchKey]?.instance || "", u.page.preferences);
   setEntry(watchKey, (e) => applySurfaceUpdate(e, u));
 }
 

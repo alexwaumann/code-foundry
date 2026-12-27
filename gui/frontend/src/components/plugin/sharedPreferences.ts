@@ -4,7 +4,7 @@
  * the surface at once, and one record that the daemon keeps.
  */
 import { create } from "zustand";
-import { pagePreferences } from "@/api/plugin";
+import { pagePreferences, type PagePreferencesView } from "@/api/plugin";
 import { failed, pageFailure } from "@/api/pageFailure";
 import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
@@ -29,6 +29,9 @@ interface Writes {
   told: ((result: PageResult<null>) => void)[];
   /** The page that made the last one, whose binding the daemon still knows. */
   by: { instance: string; id: string };
+  /** When the last change was made and the last write ended (performance.now()). */
+  changedAt: number;
+  savedAt: number;
 }
 const writes = new Map<string, Writes>();
 
@@ -68,6 +71,23 @@ export function readingShared(instance: string): (json: string) => void {
   };
 }
 
+/** The last of a surface's records that a view brought, so that the same again changes nothing. */
+const brought = new Map<string, string>();
+
+/**
+ * What a view brought of the surface's record (PluginPage.preferences), as readingShared takes a
+ * read's answer: not when this window has changed the values since the view's stream opened, or
+ * is saving them, since the daemon may have read them before that change reached it.
+ */
+export function takeViewShared(instance: string, view: PagePreferencesView): void {
+  const surface = surfaceOf(instance);
+  const w = writes.get(surface);
+  if (w && (w.busy || w.changedAt >= view.since || w.savedAt >= view.since)) return;
+  if (brought.get(surface) === view.shared && surface in useSharedStore.getState()) return;
+  brought.set(surface, view.shared);
+  useSharedStore.setState({ [surface]: view.shared ? (JSON.parse(view.shared) as SharedValues) : NONE });
+}
+
 /** Changes the values that patch names (null removes one) in every open page, and saves them when
  * the page has a binding. Resolves once they are saved. "too-large" changes nothing. */
 export function changeShared(instance: string, id: string | undefined, patch: SharedValues): Promise<PageResult<null>> {
@@ -77,9 +97,9 @@ export function changeShared(instance: string, id: string | undefined, patch: Sh
   if (!sharedFits(kept)) return Promise.resolve(failed("too-large", "the values that the pages of a surface share take at most 8 KiB of JSON together"));
   useSharedStore.setState({ [surface]: kept });
   if (!id) return Promise.resolve(failed("unavailable", "this app keeps these values only for as long as it is open"));
-  const w = writes.get(surface) ?? { count: 0, busy: false, next: null, told: [], by: { instance, id } };
+  const w = writes.get(surface) ?? { count: 0, busy: false, next: null, told: [], by: { instance, id }, changedAt: 0, savedAt: 0 };
   return new Promise(tell => {
-    writes.set(surface, { ...w, count: w.count + 1, next: { ...w.next, ...patch }, told: [...w.told, tell], by: { instance, id } });
+    writes.set(surface, { ...w, count: w.count + 1, next: { ...w.next, ...patch }, told: [...w.told, tell], by: { instance, id }, changedAt: performance.now() });
     if (!w.busy) void save(surface);
   });
 }
@@ -98,6 +118,8 @@ async function save(surface: string): Promise<void> {
       result = pageFailure(err);
       notify({ level: "error", id: "page-write-" + surface, title: "Could not save plugin preferences", description: errorMessage(err) });
     }
+    const now = writes.get(surface);
+    if (now) writes.set(surface, { ...now, savedAt: performance.now() });
     for (const tell of w.told) tell(result);
   }
   const w = writes.get(surface);

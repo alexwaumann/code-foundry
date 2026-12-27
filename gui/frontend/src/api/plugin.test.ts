@@ -47,6 +47,18 @@ describe("mapping", () => {
     });
   });
 
+  it("keeps the preferences a view brought with when its stream opened, and none of a read that did not open one", () => {
+    const update = (preferences?: { stateJson: string; sharedJson: string }) => create(SurfaceUpdateSchema, { update: { case: "view", value: {
+      instance: "app/board/global", version: 1n, preferencesId: "binding", pageJson: '{"key":"board","title":"Board"}',
+      pageAssets: { entry: "ui/index.html", files: { "ui/index.html": { mime: "text/html", data: new TextEncoder().encode("<main></main>") } } },
+      ...(preferences && { preferences }),
+    } } });
+    const page = (u: ReturnType<typeof toSurfaceUpdateView>) => (u?.kind === "view" ? u.page : undefined);
+    expect(page(toSurfaceUpdateView(update({ stateJson: '{"fold":[1]}', sharedJson: '{"wrap":true}' }), undefined, "app", 12.5))?.preferences).toEqual({ state: '{"fold":[1]}', shared: '{"wrap":true}', since: 12.5 });
+    expect(page(toSurfaceUpdateView(update({ stateJson: "", sharedJson: "" }), undefined, "app"))).not.toHaveProperty("preferences");
+    expect(page(toSurfaceUpdateView(update(), undefined, "app", 12.5))).not.toHaveProperty("preferences");
+  });
+
   it("reuses only the document across executable model changes", () => {
     const frame = (n: number, previous?: PluginPage, script?: string) => {
       const entry = "ui/index.html";
