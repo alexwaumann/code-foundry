@@ -9,13 +9,20 @@ import (
 
 // phrase is a text as its words and what stands between them: gaps[i] comes before words[i],
 // and the last gap ends the text. A word keeps the hyphens, apostrophes, dots, underscores and
-// slashes inside it: "uh-huh", "don't" and "main.rs" are one word each.
+// slashes inside it: "uh-huh", "don't" and "main.rs" are one word each. So is a term of the user's,
+// whatever is in it.
 type phrase struct {
 	words, gaps []string
+	// terms is, for each word that is or has one of the user's terms, that word as the user writes
+	// it, else "".
+	terms []string
 }
 
-func parsePhrase(text string) phrase {
+func parsePhrase(text string) phrase { return newPhrase(text, nil) }
+
+func newPhrase(text string, v *Vocabulary) phrase {
 	runes := []rune(text)
+	owned := v.claims(runes)
 	inWord := func(i int) bool {
 		return isWordRune(runes[i]) || strings.ContainsRune("-'’._/", runes[i]) &&
 			i > 0 && isWordRune(runes[i-1]) && i+1 < len(runes) && isWordRune(runes[i+1])
@@ -23,16 +30,30 @@ func parsePhrase(text string) phrase {
 	var p phrase
 	start := 0
 	for i := 0; i < len(runes); {
-		if !inWord(i) {
+		if !inWord(i) && (len(owned) == 0 || owned[0].start != i) {
 			i++
 			continue
 		}
 		p.gaps = append(p.gaps, string(runes[start:i]))
 		start = i
-		for i < len(runes) && inWord(i) {
-			i++
+		var term strings.Builder
+		from := i
+		for i < len(runes) {
+			if len(owned) > 0 && owned[0].start == i {
+				term.WriteString(string(runes[from:i]) + owned[0].written)
+				i = owned[0].end
+				from, owned = i, owned[1:]
+			} else if inWord(i) {
+				i++
+			} else {
+				break
+			}
+		}
+		if term.Len() > 0 {
+			term.WriteString(string(runes[from:i]))
 		}
 		p.words = append(p.words, string(runes[start:i]))
+		p.terms = append(p.terms, term.String())
 		start = i
 	}
 	p.gaps = append(p.gaps, string(runes[start:]))
@@ -49,9 +70,10 @@ func (p phrase) String() string {
 	return b.String()
 }
 
-// word is the word at i in lower case, "" past either end.
+// word is the word at i in lower case, as the rules compare it with theirs. "" past either end, and
+// for a term, which is none of them.
 func (p phrase) word(i int) string {
-	if i < 0 || i >= len(p.words) {
+	if i < 0 || i >= len(p.words) || p.terms[i] != "" {
 		return ""
 	}
 	return strings.ToLower(p.words[i])
@@ -71,13 +93,15 @@ func (p phrase) startsSentence(i int) bool {
 // replace puts word in the place of the words from i up to end.
 func (p *phrase) replace(i, end int, word string) {
 	p.words = slices.Replace(p.words, i, end, word)
+	p.terms = slices.Replace(p.terms, i, end, "")
 	p.gaps = slices.Delete(p.gaps, i+1, end)
 }
 
-// remove takes the word at i out, with gap in the place of the gaps on both sides of it.
-func (p *phrase) remove(i int, gap string) {
-	p.words = slices.Delete(p.words, i, i+1)
-	p.gaps = slices.Replace(p.gaps, i, i+2, gap)
+// remove takes the words from i up to end out, with gap in the place of the gaps around them.
+func (p *phrase) remove(i, end int, gap string) {
+	p.words = slices.Delete(p.words, i, end)
+	p.terms = slices.Delete(p.terms, i, end)
+	p.gaps = slices.Replace(p.gaps, i, end+1, gap)
 }
 
 func endsWithAny(s, chars string) bool {

@@ -1,6 +1,7 @@
 package dictate
 
 import (
+	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -139,11 +140,6 @@ func (v *Vocabulary) Terms() []Term {
 	return v.terms
 }
 
-// Has reports whether word is a term exactly as it is written.
-func (v *Vocabulary) Has(word string) bool {
-	return v != nil && slices.ContainsFunc(v.terms, func(t Term) bool { return t.Spell == word })
-}
-
 // In is the spellings that stand in text as whole words, for a step that should leave them alone.
 // The ordinary word a name is spelled like ("ten", for Ten) is not one.
 func (v *Vocabulary) In(text string) []string {
@@ -161,18 +157,28 @@ func (v *Vocabulary) In(text string) []string {
 }
 
 func standsIn(text, spell string) bool {
-	for from := 0; ; {
-		i := strings.Index(text[from:], spell)
-		if spell == "" || i < 0 {
-			return false
+	for range standings(text, spell) {
+		return true
+	}
+	return false
+}
+
+// standings is where spell stands in text as whole words.
+func standings(text, spell string) iter.Seq[int] {
+	return func(yield func(int) bool) {
+		for from := 0; spell != ""; {
+			i := strings.Index(text[from:], spell)
+			if i < 0 {
+				return
+			}
+			start, end := from+i, from+i+len(spell)
+			before, _ := utf8.DecodeLastRuneInString(text[:start])
+			after, _ := utf8.DecodeRuneInString(text[end:])
+			if !isWordRune(before) && !isWordRune(after) && !yield(start) {
+				return
+			}
+			from = end
 		}
-		start, end := from+i, from+i+len(spell)
-		before, _ := utf8.DecodeLastRuneInString(text[:start])
-		after, _ := utf8.DecodeRuneInString(text[end:])
-		if !isWordRune(before) && !isWordRune(after) {
-			return true
-		}
-		from = end
 	}
 }
 

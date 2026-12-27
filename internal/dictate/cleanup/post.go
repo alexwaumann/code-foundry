@@ -32,7 +32,9 @@ var (
 		"edu gov xyz gg")
 )
 
-func finish(text string) string { return joinFileNames(alignHandles(joinHalfEmails(text))) }
+func finish(text string, terms Terms) string {
+	return joinFileNames(alignHandles(joinHalfEmails(text)), terms)
+}
 
 // joinHalfEmails writes "Alex.smith at example.com" as alex.smith@example.com. "billing.ts
 // at github.com" and "look at example.com" stay.
@@ -171,8 +173,9 @@ func splitGapped(line string) []gapped {
 	return out
 }
 
-// joinFileNames writes "main dot rs" as main.rs and "v two dot one" as v2.1.
-func joinFileNames(text string) string {
+// joinFileNames writes "main dot rs" as main.rs and "v two dot one" as v2.1, but for a term that is
+// spelled like one ("Main Dot Go").
+func joinFileNames(text string, terms Terms) string {
 	if !strings.Contains(strings.ToLower(text), "dot") {
 		return text
 	}
@@ -181,7 +184,10 @@ func joinFileNames(text string) string {
 		words := splitGapped(line)
 		var out strings.Builder
 		for len(words) > 0 {
-			joined, n := joinVersion(words)
+			joined, n := terms.leading(words)
+			if n == 0 {
+				joined, n = joinVersion(words)
+			}
 			if n == 0 {
 				joined, n = joinExtension(words)
 			}

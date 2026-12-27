@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // This file is the order in which a phrase's text is worked on after Whisper; each step has a
@@ -37,7 +39,8 @@ const CleanUpWait = 250 * time.Millisecond
 type Pipeline struct {
 	Spoken
 	// Vocabulary is the user's word list. Its misheard forms are replaced whatever Spoken says,
-	// and the steps after it keep its terms. May be nil.
+	// and every step leaves its terms whole, though they may have the words of a command
+	// (spoken_terms.go). May be nil.
 	Vocabulary *Vocabulary
 	// Model may be nil.
 	Model CleanUpModel
@@ -55,7 +58,7 @@ type Pipeline struct {
 //  5. model: the rest, which takes a guess: restarts, e-mail addresses, links, numbers.
 //  6. symbols: every "slash" and "comma" still a word, so it is last.
 var textSteps = []textStep{
-	{"formatting", func(p Pipeline) bool { return p.Formatting }, rule(func(text string) string { return applyMarks(applyFormatting(text)) })},
+	{"formatting", func(p Pipeline) bool { return p.Formatting }, rule(applyFormattingAndMarks)},
 	{"fillers", func(p Pipeline) bool { return p.CleanUp }, applyCleaning},
 	{"vocabulary", func(p Pipeline) bool { return p.Vocabulary != nil }, applyVocabulary},
 	{"code", func(p Pipeline) bool { return p.CleanUp }, rule(applyCode)},
@@ -69,12 +72,16 @@ type textStep struct {
 	apply func(ctx context.Context, p Pipeline, text string) string
 }
 
-func rule(apply func(string) string) func(context.Context, Pipeline, string) string {
-	return func(_ context.Context, _ Pipeline, text string) string { return apply(text) }
+func rule(apply func(string, *Vocabulary) string) func(context.Context, Pipeline, string) string {
+	return func(_ context.Context, p Pipeline, text string) string { return apply(text, p.Vocabulary) }
+}
+
+func applyFormattingAndMarks(text string, v *Vocabulary) string {
+	return applyMarks(applyFormatting(text, v), v)
 }
 
 func applyCleaning(_ context.Context, p Pipeline, text string) string {
-	return applyStutters(applyFillers(text, p.Vocabulary))
+	return applyStutters(applyFillers(text, p.Vocabulary), p.Vocabulary)
 }
 
 func applyVocabulary(_ context.Context, p Pipeline, text string) string {
@@ -113,6 +120,9 @@ func keepStart(said, cleaned string) string {
 // session's phrase before it was written as.
 func (p Pipeline) Apply(ctx context.Context, said, before string) string {
 	text := said
+	if p.Vocabulary != nil {
+		text = norm.NFC.String(text) // as its terms are compared, in every step
+	}
 	for _, s := range textSteps {
 		if text != "" && s.on(p) {
 			text = s.apply(ctx, p, text)

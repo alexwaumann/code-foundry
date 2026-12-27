@@ -11,8 +11,8 @@ import (
 // run"), names with their case said ("camel case user account"), "foo colon colon bar", and a
 // path that ends in a file's extension ("src slash main dot rs"). Everything that takes a
 // guess ("tilde slash", "dash v", "my underscore variable") is the clean-up model's.
-func applyCode(text string) string {
-	p := parsePhrase(text)
+func applyCode(text string, v *Vocabulary) string {
+	p := newPhrase(text, v)
 	written := false
 	for i := 0; i < len(p.words); i++ {
 		for _, read := range []func(phrase, int) (string, int){readFlag, readCased, readMergedCase, readScoped, readPath} {
@@ -43,7 +43,21 @@ func isName(word string) bool {
 	if functionWords[word] || connectors[word] != "" || word == "colon" {
 		return false
 	}
+	return hasNameRunes(word)
+}
+
+func hasNameRunes(word string) bool {
 	return strings.IndexFunc(word, func(r rune) bool { return !isWordRune(r) && r != '-' && r != '_' }) < 0
+}
+
+// nameAt is isName for the word at i. A term is a name whatever it says, if it is one word.
+func (p phrase) nameAt(i int) bool {
+	return p.terms[i] != "" && hasNameRunes(p.words[i]) || isName(p.words[i])
+}
+
+// severalAt reports a term of several words at i, which no code can have in it.
+func (p phrase) severalAt(i int) bool {
+	return p.terms[i] != "" && strings.ContainsAny(p.words[i], " \t")
 }
 
 // readFlag reads "dash dash dry dash run". A word follows each further "dash", so the flag ends
@@ -54,13 +68,13 @@ func readFlag(p phrase, i int) (string, int) {
 	}
 	first := i + 2
 	goesOn := func(at int) bool {
-		return p.word(at+1) == "dash" && p.spaced(at+1) && p.spaced(at+2) && connectors[p.word(at+2)] == ""
+		return p.word(at+1) == "dash" && p.spaced(at+1) && p.spaced(at+2) && connectors[p.word(at+2)] == "" && !p.severalAt(at+2)
 	}
-	if first >= len(p.words) || connectors[p.word(first)] != "" {
+	if first >= len(p.words) || connectors[p.word(first)] != "" || p.severalAt(first) {
 		return "", 0
 	}
 	// "Pass dash dash. Dry dash run." is one flag still; "ends in dash dash. Then" is none.
-	if !isName(p.words[first]) && !goesOn(first) || !p.spaced(first) && (!goesOn(first) || strings.Trim(p.gaps[first], " ,.") != "") {
+	if !p.nameAt(first) && !goesOn(first) || !p.spaced(first) && (!goesOn(first) || strings.Trim(p.gaps[first], " ,.") != "") {
 		return "", 0
 	}
 	flag, end := "--"+flagWord(p.words[first]), first+1
@@ -85,7 +99,7 @@ func readScoped(p phrase, i int) (string, int) {
 		code += "::" + p.words[end+2]
 		end += 3
 	}
-	if end == i+1 || !isName(p.words[i]) {
+	if end == i+1 || !p.nameAt(i) && !p.severalAt(i) {
 		return "", 0
 	}
 	return code, end
@@ -97,7 +111,7 @@ var fileExtension = regexp.MustCompile(`^(c|cc|cpp|css|csv|go|h|html|java|js|jso
 // readPath reads "src slash main dot rs": a slash first, and a file's extension at the end.
 // Whisper may have written the last dot itself ("src slash main.rs").
 func readPath(p phrase, i int) (string, int) {
-	if p.word(i+1) != "slash" || !isName(p.words[i]) {
+	if p.word(i+1) != "slash" || !p.nameAt(i) {
 		return "", 0
 	}
 	code, best, end := codeStart(p, i), "", 0
@@ -107,7 +121,7 @@ func readPath(p phrase, i int) (string, int) {
 			break
 		}
 		name, ext, dotted := strings.Cut(p.words[at+1], ".")
-		if !isName(name) {
+		if !isName(name) && (p.terms[at+1] == "" || !hasNameRunes(name)) {
 			break
 		}
 		code += sign + p.words[at+1]
@@ -115,7 +129,9 @@ func readPath(p phrase, i int) (string, int) {
 			ext, dotted = name, true
 		}
 		if dotted && fileExtension.MatchString(strings.ToLower(ext)) {
-			code = code[:len(code)-len(ext)] + strings.ToLower(ext)
+			if sign == "." || p.terms[at+1] == "" {
+				code = code[:len(code)-len(ext)] + strings.ToLower(ext)
+			}
 			best, end = code, at+2
 		} else if dotted && sign != "." {
 			break
@@ -124,8 +140,12 @@ func readPath(p phrase, i int) (string, int) {
 	return best, end
 }
 
-// codeStart is the word at i as code starts with it: a sentence's capital is not the code's.
+// codeStart is the word at i as code starts with it: a sentence's capital is not the code's, but a
+// term's is.
 func codeStart(p phrase, i int) string {
+	if p.terms[i] != "" {
+		return p.terms[i]
+	}
 	if isTitled(p.words[i]) && p.startsSentence(i) {
 		return strings.ToLower(p.words[i])
 	}
@@ -183,6 +203,14 @@ func readCased(p phrase, i int) (string, int) {
 	end := start
 	var name []string
 	for ; p.spaced(end); end++ {
+		if p.terms[end] != "" {
+			words := strings.Fields(strings.ToLower(p.words[end]))
+			if slices.ContainsFunc(words, func(w string) bool { return !hasNameRunes(w) }) {
+				break
+			}
+			name = append(name, words...)
+			continue
+		}
 		word := p.word(end)
 		by := word == "by" && end > start && p.spaced(end+1) && idWords[p.word(end+1)]
 		if !by && !isName(word) || afterCasedName[word] || cases[word] != nil && p.word(end+1) == "case" {
@@ -210,7 +238,7 @@ var mergedCase = regexp.MustCompile(`^([Cc]amel|[Pp]ascal|[Ss]nake|[Kk]ebab|[Cc]
 // readMergedCase is readCased for such a word, taken apart again.
 func readMergedCase(p phrase, i int) (string, int) {
 	m := mergedCase.FindStringSubmatch(p.words[i])
-	if m == nil {
+	if m == nil || p.terms[i] != "" {
 		return "", 0
 	}
 	apart := []string{m[1], m[2]}
@@ -227,6 +255,7 @@ func readMergedCase(p phrase, i int) (string, int) {
 	q := phrase{
 		words: slices.Concat(p.words[:i], apart, p.words[i+1:]),
 		gaps:  slices.Concat(p.gaps[:i+1], between, p.gaps[i+1:]),
+		terms: slices.Concat(p.terms[:i], make([]string, len(apart)), p.terms[i+1:]),
 	}
 	code, end := readCased(q, i)
 	if end == 0 || end < i+len(apart) {
