@@ -481,13 +481,15 @@ A built-in plugin:
 - is what opens if the user's choice is off, broken or not made for the file. If the built-in fails
   too, the app draws a plain card with Retry and a way to open the thing elsewhere;
 - uses public names only, held by a test, so that a replacement can do as much;
-- has no page loaded while it is not on screen;
+- is kept, once it is not on screen, as any plugin's page is: up to three hidden pages stay loaded
+  for three minutes, and their streams stop after 15 seconds. One with text that is not saved stays
+  until it is saved or dropped (`src/shell/pageCache.ts`);
 - is changed by copying it and choosing the copy in Settings. The tab menu of a replacement has
   "Switch to Built-in".
 
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
-does, passes it, becomes the default, and the original goes in the same step. So there are never two
-versions to keep. Code that core still uses moves out first.
+does, passes it, and becomes the default, with the original one switch away while the user tries it.
+Then the original goes, in a step of its own. Code that core still uses moves out first.
 
 ### Ember's code
 
