@@ -23,6 +23,8 @@ const DEFAULTS: CommandView[] = [
   cmd("terminal.new", "cmd+t"),
   cmd("file.write", "cmd+s"),
   cmd("tab.reopen", "cmd+shift+t"),
+  cmd("thread.diff", "cmd+shift+d"),
+  cmd("thread.new", "cmd+n"),
   cmd("thread.agent.up", "escape"),
 ];
 
@@ -79,7 +81,9 @@ describe("frameChordAllowed", () => {
     ["terminal.new", "cmd+t", false],
     ["file.write", "cmd+s", false],
     ["a snooze", "cmd+shift+s", false],
-    ["tab.reopen", "cmd+shift+t", false],
+    ["tab.reopen (the undo of cmd+w)", "cmd+shift+t", true],
+    ["thread.diff (the thread's diff, and back)", "cmd+shift+d", true],
+    ["thread.new (the project picker)", "cmd+n", true],
     ["an unbound chord", "cmd+e", false],
     ["zoom in", "cmd+=", false],
     ["zoom out", "cmd+-", false],
