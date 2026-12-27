@@ -247,8 +247,52 @@ function problemOf(err: unknown): string {
   return msg.replace(/^[A-Za-z]+:\s*/, "");
 }
 
+/**
+ * A section with each empty line inside a hunk read as the context line whose space an editor
+ * stripped, as git apply and sectionText take it. Every other character stays as it was, line
+ * ends too: a git patch's part is kept whole (patchFiles.ts sectionsOf).
+ */
+export function blankContext(section: string): string {
+  const lines = section.split("\n");
+  // The line end of the section's last line, after which nothing is a line.
+  const end = section.endsWith("\n") ? lines.length - 1 : lines.length;
+  let old = 0;
+  let neu = 0;
+  let mended = false;
+  for (let i = 0; i < end; i++) {
+    const l = lines[i] ?? "";
+    if (old > 0 || neu > 0) {
+      const c = l[0];
+      if (c === "\\") continue;
+      if (c === " " || l === "" || l === "\r") {
+        old--;
+        neu--;
+        if (c !== " ") {
+          lines[i] = " " + l;
+          mended = true;
+        }
+        continue;
+      }
+      if (c === "-" || c === "+") {
+        if (c === "-") old--;
+        else neu--;
+        continue;
+      }
+      old = 0;
+      neu = 0;
+    }
+    const m = l.startsWith("@@ ") ? HUNK.exec(l) : null;
+    if (m) {
+      old = m[1] === undefined ? 1 : Number(m[1]);
+      neu = m[2] === undefined ? 1 : Number(m[2]);
+    }
+  }
+  return mended ? lines.join("\n") : section;
+}
+
 /** One file's section: the library parses it; we add what it leaves out (binary, status of a plain diff, copies). */
-export function fileOf(section: string, git: boolean, id: string): PatchFile | null {
+export function fileOf(given: string, git: boolean, id: string): PatchFile | null {
+  const section = blankContext(given);
   const cacheKey = diffKey();
   let problem: string | null = null;
   let fd: FileDiffMetadata | undefined;

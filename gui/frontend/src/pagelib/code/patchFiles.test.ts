@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiffFile } from "../Diff";
+import { blankContext, fileOf, parsePatch } from "./patch";
 import { cutPatch, sectionsOf } from "./patchFiles";
 
 const git = [
@@ -21,6 +22,20 @@ describe("cutPatch", () => {
       { path: "gone.ts", status: "deleted", deleted: 1 },
     ]);
     expect(found.map(({ patch }) => patch).join("")).toBe(git);
+  });
+
+  it("reads an empty line in a hunk as the blank context line an editor stripped, as the original does, and keeps the text as it was", async () => {
+    const stripped = ["diff --git a/a.ts b/a.ts", "index 1..2 100644", "--- a/a.ts", "+++ b/a.ts", "@@ -1,4 +1,4 @@", " one", "", "-three", "+THREE", " four", ""].join("\n");
+    const [file] = await files(stripped);
+    expect(file).toMatchObject({ path: "a.ts", added: 1, deleted: 1, patch: stripped });
+    const section = sectionsOf(stripped)[0];
+    const read = section && fileOf(section.text, section.git, "");
+    const original = parsePatch(stripped).files[0];
+    expect(read).toMatchObject({ problem: null, lines: 5 });
+    expect(read?.fileDiff?.hunks.map((h) => [h.deletionCount, h.additionCount, h.unifiedLineCount])).toEqual(original?.fileDiff?.hunks.map((h) => [h.deletionCount, h.additionCount, h.unifiedLineCount]));
+    // A line end of its own stays, and nothing past the hunk is read as one of its lines.
+    expect(blankContext("@@ -1,2 +1,2 @@\r\n x\r\n\r\n\n")).toBe("@@ -1,2 +1,2 @@\r\n x\r\n \r\n\n");
+    expect(blankContext("@@ -1 +1 @@\n-a\n+b\n\n")).toBe("@@ -1 +1 @@\n-a\n+b\n\n");
   });
 
   it("has both modes of a file whose mode changed, and of no other", async () => {
