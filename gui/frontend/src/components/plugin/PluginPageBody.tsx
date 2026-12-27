@@ -361,6 +361,14 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const mounted = useRef({ instance, binding: id ?? "", version, tabId });
   useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version, tabId }; });
   const resources = useRef<PageWatches>(undefined);
+  // The page's run is away from a restart of the daemon until its next run is live, and the daemon
+  // refuses its watches until then: they go again as soon as it is back.
+  const away = usePluginSurfacesStore(s => s.watches[watchKey]?.away === true);
+  const awayKey = useRef(watchKey);
+  useLayoutEffect(() => { awayKey.current = watchKey; });
+  useEffect(() => {
+    if (!away) resources.current?.retryNow();
+  }, [away]);
   /** The watches of the list being taken, which start together once all of them are checked. */
   const listed = useRef<{ watches: PageWatch[]; ids: Set<number> } | null>(null);
   /** The page's watches of file.stat, whose word that no text is held the window follows (pageFileUnheld). */
@@ -608,6 +616,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (!taken.watches.length) return;
       resources.current ??= new PageWatches(feeds, {
         open: (session, start, signal) => watchFrontendResources(mounted.current, session, start, signal),
+        away: () => usePluginSurfacesStore.getState().watches[awayKey.current]?.away === true,
         tell: (values, later) => {
           // The daemon holds no text of a file the page watches, after it took the page's: it may
           // have been saved or dropped elsewhere, which the window's copy follows.
