@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { EmberRow } from "@/ember/components/EmberRow";
+import { EmberRow } from "@/ember";
 import { useHeight } from "@/lib/useWidth";
 import { sidebarWidthAt, useUiStore } from "@/stores/ui";
 import { ResizeHandle } from "./ResizeHandle";

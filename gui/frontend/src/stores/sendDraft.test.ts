@@ -13,9 +13,9 @@ vi.mock("./context", () => ({ getUiContext: (target: { id: string }) => ({ activ
 const { sendThreadDraft, threadDraftKey } = await import("./threadActions");
 const { addAttachments, getDraft, putCitation, stageCitation, updateDraft, useComposeStore } = await import("./compose");
 const { getCommentText, getEditing, getOpenComment, openComment, useCiteStore } = await import("./cite");
-const { useEmberStore } = await import("@/ember/stores/ember");
-const { EmberWorld } = await import("@/ember/test/emberBoard");
-const { workQuote, messageQuote } = await import("@/ember/lib/emberReply");
+const { useEmberStore } = await import("@/ember/state");
+const { EmberWorld } = await import("@/ember/testing");
+const { workQuote, messageQuote } = await import("@/ember/testing");
 
 const key = threadDraftKey("s-2");
 

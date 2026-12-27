@@ -15,7 +15,7 @@ import { publishSidebarOrder, type SidebarOrderView } from "@/api/ui";
 import { sidebarOrderOf } from "@/lib/shellSections";
 import { registerCommandGuard } from "./commandGuards";
 import { amendCommands, watchCommands } from "./commands";
-import { getEmberAttentionId, useEmberStore } from "@/ember/stores/ember";
+import { getEmberAttentionId, useEmberStore } from "@/ember/state";
 import { useLayoutStore } from "./layout";
 import { popupDismissals, useNeedsStore } from "./needs";
 import { focusedTab } from "./selectionBridge";

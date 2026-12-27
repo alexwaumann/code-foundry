@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { SidebarOrderView } from "@/api/ui";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
-import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/ember/test/emberBoard";
+import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/ember/testing";
 import { withNeeds } from "@/test/needs";
 
 /**

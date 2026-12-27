@@ -1,12 +1,12 @@
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Backdrop } from "@/components/backdrop/Backdrop";
-import { EmberBody } from "@/ember/components/EmberPane";
+import { EmberBody } from "@/ember";
 import { DragBand } from "@/components/window/DragBand";
 import { ThreadInfoCard } from "@/components/threadinfo/ThreadInfoCard";
 import { ThreadInfoOverlay } from "@/components/threadinfo/ThreadInfoOverlay";
 import { useInfoRoom } from "@/components/threadinfo/useInfoRoom";
-import { useIsEmberThread } from "@/ember/stores/ember";
+import { useIsEmberThread } from "@/ember/state";
 import { useThreadsStore } from "@/stores/threads";
 import { startThreadWatch, useSetupShown } from "@/stores/thread";
 import { holdThreadPane, useThreadFindOpen } from "@/stores/threadFind";

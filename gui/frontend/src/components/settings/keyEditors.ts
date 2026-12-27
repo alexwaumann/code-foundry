@@ -12,7 +12,7 @@ import { ThemeDarkEditor, ThemeLightEditor } from "./ThemeSlotEditor";
 import { SmartSwapEditor, SmartSwapForcedNote, ThreadsOpenAsEditor } from "./ThreadsOpenAsSettings";
 import { useSmartSwapForced } from "./threadsOpenAsSwitch";
 import { VolumeEditor } from "./VolumeEditor";
-import { WorkerModelsEditor } from "@/ember/settings/WorkerModelsEditor";
+import { WorkerModelsEditor } from "@/ember";
 
 /**
  * Editors for single settings, by key, ahead of the per-type editor (SettingRow): a

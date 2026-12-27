@@ -6,10 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DictationView } from "@/api/dictation";
-import type { EmberBoardView } from "@/ember/api/ember";
+import type { EmberBoardView } from "@/ember/testing";
 import type { ThreadEventView } from "@/api/thread";
 import { holdDictation } from "./dictation";
-import { holdEmberBoard } from "@/ember/stores/ember";
+import { holdEmberBoard } from "@/ember/state";
 import { startThreadWatch, useThreadStore } from "./thread";
 
 const opened = vi.hoisted(() => ({ thread: 0, board: 0, dictation: 0 }));

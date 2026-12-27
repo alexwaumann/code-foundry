@@ -14,7 +14,7 @@
  * substring: no regex, no whole word. Matches in one text do not overlap.
  */
 import type { ThreadItemView } from "@/api/thread";
-import { splitTaskLinks } from "@/ember/lib/ember";
+import { splitTaskLinks } from "@/ember/state";
 import { markdownText, streamingMarkdownText } from "./markdownText";
 import { questionsOf } from "./threadRequest";
 import { parseUserMessage } from "./userMessage";

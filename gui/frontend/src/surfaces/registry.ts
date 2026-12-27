@@ -7,7 +7,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { SurfaceKind } from "@/shell/host";
 import { diffSurface } from "./diff";
-import { emberSurface } from "@/ember/surfaces/ember";
+import { emberSurface } from "@/ember";
 import { filesSurface } from "./files";
 import { gallerySurface } from "./gallery";
 import { mcpSurface } from "./mcp";

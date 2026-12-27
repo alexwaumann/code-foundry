@@ -631,7 +631,7 @@ describe("settings that follow a switch", () => {
   });
 
   it("Escape during reset review returns to the Ember settings sheet", async () => {
-    const api = await import("@/ember/api/emberReset");
+    const api = (await import("@/ember/testing")).emberResetApi;
     const read = vi.spyOn(api, "reviewEmberReset").mockResolvedValueOnce({
       token: "review", threadId: "", enabled: false, blockers: [],
       memories: 0, requests: 0, tasks: 0, followUps: 0, questions: 0, timers: 0, proposals: 0, messages: 0,

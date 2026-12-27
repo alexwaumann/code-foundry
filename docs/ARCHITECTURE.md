@@ -476,7 +476,31 @@ A built-in plugin:
 
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
 does, passes it, becomes the default, and the original goes in the same step. So there are never two
-versions to keep. Code that core still uses moves out first. Ember's code gets a package of its own.
+versions to keep. Code that core still uses moves out first.
+
+### Ember's code
+
+Ember's window code is in `gui/frontend/src/ember`, so that its side chats are built in one place.
+The rest of the app imports it only from three entries, and a lint rule holds that: `@/ember` for
+what is drawn, `@/ember/state` for names and state (so that a store does not load what is drawn),
+and `@/ember/testing` for a test's fixtures. The daemon's side is `internal/store/ember`, with its
+handlers and verbs in their areas' packages like any store's.
+
+The app still knows Ember in these places. Each is something the side chats change, so each is
+left as it is until they are designed, and their design starts from this list:
+
+- Which body a thread gets (`ThreadPane`: Ember's chat or a thread), and its header's actions.
+- What the "ember" view is and where it routes (`stores/ui` view names, `selectionBridge`).
+- The composer's reply focus: a draft per request and the text a reply sends (`lib/threadDraft`,
+  `ThreadComposer`, `CiteLayer`, `threadActions.sendThreadDraft`).
+- What needs the user: the Dock badge and the sidebar's order put Ember first (`dockAlerts`,
+  `sidebarReport`).
+- The sidebar's Ember row, its rail button and the list's keys around it (`Sidebar`,
+  `SidebarRail`, `railLook`, `ThreadListbox`).
+- Thread search reads the links that Ember's chat draws (`lib/threadFind`).
+- Ember's chat is kept from other threads, pages and plugins by one rule decided in three places:
+  `internal/api` `thread_ember_chat.go` and `events_ember_chat.go`, and `internal/pageop`
+  `ember_chat_kept.go`.
 
 ### Views
 
