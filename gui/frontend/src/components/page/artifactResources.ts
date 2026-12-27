@@ -258,7 +258,6 @@ export class ArtifactResources {
   private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string, replied?: () => SettledReply | undefined) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks, navigates: !!action && opensTab(action) };
-    // An invoke runs only after the user's press: the tab it opens with the focus takes the keyboard.
     const respond = (result: PageResult<unknown>) => {
       if (call.left) tellEnd(action ?? "", fileName(this.identity.path), result);
       else if (!controller.signal.aborted) this.respond(id, false, result);

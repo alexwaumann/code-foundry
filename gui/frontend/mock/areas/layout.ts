@@ -1041,25 +1041,20 @@ function placed(c: Commit, focus: boolean, r: PanelResult): void {
   r.rev = c.rev;
 }
 
-/** The result's JSON (PanelResult): its names in Go's field order, the rule left out. */
-/** navigationJson is pageapi.NavigationResult, what pr.open gives as a page's operation does. */
+/**
+ * navigationJson is pageapi.NavigationResult, the JSON of every verb that opens an item's tab
+ * (file.open, diff.open, page.open, mcp.open, pr.open), as a page's operation of the name gives it
+ * too. Where the tab went is in the message, and for the window in layoutTab (navigated).
+ */
 function navigationJson(r: PanelResult): string {
   return JSON.stringify({ existing: !!r.existing, focused: !!r.tab_focused });
-}
-
-function panelJson(r: PanelResult): string {
-  const names: [keyof PanelResult, string][] = [
-    ["windows", "windows"], ["thread", "threadId"], ["tab", "tabId"], ["pane", "paneId"], ["space", "spaceId"], ["existing", "existing"], ["tab_thread", "tabThreadId"],
-    ["thread_not_open", "threadNotOpen"], ["behind", "behind"], ["other_space", "otherSpace"], ["tab_focused", "tabFocused"],
-  ];
-  return JSON.stringify(Object.fromEntries(names.filter(([k]) => r[k] !== undefined && (k === "windows" || r[k] !== "")).map(([k, name]) => [name, r[k]])));
 }
 
 /** showTab: an item's tab beside its thread, after the item's check. */
 export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
   world.thread(id);
   const { message, result } = openItem(world, ctx, a, id, kind, check(id));
-  return navigatedPanel({ message, resultJson: panelJson(result) }, result);
+  return navigatedPanel({ message, resultJson: navigationJson(result) }, result);
 }
 
 /** navigatedPanel: navigated for an item verb's tab. */
@@ -1803,7 +1798,8 @@ function pageInBrowser(world: World, ctx: UiContext | undefined, a: Record<strin
   artifactsKeptFor(world, ctx)?.checkFiles([path]);
   const url = world.files.previewFile("", path, true).url ?? "";
   if (thread) world.artifacts.attach(thread, callerIsUser(ctx) ? "user" : "open", { files: [path] });
-  return Promise.resolve({ message: `opened ${path} in the browser at ${url}`, resultJson: JSON.stringify({ windows: windowsOf(world), ...(thread && { threadId: thread }) }) });
+  // No tab opened, and none took the focus (commands_page_open.go).
+  return Promise.resolve({ message: `opened ${path} in the browser at ${url}`, resultJson: JSON.stringify({ existing: false, focused: false }) });
 }
 
 /** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */
