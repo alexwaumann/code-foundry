@@ -1191,6 +1191,11 @@ export function heldChanged(): void {
   });
 }
 
+/** Once the window has heard what the daemon holds after the last change it was told of (heldChanged). */
+export async function heldFollowed(): Promise<void> {
+  while (following) await following;
+}
+
 /**
  * The daemon answers again. After a gap, what did not get there goes now; a new daemon (another
  * pid) holds nothing, so every unsaved text is handed in again, each over the version it was typed

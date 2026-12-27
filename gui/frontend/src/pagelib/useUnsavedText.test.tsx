@@ -209,41 +209,84 @@ describe("useUnsavedText", () => {
     expect(page.held.get("/a")?.text).toBe("theirs again, and mine");
   });
 
-  it("marks its tab while Code Foundry does not hold what was typed: behind, or not taken", async () => {
+  it("marks its tab while Code Foundry does not hold what was typed: until its hand-in is answered, behind, or not taken", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result, unmount } = editor(page);
     await started(result);
     // The mark the page gives the window, never with the text.
     const marks = () => page.sent("unheld").map(({ type, ...rest }) => { expect(type).toBe("cf:view:unheld"); return rest.on; });
-    type(result, "mine");
+    // With the keystroke itself, before a render: a close the user asks for next asks.
+    const typing = result.current.edit;
+    typing?.onChange("mine");
+    expect(marks()).toEqual([true]);
+    await act(async () => {});
     await rest();
-    expect(marks()).toEqual([]);
+    expect(marks()).toEqual([true, false]);
     page.held.set("/a", { text: "theirs", etag: "1~99", base: "1" });
     type(result, "mine!");
     await rest();
-    expect(marks()).toEqual([true]);
+    expect(result.current.behind).toBe(true);
+    expect(marks()).toEqual([true, false, true]);
     expect(JSON.stringify(page.sent("unheld"))).not.toContain("mine");
     await act(() => result.current.keepMine());
-    expect(marks()).toEqual([true, false]);
+    expect(marks()).toEqual([true, false, true, false]);
     // A hand-in that never reached Code Foundry leaves the text here only, until one is taken.
     page.lose.untaken = 1;
     type(result, "mine!!");
     await rest();
-    expect(marks()).toEqual([true, false, true]);
+    expect(marks()).toEqual([true, false, true, false, true]);
     type(result, "mine!!+");
     await rest();
     expect(page.held.get("/a")?.text).toBe("mine!!+");
-    expect(marks()).toEqual([true, false, true, false]);
+    expect(marks()).toEqual([true, false, true, false, true, false]);
+    // What is typed while a hand-in is on its way is not held by its answer.
+    page.slow["file.edit"] = 200;
+    type(result, "mine!!++");
+    await act(() => new Promise((done) => { setTimeout(done, 350); }));
+    type(result, "mine!!+++");
+    await act(() => new Promise((done) => { setTimeout(done, 100); }));
+    expect(page.held.get("/a")?.text).toBe("mine!!++");
+    expect(marks()).toEqual([true, false, true, false, true, false, true]);
+    // Its own hand-in, once answered.
+    await soon(() => { expect(marks()).toEqual([true, false, true, false, true, false, true, false]); });
+    expect(page.held.get("/a")?.text).toBe("mine!!+++");
+    page.slow["file.edit"] = 0;
     // Text typed back to the file is no loss.
     page.held.set("/a", { text: "theirs", etag: "1~120", base: "1" });
     type(result, "mine!!!");
     await rest();
-    expect(marks()).toEqual([true, false, true, false, true]);
+    expect(marks()).toEqual([true, false, true, false, true, false, true, false, true]);
     type(result, "one\n");
-    expect(marks()).toEqual([true, false, true, false, true, false]);
+    expect(marks()).toEqual([true, false, true, false, true, false, true, false, true, false]);
     type(result, "mine?");
     unmount();
-    expect(marks()).toEqual([true, false, true, false, true, false, true, false]);
+    expect(marks()).toEqual([true, false, true, false, true, false, true, false, true, false, true, false]);
+  });
+
+  it("hands in at once what was typed a moment ago when the host asks before a close, and says whether Code Foundry has it", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    const answers = () => page.sent("handedIn").map(({ id, held }) => [id, held]);
+    // Nothing typed: nothing to hand in, and nothing that only the page has.
+    page.deliver("handIn", { id: 1 });
+    await soon(() => { expect(answers()).toEqual([[1, true]]); });
+    type(result, "mine");
+    const asked = performance.now();
+    page.deliver("handIn", { id: 2 });
+    await soon(() => { expect(answers()).toEqual([[1, true], [2, true]]); });
+    // Before typing rested.
+    expect(performance.now() - asked).toBeLessThan(300);
+    expect(page.held.get("/a")?.text).toBe("mine");
+    await rest();
+    expect(page.edits()).toEqual(["mine"]);
+    // Another tab's text is newer: this one is not handed in over it.
+    page.held.set("/a", { text: "theirs", etag: "1~99", base: "1" });
+    type(result, "mine!");
+    page.deliver("handIn", { id: 3 });
+    await soon(() => { expect(answers()).toEqual([[1, true], [2, true], [3, false]]); });
+    expect(page.held.get("/a")?.text).toBe("theirs");
+    expect(JSON.stringify(page.sent("handedIn"))).not.toContain("mine");
   });
 
   it("saves what is on screen, also what was typed in the last moment, and answers a request", async () => {

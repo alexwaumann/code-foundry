@@ -21,7 +21,7 @@ import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { runPageAction, startSurfaceWatch, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { useUiStore } from "@/stores/ui";
 import { pageSaveOf } from "@/stores/pageOnSave";
-import { isUnheld } from "@/stores/pageUnheld";
+import { handInFirst, isUnheld } from "@/stores/pageUnheld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { watchDaemon } from "@/test/pageWatchFakes";
@@ -606,6 +606,29 @@ describe("custom plugin pages", () => {
       bare.unmount();
     });
 
+    it("has the page hand in what was typed a moment ago before it switches to the original", async () => {
+      enable();
+      setPlugins([views, replacement]);
+      choose("");
+      const view = open();
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      const first = mount();
+      receive(first, { type: "cf:view:ready" });
+      receive(first, { type: "cf:view:unheld", on: true });
+      expect(isUnheld("host-pr")).toBe(true);
+      const asked = () => messages.flatMap(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:handIn" ? [m.data as { id: number }] : []);
+      chooseTabItem("host-pr", "Switch to Original");
+      await waitFor(() => { expect(asked()).toHaveLength(1); });
+      // The page stays until it answers.
+      expect(screen.queryByText(original)).toBeNull();
+      receive(first, { type: "cf:view:handedIn", id: asked()[0]?.id, held: true });
+      await waitFor(() => { expect(screen.getByText(original)).toBeTruthy(); });
+      expect(messages).toContainEqual({ type: "close", id: first });
+      expect(useConfirmStore.getState().pending).toBeNull();
+      view.unmount();
+    });
+
     it("says in a card of the app's when it fails itself: one line, Retry and where else it opens", async () => {
       enable();
       daemon.commands = [...daemon.commands, command("plugin.restart", "Restart Plugin"), command("url.open", "Open URL")];
@@ -797,6 +820,57 @@ describe("custom plugin pages", () => {
     expect(isUnheld(tab.id)).toBe(true);
     cleanup();
     expect(isUnheld(tab.id)).toBe(false);
+  });
+
+  it("marks its tab as the page's message comes, before a render: a close that the page asks for next finds it", async () => {
+    enable();
+    const tab = await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, commands: [] } };
+    await send(pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const unrendered = (on: boolean) => {
+      // Not in act(): nothing renders until the test lets it.
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance: INSTANCE, type: "cf:view:unheld", on }) }, present: false, press: 0 } }));
+    };
+    unrendered(true);
+    expect(isUnheld(tab.id)).toBe(true);
+    unrendered(false);
+    expect(isUnheld(tab.id)).toBe(false);
+    unrendered(true);
+    await act(async () => {});
+    expect(isUnheld(tab.id)).toBe(true);
+    unrendered(false);
+    await act(async () => {});
+    expect(isUnheld(tab.id)).toBe(false);
+    unrendered(true);
+    cleanup();
+    expect(isUnheld(tab.id)).toBe(false);
+  });
+
+  it("asks the page to hand that text in before a close, and takes its answer", async () => {
+    enable();
+    const tab = await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, commands: [] } };
+    await send(pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(doc, { type: "cf:view:unheld", on: true });
+    const asked = () => messages.flatMap(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:handIn" ? [m.data as { id: number }] : []);
+    const held = handInFirst([tab.id]);
+    await waitFor(() => { expect(asked()).toHaveLength(1); });
+    // An answer to another ask says nothing of this one.
+    receive(doc, { type: "cf:view:handedIn", id: (asked()[0]?.id ?? 0) + 1, held: false });
+    receive(doc, { type: "cf:view:handedIn", id: asked()[0]?.id, held: true });
+    expect(await held).toEqual(new Set());
+    const unheld = handInFirst([tab.id]);
+    await waitFor(() => { expect(asked()).toHaveLength(2); });
+    receive(doc, { type: "cf:view:handedIn", id: asked()[1]?.id, held: false });
+    expect(await unheld).toEqual(new Set([tab.id]));
   });
 
   it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {

@@ -56,6 +56,8 @@ async function typed(page: Page): Promise<void> {
   await typeAt(page, 1, "0");
   await expect(status(page)).toHaveText("Unsaved");
   await expect(dot(page)).toBeVisible();
+  // The dot comes with the keystroke; Code Foundry has the text once typing rests.
+  await expect.poll(async () => (await invocations()).some((i) => i.name === "file.edit" && i.args.text === "port = 10\nhost = \"a\"\n")).toBe(true);
 }
 
 test.beforeEach(async () => { await resetMock(); });
@@ -228,6 +230,33 @@ test("text typed while another tab's is newer keeps the tab's dot, and the tab a
   await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
   // Nothing was written, and the other tab's text is still Code Foundry's.
   expect(await disk(FILE)).toBe("port = 1\nhost = \"a\"\n");
+});
+
+test("cmd+Z and shift+cmd+Z undo and redo in the editor, and the dot and Unsaved follow", async ({ page }) => {
+  await typed(page);
+  await page.keyboard.press("Meta+z");
+  await expect(line(page, 1)).toHaveText("port = 1");
+  await expect(status(page)).toHaveText("Editing");
+  await expect(dot(page)).toHaveCount(0);
+  await page.keyboard.press("Meta+Shift+z");
+  await expect(line(page, 1)).toHaveText("port = 10");
+  await expect(status(page)).toHaveText("Unsaved");
+  await expect(dot(page)).toBeVisible();
+});
+
+// How the page hands its text in when asked, and how long a close waits: src/pagelib/useUnsavedText.test.tsx
+// and src/shell/surfaces/panel.test.tsx.
+test("a close right after typing has the text handed in first, and asks about it with Save", async ({ page }) => {
+  await opened(page);
+  await fromThread("file.open", { path: FILE });
+  await viewer(page).getByRole("button", { name: "Edit", exact: true }).click();
+  // Within the moment the page waits for typing to rest before it hands the text in.
+  await typeAt(page, 1, "0");
+  await page.keyboard.press("Meta+w");
+  await expect(page.getByTestId("confirm-dialog")).toContainText("Save changes to config.toml?");
+  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByRole("tab", { name: "config.toml" })).toHaveCount(0);
+  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
 });
 
 // The question about text Code Foundry holds, its Save, Discard and Keep editing, and with the

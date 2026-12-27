@@ -8,7 +8,7 @@ import { createElement } from "react";
 import { Puzzle } from "lucide-react";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { panelKindOf, seamTab } from "@/shell/kinds";
-import { confirmDropUnheld, isUnheld, useUnheld } from "@/stores/pageUnheld";
+import { confirmDropUnheld, handInFirst, isUnheld, useUnheld } from "@/stores/pageUnheld";
 import { surfaceOf } from "@/surfaces/registry";
 import type { SurfaceSpec } from "@/surfaces/types";
 import type { TabEntry } from "@/stores/layout";
@@ -62,10 +62,11 @@ export function panelSurface(kind: string, spec: SurfaceSpec | undefined): Shell
       : (tab: TabEntry) => useUnheld(tab.id),
     ...(useMenuTarget ? { useMenuTarget: (tab: TabEntry) => useMenuTarget(seamTab(tab, title), tab.thread) } : {}),
     ...(onKey ? { onKey: (chord: string, tab: TabEntry) => onKey(chord, seamTab(tab, title)) } : {}),
+    // Text typed a moment ago is handed in first: then the surface's own question has it, with Save.
     beforeClose: (tab: TabEntry) => {
       const own = () => (beforeClose ? beforeClose(panelKeyOfTab(tab), seamTab(tab, title)) : true);
       if (!isUnheld(tab.id)) return own();
-      return confirmDropUnheld(tab.name || tab.title || title).then((drop) => drop && own());
+      return handInFirst([tab.id]).then(async (still) => still.size === 0 ? own() : (await confirmDropUnheld(tab.name || tab.title || title)) && own());
     },
   };
 }

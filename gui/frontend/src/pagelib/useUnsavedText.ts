@@ -72,13 +72,19 @@ interface Disk {
   whole: boolean;
 }
 
-/** `unheld`: the last hand-in of the document did not reach Code Foundry, which holds other text or none. */
+/**
+ * `unheld`: Code Foundry does not hold the document as it is: it was typed since the last hand-in
+ * was answered, or that hand-in did not reach it, which holds other text or none.
+ */
 type Shown = Pick<UnsavedTextState, "loading" | "text" | "unsaved" | "behind" | "conflict" | "failure" | "busy"> & { revision: number; editor: boolean; unheld: boolean };
 
 const failure = (error: string): PageResult<never> => ({ ok: false, code: "failed", error });
 
-/** The client as the app's page host gives it, with what only this hook uses (pageClient.js unheldText). */
-type UnheldClient = typeof client & { unheldText?: () => () => void };
+/**
+ * The client as the app's page host gives it, with what only this hook uses (pageClient.js
+ * unheldText): the mark, and how the host has the text handed in before it asks about a close.
+ */
+type UnheldClient = typeof client & { unheldText?: (handIn: () => Promise<boolean>) => () => void };
 
 /**
  * The protocol of the view's text with Code Foundry, for one file (reference/files.md, "Editing
@@ -114,6 +120,8 @@ class Edit {
   #stat: { etag: string; editable: boolean } | "failed" | null = null;
   /** A read with � in it, until "file.stat" says whether they are the file's own. */
   #unsure: FileState<FileText> | null = null;
+  /** The mark of text that only this view has (pageClient.js unheldText), while it is on. */
+  #mark: (() => void) | null = null;
 
   constructor(target: FileTarget, create: boolean) {
     this.#target = target;
@@ -199,8 +207,10 @@ class Edit {
   /** The view is up. The stop is for when it goes: what has not been handed in goes then. */
   readonly mount = () => {
     this.#ended = false;
+    this.#marked();
     return () => {
       this.#ended = true;
+      this.#marked();
       if (this.#timer === undefined) return;
       clearTimeout(this.#timer);
       this.#timer = undefined;
@@ -211,13 +221,23 @@ class Edit {
   readonly change = (text: string) => {
     if (!this.#shown.editor) return;
     this.#doc = text;
-    this.#set({ unsaved: this.#baseText === null || text !== this.#baseText });
+    // Until its hand-in is answered, what was typed is only here: a close a moment after asks first.
+    this.#set({ unsaved: this.#baseText === null || text !== this.#baseText, unheld: text !== this.#sent });
     if (this.#shown.behind) return;
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
       void this.#inTurn(() => this.#handIn());
     }, HAND_IN_MS);
+  };
+
+  /**
+   * Hands in what is typed now, without waiting for typing to rest: the host asks so before a
+   * close. Whether Code Foundry has it.
+   */
+  readonly handInNow = (): Promise<boolean> => {
+    this.#cancel();
+    return this.#inTurn(() => this.#handIn());
   };
 
   readonly save = (options: { tell?: string; saved?: boolean } = {}) => this.#write(options, false);
@@ -352,7 +372,9 @@ class Edit {
       this.#etag = r.data.etag;
       this.#sent = text;
       this.#lost = null;
-      if (this.#shown.failure !== null || this.#shown.unheld) this.#set({ failure: null, unheld: false });
+      // What was typed while it was on its way is not held yet: its own hand-in follows.
+      const unheld = this.#doc !== text;
+      if (this.#shown.failure !== null || this.#shown.unheld !== unheld) this.#set({ failure: null, unheld });
       return true;
     }
     if (!r.ok && r.code === "changed") {
@@ -452,7 +474,24 @@ class Edit {
 
   #set(change: Partial<Shown>): void {
     this.#shown = { ...this.#shown, ...change };
+    this.#marked();
     this.#tell();
+  }
+
+  /**
+   * What was typed and Code Foundry does not hold is only here: the tab asks before it closes, and
+   * keeps the page loaded (cf:view:unheld, a mark without the text). Before it asks, it has the
+   * text handed in at once (handInNow), so that a close right after typing asks about held text.
+   * The mark goes on with the keystroke itself, not a render later: a close the user asks for next
+   * finds it.
+   */
+  #marked(): void {
+    const on = !this.#ended && this.#shown.unsaved && (this.#shown.behind || this.#shown.unheld);
+    if (on && !this.#mark) this.#mark = (client as UnheldClient).unheldText?.(this.handInNow) ?? null;
+    else if (!on && this.#mark) {
+      this.#mark();
+      this.#mark = null;
+    }
   }
 }
 
@@ -473,10 +512,6 @@ export function useUnsavedText(target: FileTarget, file: FileState<FileText>, op
   useEffect(() => { now.file(file); }, [now, file]);
   useEffect(() => now.mount(), [now]);
   const code = useMemo<CodeEdit | null>(() => shown.editor ? { onChange: now.change, revision: shown.revision } : null, [now, shown.revision, shown.editor]);
-  // What was typed and Code Foundry does not hold is only here: the tab asks before it closes,
-  // and keeps the page loaded (cf:view:unheld, a mark without the text).
-  const unheld = shown.unsaved && (shown.behind || shown.unheld);
-  useEffect(() => unheld ? (client as UnheldClient).unheldText?.() : undefined, [unheld]);
   return useMemo(() => ({
     loading: shown.loading, text: shown.text, edit: code, unsaved: shown.unsaved, behind: shown.behind, conflict: shown.conflict, failure: shown.failure, busy: shown.busy,
     save: now.save, overwrite: now.overwrite, discard: now.discard, takeNewer: now.takeNewer, keepMine: now.keepMine,

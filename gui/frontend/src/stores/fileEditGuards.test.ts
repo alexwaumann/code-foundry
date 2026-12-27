@@ -383,28 +383,34 @@ describe("restarting with unsaved files", () => {
 });
 
 describe("a tab whose page has text that Code Foundry does not hold", () => {
-  /** Thread s-1's .env open in a tab whose page marks such text, until the test ends or the mark is taken back. */
-  async function unheld(): Promise<() => void> {
+  /**
+   * Thread s-1's .env open in a tab whose page marks such text, until the test ends or the mark is
+   * taken back. `handIn` is how the page hands it in when asked; without, it cannot.
+   */
+  async function unheld(handIn?: () => Promise<boolean>): Promise<() => void> {
     openTab(PANEL, tab);
     await layoutSettled();
     const id = Object.values(useLayoutStore.getState().tabs).find((t) => t.thread === "s-1")?.id ?? "";
     expect(id).not.toBe("");
-    const unmark = markUnheld(id);
+    const unmark = markUnheld(id, handIn);
     onTestFinished(unmark);
     return unmark;
   }
   const asking = () => useConfirmStore.getState().pending;
   const question: Record<string, unknown> = { title: expect.stringMatching(/^Discard the edits in /) as unknown, confirmLabel: "Discard", cancelLabel: "Keep editing" };
+  /** The question about such text, once its page has had the time to hand it in. */
+  const asked = () => vi.waitFor(() => { expect(asking()).toMatchObject(question); });
 
   it("asks before a restart, the window's relaunch too; Keep editing stops it, Discard lets it go", async () => {
     const unmark = await unheld();
     for (const args of [{}, { window: "true" }] as Record<string, string>[]) {
       const kept = guardRestart(args);
-      expect(asking()).toMatchObject(question);
+      await asked();
       answerConfirm(false);
       await expect(kept).resolves.toBe(false);
     }
     const goes = guardRestart();
+    await asked();
     answerConfirm(true);
     await expect(goes).resolves.toBe(true);
     unmark();
@@ -416,10 +422,11 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
     expect(guardArchive({ thread: "s-3" }, ctx)).toBe(true);
     expect(guardRemove({ thread: "s-3" }, ctx)).toBe(true);
     const archive = guardArchive({ archived: "true" }, ctx);
-    expect(asking()).toMatchObject(question);
+    await asked();
     answerConfirm(false);
     await expect(archive).resolves.toBe(false);
     const remove = guardRemove({ thread: "s-1" }, ctx);
+    await asked();
     answerConfirm(true);
     await expect(remove).resolves.toBe(true);
     unmark();
@@ -429,9 +436,22 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
     await unheld();
     expect(guardRemoveSpace("sp-review", false)).toBe(true);
     const removal = guardRemoveSpace("sp-main", false);
-    expect(asking()).toMatchObject(question);
+    await asked();
     answerConfirm(false);
     await expect(removal).resolves.toBe(false);
+  });
+
+  it("has the page hand the text in first, and then asks about it as text Code Foundry holds, with Save", async () => {
+    // Typed a moment ago: the page hands it in when asked, and the window hears that it is held.
+    await unheld(() => {
+      heldEnv();
+      return Promise.resolve(true);
+    });
+    const archive = guardArchive({ archived: "true" }, ctx);
+    await vi.waitFor(() => { expect(asking()).toMatchObject({ title: "Save changes to .env?", alternateLabel: "Discard", cancelLabel: "Keep editing" }); });
+    answerConfirm(false);
+    await expect(archive).resolves.toBe(false);
+    expect(fakeUnsaved.get("/w/.env")?.text).toBe("a=22\n");
   });
 });
 

@@ -40,7 +40,7 @@ import { threadTargets } from "@/lib/threadBatch";
 import { THREADS_OPEN_AS_KEY, threadLikeKind, threadsOpenAsOf } from "@/shell/threadsOpenAs";
 import { registerCommandGuard } from "./commandGuards";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
-import { confirmDropUnheld, isUnheld } from "./pageUnheld";
+import { confirmDropUnheld, handInFirst, isUnheld } from "./pageUnheld";
 import { useSettingsStore } from "./settings";
 import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
@@ -52,13 +52,16 @@ const NOTHING: Takes = () => false;
 
 /**
  * Asks first about each tab that `goes` takes out of its pane whose page has such text; then
- * `then`, the guard's own questions. Keep editing at any stops the command.
+ * `then`, the guard's own questions. Keep editing at any stops the command. Their pages hand the
+ * text in first (handInFirst): what Code Foundry then holds asks nothing here, and `then` asks
+ * about it where it would end.
  */
 export function unheldFirst(goes: (tab: TabEntry) => boolean, then: () => Promise<boolean> | true = () => true): Promise<boolean> | true {
   const tabs = Object.values(useLayoutStore.getState().tabs).filter((t) => isUnheld(t.id) && goes(t));
   if (tabs.length === 0) return then();
   return (async () => {
-    for (const t of tabs) if (!(await confirmDropUnheld(t.name || t.title))) return false;
+    const still = await handInFirst(tabs.map((t) => t.id));
+    for (const t of tabs) if (still.has(t.id) && !(await confirmDropUnheld(t.name || t.title))) return false;
     return then();
   })();
 }
