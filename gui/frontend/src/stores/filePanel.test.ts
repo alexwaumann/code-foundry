@@ -9,6 +9,10 @@ const pressComparison = vi.hoisted(() => vi.fn());
 vi.mock("./diffPrefetch", () => ({ pressComparison }));
 const preloadFor = vi.hoisted(() => vi.fn());
 vi.mock("@/components/page/pagePreload", () => ({ preloadFor }));
+const pressPagePath = vi.hoisted(() => vi.fn());
+vi.mock("@/components/files/pagePath", async (orig) => ({ ...(await orig<typeof import("@/components/files/pagePath")>()), pressPagePath }));
+const paged = vi.hoisted(() => ({ on: false }));
+vi.mock("./pluginViews", async (orig) => ({ ...(await orig<typeof import("./pluginViews")>()), pageSurface: () => (paged.on ? {} : null) }));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { setTabParams, shownTab, tabPlace } = await import("@/shell/host");
@@ -106,6 +110,31 @@ describe("pressFile", () => {
     // At another line, it is the same tab.
     pressFile("current", { ...file, line: 9 });
     expect(preloadFor).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a file's page path at the press", () => {
+  const file = { project: "repo-cf", base: W, path: "src/b.ts" };
+  const find = { project: "repo-cf", base: W, path: "src/b.ts", named: false };
+
+  it("is looked for when a page draws files, for a press and an open of a new tab only", async () => {
+    pressPagePath.mockClear();
+    pressFile("current", file);
+    expect(pressPagePath).not.toHaveBeenCalled();
+    paged.on = true;
+    try {
+      pressFile("current", file);
+      pressFile("current", { ...file, path: "docs/index.html" });
+      expect(pressPagePath.mock.calls).toEqual([[find]]);
+      openFileInPanel("current", { ...file, ask: { id: "r1", thread: "s-2", note: "" } });
+      expect(pressPagePath.mock.calls.at(-1)).toEqual([{ ...find, named: true }]);
+      await layoutSettled();
+      openFileInPanel("current", file);
+      pressFile("current", file);
+      expect(pressPagePath).toHaveBeenCalledTimes(2);
+    } finally {
+      paged.on = false;
+    }
   });
 });
 
