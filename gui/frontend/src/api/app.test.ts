@@ -11,9 +11,21 @@ vi.mock("@wailsio/runtime", () => ({
   },
 }));
 
-const binding = vi.hoisted(() => ({ host: false, picked: null as string[] | null, startDir: "" }));
+const binding = vi.hoisted(() => ({ host: false, picked: null as string[] | null, startDir: "", calls: [] as string[] }));
 vi.mock("../../bindings/github.com/alexwaumann/code-foundry/gui/appservice", () => ({
   Info: () => (binding.host ? Promise.resolve({ version: "v1" }) : Promise.reject(new Error("no host"))),
+  QuitHeard: () => {
+    binding.calls.push("heard");
+    return Promise.resolve();
+  },
+  QuitStillAsking: () => {
+    binding.calls.push("still");
+    return Promise.resolve();
+  },
+  QuitAnswered: (quit: boolean) => {
+    binding.calls.push(`answered ${String(quit)}`);
+    return Promise.resolve();
+  },
   PickFiles: (startDir: string) => {
     binding.startDir = startDir;
     return Promise.resolve(binding.picked);
@@ -26,6 +38,7 @@ beforeEach(() => {
   binding.host = false;
   binding.picked = null;
   binding.startDir = "";
+  binding.calls = [];
 });
 
 describe("filesDroppedOf", () => {
@@ -102,5 +115,61 @@ describe("scaleNativeDrops", () => {
     const { scaleNativeDrops } = await import("./app");
     expect(scaleNativeDrops(undefined, () => 1)).toBe(false);
     expect(scaleNativeDrops({}, () => 1)).toBe(false);
+  });
+});
+
+describe("onQuit", () => {
+  it.each([
+    { name: "a ⌘Q", data: { asks: true, ends: "" }, want: [true, ""] },
+    { name: "a relaunch", data: { asks: false, ends: "" }, want: [false, ""] },
+    { name: "a log out", data: { asks: true, ends: "logout" }, want: [true, "logout"] },
+    { name: "a restart", data: { asks: true, ends: "restart" }, want: [true, "restart"] },
+    { name: "a shutdown", data: { asks: true, ends: "shutdown" }, want: [true, "shutdown"] },
+    { name: "an end it does not know asks as a quit", data: { asks: true, ends: "sleep" }, want: [true, ""] },
+    { name: "a host that sends whether it asks", data: false, want: [false, ""] },
+  ])("hears $name", async ({ data, want }) => {
+    const { onQuit } = await import("./app");
+    const got: unknown[] = [];
+    onQuit((asks, ends) => {
+      got.push(asks, ends);
+      return Promise.resolve(true);
+    });
+    listeners.get("app:quit")?.({ data });
+    expect(got).toEqual(want);
+  });
+
+  it.each([
+    { name: "lets a quit of the app go", ends: "", want: "answered true" },
+    { name: "calls a log out off", ends: "logout", want: "answered false" },
+    { name: "calls a shutdown off", ends: "shutdown", want: "answered false" },
+  ])("on a failure, $name", async ({ ends, want }) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { onQuit } = await import("./app");
+      onQuit(() => Promise.reject(new Error("broken")));
+      listeners.get("app:quit")?.({ data: { asks: true, ends } });
+      await vi.waitFor(() => {
+        expect(binding.calls).toContain(want);
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("says every second that it still asks, until it answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { onQuit } = await import("./app");
+      let answer: (quit: boolean) => void = () => {};
+      onQuit(() => new Promise<boolean>((done) => (answer = done)));
+      listeners.get("app:quit")?.({ data: { asks: true, ends: "logout" } });
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(binding.calls).toEqual(["heard", "still", "still"]);
+      answer(false);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(binding.calls).toEqual(["heard", "still", "still", "answered false"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

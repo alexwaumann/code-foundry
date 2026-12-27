@@ -1,26 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
-import { answerConfirm, useConfirmStore } from "./confirm";
+import type { QuitEnds } from "@/api/app";
+import { answerConfirm, useConfirmStore, type ConfirmRequest } from "./confirm";
+import { useFileEditStore } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { markUnheld } from "./pageUnheld";
-import { beforeQuit, startQuitFirst } from "./quitFirst";
+import { emptyEntry, usePluginSurfacesStore, watchKeyOf } from "./pluginSurfaces";
+import { beforeEnd, beforeQuit, startQuitFirst } from "./quitFirst";
 
 // The host: what it heard, in order, and the answers it holds back while `holds` is on.
 const host = vi.hoisted(() => ({
   asks: [] as boolean[],
+  daemonHolds: [] as boolean[],
   holds: false,
   held: [] as (() => void)[],
-  quit: null as ((asks: boolean) => Promise<boolean>) | null,
+  quit: null as ((asks: boolean, ends: QuitEnds) => Promise<boolean>) | null,
   front: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/api/app", async (orig) => ({
   ...(await orig<typeof import("@/api/app")>()),
-  setQuitAsks: (asks: boolean) => {
+  setQuitAsks: (asks: boolean, held: boolean) => {
     host.asks.push(asks);
+    host.daemonHolds.push(held);
     return host.holds ? new Promise<void>((done) => host.held.push(done)) : Promise.resolve();
   },
   quitFront: host.front,
-  onQuit: (fn: (asks: boolean) => Promise<boolean>) => {
+  onQuit: (fn: (asks: boolean, ends: QuitEnds) => Promise<boolean>) => {
     host.quit = fn;
     return () => {
       host.quit = null;
@@ -42,6 +47,21 @@ vi.mock("@/shell/composerDrafts", async (orig) => ({
   saveComposerDrafts: drafts.save,
 }));
 
+// The daemon: the unsaved text it holds when the window reads it again (heldChanged), by where
+// the file's links lead, and the paths it was asked by that lead elsewhere.
+const daemon = vi.hoisted(() => ({ holds: [] as string[], links: {} as Record<string, string>, reads: 0 }));
+vi.mock("./fileEdit", async (orig) => {
+  const m = await orig<typeof import("./fileEdit")>();
+  return {
+    ...m,
+    heldChanged: () => {
+      daemon.reads++;
+      m.useFileEditStore.setState({ held: { ...Object.fromEntries(daemon.holds.map((p) => [p, p])), ...daemon.links } });
+    },
+    heldFollowed: () => Promise.resolve(),
+  };
+});
+
 function draftsWaiting(unwritten: boolean): void {
   drafts.unwritten = unwritten;
   for (const fn of drafts.listeners) fn();
@@ -53,11 +73,18 @@ beforeEach(async () => {
   await seedLayout(layoutOf([space(pane("p-1", [tab("f-1", "file", "", { name: "notes.md" }), tab("f-2", "file", "", { name: "todo.md" })]), "p-1")], 1));
   useHealthStore.setState({ status: "ok", health: { pid: 1, version: "1", uptimeSeconds: 1 }, error: null });
   host.asks = [];
+  host.daemonHolds = [];
   host.holds = false;
   host.held = [];
   host.front.mockClear();
   drafts.unwritten = false;
   drafts.save.mockClear();
+  daemon.holds = [];
+  daemon.links = {};
+  daemon.reads = 0;
+  usePluginSurfacesStore.setState({ watches: {} });
+  useFileEditStore.setState({ held: {} });
+  asked.length = 0;
 });
 
 afterEach(() => {
@@ -68,6 +95,9 @@ afterEach(() => {
 /** Until the host has answered what the window told it. */
 const told = () => new Promise((done) => setTimeout(done, 0));
 
+/** Every question `answered` saw, in full. */
+const asked: ConfirmRequest[] = [];
+
 /** The questions asked, answered with Keep editing at `keepAt` (else Discard each), and whether the window may go. */
 async function answered(going: Promise<boolean>, keepAt = -1): Promise<{ titles: string[]; goes: boolean }> {
   const titles: string[] = [];
@@ -76,6 +106,7 @@ async function answered(going: Promise<boolean>, keepAt = -1): Promise<{ titles:
     const p = useConfirmStore.getState().pending;
     if (!p || p === last) return;
     last = p;
+    asked.push(p);
     titles.push(p.title);
     const yes = titles.length - 1 !== keepAt;
     queueMicrotask(() => {
@@ -136,6 +167,57 @@ describe("before the window goes", () => {
   });
 });
 
+describe("before a log out, a restart or a shutdown", () => {
+  it("with nothing unsaved: goes at once, and nothing comes to the front", async () => {
+    await expect(answered(beforeEnd("logout"))).resolves.toEqual({ titles: [], goes: true });
+    expect(host.front).not.toHaveBeenCalled();
+  });
+
+  it("asks once about all the daemon holds, as it holds it after the hand-in; Cancel calls it off", async () => {
+    // A page hands its text in, which the daemon holds then.
+    const handIn = vi.fn(() => {
+      daemon.holds = ["/r/a.md", "/r/b.md"];
+      return Promise.resolve(true);
+    });
+    marks.push(markUnheld("f-1", handIn));
+    await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
+    expect(daemon.reads).toBe(1);
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out", initialFocus: "cancel" });
+    expect(host.front).toHaveBeenCalledTimes(1);
+  });
+
+  it("names what is still only here in the same question, and goes on its yes", async () => {
+    daemon.holds = ["/r/b.md"];
+    marks.push(markUnheld("f-1", () => Promise.resolve(false)));
+    await expect(answered(beforeEnd("restart"))).resolves.toEqual({ titles: ["Restart the Mac?"], goes: true });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost.", confirmLabel: "Restart" });
+  });
+
+  it.each([
+    { name: "the same path", page: "/r/notes.md", links: {} as Record<string, string> },
+    { name: "a link to it", page: "/l/notes.md", links: { "/l/notes.md": "/r/notes.md" } },
+  ])("names a file once when its tab has text of its own and the daemon holds an earlier hand-in of it, by $name", async ({ page, links }) => {
+    // Both tabs draw the file in a page, which has typed text it has not handed in.
+    usePluginSurfacesStore.setState({
+      watches: Object.fromEntries(["f-1", "f-2"].map((id) => [watchKeyOf("", id), { ...emptyEntry({ plugin: "files", surface: "file" }), target: `file:${page}` }])),
+    });
+    daemon.holds = ["/r/notes.md", "/r/b.md"];
+    daemon.links = links;
+    marks.push(markUnheld("f-1", () => Promise.resolve(false)), markUnheld("f-2", () => Promise.resolve(false)));
+    await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost." });
+  });
+
+  it("writes the composer drafts and asks nothing about them", async () => {
+    drafts.unwritten = true;
+    await expect(answered(beforeEnd("shutdown"))).resolves.toEqual({ titles: [], goes: true });
+    expect(drafts.save).toHaveBeenCalledWith(1000);
+    daemon.holds = ["/r/a.md"];
+    await expect(answered(beforeEnd("shutdown"))).resolves.toEqual({ titles: ["Shut down the Mac?"], goes: true });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of /r/a.md is lost.", confirmLabel: "Shut down" });
+  });
+});
+
 describe("the host", () => {
   it("hears whether the window has text of its own, each time it changes, and gets its answer before a quit", async () => {
     const stop = startQuitFirst();
@@ -145,7 +227,7 @@ describe("the host", () => {
       const unmark = markUnheld("f-1", () => Promise.resolve(true));
       marks.push(unmark);
       expect(host.asks).toEqual([false, true]);
-      await expect(host.quit?.(true)).resolves.toBe(true);
+      await expect(host.quit?.(true, "")).resolves.toBe(true);
       unmark();
       expect(host.asks).toEqual([false, true, false]);
     } finally {
@@ -191,6 +273,23 @@ describe("the host", () => {
       host.held.shift()?.();
       await told();
       expect(host.asks).toEqual([false, true, false]);
+    } finally {
+      stop();
+    }
+  });
+
+  it("hears whether the daemon holds unsaved text, and a log out's question is the one about all of it", async () => {
+    const stop = startQuitFirst();
+    try {
+      await told();
+      useFileEditStore.setState({ held: { "/r/a.md": "/r/a.md" } });
+      await told();
+      expect(host.daemonHolds).toEqual([false, true]);
+      expect(host.asks).toEqual([false, false]);
+      daemon.holds = ["/r/a.md"];
+      await expect(answered(host.quit?.(true, "logout") ?? Promise.resolve(false))).resolves.toEqual({ titles: ["Log out?"], goes: true });
+      // Quit all applications ends only the app: it asks about nothing the daemon holds.
+      await expect(answered(host.quit?.(true, "") ?? Promise.resolve(false))).resolves.toEqual({ titles: [], goes: true });
     } finally {
       stop();
     }

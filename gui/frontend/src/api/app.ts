@@ -1,5 +1,5 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, QuitAnswered, QuitFront, QuitHeard, SaveFile, SetBadge, SetMenuState, SetQuitAsks, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, QuitAnswered, QuitFront, QuitHeard, QuitStillAsking, SaveFile, SetBadge, SetMenuState, SetQuitAsks, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
@@ -244,35 +244,64 @@ export function onTakePaste(fn: () => Promise<boolean>): () => void {
   });
 }
 
-/** The host asks before the app quits (gui/quit.go EventQuit); data is whether the window may ask the user. */
+/** The host asks before the app quits (gui/quit.go EventQuit); data is a quitQuestion. */
 const EVENT_QUIT = "app:quit";
+
+/** What a quit that macOS sends ends besides the app, the daemon's unsaved text with it (gui/quit.go quitQuestion.Ends); "" for every other quit. */
+export type QuitEnds = "" | "logout" | "restart" | "shutdown";
+
+/** The host's word, while it waits for the window's answer, that it still can answer: a held log out stops waiting for a window that stopped saying so (gui/quit.go quitAliveWait). */
+const STILL_ASKING_MS = 1000;
+
+/** EventQuit's data: whether the window may ask the user, and what the quit ends. */
+function quitQuestionOf(data: unknown): { asks: boolean; ends: QuitEnds } {
+  const q = typeof data === "object" && data !== null ? (data as { asks?: unknown; ends?: unknown }) : { asks: data };
+  const ends = q.ends === "logout" || q.ends === "restart" || q.ends === "shutdown" ? q.ends : "";
+  return { asks: q.asks !== false, ends };
+}
 
 /**
  * Has fn decide whether the app may quit when the host asks, and tells the host fn's answer. A
- * failing fn lets the quit go, as a window that does not answer does. Returns an unsubscribe.
+ * failing fn lets a quit of the app go, as a window that does not answer does: the daemon keeps
+ * its text. It calls off a log out, a restart or a shutdown, which would end that text unasked,
+ * as a window that dies under its question does; ⌘Q still quits the app then. Returns an
+ * unsubscribe.
  */
-export function onQuit(fn: (asks: boolean) => Promise<boolean>): () => void {
+export function onQuit(fn: (asks: boolean, ends: QuitEnds) => Promise<boolean>): () => void {
   return Events.On(EVENT_QUIT, (ev) => {
     QuitHeard().catch((err: unknown) => {
       console.warn("quit heard", err);
     });
-    void fn(ev.data !== false)
+    const still = setInterval(() => {
+      QuitStillAsking().catch((err: unknown) => {
+        console.warn("quit still asking", err);
+      });
+    }, STILL_ASKING_MS);
+    const { asks, ends } = quitQuestionOf(ev.data);
+    void fn(asks, ends)
       .catch((err: unknown) => {
         console.warn("before quit", err);
-        return true;
+        return ends === "";
       })
-      .then((quit) => QuitAnswered(quit))
+      .then((quit) => {
+        clearInterval(still);
+        return QuitAnswered(quit);
+      })
       .catch((err: unknown) => {
         console.warn("quit answer", err);
       });
   });
 }
 
-/** Tells the host whether the window has unsaved text of its own, which a quit asks it about first. No-op without a host. */
-export async function setQuitAsks(asks: boolean): Promise<void> {
+/**
+ * Tells the host whether the window has unsaved text of its own, which a quit asks it about first,
+ * and whether the daemon holds some, which a log out, a restart or a shutdown asks about too.
+ * No-op without a host.
+ */
+export async function setQuitAsks(asks: boolean, held: boolean): Promise<void> {
   if (!(await appInfo())) return;
   try {
-    await SetQuitAsks(asks);
+    await SetQuitAsks(asks, held);
   } catch (err: unknown) {
     console.warn("quit asks", err);
   }

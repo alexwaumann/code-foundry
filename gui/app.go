@@ -70,8 +70,9 @@ func NewAppService(log *slog.Logger, bgPath, zoomPath string) *AppService {
 func (a *AppService) TakesPaste(takes bool) { a.paste.answered(takes) }
 
 // SetQuitAsks says whether the window has unsaved text that only it or a page has: while it
-// does, a quit asks the window first (quit.go).
-func (a *AppService) SetQuitAsks(asks bool) { a.quit.setAsks(asks) }
+// does, a quit asks the window first (quit.go). held says whether the daemon holds unsaved
+// text: while it does, a log out, a restart or a shutdown asks too.
+func (a *AppService) SetQuitAsks(asks, held bool) { a.quit.setAsks(asks, held) }
 
 // QuitHeard says that EventQuit reached the window, whose answer may then take a question's time.
 func (a *AppService) QuitHeard() { a.quit.heard() }
@@ -82,6 +83,10 @@ func (a *AppService) QuitFront() {
 	a.quit.questioned()
 	a.front()
 }
+
+// QuitStillAsking says, every second while the window's question about a quit is on screen,
+// that it can still answer: a held log out stops waiting for a window that stopped saying so.
+func (a *AppService) QuitStillAsking() { a.quit.stillAsking() }
 
 // QuitAnswered is the window's answer to EventQuit: true quits the app, false keeps it.
 func (a *AppService) QuitAnswered(quit bool) { a.quit.answered(quit) }

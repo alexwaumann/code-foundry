@@ -20,7 +20,6 @@
  * each, about that text (stores/fileRequest.ts heldTabs).
  */
 import type { UiContextView } from "@/api/command";
-import { tildify } from "@/lib/path";
 import { subtreeIds } from "@/lib/lineage";
 import { threadTargets } from "@/lib/threadBatch";
 import { registerCommandGuard } from "./commandGuards";
@@ -31,6 +30,7 @@ import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "
 import { beforeQuit, hasOwnText } from "./quitFirst";
 import { useThreadsStore } from "./threads";
 import { spaceByRef, unheldFirst } from "./unheldGuards";
+import { unsavedNote } from "./unsavedNote";
 
 /** The tabs that go with these threads when they are archived or removed: their linked tabs, but those that stay. */
 function closedWith(ids: readonly string[]): (tab: Pick<TabEntry, "thread" | "stays">) => boolean {
@@ -194,14 +194,6 @@ function restartEdits(): Promise<boolean> | true {
     await flushUnsaved();
     return true;
   })();
-}
-
-/** command.UnsavedNote: what a restart does to the daemon's unsaved text, as a sentence; "" for none. */
-export function unsavedNote(paths: readonly string[]): string {
-  if (paths.length === 0) return "";
-  let list = paths.slice(0, 3).map(tildify).join(", ");
-  if (paths.length > 3) list += ` and ${String(paths.length - 3)} more`;
-  return paths.length === 1 ? `The unsaved text of ${list} is lost.` : `The unsaved text of ${String(paths.length)} files (${list}) is lost.`;
 }
 
 /**
