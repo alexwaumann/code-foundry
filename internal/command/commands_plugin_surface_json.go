@@ -88,6 +88,8 @@ type PluginTab struct {
 	Tab      string `json:"tabId"`
 	Existing bool   `json:"existing,omitempty" doc:"The tab was open already."`
 	Focused  bool   `json:"focused,omitempty" doc:"It took the user's focus."`
+	// Revision is the layout's with the tab where it is, for the app's window alone (Result.LayoutTab).
+	Revision uint64 `json:"-"`
 }
 
 // pluginSurfaceJSON is plugin.check's and plugin.act's --json.

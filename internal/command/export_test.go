@@ -35,12 +35,14 @@ func PanelWithRule(p PanelResult, rule string) PanelResult {
 }
 
 // PanelOf is where the command that gave res placed its tab: the PanelResult its --json is, or
-// the one behind a page's NavigationResult.
+// the one behind a page's NavigationResult. The layout's revision is left out: it is the window's
+// (Result.LayoutRevision), and a table of where tabs go has no number for it.
 func PanelOf(res Result) (PanelResult, bool) {
-	if res.panel != nil {
-		return *res.panel, true
-	}
 	p, ok := res.JSON.(PanelResult)
+	if res.panel != nil {
+		p, ok = *res.panel, true
+	}
+	p.rev = 0
 	return p, ok
 }
 

@@ -286,7 +286,7 @@ func usageOpenArgs() []ArgSpec {
 func asNavigation(uctx Context, a Args) func(Result, error) (Result, error) {
 	return func(res Result, err error) (Result, error) {
 		if tab, ok := res.JSON.(PageTabResult); ok {
-			res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: wantsFocus(uctx, a)}
+			res = navigated(res, tab.Existing, wantsFocus(uctx, a), tab.Tab, tab.rev)
 			res.panel = &PanelResult{Windows: tab.Windows, Tab: tab.Tab, Pane: tab.Pane, Space: tab.Space, Existing: tab.Existing}
 		}
 		return res, err

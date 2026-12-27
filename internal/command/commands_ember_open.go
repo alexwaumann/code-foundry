@@ -60,7 +60,8 @@ func emberOpen(d EmberDeps) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			out := pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
+			// The chat takes the focus, or with a task the Board beside it: the result is about that one.
+			res := navigated(Result{}, c.Result.Existing, focus, c.Result.Tab, c.Rev)
 			msg := "Ember's chat is open"
 			if task != "" {
 				tb := &core.Tab{Kind: tabEmberBoard, Thread: thread, Params: map[string]string{emberBoardTask: task}}
@@ -68,10 +69,11 @@ func emberOpen(d EmberDeps) Command {
 				if err != nil {
 					return Result{}, err
 				}
-				out = pageapi.NavigationResult{Existing: b.Result.Existing, Focused: focus}
+				res = navigated(Result{}, b.Result.Existing, focus, b.Result.Tab, b.Rev)
 				msg = "Ember's Board is open at task " + task
 			}
-			return Result{Message: msg, JSON: out}, nil
+			res.Message = msg
+			return res, nil
 		},
 	}
 }

@@ -19,9 +19,11 @@ import (
 // surface's. CommandService.List carries both to the GUI (and the CLI), so the GUI
 // learns which plugin tabs a selection offers from the command list it already syncs.
 
-// TabOpener opens a tab in the window shell's layout. The daemon adapts the layout store.
+// TabOpener opens a tab in the window shell's layout. The daemon adapts the layout store. It gives
+// the layout's revision with the tab where it is: the commit's, or the layout's as it is when the
+// tab was there already.
 type TabOpener interface {
-	OpenTab(ctx context.Context, tb *layout.Tab, at Placement) (layout.Result, error)
+	OpenTab(ctx context.Context, tb *layout.Tab, at Placement) (layout.Result, uint64, error)
 }
 
 // Placement is how a tab opens.
@@ -249,8 +251,12 @@ func ShowCommandResult(r ShowResult, title string) command.Result {
 	case r.Thread != "":
 		msg = fmt.Sprintf("%s %s for thread %s as tab %s in pane %s", verb, title, r.Thread, r.Tab, r.Pane)
 	}
+	res := command.Result{Message: msg, JSON: r}
 	if !r.Focused {
-		msg += " (the user's focus did not move)"
+		res.Message += " (the user's focus did not move)"
+	} else if r.Tab != "" {
+		// For the app's window alone: the keyboard goes into this tab's page (command.Result.LayoutTab).
+		res.LayoutRevision, res.LayoutTab = int64(r.Revision), r.Tab
 	}
-	return command.Result{Message: msg, JSON: r}
+	return res
 }

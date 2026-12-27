@@ -51,7 +51,7 @@ func (d ViewDeps) pageOpenCommand() Command {
 			res, err := d.runPageOpen(ctx, uctx, a)
 			// What a page's page.open gives: the message says where the tab is.
 			if r, ok := res.JSON.(PanelResult); ok {
-				res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+				res = navigatedPanel(res, r)
 			}
 			return res, err
 		},

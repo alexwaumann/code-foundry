@@ -43,20 +43,20 @@ type tabs struct{ store layoutstore.Store }
 // takes the user's focus when focus. Uctx says who asked: the user (the starting value of a
 // linked tab's "Closes with thread", core.OpenSurface.User) or a thread, whose tab shows once it
 // is on screen (core.OpenSurface.By).
-func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, a Args, focus bool) (*core.Result, error) {
+func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, a Args, focus bool) (layoutstore.Commit, error) {
 	if o.store == nil {
-		return nil, errNoLayout
+		return layoutstore.Commit{}, errNoLayout
 	}
 	l := layout{store: o.store}
 	p, err := l.place(o.store.Snapshot().State, a, "")
 	if err != nil {
-		return nil, err
+		return layoutstore.Commit{}, err
 	}
 	c, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread(), Own: uctx.ViewTab}, !focus)
 	if err != nil {
-		return nil, fmt.Errorf("could not open its tab: %w", err)
+		return layoutstore.Commit{}, fmt.Errorf("could not open its tab: %w", err)
 	}
-	return &c.Result, nil
+	return c, nil
 }
 
 // where says, for the result of an item verb that opened tab id for thread, what the layout
@@ -194,9 +194,10 @@ func (d ViewDeps) showItem(ctx context.Context, uctx Context, a Args, id, kind s
 	return showTab(ctx, tabs{d.Layout}, d.Thread, d.Emitter, uctx, a, id, kind, check)
 }
 
-// placed records where the layout put the verb's tab.
-func (r *PanelResult) placed(c *core.Result, focus bool) {
-	r.Tab, r.Pane, r.Space, r.rule, r.Existing, r.TabFocused = c.Tab, c.Pane, c.Space, c.Rule, c.Existing, focus
+// placed records where the layout put the verb's tab, and at which revision.
+func (r *PanelResult) placed(c layoutstore.Commit, focus bool) {
+	r.Tab, r.Pane, r.Space, r.rule, r.Existing, r.TabFocused = c.Result.Tab, c.Result.Pane, c.Result.Space, c.Result.Rule, c.Result.Existing, focus
+	r.rev = c.Rev
 }
 
 // rulePhrases say how placement chose a tab's pane (core.Result.Rule).
@@ -252,7 +253,7 @@ func (r PanelResult) tabMessage() string {
 
 // pageTab opens a page's tab (the Pull Requests, Projects or Usage page, one per space) in the
 // current space, or where placeArgs say. params nil keeps what an open tab shows; empty replaces it.
-func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (*core.Result, error) {
+func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (layoutstore.Commit, error) {
 	return tabs{d.Layout}.open(ctx, uctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a, wantsFocus(uctx, a))
 }
 
@@ -263,6 +264,8 @@ type PageTabResult struct {
 	Pane     string `json:"paneId"`
 	Space    string `json:"spaceId"`
 	Existing bool   `json:"existing,omitempty" doc:"The page's tab was open already."`
+	// rev is the layout's revision with the tab where it is, for navigated.
+	rev uint64
 }
 
 // showPageTab runs a page verb: the refusal from a thread no window shows, then the page's tab
@@ -271,12 +274,13 @@ func (d ViewDeps) showPageTab(ctx context.Context, uctx Context, a Args, kind st
 	if err := d.refusePage(uctx, a); err != nil {
 		return Result{}, err
 	}
-	placed, err := d.pageTab(ctx, uctx, a, kind, params)
+	c, err := d.pageTab(ctx, uctx, a, kind, params)
 	if err != nil {
 		return Result{}, err
 	}
+	placed := c.Result
 	n := windowsOf(d.Emitter)
-	res := Result{JSON: PageTabResult{Windows: n, Tab: placed.Tab, Pane: placed.Pane, Space: placed.Space, Existing: placed.Existing}}
+	res := Result{JSON: PageTabResult{Windows: n, Tab: placed.Tab, Pane: placed.Pane, Space: placed.Space, Existing: placed.Existing, rev: c.Rev}}
 	if uctx.ActiveView != "" {
 		return res, nil
 	}

@@ -24,11 +24,11 @@ import (
 // openTabs has every tab open already, in the thread private.
 type openTabs struct{}
 
-func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, error) {
+func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, uint64, error) {
 	if tb.Thread != "" || tb.Params["slug"] != "org/repo" || !at.Focus {
-		return layout.Result{}, errors.New("wrong tab")
+		return layout.Result{}, 0, errors.New("wrong tab")
 	}
-	return layout.Result{Tab: "private", Existing: true}, nil
+	return layout.Result{Tab: "private", Existing: true}, 7, nil
 }
 
 // actionsOver is the plugin store with the app's actions and navigations, over reg.
@@ -121,7 +121,10 @@ func TestAPageActTellsHowItEnded(t *testing.T) {
 	if res, err := p.answer(ref, q.GetId(), true); err != nil || res.GetAsked() != nil || res.GetResultJson() != "" {
 		t.Fatalf("yes: %v %v", res, err)
 	}
-	if res, err := p.act(ref, "pr.open", `{"repo":"Org/Repo","number":7}`, "", false); err != nil || res.GetResultJson() != `{"existing":true,"focused":true}` {
+	// The page hears the NavigationResult alone; the window, which hands it on, has the tab that
+	// took the focus, which it moves the keyboard into (an open tab, in front already).
+	if res, err := p.act(ref, "pr.open", `{"repo":"Org/Repo","number":7}`, "", false); err != nil || res.GetResultJson() != `{"existing":true,"focused":true}` ||
+		res.GetLayoutTab() != "private" || res.GetLayoutRevision() != 7 {
 		t.Fatalf("pr.open: %v %v", res, err)
 	}
 }

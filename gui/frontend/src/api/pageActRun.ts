@@ -1,4 +1,4 @@
-import { actPage, answerPage, settledReply, type PageActView, type SettledReply } from "./pageAct";
+import { actPage, answerPage, settledReply, type OpenedTab, type PageActView, type SettledReply } from "./pageAct";
 import type { PageRefInit } from "./pageRef";
 import { declined, failed } from "./pageFailure";
 import type { PageResult } from "@/pagelib/result";
@@ -24,12 +24,14 @@ export type EndAct = (reply: PageReply, signal: AbortSignal, answer: { agree: (q
  * about text that only a page holds (stores/unheldGuards.ts pageActFirst); a no ends the act as
  * the user's no to a question does, and the daemon hears nothing of it. Its question is about the
  * window's own text, so a daemon that goes meanwhile leaves it open: the act goes after the yes,
- * and fails by itself if the daemon is still gone. */
+ * and fails by itself if the daemon is still gone. `opened` hears the tab of a navigation that
+ * took the user's focus, as its reply arrives (shell/keyboardFollowsOpen.ts keyboardToOpened). */
 export interface PageAct {
   command: string; argsJson: string; yes: boolean; threadId: string;
   settle?: { session: string | undefined; got: (reply: SettledReply | undefined) => void };
   timeoutMs?: number;
   before?: () => true | Promise<boolean>;
+  opened?: (tab: OpenedTab) => void;
 }
 
 /** An act's answer as a page's call's reply, with its question for the window. */
@@ -73,7 +75,10 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
     const until = (view: PageActView) => {
       clearTimeout(timer);
       if (view.asked) timer = setTimeout(() => { ended.expired = true; cancel(); }, Math.max(0, view.asked.expiresAtMs - Date.now()));
-      else act.settle?.got(settledReply(settle, view));
+      else {
+        act.settle?.got(settledReply(settle, view));
+        if (view.opened) act.opened?.(view.opened);
+      }
       return replyOf(view);
     };
     const result = await end(until(first), signal, {

@@ -16,16 +16,19 @@
  * prompt alone). What a thread, the CLI or a page opens without the user's press still leaves the
  * keyboard where it is (#1559): the window does not run those commands, and a page's act needs
  * the press.
+ *
+ * Only the tab that the act's reply names is asked (InvokeCommandResponse.layout_tab, which the
+ * daemon gives a navigation when it took the user's focus), never whichever tab comes to the front
+ * next: that may be another act's, a thread's or the user's click. A reply that names none (an
+ * older daemon) moves nothing.
  */
 import { afterRev, layoutResultOf } from "./commands";
 import { askPageKeyboard } from "./pageKeyboard";
+import type { OpenedTab } from "@/api/pageAct";
 import { watchCommands } from "@/stores/commands";
 import { useLayoutStore } from "@/stores/layout";
 import { focusedTab } from "@/stores/selectionBridge";
 import { useShellViewStore } from "@/stores/shellView";
-
-/** How long an open whose reply does not name its tab waits for the tab to come to the front. */
-const ARRIVAL_MS = 2000;
 
 function frontTab(): string {
   return focusedTab(useLayoutStore.getState())?.id ?? "";
@@ -47,29 +50,6 @@ async function follow(tabId: string, rev: number): Promise<void> {
   if (tab?.id === tabId) askPageKeyboard(tabId);
 }
 
-/**
- * The keyboard to the page of the tab in front of the focused pane once that is no longer `before`, for an
- * open whose reply says it took the focus but not which tab it is (a NavigationResult). It gives up
- * after ARRIVAL_MS: an open that found its tab in front already changes nothing there.
- */
-function followFront(before: string): void {
-  const moved = () => {
-    const tab = focusedTab(useLayoutStore.getState());
-    if (!tab || tab.id === before) return false;
-    askPageKeyboard(tab.id);
-    return true;
-  };
-  if (moved()) return;
-  const stop = () => {
-    clearTimeout(timer);
-    unsub();
-  };
-  const timer = setTimeout(stop, ARRIVAL_MS);
-  const unsub = useLayoutStore.subscribe(() => {
-    if (moved()) stop();
-  });
-}
-
 /** Whether data is a NavigationResult whose tab took the focus. */
 function tookFocus(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { focused?: unknown }).focused === true;
@@ -86,8 +66,9 @@ function parsed(json: string): unknown {
 /**
  * Watches the commands the window runs for the user (stores/commands.ts watchCommands). A command
  * that put a tab in front of the focused pane asks its page for the keyboard, and so does a layout
- * verb that opens a tab and found it open. One that names the tab in front without opening it (a
- * tab's menu: pin, rename; a click's optimistic focus, which moves the keyboard itself) asks nothing.
+ * verb that opens a tab and found it open, and a navigation that took the focus to its tab, which
+ * may have been in front already. One that names the tab in front without opening it (a tab's
+ * menu: pin, rename; a click's optimistic focus, which moves the keyboard itself) asks nothing.
  */
 export function startKeyboardFollowsOpen(): () => void {
   return watchCommands(() => {
@@ -96,11 +77,7 @@ export function startKeyboardFollowsOpen(): () => void {
       const layout = layoutResultOf(res.resultJson);
       const rev = res.layoutRevision ?? layout?.revision ?? 0;
       const tabId = res.layoutTab ?? layout?.tabId ?? "";
-      if (rev > 0 && tabId !== "") {
-        if (tabId !== before || layout?.existing === true) void follow(tabId, rev);
-      } else if (tookFocus(parsed(res.resultJson))) {
-        followFront(before);
-      }
+      if (rev > 0 && tabId !== "" && (tabId !== before || layout?.existing === true || tookFocus(parsed(res.resultJson)))) void follow(tabId, rev);
       return false;
     };
   });
@@ -108,12 +85,9 @@ export function startKeyboardFollowsOpen(): () => void {
 
 /**
  * For a page's act that opens a tab (pageAction.ts opensTab), which runs only after the user's
- * press in the page: read as it starts. Its answer is given the act's data once it succeeded; when
- * that says the tab took the focus, its page takes the keyboard.
+ * press in the page: the tab that its reply names, which took the focus, takes the keyboard
+ * (PageAct.opened).
  */
-export function keyboardToOpened(): (data: unknown) => void {
-  const before = frontTab();
-  return (data) => {
-    if (tookFocus(data)) followFront(before);
-  };
+export function keyboardToOpened(tab: OpenedTab): void {
+  if (tab.tabId !== "" && tab.revision > 0) void follow(tab.tabId, tab.revision);
 }

@@ -1201,11 +1201,15 @@ type InvokeCommandResponse struct {
 	// stdout stays the result (settings.get warns when settings.toml does not parse).
 	Warnings []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// The layout's revision with the change of a command that made one, 0 for any other. The
-	// app's window waits for it before it moves the keyboard; it is in no public answer.
+	// app's window waits for it before it moves the keyboard; it is in no public answer. A
+	// navigation (a page's NavigationResult) that took the user's focus gives it with layout_tab,
+	// the layout's as it is when it found its tab in front and changed nothing.
 	LayoutRevision int64 `protobuf:"varint,5,opt,name=layout_revision,json=layoutRevision,proto3" json:"layout_revision,omitempty"`
 	// The tab of that change: the one it opened, moved or focused, "" for none. The window takes
 	// it from here when result_json is not the layout's own (composer.open gives a page's
-	// navigation result); it is in no public answer either.
+	// navigation result); it is in no public answer either. A navigation names the tab that it
+	// took the user's focus to, and its page alone gets the keyboard: a page's act carries it too,
+	// for the window, which hands the page result_json alone.
 	LayoutTab string `protobuf:"bytes,6,opt,name=layout_tab,json=layoutTab,proto3" json:"layout_tab,omitempty"`
 	// A page's act that waits for the user's answer (InvokeCommandRequest.gesture): nothing has
 	// run, and every field above is empty. The window answers it with InvokeCommandRequest.answer.

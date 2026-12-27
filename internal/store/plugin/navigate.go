@@ -56,9 +56,13 @@ func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by action
 	if err != nil {
 		return stepResult{}, err
 	}
-	return stepResult{ActionResult: ActionResult{Data: m.actionData(op, func() (any, error) {
+	res := ActionResult{Data: m.actionData(op, func() (any, error) {
 		return pageapi.NavigationResult{Existing: out.Existing, Focused: out.Focused}, nil
-	})}}, nil
+	})}
+	if out.Focused && out.Tab != "" {
+		res.LayoutRevision, res.LayoutTab = int64(out.Revision), out.Tab
+	}
+	return stepResult{ActionResult: res}, nil
 }
 
 // ToOwnTab provides a navigation to what has a tab of its own, a thread or a terminal, with the
@@ -82,13 +86,19 @@ func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error)
 				m.invokeFailed(by, op.Name, err)
 				return stepResult{}, invokeError(err)
 			}
-			return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) {
+			out := ActionResult{Data: m.actionData(op.Operation, func() (any, error) {
 				out, ok := res.JSON.(R)
 				if !ok {
 					return nil, fmt.Errorf("the command %s gave %T", op.Name, res.JSON)
 				}
 				return out, nil
-			})}}, nil
+			})}
+			// The tab, only when the navigation took the user's focus: a thread's own tab is named
+			// by its layout verb whether or not it did.
+			if nav, ok := res.JSON.(pageapi.NavigationResult); ok && nav.Focused {
+				out.LayoutRevision, out.LayoutTab = res.LayoutRevision, res.LayoutTab
+			}
+			return stepResult{ActionResult: out}, nil
 		}
 		return &PageAction{key: keyOf(op.Operation, args), step: step}, nil
 	}}

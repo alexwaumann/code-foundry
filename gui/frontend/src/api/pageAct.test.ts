@@ -37,3 +37,26 @@ describe("actPage", () => {
     expect(settledReply("s", view)).toBeUndefined();
   });
 });
+
+describe("the tab that a page's navigation opened", () => {
+  const page = { page: { case: "html" as const, value: { path: "/a.html" } } };
+  const signal = new AbortController().signal;
+  const end = (reply: { data: unknown }) => Promise.resolve({ ok: true as const, data: reply.data });
+  const act = (opened: () => void) => ({ command: "pr.open", argsJson: "{}", yes: false, threadId: "", opened });
+
+  it("is the window's, from the reply that names it: the page gets the data alone", async () => {
+    const { runPageAct } = await import("./pageActRun");
+    mocks.invoke.mockResolvedValueOnce({ message: "", resultJson: '{"existing":true,"focused":true}', exitCode: 0, layoutRevision: 9n, layoutTab: "t-pr" });
+    const opened = vi.fn();
+    await expect(runPageAct(page, act(opened), signal, end)).resolves.toEqual({ ok: true, data: { existing: true, focused: true } });
+    expect(opened).toHaveBeenCalledExactlyOnceWith({ tabId: "t-pr", revision: 9 });
+  });
+
+  it("is none from a reply that names none: it did not take the focus, or the daemon is older", async () => {
+    const { runPageAct } = await import("./pageActRun");
+    mocks.invoke.mockResolvedValueOnce({ message: "", resultJson: '{"existing":true,"focused":true}', exitCode: 0, layoutRevision: 0n, layoutTab: "" });
+    const opened = vi.fn();
+    await runPageAct(page, act(opened), signal, end);
+    expect(opened).not.toHaveBeenCalled();
+  });
+});

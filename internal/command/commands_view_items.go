@@ -108,7 +108,7 @@ func (d ViewDeps) itemCommands() []Command {
 				// What a page's file.open gives: the message says where the tab is.
 				res, err := d.runFileOpen(ctx, uctx, a)
 				if r, ok := res.JSON.(PanelResult); ok {
-					res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+					res = navigatedPanel(res, r)
 				}
 				return res, err
 			},
@@ -133,7 +133,7 @@ func (d ViewDeps) itemCommands() []Command {
 				// What a page's diff.open gives: the message says where the tab is.
 				res, err := d.runDiffOpen(ctx, uctx, a)
 				if r, ok := res.JSON.(PanelResult); ok {
-					res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+					res = navigatedPanel(res, r)
 				}
 				return res, err
 			},

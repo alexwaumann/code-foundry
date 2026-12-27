@@ -156,7 +156,7 @@ func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
 				Focus: wantsFocus(c, a), By: c.AskingThread()})
 			if tab, ok := res.JSON.(PluginTab); ok {
 				// What a page's plugin.open gives: the message has the tab's ids.
-				res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: tab.Focused}
+				res = navigated(res, tab.Existing, tab.Focused, tab.Tab, tab.Revision)
 			}
 			return res, err
 		},

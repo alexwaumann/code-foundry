@@ -442,6 +442,10 @@ type ActionResult struct {
 	ExitCode int
 	// Question is for the app's window alone.
 	Question *FrontendConfirmation
+	// LayoutRevision and LayoutTab are a navigation's tab when it took the user's focus, and the
+	// layout's revision with it there, for the app's window alone (command.Result.LayoutTab).
+	LayoutRevision int64
+	LayoutTab      string
 }
 
 // FrontendConfirmation is a question that only the app's window gets. The page hears how its
