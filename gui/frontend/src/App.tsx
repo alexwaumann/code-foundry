@@ -48,6 +48,7 @@ import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startNextThread } from "@/stores/nextThread";
 import { startSidebarReport } from "@/stores/sidebarReport";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
+import { startKeyboardFollowsOpen } from "@/shell/keyboardFollowsOpen";
 import { startWelcomeSync } from "@/stores/welcome";
 import { startArrivals } from "@/stores/arrivals";
 import { startDockAlerts } from "@/stores/dockAlerts";
@@ -89,6 +90,8 @@ function startApp(): () => void {
     startArchiveCleanup(),
     startEmberResetSync(),
     startPutAwayUndo(),
+    // A tab the user's command brought to the front takes the keyboard, a page's too.
+    startKeyboardFollowsOpen(),
     startNextThread(),
     // The sidebar's order for the daemon, which chooses thread.next by it.
     startSidebarReport(),

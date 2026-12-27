@@ -23,6 +23,7 @@ import { tellEnd } from "@/stores/leftAction";
 import { pageActFirst } from "@/stores/unheldGuards";
 import { endAction, opensTab, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
 import { PageGesture } from "@/components/plugin/pageGesture";
+import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import type { PageHandle } from "./NativePage";
 
 /** What the page's own window is to its calls. */
@@ -255,6 +256,8 @@ export class ArtifactResources {
   private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string, replied?: () => SettledReply | undefined) {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks, navigates: !!action && opensTab(action) };
+    // An invoke runs only after the user's press: the tab it opens with the focus takes the keyboard.
+    const opened = kind === "invoke" && call.navigates ? keyboardToOpened() : undefined;
     const respond = (result: PageResult<unknown>) => {
       if (call.left) tellEnd(action ?? "", fileName(this.identity.path), result);
       else if (!controller.signal.aborted) this.respond(id, false, result);
@@ -268,6 +271,7 @@ export class ArtifactResources {
       const began = Date.now();
       const result = await run(controller.signal, () => { acts?.agreed(); });
       declined = !result.ok && result.code === "declined";
+      if (result.ok) opened?.(result.data);
       if (kind === "credential" && result.ok) acts?.agreed();
       if (kind === "invoke" && result.ok && !call.left) {
         call.done = true;

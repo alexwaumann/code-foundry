@@ -19,6 +19,7 @@ import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
+import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
 import type { SettledReply } from "@/api/pageAct";
@@ -777,6 +778,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       calls.current.set(seq, call);
       // An act that opens a tab: its page's document loads now, if the press did not start it.
       if (call.navigates) preloadFor(command);
+      // It came with the user's press (allows above): the tab it opens with the focus takes the keyboard.
+      const opened = call.navigates ? keyboardToOpened() : undefined;
       const acts = readOnly || !allows() ? undefined : gesture.start();
       // A read (a watch has returned above) holds the press it came within until it answers.
       const held = readOnly ? gesture.hold(port.press()) : undefined;
@@ -798,6 +801,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       void promise
         .then(async result => {
           if (call.navigates) preloadAnswered(command, result.ok);
+          if (result.ok) opened?.(result.data);
           declined = !result.ok && result.code === "declined";
           // A view's editor hands the user's unsaved text in as the window's does: the window follows.
           if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();

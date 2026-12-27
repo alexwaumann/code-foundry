@@ -23,10 +23,10 @@ const PANE: ShellPane = { paneId: "p-1", tabId: "t-1", focused: true };
 // One function, as a host's: another would mount the document again.
 const attach = () => {};
 
-function Page({ blocked = false, backgrounded = false, takesKeyboard = true, pane = PANE }: { blocked?: boolean; backgrounded?: boolean; takesKeyboard?: boolean; pane?: ShellPane }) {
+function Page({ blocked = false, backgrounded = false, takesKeyboard = true, pane = PANE, doc = "<p>page</p>" }: { blocked?: boolean; backgrounded?: boolean; takesKeyboard?: boolean; pane?: ShellPane; doc?: string }) {
   return (
     <ShellPaneContext.Provider value={pane}>
-      <NativePage srcDoc="<p>page</p>" attach={attach} scheme="dark" background="black" name="Pull requests" testId="page" blocked={blocked}
+      <NativePage srcDoc={doc} attach={attach} scheme="dark" background="black" name="Pull requests" testId="page" blocked={blocked}
         backgrounded={backgrounded} takesKeyboard={takesKeyboard} onEnter={onEnter} onMessage={() => {}} onLoad={() => {}} onFailed={() => {}} />
       <button type="button">elsewhere</button>
     </ShellPaneContext.Provider>
@@ -63,6 +63,15 @@ describe("a plugin's page the user went to", () => {
   it("mounting after the ask (its tab opened, the page's view not there yet), takes it", async () => {
     ask();
     render(<Page />);
+    await waitFor(() => { expect(returns()).toBe(1); });
+  });
+
+  it("loading, takes it when its document is mounted again meanwhile (a new tab's props settle)", async () => {
+    const view = render(<Page blocked />);
+    ask();
+    await frames();
+    view.rerender(<Page blocked doc="<p>page, settled</p>" />);
+    view.rerender(<Page doc="<p>page, settled</p>" />);
     await waitFor(() => { expect(returns()).toBe(1); });
   });
 

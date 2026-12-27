@@ -98,6 +98,8 @@ function watchKeyboard(el: HTMLElement, give: (wanted: boolean) => void, schedul
       // The next layout that finds nothing blocking the page gives it (settle).
       schedule();
     },
+    /** A want not given yet, nor called off by the user moving the keyboard. */
+    pending: () => waiting,
     drop: () => {
       resting = null;
       waiting = false;
@@ -265,6 +267,11 @@ export function NativePage(props: ({
   });
   const send = useRef<Port["postMessage"] | null>(null);
   const keyboard = useRef<ReturnType<typeof watchKeyboard> | null>(null);
+  /**
+   * The tab's page was to take the keyboard when its document's effect ran again (its props change
+   * as the tab settles): the new watch takes the want over, for the ask was served once already.
+   */
+  const carried = useRef(false);
   const relayout = useRef<() => void>(() => {});
   /** Where the page was on screen when it last drew there: what it stands in at when it goes. */
   const onScreen = useRef<Box | null>(null);
@@ -302,6 +309,8 @@ export function NativePage(props: ({
       if (wanted) current.current.onEnter();
     }, () => { relayout.current(); });
     keyboard.current = keys;
+    if (carried.current) keys.want();
+    carried.current = false;
     attach({
       id,
       element: el,
@@ -386,6 +395,7 @@ export function NativePage(props: ({
       window.removeEventListener("cf-page-view", receive);
       window.removeEventListener("pagehide", close);
       attach(null);
+      carried.current = keys.pending();
       keys.stop();
       keyboard.current = null;
       send.current = null;
