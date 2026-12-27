@@ -9,9 +9,11 @@ import { resolvePath } from "@/lib/filePath";
 import { isUnplaced } from "@/lib/threadSetup";
 import { findTab, openTab, tabPlace, targetOf, threadOfTarget, type Tab, type TabTarget } from "@/shell/host";
 import { viewRoles } from "@/api/viewRoles";
+import { findOf, pressPagePath } from "@/components/files/pagePath";
 import { preloadFor } from "@/components/page/pagePreload";
 import { pressComparison } from "./diffPrefetch";
 import { showFileAgain } from "./fileShows";
+import { getViewChoice, pageSurface } from "./pluginViews";
 import { useProjectsStore } from "./projects";
 import { useThreadsStore } from "./threads";
 import { HOME, useUiStore } from "./ui";
@@ -40,6 +42,7 @@ export function openFileInPanel(target: TabTarget, file: FileTarget, opts: { beh
     ...(held ? { heldFor: held } : {}),
     ...(file.line ? { seq: Math.max(Date.now(), (was?.seq ?? 0) + 1) } : {}),
   };
+  if (!old && !appPage.test(file.path)) pressPath({ ...file, ...keeps });
   const opened = openTab(target, fileTab({ ...file, ...keeps }), opts);
   if (opened && old && opts.focus !== false && opts.behind === undefined) showFileAgain(old.id, resolvePath(file.base, file.path));
   return opened;
@@ -56,6 +59,12 @@ const appPage = /\.html?$/i;
 export function pressFile(target: TabTarget, file: FileTarget): void {
   if (appPage.test(file.path) || findTab(target, fileTab(file).id)) return;
   preloadFor(viewRoles.file.opens, undefined, file.path);
+  pressPath(file);
+}
+
+/** A plugin's page draws the file: the file it gets is looked for from now (pagePath.ts). */
+function pressPath(file: FileTarget) {
+  if (pageSurface(getViewChoice("file", resolvePath(file.base, file.path)))) pressPagePath(findOf(file));
 }
 
 /**

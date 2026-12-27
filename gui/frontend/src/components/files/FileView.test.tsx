@@ -21,6 +21,7 @@ import { fileLocation } from "@/surfaces/pageLocation";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { FileView } from "./FileView";
 import { findMissing } from "./findMissing";
+import { pressPagePath, resetPressedPath } from "./pagePath";
 
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
@@ -102,6 +103,7 @@ beforeEach(() => {
   vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
   vi.mocked(lookAtPath).mockReset().mockImplementation((base, path) => Promise.resolve({ path: path.startsWith("/") ? path : `${base}/${path}`, isDir: false, notFound: false }));
   vi.mocked(findMissing).mockReset();
+  resetPressedPath();
   useFileEditStore.setState({ sessions: {} });
   vi.mocked(handOver).mockReset().mockResolvedValue(null);
   vi.mocked(notify).mockReset();
@@ -494,6 +496,18 @@ describe("the plugin's page", () => {
     render(view({ ...file, path: "a.ts" }));
     await tick();
     expect(surfaces.streams[0]?.ref.target).toBe("file:/w/a.ts");
+  });
+
+  it("takes the file that the press began to look for, once", async () => {
+    pressPagePath({ project: "p1", base: "/w", path: "src/a.ts", named: false });
+    render(view(file));
+    await tick();
+    expect(lookAtPath).toHaveBeenCalledTimes(1);
+    expect(surfaces.streams[0]?.ref.target).toBe("file:/w/src/a.ts");
+    cleanup();
+    render(view(file));
+    await tick();
+    expect(lookAtPath).toHaveBeenCalledTimes(2);
   });
 
   it("opens at once on a return, with the path found last, and goes on if it is another now", async () => {

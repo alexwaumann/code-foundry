@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EyeOff } from "lucide-react";
-import { lookAtPath } from "@/api/files";
 import { pageFailure } from "@/api/pageFailure";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { Opening } from "@/components/plugin/PluginSurface";
@@ -23,8 +22,8 @@ import { useThreadsStore } from "@/stores/threads";
 import { ASK_PARAMS, fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
 import { fileLocation } from "@/surfaces/pageLocation";
 import { FileTab } from "./FileTab";
-import { findMissing } from "./findMissing";
 import { HtmlFile } from "./HtmlFile";
+import { findPagePath, takePressedPath } from "./pagePath";
 import { previewKindOf } from "./previews/registry";
 import { useFileHold } from "./useFileHold";
 
@@ -204,10 +203,9 @@ const lastFound = new Map<string, string | null>();
 const MAX_FOUND = 200;
 
 /**
- * The file a page gets: the tab's, absolute, or the one its path meant (findMissing), as FileTab
- * finds it. A file that a request lets the user make is the one named: a namesake elsewhere is
- * not it. Undefined until that is known; null for what only the viewer shows. It is looked up
- * each time the tab comes up, and what was found last time goes until then.
+ * The file a page gets (findPagePath). Undefined until that is known. It is looked up each time the
+ * tab comes up, and what was found last time goes until then. The press that opened the tab may
+ * have started the lookup (pagePath.ts): the first lookup of a mount takes that one.
  */
 function usePagePath({ project, base, path, ask }: FileTarget): string | null | undefined {
   const named = ask !== undefined;
@@ -217,14 +215,12 @@ function usePagePath({ project, base, path, ask }: FileTarget): string | null | 
     const controller = new AbortController();
     const { signal } = controller;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    const find = async () => {
-      const file = await lookAtPath(base, path, signal);
-      if (file.isDir) return null;
-      const abs = file.path || resolvePath(base, path);
-      return (file.notFound && project && !named ? await findMissing(project, base, abs, signal) : null) ?? abs;
-    };
+    const target = { project, base, path, named };
+    let first: Promise<string | null> | undefined = takePressedPath(target);
     const run = () => {
-      find().then(
+      const find = first ?? findPagePath(target, signal);
+      first = undefined;
+      find.then(
         (path) => {
           if (signal.aborted) return;
           lastFound.delete(key);
