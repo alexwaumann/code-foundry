@@ -69,12 +69,22 @@
     if (!snapshot || !saveRevision || capture) return;
     send("saves", { revision: saver ? saveRevision : 0 });
   }
-  // Text typed in the page that Code Foundry does not hold (useUnsavedText while another tab's is
-  // newer, or a hand-in failed): the tab stays loaded, has its dot and asks before it closes. Not
-  // in the public client: a page that edits the file of its tab has it through the hook. A mark,
-  // never the text; the number of those that hold some.
+  // Text typed in the page that Code Foundry does not hold (useUnsavedText from a keystroke until
+  // its hand-in is answered, while another tab's is newer, or when a hand-in failed): the tab stays
+  // loaded, has its dot and asks before it closes. Not in the public client: a page that edits the
+  // file of its tab has it through the hook. A mark, never the text; the number of those that hold
+  // some, and how each hands its text in when the host asks before a close (cf:view:handIn).
   let unheld = 0;
   let unheldSaid = false;
+  /** @type {Set<() => Promise<boolean>>} */
+  const handIns = new Set();
+  /** @param {number} id */
+  function handInAll(id) {
+    const all = [...handIns].map(handIn => Promise.resolve().then(handIn).then(Boolean, () => false));
+    // One that cannot hand in (a page built before this) leaves its text unheld.
+    const every = handIns.size === unheld;
+    void Promise.all(all).then(held => { send("handedIn", { id, held: every && held.every(Boolean) }); });
+  }
   function publishUnheld() {
     if (!snapshot || capture || unheldSaid === unheld > 0) return;
     unheldSaid = unheld > 0;
@@ -824,14 +834,19 @@
           publishSave();
         };
       },
-      unheldText() {
+      /** @param {() => Promise<boolean>} [handIn] */
+      unheldText(handIn) {
         unheld++;
+        // Its own entry, so that two holders of the same function each count.
+        const entry = typeof handIn === "function" ? () => handIn() : null;
+        if (entry) handIns.add(entry);
         publishUnheld();
         let held = true;
         return () => {
           if (!held) return;
           held = false;
           unheld--;
+          if (entry) handIns.delete(entry);
           publishUnheld();
         };
       },
@@ -1072,12 +1087,14 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:save", revision: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:primed", name: string, args: unknown, result: Reply} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number} | {type: "cf:view:save", revision: number} | {type: "cf:view:handIn", id: number} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[], later?: number[]} | {type: "cf:view:held", id: number} | {type: "cf:view:primed", name: string, args: unknown, result: Reply} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | {type: "cf:view:find" | "cf:view:findKeys" | "cf:view:findEnd"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (item && !item.disabled) item.onSelect();
     } else if (msg?.type === "cf:view:save" && !artifact && !capture && msg.revision === saveRevision) {
       saver?.();
+    } else if (msg?.type === "cf:view:handIn" && !artifact && !capture && typeof msg.id === "number") {
+      handInAll(msg.id);
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id, ...(capture && { height: (document.scrollingElement || document.documentElement).scrollHeight }) });
     } else if (msg?.type === "cf:view:primed") {

@@ -3,7 +3,8 @@ import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, use
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { bindPageSave } from "@/stores/pageOnSave";
-import { markUnheld } from "@/stores/pageUnheld";
+import { confirmDropUnheld, HAND_IN_WAIT_MS, handInFirst, isUnheld, markUnheld } from "@/stores/pageUnheld";
+import { useLayoutStore } from "@/stores/layout";
 import { PageStreams } from "./pageStreams";
 import { maxWatches, PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
@@ -39,7 +40,7 @@ import type { PageDocument } from "@/components/page/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
 import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { tellEnd } from "@/stores/leftAction";
-import { heldChanged, useFileEditStore } from "@/stores/fileEdit";
+import { heldChanged, heldFollowed, useFileEditStore } from "@/stores/fileEdit";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -64,7 +65,7 @@ const probeInterval = 3000;
 const enterWait = 500;
 
 /** What a document says of itself, whatever it shows. All else is of the target it names. */
-const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:unheld", "cf:view:shared", "cf:chord"]);
+const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:unheld", "cf:view:handedIn", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
   "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
@@ -122,12 +123,33 @@ interface DocumentMemory {
   saves?: number;
   /** It has text typed in it that Code Foundry does not hold (cf:view:unheld). */
   unheld?: boolean;
+  /** The answers it owes to the host's asks to hand that text in now (askHandIn), by the ask's number. */
+  handIns?: Map<number, (held: boolean) => void>;
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
 function memoryOf(doc: PageDocument): DocumentMemory {
   const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [], untold: [] };
   memories.set(doc, memory);
   return memory;
+}
+
+let handInAsks = 0;
+
+/**
+ * Asks the page to hand in what is typed in it now (pageClient.js handInAll), before the question
+ * about a close: whether Code Foundry holds it all then, and the window has heard so, so that the
+ * question names it as held text. False when the page does not answer in time.
+ */
+async function askHandIn(port: PageHandle): Promise<boolean> {
+  const answers = (memoryOf(port.document).handIns ??= new Map<number, (held: boolean) => void>());
+  const id = ++handInAsks;
+  const held = await new Promise<boolean>((done) => {
+    const timer = setTimeout(() => { answers.delete(id); done(false); }, HAND_IN_WAIT_MS);
+    answers.set(id, (h) => { clearTimeout(timer); answers.delete(id); done(h); });
+    port.post({ type: "cf:view:handIn", id }, "*");
+  });
+  if (held) await heldFollowed();
+  return held;
 }
 
 /** Tells a page how a value was kept, also once its document has gone on to another tab: a change of
@@ -292,10 +314,22 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const [typed, setTyped] = useState<{ path: string; held: boolean } | null>(null);
   const typedHeld = useFileEditStore(s => typed !== null && s.held[typed.path] !== undefined);
   if (typed && typedHeld !== typed.held) setTyped(typedHeld ? { ...typed, held: true } : null);
-  // Text typed in the page that Code Foundry does not hold (pagelib's useUnsavedText while another
-  // tab's is newer): the tab asks before it closes, and the document stays loaded behind others.
+  // Text typed in the page that Code Foundry does not hold (pagelib's useUnsavedText until its
+  // hand-in is answered, or while another tab's is newer): the tab asks before it closes, having
+  // the page hand it in first, and the document stays loaded behind others.
   const keepsText = !capture && !!unheld && unheld === ready;
-  useLayoutEffect(() => keepsText ? markUnheld(tabId) : undefined, [keepsText, tabId]);
+  // The mark that the page's message put on at once, until the render that follows has its own:
+  // a close that the page's next message asks for (its chord) asks first.
+  const marked = useRef<(() => void) | null>(null);
+  const unmarkEarly = useCallback(() => {
+    marked.current?.();
+    marked.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    unmarkEarly();
+    return keepsText ? markUnheld(tabId, () => askHandIn(ready)) : undefined;
+  }, [keepsText, tabId, ready, unmarkEarly]);
+  useLayoutEffect(() => unmarkEarly, [unmarkEarly]);
   const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group, typedHeld || keepsText);
   // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
   // the last one once it is in view again.
@@ -589,6 +623,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (capture) return;
       memory.unheld = msg.on === true || undefined;
       setUnheld(msg.on === true ? port : undefined);
+      if (msg.on !== true) unmarkEarly();
+      else if (!marked.current && !isUnheld(tabId)) marked.current = markUnheld(tabId, () => askHandIn(port));
+      return;
+    }
+    if (msg.type === "cf:view:handedIn") {
+      if (typeof msg.id === "number") memory.handIns?.get(msg.id)?.(msg.held === true);
       return;
     }
     if (msg.type === "cf:view:saves") {
@@ -958,9 +998,20 @@ export function PluginPageBody({ page, version, opened = version, away = false, 
   const [mode, setMode] = useState<"custom" | "other">(() => tabState(identity)?.other ? "other" : "custom");
   const [failure, setFailure] = useState<{ reason: string; stalled: boolean } | null>(null);
   const switchTo = useCallback((mode: "other" | "custom") => {
-    rememberTab(tabId, identity, { other: mode === "other" });
-    setMode(mode);
-    if (mode === "custom") setFailure(null);
+    const go = () => {
+      rememberTab(tabId, identity, { other: mode === "other" });
+      setMode(mode);
+      if (mode === "custom") setFailure(null);
+    };
+    if (mode === "custom" || !isUnheld(tabId)) {
+      go();
+      return;
+    }
+    // Away from the page drops it: what was typed in it a moment ago goes in first, as before a close.
+    void handInFirst([tabId]).then(async (still) => {
+      const tab = useLayoutStore.getState().tabs[tabId];
+      if (still.size === 0 || (await confirmDropUnheld(tab?.name || tab?.title || ""))) go();
+    });
   }, [tabId, identity]);
   const fail = useCallback((reason: string, stalled = false) => { setFailure({ reason, stalled }); }, []);
   // Whoever develops the plugin sees them on the page, everyone else next to its details.

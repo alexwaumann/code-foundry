@@ -1,16 +1,21 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { FileText } from "lucide-react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import type { Tab } from "@/shell/host";
 import type { SurfaceSpec } from "@/surfaces/types";
 import type { TabEntry } from "@/stores/layout";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
-import { markUnheld } from "@/stores/pageUnheld";
+import { HAND_IN_WAIT_MS, markUnheld } from "@/stores/pageUnheld";
 import { panelSurface } from "./panel";
 import { seamTab } from "../kinds";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const asked = () => useConfirmStore.getState().pending;
 
 const entry = (over: Partial<TabEntry>): TabEntry => ({ id: "t-1", kind: "file", thread: "", key: "", params: { path: "/w/a.ts", line: "4" }, title: "", name: "", preview: false, paneId: "p-1", ...over });
 
@@ -61,11 +66,13 @@ describe("a side panel surface as a shell tab", () => {
     let unmark = () => {};
     act(() => { unmark = markUnheld("t-9"); });
     expect(result.current).toBe(true);
+    // A page that cannot hand the text in: it is asked about as only the page's.
     const kept = s.beforeClose?.(tab);
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Discard the edits in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing", initialFocus: "cancel" });
+    await vi.waitFor(() => { expect(asked()).toMatchObject({ title: "Discard the edits in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing", initialFocus: "cancel" }); });
     act(() => { answerConfirm(false); });
     await expect(kept).resolves.toBe(false);
     const closed = s.beforeClose?.(tab);
+    await vi.waitFor(() => { expect(asked()).not.toBeNull(); });
     act(() => { answerConfirm(true); });
     await expect(closed).resolves.toBe(true);
     act(() => { unmark(); });
@@ -78,11 +85,46 @@ describe("a side panel surface as a shell tab", () => {
     const tab = entry({ id: "t-8", thread: "s-1" });
     const unmark = markUnheld("t-8");
     const closed = s.beforeClose?.(tab);
+    await vi.waitFor(() => { expect(asked()).not.toBeNull(); });
     expect(seen).toEqual([]);
     act(() => { answerConfirm(true); });
     // The File tab's own question keeps it here.
     await expect(closed).resolves.toBe(false);
     expect(seen).toHaveLength(1);
+    unmark();
+  });
+
+  it("has the page hand the text in first, and then asks only the surface's own question, about text Code Foundry holds", async () => {
+    seen.length = 0;
+    const s = panelSurface("file", spec);
+    const tab = entry({ id: "t-7", thread: "s-1" });
+    const handIn = vi.fn(() => Promise.resolve(true));
+    const unmark = markUnheld("t-7", handIn);
+    await expect(s.beforeClose?.(tab)).resolves.toBe(false);
+    expect(handIn).toHaveBeenCalledTimes(1);
+    expect(asked()).toBeNull();
+    expect(seen).toHaveLength(1);
+    unmark();
+  });
+
+  it("asks about the text as the page's alone when the page does not hand it in, or not in time", async () => {
+    const s = panelSurface("diff", { ...spec, kind: "diff", beforeClose: undefined, useUnsaved: undefined });
+    const tab = entry({ id: "t-6", kind: "diff", name: "Changes" });
+    let unmark = markUnheld("t-6", () => Promise.resolve(false));
+    const refused = s.beforeClose?.(tab);
+    await vi.waitFor(() => { expect(asked()?.title).toBe("Discard the edits in Changes?"); });
+    act(() => { answerConfirm(false); });
+    await expect(refused).resolves.toBe(false);
+    unmark();
+    vi.useFakeTimers();
+    unmark = markUnheld("t-6", () => new Promise<boolean>(() => {}));
+    const silent = s.beforeClose?.(tab);
+    await vi.advanceTimersByTimeAsync(HAND_IN_WAIT_MS - 1);
+    expect(asked()).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked()?.title).toBe("Discard the edits in Changes?");
+    act(() => { answerConfirm(true); });
+    await expect(silent).resolves.toBe(true);
     unmark();
   });
 });

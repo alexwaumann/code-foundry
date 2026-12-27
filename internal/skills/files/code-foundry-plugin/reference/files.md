@@ -314,7 +314,10 @@ discardButton.onclick = () => {
 ### With `@cf/view`
 
 `useUnsavedText` does all of the above for a React page, and `Code` with its `edit` is the
-editor: the app's own, in place, with the reader's line where it was.
+editor: the app's own, in place, with the reader's line where it was. It does one thing more: from
+a keystroke until Code Foundry holds the text, the tab counts the text as the page's alone, and a
+close or anything else that would drop the page has the text handed in at once before it asks.
+So a close right after typing asks Save, Discard or Keep editing, as the app's editor does.
 
 ```jsx
 function Editor({ path }) {
