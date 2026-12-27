@@ -572,7 +572,7 @@ describe("a File tab whose text only the daemon holds", () => {
 describe("the update dialog's restart", () => {
   it("names the unsaved text no tab here asked about, and waits for a yes", async () => {
     // A file and a link to it: one file.
-    useFileEditStore.setState({ held: { "/Users/dev/notes.md": "/Users/dev/notes.md", "/Users/dev/link.md": "/Users/dev/notes.md" } });
+    useFileEditStore.setState({ held: { "/Users/dev/notes.md": "/Users/dev/notes.md", "/Users/dev/link.md": "/Users/dev/notes.md" }, heldKnown: true });
     const asked = confirmRestartOverHeld();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -583,7 +583,19 @@ describe("the update dialog's restart", () => {
   });
 
   it("with none held, goes on at once", () => {
+    useFileEditStore.setState({ held: {}, heldKnown: true });
     expect(confirmRestartOverHeld()).toBe(true);
+  });
+
+  it("asks when what the daemon holds could not be read, and says so", async () => {
+    useFileEditStore.setState({ held: {}, heldKnown: false });
+    const asked = confirmRestartOverHeld();
+    if (asked === true) throw new Error("did not ask");
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending?.message).toBe("Code Foundry could not read which files have unsaved text: any it holds is lost.");
+    });
+    answerConfirm(false);
+    await expect(asked).resolves.toBe(false);
   });
 });
 

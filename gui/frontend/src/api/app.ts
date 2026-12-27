@@ -264,8 +264,8 @@ function quitQuestionOf(data: unknown): { asks: boolean; ends: QuitEnds } {
  * Has fn decide whether the app may quit when the host asks, and tells the host fn's answer. A
  * failing fn lets a quit of the app go, as a window that does not answer does: the daemon keeps
  * its text. It calls off a log out, a restart or a shutdown, which would end that text unasked,
- * as a window that dies under its question does; ⌘Q still quits the app then. Returns an
- * unsubscribe.
+ * as a window that does not answer in time or dies under its question does; ⌘Q still quits the
+ * app then. Returns an unsubscribe.
  */
 export function onQuit(fn: (asks: boolean, ends: QuitEnds) => Promise<boolean>): () => void {
   return Events.On(EVENT_QUIT, (ev) => {
@@ -307,12 +307,17 @@ export async function setQuitAsks(asks: boolean, held: boolean): Promise<void> {
   }
 }
 
-/** Brings the window to the front for a question about quitting, also out of the menu bar. */
-export async function quitFront(): Promise<void> {
+/**
+ * Brings the window to the front for a question about quitting, also out of the menu bar. False
+ * when the host no longer asks it (the quit went, or was called off while the window took too
+ * long): the window then asks nothing. A host it cannot reach is asked anyway.
+ */
+export async function quitFront(): Promise<boolean> {
   try {
-    await QuitFront();
+    return await QuitFront();
   } catch (err: unknown) {
     console.warn("quit front", err);
+    return true;
   }
 }
 

@@ -15,7 +15,7 @@ const host = vi.hoisted(() => ({
   holds: false,
   held: [] as (() => void)[],
   quit: null as ((asks: boolean, ends: QuitEnds) => Promise<boolean>) | null,
-  front: vi.fn(() => Promise.resolve()),
+  front: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("@/api/app", async (orig) => ({
   ...(await orig<typeof import("@/api/app")>()),
@@ -47,18 +47,18 @@ vi.mock("@/shell/composerDrafts", async (orig) => ({
   saveComposerDrafts: drafts.save,
 }));
 
-// The daemon: the unsaved text it holds when the window reads it again (heldChanged), by where
-// the file's links lead, and the paths it was asked by that lead elsewhere.
+// The daemon: the unsaved text it holds when the window reads it again (readHeld), by where the
+// file's links lead, and the paths it was asked by that lead elsewhere.
 const daemon = vi.hoisted(() => ({ holds: [] as string[], links: {} as Record<string, string>, reads: 0 }));
 vi.mock("./fileEdit", async (orig) => {
   const m = await orig<typeof import("./fileEdit")>();
   return {
     ...m,
-    heldChanged: () => {
+    readHeld: () => {
       daemon.reads++;
-      m.useFileEditStore.setState({ held: { ...Object.fromEntries(daemon.holds.map((p) => [p, p])), ...daemon.links } });
+      m.useFileEditStore.setState({ held: { ...Object.fromEntries(daemon.holds.map((p) => [p, p])), ...daemon.links }, heldKnown: true });
+      return Promise.resolve(true);
     },
-    heldFollowed: () => Promise.resolve(),
   };
 });
 
@@ -83,7 +83,7 @@ beforeEach(async () => {
   daemon.links = {};
   daemon.reads = 0;
   usePluginSurfacesStore.setState({ watches: {} });
-  useFileEditStore.setState({ held: {} });
+  useFileEditStore.setState({ held: {}, heldKnown: true });
   asked.length = 0;
 });
 
@@ -156,6 +156,15 @@ describe("before the window goes", () => {
     drafts.save.mockClear();
     await beforeQuit(false);
     expect(drafts.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing once the host no longer asks: the quit went, or was called off while the window came to it", async () => {
+    marks.push(markUnheld("f-1", () => Promise.resolve(false)));
+    host.front.mockResolvedValueOnce(false);
+    await expect(answered(beforeQuit(true))).resolves.toEqual({ titles: [], goes: false });
+    daemon.holds = ["/r/a.md"];
+    host.front.mockResolvedValueOnce(false);
+    await expect(answered(beforeEnd("logout"))).resolves.toEqual({ titles: [], goes: false });
   });
 
   it("a relaunch has the text handed in but asks nothing", async () => {

@@ -13,18 +13,20 @@
  * A log out, a restart or a shutdown of the Mac ends the daemon too, and the text it holds with it:
  * the window also tells the host whether the daemon holds some, and the host holds such a quit
  * while there is text of either kind. The window hands in as before a quit, then asks once about
- * all that is lost, as before the daemon restarts; Cancel calls the log out off (beforeEnd).
+ * all that is lost, as before the daemon restarts; Cancel calls the log out off (beforeEnd). What
+ * the daemon holds that the window could not read is not taken for nothing: the host holds the log
+ * out, and the question says so.
  */
 import { onQuit, quitFront, setQuitAsks, type QuitEnds } from "@/api/app";
 import { tildify } from "@/lib/path";
 import { draftsUnwritten, onDraftsUnwritten, saveComposerDrafts } from "@/shell/composerDrafts";
 import { requestConfirm } from "./confirm";
-import { flushUnsaved, handInPageTexts, heldChanged, heldFiles, heldFollowed, onWindowOnlyTexts, useFileEditStore, windowOnlyTexts } from "./fileEdit";
+import { flushUnsaved, handInPageTexts, heldFiles, heldKnown, onWindowOnlyTexts, readHeld, useFileEditStore, windowOnlyTexts } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { useLayoutStore } from "./layout";
 import { HAND_IN_WAIT_MS, anyUnheld, confirmDropUnheld, handInFirst, isUnheld, onUnheldChange } from "./pageUnheld";
 import { ownFileOfTab } from "./pluginSurfaces";
-import { unsavedNote } from "./unsavedNote";
+import { heldNote } from "./unsavedNote";
 
 /** Whether the window has typed text that only it or a page has, a composer draft not written yet too. */
 export function hasOwnText(): boolean {
@@ -81,12 +83,13 @@ async function handInAll(): Promise<Map<string, OwnText>> {
  * Before the window goes: has every text that only it or a page has handed in, waits for them up
  * to HAND_IN_WAIT_MS, then asks about each one still only here, unless `asks` is false (a
  * relaunch, which asked before it or that nobody here asked for). `front` brings the window to the
- * front for the first question. True when the window may go.
+ * front for the first question, and is false when the quit is no longer asked (it went or was
+ * called off meanwhile). True when the window may go.
  */
-export async function beforeQuit(asks: boolean, front: () => Promise<void> = quitFront): Promise<boolean> {
+export async function beforeQuit(asks: boolean, front: () => Promise<boolean> = quitFront): Promise<boolean> {
   const own = await handInAll();
   if (!asks || own.size === 0) return true;
-  await front();
+  if (!(await front())) return false;
   for (const { name } of own.values()) if (!(await confirmDropUnheld(name))) return false;
   return true;
 }
@@ -101,16 +104,17 @@ const END_QUESTIONS: Record<Exclude<QuitEnds, "">, { title: string; confirmLabel
 /**
  * Before a log out, a restart or a shutdown, which end the daemon too: hands in as before a quit,
  * then asks once about every text that is lost, what is still only here and what the daemon holds,
- * as before the daemon restarts (confirmRestartOverHeld). `front` brings the window to the front
- * for it. True when it may go: at once with nothing unsaved; Cancel calls it off.
+ * as before the daemon restarts (confirmRestartOverHeld). A list of what the daemon holds that
+ * fails or comes late is not taken for nothing held: the question says that it could not be read.
+ * `front` brings the window to the front for it, as beforeQuit's does. True when it may go: at
+ * once with nothing unsaved; Cancel calls it off.
  */
-export async function beforeEnd(ends: Exclude<QuitEnds, "">, front: () => Promise<void> = quitFront): Promise<boolean> {
+export async function beforeEnd(ends: Exclude<QuitEnds, "">, front: () => Promise<boolean> = quitFront): Promise<boolean> {
   const own = await handInAll();
-  // What was handed in a moment ago is the daemon's now: what it holds is read again, as long as
-  // a hand-in may take.
-  heldChanged();
+  // What was handed in a moment ago is the daemon's now, which the window marked as it answered:
+  // what it holds is read again, as long as a hand-in may take.
   const late = after(HAND_IN_WAIT_MS);
-  await Promise.race([heldFollowed(), late.done]);
+  const known = await Promise.race([readHeld(), late.done.then(() => false)]);
   late.stop();
   // A file is named once, by its tab when it has one: a tab's text and an earlier hand-in of it
   // that the daemon holds are one file to lose. The daemon names a file by where its links lead.
@@ -121,10 +125,10 @@ export async function beforeEnd(ends: Exclude<QuitEnds, "">, front: () => Promis
     if (!lost.has(at)) lost.set(at, name);
   }
   for (const path of heldFiles()) if (!lost.has(path)) lost.set(path, tildify(path));
-  if (lost.size === 0) return true;
-  await front();
+  if (lost.size === 0 && known) return true;
+  if (!(await front())) return false;
   const { title, confirmLabel } = END_QUESTIONS[ends];
-  return requestConfirm({ title, message: unsavedNote([...lost.values()]), confirmLabel, initialFocus: "cancel", centered: true });
+  return requestConfirm({ title, message: heldNote([...lost.values()], !known), confirmLabel, initialFocus: "cancel", centered: true });
 }
 
 /** Tells the host whether the window has text of its own and whether the daemon holds some, and answers its question before a quit. Returns the stop. */
@@ -138,7 +142,8 @@ export function startQuitFirst(): () => void {
   const tell = () => {
     if (telling || stopped) return;
     const own = hasOwnText();
-    const held = heldFiles().length > 0;
+    // Not knowing what the daemon holds is told as holding some: the host holds a log out then.
+    const held = heldFiles().length > 0 || !heldKnown();
     const word = `${String(own)} ${String(held)}`;
     if (word === told) return;
     told = word;

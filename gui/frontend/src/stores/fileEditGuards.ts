@@ -24,13 +24,13 @@ import { subtreeIds } from "@/lib/lineage";
 import { threadTargets } from "@/lib/threadBatch";
 import { registerCommandGuard } from "./commandGuards";
 import { requestConfirm } from "./confirm";
-import { dirtyEdits, fileEditKeyOfTab, fileEditOf, flushUnsaved, hasEdits, heldFiles } from "./fileEdit";
+import { dirtyEdits, fileEditKeyOfTab, fileEditOf, flushUnsaved, hasEdits, heldFiles, heldKnown } from "./fileEdit";
 import { confirmEndEdits, heldTabs } from "./fileRequest";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { beforeQuit, hasOwnText } from "./quitFirst";
 import { useThreadsStore } from "./threads";
 import { spaceByRef, unheldFirst } from "./unheldGuards";
-import { unsavedNote } from "./unsavedNote";
+import { heldNote } from "./unsavedNote";
 
 /** The tabs that go with these threads when they are archived or removed: their linked tabs, but those that stay. */
 function closedWith(ids: readonly string[]): (tab: Pick<TabEntry, "thread" | "stays">) => boolean {
@@ -181,7 +181,7 @@ export function guardSpaceRemoveCommand(args: Readonly<Record<string, string>>):
  * still held.
  */
 export function guardRestart(args: Readonly<Record<string, string>> = {}): Promise<boolean> | true {
-  if (args.window === "true") return hasOwnText() ? beforeQuit(true, () => Promise.resolve()) : true;
+  if (args.window === "true") return hasOwnText() ? beforeQuit(true, () => Promise.resolve(true)) : true;
   return unheldFirst(() => true, restartEdits);
 }
 
@@ -200,12 +200,14 @@ function restartEdits(): Promise<boolean> | true {
  * The update dialog's Restart now, which is its own question, so the daemon asks none: the
  * unsaved text the daemon still holds after guardRestart (a file no tab has opened since a
  * reload, a removed thread's, another window's) is named, and the restart waits for a yes. True
- * at once when there is none, as this window last heard (stores/fileEdit.ts startUnsavedSync).
+ * at once when there is none, as this window last heard (stores/fileEdit.ts startUnsavedSync); a
+ * list of it that could not be read is not taken for none.
  */
 export function confirmRestartOverHeld(): true | Promise<boolean> {
   const held = heldFiles();
-  if (held.length === 0) return true;
-  return requestConfirm({ title: "Restart Code Foundry?", message: unsavedNote(held), confirmLabel: "Restart", centered: true });
+  const known = heldKnown();
+  if (held.length === 0 && known) return true;
+  return requestConfirm({ title: "Restart Code Foundry?", message: heldNote(held, !known), confirmLabel: "Restart", centered: true });
 }
 
 /** Registers the guards; returns their removal. */

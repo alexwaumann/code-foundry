@@ -17,9 +17,9 @@ import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 import { retitleTab } from "@/shell/host";
 import { useCacheablePage } from "@/shell/pageCache";
-import { forgetPageTexts, heldFollowed, startUnsavedSync, useFileEditStore } from "@/stores/fileEdit";
+import { forgetPageTexts, heldFiles, heldFollowed, heldKnown, startUnsavedSync, useFileEditStore } from "@/stores/fileEdit";
 import { useHealthStore } from "@/stores/health";
-import { fakeUnsaved, handedIn, resetFakeUnsaved } from "@/test/fakeUnsaved";
+import { fakeDaemon, fakeUnsaved, handedIn, resetFakeUnsaved } from "@/test/fakeUnsaved";
 import { takePrimes } from "@/components/page/pagePreload";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
@@ -401,6 +401,20 @@ describe("what the window keeps of a page's typing, to hand in again", () => {
   it("hands in again the text of the tab's own file that the daemon took", async () => {
     await typedThenRestart("file:/w/a.ts", { path: "/w/a.ts", text: "typed", etag: "4:100" }, took("/w/a.ts"));
     await vi.waitFor(() => { expect(handedIn).toEqual([{ path: "/w/a.ts", text: "typed", etag: "4:100~1" }]); });
+  });
+
+  it("marks the file as held as soon as the daemon took the page's hand-in, also when the list of what the daemon holds fails then", async () => {
+    render(view(A, { target: "file:/w/a.ts" }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    await heldFollowed();
+    fakeDaemon.down = true;
+    pageCall.mockImplementationOnce(took("/w/a.ts"));
+    receive(A, { version: 1, type: "cf:view:invoke", id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "4:100" } }, { present: false });
+    await vi.waitFor(() => { expect(posts("response").find((m) => m.id === 1)?.result).toMatchObject({ ok: true }); });
+    await heldFollowed();
+    expect(heldFiles()).toEqual(["/w/a.ts"]);
+    expect(heldKnown()).toBe(false);
   });
 
   it("keeps what the page typed while the daemon was away, which the window held back, and hands it in once one is up", async () => {

@@ -142,7 +142,7 @@ func main() {
 	addDrive(app, window, log)
 	// With dictation.anywhere on, closing the window leaves the app in the menu bar (menubar.go).
 	bar = installMenuBar(app, window, appService, log)
-	quits = &quitGate{emit: func(q quitQuestion) { window.EmitEvent(EventQuit, q) }, quit: app.Quit, wait: quitHeardWait, answerWait: quitAnswerWait, aliveWait: quitAliveWait, reason: quitReason}
+	quits = &quitGate{emit: func(q quitQuestion) { window.EmitEvent(EventQuit, q) }, quit: app.Quit, wait: quitHeardWait, answerWait: quitAnswerWait, endsWait: quitEndsWait, aliveWait: quitAliveWait, reason: quitReason}
 	// A log out, a restart or a shutdown waits for the window while there is unsaved text
 	// (terminate_darwin.go).
 	if err := installTerminate(quits); err != nil {

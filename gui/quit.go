@@ -16,10 +16,12 @@ import (
 //
 // A log out, a restart or a shutdown ends the daemon too, which macOS stops with the rest of the
 // session: then the text the daemon holds goes as well. So while the window has text of its own
-// or the daemon holds some, such a quit is held (NSTerminateLater, terminate_darwin.m) and the
-// window asks once about all of it, as before the daemon restarts; Cancel calls the log out off.
-// "Quit all applications" leaves the daemon running and asks as ⌘Q does, but is held too, as a
-// no would call it off.
+// or the daemon holds some, or the window could not read what it holds, such a quit is held
+// (NSTerminateLater, terminate_darwin.m) and the window asks once about all of it, as before the
+// daemon restarts; Cancel calls the log out off. A window that does not ask in time calls it off
+// too, which keeps the text: ⌘Q stays the way out of a window that hangs. "Quit all
+// applications" leaves the daemon running and asks as ⌘Q does, but is held too, as a no would
+// call it off.
 
 // EventQuit asks the window before the app quits (quitQuestion). The answers are
 // AppService.QuitHeard, QuitFront, QuitStillAsking and QuitAnswered.
@@ -43,6 +45,13 @@ const quitHeardWait = 2 * time.Second
 // waits a second for its pages, so one that stops on the way holds up no quit, relaunch or log
 // out. A question the user is reading is theirs, and is waited for.
 const quitAnswerWait = 3 * time.Second
+
+// quitEndsWait bounds the wait, from when a held quit that ends the daemon's text came, for the
+// window to hear it and ask: at the end of a session the Mac is busy, and the window's question
+// comes later than ⌘Q's. Past it the quit is called off, which keeps the text: macOS itself calls
+// a log out off when an app has not replied after 45 seconds (Daemons and Services Programming
+// Guide, "Terminating Processes").
+const quitEndsWait = 10 * time.Second
 
 // quitAliveWait bounds the wait for the window's word that it still asks (QuitStillAsking, every
 // second) while a held quit waits for the user: a window whose script died with the question on
@@ -90,10 +99,11 @@ type quitGate struct {
 	// dispatch queue, which then waits for the reply. A yes runs Wails's own method there, which
 	// asks shouldQuit: it does so through passing.
 	reply func(quit bool)
-	// wait bounds the wait to be heard, answerWait the wait after it, and aliveWait the wait
-	// between the window's words while it asks about a held quit (quitHeardWait, quitAnswerWait,
-	// quitAliveWait). All are Go timers, so that a main thread that is stuck stops none of them.
-	wait, answerWait, aliveWait time.Duration
+	// wait bounds the wait to be heard, answerWait the wait after it, endsWait both for a held
+	// quit that ends the daemon's text, and aliveWait the wait between the window's words while it
+	// asks about a held quit (quitHeardWait, quitAnswerWait, quitEndsWait, quitAliveWait). All are
+	// Go timers, so that a main thread that is stuck stops none of them.
+	wait, answerWait, endsWait, aliveWait time.Duration
 
 	mu sync.Mutex
 	// asks is the window's last word: it has text that only it or a page has.
@@ -116,14 +126,15 @@ type quitGate struct {
 
 // quitAsk is one question out to the window: heard once it reached the window, asking once the
 // window asks the user, alive each time the window says it still does. held: the quit is held,
-// and the answer is a reply; ends is what the held quit ends (quitQuestion.Ends), and endsAsked
-// whether the question out asks about that.
+// and the answer is a reply; ends is what the held quit ends (quitQuestion.Ends), endsAsked
+// whether the question out asks about that, and endsSince when the held quit that ends it came.
 type quitAsk struct {
 	heard, asking chan struct{}
 	alive         chan struct{}
 	held          bool
 	ends          string
 	endsAsked     bool
+	endsSince     time.Time
 }
 
 // shouldQuit is the app's ShouldQuit, and is asked before the window closes: true lets the quit
@@ -157,6 +168,9 @@ func (q *quitGate) holds(reason uint32) bool {
 		// question about the daemon's text on its yes (letGo). AppKit asks nothing more while a
 		// quit is held, so no second one comes here.
 		a.held, a.ends = true, ends
+		if ends != "" {
+			a.endsSince = time.Now()
+		}
 		return true
 	}
 	if q.through > 0 {
@@ -193,26 +207,22 @@ func (q *quitGate) ask(question quitQuestion) bool {
 // start sends `question` to the window, with q.mu held, and bounds it.
 func (q *quitGate) start(question quitQuestion, held bool) {
 	a := &quitAsk{heard: make(chan struct{}), asking: make(chan struct{}), alive: make(chan struct{}, 1), held: held, ends: question.Ends, endsAsked: question.Ends != ""}
+	if held && question.Ends != "" {
+		a.endsSince = time.Now()
+	}
 	q.asking = a
 	go q.emit(question)
 	go q.wait4(a)
 }
 
 // wait4 bounds the question `a`: the window that does not hear it, or heard it and neither
-// answers nor asks, holds nothing up, and the quit goes. Once the window asks, the user's answer
-// is waited for; a held quit stops waiting when the window stops saying that it still asks, and
-// is called off. An answer that came meanwhile has ended a, and each answer here does nothing.
+// answers nor asks, holds nothing up, and the quit goes. A held quit that ends the daemon's text
+// waits longer (endsWait), and is then called off, which keeps that text. Once the window asks,
+// the user's answer is waited for; a held quit stops waiting when the window stops saying that it
+// still asks, and is called off. An answer that came meanwhile has ended a, and each answer here
+// does nothing.
 func (q *quitGate) wait4(a *quitAsk) {
-	select {
-	case <-a.heard:
-	case <-time.After(q.wait):
-		q.answer(a, true)
-		return
-	}
-	select {
-	case <-a.asking:
-	case <-time.After(q.answerWait):
-		q.answer(a, true)
+	if !q.waitFor(a, a.heard, q.wait) || !q.waitFor(a, a.asking, q.answerWait) {
 		return
 	}
 	for {
@@ -228,6 +238,40 @@ func (q *quitGate) wait4(a *quitAsk) {
 			return
 		}
 	}
+}
+
+// waitFor waits up to `wait` for `c` of the question `a`, and whether it came. When it does not,
+// the quit goes, unless it is held and ends the daemon's text, which a log out that joined the
+// question may make it meanwhile (holds): that one waits on until endsWait from when it came, and
+// is then called off.
+func (q *quitGate) waitFor(a *quitAsk, c chan struct{}, wait time.Duration) bool {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-c:
+		return true
+	case <-timer.C:
+	}
+	since, ends := q.endsSince(a)
+	if !ends {
+		q.answer(a, true)
+		return false
+	}
+	timer.Reset(time.Until(since.Add(q.endsWait)))
+	select {
+	case <-c:
+		return true
+	case <-timer.C:
+		q.answer(a, false)
+		return false
+	}
+}
+
+// endsSince is whether `a` ends a held quit that ends the daemon's text, and when that came.
+func (q *quitGate) endsSince(a *quitAsk) (time.Time, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return a.endsSince, a.held && a.ends != ""
 }
 
 // isHeld is whether `a` ends a held quit, which can become so after it was asked (holds).
@@ -275,9 +319,11 @@ func (q *quitGate) shuttingDown() {
 func (q *quitGate) heard() { q.mark(func(a *quitAsk) chan struct{} { return a.heard }) }
 
 // questioned is the window's word that it asks the user: its answer may take a question's time.
-func (q *quitGate) questioned() {
+// False when no question is out, as when the window comes to it after its quit was called off
+// or went: it then asks nothing.
+func (q *quitGate) questioned() bool {
 	q.mark(func(a *quitAsk) chan struct{} { return a.heard })
-	q.mark(func(a *quitAsk) chan struct{} { return a.asking })
+	return q.mark(func(a *quitAsk) chan struct{} { return a.asking })
 }
 
 // stillAsking is the window's word, every second while its question is on screen, that it can
@@ -293,18 +339,21 @@ func (q *quitGate) stillAsking() {
 	}
 }
 
-// mark closes one of the question's channels, once.
-func (q *quitGate) mark(of func(*quitAsk) chan struct{}) {
+// mark closes one of the question's channels, once, and says whether a question is out.
+func (q *quitGate) mark(of func(*quitAsk) chan struct{}) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if a := q.asking; a != nil {
-		c := of(a)
-		select {
-		case <-c:
-		default:
-			close(c)
-		}
+	a := q.asking
+	if a == nil {
+		return false
 	}
+	c := of(a)
+	select {
+	case <-c:
+	default:
+		close(c)
+	}
+	return true
 }
 
 // answered is the window's answer: true quits the app, false keeps it.
@@ -339,7 +388,7 @@ func (q *quitGate) letGo(a *quitAsk, quit bool) {
 		// The yes was to ⌘Q's question or a relaunch's, which leave the daemon running: what
 		// the held quit ends, the daemon's text with it, is asked about before it goes.
 		if b := q.asking; b != nil {
-			b.held, b.ends = true, a.ends
+			b.held, b.ends, b.endsSince = true, a.ends, time.Now()
 		} else {
 			q.start(quitQuestion{Asks: true, Ends: a.ends}, true)
 		}

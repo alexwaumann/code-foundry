@@ -97,9 +97,14 @@ interface FileEditState {
    * gains or loses its text, never as the user types.
    */
   held: Readonly<Record<string, string>>;
+  /**
+   * Whether `held` is what the daemon holds: false until a list of it came in, and after a read
+   * of it that failed. Unknown is never taken for nothing held: a log out asks then.
+   */
+  heldKnown: boolean;
 }
 
-export const useFileEditStore = create<FileEditState>()(() => ({ sessions: {}, held: {} }));
+export const useFileEditStore = create<FileEditState>()(() => ({ sessions: {}, held: {}, heldKnown: false }));
 
 /** A tab's session key: the panel key of its thread ("" for none) and the File tab's seam id (its path). */
 export function fileEditKey(panelKey: string, tabId: string): string {
@@ -131,30 +136,53 @@ export function useHeld(...paths: readonly string[]): boolean {
   return useFileEditStore((s) => paths.some((p) => p !== "" && s.held[p] !== undefined));
 }
 
+/** A file as markHeld takes it: where its links lead and its path, either "" when not known. */
+interface HeldFile {
+  real: string;
+  path: string;
+}
+
+/** `held` with `file` marked as having unsaved text in the daemon, or not; `held` itself when it already says so. */
+function withMark(held: Readonly<Record<string, string>>, file: HeldFile, on: boolean): Readonly<Record<string, string>> {
+  const real = file.real || file.path;
+  const flips = [file.real, file.path].filter((p) => p !== "" && (held[p] !== undefined) !== on);
+  if (flips.length === 0) return held;
+  return on ? { ...held, ...Object.fromEntries(flips.map((p) => [p, real])) } : Object.fromEntries(Object.entries(held).filter(([p]) => !flips.includes(p)));
+}
+
+/** How many marks the window made (markHeld), and those made while a list of what the daemon holds was out: a list says what was held when it was asked, and these came after (refreshHeld). */
+let marks = 0;
+const marksSinceList: { n: number; file: HeldFile; on: boolean }[] = [];
+/** How many lists of what the daemon holds are out. */
+let listsOut = 0;
+
 /**
  * Marks a file as having unsaved text in the daemon, or not, by where its links lead and by its
- * path (either may be "": left out).
+ * path (either may be "": left out): at once, as the daemon answered a hand-in, a save or a drop,
+ * so that a list of it that fails or comes late does not lose what was handed in a moment ago.
  */
-function markHeld(file: { real: string; path: string }, on: boolean): void {
-  const real = file.real || file.path;
+function markHeld(file: HeldFile, on: boolean): void {
+  marks += 1;
+  if (listsOut > 0) marksSinceList.push({ n: marks, file, on });
   useFileEditStore.setState((s) => {
-    const flips = [file.real, file.path].filter((p) => p !== "" && (s.held[p] !== undefined) !== on);
-    if (flips.length === 0) return s;
-    const held = on
-      ? { ...s.held, ...Object.fromEntries(flips.map((p) => [p, real])) }
-      : Object.fromEntries(Object.entries(s.held).filter(([p]) => !flips.includes(p)));
-    return { held };
+    const held = withMark(s.held, file, on);
+    return held === s.held ? s : { held };
   });
 }
 
 /** A session's file, as markHeld takes it. */
-function heldFile(s: Pick<FileEdit, "path" | "where">): { real: string; path: string } {
+function heldFile(s: Pick<FileEdit, "path" | "where">): HeldFile {
   return { real: s.where.realPath, path: s.path };
 }
 
 /** The files the daemon holds unsaved text of, as this window last heard, each once (where its links lead). */
 export function heldFiles(): string[] {
   return [...new Set(Object.values(useFileEditStore.getState().held))].sort();
+}
+
+/** Whether heldFiles is what the daemon holds, as far as the window can tell: false while a list of it could not be read. */
+export function heldKnown(): boolean {
+  return useFileEditStore.getState().heldKnown;
 }
 
 function session(key: string): FileEdit | undefined {
@@ -1168,23 +1196,48 @@ export function canSaveFile(): boolean {
   return focusedEdit() !== null || pageSaveInFront() !== null;
 }
 
-/** Which files the daemon holds unsaved text of, again (the window came back, the daemon did). */
+/** How many lists of what the daemon holds were asked for, which of them came in last, and the last of them that failed. */
+let lists = 0;
+let listLanded = 0;
+let listFailed = 0;
+
+/**
+ * Which files the daemon holds unsaved text of, again (the window came back, the daemon did). A
+ * list says what was held when it was asked: what the window marked since goes over it, and one
+ * that comes in after a list asked later is dropped. One that fails leaves the window not knowing.
+ */
 async function refreshHeld(): Promise<void> {
   // What the list can say of a page's text: only of one that the daemon took before it was asked.
   const pid = useHealthStore.getState().health?.pid ?? null;
   const asked = answers;
-  let files: UnsavedFile[];
+  lists += 1;
+  const n = lists;
+  const since = marks;
+  listsOut += 1;
+  let files: UnsavedFile[] | null = null;
   try {
     files = await listUnsaved(getUiContext());
   } catch {
+    // Not known, which is never "nothing held".
+  }
+  listsOut -= 1;
+  const later = marksSinceList.filter((m) => m.n > since);
+  if (listsOut === 0) marksSinceList.length = 0;
+  if (n < listLanded) return;
+  if (files === null) {
+    listFailed = Math.max(listFailed, n);
+    useFileEditStore.setState({ heldKnown: false });
     return;
   }
-  const held: Record<string, string> = {};
+  listLanded = n;
+  const listed: Record<string, string> = {};
   for (const f of files) {
-    held[f.path] = f.path;
-    if (f.asked) held[f.asked] = f.path;
+    listed[f.path] = f.path;
+    if (f.asked) listed[f.asked] = f.path;
   }
-  useFileEditStore.setState({ held });
+  let held: Readonly<Record<string, string>> = listed;
+  for (const m of later) held = withMark(held, m.file, m.on);
+  useFileEditStore.setState({ held, heldKnown: n > listFailed });
   if (pid !== null && pid === (useHealthStore.getState().health?.pid ?? null)) forgetLetGo(files, pid, asked);
 }
 
@@ -1213,6 +1266,14 @@ export function heldChanged(): void {
 /** Once the window has heard what the daemon holds after the last change it was told of (heldChanged). */
 export async function heldFollowed(): Promise<void> {
   while (following) await following;
+}
+
+/** Reads what the daemon holds again (heldChanged), and once that is answered, whether a list asked for after this call came in. */
+export async function readHeld(): Promise<boolean> {
+  const from = lists;
+  heldChanged();
+  await heldFollowed();
+  return listLanded > from;
 }
 
 /**
@@ -1300,8 +1361,12 @@ export function keepPageText(tabId: string, file: string, given: object): void {
   windowOnlyMoved();
 }
 
-/** What came of the file.edit, file.write or file.discard with `given` of the page in `tabId`. */
+/**
+ * What came of the file.edit, file.write or file.discard with `given` of the page in `tabId`. A
+ * hand-in that the daemon took marks its file as held at once, as the window's own editor's does.
+ */
 export function pageTextAnswered(tabId: string, command: string, given: object, result: { ok: boolean; code?: string; data?: unknown }): void {
+  if (command === "file.edit" && result.ok) pageTextTaken(given, result.data);
   const kept = pageTexts.get(tabId);
   if (!kept || !namesFile(given, kept.file)) return;
   try {
@@ -1333,6 +1398,17 @@ function answered(tabId: string, kept: PageText, command: string, given: object,
   // Typed back to the file's own, which holds nothing.
   if (!isTextEtag(etag)) pageTexts.delete(tabId);
   else Object.assign(kept, { etag, pid: useHealthStore.getState().health?.pid ?? null, heard: ++answers, real: typeof path === "string" ? path : "" });
+}
+
+/**
+ * A page's hand-in of `given` that the daemon took, answered with `data`: the file is held now,
+ * or held no longer when the text was typed back to the file's own.
+ */
+function pageTextTaken(given: object, data: unknown): void {
+  const { path, base = "" } = given as PageArgs;
+  const { etag, path: real } = (data ?? {}) as { etag?: unknown; path?: unknown };
+  if (typeof path !== "string" || path === "" || typeof base !== "string" || typeof etag !== "string") return;
+  markHeld({ real: typeof real === "string" ? real : "", path: resolvePath(base, path) }, isTextEtag(etag));
 }
 
 /** The user saved or dropped the daemon's text of `path`, or let go of what the page in `tabId` had alone: it does not come back. */
@@ -1375,6 +1451,7 @@ function handInPageAgain(tabId: string): Promise<void> {
   const run = (async () => {
     try {
       const { etag, path } = await handInPageText(getUiContext(), { path: kept.file, base: "" }, kept.text, kept.etag);
+      pageTextTaken({ path: kept.file }, { etag, path });
       if (pageTexts.get(tabId) !== kept) return;
       if (isTextEtag(etag)) Object.assign(kept, { etag, pid, heard: ++answers, real: path });
       else pageTexts.delete(tabId);
