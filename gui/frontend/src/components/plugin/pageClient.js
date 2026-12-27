@@ -794,6 +794,36 @@
   function refusePrefetch(error) {
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
+  // The control that the user's last press or key in the page was on. A window dialog that it
+  // opened gives it the keyboard back as it closes, as a dialog's trigger has it in the app: WebKit
+  // does not focus a button that is clicked, so the press says which one it was.
+  /** @type {HTMLElement | null} */
+  let pressedOn = null;
+  /** @param {Event} e */
+  const pressed = (e) => {
+    if (!e.isTrusted || !(e.target instanceof Element)) return;
+    const at = e.target.closest("button, a[href], input, select, textarea, [role=button], [tabindex]");
+    pressedOn = at instanceof HTMLElement ? at : null;
+  };
+  addEventListener("pointerdown", pressed, true);
+  addEventListener("keydown", pressed, true);
+  /** @param {HTMLElement | null} opener */
+  function giveBack(opener) {
+    if (!opener) return;
+    // Only into a page that has the keyboard, and only where nothing else in it has the focus.
+    const focus = () => {
+      if (opener.isConnected && (document.activeElement === null || document.activeElement === document.body)) opener.focus({ preventScroll: true });
+    };
+    if (document.hasFocus()) {
+      focus();
+      return;
+    }
+    // The app gives the keyboard back as the dialog closes, which may come just after its answer.
+    addEventListener("focus", focus, { once: true });
+    setTimeout(() => {
+      removeEventListener("focus", focus);
+    }, 1000);
+  }
   const client = {
     onFind: find.onFind,
     // Asked for at any time, also before the first snapshot.
@@ -803,7 +833,12 @@
         /** @param {import("../../pagelib/view").WindowDialog} spec @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
         open(spec, initial = {}, options) {
           const { args, failure: wrong } = common.checked("dialogs.open", { spec, initial }, options, limits.invokeArgs);
-          return wrong ? Promise.resolve(wrong) : call("dialog", "dialogs.open", args, options?.signal);
+          if (wrong) return Promise.resolve(wrong);
+          const opener = pressedOn;
+          return call("dialog", "dialogs.open", args, options?.signal).then((result) => {
+            giveBack(opener);
+            return result;
+          });
         },
       }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */

@@ -240,10 +240,10 @@ declare module "@cf/ui" {
       children: ReactNode;
       className?: string;
   }): import("react").JSX.Element;
-  export function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>): React.JSX.Element;
+  export function Popover({ open, defaultOpen, onOpenChange, ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>): React.JSX.Element;
   export function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>): React.JSX.Element;
   export function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>): React.JSX.Element;
-  export function PopoverContent({ className, align, sideOffset, alignOffset, collisionPadding, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>): React.JSX.Element;
+  export function PopoverContent({ className, align, sideOffset, alignOffset, collisionPadding, onCloseAutoFocus, onFocusOutside, onInteractOutside, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>): React.JSX.Element;
   /**
    * shadcn's Progress (new-york). Without a `value` (null or undefined, Radix's
    * indeterminate state) the indicator is a third-wide bar sliding across the track

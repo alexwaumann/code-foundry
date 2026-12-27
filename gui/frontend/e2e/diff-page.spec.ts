@@ -4,7 +4,7 @@ import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 import { diffButton, openPrPageBeside, pageIn } from "./prPages";
 import { PR_PANE } from "./shell-pages";
-import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
+import { diffTab, seedBeside, setPaneSize, stripTabs } from "./shell-surfaces";
 
 /**
  * e2e/diff-viewer.spec.ts and e2e/pr-diff-tab.spec.ts, the originals of the Diff tabs, against
@@ -171,6 +171,45 @@ test("the list follows its pane's own width, not the window's, and keeps the fil
 
   await setPanelWidth(page, 760);
   await expect.poll(() => layout(page)).toBe("rail");
+});
+
+test("in a narrow pane the sides keep a few letters of their names, and their list stays inside the page", async ({ page }) => {
+  await openDiff(page, 200);
+  const names = viewer(page).locator(".bar .side .name");
+  await expect(names).toHaveCount(2);
+  for (const name of await names.all()) expect((await box(name)).width).toBeGreaterThanOrEqual(20);
+  await viewer(page).getByRole("button", { name: /^Old side:/ }).click();
+  const sides = viewer(page).locator(".sides");
+  await expect(sides.getByRole("option").filter({ hasText: "Working tree" })).toBeVisible();
+  const inside = await sides.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+  });
+  expect(inside).toBe(true);
+});
+
+test("a side's list closes when the page loses the keyboard: a press elsewhere in the app, or its tab left", async ({ page }) => {
+  await builtIn(page);
+  await seedBeside("s-1", [diffTab("s-1"), { id: "t-usage", kind: "usage", title: "Usage" }]);
+  await openShellApp(page);
+  await expect(list(page)).toBeVisible();
+  const sides = viewer(page).locator(".sides");
+  const oldSide = viewer(page).getByRole("button", { name: /^Old side:/ });
+  await oldSide.click();
+  await expect(sides).toBeVisible();
+  const prompt = threadPrompt(page);
+  await prompt.click();
+  await expect(sides).toHaveCount(0);
+  // Closed so, the list gives its trigger no focus, which would take the keyboard back.
+  await expect(prompt).toBeFocused();
+
+  await oldSide.click();
+  await expect(sides).toBeVisible();
+  const tabs = stripTabs(paneOf(page, "p-2"));
+  await tabs.nth(1).click();
+  await tabs.first().click();
+  await expect(list(page)).toBeVisible();
+  await expect(sides).toHaveCount(0);
 });
 
 test("a long list is virtualized and scrolls inside itself, in both layouts", async ({ page }) => {
@@ -387,6 +426,20 @@ test("a pull request's diff opens beside its tab, a second open shows that one, 
   await page.mouse.wheel(0, 400);
   await expect.poll(() => code.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   expect(await box(viewerShown.locator("header"))).toEqual(header);
+});
+
+test("Review's button has the keyboard again when the app's dialog that it opened closes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await builtIn(page);
+  await diffButton(await openPrPageBeside(page, PR, 760)).click();
+  const review = (await pageIn(page, PR_PANE)).locator("button.review");
+  // A click does not focus a button in WebKit: the press tells the page which one opened the dialog.
+  await review.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(review).toBeFocused();
+  await expect.poll(() => review.evaluate(() => document.hasFocus())).toBe(true);
 });
 
 test("a pull request's diff switched to the original takes the whole pane, and switches back", async ({ page }) => {

@@ -143,7 +143,25 @@ static void tellMissing(WKWebView *view, NSString *url);
 - (void)paintCanvas:(NSString *)surface;
 @end
 
+static BOOL hasKeyboard(NSView *view);
+static void deliver(CFPageView *view, NSDictionary *packet);
+
 @implementation CFPageView
+// The keyboard went from the page to something else in the window: the page hears that it lost it to
+// the app (pageHost.js), and its popovers close, as one in the app does then (components/ui/popover.tsx).
+// The user going to another app takes the window's key status and leaves the page first responder, so
+// nothing closes then. Nor once the page has left the window: it is closing.
+- (BOOL)resignFirstResponder {
+    BOOL resigned = [super resignFirstResponder];
+    if (resigned && self.window.isKeyWindow) {
+        // The next responder is made first once this has returned.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.window.isKeyWindow && !hasKeyboard(self)) deliver(self, @{@"type":@"left"});
+        });
+    }
+    return resigned;
+}
+
 // Draw the app's surface (#rrggbb) behind a direct document. Its own canvas is
 // transparent, so the document needs no background on html, which would stop
 // one on body from filling the view (internal/preview/paint.go).

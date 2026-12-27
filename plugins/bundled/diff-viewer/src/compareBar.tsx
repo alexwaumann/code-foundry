@@ -71,7 +71,7 @@ function SidePicker(props: PickerProps) {
   const [open, setOpen] = useState(false);
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button variant="outline" size="sm" className="side" aria-label={`${props.label}: ${props.name}`}><span className="name">{props.name}</span><ChevronDown /></Button></PopoverTrigger>
-    <PopoverContent className="sides"><Choices {...props} onPick={(side) => { setOpen(false); props.onPick(side); }} /></PopoverContent>
+    <PopoverContent className="sides" collisionPadding={8}><Choices {...props} onPick={(side) => { setOpen(false); props.onPick(side); }} /></PopoverContent>
   </Popover>;
 }
 
@@ -93,7 +93,7 @@ export function CompareBar({ projectId, base, head, names, wide, look, onSides, 
     <SidePicker label="Old side" projectId={projectId} value={base} name={names.base} mergeBase={names.mergeBase} onPick={(side) => onSides(side, head)} />
     <IconButton icon={ArrowLeft} label="Swap sides" onClick={() => onSides(head, base)} />
     <SidePicker label="New side" projectId={projectId} value={head} name={names.head} mergeBase={names.mergeBase} onPick={(side) => onSides(base, side)} />
-    {onAll && <Button variant="ghost" size="xs" onClick={onAll}>All changes</Button>}
+    {onAll && <Button variant="ghost" size="xs" className="all" onClick={onAll}><span className="name">All changes</span></Button>}
     <span className="space" />
     {wide ? <Layout look={look} /> : <LayoutMenu look={look} />}
   </div>;

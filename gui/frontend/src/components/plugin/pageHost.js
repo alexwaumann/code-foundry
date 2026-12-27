@@ -5,7 +5,7 @@
   // Capture the host's one-use document URL before author code. Neither a
   // queued response nor a late event may cross a WKWebView navigation.
   const documentURL = location.href;
-  /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown }} Delivery */
+  /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown } | { type: "left" }} Delivery */
   /** @typedef {{ type: string }} RequestEnvelope */
   const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void, leave: () => Promise<void> }} */ (/** @type {unknown} */ (window));
   /** @param {string} type @param {object} [fields] */
@@ -180,6 +180,10 @@
       case "post":
         if (preview) window.postMessage(packet.data, location.origin);
         else client?.postMessage(packet.data);
+        break;
+      case "left":
+        // The keyboard went elsewhere in the app: the page's popovers close (components/ui/popover.tsx).
+        dispatchEvent(new Event("cf-keyboard-left"));
         break;
     }
   };

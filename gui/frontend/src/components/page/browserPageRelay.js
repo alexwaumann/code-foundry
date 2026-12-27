@@ -21,6 +21,8 @@
   const stop = method(Event.prototype, "stopImmediatePropagation");
   const prevent = method(Event.prototype, "preventDefault");
   const portPost = method(MessagePort.prototype, "postMessage");
+  const dispatch = method(EventTarget.prototype, "dispatchEvent");
+  const PlainEvent = Event;
   const portStart = method(MessagePort.prototype, "start");
   const focus = method(HTMLElement.prototype, "focus");
   const stringify = JSON.stringify;
@@ -133,6 +135,8 @@
       entry = packet.backwards ? last : first;
       apply(focus, entry, [{ preventScroll: true }]);
     } else if (packet?.cfHost === "post" && client) apply(portPost, client, [packet.data]);
+    // The keyboard went elsewhere in the app: the page's popovers close (components/ui/popover.tsx).
+    else if (packet?.cfHost === "left") apply(dispatch, window, [new PlainEvent("cf-keyboard-left")]);
   }, true);
 
   // A file of the package that did not load, which the window's scheme handler tells of.
