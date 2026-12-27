@@ -257,6 +257,20 @@ test("cmd+Z and shift+cmd+Z undo and redo in the editor, and the dot and Unsaved
   await expect(dot(page)).toBeVisible();
 });
 
+// Which presses it takes: src/pagelib/code/pressBelow.test.ts.
+test("a click below the last line puts the caret at the end of the text", async ({ page }) => {
+  await typed(page);
+  await line(page, 2).click();
+  await page.keyboard.press("Home");
+  // The file ends with a newline, after which the editor has an empty last line.
+  const last = await line(page, 3).boundingBox();
+  if (!last) throw new Error("the last line is not drawn");
+  await page.mouse.click(last.x + 40, last.y + last.height + 60);
+  await page.keyboard.type("x");
+  await expect(line(page, 3)).toHaveText("x");
+  await expect(line(page, 2)).toHaveText("host = \"a\"");
+});
+
 // How the page hands its text in when asked, and how long a close waits: src/pagelib/useUnsavedText.test.tsx
 // and src/shell/surfaces/panel.test.tsx.
 test("a close right after typing has the text handed in first, and asks about it with Save", async ({ page }) => {
