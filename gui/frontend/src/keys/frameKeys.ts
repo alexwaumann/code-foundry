@@ -44,7 +44,9 @@ const FRAME_VIEW_CHORDS: ReadonlySet<string> = new Set(
  * The commands a frame's chord may run, besides pane.focus <direction>: each only changes what
  * the window shows (which page, sheet, thread, tab or pane is in front), takes no argument the
  * page could choose, and moves nothing the daemon keeps but the layout. tab.close only under
- * tabCloseAllowed.
+ * tabCloseAllowed. thread.new opens the project picker, and only the user's own send in the
+ * composer makes a thread. tab.reopen brings back what the user closed; a terminal's tab comes
+ * back as a fresh shell where the closed one started, which runs nothing the page chose.
  */
 export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "view.back",
@@ -67,6 +69,9 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "tab.focus previous",
   "pane.fullscreen",
   "tab.close",
+  "tab.reopen",
+  "thread.diff",
+  "thread.new",
 ]);
 
 /** What Escape may run besides nothing: back out of a subagent's view. */
