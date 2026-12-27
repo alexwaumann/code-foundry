@@ -151,6 +151,21 @@ test("Enter on a row opens its pull request in the page's pane, shown", async ({
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveText(`#${number}`);
   const detail = await pageIn(page, "p-1");
   await expect(detail.locator(".detail-nav .diff")).toBeVisible();
+  // The user's own key opened it: its page takes the keyboard from the list it covers.
+  await expect.poll(() => detail.locator("body").evaluate(() => document.hasFocus())).toBe(true);
+});
+
+test("the sidebar's Pull Requests row gives the page it shows the keyboard, its keys at once", async ({ page }) => {
+  await nativePages(page);
+  await openLayout(page, paneNode("p-1", [threadTab("s-1")]), "p-1");
+  await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
+  await page.getByTestId("nav-pullrequests").click();
+  const frame = await pageIn(page, "p-1");
+  await expect(rows(frame).first()).toBeVisible();
+  await expect.poll(() => frame.locator("body").evaluate(() => document.hasFocus())).toBe(true);
+  // The page had the keyboard before its rows were drawn: the first arrow puts its cursor on the first.
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(frame).first()).toBeFocused();
 });
 
 test("a plugin chosen for the Pull Requests page draws it in place of the app's own", async ({ page }) => {

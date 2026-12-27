@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { mockPost, placeInPane, resetMock, SHOWN_PAGE } from "./fixtures";
+import { mockPost, placeInPane, resetMock, SHOWN_PAGE, threadPrompt } from "./fixtures";
 import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 import { diffButton, openPrPageBeside, pageIn } from "./prPages";
@@ -96,6 +96,19 @@ const cursorInView = (page: Page) =>
 test.beforeEach(async ({ page }) => {
   await resetMock();
   await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("⇧⌘D in a thread shows its diff with the keyboard in the page", async ({ page }) => {
+  await builtIn(page);
+  await seedLayout(paneNode("p-1", [threadTab("s-1")]), "p-1");
+  await openShellApp(page);
+  const prompt = threadPrompt(page);
+  await prompt.click();
+  await page.keyboard.press("Meta+Shift+d");
+  await expect(list(page)).toBeVisible();
+  // The diff's tab is new: its page took the keyboard though its document was mounted again as the tab settled.
+  await expect.poll(() => viewer(page).locator("body").evaluate(() => document.hasFocus())).toBe(true);
+  await expect(prompt).not.toBeFocused();
 });
 
 /** Picks an item of a tab's menu. */
