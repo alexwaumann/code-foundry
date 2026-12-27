@@ -17,6 +17,8 @@ vi.mock("@/stores/settings", async (orig) => {
 
 const { Dialog } = await import("@/components/ui/dialog");
 const { SettingsPage } = await import("@/components/settings/SettingsPage");
+// What Ember adds to the settings, as its entry does when the app loads it.
+await import("../register");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useViewsStore } = await import("@/stores/views");
 

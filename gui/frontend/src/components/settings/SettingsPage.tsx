@@ -1,9 +1,8 @@
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
-import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { Bell, GitBranch, Keyboard, Mic, Palette, PanelsTopLeft, Search, Settings2, SlidersHorizontal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, Settings2, TriangleAlert, X } from "lucide-react";
 import { FinderIcon } from "@/components/icons/AppIcon";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
-import { Flame } from "@/ember";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
@@ -11,7 +10,6 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { SheetHeader } from "@/components/window/SheetHeader";
 import { tildify } from "@/lib/path";
 import { cn } from "@/lib/utils";
-import { useEmberEnabled } from "@/ember/state";
 import { runCommand } from "@/stores/commands";
 import { loadSettingsSchema, useSettingsStore } from "@/stores/settings";
 import { closeSettings, setSettingsPage, useViewsStore } from "@/stores/views";
@@ -19,29 +17,11 @@ import { guiPages } from "./guiPages";
 import { KeybindingsPage } from "./KeybindingsPage";
 import { pageSections, queryWords, searchGuiPages, searchSectionRows, searchSettings, settingsPages, type SearchResult } from "./model";
 import { PageHead } from "./PageHead";
+import { pageIcons } from "./pageIcons";
 import { SearchResults } from "./SearchResults";
 import { SettingsSection } from "./SectionCard";
 import { pageEnds } from "./sectionBodies";
 import { sectionRowSearch } from "./sectionLinks";
-
-function FlameNavIcon({ className }: { className?: string }) {
-  const enabled = useEmberEnabled();
-  return <Flame state="idle" size="nav" still asleep={!enabled} className={className} />;
-}
-
-/** The nav's icon per page id; a page without one gets a generic gear. Ember's is its flame. */
-const pageIcons: Readonly<Partial<Record<string, LucideIcon | ComponentType<{ className?: string }>>>> = {
-  general: SlidersHorizontal,
-  appearance: Palette,
-  layout: PanelsTopLeft,
-  notifications: Bell,
-  dictation: Mic,
-  source: GitBranch,
-  keybindings: Keyboard,
-  advanced: Wrench,
-  ember: FlameNavIcon,
-  ...Object.fromEntries(guiPages.map((g) => [g.page.id, g.icon])),
-};
 
 /** Pages drawn by a component of their own, by id; the rest are section cards of fields. */
 const customPages: Readonly<Partial<Record<string, (p: { schema: SettingsSchemaView; page: SettingPageView; section?: string | null }) => React.JSX.Element>>> = {
