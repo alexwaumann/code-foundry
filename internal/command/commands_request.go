@@ -86,11 +86,13 @@ func RegisterRequest(r *Registry, b RequestBackend) error {
 			},
 		},
 		Command{
-			Name:      "request.answer",
-			JSON:      reflect.TypeFor[pageapi.UserRequest](),
-			NoPalette: true,
-			NoIndex:   true,
-			Title:     "Answer Request",
+			Name: "request.answer",
+			// Allows or denies a request.
+			AnswersForUser: true,
+			JSON:           reflect.TypeFor[pageapi.UserRequest](),
+			NoPalette:      true,
+			NoIndex:        true,
+			Title:          "Answer Request",
 			Description: "Answer what a thread asked for: allow it once, allow the same thing for the rest of the thread, or deny it. " +
 				"Only for the app or a CLI outside a thread.",
 			Category:     "Request",

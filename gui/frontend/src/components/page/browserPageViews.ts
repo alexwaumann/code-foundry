@@ -19,6 +19,9 @@ import type { Port } from "./pagePort";
  *   blocks it, and an action, a read or a fetch within two seconds of input in it. Its slot gives
  *   it the keyboard only right after Tab in the shell; the shell gives it too (`return`: the user
  *   went to its tab, or a find bar over it closed).
+ * - A chord it posts runs as the user's only when the relay saw the user press those keys in it
+ *   just before, as pageHost.js and the window vouch for one (keys/frameKeys.ts). cmd held alone
+ *   in it shows the thread numbers, as the window tells of it.
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
  */
@@ -26,6 +29,8 @@ import type { Port } from "./pagePort";
 const PREFIX = "/__cf-pages/";
 /** The input that a page's action may come within (pageview_darwin.m). */
 const GESTURE_MS = 2000;
+/** The key press that a chord the page posts may come within, to run as the user's (pageview_darwin.m). */
+const CHORD_MS = 1000;
 /** The message types that come with the input they followed, and how long a message may be (pageHost.js). */
 const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord",
   "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
@@ -75,9 +80,12 @@ export function installBrowserPageViews(): void {
   const docs = new Map<string, Doc>();
   // `input`: the message is one that comes with the input it followed, as the window gives it
   // only those (pageview_darwin.m: tellShell); any other has none, also while the page is present.
-  const tell = (doc: Doc, packet: Record<string, unknown>, present = false, input = false) => {
+  // `chord`: the relay saw the user press the chord the page posted, and a key went to the page
+  // within CHORD_MS (pageview_darwin.m).
+  const tell = (doc: Doc, packet: Record<string, unknown>, present = false, input = false, chord = false) => {
     const press = present && input && doc.input > 0 ? doc.input : 0;
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press, key: performance.now() - doc.typed < GESTURE_MS } }));
+    const typed = performance.now() - doc.typed;
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press, key: typed < GESTURE_MS, chord: present && chord && typed < CHORD_MS } }));
   };
   const fail = (doc: Doc, reason: string) => {
     close(doc);
@@ -241,7 +249,7 @@ export function installBrowserPageViews(): void {
     tab.backwards = e.shiftKey;
   }, true);
 
-  window.addEventListener("message", (e: MessageEvent<{ cfRelay?: unknown; type?: unknown; json?: unknown; url?: unknown; pointer?: unknown; pressed?: unknown } | null>) => {
+  window.addEventListener("message", (e: MessageEvent<{ cfRelay?: unknown; type?: unknown; json?: unknown; url?: unknown; pointer?: unknown; pressed?: unknown; chord?: unknown; cmd?: unknown } | null>) => {
     const doc = [...docs.values()].find((d) => d.frame.contentWindow === e.source);
     // Whatever else a page posts to the shell is no word of the window's.
     if (!doc || e.data?.cfRelay !== doc.secret || typeof e.data.type !== "string") return;
@@ -262,6 +270,10 @@ export function installBrowserPageViews(): void {
       case "leave":
         tell(doc, { type: e.data.type });
         break;
+      // cmd held alone in it while it has the keyboard, or what ended that (pageview_darwin.m: hold:).
+      case "hold":
+        tell(doc, { type: "hold", cmd: e.data.cmd === true && doc.shown && !doc.blocked && document.activeElement === doc.frame });
+        break;
       case "missing": {
         const files = `${origin}${PREFIX}${doc.key}/files/`;
         if (typeof e.data.url === "string" && e.data.url.startsWith(files)) tell(doc, { type: "missing", url: `cf-package://bundle/${e.data.url.slice(files.length)}` });
@@ -275,7 +287,7 @@ export function installBrowserPageViews(): void {
         if (typeof type !== "string" || json.length > messageLimit(type)) break;
         // A read ahead that the relay saw sent as the pointer pressed comes with that press (pageHost.js).
         const input = INPUT.has(type) || (type === "cf:view:prefetch" && e.data.pressed === true);
-        tell(doc, { type: "message", json, origin: "null" }, present(doc) && (!input || now - doc.input < GESTURE_MS), input);
+        tell(doc, { type: "message", json, origin: "null" }, present(doc) && (!input || now - doc.input < GESTURE_MS), input, type === "cf:chord" && e.data.chord === true);
         break;
       }
     }

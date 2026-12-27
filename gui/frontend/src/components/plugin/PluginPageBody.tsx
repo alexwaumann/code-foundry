@@ -869,7 +869,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       forwardFrameChord(chord, paneId, lastChord, (key) => {
         port.focusShell();
         replayKey(port.element, key);
-      });
+      }, { vouched: port.vouched() });
     }
   }
 

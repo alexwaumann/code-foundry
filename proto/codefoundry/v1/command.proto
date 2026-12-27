@@ -178,6 +178,10 @@ message Command {
   // --watch follows the read of the command's name (Watch): a line of JSON now and on each
   // change.
   bool watch = 15;
+  // It answers for the user: it allows or approves something, says something to a thread in
+  // their name, or changes what a thread may do without asking. A chord pressed in a page
+  // never runs it, since there it would answer what the user is not looking at.
+  bool answers_for_user = 16;
 }
 
 message ListCommandsRequest {

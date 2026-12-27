@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellPaneContext, type ShellPane } from "@/shell/paneContext";
 import { askPageKeyboard, resetPageKeyboard } from "@/shell/pageKeyboard";
+import { installJumpHold, useJumpHoldStore } from "@/keys/jumpHold";
 import { NativePage } from "./NativePage";
 
 const messages: Record<string, unknown>[] = [];
@@ -138,5 +139,19 @@ describe("a plugin's page the user went to", () => {
     await frames();
     expect(returns()).toBe(0);
     expect(onEnter).not.toHaveBeenCalled();
+  });
+});
+
+describe("cmd held alone in a page", () => {
+  it("shows the thread numbers on the window's word, and hides them on its next", async () => {
+    const uninstall = installJumpHold();
+    render(<Page />);
+    const id = String(messages.find((m) => m.type === "mount")?.id);
+    const hold = (cmd: boolean) => { act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: "hold", cmd }, present: false } })); }); };
+    hold(true);
+    await waitFor(() => { expect(useJumpHoldStore.getState().held).toBe(true); });
+    hold(false);
+    expect(useJumpHoldStore.getState().held).toBe(false);
+    uninstall();
   });
 });

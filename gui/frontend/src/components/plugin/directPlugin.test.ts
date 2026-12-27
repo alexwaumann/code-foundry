@@ -28,7 +28,11 @@ function documentPort() {
   }
   /** A pointer press in the page, as the browser dispatches it. */
   const press = (isTrusted = true) => { listeners.get("pointerdown")?.({ isTrusted }); };
-  return { native, connect, deliver: world.deliver, press };
+  /** A key going down in the page's own document, as the browser dispatches it. */
+  const keyDown = (init: KeyboardEventInit, over: { isTrusted?: boolean; isComposing?: boolean } = {}) => {
+    listeners.get("keydown")?.({ isTrusted: true, isComposing: false, key: "", code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init, ...over });
+  };
+  return { native, connect, deliver: world.deliver, press, keyDown };
 }
 
 const origin = "http://127.0.0.1:12345";
@@ -44,7 +48,10 @@ function previewDocument() {
   // oxlint-disable-next-line typescript/no-implied-eval
   const run = new Function("window", "location", "addEventListener", relay) as (...args: unknown[]) => void;
   run(world, { protocol: "http:", href, origin }, listeners.set.bind(listeners));
-  return { postMessage, world, receive: listeners.get("message") };
+  const keyDown = (init: KeyboardEventInit) => {
+    listeners.get("keydown")?.({ isTrusted: true, isComposing: false, key: "", code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init });
+  };
+  return { postMessage, world, receive: listeners.get("message"), keyDown };
 }
 
 it("sends on every message of the page's two scripts", () => {
@@ -194,4 +201,60 @@ it("has room for the largest arguments that an action declares", () => {
     port.onmessage?.({ data });
     expect(native, command).toHaveBeenLastCalledWith(expect.objectContaining({ json: JSON.stringify(data) }));
   }
+});
+
+// keys/frameKeys.ts: a chord the page posts runs as the user's only when the user pressed it in the page.
+it("vouches for a chord only right after the same keys went down in the page, once for each press", () => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  const { connect, native, keyDown } = documentPort();
+  const port = connect();
+  const T = { key: "t", code: "KeyT", metaKey: true };
+  const chord = { type: "cf:chord", key: "t", code: "KeyT", meta: true, ctrl: false, alt: false, shift: false };
+  const vouched = (data: object) => {
+    native.mockClear();
+    port.onmessage?.({ data });
+    return (native.mock.calls[0]?.[0] as { chord?: boolean } | undefined)?.chord === true;
+  };
+  // None pressed: a page's own, or one from a frame inside it, whose keys go to that frame's document.
+  expect(vouched(chord)).toBe(false);
+  keyDown(T);
+  expect(vouched(chord)).toBe(true);
+  // One press, one chord.
+  expect(vouched(chord)).toBe(false);
+  // Other modifiers, or another key, do not take the press, and the right one still has it.
+  keyDown(T);
+  expect(vouched({ ...chord, shift: true })).toBe(false);
+  expect(vouched({ ...chord, ctrl: true })).toBe(false);
+  expect(vouched({ ...chord, key: "w", code: "KeyW" })).toBe(false);
+  expect(vouched(chord)).toBe(true);
+  // Too old.
+  keyDown(T);
+  vi.advanceTimersByTime(1001);
+  expect(vouched(chord)).toBe(false);
+  // A key the page dispatched itself, or one typed into an input method's composition.
+  keyDown(T);
+  native.mockClear();
+  vi.advanceTimersByTime(1001);
+  for (const over of [{ isTrusted: false }, { isComposing: true }]) {
+    keyDown(T, over);
+    expect(vouched(chord), JSON.stringify(over)).toBe(false);
+  }
+  // A press vouches for a chord message only, never for another the page sends after it.
+  keyDown(T);
+  expect(vouched({ ...chord, type: "cf:view:invoke" })).toBe(false);
+  vi.useRealTimers();
+});
+
+it("vouches in a verified HTML page for the top window's own chord only", () => {
+  const { postMessage, world, receive, keyDown } = previewDocument();
+  const chord = { type: "cf:chord", key: "j", code: "KeyJ", meta: true, ctrl: false, alt: false, shift: false };
+  keyDown({ key: "j", code: "KeyJ", metaKey: true });
+  postMessage.mockClear();
+  // A frame inside the page is not heard at all; the press stays for the page's own chord.
+  receive?.({ isTrusted: true, source: {}, origin, data: chord });
+  expect(postMessage).not.toHaveBeenCalled();
+  receive?.({ isTrusted: true, source: world, origin, data: chord });
+  expect(postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ chord: true }));
+  receive?.({ isTrusted: true, source: world, origin, data: chord });
+  expect(postMessage).toHaveBeenLastCalledWith(expect.not.objectContaining({ chord: true }));
 });

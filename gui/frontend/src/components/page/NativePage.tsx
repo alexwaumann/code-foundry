@@ -6,6 +6,7 @@ import { spareBusy, takeSpare } from "./spareDocument";
 import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
+import { cmdInPage } from "@/keys/jumpHold";
 import type { PageSight } from "@/components/plugin/pageGesture";
 import "./nativePage.css";
 
@@ -18,6 +19,11 @@ export type PageHandle = {
   press: () => number;
   /** A key press went to the page within two seconds before this message, also if it is behind another tab now. */
   keyed: () => boolean;
+  /**
+   * This message is a chord (cf:chord) that the window saw the user press in the page just
+   * before (pageHost.js, pageview_darwin.m): it runs in the app as a key pressed there.
+   */
+  vouched: () => boolean;
   /** Whether the user can see the page now: "away" behind another tab, "covered" under something the app draws over it (blocked). */
   sight: () => PageSight;
   element: HTMLElement;
@@ -31,8 +37,8 @@ export type PageHandle = {
   taken: boolean;
 };
 
-type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
-type Delivery = { id: string; packet: Packet; present: boolean; press?: number; key?: boolean };
+type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean };
+type Delivery = { id: string; packet: Packet; present: boolean; press?: number; key?: boolean; chord?: boolean };
 
 function bounds(el: Element) {
   const { x, y, width: w, height: h } = el.getBoundingClientRect();
@@ -302,7 +308,7 @@ export function NativePage(props: ({
     let gone = false;
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
-    let present = false, press = 0, keyed = false;
+    let present = false, press = 0, keyed = false, vouched = false;
     const keys = watchKeyboard(el, (wanted) => {
       write({ type: "return" });
       // As a click in it would: ⌘F from the palette goes to this page now.
@@ -318,6 +324,7 @@ export function NativePage(props: ({
       present: () => present,
       press: () => press,
       keyed: () => keyed,
+      vouched: () => vouched,
       sight: () => current.current.backgrounded ? "away" : current.current.blocked ? "covered" : "shown",
       focusShell: () => {
         write({ type: "shell" });
@@ -357,6 +364,10 @@ export function NativePage(props: ({
           keys.drop();
           if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
+        // cmd held alone in the page, or what ended that: the window's word, not the page's.
+        case "hold":
+          cmdInPage(packet.cmd && !current.current.backgrounded);
+          break;
         case "failed":
           failedIn(place.current.paneId, id);
           current.current.onFailed(packet.reason ?? "WebKit could not open the page");
@@ -371,12 +382,14 @@ export function NativePage(props: ({
           present = delivery.present && !current.current.blocked && !current.current.backgrounded;
           press = present && delivery.press || 0;
           keyed = delivery.key === true;
+          vouched = present && delivery.chord === true;
           try {
             current.current.onMessage({ origin: packet.origin, data: JSON.parse(packet.json) as unknown });
           } finally {
             present = false;
             press = 0;
             keyed = false;
+            vouched = false;
           }
       }
     };

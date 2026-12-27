@@ -5,6 +5,8 @@
  * other key, so a chord (cmd+c, cmd+k, ctrl+cmd+1) never flashes them. Any other key, another
  * modifier, a pointer press (cmd+click selects rows), cmd's release, the window losing focus or
  * the page being hidden hides them at once; after a chord they wait for cmd to be pressed again.
+ * In a page that has the keyboard the shell's document hears none of this, and the window says
+ * it instead (cmdInPage).
  */
 import { create } from "zustand";
 import { topModal } from "@/lib/modalFocus";
@@ -52,6 +54,19 @@ export function useJumpHintsOn(): boolean {
   return held && allowed;
 }
 
+/** What the window says of cmd in a page (cmdInPage), while the listeners are installed. */
+let fromPage: ((alone: boolean) => void) | null = null;
+
+/**
+ * cmd went down alone in a page that has the keyboard (`alone`), or something ended that there:
+ * another key or modifier, cmd's release, a press, the window losing the keyboard. Keys in a page
+ * never reach the shell's document, so the window tells (pageview_darwin.m: the "hold" packet,
+ * which no page can send), and the numbers show as for cmd held in the shell.
+ */
+export function cmdInPage(alone: boolean): void {
+  fromPage?.(alone);
+}
+
 /** Installs the cmd-hold listeners on the window (capture phase, ahead of the key handler's). */
 export function installJumpHold(target: Window = window): () => void {
   const doc = target.document;
@@ -63,19 +78,27 @@ export function installJumpHold(target: Window = window): () => void {
     }
     if (useJumpHoldStore.getState().held) useJumpHoldStore.setState({ held: false });
   };
+  const start = () => {
+    if (timer !== null || useJumpHoldStore.getState().held) return;
+    timer = setTimeout(() => {
+      timer = null;
+      // A dialog over the window: cmd+1..9 do not jump behind it (digitsJumpToThreads).
+      if (!modalOpen(doc)) useJumpHoldStore.setState({ held: true });
+    }, JUMP_HOLD_MS);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     // cmd pressed alone: start the wait (a repeat of the held key changes nothing).
     if (e.key === "Meta" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-      if (e.repeat || timer !== null || useJumpHoldStore.getState().held) return;
-      timer = setTimeout(() => {
-        timer = null;
-        // A dialog over the window: cmd+1..9 do not jump behind it (digitsJumpToThreads).
-        if (!modalOpen(doc)) useJumpHoldStore.setState({ held: true });
-      }, JUMP_HOLD_MS);
+      if (!e.repeat) start();
       return;
     }
     cancel();
   };
+  const own = (alone: boolean) => {
+    if (alone) start();
+    else cancel();
+  };
+  fromPage = own;
   const onKeyUp = (e: KeyboardEvent) => {
     // cmd's release; or, should it have been missed, any release without cmd.
     if (e.key === "Meta" || !e.metaKey) cancel();
@@ -95,6 +118,7 @@ export function installJumpHold(target: Window = window): () => void {
   doc.addEventListener("visibilitychange", onVisibility);
   return () => {
     cancel();
+    if (fromPage === own) fromPage = null;
     target.removeEventListener("keydown", onKeyDown, { capture: true });
     target.removeEventListener("keyup", onKeyUp, { capture: true });
     target.removeEventListener("pointerdown", cancel, { capture: true });

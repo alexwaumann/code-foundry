@@ -55,6 +55,8 @@ export interface CommandView {
   readOnly?: boolean;
   /** The palette does not list it (Command.no_palette): a query, a model/CLI verb, or an opaque-id prompt. */
   noPalette?: boolean;
+  /** It answers for the user (Command.answers_for_user): no chord pressed in a page runs it (keys/frameKeys.ts). */
+  answersForUser?: boolean;
 }
 
 /** A destructive command waiting for the user's yes (ConfirmationRequired detail). */
@@ -176,6 +178,7 @@ export function toCommandViews(c: Command): CommandView[] {
       requiresConfirmation: c.requiresConfirmation,
       ...(c.readOnly ? { readOnly: true } : {}),
       ...(r.noPalette ? { noPalette: true } : {}),
+      ...(c.answersForUser ? { answersForUser: true } : {}),
     })),
   ];
 }
@@ -192,6 +195,7 @@ export function toCommandView(c: Command): CommandView {
     requiresConfirmation: c.requiresConfirmation,
     ...(c.readOnly ? { readOnly: true } : {}),
     ...(c.noPalette ? { noPalette: true } : {}),
+    ...(c.answersForUser ? { answersForUser: true } : {}),
   };
 }
 

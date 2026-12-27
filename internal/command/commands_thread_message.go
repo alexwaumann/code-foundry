@@ -79,12 +79,14 @@ type MessageResent struct {
 
 func threadMessageResend(b ThreadBackend) Command {
 	return Command{
-		Name:      "thread.message.resend",
-		Internal:  ForWindow,
-		JSON:      reflect.TypeFor[MessageResent](),
-		NoPalette: true, // a message's own control: its bubble's Re-send
-		NoIndex:   true,
-		Title:     "Re-send Message",
+		Name: "thread.message.resend",
+		// Says to a thread again what the user said.
+		AnswersForUser: true,
+		Internal:       ForWindow,
+		JSON:           reflect.TypeFor[MessageResent](),
+		NoPalette:      true, // a message's own control: its bubble's Re-send
+		NoIndex:        true,
+		Title:          "Re-send Message",
 		Description: "Send a not sent message again (Claude stopped before it read it, or an interrupt held it): the same text, tags and " +
 			"attachments go as a new message, like thread send (a stopped thread starts, a working one queues it), and the old one goes. " +
 			"An attachment no longer staged is left out, and said so.",

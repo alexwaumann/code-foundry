@@ -39,6 +39,8 @@ var editRows = []Row{
 func threadEditCmd(b ThreadBackend) Command {
 	return Command{
 		Name: "thread.edit",
+		// --permission changes what the thread may do without asking.
+		AnswersForUser: true,
 		Page: &PageAction{
 			Changes: []string{"thread.list", "thread.read", "worktree.list"},
 			// Claude gets 10 s for each of the model and the permissions, and as long to undo one when another fails.
