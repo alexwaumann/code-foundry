@@ -5,6 +5,7 @@ import { answerConfirm, useConfirmStore, type ConfirmRequest } from "./confirm";
 import { useFileEditStore } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { markUnheld } from "./pageUnheld";
+import { emptyEntry, usePluginSurfacesStore, watchKeyOf } from "./pluginSurfaces";
 import { beforeEnd, beforeQuit, startQuitFirst } from "./quitFirst";
 
 // The host: what it heard, in order, and the answers it holds back while `holds` is on.
@@ -46,15 +47,16 @@ vi.mock("@/shell/composerDrafts", async (orig) => ({
   saveComposerDrafts: drafts.save,
 }));
 
-// The daemon: the unsaved text it holds when the window reads it again (heldChanged), by path.
-const daemon = vi.hoisted(() => ({ holds: [] as string[], reads: 0 }));
+// The daemon: the unsaved text it holds when the window reads it again (heldChanged), by where
+// the file's links lead, and the paths it was asked by that lead elsewhere.
+const daemon = vi.hoisted(() => ({ holds: [] as string[], links: {} as Record<string, string>, reads: 0 }));
 vi.mock("./fileEdit", async (orig) => {
   const m = await orig<typeof import("./fileEdit")>();
   return {
     ...m,
     heldChanged: () => {
       daemon.reads++;
-      m.useFileEditStore.setState({ held: Object.fromEntries(daemon.holds.map((p) => [p, p])) });
+      m.useFileEditStore.setState({ held: { ...Object.fromEntries(daemon.holds.map((p) => [p, p])), ...daemon.links } });
     },
     heldFollowed: () => Promise.resolve(),
   };
@@ -78,7 +80,9 @@ beforeEach(async () => {
   drafts.unwritten = false;
   drafts.save.mockClear();
   daemon.holds = [];
+  daemon.links = {};
   daemon.reads = 0;
+  usePluginSurfacesStore.setState({ watches: {} });
   useFileEditStore.setState({ held: {} });
   asked.length = 0;
 });
@@ -187,6 +191,21 @@ describe("before a log out, a restart or a shutdown", () => {
     marks.push(markUnheld("f-1", () => Promise.resolve(false)));
     await expect(answered(beforeEnd("restart"))).resolves.toEqual({ titles: ["Restart the Mac?"], goes: true });
     expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost.", confirmLabel: "Restart" });
+  });
+
+  it.each([
+    { name: "the same path", page: "/r/notes.md", links: {} as Record<string, string> },
+    { name: "a link to it", page: "/l/notes.md", links: { "/l/notes.md": "/r/notes.md" } },
+  ])("names a file once when its tab has text of its own and the daemon holds an earlier hand-in of it, by $name", async ({ page, links }) => {
+    // Both tabs draw the file in a page, which has typed text it has not handed in.
+    usePluginSurfacesStore.setState({
+      watches: Object.fromEntries(["f-1", "f-2"].map((id) => [watchKeyOf("", id), { ...emptyEntry({ plugin: "files", surface: "file" }), target: `file:${page}` }])),
+    });
+    daemon.holds = ["/r/notes.md", "/r/b.md"];
+    daemon.links = links;
+    marks.push(markUnheld("f-1", () => Promise.resolve(false)), markUnheld("f-2", () => Promise.resolve(false)));
+    await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost." });
   });
 
   it("writes the composer drafts and asks nothing about them", async () => {

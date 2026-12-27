@@ -138,6 +138,24 @@ describe("onQuit", () => {
     expect(got).toEqual(want);
   });
 
+  it.each([
+    { name: "lets a quit of the app go", ends: "", want: "answered true" },
+    { name: "calls a log out off", ends: "logout", want: "answered false" },
+    { name: "calls a shutdown off", ends: "shutdown", want: "answered false" },
+  ])("on a failure, $name", async ({ ends, want }) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { onQuit } = await import("./app");
+      onQuit(() => Promise.reject(new Error("broken")));
+      listeners.get("app:quit")?.({ data: { asks: true, ends } });
+      await vi.waitFor(() => {
+        expect(binding.calls).toContain(want);
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("says every second that it still asks, until it answers", async () => {
     vi.useFakeTimers();
     try {

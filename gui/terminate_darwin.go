@@ -65,8 +65,9 @@ static int cfTerminateInstalled(void) {
 }
 
 // cfReplyTerminate answers the held quit, on the main thread. A yes first runs Wails's method,
-// which the gate now lets through, for what Wails does before the app ends (its shutdown
-// hooks, the windows closing), as it would have had the quit gone at once.
+// which the gate lets through while it runs (quitGate.passing), for what Wails does before the
+// app ends (its shutdown hooks, the windows closing), as it would have had the quit gone at
+// once. Should Wails still say no, the reply is a no: the app stays, and the gate asks again.
 static void cfReplyTerminate(int quit) {
 	id delegate = cfHeldDelegate;
 	if (delegate == nil) return;
@@ -98,7 +99,7 @@ func installTerminate(q *quitGate) error {
 	if why := C.cfInstallTerminate(); why != nil {
 		return errors.New(C.GoString(why))
 	}
-	q.reply = replyTerminate
+	q.reply = func(quit bool) { replyTerminate(quit, q.passing) }
 	terminateGate.Store(q)
 	return nil
 }
@@ -108,12 +109,18 @@ func installTerminate(q *quitGate) error {
 // dispatch queue, that queue waits for the reply too: Wails's Invoke runs in the common modes
 // (CFRunLoopPerformBlock), and so reaches the main thread in both. When the main thread is
 // stuck no reply lands, and macOS gives up on the app by itself.
-func replyTerminate(quit bool) {
-	q := C.int(0)
-	if quit {
-		q = 1
+//
+// A yes runs Wails's method through `through` (quitGate.passing), which lets it go. AppKit ends
+// the app on a yes, whatever then comes of the log out: an app that calls it off afterwards finds
+// this one gone and the daemon still running, with its text. One that calls it off while the
+// question is on screen leaves the question as it is: its yes quits the app alone, as the log out
+// no longer comes, and Cancel keeps it.
+func replyTerminate(quit bool, through func(func())) {
+	if !quit {
+		application.InvokeAsync(func() { C.cfReplyTerminate(0) })
+		return
 	}
-	application.InvokeAsync(func() { C.cfReplyTerminate(q) })
+	application.InvokeAsync(func() { through(func() { C.cfReplyTerminate(1) }) })
 }
 
 // terminateInstalled is whether installTerminate has put its method in place.

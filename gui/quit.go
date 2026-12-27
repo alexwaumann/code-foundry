@@ -87,7 +87,8 @@ type quitGate struct {
 	// reply ends a held quit: true lets it go, false calls it off. It must reach the main thread
 	// through Wails's Invoke (CFRunLoopPerformBlock in the common modes), which runs while AppKit
 	// holds the quit in its modal panel mode, also when the quit came inside a block of the main
-	// dispatch queue, which then waits for the reply.
+	// dispatch queue, which then waits for the reply. A yes runs Wails's own method there, which
+	// asks shouldQuit: it does so through passing.
 	reply func(quit bool)
 	// wait bounds the wait to be heard, answerWait the wait after it, and aliveWait the wait
 	// between the window's words while it asks about a held quit (quitHeardWait, quitAnswerWait,
@@ -99,8 +100,11 @@ type quitGate struct {
 	asks bool
 	// held is the window's last word that the daemon holds unsaved text, as it last heard.
 	held bool
-	// allowed lets every quit through: the window answered yes, or the app is quitting anyway.
+	// allowed lets every quit through: Wails shuts the app down (shuttingDown), which ends it.
 	allowed bool
+	// through lets every quit through while a quit that the window answered yes to is on its way
+	// (passing): AppKit asks Wails, and so shouldQuit, on the way.
+	through int
 	// asking is the question out to the window, until it answers or does not hear it.
 	asking *quitAsk
 	// relaunch runs once a relaunch's quit is let through, before the app quits; when it
@@ -155,6 +159,16 @@ func (q *quitGate) holds(reason uint32) bool {
 		a.held, a.ends = true, ends
 		return true
 	}
+	if q.through > 0 {
+		// ⌘Q's yes, or a relaunch's, is on its way to quit the app: it answered for the window's
+		// text, but not for the daemon's, which this quit ends. AppKit then takes ⌘Q's quit as
+		// part of this one, whose answer ends both.
+		if ends == "" || !q.held {
+			return false
+		}
+		q.start(quitQuestion{Asks: true, Ends: ends}, true)
+		return true
+	}
 	if !q.asks && (ends == "" || !q.held) {
 		return false
 	}
@@ -167,7 +181,7 @@ func (q *quitGate) holds(reason uint32) bool {
 func (q *quitGate) ask(question quitQuestion) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if q.allowed || (!q.asks && q.asking == nil) {
+	if q.allowed || q.through > 0 || (!q.asks && q.asking == nil) {
 		return true
 	}
 	if q.asking == nil {
@@ -335,19 +349,29 @@ func (q *quitGate) letGo(a *quitAsk, quit bool) {
 	q.mu.Unlock()
 	if held {
 		// A relaunch that was asked when the held quit came does not start: the app ends anyway.
-		if quit {
-			q.mu.Lock()
-			q.allowed = true
-			q.mu.Unlock()
-		}
 		q.reply(quit)
 		return
 	}
 	if !quit || (run != nil && run() != nil) {
 		return
 	}
+	q.passing(q.quit)
+}
+
+// passing runs `quit`, which quits the app or says yes to a held quit, and lets every quit
+// through meanwhile: AppKit asks Wails, and so shouldQuit, on the way. A quit that goes ends the
+// process: AppKit exits inside terminate:, or after a held quit's yes, which Wails's shutdown
+// precedes (shuttingDown). One that does not end it, such as ⌘Q's quit that a held log out took
+// as part of itself and that was called off with it, lets nothing through afterwards: the next
+// quit asks again, rather than go with the text unasked.
+func (q *quitGate) passing(quit func()) {
 	q.mu.Lock()
-	q.allowed = true
+	q.through++
 	q.mu.Unlock()
-	q.quit()
+	defer func() {
+		q.mu.Lock()
+		q.through--
+		q.mu.Unlock()
+	}()
+	quit()
 }

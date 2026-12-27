@@ -52,17 +52,71 @@ func TestHeldQuitGoesOnTheWindowsYes(t *testing.T) {
 	f.question(t)
 	f.questioned()
 	f.answered(true)
-	if !f.replied(t) {
-		t.Fatal("a yes called the log out off")
-	}
 	// Wails's own method, which the reply runs, is let through; the app does not quit again.
-	if !f.shouldQuit() {
-		t.Fatal("the log out the window let go was stopped")
+	if !f.replied(t) {
+		t.Fatal("a yes called the log out off, or Wails's method was stopped")
 	}
-	if f.holds(reasonLogOut) {
-		t.Fatal("the log out the window let go was held again")
+	f.still(t)
+	// An app that lives on after the yes (the fake's, or one that Wails's method kept) lets
+	// nothing through: the next log out asks again.
+	if !f.holds(reasonLogOut) {
+		t.Fatal("a log out after one that did not end the app went unasked")
 	}
+	f.question(t)
+}
+
+// A log out comes while ⌘Q's yes is on its way: AppKit holds it and takes ⌘Q's quit as part of
+// it. ⌘Q's yes was about the window's text, so the log out asks about the daemon's; Cancel calls
+// both off, and the next quit asks again.
+func TestHeldQuitWhileAQuitGoesAsksAndCancelLetsNothingThrough(t *testing.T) {
+	f := newFakeQuits(time.Second)
+	f.setAsks(true, true)
+	held := false
+	f.quit = func() {
+		held = f.holds(reasonLogOut)
+		f.quits <- f.shouldQuit()
+	}
+	f.shouldQuit()
+	f.question(t)
+	f.questioned()
 	f.answered(true)
+	f.quitsAgain(t)
+	if !held {
+		t.Fatal("a log out while ⌘Q's yes was on its way went without asking about the daemon's text")
+	}
+	if q := f.question(t); q != (quitQuestion{Asks: true, Ends: "logout"}) {
+		t.Fatalf("question = %+v, want the log out's", q)
+	}
+	f.questioned()
+	f.answered(false)
+	if f.replied(t) {
+		t.Fatal("Cancel let the log out go")
+	}
+	f.still(t)
+	if f.shouldQuit() {
+		t.Fatal("⌘Q after the log out was called off went unasked")
+	}
+	f.question(t)
+}
+
+// "Quit all applications" while ⌘Q's yes is on its way ends the app alone, which that yes
+// answered for: it goes.
+func TestQuitAllWhileAQuitGoesGoes(t *testing.T) {
+	f := newFakeQuits(time.Second)
+	f.setAsks(true, true)
+	held := true
+	f.quit = func() {
+		held = f.holds(reasonQuitAll)
+		f.quits <- f.shouldQuit()
+	}
+	f.shouldQuit()
+	f.question(t)
+	f.questioned()
+	f.answered(true)
+	f.quitsAgain(t)
+	if held {
+		t.Fatal("quit all while ⌘Q's yes was on its way was held")
+	}
 	f.still(t)
 }
 

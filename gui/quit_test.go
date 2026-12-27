@@ -6,11 +6,12 @@ import (
 	"time"
 )
 
-// fakeQuits is a quitGate whose window and app are channels.
+// fakeQuits is a quitGate whose window and app are channels. Its app does not end: a quit or a
+// held quit's yes asks shouldQuit on the way, as AppKit asks Wails, and sends what it said.
 type fakeQuits struct {
 	*quitGate
 	asked   chan quitQuestion
-	quits   chan struct{}
+	quits   chan bool
 	replies chan bool
 }
 
@@ -18,11 +19,17 @@ type fakeQuits struct {
 func newFakeQuits(wait time.Duration) *fakeQuits { return newFakeQuitsAnswering(wait, time.Second) }
 
 func newFakeQuitsAnswering(wait, answerWait time.Duration) *fakeQuits {
-	f := &fakeQuits{asked: make(chan quitQuestion, 4), quits: make(chan struct{}, 4), replies: make(chan bool, 4)}
+	f := &fakeQuits{asked: make(chan quitQuestion, 4), quits: make(chan bool, 4), replies: make(chan bool, 4)}
 	f.quitGate = &quitGate{
-		emit:       func(q quitQuestion) { f.asked <- q },
-		quit:       func() { f.quits <- struct{}{} },
-		reply:      func(quit bool) { f.replies <- quit },
+		emit: func(q quitQuestion) { f.asked <- q },
+		quit: func() { f.quits <- f.shouldQuit() },
+		// As replyTerminate: a yes runs Wails's method, which asks shouldQuit, through passing.
+		reply: func(quit bool) {
+			if quit {
+				f.passing(func() { quit = f.shouldQuit() })
+			}
+			f.replies <- quit
+		},
 		wait:       wait,
 		answerWait: answerWait,
 		aliveWait:  time.Second,
@@ -60,10 +67,14 @@ func (f *fakeQuits) replied(t *testing.T) bool {
 	}
 }
 
+// quitsAgain waits for the app to quit, and checks that the quit was let through on its way.
 func (f *fakeQuits) quitsAgain(t *testing.T) {
 	t.Helper()
 	select {
-	case <-f.quits:
+	case through := <-f.quits:
+		if !through {
+			t.Fatal("the quit was stopped on its way")
+		}
 	case <-time.After(time.Second):
 		t.Fatal("the app did not quit")
 	}
@@ -129,9 +140,11 @@ func TestQuitAsksTheWindowOnceAndGoesOnItsYes(t *testing.T) {
 	f.still(t)
 	f.answered(true)
 	f.quitsAgain(t)
-	if !f.shouldQuit() {
-		t.Fatal("the quit the window let go was stopped")
+	// The app did not end (the fake's never does): the next quit asks again.
+	if f.shouldQuit() {
+		t.Fatal("a quit after one that did not end the app went unasked")
 	}
+	f.asks(t)
 }
 
 func TestQuitStaysOnKeepEditingAndAsksAgainNextTime(t *testing.T) {
@@ -156,9 +169,7 @@ func TestQuitGoesWhenTheWindowDoesNotHear(t *testing.T) {
 	f.quitsAgain(t)
 	// Its answer, late, changes nothing.
 	f.answered(false)
-	if !f.shouldQuit() {
-		t.Fatal("a quit after the window did not hear was stopped")
-	}
+	f.still(t)
 }
 
 func TestQuitWaitsForTheUsersAnswerOnceTheWindowAsks(t *testing.T) {
@@ -183,9 +194,7 @@ func TestQuitGoesWhenTheWindowHeardButStops(t *testing.T) {
 	f.quitsAgain(t)
 	// Its answer, late, changes nothing.
 	f.answered(false)
-	if !f.shouldQuit() {
-		t.Fatal("a quit after the window stopped was stopped")
-	}
+	f.still(t)
 }
 
 func TestQuitAnsweredInTimeIsNotAnsweredAgain(t *testing.T) {

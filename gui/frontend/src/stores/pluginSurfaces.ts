@@ -77,6 +77,16 @@ export function waitsForShow(tabId: string): boolean {
   return Object.entries(usePluginSurfacesStore.getState().watches).some(([key, e]) => e.notShown && key.endsWith(end));
 }
 
+/** The file of the File tab called tabId whose page a plugin's view draws (ownFileOf), wherever the tab is; "" for any other tab. */
+export function ownFileOfTab(tabId: string): string {
+  const end = `\u0000${tabId}`;
+  for (const [key, e] of Object.entries(usePluginSurfacesStore.getState().watches)) {
+    const file = key.endsWith(end) ? ownFileOf(e) : "";
+    if (file !== "") return file;
+  }
+  return "";
+}
+
 /** Whether a document that shows one page can go on with the other: it runs the same files. */
 function sameDocument(a: PluginPage, b: PluginPage): boolean {
   const [x, y] = [a.bundle, b.bundle];
