@@ -141,7 +141,14 @@ export function installBrowserPageViews(): void {
     const { x = 0, y = 0, w = 0, h = 0 } = p;
     doc.blocked = !!p.blocked;
     doc.shown = w > 0 && h > 0;
-    if (doc.blocked) doc.input = -Infinity;
+    if (doc.blocked || !doc.shown) {
+      // As the window does (pageview_darwin.m layoutPage): a page behind a tab or under a layer is
+      // left, and the shell has the keyboard. A hidden frame that kept it would take the keys meant
+      // for the page now in front.
+      doc.input = -Infinity;
+      doc.entered = false;
+      leave(doc);
+    }
     // The window keeps the page under the shell, which draws its menus and dialogs over it. A frame
     // takes input only on top, so it goes under the shell (through the hole the shell leaves for
     // it, nativePage.css) while it may take none.
@@ -157,6 +164,14 @@ export function installBrowserPageViews(): void {
   };
 
   const deliver = (doc: Doc, packet: Record<string, unknown>) => { doc.frame.contentWindow?.postMessage(packet, "*"); };
+
+  /**
+   * The keyboard goes from the page back to the shell's document, as with the window's
+   * makeFirstResponder:shell. In WebKit a frame's blur() leaves the focus in the frame. Focusing an
+   * element of the shell would look like the user moving the keyboard (NativePage's watch, focusMoves).
+   * The window's own focus() puts it on the document and fires no focusin.
+   */
+  const leave = (doc: Doc) => { if (document.activeElement === doc.frame) window.focus(); };
 
   const postMessage = (packet: Record<string, unknown>) => {
     const p = packet as Packet;
@@ -189,13 +204,14 @@ export function installBrowserPageViews(): void {
       case "return":
         // From the shell's own document, as the window does it: the page's focus is where it was, and
         // it is the page the keyboard went to (`entered`), so its chords are the user's. Not while a
-        // layer is over it, or it is not shown, or another page has the keyboard.
-        if (doc.blocked || !doc.shown || [...docs.values()].some((d) => document.activeElement === d.frame)) break;
+        // layer is over it, or it is not shown, or another page has the keyboard. Its own frame may
+        // have it already: a dialog that closed gave the focus back to it, but the page was left.
+        if (doc.blocked || !doc.shown || [...docs.values()].some((d) => d !== doc && document.activeElement === d.frame)) break;
         for (const other of docs.values()) other.entered = other === doc;
         doc.frame.focus();
         break;
       case "shell":
-        if (document.activeElement === doc.frame) doc.frame.blur();
+        leave(doc);
         break;
       case "label":
         doc.frame.setAttribute("aria-label", p.name ?? "");
