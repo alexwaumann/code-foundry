@@ -54,7 +54,7 @@ async function mount(): Promise<{ press: () => void; editor: Editor; show: (thre
   });
   let port: PageHandle | null = null;
   const take = (handle: PageHandle | null) => { if (handle) port = handle; };
-  const chord = () => { port?.runKey({ key: "b", code: "KeyB", metaKey: true }); };
+  const chord = () => { port?.runKey({ key: "b", code: "KeyB", metaKey: true }, { paneId: null, vouched: true }); };
   // Keyed by its thread, as ThreadPane has it.
   const tree = (threadId: string) => (
     <>

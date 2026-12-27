@@ -15,6 +15,7 @@ import { openUrl } from "@/stores/gh";
 import { focusOwnPane, replayKey, forwardFrameChord, CHORD_GAP_MS } from "./frameInput";
 import { useShellPane } from "@/shell/paneContext";
 import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
+import type { PageKeyOrigin } from "@/keys/pageKeys";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { framedResources } from "./framedResources";
 import { frameReport, grantFiles } from "./frameFiles";
@@ -435,9 +436,9 @@ export function HtmlFrame({
     scrollKeyRef.current = scrollKey;
   });
   useEffect(() => {
-    const replay = (chord: KeyboardEventInit) => {
-      if (native.current) native.current.runKey(chord);
-      else replayKey(frameRef.current, chord);
+    const replay = (chord: KeyboardEventInit, origin: PageKeyOrigin) => {
+      if (native.current) native.current.runKey(chord, origin);
+      else replayKey(frameRef.current, chord, origin);
     };
     const receive = (e: PageMessage) => {
       if (!origin || e.origin !== origin) return;
@@ -531,7 +532,7 @@ export function HtmlFrame({
         const now = performance.now();
         if (check || !present.current() || now - chordAt.current < CHORD_GAP_MS || !frameChordAllowed("escape", paneRef.current)) return;
         chordAt.current = now;
-        replay({ key: "Escape", code: "Escape" });
+        replay({ key: "Escape", code: "Escape" }, { paneId: paneRef.current, vouched: false });
         return;
       }
       if (nonceMatches(e.data, nonce)) host.current?.receive(e.data);

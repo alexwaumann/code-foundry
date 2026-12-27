@@ -8,6 +8,7 @@ import { useShellPane } from "@/shell/paneContext";
 import { pageKeyEnded, pageKeyRuns } from "@/shell/keyboardAt";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import { cmdInPage } from "@/keys/jumpHold";
+import { pageKeyEvent, type PageKeyOrigin } from "@/keys/pageKeys";
 import type { PageSight } from "@/components/plugin/pageGesture";
 import { clearStaleFocus } from "./staleFocus";
 import "./nativePage.css";
@@ -36,9 +37,10 @@ export type PageHandle = {
    * takes it as pressed there). The page keeps the keyboard unless what the key runs moves it: WebKit
    * gives the window's keyboard to whatever the shell focuses. The shell's focus left from before the
    * page took the keyboard is cleared first (staleFocus.ts), so that a focus the key makes is always
-   * a move, also onto that element. For a key that came with the page's message being handled.
+   * a move, also onto that element. For a key that came with the page's message being handled. The
+   * key-down carries where it came from (`origin`, keys/pageKeys.ts).
    */
-  runKey: (init: KeyboardEventInit) => void;
+  runKey: (init: KeyboardEventInit, origin: PageKeyOrigin) => void;
   /** Gives the page the keyboard that the shell has, where it was in the page. */
   focusPage: () => void;
   evict: () => void;
@@ -343,7 +345,7 @@ export function NativePage(props: ({
         write({ type: "shell" });
         if (present) keys.hold();
       },
-      runKey: (init) => {
+      runKey: (init, origin) => {
         // With the page's keyboard (the key came with this message), the shell's focus is what had
         // it before, the composer, say: cleared, which takes nothing from the page (a focus would).
         // The browser's stand-in has the page's frame focused then, and keeps it.
@@ -358,7 +360,7 @@ export function NativePage(props: ({
             pageKeyRuns(el);
           } else keys.entered();
         }
-        el.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
+        el.dispatchEvent(pageKeyEvent(init, origin));
       },
       focusPage: () => {
         keys.hold();

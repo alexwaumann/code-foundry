@@ -32,6 +32,7 @@ import { cancelSetup } from "@/stores/setupActions";
 import { presentSnooze } from "@/stores/snoozeDialog";
 import { presentSnoozeDefault } from "@/stores/snoozeDefault";
 import { getViewing, leaveSubagent } from "@/stores/subagentView";
+import { pageKeyMayStart, pageKeyOf } from "./pageKeys";
 import { toggleThreadInfo, useCardRoom } from "@/stores/threadInfoOverlay";
 import { useThreadsStore } from "@/stores/threads";
 import { useSettingsStore, zoomUi } from "@/stores/settings";
@@ -453,7 +454,7 @@ function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
   if (isEditable(target) ? !terminalYieldable(chord) || editingChord(chord) : !chordFires(chord, target)) return;
   e.preventDefault();
   e.stopPropagation();
-  startCommand(c);
+  startFromKey(e, chord, c);
 }
 
 /**
@@ -831,14 +832,14 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (inFile) {
     e.preventDefault();
     e.stopPropagation();
-    startCommand(inFile.command);
+    startFromKey(e, chord, inFile.command);
     return;
   }
   const inPage = useUiStore.getState().palette.open || isEditable(target) || pageFindAt(target) === null ? undefined : pageCommand(chord);
   if (inPage) {
     e.preventDefault();
     e.stopPropagation();
-    startCommand(inPage);
+    startFromKey(e, chord, inPage);
     return;
   }
   // The editor's find and replace panel (the library's) opening: the tab's bar hands it the query.
@@ -856,7 +857,7 @@ export function handleKeyDown(e: KeyboardEvent): void {
     if (yielded) {
       e.preventDefault();
       e.stopPropagation();
-      startCommand(yielded);
+      startFromKey(e, chord, yielded);
     } else if ((prompt ? promptYieldable(chord) : terminalYieldable(chord)) && !chordOf(chord, editorOnly) && (shell || declaredChord(chord) || (useCommandsStore.getState().contextKey === null && !editingChord(chord)))) {
       // Focusing a shell or selecting a thread changes the context (a Projects-page shell
       // brings its worktree): cmd+t or cmd+r right after it must not be lost to the
@@ -874,7 +875,7 @@ export function handleKeyDown(e: KeyboardEvent): void {
     if (yielded) {
       e.preventDefault();
       e.stopPropagation();
-      startCommand(yielded);
+      startFromKey(e, chord, yielded);
     }
     return;
   }
@@ -882,7 +883,7 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (cmd && chordFires(chord, target)) {
     e.preventDefault();
     e.stopPropagation();
-    startCommand(cmd);
+    startFromKey(e, chord, cmd);
     return;
   }
   // F2 renames the selected thread, after a command the user bound to f2 (where a bare key fires:
@@ -916,8 +917,19 @@ function startWhenListed(e: KeyboardEvent, chord: string, shell = false): void {
     .then(() => whenListed(ctx))
     .then(() => {
       const late = (shell ? terminalCommand(chord) : undefined) ?? commandBindings(useCommandsStore.getState().commands).get(chord);
-      if (late && contextKey(getUiContext()) === contextKey(ctx)) startCommand(late);
+      if (late && contextKey(getUiContext()) === contextKey(ctx)) startFromKey(e, chord, late);
     });
+}
+
+/**
+ * Starts the command a key runs. A key the shell replayed from a page (keys/pageKeys.ts) starts it
+ * only by the rule that let the chord through, for this command: the command can be another one
+ * than the chord had then, as a late lookup on a re-list finds (startWhenListed).
+ */
+function startFromKey(e: KeyboardEvent, chord: string, c: CommandView): void {
+  const page = pageKeyOf(e);
+  if (page && !pageKeyMayStart(c, chord, page)) return;
+  startCommand(c);
 }
 
 /** Installs the global key handler (capture phase, ahead of xterm). */

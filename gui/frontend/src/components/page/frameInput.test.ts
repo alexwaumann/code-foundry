@@ -30,6 +30,8 @@ it("replays a chord the host saw pressed each time, also twice quickly, as the s
   vi.advanceTimersByTime(10);
   forwardFrameChord(T, "p-1", last, replay, { vouched: true });
   expect(replay).toHaveBeenCalledTimes(2);
+  // The key-down it makes carries where it came from (keys/pageKeys.ts).
+  expect(replay).toHaveBeenLastCalledWith(T, { paneId: "p-1", vouched: true });
 });
 
 it("takes one chord no one saw pressed per CHORD_GAP_MS, and only one on the list", () => {
