@@ -43,6 +43,7 @@ import { useUiStore, type FocusRegion } from "@/stores/ui";
 import { startViewSync } from "@/stores/views";
 import { startUnsavedSync } from "@/stores/fileEdit";
 import { startFileEditGuards } from "@/stores/fileEditGuards";
+import { startQuitFirst } from "@/stores/quitFirst";
 import { startUnheldGuards } from "@/stores/unheldGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startNextThread } from "@/stores/nextThread";
@@ -100,6 +101,7 @@ function startApp(): () => void {
     startUnheldGuards(),
     // The unsaved text of File tabs, which the daemon holds: handed in again after it restarts.
     startUnsavedSync(),
+    startQuitFirst(),
     startWelcomeSync(),
     startUpdateSync(),
     startMenuCommands(),

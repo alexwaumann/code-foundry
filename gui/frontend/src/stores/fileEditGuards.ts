@@ -28,6 +28,7 @@ import { requestConfirm } from "./confirm";
 import { dirtyEdits, fileEditKeyOfTab, fileEditOf, flushUnsaved, hasEdits, heldFiles } from "./fileEdit";
 import { confirmEndEdits, heldTabs } from "./fileRequest";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { beforeQuit, hasOwnText } from "./quitFirst";
 import { useThreadsStore } from "./threads";
 import { spaceByRef, unheldFirst } from "./unheldGuards";
 
@@ -174,18 +175,19 @@ export function guardSpaceRemoveCommand(args: Readonly<Record<string, string>>):
 
 /**
  * Asks about every dirty file before the app restarts, which ends them all; true when it may.
- * The window's own relaunch (`window`) ends none: the daemon keeps them, so it only hands in what
- * has not gone yet. Either way, every call about the texts is answered first, so that the daemon's
- * own question names only what is still held.
+ * The window's own relaunch (`window`) ends none: the daemon keeps them, so it asks only about
+ * what the window or a page has alone, as a quit does (stores/quitFirst.ts). Either way, every
+ * call about the texts is answered first, so that the daemon's own question names only what is
+ * still held.
  */
 export function guardRestart(args: Readonly<Record<string, string>> = {}): Promise<boolean> | true {
-  return unheldFirst(() => true, () => restartEdits(args));
+  if (args.window === "true") return hasOwnText() ? beforeQuit(true, () => Promise.resolve()) : true;
+  return unheldFirst(() => true, restartEdits);
 }
 
-function restartEdits(args: Readonly<Record<string, string>>): Promise<boolean> | true {
-  const held = args.window === "true" ? [] : heldTabs(() => true, () => true);
+function restartEdits(): Promise<boolean> | true {
+  const held = heldTabs(() => true, () => true);
   if (!hasEdits() && held.length === 0) return true;
-  if (args.window === "true") return flushUnsaved().then(() => true);
   const keys = dirtyEdits(() => true);
   return (async () => {
     if ((keys.length > 0 || held.length > 0) && !(await confirmEndEdits(keys, "Restarting Code Foundry closes this file.", () => true, held, true))) return false;

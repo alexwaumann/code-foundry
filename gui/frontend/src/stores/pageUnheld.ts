@@ -39,6 +39,16 @@ export function isUnheld(tabId: string): boolean {
   return usePageUnheld.getState().has(tabId);
 }
 
+/** Whether any tab's page holds such text. */
+export function anyUnheld(): boolean {
+  return usePageUnheld.getState().size > 0;
+}
+
+/** Calls `fn` whenever a tab is marked or let go. Returns its removal. */
+export function onUnheldChange(fn: () => void): () => void {
+  return usePageUnheld.subscribe(fn);
+}
+
 /**
  * Before a question about such text: has the pages of these tabs hand it in now, and waits for
  * them up to HAND_IN_WAIT_MS, so that a close a moment after typing asks about text Code Foundry

@@ -108,6 +108,7 @@ $G pages                                                        # the page views
 $G page - eval 'return document.title'                          # in the page on screen; else its name or id
 $G page long.go click 'text=Edit'; $G page - scroll 200,200 0 300
 $G shot /tmp/x.png                                              # the window's pixels: title bar, pages, sheet
+$G quit rlgo                                                    # the quit macOS sends at a log out (rest, shut, quia; none: the Dock's)
 $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (WKWebView pageZoom)
 ```
 

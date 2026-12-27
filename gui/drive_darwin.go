@@ -13,6 +13,7 @@ extern void cfDriveEval(void *window, const char *identifier, const char *script
 extern void cfDriveInput(void *window, const char *json, uintptr_t token);
 extern void cfDriveFocus(void *window, bool simulate, uintptr_t token);
 extern void cfDriveShot(void *window, const char *file, uintptr_t token);
+extern void cfDriveQuit(uint32_t reason);
 */
 import "C"
 
@@ -447,6 +448,22 @@ func (s *DriveService) Focus(mode string) error {
 	if state != "visible" {
 		return errors.New("WebKit does not take the window for a visible one: nothing seen in it can be trusted")
 	}
+	return nil
+}
+
+// Quit sends the app, by its own pid, the quit Apple event that macOS sends: with reason, a four
+// letter code (kAEQuitReason: rlgo a log out, rest a restart, shut a shutdown, quia a quit of
+// every app), as at the end of a session; with "", none, as the Dock's Quit. The app sends it to
+// itself, so macOS asks nobody, and this Mac is not logged out.
+func (s *DriveService) Quit(reason string) error {
+	var code uint32
+	if reason != "" {
+		if len(reason) != 4 {
+			return fmt.Errorf("%q is not a four letter code", reason)
+		}
+		code = uint32(reason[0])<<24 | uint32(reason[1])<<16 | uint32(reason[2])<<8 | uint32(reason[3])
+	}
+	C.cfDriveQuit(C.uint32_t(code))
 	return nil
 }
 

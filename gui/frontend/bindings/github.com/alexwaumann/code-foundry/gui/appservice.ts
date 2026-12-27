@@ -65,6 +65,28 @@ export function PlaySound(volume: number): $CancellablePromise<void> {
 }
 
 /**
+ * QuitAnswered is the window's answer to EventQuit: true quits the app, false keeps it.
+ */
+export function QuitAnswered(quit: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3869522546, quit);
+}
+
+/**
+ * QuitFront brings the window to the front for its question about quitting, also when the menu
+ * bar keeps it hidden. The quit then waits for the user's answer, however long it takes.
+ */
+export function QuitFront(): $CancellablePromise<void> {
+    return $Call.ByID(1374520668);
+}
+
+/**
+ * QuitHeard says that EventQuit reached the window, whose answer may then take a question's time.
+ */
+export function QuitHeard(): $CancellablePromise<void> {
+    return $Call.ByID(3268895623);
+}
+
+/**
  * SaveFile shows the Mac's save dialog for file.write --save-as, as a sheet of the window that
  * asks (the daemon named it), opened in folder with name filled in. It asks the user before it
  * replaces a file, as macOS does. It returns the place the user picked, or "" when they cancel.
@@ -90,6 +112,14 @@ export function SetBadge(count: number): $CancellablePromise<void> {
  */
 export function SetMenuState(enabled: string[] | null, archived: boolean, snoozed: boolean): $CancellablePromise<void> {
     return $Call.ByID(3881482158, enabled, archived, snoozed);
+}
+
+/**
+ * SetQuitAsks says whether the window has unsaved text that only it or a page has: while it
+ * does, a quit asks the window first (quit.go).
+ */
+export function SetQuitAsks(asks: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2844930031, asks);
 }
 
 /**

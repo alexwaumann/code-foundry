@@ -50,6 +50,10 @@ type AppService struct {
 	zoomSaved int
 	// paste asks the window whether it takes a paste (windowpaste.go). Set by main.
 	paste *windowPaste
+	// quit asks the window before the app quits (quit.go), and front brings the window to the
+	// front for its question, out of the menu bar too. Set by main.
+	quit  *quitGate
+	front func()
 }
 
 // NewAppService returns an AppService that keeps the window background in bgPath and the
@@ -64,6 +68,23 @@ func NewAppService(log *slog.Logger, bgPath, zoomPath string) *AppService {
 
 // TakesPaste is the window's answer to EventTakePaste.
 func (a *AppService) TakesPaste(takes bool) { a.paste.answered(takes) }
+
+// SetQuitAsks says whether the window has unsaved text that only it or a page has: while it
+// does, a quit asks the window first (quit.go).
+func (a *AppService) SetQuitAsks(asks bool) { a.quit.setAsks(asks) }
+
+// QuitHeard says that EventQuit reached the window, whose answer may then take a question's time.
+func (a *AppService) QuitHeard() { a.quit.heard() }
+
+// QuitFront brings the window to the front for its question about quitting, also when the menu
+// bar keeps it hidden. The quit then waits for the user's answer, however long it takes.
+func (a *AppService) QuitFront() {
+	a.quit.questioned()
+	a.front()
+}
+
+// QuitAnswered is the window's answer to EventQuit: true quits the app, false keeps it.
+func (a *AppService) QuitAnswered(quit bool) { a.quit.answered(quit) }
 
 // SetWindowBackground paints the window behind the page in the active theme's sheet and
 // saves both themes' sheets and the scheme, so the next launch opens in the right colour
@@ -175,13 +196,19 @@ func (s *AppService) applyZoom(percent int) {
 // exited, so the new process runs whatever is on disk at this path now (an installed
 // update swaps the app directory in place). It keeps the environment (CODE_FOUNDRY_HOME,
 // CODE_FOUNDRY_BIN, the adopted PATH, ...). Threads are unaffected: they live in the
-// daemon.
-func (s *AppService) relaunch() error {
+// daemon. The window hands in what only it has first, and asks nothing (quit.go).
+func (s *AppService) relaunch() {
 	s.log.Info("relaunch requested")
+	s.quit.relaunchWith(s.startRelaunch)
+}
+
+// startRelaunch starts what starts the app again once this process has gone.
+func (s *AppService) startRelaunch() error {
 	// On darwin os.Executable is the path this process was started from, not wherever
 	// its (since replaced) file has moved to.
 	exe, err := os.Executable()
 	if err != nil {
+		s.log.Error("relaunch", "err", err)
 		return fmt.Errorf("relaunch: %w", err)
 	}
 	script := relaunchCommand(os.Getpid(), exe)
@@ -189,11 +216,11 @@ func (s *AppService) relaunch() error {
 	cmd := exec.Command("/bin/sh", "-c", script)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
+		s.log.Error("relaunch", "err", err)
 		return fmt.Errorf("relaunch: %w", err)
 	}
 	go func() { _ = cmd.Wait() }()
 	s.log.Info("relaunching", "cmd", script)
-	application.Get().Quit()
 	return nil
 }
 

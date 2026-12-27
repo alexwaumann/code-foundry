@@ -68,6 +68,8 @@ func main() {
 	pickerService := NewPickerService(recent, log)
 	// Set below, before the app runs, which is when a second launch can first be heard.
 	var bar *menuBar
+	// Set below, before the app runs, which is when a quit can first come.
+	var quits *quitGate
 	app := application.New(application.Options{
 		Name:        "Code Foundry",
 		Description: "Supervise fleets of Claude Code threads",
@@ -85,6 +87,8 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
+		// A quit asks the window first while it has unsaved text of its own (quit.go).
+		ShouldQuit: func() bool { return quits == nil || quits.shouldQuit() },
 		// One GUI per home: two would mean two listeners and a double paste. A second launch
 		// shows this one's window and exits, inside New, before anything else has started.
 		SingleInstance: &application.SingleInstanceOptions{
@@ -138,6 +142,16 @@ func main() {
 	addDrive(app, window)
 	// With dictation.anywhere on, closing the window leaves the app in the menu bar (menubar.go).
 	bar = installMenuBar(app, window, appService, log)
+	quits = &quitGate{emit: func(asks bool) { window.EmitEvent(EventQuit, asks) }, quit: app.Quit, wait: quitHeardWait, answerWait: quitAnswerWait, reason: quitReason}
+	appService.quit, appService.front = quits, bar.open
+	// Otherwise closing the window quits the app, and asks as a quit does; after the menu bar's
+	// hook, as a window it keeps does not quit.
+	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if !quits.shouldQuit() {
+			e.Cancel()
+		}
+	})
+	app.OnShutdown(quits.shuttingDown)
 	forwardFileDrops(window)
 	// The mouse's side buttons step back and forward like a browser's (mousebuttons.go).
 	forwardMouseButtons(window)
@@ -169,11 +183,7 @@ func main() {
 	// `app.restart --window` (e.g. after an update is installed) reaches the host directly.
 	watchCtx, stopWatch := context.WithCancel(context.Background())
 	defer stopWatch()
-	go watchRelaunch(watchCtx, daemonService.connect, log, func() {
-		if err := appService.relaunch(); err != nil {
-			log.Error("relaunch", "err", err)
-		}
-	})
+	go watchRelaunch(watchCtx, daemonService.connect, log, appService.relaunch)
 	// The host is the daemon's microphone for dictation (dictation.go), and shows the
 	// overlay for a session started outside the app (overlay.go). The setting makes the
 	// panel ahead of the first session, so its page has loaded by then.

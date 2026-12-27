@@ -1,5 +1,5 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, SaveFile, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, QuitAnswered, QuitFront, QuitHeard, SaveFile, SetBadge, SetMenuState, SetQuitAsks, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
@@ -242,6 +242,49 @@ export function onTakePaste(fn: () => Promise<boolean>): () => void {
         console.warn("take paste", err);
       });
   });
+}
+
+/** The host asks before the app quits (gui/quit.go EventQuit); data is whether the window may ask the user. */
+const EVENT_QUIT = "app:quit";
+
+/**
+ * Has fn decide whether the app may quit when the host asks, and tells the host fn's answer. A
+ * failing fn lets the quit go, as a window that does not answer does. Returns an unsubscribe.
+ */
+export function onQuit(fn: (asks: boolean) => Promise<boolean>): () => void {
+  return Events.On(EVENT_QUIT, (ev) => {
+    QuitHeard().catch((err: unknown) => {
+      console.warn("quit heard", err);
+    });
+    void fn(ev.data !== false)
+      .catch((err: unknown) => {
+        console.warn("before quit", err);
+        return true;
+      })
+      .then((quit) => QuitAnswered(quit))
+      .catch((err: unknown) => {
+        console.warn("quit answer", err);
+      });
+  });
+}
+
+/** Tells the host whether the window has unsaved text of its own, which a quit asks it about first. No-op without a host. */
+export async function setQuitAsks(asks: boolean): Promise<void> {
+  if (!(await appInfo())) return;
+  try {
+    await SetQuitAsks(asks);
+  } catch (err: unknown) {
+    console.warn("quit asks", err);
+  }
+}
+
+/** Brings the window to the front for a question about quitting, also out of the menu bar. */
+export async function quitFront(): Promise<void> {
+  try {
+    await QuitFront();
+  } catch (err: unknown) {
+    console.warn("quit front", err);
+  }
 }
 
 /** Calls fn when the app menu's "Check for Updates…" is chosen. Returns an unsubscribe. */

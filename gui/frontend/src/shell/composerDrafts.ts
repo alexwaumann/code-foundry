@@ -715,6 +715,32 @@ function settleRestored(): void {
 /** Writes the stored document now (startComposerDrafts sets it while it runs). */
 let saveNow: (() => void) | null = null;
 
+/** A change to the drafts waits for its write, the moment after a key (startComposerDrafts). */
+let unwritten = false;
+const unwrittenListeners = new Set<() => void>();
+
+function setUnwritten(now: boolean): void {
+  if (now === unwritten) return;
+  unwritten = now;
+  for (const fn of unwrittenListeners) fn();
+}
+
+/**
+ * Whether a change to the drafts is not written yet. A quit does not run pagehide, so while one
+ * is not, the window has a quit ask it first and writes it then (stores/quitFirst.ts).
+ */
+export function draftsUnwritten(): boolean {
+  return unwritten;
+}
+
+/** Calls fn when draftsUnwritten changes; returns the stop. */
+export function onDraftsUnwritten(fn: () => void): () => void {
+  unwrittenListeners.add(fn);
+  return () => {
+    unwrittenListeners.delete(fn);
+  };
+}
+
 /**
  * Saves the drafts now, after the attachments still being staged (at most `waitMs`): a restart
  * from inside the app runs this first (stores/beforeRestart), so a file pasted just before it is
@@ -789,6 +815,7 @@ export function startComposerDrafts(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const write = () => {
     clearTimeout(timer);
+    setUnwritten(false);
     const now = storedTexts();
     const json = JSON.stringify(now);
     if (json === last) return;
@@ -798,9 +825,11 @@ export function startComposerDrafts(): () => void {
   const persist = () => {
     clearTimeout(timer);
     timer = setTimeout(write, 250);
+    setUnwritten(true);
   };
   saveNow = write;
-  // A restart from inside the app saves first, after the attachments being staged; a window closing or reloading saves what it has.
+  // A restart from inside the app saves first, after the attachments being staged; a window reloading saves what it has.
+  // A quit runs no pagehide: while a write waits, it asks the window first, which writes it then (draftsUnwritten).
   const stopRestart = onBeforeRestart(() => saveComposerDrafts());
   window.addEventListener("pagehide", write);
   // A thread removed, or archived while the list is watched, takes its unsent text with it (once
@@ -872,6 +901,7 @@ export function startComposerDrafts(): () => void {
     window.removeEventListener("pagehide", write);
     if (saveNow === write) saveNow = null;
     clearTimeout(timer);
+    setUnwritten(false);
     // The last change is written, not lost to the timer.
     writeStored(storedTexts());
   };
