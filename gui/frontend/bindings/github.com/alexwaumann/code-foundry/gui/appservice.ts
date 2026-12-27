@@ -73,9 +73,11 @@ export function QuitAnswered(quit: boolean): $CancellablePromise<void> {
 
 /**
  * QuitFront brings the window to the front for its question about quitting, also when the menu
- * bar keeps it hidden. The quit then waits for the user's answer, however long it takes.
+ * bar keeps it hidden. The quit then waits for the user's answer, however long it takes. False,
+ * and the window stays where it is, when no question is out: the quit went, or was called off
+ * while the window took too long to come to it, and the window asks nothing.
  */
-export function QuitFront(): $CancellablePromise<void> {
+export function QuitFront(): $CancellablePromise<boolean> {
     return $Call.ByID(1374520668);
 }
 

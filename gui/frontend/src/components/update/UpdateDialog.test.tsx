@@ -89,6 +89,8 @@ beforeEach(() => {
   useUpdateStore.setState({ status: null, guiVersion: null, dialogOpen: false, pending: null, restarting: null, error: null });
   useCommandsStore.setState({ commands: [] });
   setThreads([]);
+  // The window read what the daemon holds, nothing (stores/fileEdit.ts startUnsavedSync).
+  useFileEditStore.setState({ held: {}, heldKnown: true });
 });
 afterEach(() => {
   cleanup();

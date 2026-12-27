@@ -32,7 +32,9 @@ func newFakeQuitsAnswering(wait, answerWait time.Duration) *fakeQuits {
 		},
 		wait:       wait,
 		answerWait: answerWait,
-		aliveWait:  time.Second,
+		// Longer than both, as quitEndsWait is.
+		endsWait:  10 * min(wait, answerWait),
+		aliveWait: time.Second,
 	}
 	return f
 }

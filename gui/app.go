@@ -78,10 +78,15 @@ func (a *AppService) SetQuitAsks(asks, held bool) { a.quit.setAsks(asks, held) }
 func (a *AppService) QuitHeard() { a.quit.heard() }
 
 // QuitFront brings the window to the front for its question about quitting, also when the menu
-// bar keeps it hidden. The quit then waits for the user's answer, however long it takes.
-func (a *AppService) QuitFront() {
-	a.quit.questioned()
+// bar keeps it hidden. The quit then waits for the user's answer, however long it takes. False,
+// and the window stays where it is, when no question is out: the quit went, or was called off
+// while the window took too long to come to it, and the window asks nothing.
+func (a *AppService) QuitFront() bool {
+	if !a.quit.questioned() {
+		return false
+	}
 	a.front()
+	return true
 }
 
 // QuitStillAsking says, every second while the window's question about a quit is on screen,
