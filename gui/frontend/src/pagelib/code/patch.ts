@@ -253,6 +253,8 @@ function problemOf(err: unknown): string {
  * ends too: a git patch's part is kept whole (patchFiles.ts sectionsOf).
  */
 export function blankContext(section: string): string {
+  // Most sections have no empty line, and a large diff's would be split for nothing.
+  if (!section.includes("\n\n") && !section.includes("\n\r\n")) return section;
   const lines = section.split("\n");
   // The line end of the section's last line, after which nothing is a line.
   const end = section.endsWith("\n") ? lines.length - 1 : lines.length;
