@@ -270,6 +270,12 @@ type holdRun struct {
 	// keeps the Escape from being taken after it was left.
 	mu   sync.Mutex
 	over atomic.Bool
+	// The Escape, all under mu: escapeFrom is when it starts to cancel this run, on the tap's
+	// clock, menuOpen says that it is our open menu's for now, and escapeTaken that the tap keeps it
+	// from the app in front.
+	escapeFrom  time.Duration
+	menuOpen    bool
+	escapeTaken bool
 	// released is the session a system hold released, for the next press to cut its tail.
 	released atomic.Pointer[string]
 	// end says how it ended. Buffered, sent once.
@@ -734,6 +740,12 @@ func (s *holdService) begin(asked bool) {
 		locked:  make(chan struct{}),
 		end:     make(chan holdEnd, 1),
 		done:    make(chan struct{}),
+
+		escapeFrom: s.hold.since + altHoldMin,
+		menuOpen:   s.menu.open,
+	}
+	if asked {
+		r.escapeFrom = r.start // locked from its start
 	}
 	if s.snap.GetSounds() {
 		r.sounds = clampVolume(int(s.snap.GetSoundVolume()))
@@ -748,6 +760,7 @@ func (s *holdService) lock(now time.Time) {
 		r.handsFree = true
 		r.window = windowSession{since: now, other: r.other}
 		close(r.locked)
+		s.escapeNow(r)
 		s.log.Info("dictation: hands-free")
 	}
 }
@@ -772,12 +785,28 @@ func (s *holdService) finish(end holdEnd) {
 }
 
 // takeEscape gives run r the Escape that cancels it: the app in front must not get it too,
-// where it could stop a turn or close a dialog. Only from altHoldMin on, as altHold does.
+// where it could stop a turn or close a dialog. Only from when altHold makes it one: a hold's from
+// altHoldMin on, as before that it is a shortcut like any other key.
 func (s *holdService) takeEscape(r *holdRun) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.tap != nil && !r.over.Load() {
-		r.tap.TakeEscape(r.start + altHoldMin)
+	if r.tap != nil && !r.over.Load() && !r.menuOpen {
+		r.escapeTaken = true
+		r.tap.TakeEscape(r.escapeFrom)
+	}
+}
+
+// escapeNow: run r is hands-free, which an Escape cancels at any time. Where the Escape is not
+// taken yet (runHold has not looked where to go, or our menu has it), it will be from now on.
+func (s *holdService) escapeNow(r *holdRun) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.escapeFrom == r.start {
+		return
+	}
+	r.escapeFrom = r.start
+	if r.escapeTaken {
+		r.tap.TakeEscape(r.escapeFrom)
 	}
 }
 
@@ -785,6 +814,7 @@ func (s *holdService) takeEscape(r *holdRun) {
 func (s *holdService) leaveEscape(r *holdRun) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.escapeTaken = false
 	if r.tap != nil {
 		r.tap.LeaveEscape()
 	}

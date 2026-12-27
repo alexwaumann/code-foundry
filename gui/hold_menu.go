@@ -119,14 +119,24 @@ func (s *holdService) menuOpen(open bool, at time.Duration) {
 	if s.menu.open = open; open {
 		s.menu.from = at
 		if r := s.current; r != nil {
+			r.setMenuOpen(true)
 			s.leaveEscape(r)
 		}
 		return
 	}
 	s.menu.till = at
-	if r := s.current; r != nil && holdRoute(r.route.Load()) != routeNowhere {
-		s.takeEscape(r)
+	if r := s.current; r != nil {
+		r.setMenuOpen(false)
+		if holdRoute(r.route.Load()) != routeNowhere {
+			s.takeEscape(r)
+		}
 	}
+}
+
+func (r *holdRun) setMenuOpen(open bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.menuOpen = open
 }
 
 // menuTime is when our menu was last open.

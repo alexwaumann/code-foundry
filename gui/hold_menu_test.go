@@ -246,21 +246,21 @@ func TestMenuKeepsItsEscape(t *testing.T) {
 		{"while it is open", func(r *holdRig) {
 			r.s.menuOpen(true, at(5000))
 			r.s.event(keyAt(5100, keyCodeEscape))
-		}, false, []string{"take 4.3s", "leave"}},
+		}, false, []string{"take 4s", "leave"}},
 		{"heard after it closed", func(r *holdRig) {
 			r.s.menuOpen(true, at(5000))
 			r.s.menuOpen(false, at(5110))
 			r.s.event(keyAt(5100, keyCodeEscape))
-		}, false, []string{"take 4.3s", "leave", "take 4.3s"}},
+		}, false, []string{"take 4s", "leave", "take 4s"}},
 		{"one from before it opened", func(r *holdRig) {
 			r.s.menuOpen(true, at(5000))
 			r.s.event(keyAt(4990, keyCodeEscape))
-		}, true, []string{"take 4.3s", "leave", "leave"}},
+		}, true, []string{"take 4s", "leave", "leave"}},
 		{"the next one", func(r *holdRig) {
 			r.s.menuOpen(true, at(5000))
 			r.s.menuOpen(false, at(5110))
 			r.s.event(keyAt(6000, keyCodeEscape))
-		}, true, []string{"take 4.3s", "leave", "take 4.3s", "leave"}},
+		}, true, []string{"take 4s", "leave", "take 4s", "leave"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newHoldRig(t)
