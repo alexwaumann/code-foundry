@@ -178,7 +178,7 @@ describe("a chord pressed in the page, run in the app", () => {
   async function entered(): Promise<{ press: (present: boolean) => void; elsewhere: HTMLElement; heard: string[] }> {
     let port: PageHandle | null = null;
     const take = (handle: PageHandle | null) => { if (handle) port = handle; };
-    const chord = () => { port?.runKey({ key: "b", code: "KeyB", metaKey: true }); };
+    const chord = () => { port?.runKey({ key: "b", code: "KeyB", metaKey: true }, { paneId: null, vouched: true }); };
     render(
       <ShellPaneContext.Provider value={PANE}>
         <NativePage srcDoc="<p>page</p>" attach={take} scheme="dark" background="black" name="Board" testId="page" blocked={false} onEnter={onEnter}

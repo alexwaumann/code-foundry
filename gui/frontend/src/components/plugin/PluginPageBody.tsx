@@ -898,7 +898,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         port.post({ type: "cf:view:save", revision: memory.saves }, "*");
         return;
       }
-      forwardFrameChord(chord, paneId, lastChord, (key) => { port.runKey(key); }, { vouched: port.vouched() });
+      forwardFrameChord(chord, paneId, lastChord, (key, origin) => { port.runKey(key, origin); }, { vouched: port.vouched() });
     }
   }
 
