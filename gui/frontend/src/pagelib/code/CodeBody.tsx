@@ -9,6 +9,7 @@ import { injected } from "../bridge";
 import { codeFile, coloursFrom, highlighted, pool, recolour, show, wanted } from "./pagePool";
 import { movedLine, movedRange, sameLines, PLACES_KEY, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
+import { endOnPressBelow } from "./pressBelow";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { linesOfSelection, onLineNumber } from "./textSelection";
 import { useFind } from "../useFind";
@@ -258,14 +259,16 @@ function useEditor(box: RefObject<HTMLDivElement | null>, keeper: PlaceKeeper, i
     const el = box.current;
     if (!active || !el) return;
     const stop = editMenuUndo(el, () => editing.current);
+    const stopBelow = endOnPressBelow(el, () => editing.current, (line) => keeper.row(line));
     // Told of the editor, it is told when it goes, also when `edit` went first.
     const told = latest.current;
     return () => {
       stop();
+      stopBelow();
       editing.current = null;
       told?.ref?.(null);
     };
-  }, [active, box]);
+  }, [active, box, keeper]);
   return { active, stateKey, handlers };
 }
 

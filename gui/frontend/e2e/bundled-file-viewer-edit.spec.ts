@@ -69,10 +69,17 @@ async function typed(page: Page): Promise<void> {
 test.beforeEach(async () => { await resetMock(); });
 
 test("the pencil edits in place; cmd+S and Save write the file, and the pencil goes back to reading", async ({ page }) => {
+  const pencil = viewer(page).locator('header .icon[aria-pressed="true"]');
+  const look = () => pencil.evaluate((b) => { const s = getComputedStyle(b); return [s.opacity, s.color, s.backgroundColor].join(" "); });
   await typed(page);
+  // Unsaved text holds the pencil down, and it looks pressed all the same, as the original's does.
+  await expect(pencil).toHaveAttribute("aria-disabled", "true");
+  const held = await look();
   await page.keyboard.press("Meta+s");
   await expect(status(page)).toHaveText("Editing");
   await expect(dot(page)).toHaveCount(0);
+  await expect(pencil).not.toHaveAttribute("aria-disabled", "true");
+  expect(held).toBe(await look());
   expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
 
   await typeAt(page, 2, " # b");
@@ -248,6 +255,20 @@ test("cmd+Z and shift+cmd+Z undo and redo in the editor, and the dot and Unsaved
   await expect(line(page, 1)).toHaveText("port = 10");
   await expect(status(page)).toHaveText("Unsaved");
   await expect(dot(page)).toBeVisible();
+});
+
+// Which presses it takes: src/pagelib/code/pressBelow.test.ts.
+test("a click below the last line puts the caret at the end of the text", async ({ page }) => {
+  await typed(page);
+  await line(page, 2).click();
+  await page.keyboard.press("Home");
+  // The file ends with a newline, after which the editor has an empty last line.
+  const last = await line(page, 3).boundingBox();
+  if (!last) throw new Error("the last line is not drawn");
+  await page.mouse.click(last.x + 40, last.y + last.height + 60);
+  await page.keyboard.type("x");
+  await expect(line(page, 3)).toHaveText("x");
+  await expect(line(page, 2)).toHaveText("host = \"a\"");
 });
 
 // How the page hands its text in when asked, and how long a close waits: src/pagelib/useUnsavedText.test.tsx
