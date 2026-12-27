@@ -71,6 +71,8 @@ type PanelResult struct {
 	Behind        bool   `json:"behind,omitempty" doc:"It waits behind the tab that its pane shows."`
 	OtherSpace    bool   `json:"otherSpace,omitempty" doc:"It is in another space than the one the user is in."`
 	TabFocused    bool   `json:"tabFocused,omitempty" doc:"It took the user's focus."`
+	// rev is the layout's revision with the tab where it is, for navigated.
+	rev uint64
 }
 
 // showViewIntent is a ShowView of name with params.

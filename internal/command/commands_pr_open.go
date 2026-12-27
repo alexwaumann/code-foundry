@@ -61,7 +61,7 @@ func (d ViewDeps) runPROpen(ctx context.Context, uctx Context, a Args) (Result, 
 		// What a page's pr.open gives: the message says where the tab is.
 		res, err := d.runPanelPR(ctx, uctx, a)
 		if r, ok := res.JSON.(PanelResult); ok {
-			res.JSON = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}
+			res = navigated(res, r.Existing, r.TabFocused, r.Tab, r.rev)
 		}
 		return res, err
 	}

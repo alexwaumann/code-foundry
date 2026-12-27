@@ -14,9 +14,9 @@ import (
 // tabsOver is plugin.TabOpener over a layout store, as the daemon's (plugin_tabs.go).
 type tabsOver struct{ store layoutstore.Store }
 
-func (o tabsOver) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement) (core.Result, error) {
+func (o tabsOver) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement) (core.Result, uint64, error) {
 	c, err := o.store.Apply(ctx, &core.OpenSurface{Pane: at.Pane, Tab: tb, Focus: at.Focus, Merge: at.Merge, Own: at.Own}, layoutstore.ApplyOptions{KeepFocus: !at.Focus})
-	return c.Result, err
+	return c.Result, c.Rev, err
 }
 
 // A thread or pull request surface's show command, with a layout, opens the surface as a tab
@@ -91,6 +91,10 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 			}
 			if !tc.focus && focused() != focusBefore {
 				t.Errorf("the user's focus moved from %s to %s", focusBefore, focused())
+			}
+			// The window has the tab that took the focus, for the keyboard, and no other.
+			if named := res.LayoutTab != ""; named != tc.focus || named && (res.LayoutTab != out.Tab || res.LayoutRevision != int64(store.Snapshot().Rev)) {
+				t.Errorf("named tab %q at %d, want it only for a tab that took the focus (%v): %s at %d", res.LayoutTab, res.LayoutRevision, tc.focus, out.Tab, store.Snapshot().Rev)
 			}
 			if len(e.emit.Intents()) != before {
 				t.Errorf("an intent was sent: %v", e.emit.Intents()[before:])

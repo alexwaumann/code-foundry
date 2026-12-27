@@ -21,6 +21,7 @@ import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { EmberMemoryListResult, EmberMessage, EmberMessagePage, EmberRecallResult, EmberRecord, EmberRequest, EmberRequestListResult, EmberState, EmberVersionListResult } from "../../src/pagelib/operations";
 import type { AreaCommands } from "./area";
+import { navigated } from "../navigated";
 
 export { emberService } from "../emberVersions";
 
@@ -639,12 +640,13 @@ export const commands: AreaCommands = (world) => {
         if (has(a, "size")) throw new CommandError("invalid", "Ember's chat opens at the size a thread's tab has");
         const focus = givenArg(c, "focus") ? a.focus === "true" : callerIsUser(c);
         const place = { ...(a.pane ? { pane: a.pane } : {}), ...(a.index ? { index: Number(a.index) } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(a.outer || a.edge ? { edge: a.outer || a.edge } : {}) };
-        let { result } = world.layout.apply({ op: "open_thread", thread, focus: focus && !task, ...place }, "", focus ? {} : { keep_focus: true });
+        // The chat takes the focus, or with a task the Board beside it: the result is about that one.
+        let { result, rev } = world.layout.apply({ op: "open_thread", thread, focus: focus && !task, ...place }, "", focus ? {} : { keep_focus: true });
         if (task) {
-          ({ result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "ember.board", thread, params: { task } }, focus, user: callerIsUser(c), by: askingThread(c) }, "", focus ? {} : { keep_focus: true }));
+          ({ result, rev } = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "ember.board", thread, params: { task } }, focus, user: callerIsUser(c), by: askingThread(c) }, "", focus ? {} : { keep_focus: true }));
         }
         const message = task ? `Ember's Board is open at task ${task}` : "Ember's chat is open";
-        return Promise.resolve({ message, resultJson: JSON.stringify({ existing: result.existing ?? false, focused: focus }) });
+        return Promise.resolve(navigated({ message, resultJson: JSON.stringify({ existing: result.existing ?? false, focused: focus }) }, focus, result.tab, rev));
       },
     }),
     verb("ember.task.add", {

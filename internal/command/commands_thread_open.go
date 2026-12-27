@@ -297,7 +297,7 @@ func (l layout) threadCommands() []Command {
 					}
 				}
 				res := layoutResult(uctx, c, msg)
-				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
+				res = navigated(res, c.Result.Existing, focus, c.Result.Tab, c.Rev)
 				return res, nil
 			},
 		},

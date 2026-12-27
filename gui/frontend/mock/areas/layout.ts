@@ -28,6 +28,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
+import { navigated } from "../navigated";
 import { goReadValue } from "../goJson";
 import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, givenArg, goQuote } from "../invoke";
 import { cleanAbs } from "../fsRules";
@@ -948,6 +949,8 @@ interface PanelResult {
   behind?: boolean;
   other_space?: boolean;
   tab_focused?: boolean;
+  /** The layout's revision with the tab where it is, for navigated: in no JSON. */
+  rev?: number;
 }
 
 const RULE_PHRASES: Record<string, string> = {
@@ -1035,6 +1038,7 @@ function placed(c: Commit, focus: boolean, r: PanelResult): void {
   if (res.rule) r.rule = res.rule;
   if (res.existing) r.existing = true;
   if (focus) r.tab_focused = true;
+  r.rev = c.rev;
 }
 
 /** The result's JSON (PanelResult): its names in Go's field order, the rule left out. */
@@ -1055,7 +1059,12 @@ function panelJson(r: PanelResult): string {
 export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
   world.thread(id);
   const { message, result } = openItem(world, ctx, a, id, kind, check(id));
-  return { message, resultJson: panelJson(result) };
+  return navigatedPanel({ message, resultJson: panelJson(result) }, result);
+}
+
+/** navigatedPanel: navigated for an item verb's tab. */
+function navigatedPanel(res: InvokeOut, r: PanelResult): InvokeOut {
+  return navigated(res, !!r.tab_focused, r.tab, r.rev);
 }
 
 /** openItem: the item's tab, beside the thread id or of no thread. */
@@ -1073,9 +1082,9 @@ function openItem(world: World, ctx: Ctx, a: Args, id: string, kind: string, par
 }
 
 /** openItem for artifact.open, whose result is a page's of a navigation. */
-export function openItemTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, params: Record<string, string>): { message: string; existing: boolean; focused: boolean } {
+export function openItemTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, params: Record<string, string>): { message: string; existing: boolean; focused: boolean; tab?: string; rev?: number } {
   const { message, result } = openItem(world, ctx, a, id, kind, params);
-  return { message, existing: !!result.existing, focused: !!result.tab_focused };
+  return { message, existing: !!result.existing, focused: !!result.tab_focused, ...(result.tab && { tab: result.tab }), ...(result.rev !== undefined && { rev: result.rev }) };
 }
 
 /** repoSlugArg: --repo as "owner/name", "" when not given. */
@@ -1657,12 +1666,12 @@ function itemCommands(world: World): CommandEntry[] {
         if (a.thread) {
           world.thread(a.thread);
           const { message, result } = openItem(world, ctx, a, a.thread, "pullrequest", prCheck(world, a.thread, a, slugGiven));
-          return out(message, navigationJson(result));
+          return Promise.resolve(navigatedPanel({ message, resultJson: navigationJson(result) }, result));
         }
         const slug = repoSlugArg(a, slugGiven);
         if (!slug) invalid(`${NEEDS_THREAD}, or --repo for a pull request's tab of no thread`);
         const { message, result } = openItem(world, ctx, a, "", "pullrequest", readPR(world, slug, prNumber(a)));
-        return out(message, navigationJson(result));
+        return Promise.resolve(navigatedPanel({ message, resultJson: navigationJson(result) }, result));
       },
     });
   const page = (name: string) =>
@@ -1751,7 +1760,7 @@ function itemCommands(world: World): CommandEntry[] {
       diffAtLine(params, a, line);
     } else if (line > 0) invalid("is a line of one file: give it with --path");
     const { message, result } = openItem(world, ctx, a, a.thread ?? "", "prdiff", params);
-    return out(message, navigationJson(result));
+    return navigatedPanel({ message, resultJson: navigationJson(result) }, result);
   };
   // prDiffPath: --path of a pull request's diff, relative to the checkout that holds it: the thread's, --context-worktree, or one of the repository's projects.
   const prDiffPath = (ctx: Ctx, a: Args, slug: string, path: string): string => {
@@ -1836,10 +1845,12 @@ function viewCommands(world: World): CommandEntry[] {
     const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a, focus);
     const n = windowsOf(world);
     const json = nav ? JSON.stringify({ ...(c.result.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) }) : pageTabJson(n, c);
-    if (ctx?.activeView) return out("", json);
+    // Every caller is a page's navigation (asNavigation in commands_view.go).
+    const said = (message: string) => Promise.resolve(navigated({ message, resultJson: json }, focus, c.result.tab, c.rev));
+    if (ctx?.activeView) return said("");
     const r = c.result;
     const msg = r.existing ? `${kind} tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} of space ${r.space ?? ""}` : `opened ${kind} tab ${r.tab ?? ""} in pane ${r.pane ?? ""} of space ${r.space ?? ""}`;
-    return out(`${msg}; ${n === 0 ? "no app window is open" : `windows=${String(n)}`}`, json);
+    return said(`${msg}; ${n === 0 ? "no app window is open" : `windows=${String(n)}`}`);
   };
   const findInThread = (ctx: Ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId));
   return [

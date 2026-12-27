@@ -45,6 +45,9 @@ type FrontendResult struct {
 	pluginsdk.CommandResult
 	Asked        bool
 	Confirmation *FrontendConfirmation
+	// LayoutRevision and LayoutTab are ActionResult's, for the window that the page is in.
+	LayoutRevision int64
+	LayoutTab      string
 }
 
 type pageCaller struct {
@@ -277,6 +280,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	return FrontendResult{
 		CommandResult: pluginsdk.CommandResult{Message: res.Message, JSON: res.Data, ExitCode: res.ExitCode},
 		Asked:         res.Question != nil, Confirmation: res.Question,
+		LayoutRevision: res.LayoutRevision, LayoutTab: res.LayoutTab,
 	}, nil
 }
 

@@ -81,8 +81,7 @@ func (d ViewDeps) runArtifactOpen(ctx context.Context, uctx Context, a Args) (Re
 		}
 	}
 	res := out.result(uctx)
-	res.JSON = pageapi.NavigationResult{Existing: out.Existing, Focused: out.TabFocused}
-	return res, nil
+	return navigated(res, out.Existing, out.TabFocused, out.Tab, out.rev), nil
 }
 
 // keptVersion is rec as version n of it was kept: its files are the kept copies, which nothing

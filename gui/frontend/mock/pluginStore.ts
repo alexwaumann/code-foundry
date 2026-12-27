@@ -79,6 +79,7 @@ import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost
 import { threadsWords, type InstallInit, type SurfaceInit, type UpdateInit } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { MockNotificationAction } from "./notifications";
+import { navigated } from "./navigated";
 import { surfaceShotError, type MockShots } from "./shots";
 
 export type { PluginEventInit } from "./pluginRegistry";
@@ -318,7 +319,7 @@ export interface PluginDeps {
    * a thread surface's show command opens its tab linked to the thread, and any surface's given
    * --pane (a pane's "+" menu) opens there; without it, the command sends its ShowView.
    */
-  openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string, by?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean };
+  openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string, by?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean; rev: number };
   thread: (id: string) => ThreadFacts | undefined;
   projectExists: (id: string) => boolean;
   /** The ids of the threads an owner has, archived ones too. */
@@ -2548,7 +2549,8 @@ export class MockPlugins {
     if (!focus) msg += " (the user's focus did not move)";
     // plugin.ShowResult (command.PluginTab): the pane left out while the tab waits beside a thread no window shows.
     const json = { ...(thread ? { threadId: thread } : {}), spaceId: r.space ?? "", ...(r.pane ? { paneId: r.pane } : {}), tabId: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
-    return { message: msg, resultJson: JSON.stringify(json) };
+    // ShowCommandResult: the tab is the window's when it took the focus.
+    return navigated({ message: msg, resultJson: JSON.stringify(json) }, focus, r.tab, r.rev);
   }
 
   /** showCommands: Show <Title>, available where the surface is. */

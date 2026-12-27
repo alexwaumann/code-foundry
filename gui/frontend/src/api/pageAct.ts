@@ -20,12 +20,16 @@ export interface PageAskView {
   thread?: { repo: string; number: number; operation: string; task: string };
 }
 
+/** The tab that a navigation took the user's focus to, and the layout's revision with it there. */
+export interface OpenedTab { tabId: string; revision: number }
+
 /**
  * What a page's act answered: a question for the user, nothing run yet, or what it did. `settled`
  * is how far the stream of the watches that the act named (`settle`) must be before the page hears
- * of it, as DataService.Settle answers; without it the window asks Settle.
+ * of it, as DataService.Settle answers; without it the window asks Settle. `opened` is the tab of a
+ * navigation that took the user's focus, for the window alone: the page gets the data.
  */
-export type PageActView = { asked: PageAskView } | { asked: null; message: string; resultJson: string; exitCode: number; settled?: number };
+export type PageActView = { asked: PageAskView } | { asked: null; message: string; resultJson: string; exitCode: number; settled?: number; opened?: OpenedTab };
 
 /**
  * The number that a page's act brought for the stream of `session`, which PageWatches.settled waits
@@ -43,7 +47,10 @@ export function settledReply(session: string | undefined, view: PageActView): Se
 
 function actView(res: InvokeCommandResponse): PageActView {
   const q = res.asked;
-  if (!q) return { asked: null, message: res.message, resultJson: res.resultJson, exitCode: res.exitCode, ...(res.settled !== undefined && { settled: Number(res.settled) }) };
+  if (!q) {
+    return { asked: null, message: res.message, resultJson: res.resultJson, exitCode: res.exitCode, ...(res.settled !== undefined && { settled: Number(res.settled) }),
+      ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }) };
+  }
   const t = q.thread;
   return { asked: {
     id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone, expiresAtMs: ms(q.expiresAt) ?? Date.now(),

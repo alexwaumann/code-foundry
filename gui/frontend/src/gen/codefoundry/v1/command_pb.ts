@@ -686,7 +686,9 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
 
   /**
    * The layout's revision with the change of a command that made one, 0 for any other. The
-   * app's window waits for it before it moves the keyboard; it is in no public answer.
+   * app's window waits for it before it moves the keyboard; it is in no public answer. A
+   * navigation (a page's NavigationResult) that took the user's focus gives it with layout_tab,
+   * the layout's as it is when it found its tab in front and changed nothing.
    *
    * @generated from field: int64 layout_revision = 5;
    */
@@ -695,7 +697,9 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
   /**
    * The tab of that change: the one it opened, moved or focused, "" for none. The window takes
    * it from here when result_json is not the layout's own (composer.open gives a page's
-   * navigation result); it is in no public answer either.
+   * navigation result); it is in no public answer either. A navigation names the tab that it
+   * took the user's focus to, and its page alone gets the keyboard: a page's act carries it too,
+   * for the window, which hands the page result_json alone.
    *
    * @generated from field: string layout_tab = 6;
    */

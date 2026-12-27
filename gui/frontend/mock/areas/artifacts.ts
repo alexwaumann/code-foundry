@@ -19,6 +19,7 @@ import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
 import { artifactImages, openItemTab, plainNote } from "./layout";
+import { navigated } from "../navigated";
 
 type Ctx = UiContext | undefined;
 type Args = Record<string, string>;
@@ -125,13 +126,13 @@ function open(world: World, ctx: Ctx, a: Args) {
     if (rec.kind === "page") Object.assign(params, { page: "1", title: cutTitle(plainNote(titleOf(rec)), 100) });
   }
   if (versioned) params.version = a.version ?? "";
-  const { message, existing, focused } = openItemTab(world, ctx, a, t?.id ?? "", kind, params);
+  const { message, existing, focused, tab, rev } = openItemTab(world, ctx, a, t?.id ?? "", kind, params);
   if (t) {
     world.artifacts.link(rec.id, t.id, callerIsUser(ctx) ? "user" : "open", true);
     // A kept version is no page that a thread shows.
     if (rec.kind === "page" && !versioned) world.pages.shown(file, t.id);
   }
-  return Promise.resolve({ message, resultJson: JSON.stringify({ existing, focused }) });
+  return Promise.resolve(navigated({ message, resultJson: JSON.stringify({ existing, focused }) }, focused, tab, rev));
 }
 
 /** cutTitle: at most most characters of it. */

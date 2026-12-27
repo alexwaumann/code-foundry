@@ -1236,7 +1236,10 @@ export class World {
     registries: () => this.settings.list("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
     showView: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
-    openTab: (tab, focus, pane, by) => this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,
+    openTab: (tab, focus, pane, by) => {
+      const { result, rev } = this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus });
+      return { ...result, rev };
+    },
     thread: (id) => {
       const t = this.threads.get(id);
       const pr = t?.linkedPullRequests[0];

@@ -57,8 +57,9 @@ export function pageActs(world: World) {
     const q = out.question;
     if (!q) {
       end();
-      const { message = "", dataJson = "", exitCode = 0 } = out.result ?? {};
-      return { message, resultJson: dataJson, exitCode };
+      const { message = "", dataJson = "", exitCode = 0, layoutRevision, layoutTab } = out.result ?? {};
+      // The tab is the window's, which gives the page its data alone.
+      return { message, resultJson: dataJson, exitCode, ...(layoutTab && layoutRevision !== undefined && { layoutRevision, layoutTab }) };
     }
     const c = count(page), now = Date.now();
     const last = c.noes.at(-1), third = c.noes.at(-NOES);

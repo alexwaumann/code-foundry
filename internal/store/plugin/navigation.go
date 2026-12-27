@@ -129,7 +129,7 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, at Placement) (S
 	if m.opts.Tabs == nil {
 		return ShowResult{}, fmt.Errorf("%w: no layout available", ErrFailedPrecondition)
 	}
-	r, err := m.opts.Tabs.OpenTab(ctx, tb, at)
+	r, rev, err := m.opts.Tabs.OpenTab(ctx, tb, at)
 	if err != nil {
 		return ShowResult{}, fmt.Errorf("%w: could not open tab: %w", ErrFailedPrecondition, err)
 	}
@@ -137,7 +137,7 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, at Placement) (S
 	if r.Existing {
 		thread = r.ExistingThread
 	}
-	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: at.Focus}, nil
+	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: at.Focus, Revision: rev}, nil
 }
 
 // openSurface is plugin.open, which the manager answers itself: a plugin's page opens a view of

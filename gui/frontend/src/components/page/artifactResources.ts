@@ -196,8 +196,10 @@ export class ArtifactResources {
     let replied: SettledReply | undefined;
     const session = invoke ? this.settleSession() : undefined;
     const settle = session && { settle: { session, got: (reply: SettledReply | undefined) => { replied = reply; } } };
+    // An invoke runs only after the user's press: the tab it opens with the focus takes the keyboard.
+    const opened = invoke && opensTab(command) ? { opened: keyboardToOpened } : {};
     void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "", before: () => pageActFirst(command, query.argsJson, this.asks.thread ?? ""), ...settle }, signal,
+      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "", before: () => pageActFirst(command, query.argsJson, this.asks.thread ?? ""), ...settle, ...opened }, signal,
         (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
       : needsOpenPage(command)
         ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
@@ -257,7 +259,6 @@ export class ArtifactResources {
     const controller = new AbortController();
     const call: Pending = { controller, kind, asks, navigates: !!action && opensTab(action) };
     // An invoke runs only after the user's press: the tab it opens with the focus takes the keyboard.
-    const opened = kind === "invoke" && call.navigates ? keyboardToOpened() : undefined;
     const respond = (result: PageResult<unknown>) => {
       if (call.left) tellEnd(action ?? "", fileName(this.identity.path), result);
       else if (!controller.signal.aborted) this.respond(id, false, result);
@@ -271,7 +272,6 @@ export class ArtifactResources {
       const began = Date.now();
       const result = await run(controller.signal, () => { acts?.agreed(); });
       declined = !result.ok && result.code === "declined";
-      if (result.ok) opened?.(result.data);
       if (kind === "credential" && result.ok) acts?.agreed();
       if (kind === "invoke" && result.ok && !call.left) {
         call.done = true;

@@ -148,7 +148,7 @@ func (l layout) composerCommands() []Command {
 					msg += " (folded: no room for another open pane)"
 				}
 				res := layoutResult(uctx, c, msg)
-				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: op.Focus}
+				res = navigated(res, c.Result.Existing, op.Focus, c.Result.Tab, c.Rev)
 				return res, nil
 			},
 		},

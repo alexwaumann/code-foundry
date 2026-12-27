@@ -102,7 +102,10 @@ export type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string;
 const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {}, by.afterClick ? { afterClick: true } : {});
 
 /** An action that is done, or that asks first: what it says, its result as JSON, and its exit code. */
-export interface Outcome extends Pick<Destination, "question"> { result?: { message?: string; dataJson?: string; exitCode?: number } }
+export interface Outcome extends Pick<Destination, "question"> { result?: { message?: string; dataJson?: string; exitCode?: number; layoutRevision?: bigint; layoutTab?: string } }
+
+/** A navigation's tab for the window (Destination.opened), as the reply carries it. */
+const openedTab = (opened: Destination["opened"]) => opened ? { layoutRevision: BigInt(opened.rev), layoutTab: opened.tab } : {};
 
 // One call as internal/store/plugin runs it: yes is the user's answer to the question it had.
 // The page's own (said) answers a command's question alone.
@@ -115,8 +118,8 @@ const dataJson = (name: string, value: unknown) => {
 
 function navigation(world: World, name: string, args: Args, by: By): Run {
   return (yes) => {
-    const { data, question } = navigations[name]?.(world, args, by.viewTab ?? "") ?? {};
-    return Promise.resolve(question && !yes ? { question } : { result: dataJson(name, data) });
+    const { data, question, opened } = navigations[name]?.(world, args, by.viewTab ?? "") ?? {};
+    return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...openedTab(opened) } });
   };
 }
 
@@ -132,7 +135,11 @@ export function isOwnTab(name: string): boolean {
 function ownTab(world: World, name: string, args: Args, by: By): Run {
   return async (_yes, signal) => {
     const result = await world.invoke(name, contextOf(by), { ...commandArgs(args), focus: String(args.focus !== false) }, false, true, signal);
-    return { result: dataJson(name, typeof result === "string" ? {} : JSON.parse(result.resultJson || "{}")) };
+    if (typeof result === "string") return { result: dataJson(name, {}) };
+    const data = JSON.parse(result.resultJson || "{}") as { focused?: boolean };
+    // The tab only when the navigation took the focus: a thread's own is named by its layout verb either way (ToOwnTab).
+    const opened = data.focused === true && result.layoutTab && result.layoutRevision ? { layoutRevision: result.layoutRevision, layoutTab: result.layoutTab } : {};
+    return { result: { ...dataJson(name, data), ...opened } };
   };
 }
 

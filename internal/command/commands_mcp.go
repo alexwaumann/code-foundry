@@ -142,7 +142,7 @@ func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 			// What a page's mcp.open gives: the message says where the tab is.
 			res, err := showTab(ctx, o, b, e, uctx, a, id, tabMcp, nil)
 			if r, ok := res.JSON.(PanelResult); ok {
-				res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+				res = navigatedPanel(res, r)
 			}
 			return res, err
 		},

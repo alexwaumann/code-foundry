@@ -20,9 +20,9 @@ type openedTabs struct {
 	at   []plugin.Placement
 }
 
-func (o *openedTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, error) {
+func (o *openedTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, uint64, error) {
 	o.tabs, o.at = append(o.tabs, tb), append(o.at, at)
-	return layout.Result{Tab: "t-1"}, nil
+	return layout.Result{Tab: "t-1"}, 7, nil
 }
 
 // does calls an action or a navigation with args, and returns it with the code of its error.
@@ -89,6 +89,10 @@ func TestFileOpen(t *testing.T) {
 			res, _, err := p.does("file.open", tc.args)
 			if err != nil || string(res.Data) != `{"existing":false,"focused":true}` || res.Message != "" || res.Question != nil || len(tabs.tabs) != 1 {
 				t.Fatalf("%+v %v, opened %v", res, err, tabs.tabs)
+			}
+			// The page gets the data; the window, the tab that took the focus and the layout's revision.
+			if res.LayoutTab != "t-1" || res.LayoutRevision != 7 {
+				t.Errorf("tab %q at %d; want t-1 at 7 for the window", res.LayoutTab, res.LayoutRevision)
 			}
 			tb := tabs.tabs[0]
 			if seq := tb.Params["seq"]; (seq != "") != (tc.args.Line > 0) {

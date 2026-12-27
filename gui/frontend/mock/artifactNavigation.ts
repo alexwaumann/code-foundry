@@ -6,6 +6,8 @@ import type { World } from "./world";
  * that has opened, or the question that the window asks. */
 export interface Destination {
   data?: { existing: boolean; focused: boolean };
+  /** The tab that took the user's focus, and the layout's revision with it there: the window's alone. */
+  opened?: { tab: string; rev: number };
   question?: { title: string; message: string; label: string; tone: string }
     | { thread: { repo: string; number: number; operation: string; task: string } };
 }
@@ -16,8 +18,8 @@ export type Args = Record<string, string | number | boolean | undefined>;
 // The mock has no plugin's page: a trusted file's tab has no thread. own is the tab of the page
 // that asks, where a tab of the same identity is used (layout.OpenSurface.Own).
 function openTab(world: World, kind: string, title: string, params: Record<string, string>, into: { merge?: boolean; own?: string } = {}): Destination {
-  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into });
-  return { data: { existing: !!result.existing, focused: true } };
+  const { result, rev } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into });
+  return { data: { existing: !!result.existing, focused: true }, ...(result.tab && { opened: { tab: result.tab, rev } }) };
 }
 
 const target = ({ repo, number }: Args) => ({ slug: String(repo), number: String(number) });
@@ -27,8 +29,8 @@ const toThread = (operation: string) => (_world: World, a: Args): Destination =>
 // file.open declares no result: the page hears that the file has opened, and no more.
 function openFile(world: World, a: Args, own: string): Destination {
   const { title, params } = fileTabOf(world, a);
-  openTab(world, "file", title, params, own ? { own } : {});
-  return {};
+  const { opened } = openTab(world, "file", title, params, own ? { own } : {});
+  return opened ? { opened } : {};
 }
 
 function showDiff(world: World, a: Args): Destination {
