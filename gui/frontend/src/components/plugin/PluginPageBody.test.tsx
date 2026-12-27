@@ -13,6 +13,7 @@ import { resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
+import { pageClient } from "./pageCalls";
 import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 import { retitleTab } from "@/shell/host";
@@ -58,16 +59,16 @@ function receive(instance: string | undefined, data: object, { present = true, k
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
-function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false, preferences = undefined as PagePreferencesView | undefined, target = "" } = {}) {
-  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session }, ...(preferences && { preferences }) };
+function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false, preferences = undefined as PagePreferencesView | undefined, target = "", binding = id(instance), opened = undefined as number | undefined } = {}) {
+  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: binding, actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session }, ...(preferences && { preferences }) };
   const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, rejoined: false, opened: { version, preferencesId: page.preferencesId }, target } } }));
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, rejoined: false, opened: { version: opened ?? version, preferencesId: page.preferencesId }, target } } }));
   });
   return (
     <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true, ...(behind && { background: true }) }}>
       <ViewContext value={{ watchKey, instance }}>
-        <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId={tabOf(instance)} provider="Reader" reusable={reusable}>viewer</PluginPageBody>
+        <PluginPageBody page={page} version={version} opened={opened ?? version} identity={tabOf(instance)} tabId={tabOf(instance)} provider="Reader" reusable={reusable}>viewer</PluginPageBody>
       </ViewContext>
     </ShellPaneContext>
   );
@@ -558,6 +559,92 @@ it("says nothing of its watches while its run is away after a restart, and opens
   away(false);
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(posts("resource").slice(1).map((m) => m.values)).toEqual([[{ id: 1, result: { ok: true, data: "new" } }]]);
+});
+
+describe("a watch that the page starts while its run is away", () => {
+  interface Cf { watch: (name: string, args: object, hear: (v: unknown) => void) => () => void }
+  /** The page's own client (pageClient.js) in the document on screen: what it sends goes to the view, and what the view posts to the document reaches it. */
+  function realClient(): Cf {
+    const port = {
+      postMessage: (data: object) => {
+        window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify(data) }, present: false, press: 0, key: false } }));
+      },
+      onmessage: null as ((event: MessageEvent) => void) | null,
+    };
+    let connected = false;
+    class Channel {
+      port1: object = port;
+      port2: object = {};
+      constructor() {
+        // The client's own, after the one to its host, are real.
+        if (connected) return new MessageChannel();
+        connected = true;
+      }
+    }
+    vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => {
+      messages.push(m);
+      if (m.type === "post") port.onmessage?.(new MessageEvent("message", { data: m.data }));
+    } } } });
+    const win = { postMessage: vi.fn() } as unknown as { cf: Cf };
+    const doc = Object.defineProperties(document.implementation.createHTMLDocument(), {
+      currentScript: { value: document.createElement("script") }, fonts: { value: { ready: new Promise(() => undefined) } },
+    });
+    // oxlint-disable-next-line typescript/no-implied-eval
+    const run = new Function("window", "MessageChannel", "document", "addEventListener", pageClient) as (...globals: unknown[]) => void;
+    run(win, Channel, doc, () => {});
+    return win.cf;
+  }
+  const entry = (change: object) => {
+    act(() => {
+      usePluginSurfacesStore.setState((s) => {
+        const e = s.watches["w " + A];
+        return e ? { watches: { ...s.watches, ["w " + A]: { ...e, ...change } } } : s;
+      });
+    });
+  };
+
+  it.each([
+    { name: "the same version and binding", version: 1, binding: id(A) },
+    { name: "a new version and binding", version: 2, binding: "session-next" },
+  ])("waits, and starts once the run is back with $name", async ({ version, binding }) => {
+    const cf = realClient();
+    const tab = render(view(A));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    // The daemon restarted: the run is away, and the daemon refuses the page's watches until the next one is live. The
+    // next run goes on with the document on screen, opened with the version before (pluginSurfaces.ts withPage).
+    const open = watchFakes.watchFrontendResources.getMockImplementation();
+    onTestFinished(() => { if (open) watchFakes.watchFrontendResources.mockImplementation(open); });
+    // oxlint-disable-next-line require-yield -- it fails before it says anything
+    watchFakes.watchFrontendResources.mockImplementation(async function* () { await Promise.resolve(); throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition); });
+    entry({ error: "connect to daemon: the daemon was stopped", away: true });
+    const first = vi.fn(), second = vi.fn();
+    cf.watch("diff.file", { id: 1 }, first);
+    await tick();
+    // The daemon is back, and the plugin's next run opens.
+    entry({ error: null, phase: "opening", away: true });
+    cf.watch("diff.file", { id: 2 }, second);
+    await tick();
+    await tick();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    if (open) watchFakes.watchFrontendResources.mockImplementation(open);
+    watchDaemon.answer = (w) => ({ refused: false, result: { ok: true, data: JSON.parse(w.argsJson) as unknown } });
+    tab.rerender(view(A, { version, binding, opened: 1 }));
+    await vi.waitFor(() => {
+      expect(first).toHaveBeenCalledWith({ ok: true, data: { id: 1 } });
+      expect(second).toHaveBeenCalledWith({ ok: true, data: { id: 2 } });
+    });
+    expect([...first.mock.calls, ...second.mock.calls]).toHaveLength(2);
+  });
+
+  it("is told at once of a refusal that is about the watch itself", async () => {
+    await opened();
+    entry({ error: "connect to daemon: the daemon was stopped", away: true });
+    receive(A, { type: "cf:view:watchResources", watches: [{ version: 1, args: {}, id: 9, command: "pr.nope" }] });
+    await tick();
+    expect(posts("resource")).toMatchObject([{ id: 9, result: { ok: false, code: "invalid" } }]);
+  });
 });
 
 it("hands a page the result of an action, a request or an element after what they changed", async () => {

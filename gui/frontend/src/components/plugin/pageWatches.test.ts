@@ -210,6 +210,15 @@ describe("while the page's run is away", () => {
     expect(told.flat()).toEqual([1, 2].map(id => ({ id, result: { ok: true, data: id } })));
   });
 
+  it("tells at once of a refusal that no try ends, as the watches are over then", async () => {
+    runAway = true;
+    const gone = new ConnectError("no such page", Code.NotFound);
+    refuse(gone);
+    watchDaemon.streams[0]?.end(gone);
+    await settled();
+    expect(told.flat().map(({ id, result, ended }) => ({ id, code: result.ok ? "ok" : result.code, ended }))).toEqual([{ id: 1, code: "not-found", ended: true }, { id: 2, code: "not-found", ended: true }]);
+  });
+
   it("says that the daemon refuses once the run is not away", async () => {
     refuse(notYet);
     watchDaemon.streams[0]?.end(notYet);
