@@ -55,6 +55,12 @@
       case "focus":
         frame.focus();
         break;
+      // The keyboard went elsewhere in the app (CFPageView's resignFirstResponder). The file's own
+      // script (internal/preview/frame.js) tells the file, so that its popovers close as in a page
+      // of the app's own. "*": an untrusted file's origin is opaque. It learns no more than its blur says.
+      case "left":
+        frame.contentWindow?.postMessage({ type: "cf:keyboard-left" }, "*");
+        break;
     }
   };
   send("ready");

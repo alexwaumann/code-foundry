@@ -24,9 +24,10 @@
 // there when the app's ping hands that back, so a page loaded again where it was shown before
 // opens where the reader left it. The app's chords pressed in the page (cmd or ctrl, and an
 // Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the few
-// that only change what the window shows. The app's find bar searches the page through the
-// script in front of this one (find.js). No bridge is needed: a page that never loads the
-// bridge's script gets this too.
+// that only change what the window shows. When the app says the keyboard went elsewhere in it ({
+// type: "cf:keyboard-left" }), the page hears it as one the app shows itself does, and its
+// popovers close. The app's find bar searches the page through the script in front of this one
+// (find.js). No bridge is needed: a page that never loads the bridge's script gets this too.
 (function () {
   var pageFind = window.__cfFind;
   delete window.__cfFind;
@@ -740,6 +741,14 @@
       // opaque canvas and the app's surface does not show through it.
       if (m.type === "cf:theme" && painted && (m.scheme === "dark" || m.scheme === "light")) {
         painted.setAttribute("content", m.scheme);
+        return;
+      }
+      // The keyboard went elsewhere in the app: the page's popovers close (components/ui/popover.tsx).
+      // The page itself only, not its frames. A page the window shows directly hears it from
+      // pageHost.js instead: there the app's messages come from the page's own window, as the
+      // page's posts to itself do.
+      if (m.type === "cf:keyboard-left") {
+        if (pageTop && parent !== window) window.dispatchEvent(new Event("cf-keyboard-left"));
         return;
       }
       if (m.type === "cf:view:find" || m.type === "cf:view:findKeys" || m.type === "cf:view:findEnd") {
