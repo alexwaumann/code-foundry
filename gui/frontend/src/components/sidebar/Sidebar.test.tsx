@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-virtual", () => ({
   },
 }));
 // The board stream and the viewer's dashboard are the stores'; nothing here reads them.
-vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
+vi.mock("@/ember/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/ember/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 vi.mock("./useLinkedPrs", async (orig) => ({ ...(await orig<typeof import("./useLinkedPrs")>()), useSidebarDashboard: () => undefined }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
@@ -28,7 +28,7 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { HOME, useUiStore } = await import("@/stores/ui");
 const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { addThreads, seedWorld, thread } = await import("@/test/projectsWorld");
-const { EMBER_THREAD, putEmberThread, setEmberEnabled, EmberWorld } = await import("@/test/emberBoard");
+const { EMBER_THREAD, putEmberThread, setEmberEnabled, EmberWorld } = await import("@/ember/test/emberBoard");
 
 /**
  * The sidebar over the mock daemon's world (src/test/projectsWorld.ts): s-2 waiting, s-6,

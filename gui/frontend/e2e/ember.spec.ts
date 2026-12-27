@@ -30,7 +30,7 @@ test.beforeEach(async () => {
 });
 
 // The row showing only while Ember is on, its status, task, thread count and flame:
-// src/components/ember/EmberRow.test.tsx; the thread list never listing Ember: src/components/sidebar/Sidebar.test.tsx.
+// src/ember/components/EmberRow.test.tsx; the thread list never listing Ember: src/components/sidebar/Sidebar.test.tsx.
 test("the row sits 8px under the menu pane, above the first thread row", async ({ page }) => {
   await enable();
   await openApp(page);
@@ -142,7 +142,7 @@ test("turning Ember off closes its eyes and lets it settle before the Zs appear,
   await expect.poll(() => outline(flame)).not.toEqual(awake);
 });
 
-// The row opening the chat (selected), the chat's header and prompt, and the row's menu: src/components/ember/EmberRow.test.tsx ("a click opens the chat…", "its menu: Open board and Settings only…") and EmberPane.test.tsx ("the flame and Ember, the board's summary…").
+// The row opening the chat (selected), the chat's header and prompt, and the row's menu: src/ember/components/EmberRow.test.tsx ("a click opens the chat…", "its menu: Open board and Settings only…") and EmberPane.test.tsx ("the flame and Ember, the board's summary…").
 
 // The arrows reaching the row from the thread list (Home, Enter, ↓ and ↑ back): src/components/sidebar/Sidebar.test.tsx ("Ember's row").
 
@@ -220,7 +220,7 @@ test("Find and citations reveal earlier prose between tools in place", async ({ 
 });
 
 // The dock: the row sitting above the composer with the chat's bridge, no agents strip, Working while Ember works
-// and never a snooze segment, the bridge told the live turn's message: src/components/ember/EmberPane.test.tsx and
+// and never a snooze segment, the bridge told the live turn's message: src/ember/components/EmberPane.test.tsx and
 // EmberTimeline.test.tsx; the segments' rules: ComposerRow.test.tsx. What is left is the live list.
 
 /** Ember live (`live=true`: a running turn with a queued message), its chat open. */
@@ -282,10 +282,10 @@ test("the prompt rail ticks what the user wrote, not the wakes; a tick brings it
 });
 
 // A task link's words, its click to the board at its task and its live state: unit-tested in
-// src/components/ember/TaskPointer.test.tsx, EmberPane.test.tsx and BoardSurface.test.tsx.
+// src/ember/components/TaskPointer.test.tsx, EmberPane.test.tsx and BoardSurface.test.tsx.
 
 // The board's sections, counts, cards, worker rows, a live new task and a worker row's click:
-// src/components/ember/BoardSurface.test.tsx.
+// src/ember/components/BoardSurface.test.tsx.
 test("the sidebar row, the chat and the board panel share one WatchBoard stream", async ({ page }) => {
   await enable();
   await openApp(page);
@@ -295,8 +295,8 @@ test("the sidebar row, the chat and the board panel share one WatchBoard stream"
   expect((await openStreams())["EmberService/WatchBoard"]).toBe(1);
 });
 
-// Which rows a card shows, their tree line as data and what Answer opens: src/lib/ember.test.ts and
-// src/components/ember/BoardSurface.test.tsx. Here, what only layout shows: the line meets each dot,
+// Which rows a card shows, their tree line as data and what Answer opens: src/ember/lib/ember.test.ts and
+// src/ember/components/BoardSurface.test.tsx. Here, what only layout shows: the line meets each dot,
 // and in a narrow panel a thread's name keeps the room while its report gives way.
 test("the board's tree line runs under the dots, and a narrow panel cuts the report before the name", async ({ page }) => {
   await enable();
@@ -335,13 +335,13 @@ test("the board's tree line runs under the dots, and a narrow panel cuts the rep
   expect(geometry.cut.some((row) => row.name && row.report)).toBe(true);
 });
 
-// The Scheduled list and its ×: unit-tested in src/components/ember/BoardSurface.test.tsx.
+// The Scheduled list and its ×: unit-tested in src/ember/components/BoardSurface.test.tsx.
 
-// A lead's team on the board, the row and the header: unit-tested in src/components/ember/BoardSurface.test.tsx,
+// A lead's team on the board, the row and the header: unit-tested in src/ember/components/BoardSurface.test.tsx,
 // EmberRow.test.tsx and EmberPane.test.tsx.
 
 // Needs input on the row (amber, the flame) and on the board's worker and card, and back to Working once
-// answered: src/components/ember/EmberRow.test.tsx and BoardSurface.test.tsx.
+// answered: src/ember/components/EmberRow.test.tsx and BoardSurface.test.tsx.
 test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is the first that needs the user)", async ({ page }) => {
   await enable();
   await openApp(page);
@@ -355,29 +355,29 @@ test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is 
 });
 
 // Paths in Ember's chat (an absolute one under a project a chip opening the File tab, relative ones and
-// git ranges code): src/components/ember/EmberTimeline.test.tsx.
+// git ranges code): src/ember/components/EmberTimeline.test.tsx.
 
-// The Board listed only in Ember's chat's panel: unit-tested in src/surfaces/ember.test.tsx.
+// The Board listed only in Ember's chat's panel: unit-tested in src/ember/surfaces/ember.test.tsx.
 
-// Settings › Ember (the nav flame, the worker-model chips): unit-tested in src/components/settings/WorkerModelsEditor.test.tsx.
+// Settings › Ember (the nav flame, the worker-model chips): unit-tested in src/ember/settings/WorkerModelsEditor.test.tsx.
 
 // ---------- the rows, the header and the settings ----------
 
-// The header's and the row's counts, Needs input and timers: unit-tested in src/components/ember/EmberPane.test.tsx,
+// The header's and the row's counts, Needs input and timers: unit-tested in src/ember/components/EmberPane.test.tsx,
 // EmberRow.test.tsx and TaskPointer.test.tsx.
 
-// A budget stop on the row and the board: unit-tested in src/components/ember/EmberRow.test.tsx and BoardSurface.test.tsx.
+// A budget stop on the row and the board: unit-tested in src/ember/components/EmberRow.test.tsx and BoardSurface.test.tsx.
 
 // A task link's board title, glyph, tooltip and branch, and a rename reaching every link: unit-tested in
-// src/components/ember/TaskPointer.test.tsx.
+// src/ember/components/TaskPointer.test.tsx.
 
 // A restart that cut Ember's turn (the line above the cut turn's gutter, Interrupted on the row, the line staying once
-// Ember picks up): src/components/ember/EmberTimeline.test.tsx; finding the cut: src/lib/ember.test.ts (restartCuts).
+// Ember picks up): src/ember/components/EmberTimeline.test.tsx; finding the cut: src/ember/lib/ember.test.ts (restartCuts).
 
 // The board's ages, a done piece's outcome and branch, Worker for a repeated title and a lead's names: unit-tested in
-// src/components/ember/BoardSurface.test.tsx.
+// src/ember/components/BoardSurface.test.tsx.
 
 // ---------- the board ----------
 
 // An idle worker on a doing task (Worker idle, To check, Blocked) on the row, the header, the link and the board:
-// unit-tested in src/components/ember/EmberRow.test.tsx, EmberPane.test.tsx, TaskPointer.test.tsx and BoardSurface.test.tsx.
+// unit-tested in src/ember/components/EmberRow.test.tsx, EmberPane.test.tsx, TaskPointer.test.tsx and BoardSurface.test.tsx.

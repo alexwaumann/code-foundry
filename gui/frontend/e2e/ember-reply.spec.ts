@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { invocations, mockPost, openApp, resetMock } from "./fixtures";
 
-// Which quote a Reply makes and what a quoted task sends: unit-tested in src/lib/emberReply.test.ts and
+// Which quote a Reply makes and what a quoted task sends: unit-tested in src/ember/lib/emberReply.test.ts and
 // src/stores/sendDraft.test.ts. Here: the action showing on hover and keyboard focus, the chip in the real
 // composer with the keyboard there, and the message Ember receives.
 

@@ -14,14 +14,14 @@
  */
 import { applyLayoutOp } from "@/api/layout";
 import { afterRev, focusTabNow, runLayoutCommand } from "@/shell/commands";
-import { emberThreadOf } from "./ember";
+import { emberThreadOf } from "@/ember/stores/ember";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { requestPaneFocus } from "./shellView";
 import { revealAndRename } from "./sidebarRename";
 import { useThreadsStore } from "./threads";
 import { HOME, mirrorSelection, sameSelection, setRenameRoute, setSelectRoute, useUiStore, type SelectOptions, type Selection } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
-import { EMBER_VIEW } from "@/surfaces/emberTarget";
+import { EMBER_VIEW } from "@/ember/surfaces/emberTarget";
 
 type ComposeSelection = Extract<Selection, { kind: "compose" }>;
 

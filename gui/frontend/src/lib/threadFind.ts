@@ -14,7 +14,7 @@
  * substring: no regex, no whole word. Matches in one text do not overlap.
  */
 import type { ThreadItemView } from "@/api/thread";
-import { splitTaskLinks } from "./ember";
+import { splitTaskLinks } from "@/ember/lib/ember";
 import { markdownText, streamingMarkdownText } from "./markdownText";
 import { questionsOf } from "./threadRequest";
 import { parseUserMessage } from "./userMessage";
@@ -59,7 +59,7 @@ export function questionText(inputJson: string, answers: Readonly<Record<string,
 
 /**
  * Claude's (or Ember's) text as its row renders it: the markdown's text, without the task
- * links Ember's chat draws as pointer lines (lib/ember splitTaskLinks; only Ember writes
+ * links Ember's chat draws as pointer lines (ember/lib/ember splitTaskLinks; only Ember writes
  * them), each markdown part a block of its own.
  */
 export function answerText(text: string): string {
@@ -240,7 +240,7 @@ export function countLabel(query: string, index: number, total: number): string 
  * The row each match shows in (for the match map): its item's row, else the nearest row of
  * an item before it in the log (a folded question shows under its turn's last row on screen
  * before it), else the first row. `order`: the item ids in log order; `rowKeys`: the rows'
- * keys (an item's row has its id as key, as lib/threadTimeline and lib/ember build them).
+ * keys (an item's row has its id as key, as lib/threadTimeline and ember/lib/ember build them).
  */
 export function matchRows(order: readonly string[], rowKeys: readonly string[], matches: readonly FindMatch[]): number[] {
   const rowOf = new Map(rowKeys.map((k, i) => [k, i]));

@@ -3,8 +3,8 @@ import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
  * Ember's sparks in the real header. Which threads have one, the places, the names, the news, the
- * timing and the way a spark flies: src/lib/emberSparks.test.ts,
- * src/components/ember/rig/crew.test.ts and src/components/ember/EmberSparks.test.tsx.
+ * timing and the way a spark flies: src/ember/lib/emberSparks.test.ts,
+ * src/ember/components/rig/crew.test.ts and src/ember/components/EmberSparks.test.tsx.
  */
 const POST = "s-ember-team-post";
 const spark = (page: Page, id: string) => page.locator(`[data-testid="ember-spark"][data-thread="${id}"]`);

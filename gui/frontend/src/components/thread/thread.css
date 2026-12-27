@@ -1345,7 +1345,7 @@ html[data-thread-width="full"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Ember's reply (lib/ember: a text row with `answer`) copies from a button in the gutter at
+/* Ember's reply (ember/lib/ember: a text row with `answer`) copies from a button in the gutter at
    its top right, shown while the reply is hovered (or the button has the keyboard, or
    shows its check after a copy: useCopied). Outside the text, so it never covers a code
    block's own actions. A thread's turn copies from its own gutter (.tgut) instead. */

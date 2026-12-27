@@ -3,7 +3,7 @@ import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
  * The one Ember and its leaps, frame by frame as WebKit draws them. Where it goes and
- * when, for every state of the window: components/ember/place's unit tests.
+ * when, for every state of the window: ember/components/place's unit tests.
  */
 
 interface Frame { flames: { size: string; x: number; y: number; w: number }[]; coals: boolean }

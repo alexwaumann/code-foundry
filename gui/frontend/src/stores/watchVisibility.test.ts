@@ -6,10 +6,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DictationView } from "@/api/dictation";
-import type { EmberBoardView } from "@/api/ember";
+import type { EmberBoardView } from "@/ember/api/ember";
 import type { ThreadEventView } from "@/api/thread";
 import { holdDictation } from "./dictation";
-import { holdEmberBoard } from "./ember";
+import { holdEmberBoard } from "@/ember/stores/ember";
 import { startThreadWatch, useThreadStore } from "./thread";
 
 const opened = vi.hoisted(() => ({ thread: 0, board: 0, dictation: 0 }));
@@ -32,8 +32,8 @@ vi.mock("@/api/thread", async (orig) => ({
     return oneSnapshot(snap, signal);
   },
 }));
-vi.mock("@/api/ember", async (orig) => ({
-  ...(await orig<typeof import("@/api/ember")>()),
+vi.mock("@/ember/api/ember", async (orig) => ({
+  ...(await orig<typeof import("@/ember/api/ember")>()),
   watchEmberBoard: (signal: AbortSignal) => {
     opened.board++;
     return oneSnapshot({} as EmberBoardView, signal);

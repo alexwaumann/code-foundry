@@ -27,7 +27,7 @@ import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
 import { focusCiteTarget } from "./cite";
 import { releaseEdit } from "./citeComment";
-import { getQuotedRequest } from "./ember";
+import { getQuotedRequest } from "@/ember/stores/ember";
 import { setAnswering } from "./thread";
 
 export const THREAD_COMMANDS = {

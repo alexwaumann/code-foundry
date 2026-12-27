@@ -1,12 +1,12 @@
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Backdrop } from "@/components/backdrop/Backdrop";
-import { EmberBody } from "@/components/ember/EmberPane";
+import { EmberBody } from "@/ember/components/EmberPane";
 import { DragBand } from "@/components/window/DragBand";
 import { ThreadInfoCard } from "@/components/threadinfo/ThreadInfoCard";
 import { ThreadInfoOverlay } from "@/components/threadinfo/ThreadInfoOverlay";
 import { useInfoRoom } from "@/components/threadinfo/useInfoRoom";
-import { useIsEmberThread } from "@/stores/ember";
+import { useIsEmberThread } from "@/ember/stores/ember";
 import { useThreadsStore } from "@/stores/threads";
 import { startThreadWatch, useSetupShown } from "@/stores/thread";
 import { holdThreadPane, useThreadFindOpen } from "@/stores/threadFind";
@@ -78,7 +78,7 @@ function WatchedThread({ threadId }: { threadId: string }) {
     };
   }, [threadId]);
   const runId = useShownRun(threadId);
-  // Ember's thread is its chat (components/ember/EmberPane.tsx): the same stream and timeline, its own header and rows.
+  // Ember's thread is its chat (ember/components/EmberPane.tsx): the same stream and timeline, its own header and rows.
   const ember = useIsEmberThread(threadId);
   return runId ? <SubagentPane key={runId} threadId={threadId} runId={runId} /> : ember ? <EmberBody threadId={threadId} /> : <ThreadBody threadId={threadId} />;
 }

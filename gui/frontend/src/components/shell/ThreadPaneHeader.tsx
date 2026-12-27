@@ -11,7 +11,7 @@ import { shellTabDomId } from "@/shell/domIds";
 import { usePaneDrag } from "@/shell/drag/draggable";
 import { keepPreviewTab } from "@/shell/preview";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
-import { useIsEmberThread } from "@/stores/ember";
+import { useIsEmberThread } from "@/ember/stores/ember";
 import { useTab, type TabEntry } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
 import { FullscreenButton, PREVIEW_DASHES, StatusDot, TabContentIcon, TabContextMenu } from "./PaneTabStrip";
@@ -73,7 +73,7 @@ function HeaderBox({ tab, focused, fullscreen, ref: triggerRef, ...rest }: { tab
   const handlers = mergeHandlers(rest, listeners);
   const cwd = useThreadsStore((s) => (thread ? (s.byId[thread]?.worktreePath ?? "") : ""));
   const ctx = useMemo(() => ({ threadId: thread, cwd }), [thread, cwd]);
-  // Ember's chat draws its own header under the row (components/ember/EmberPane.tsx): the row keeps only the name and the pane's buttons.
+  // Ember's chat draws its own header under the row (ember/components/EmberPane.tsx): the row keeps only the name and the pane's buttons.
   const ember = useIsEmberThread(thread);
   const own = thread !== "" && !ember;
   return (
