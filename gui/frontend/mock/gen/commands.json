@@ -1105,7 +1105,8 @@
       ],
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "answersForUser": true
     },
     {
       "name": "ember.memory.edit",
@@ -3822,7 +3823,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "answersForUser": true
     },
     {
       "name": "page.check",
@@ -5960,7 +5962,8 @@
           "description": "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "answersForUser": true
     },
     {
       "name": "pr.checkbox",
@@ -6095,7 +6098,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "answersForUser": true
     },
     {
       "name": "request.list",
@@ -7636,7 +7640,8 @@
           "description": "With deny: also stop the turn"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "answersForUser": true
     },
     {
       "name": "thread.archive",
@@ -7927,7 +7932,8 @@
             "effort"
           ]
         }
-      ]
+      ],
+      "answersForUser": true
     },
     {
       "name": "thread.fork",
@@ -8639,7 +8645,8 @@
       ],
       "noPalette": true,
       "noIndex": true,
-      "internal": true
+      "internal": true,
+      "answersForUser": true
     },
     {
       "name": "thread.read",
@@ -9045,7 +9052,8 @@
           ]
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "answersForUser": true
     },
     {
       "name": "thread.agents",

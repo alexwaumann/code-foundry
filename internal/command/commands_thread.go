@@ -428,6 +428,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name: "thread.send",
+			// Says something to a thread in the user's name.
+			AnswersForUser: true,
 			Page: &PageAction{
 				Changes: []string{"ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"},
 				// A stopped thread's Claude starts first, and gets 15 s for that.
@@ -525,6 +527,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadCompact(b),
 		Command{
 			Name: "thread.respond",
+			// Allows or denies what a thread asks, and answers its questions and plans.
+			AnswersForUser: true,
 			Page: &PageAction{
 				Changes: []string{"thread.list", "thread.read"},
 				// Claude gets 10 s to give back each message queued behind the turn, and 30 s to take the answer.

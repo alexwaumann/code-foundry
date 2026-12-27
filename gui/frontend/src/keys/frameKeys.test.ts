@@ -139,3 +139,41 @@ describe("frameChordAllowed", () => {
     expect(frameChordAllowed("cmd+w", null)).toBe(false);
   });
 });
+
+describe("frameChordAllowed for a chord the host saw pressed", () => {
+  it.each<[string, string]>([
+    ["terminal.new", "cmd+t"],
+    ["thread.archive", "cmd+shift+a"],
+    ["pane.close", "cmd+shift+w"],
+    ["pane.move left", "cmd+ctrl+shift+h"],
+    ["file.write", "cmd+s"],
+    ["zoom in", "cmd+="],
+    ["zoom reset", "cmd+0"],
+    ["zoom out", "cmd+-"],
+    ["the floating composer (cmd+l: its own listener, no command)", "cmd+l"],
+  ])("runs %s (%s), as in the shell", (_, chord) => {
+    expect(frameChordAllowed(chord, "p-1")).toBe(false);
+    expect(frameChordAllowed(chord, "p-1", true)).toBe(true);
+  });
+
+  it("closes the front tab as in the shell, a terminal's too", async () => {
+    await layout("terminal");
+    expect(frameChordAllowed("cmd+w", "p-1", true)).toBe(true);
+  });
+
+  it("never runs a command that answers for the user, on any chord", () => {
+    const answers = (call: string, ...keys: string[]): CommandView => ({ ...cmd(call, ...keys), answersForUser: true });
+    useCommandsStore.setState({ commands: [answers("thread.send", "cmd+enter"), answers("request.answer --decision allow", "cmd+y"), answers("thread.edit --permission auto", "cmd+e"), answers("thread.respond", "escape")] });
+    for (const chord of ["cmd+enter", "cmd+y", "cmd+e", "escape"]) {
+      expect(frameChordAllowed(chord, "p-1", true), chord).toBe(false);
+      expect(frameChordAllowed(chord, "p-1"), chord).toBe(false);
+    }
+  });
+
+  it("gives a frame in no pane Escape only, as a chord no one saw", () => {
+    expect(frameChordAllowed("escape", null, true)).toBe(true);
+    expect(frameChordAllowed("cmd+k", null, true)).toBe(false);
+    expect(frameChordAllowed("cmd+t", null, true)).toBe(false);
+  });
+
+});

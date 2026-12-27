@@ -444,7 +444,7 @@ export function HtmlFrame({
       const chord = frameChordOf(e.data);
       if (chord) {
         const { port, chord: finds } = findRef.current;
-        if (!check && present.current() && !(port && finds(chord))) forwardFrameChord(chord, paneRef.current, chordAt, replay, keyRef.current);
+        if (!check && present.current() && !(port && finds(chord))) forwardFrameChord(chord, paneRef.current, chordAt, replay, { escape: keyRef.current, vouched: native.current?.vouched() ?? false });
         return;
       }
       if (typeof e.data === "object" && e.data && findRef.current.hear(e.data as Record<string, unknown>)) return;

@@ -7,7 +7,7 @@ import { pagePort } from "./pagePort";
  * which needs a browser's trusted events and a frame's own world, is e2e/page-browser.spec.ts's.
  */
 
-type Delivery = { id: string; packet: { type: string; json?: string; reason?: string; url?: string }; present: boolean; press: number; key: boolean };
+type Delivery = { id: string; packet: { type: string; json?: string; reason?: string; url?: string }; present: boolean; press: number; key: boolean; chord: boolean };
 const heard: Delivery[] = [];
 const hear = (e: Event) => { heard.push((e as CustomEvent<Delivery>).detail); };
 const puts: { url: string; body: { document: string; files: unknown } }[] = [];
@@ -184,6 +184,41 @@ describe("a page's document in a browser", () => {
     relay("message", { json: message("cf:chord") });
     expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([true]);
     expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(0);
+  });
+
+  it("runs a chord as the user's only when the relay saw it pressed, a key went to the page within a second, and it has the keyboard", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const { relay } = await mount();
+    const shown = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    shown(false);
+    views().postMessage({ type: "return", id: "d1" });
+    const chords = () => heard.filter((d) => d.packet.type === "message").map((d) => d.chord);
+    relay("input", { pointer: false });
+    relay("message", { json: message("cf:chord"), chord: true });
+    // The relay's word counts for a chord only, and only when it gives it.
+    relay("message", { json: message("cf:chord") });
+    relay("message", { json: message("cf:view:invoke"), chord: true });
+    vi.advanceTimersByTime(1001);
+    relay("message", { json: message("cf:chord"), chord: true });
+    relay("input", { pointer: false });
+    shown(true);
+    relay("message", { json: message("cf:chord"), chord: true });
+    expect(chords()).toEqual([true, false, false, false, false]);
+  });
+
+  it("tells of cmd held in it only while it has the keyboard, and always of what ends that", async () => {
+    const { relay } = await mount();
+    const shown = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    const holds = () => heard.filter((d) => d.packet.type === "hold").map((d) => (d.packet as { cmd?: boolean }).cmd);
+    shown(false);
+    relay("hold", { cmd: true });
+    views().postMessage({ type: "return", id: "d1" });
+    relay("hold", { cmd: true });
+    relay("hold", { cmd: false });
+    shown(true);
+    relay("hold", { cmd: true });
+    relay("hold", { cmd: false });
+    expect(holds()).toEqual([false, true, false, false, false]);
   });
 
   it("is left once it goes behind a tab or under a layer, so the page in front can take the keyboard", async () => {

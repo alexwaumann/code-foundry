@@ -31,6 +31,10 @@
   const sourceOf = getter(MessageEvent.prototype, "source");
   const portsOf = getter(MessageEvent.prototype, "ports");
   const keyOf = getter(KeyboardEvent.prototype, "key");
+  const codeOf = getter(KeyboardEvent.prototype, "code");
+  const metaOf = getter(KeyboardEvent.prototype, "metaKey");
+  const ctrlOf = getter(KeyboardEvent.prototype, "ctrlKey");
+  const altOf = getter(KeyboardEvent.prototype, "altKey");
   const shiftOf = getter(KeyboardEvent.prototype, "shiftKey");
   const composingOf = getter(KeyboardEvent.prototype, "isComposing");
   const host = window.parent;
@@ -46,12 +50,50 @@
   // The window hears input outside the page (pageview_darwin.m); `isTrusted` is the browser's word.
   /** When the last pointer press was, while a read ahead may still come with it (pageHost.js: PRESS_MS). */
   let pressed = -Infinity;
+  // cmd held alone, and what ends it, as the window tells of it (pageview_darwin.m: hold:).
+  let holding = false;
+  /** @param {boolean} alone */
+  const hold = alone => {
+    if (alone === holding) return;
+    holding = alone;
+    send("hold", { cmd: alone });
+  };
   on(window, "pointerdown", /** @param {Event} e */ e => {
     if (!e.isTrusted) return;
     pressed = clock();
+    hold(false);
     send("input", { pointer: true });
   }, true);
-  on(window, "keydown", /** @param {Event} e */ e => { if (e.isTrusted) send("input", { pointer: false }); }, true);
+  on(window, "keyup", /** @param {Event} e */ e => { if (e.isTrusted) hold(false); }, true);
+  on(window, "blur", /** @param {Event} e */ e => { if (e.isTrusted) hold(false); });
+  // The keys the user pressed in the page lately, for the chord the page posts after one
+  // (pageHost.js: vouched). Plain slots, since the page may have changed what an array does.
+  const CHORD_MS = 1000;
+  /** @type {({ key: unknown, code: unknown, meta: unknown, ctrl: unknown, alt: unknown, shift: unknown, at: number } | null)[]} */
+  const keys = [null, null, null, null];
+  let nextKey = 0;
+  on(window, "keydown", /** @param {KeyboardEvent} e */ e => {
+    if (!e.isTrusted) return;
+    send("input", { pointer: false });
+    hold(read(keyOf, e) === "Meta" && !read(ctrlOf, e) && !read(altOf, e) && !read(shiftOf, e));
+    if (read(composingOf, e)) return;
+    keys[nextKey] = { key: read(keyOf, e), code: read(codeOf, e), meta: read(metaOf, e), ctrl: read(ctrlOf, e), alt: read(altOf, e), shift: read(shiftOf, e), at: clock() };
+    nextKey = (nextKey + 1) % 4;
+  }, true);
+  /** @param {{ type?: unknown, key?: unknown, code?: unknown, meta?: unknown, ctrl?: unknown, alt?: unknown, shift?: unknown } | null} chord */
+  function vouched(chord) {
+    if (chord?.type !== "cf:chord") return false;
+    const at = clock();
+    for (let i = 0; i < 4; i++) {
+      const k = keys[i];
+      if (k && at - k.at <= CHORD_MS && k.key === chord.key && k.code === chord.code && k.meta === chord.meta &&
+          k.ctrl === chord.ctrl && k.alt === chord.alt && k.shift === chord.shift) {
+        keys[i] = null;
+        return true;
+      }
+    }
+    return false;
+  }
 
   // The SDK is the page's first script and transfers its port once, as in pageHost.js.
   /** @type {MessagePort | undefined} */
@@ -70,9 +112,11 @@
       try { json = stringify(data); } catch { return; }
       // The shell checks the type and the size, as the window and the daemon do.
       // A read ahead sent as the pointer presses comes with that press, as in pageHost.js: the first one only.
-      const press = typeof json === "string" && /** @type {{ type?: unknown } | null} */ (parse(json))?.type === "cf:view:prefetch" && clock() - pressed <= 34;
+      if (typeof json !== "string") return;
+      const sent = /** @type {{ type?: unknown } | null} */ (parse(json));
+      const press = sent?.type === "cf:view:prefetch" && clock() - pressed <= 34;
       if (press) pressed = -Infinity;
-      if (typeof json === "string") send("message", { json, ...(press && { pressed: true }) });
+      send("message", { json, ...(press && { pressed: true }), ...(vouched(sent) && { chord: true }) });
     });
     apply(portStart, port, []);
     send("ready");

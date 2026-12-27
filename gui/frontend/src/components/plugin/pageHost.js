@@ -27,6 +27,31 @@
     pressed = -Infinity;
     return true;
   }
+  // The app's chord that the page posts (cf:chord) runs in the app as a key pressed there when the
+  // user pressed that very chord in the page just before: a key event the browser made, with the same
+  // key, code and modifiers, within CHORD_MS, and each press for one chord only. The window checks
+  // that a key went to the page then (pageview_darwin.m). Any other is taken as the page's own, which
+  // runs only the few the app lets a page run (keys/frameKeys.ts). A key pressed in a frame inside
+  // the page never comes here.
+  const CHORD_MS = 1000;
+  /** @typedef {{ key: unknown, code: unknown, meta: unknown, ctrl: unknown, alt: unknown, shift: unknown }} Chord */
+  /** The last few keys the user pressed in the page, not yet taken by a chord. @type {(Chord & { at: number })[]} */
+  let keys = [];
+  /** @param {KeyboardEvent} e */
+  function pressedKey(e) {
+    keys = [...keys.slice(-3), { key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, at: performance.now() }];
+  }
+  /** @param {RequestEnvelope} data */
+  function vouched(data) {
+    if (data.type !== "cf:chord") return false;
+    const chord = /** @type {RequestEnvelope & Chord} */ (data);
+    const now = performance.now();
+    const i = keys.findIndex(k => now - k.at <= CHORD_MS && k.key === chord.key && k.code === chord.code &&
+      k.meta === chord.meta && k.ctrl === chord.ctrl && k.alt === chord.alt && k.shift === chord.shift);
+    if (i < 0) return false;
+    keys.splice(i, 1);
+    return true;
+  }
 
   // Leave room for the envelope. The shell and daemon enforce the actual
   // UTF-8 limits and verify each operation against the current binding.
@@ -59,7 +84,7 @@
       if (typeof data?.type !== "string") return;
       let json;
       try { json = JSON.stringify(data); } catch { return; }
-      if (json.length <= messageLimit(data)) send("message", { origin: "null", json, input: input.has(data.type) || withPress(data) });
+      if (json.length <= messageLimit(data)) send("message", { origin: "null", json, input: input.has(data.type) || withPress(data), ...(vouched(data) && { chord: true }) });
     };
     send("ready");
   }
@@ -96,7 +121,7 @@
       if (!data || !requests.has(data.type)) return;
       let json;
       try { json = JSON.stringify(data); } catch { return; }
-      if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json, input: inputs.has(data.type) });
+      if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json, input: inputs.has(data.type), ...(vouched(data) && { chord: true }) });
     }, true);
   } else {
     addEventListener("message", connect, true);
@@ -136,7 +161,9 @@
   }
   addEventListener("DOMContentLoaded", boundaries, { once: true });
   addEventListener("keydown", event => {
-    if (event.isTrusted && !event.isComposing && event.key === "Tab") boundaries();
+    if (!event.isTrusted || event.isComposing) return;
+    pressedKey(event);
+    if (event.key === "Tab") boundaries();
   }, true);
   addEventListener("load", () => { send("load"); }, { once: true });
   world.deliver = (packet, url) => {

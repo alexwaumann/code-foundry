@@ -5,18 +5,22 @@ import { useLayoutStore } from "@/stores/layout";
 
 export const CHORD_GAP_MS = 150;
 
-// File frames and plugin documents share the same command allowlist. The
-// caller checks the source and user presence before forwarding a chord.
-export function forwardFrameChord(chord: KeyboardEventInit, paneId: string | null, last: { current: number }, replay: (chord: KeyboardEventInit) => void, escape?: (key: "Escape") => void) {
+/**
+ * File frames and plugin documents share the same command allowlist. The caller checks the
+ * source and user presence before forwarding a chord. `vouched`: the host saw this chord pressed
+ * in the page's view (keys/frameKeys.ts), so it is no burst a page made up, and the same chord
+ * twice quickly runs twice, as in the shell.
+ */
+export function forwardFrameChord(chord: KeyboardEventInit, paneId: string | null, last: { current: number }, replay: (chord: KeyboardEventInit) => void, { escape, vouched = false }: { escape?: (key: "Escape") => void; vouched?: boolean } = {}) {
   const now = performance.now();
   const name = chordFromEvent({ key: chord.key ?? "", code: chord.code ?? "", metaKey: chord.metaKey ?? false, ctrlKey: chord.ctrlKey ?? false, altKey: chord.altKey ?? false, shiftKey: chord.shiftKey ?? false });
-  if (!name || now - last.current < CHORD_GAP_MS) return;
+  if (!name || (!vouched && now - last.current < CHORD_GAP_MS)) return;
   if (name === "escape" && escape) {
     last.current = now;
     escape("Escape");
     return;
   }
-  if (!frameChordAllowed(name, paneId)) return;
+  if (!frameChordAllowed(name, paneId, vouched)) return;
   last.current = now;
   focusOwnPane(paneId);
   replay(chord);

@@ -318,6 +318,17 @@ How it works:
 - A page never reads the files where keys usually are, nor the app's own data
   (`internal/preview`). What it asks of the network with `cf.fetch` goes through the daemon, which
   refuses addresses on this machine and the local link.
+- **Keys** go to the page first. A shortcut of the app that the page leaves alone (⌘T, ⌘J, ⌘=)
+  runs in the app, as if it was pressed there. A page could send that request itself, so the app
+  runs it only when the window saw those keys go down in the page a moment before, from the
+  keyboard, and each press counts once. The window can see that for a page whose host script runs
+  apart from the page's own: a plugin's view, an artifact, a trusted page. From any other page a
+  shortcut runs only the few that change what is shown: the palette, the sidebar, tabs, panes,
+  Back.
+- A shortcut that answers for the user never runs from a page, seen or not: one that allows or
+  approves something, sends a message in the user's name, or changes what a thread may do without
+  asking (`AnswersForUser` on the command). In the app such a key is about what the user is
+  looking at; from a page it would be about what the page put in front of them.
 - `/cf/v1/` has a version in its address, since pages are files on the user's disk that live for
   years.
 - **Export** makes one file of a page, to send. It reads the page through the pages listener, in

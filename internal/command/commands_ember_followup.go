@@ -61,7 +61,9 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 		Command{
 			// The queue of requests (internal/store/request) is to answer these too, as request.answer;
 			// until it does, the decision is the user's alone here.
-			Name: "ember.followup.answer", Title: "Ember: Answer Follow-up Proposal", Category: emberCategory, JSON: reflect.TypeFor[EmberFollowUpDecision](),
+			// Approves or rejects a proposal.
+			AnswersForUser: true,
+			Name:           "ember.followup.answer", Title: "Ember: Answer Follow-up Proposal", Category: emberCategory, JSON: reflect.TypeFor[EmberFollowUpDecision](),
 			Description: "Approve (allow) or reject (deny) the entire pending proposal you reviewed. Only the user can decide.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForUser,
 			Args: []ArgSpec{

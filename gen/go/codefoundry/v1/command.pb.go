@@ -594,9 +594,13 @@ type Command struct {
 	Ask []string `protobuf:"bytes,14,rep,name=ask,proto3" json:"ask,omitempty"`
 	// --watch follows the read of the command's name (Watch): a line of JSON now and on each
 	// change.
-	Watch         bool `protobuf:"varint,15,opt,name=watch,proto3" json:"watch,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Watch bool `protobuf:"varint,15,opt,name=watch,proto3" json:"watch,omitempty"`
+	// It answers for the user: it allows or approves something, says something to a thread in
+	// their name, or changes what a thread may do without asking. A chord pressed in a page
+	// never runs it, since there it would answer what the user is not looking at.
+	AnswersForUser bool `protobuf:"varint,16,opt,name=answers_for_user,json=answersForUser,proto3" json:"answers_for_user,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Command) Reset() {
@@ -730,6 +734,13 @@ func (x *Command) GetAsk() []string {
 func (x *Command) GetWatch() bool {
 	if x != nil {
 		return x.Watch
+	}
+	return false
+}
+
+func (x *Command) GetAnswersForUser() bool {
+	if x != nil {
+		return x.AnswersForUser
 	}
 	return false
 }
@@ -1533,7 +1544,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03ask\x18\t \x03(\tR\x03ask\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xde\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x88\x04\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1551,7 +1562,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\binternal\x18\f \x01(\bR\binternal\x12.\n" +
 	"\x04rows\x18\r \x03(\v2\x1a.codefoundry.v1.CommandRowR\x04rows\x12\x10\n" +
 	"\x03ask\x18\x0e \x03(\tR\x03ask\x12\x14\n" +
-	"\x05watch\x18\x0f \x01(\bR\x05watch\"{\n" +
+	"\x05watch\x18\x0f \x01(\bR\x05watch\x12(\n" +
+	"\x10answers_for_user\x18\x10 \x01(\bR\x0eanswersForUser\"{\n" +
 	"\x13ListCommandsRequest\x123\n" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +

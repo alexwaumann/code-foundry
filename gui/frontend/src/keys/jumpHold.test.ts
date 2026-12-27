@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUiStore } from "@/stores/ui";
-import { digitsJumpToThreads, installJumpHold, JUMP_HOLD_MS, useJumpHintsOn, useJumpHoldStore } from "./jumpHold";
+import { cmdInPage, digitsJumpToThreads, installJumpHold, JUMP_HOLD_MS, useJumpHintsOn, useJumpHoldStore } from "./jumpHold";
 
 /**
  * cmd held alone shows cmd+1..9's numbers: after JUMP_HOLD_MS, never for a chord,
@@ -202,5 +202,44 @@ describe("where the numbers may show", () => {
     document.body.append(popover);
     expect(digitsJumpToThreads(ui)).toBe(true);
     popover.remove();
+  });
+});
+
+describe("holding cmd in a page that has the keyboard", () => {
+  it("shows the numbers after 250ms, as in the shell, and hides them on the window's word", () => {
+    cmdInPage(true);
+    wait(JUMP_HOLD_MS - 1);
+    expect(held()).toBe(false);
+    // The window says it again for nothing new (another modifier let go): the wait goes on.
+    cmdInPage(true);
+    wait(1);
+    expect(held()).toBe(true);
+    cmdInPage(false);
+    expect(held()).toBe(false);
+  });
+
+  it("a quick press shows nothing", () => {
+    cmdInPage(true);
+    wait(100);
+    cmdInPage(false);
+    wait(JUMP_HOLD_MS);
+    expect(held()).toBe(false);
+  });
+
+  it("not over an open dialog", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("data-slot", "dialog-content");
+    dialog.setAttribute("data-state", "open");
+    document.body.append(dialog);
+    cmdInPage(true);
+    wait(JUMP_HOLD_MS);
+    expect(held()).toBe(false);
+  });
+
+  it("uninstalled: does nothing", () => {
+    uninstall();
+    cmdInPage(true);
+    wait(JUMP_HOLD_MS);
+    expect(held()).toBe(false);
   });
 });

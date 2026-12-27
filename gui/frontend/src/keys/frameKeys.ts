@@ -3,13 +3,20 @@
  * the script the daemon writes into every page (internal/preview/frame.js) posts a chord with
  * cmd or ctrl, and an Escape the page left alone, as `{ type: "cf:chord", key, code, meta, ctrl,
  * alt, shift }`. The page shares its realm with that script and can post the same message itself,
- * so every one is taken as forged: HtmlFrame hears it only from its own frame while the user is
- * in it, and replays only what frameChordAllowed says, which is decided here by the command the
- * chord runs, never by the chord: a rebinding moves the allowance with its command, and a command
- * the user bound to an allowed chord is refused.
+ * so a chord is taken as forged unless the host vouches for it: HtmlFrame hears it only from its
+ * own frame while the user is in it, and replays only what frameChordAllowed says, which is
+ * decided here by the command the chord runs, never by the chord: a rebinding moves the allowance
+ * with its command, and a command the user bound to an allowed chord is refused.
+ *
+ * A page in a view of its own (NativePage) can be vouched for: the host saw the same key go down
+ * in that view a moment before, from the keyboard, and matched it to this message once
+ * (pageHost.js vouched, pageview_darwin.m tellShell). Such a chord runs what it runs in the
+ * shell, as the user pressed it, except a command that answers for the user (answersForUser): in
+ * the shell such a chord means what the user is looking at, and from a page it would mean what
+ * the page put in front of them.
  */
 import { NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT } from "@/api/rowCalls";
-import { callOf } from "@/api/command";
+import { callOf, type CommandView } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { useLayoutStore } from "@/stores/layout";
 import { chordFromEvent, normalizeChord } from "./chord";
@@ -92,23 +99,30 @@ function tabCloseAllowed(paneId: string): boolean {
   return tab !== undefined && tab.kind !== "terminal";
 }
 
-function commandAllowed(name: string, paneId: string): boolean {
+function commandAllowed(c: CommandView, paneId: string, vouched: boolean): boolean {
+  if (c.answersForUser) return false;
+  const name = callOf(c);
+  if (vouched) return true;
   if (name === "tab.close") return tabCloseAllowed(paneId);
   return FRAME_COMMANDS.has(name) || name.startsWith("pane.focus ");
 }
 
 /**
  * Whether the app replays `chord` from a page frame: a frame in pane `paneId` (null: one in no
- * pane, the lightbox or a popup, which gets Escape only). The chord is looked up as
- * handleKeyDown will look it up in the same moment, so what is allowed here is what runs.
+ * pane, the lightbox or a popup, which gets Escape only). `vouched`: the host saw the chord
+ * pressed in the page's view (above), and it may run what it runs in the shell. The chord is
+ * looked up as handleKeyDown will look it up in the same moment, so what is allowed here is what
+ * runs.
  */
-export function frameChordAllowed(chord: string, paneId: string | null): boolean {
+export function frameChordAllowed(chord: string, paneId: string | null, vouched = false): boolean {
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  if (chord === "escape") return c === undefined || ESCAPE_COMMANDS.has(callOf(c)) || (paneId !== null && commandAllowed(callOf(c), paneId));
+  if (chord === "escape") return c === undefined || ESCAPE_COMMANDS.has(callOf(c)) || (paneId !== null && commandAllowed(c, paneId, vouched));
   if (paneId === null) return false;
   // A view action wins over any command bound to its chord: only the listed ones (not zoom).
-  if (isViewActionChord(chord)) return FRAME_VIEW_CHORDS.has(chord);
-  return c !== undefined && commandAllowed(callOf(c), paneId);
+  if (isViewActionChord(chord)) return vouched || FRAME_VIEW_CHORDS.has(chord);
+  // A chord that runs no command still does in the shell what a listener of its own does there (⌘L).
+  if (c === undefined) return vouched;
+  return commandAllowed(c, paneId, vouched);
 }
 
 /**

@@ -209,6 +209,9 @@ static char fullscreenContext;
 @property(retain) WKWebsiteDataStore *pageStore;
 @property NSTimeInterval tabAt;
 @property BOOL tabBackwards;
+// The page whose tab was told that cmd is held alone in it (hold:), until that ends.
+@property(copy) NSString *holdID;
+@property(retain) id resigned;
 @end
 
 static BOOL hasKeyboard(NSView *view) {
@@ -238,6 +241,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 @implementation CFPageRouter
 - (void)dealloc {
     if (_monitor) [NSEvent removeMonitor:_monitor];
+    if (_resigned) [NSNotificationCenter.defaultCenter removeObserver:_resigned];
+    [_resigned release];
+    [_holdID release];
     for (CFPageView *page in _pages.allValues) {
         if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
     }
@@ -282,18 +288,51 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         if (present) press = page.lastInput;
     }
     BOOL key = page.direct && page.lastKey > 0 && NSProcessInfo.processInfo.systemUptime - page.lastKey < 2;
-    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present,press,key}}))"
-                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present), @"press":@(press), @"key":@(key)}
+    // A chord that the page's host saw the user press (pageHost.js, in the isolated world only a
+    // direct page has), while a key went to this page just before: it runs in the app as a key
+    // pressed there, where any other chord of a page runs only the few the app lets it (frameKeys.ts).
+    BOOL chord = present && page.direct && [packet[@"chord"] boolValue] && page.lastKey > 0 &&
+                 NSProcessInfo.processInfo.systemUptime - page.lastKey < 1;
+    [self.shell callAsyncJavaScript:@"window.dispatchEvent(new CustomEvent('cf-page-view',{detail:{id,packet,present,press,key,chord}}))"
+                          arguments:@{@"id":page.pageID, @"packet":packet, @"present":@(present), @"press":@(press), @"key":@(key), @"chord":@(chord)}
                             inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+}
+
+// cmd held alone shows the thread numbers (keys/jumpHold.ts), and the shell's document hears
+// none of a page's keys: the window tells the tab of the page that has the keyboard when cmd goes
+// down alone there, and when anything ends that. No page can send this packet itself.
+- (void)hold:(CFPageView *)page {
+    if ([self.holdID isEqual:page.pageID]) return;
+    [self endHold];
+    self.holdID = page.pageID;
+    [self tellShell:page packet:@{@"type":@"hold", @"cmd":@YES}];
+}
+
+- (void)endHold {
+    CFPageView *page = self.holdID ? self.pages[self.holdID] : nil;
+    self.holdID = nil;
+    if (page) [self tellShell:page packet:@{@"type":@"hold", @"cmd":@NO}];
 }
 
 - (void)watchInput {
     // User presence for bridge operations comes from real input. Taking
     // focus from script alone must not grant a page permission to act.
     __block CFPageRouter *router = self;
-    self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown|NSEventMaskKeyDown
+    self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown|NSEventMaskKeyDown|NSEventMaskFlagsChanged
         handler:^NSEvent *(NSEvent *event) {
             if (event.window != router.window) return event;
+            if (event.type == NSEventTypeFlagsChanged) {
+                NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
+                                                                   NSEventModifierFlagControl | NSEventModifierFlagOption);
+                CFPageView *keyboard = nil;
+                for (CFPageView *page in router.pages.allValues) {
+                    if (hasKeyboard(page)) keyboard = page;
+                }
+                if (keyboard && mods == NSEventModifierFlagCommand) [router hold:keyboard];
+                else [router endHold];
+                return event;
+            }
+            [router endHold];
             if (event.type == NSEventTypeKeyDown) {
                 for (CFPageView *page in router.pages.allValues) {
                     if (page.direct && hasKeyboard(page)) page.lastInput = page.lastKey = event.timestamp;
@@ -309,6 +348,9 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             if (hit) [router tellShell:hit packet:@{@"type":@"enter"}];
             return event;
         }];
+    // Another app takes the keyboard, and with it cmd's release.
+    self.resigned = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidResignKeyNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { if (note.object == router.window) [router endHold]; }];
 }
 
 - (void)closePage:(CFPageView *)page {
@@ -335,6 +377,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         [NSEvent removeMonitor:self.monitor];
         self.monitor = nil;
         self.tabAt = 0;
+        [NSNotificationCenter.defaultCenter removeObserver:self.resigned];
+        self.resigned = nil;
     }
 }
 
@@ -600,6 +644,8 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (self.pages[page.pageID] != page) return;
     if (page.direct && (![message.world isEqual:pluginWorld()] ||
         ![page.source.documentURL isEqual:packet[@"documentURL"]])) return;
+    // Only the window says that cmd is held (hold:); a page in the page's world could post it.
+    if ([type isEqual:@"hold"]) return;
     if ([type isEqual:@"leave"]) {
         if (!hasKeyboard(page) || page.blocked || page.hidden) return;
         page.entered = NO;

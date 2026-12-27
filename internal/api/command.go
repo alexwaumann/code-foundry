@@ -447,6 +447,7 @@ func commandToProto(c command.Listed) *v1.Command {
 		NoPalette:            c.NoPalette,
 		NoIndex:              c.NoIndex,
 		Internal:             c.Internal != command.Public,
+		AnswersForUser:       c.AnswersForUser,
 		Rows:                 rows,
 		Ask:                  ask,
 		Watch:                c.Watches(),

@@ -83,6 +83,13 @@ type Command struct {
 	// page. Unset, a command counts as a change, so a new verb is one until it is
 	// classified (readonly_test.go keeps the list).
 	ReadOnly bool
+	// AnswersForUser marks a command that answers for the user: it allows or approves
+	// something, says something to a thread in their name, or changes what a thread may do
+	// without asking. A chord pressed in a page never runs it, not even one the window saw
+	// pressed (keys/frameKeys.ts): in the app such a chord answers what the user is looking
+	// at, and from a page it would answer what they are not ("press ⌘↩ to go on" would be a
+	// yes to a card behind the page). answers_test.go keeps the list.
+	AnswersForUser bool
 	// When reports whether the command is available in a context; nil means always.
 	// On Invoke it sees the caller's context with explicitly passed context-bound args
 	// overlaid (see ArgSpec.Context), so it must be a pure function of Context.

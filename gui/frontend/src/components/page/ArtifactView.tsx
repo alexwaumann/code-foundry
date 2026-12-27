@@ -163,7 +163,7 @@ export function ArtifactView({ path, artifactId, documentId, thread = "", cacheT
       if (chord && port.present() && !find.chord(chord)) forwardFrameChord(chord, paneId, lastChord, key => {
         port.focusShell();
         replayKey(port.element, key);
-      }, onKey);
+      }, { escape: onKey, vouched: port.vouched() });
     }
   }
 
