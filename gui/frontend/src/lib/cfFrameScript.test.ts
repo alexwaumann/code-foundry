@@ -43,7 +43,7 @@ function opaqueStorage() {
   };
 }
 
-function load(opts: { at?: string; embedded?: boolean; navigation?: object; nested?: boolean; opaque?: boolean; resources?: string[]; observe?: (cb: () => void) => void; find?: unknown } = {}) {
+function load(opts: { at?: string; embedded?: boolean; direct?: boolean; navigation?: object; nested?: boolean; opaque?: boolean; resources?: string[]; observe?: (cb: () => void) => void; find?: unknown } = {}) {
   const posted: Msg[] = [];
   /** What the script says of the document (cf:here, cf:going), apart from the rest. */
   const notes: string[] = [];
@@ -69,6 +69,12 @@ function load(opts: { at?: string; embedded?: boolean; navigation?: object; nest
       added.push([type, seen, capture]);
       document.addEventListener(type, seen, capture);
     },
+  };
+  /** The events the script dispatched on the page's window. */
+  const dispatched: string[] = [];
+  win.dispatchEvent = (e: Event) => {
+    dispatched.push(e.type);
+    return true;
   };
   const opaque = opts.opaque ? opaqueStorage() : null;
   if (opaque) Object.defineProperties(win, Object.getOwnPropertyDescriptors(opaque.win));
@@ -102,6 +108,8 @@ function load(opts: { at?: string; embedded?: boolean; navigation?: object; nest
   const frames: unknown[] = [];
   win.frames = frames;
   if (opts.find) win.__cfFind = opts.find;
+  // A page the window shows directly (internal/preview/verified.go): its own window is its parent.
+  if (opts.direct) win.__cfDirect = true;
   win.name = "";
   /** What reached the browser's own window.open (a frame of the page by its name). */
   const opened: unknown[][] = [];
@@ -231,6 +239,7 @@ function load(opts: { at?: string; embedded?: boolean; navigation?: object; nest
   };
   return {
     message,
+    dispatched,
     scroller,
     hand,
     key,
@@ -654,6 +663,41 @@ describe("the frame script", () => {
     expect(f.reloads()).toBe(0);
     f.message({ type: "cf:reload" });
     expect(f.reloads()).toBe(1);
+  });
+
+  describe("the keyboard going elsewhere in the app", () => {
+    const LEFT = { type: "cf:keyboard-left" };
+
+    it("is told to the page when the app's frame says so", () => {
+      const f = load();
+      f.message(LEFT);
+      expect(f.dispatched).toEqual(["cf-keyboard-left"]);
+      expect(f.posted).toEqual([]);
+    });
+
+    it("is not told by a frame inside the page, the page itself or anyone else", () => {
+      const f = load();
+      const inner = f.frame("inner");
+      f.frames.push(inner);
+      f.message(LEFT, inner);
+      f.message(LEFT, f.win);
+      f.message(LEFT, {});
+      expect(f.dispatched).toEqual([]);
+      expect(f.posted).toEqual([]);
+    });
+
+    it("is not told to a frame inside the page", () => {
+      const f = load({ nested: true });
+      f.message(LEFT);
+      expect(f.dispatched).toEqual([]);
+    });
+
+    it("is not told by a page the window shows directly, whose host tells it (pageHost.js)", () => {
+      const f = load({ embedded: false, direct: true });
+      expect(f.win.__cfFrame).toBe(true);
+      f.message(LEFT, f.win);
+      expect(f.dispatched).toEqual([]);
+    });
   });
 
   describe("in an opaque origin (a page no thread owns)", () => {

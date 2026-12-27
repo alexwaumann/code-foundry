@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
  * open on one, as one with the user's own words in it does, stays open. Closed so, it does not focus
  * its trigger again: the keyboard is no longer the page's.
  */
-// From the page's host into the page's window (pageHost.js, browserPageRelay.js).
+// From the page's host into the page's window (pageHost.js, browserPageRelay.js; an HTML file's frame.js).
 const KEYBOARD_LEFT = "cf-keyboard-left"
 
 interface PageLeaving {
