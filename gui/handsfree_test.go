@@ -246,6 +246,64 @@ func TestHoldTakesTheEscape(t *testing.T) {
 	}
 }
 
+// Hands-free, an Escape cancels at any time, so from the lock on the app in front must not get one
+// either: here it comes 150 ms after the second press.
+func TestHandsFreeTakesTheEscapeAtOnce(t *testing.T) {
+	const lead = 7000
+	taps := []altEvent{flagsAt(lead, flagLeftAlt), flagsAt(lead+60, 0), flagsAt(lead+150, flagLeftAlt), flagsAt(lead+210, 0)}
+	took := func(tap *fakeTap, line string) func() bool {
+		return func() bool { return slices.Contains(tap.asked(), line) }
+	}
+	for _, tt := range []struct {
+		name string
+		do   func(*testing.T, *holdRig, *fakeTap)
+	}{
+		{"the lock comes last", func(t *testing.T, r *holdRig, tap *fakeTap) {
+			for _, ev := range taps[:3] {
+				r.s.event(ev)
+			}
+			r.pump(t, "the second press takes it as a hold does", took(tap, "take 7.45s"))
+			r.s.event(taps[3])
+		}},
+		{"where it goes is known last", func(_ *testing.T, r *holdRig, _ *fakeTap) {
+			block := make(chan struct{})
+			r.os.set(func(f *fakeHoldOS) { f.blockIn = block })
+			for _, ev := range taps {
+				r.s.event(ev)
+			}
+			close(block)
+		}},
+		{"our menu closes last", func(t *testing.T, r *holdRig, tap *fakeTap) {
+			for _, ev := range taps[:3] {
+				r.s.event(ev)
+			}
+			r.s.menuOpen(true, (lead+160)*time.Millisecond)
+			r.s.event(taps[3])
+			r.waitTimer(t)
+			if asked := tap.asked(); asked[len(asked)-1] != "leave" {
+				t.Errorf("the open menu lost its Escape: %q", asked)
+			}
+			r.s.menuOpen(false, (lead+220)*time.Millisecond)
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newHoldRig(t)
+			r.s.update(holdUpdate{conn: r.conn, snap: handsFree(nil)})
+			tap := r.s.tap.(*fakeTap)
+			tt.do(t, r, tap)
+			r.pump(t, "it is taken at once", took(tap, "take 7.15s"))
+			r.s.event(keyAt(lead+300, keyCodeEscape))
+			if r.s.current != nil {
+				t.Error("the Escape did not cancel it")
+			}
+			if asked := tap.asked(); !reflect.DeepEqual(asked[len(asked)-2:], []string{"take 7.15s", "leave"}) {
+				t.Errorf("asked %q", asked)
+			}
+			r.wait(t)
+		})
+	}
+}
+
 // A run that looks where to go only after the hold is over must not take the Escape then.
 func TestHoldOverTakesNoEscape(t *testing.T) {
 	r := newHoldRig(t)

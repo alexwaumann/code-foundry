@@ -357,12 +357,19 @@ func TestDictationLearn(t *testing.T) {
 		t.Errorf("ordinary edits: %v", got)
 	}
 	got := learn("Ask koval chick.", "Ask Kowalczyk.", "See her.", "See him.", "Ask koval check.", "Ask Kowalczyk.")
+	one := pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}
 	want := []command.LearnedDictationTerm{
-		{Term: "Kowalczyk"},
-		{Term: "Kowalczyk", Before: &pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}},
+		{After: one},
+		{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick", "koval check"}, Learned: true}, Before: &one},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if n, err := h.Unlearn(t.Context(), got[1:]); n != 1 || err != nil {
+		t.Errorf("took back %d: %v", n, err)
+	}
+	if left := h.store.Vocabulary(); !reflect.DeepEqual(left, []dictate.Term{{Spell: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}}) {
+		t.Errorf("left %+v", left)
 	}
 }
 

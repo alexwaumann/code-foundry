@@ -1002,6 +1002,23 @@
       ]
     },
     {
+      "name": "dictation.unlearn",
+      "title": "Undo Learning from Dictation Corrections",
+      "description": "Take back what dictation.learn answered: each term is again all that it was, and a new one is gone. A term that has changed since stays as it is.",
+      "category": "Dictation",
+      "args": [
+        {
+          "name": "items",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The items of dictation.learn's answer, as JSON"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "ember.request.add",
       "title": "Ember: Add Request",
       "description": "Start a private request at one delivered user message. Its item id becomes the request id.",

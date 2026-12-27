@@ -283,11 +283,18 @@ func FuzzPipeline(f *testing.F) {
 		"camel case camelCaseGet colon colon colon a slash b dot dot go",
 		"\"um\" the... The, I I new line uh\n exclamation point?!",
 		"\xff dash dash \xff", "’’ . um", "",
+		"misheard question mark dash dash .NET comma um um new line cinema The The the",
 	} {
 		f.Add(said, "Is it?")
 	}
+	terms := NewVocabulary([]Term{
+		{Spell: "Camel Case Studio", Misheard: []string{"misheard", "um um"}}, {Spell: "Dash Dash"}, {Spell: "dash"},
+		{Spell: ".NET"}, {Spell: "New Line Cinema"}, {Spell: "The The"}, {Spell: "Question Mark"}, {Spell: "a"},
+	})
 	f.Fuzz(func(t *testing.T, said, before string) {
-		Pipeline{Spoken: Spoken{CleanUp: true, Formatting: true, Symbols: true}}.Apply(context.Background(), said, before)
+		for _, v := range []*Vocabulary{nil, terms} {
+			Pipeline{Spoken: Spoken{CleanUp: true, Formatting: true, Symbols: true}, Vocabulary: v}.Apply(context.Background(), said, before)
+		}
 		if got := (Pipeline{}).Apply(context.Background(), said, before); got != said {
 			t.Errorf("got %q, want %q", got, said)
 		}

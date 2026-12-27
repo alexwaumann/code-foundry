@@ -29,8 +29,8 @@ var afterNamedMark = wordSet(`
 // applyMarks writes "question mark" and "exclamation mark" (or "point") as the mark. Whisper
 // has often written one of its own by then ("Is it done? Question mark."), so the punctuation
 // on both sides goes, and the next word starts a sentence.
-func applyMarks(text string) string {
-	p := parsePhrase(text)
+func applyMarks(text string, v *Vocabulary) string {
+	p := newPhrase(text, v)
 	for i := 0; i < len(p.words); i++ {
 		if !p.dictatedMark(i) {
 			continue
@@ -53,9 +53,7 @@ func applyMarks(text string) string {
 				p.words[end] = capitalized(p.words[end])
 			}
 		}
-		p.gaps[i] = strings.TrimRight(before, " "+pauseMarks) + marks.String() + rest
-		p.gaps = append(p.gaps[:i+1], p.gaps[end+1:]...)
-		p.words = append(p.words[:i], p.words[end:]...)
+		p.remove(i, end, strings.TrimRight(before, " "+pauseMarks)+marks.String()+rest)
 		i--
 	}
 	return p.String()

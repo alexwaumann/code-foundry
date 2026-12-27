@@ -175,7 +175,7 @@ type holdOS interface {
 	// playTone plays a sound at volume percent. It returns at once.
 	playTone(t holdTone, volume int)
 	// passwordField reports whether the focused element of app pid is a password field. It
-	// waits on the app, bounded, so only the paste calls it.
+	// waits on the app, bounded, so never on the service's loop.
 	passwordField(pid int) bool
 	// charBeforeCaret is the character before the caret in app pid: false with text selected
 	// or when the app does not say. It waits on the app, bounded, so only the paste calls it.
@@ -270,8 +270,16 @@ type holdRun struct {
 	// keeps the Escape from being taken after it was left.
 	mu   sync.Mutex
 	over atomic.Bool
+	// The Escape, all under mu: escapeFrom is when it starts to cancel this run, on the tap's
+	// clock, menuOpen says that it is our open menu's for now, and escapeTaken that the tap keeps it
+	// from the app in front.
+	escapeFrom  time.Duration
+	menuOpen    bool
+	escapeTaken bool
 	// released is the session a system hold released, for the next press to cut its tail.
 	released atomic.Pointer[string]
+	// secret gets whether a password field had the keyboard at the press. runHold's alone.
+	secret <-chan bool
 	// end says how it ended. Buffered, sent once.
 	end  chan holdEnd
 	done chan struct{}
@@ -317,6 +325,8 @@ type pasteJob struct {
 	length time.Duration
 	// again: it is a recent dictation, pasted once more.
 	again bool
+	// secret: it may be a password (startedSecret, endedSecret), so it is not kept.
+	secret bool
 }
 
 // chordAsk is the chord of paste last going down: free gets whether it may do anything.
@@ -734,6 +744,12 @@ func (s *holdService) begin(asked bool) {
 		locked:  make(chan struct{}),
 		end:     make(chan holdEnd, 1),
 		done:    make(chan struct{}),
+
+		escapeFrom: s.hold.since + altHoldMin,
+		menuOpen:   s.menu.open,
+	}
+	if asked {
+		r.escapeFrom = r.start // locked from its start
 	}
 	if s.snap.GetSounds() {
 		r.sounds = clampVolume(int(s.snap.GetSoundVolume()))
@@ -748,6 +764,7 @@ func (s *holdService) lock(now time.Time) {
 		r.handsFree = true
 		r.window = windowSession{since: now, other: r.other}
 		close(r.locked)
+		s.escapeNow(r)
 		s.log.Info("dictation: hands-free")
 	}
 }
@@ -772,12 +789,28 @@ func (s *holdService) finish(end holdEnd) {
 }
 
 // takeEscape gives run r the Escape that cancels it: the app in front must not get it too,
-// where it could stop a turn or close a dialog. Only from altHoldMin on, as altHold does.
+// where it could stop a turn or close a dialog. Only from when altHold makes it one: a hold's from
+// altHoldMin on, as before that it is a shortcut like any other key.
 func (s *holdService) takeEscape(r *holdRun) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.tap != nil && !r.over.Load() {
-		r.tap.TakeEscape(r.start + altHoldMin)
+	if r.tap != nil && !r.over.Load() && !r.menuOpen {
+		r.escapeTaken = true
+		r.tap.TakeEscape(r.escapeFrom)
+	}
+}
+
+// escapeNow: run r is hands-free, which an Escape cancels at any time. Where the Escape is not
+// taken yet (runHold has not looked where to go, or our menu has it), it will be from now on.
+func (s *holdService) escapeNow(r *holdRun) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.escapeFrom == r.start {
+		return
+	}
+	r.escapeFrom = r.start
+	if r.escapeTaken {
+		r.tap.TakeEscape(r.escapeFrom)
 	}
 }
 
@@ -785,6 +818,7 @@ func (s *holdService) takeEscape(r *holdRun) {
 func (s *holdService) leaveEscape(r *holdRun) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.escapeTaken = false
 	if r.tap != nil {
 		r.tap.LeaveEscape()
 	}
@@ -825,7 +859,8 @@ func (s *holdService) runHold(r *holdRun) {
 	// Only this goroutine reads prev; letting go of it keeps a chain of finished runs
 	// from staying reachable through s.last.
 	defer func() { r.prev = nil }()
-	pressed := s.os.frontmost()
+	front := s.os.frontmost()
+	pressed := front
 	r.facts.OwnApp = pressed.PID == s.selfPID
 	route := routeHold(r.facts)
 	s.log.Info("dictation: hold", "route", route.String())
@@ -837,6 +872,9 @@ func (s *holdService) runHold(r *holdRun) {
 	}
 	r.route.Store(int32(route))
 	s.takeEscape(r)
+	if route == routeSystem {
+		r.secret = s.startedSecret(front)
+	}
 	if r.lower {
 		// Only from here: a shortcut like Option+Left ends a hold sooner and must not dip it.
 		s.os.lowerAudio(altHoldMin, r.decided)
@@ -935,7 +973,7 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 	end := s.waitEnd(r, sess.ended)
 	if end.how == endDiscarded {
 		if end.missed {
-			s.keepMissed(r, id, sess, pressed, began)
+			s.keepMissed(r, id, sess, pressed, s.endedSecret(r, pressed), began)
 			return
 		}
 		s.discardSession(r, id)
@@ -957,6 +995,7 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 		}
 	}()
 	s.stopTone(r)
+	secret := s.endedSecret(r, pressed)
 	if end.here != nil {
 		pressed = s.appHere(*end.here)
 	}
@@ -971,16 +1010,44 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 		}
 	}
 	phrases, last := sess.collected()
+	job := pasteJob{text: joinPhrases(phrases), pressed: pressed, length: last.Sub(began)}
 	select {
-	case s.pastes <- pasteJob{text: joinPhrases(phrases), pressed: pressed, length: last.Sub(began)}:
+	case job.secret = <-secret:
+	case <-s.ctx.Done():
+		return
+	}
+	select {
+	case s.pastes <- job:
 	case <-s.ctx.Done():
 	}
+}
+
+// startedSecret answers whether a password field has the keyboard in app front as a dictation
+// starts. The words may land elsewhere, and are still that password. Off the run's goroutine:
+// waiting on the app must not cost the first word.
+func (s *holdService) startedSecret(front frontApp) <-chan bool {
+	out := make(chan bool, 1)
+	go func() { out <- s.os.passwordField(front.PID) }()
+	return out
+}
+
+// endedSecret answers whether run r may have heard a password: a password field had the keyboard
+// as it started, or has it as it ends, in the app it began in or the one in front now.
+func (s *holdService) endedSecret(r *holdRun, pressed frontApp) <-chan bool {
+	out := make(chan bool, 1)
+	go func() {
+		front := s.os.frontmost()
+		out <- s.os.passwordField(front.PID) ||
+			pressed.PID != 0 && pressed.PID != front.PID && s.os.passwordField(pressed.PID) ||
+			<-r.secret
+	}()
+	return out
 }
 
 // keepMissed is a hold that ended because the keys could no longer be heard. Its words must not go
 // into an app the user may have left, but they are not thrown away: what was said is written out
 // and kept.
-func (s *holdService) keepMissed(r *holdRun, id string, sess *holdSession, pressed frontApp, began time.Time) {
+func (s *holdService) keepMissed(r *holdRun, id string, sess *holdSession, pressed frontApp, secret <-chan bool, began time.Time) {
 	if err := r.conn.Finish(s.ctx, id); err != nil {
 		s.log.Warn("dictation: finish the session", "err", err)
 	}
@@ -990,7 +1057,12 @@ func (s *holdService) keepMissed(r *holdRun, id string, sess *holdSession, press
 	case <-s.ctx.Done():
 		return
 	}
-	if s.os.passwordField(pressed.PID) {
+	select {
+	case is := <-secret:
+		if is {
+			return
+		}
+	case <-s.ctx.Done():
 		return
 	}
 	phrases, last := sess.collected()
@@ -1108,8 +1180,8 @@ func (s *holdService) land(job pasteJob) {
 	action := decidePaste(facts)
 	fate := fateCopied
 	defer func() {
-		// Not for a password field, though the clipboard has it.
-		if job.again || facts.Password {
+		// Not from or for a password field, though the clipboard has it.
+		if job.again || job.secret || facts.Password {
 			return
 		}
 		app := job.pressed.Name

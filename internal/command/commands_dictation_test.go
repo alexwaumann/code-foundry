@@ -411,7 +411,8 @@ func TestDictationTermForm(t *testing.T) {
 // what the vocabulary took.
 func TestDictationLearn(t *testing.T) {
 	before := &pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}
-	b := &commandtest.Dictation{Learned: []command.LearnedDictationTerm{{Term: "Kowalczyk", Before: before}}}
+	learned := []command.LearnedDictationTerm{{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick", "koval check"}, Learned: true}, Before: before}}
+	b := &commandtest.Dictation{Learned: learned}
 	reg := newDictationRegistry(t, b, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), &commandtest.Emitter{})
 	learn := func(corrections string) (command.Result, error) {
 		return reg.Invoke(context.Background(), inWindow, "dictation.learn", map[string]string{"corrections": corrections})
@@ -432,7 +433,7 @@ func TestDictationLearn(t *testing.T) {
 	if got := b.Requests(); len(got) != 1 || len(got[0].(commandtest.LearnDictation).Texts) != command.MaxDictationCorrections {
 		t.Errorf("sent %v", got)
 	}
-	if want := (command.DictationLearned{Items: []command.LearnedDictationTerm{{Term: "Kowalczyk", Before: before}}}); res.Message != "learned 1 term" || !reflect.DeepEqual(res.JSON, want) {
+	if want := (command.DictationLearned{Items: learned}); res.Message != "learned 1 term" || !reflect.DeepEqual(res.JSON, want) {
 		t.Errorf("got %q %+v", res.Message, res.JSON)
 	}
 
@@ -442,5 +443,29 @@ func TestDictationLearn(t *testing.T) {
 	}
 	if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.learn", map[string]string{"corrections": `[]`}); err == nil {
 		t.Error("the CLI taught dictation")
+	}
+}
+
+// dictation.unlearn takes the items of that answer as they came, and is the window's alone too.
+func TestDictationUnlearn(t *testing.T) {
+	learned := []command.LearnedDictationTerm{
+		{After: pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{}, Learned: true}},
+		{After: pageapi.DictationTerm{Term: "Wails", Misheard: []string{"whales"}}, Before: &pageapi.DictationTerm{Term: "Wails", Misheard: []string{}}},
+	}
+	b := &commandtest.Dictation{}
+	reg := newDictationRegistry(t, b, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), &commandtest.Emitter{})
+	items, _ := json.Marshal(learned)
+	res, err := reg.Invoke(context.Background(), inWindow, "dictation.unlearn", map[string]string{"items": string(items)})
+	if err != nil || res.Message != "took back 2 terms" || !reflect.DeepEqual(res.JSON, command.DictationUnlearned{Count: 2}) {
+		t.Errorf("got %q %+v %v", res.Message, res.JSON, err)
+	}
+	if got := b.Requests(); len(got) != 1 || !reflect.DeepEqual(got[0], commandtest.UnlearnDictation{Learned: learned}) {
+		t.Errorf("sent %+v", got)
+	}
+	if _, err := reg.Invoke(context.Background(), inWindow, "dictation.unlearn", map[string]string{"items": "Kowalczyk"}); err == nil || strings.Contains(err.Error(), "Kowal") {
+		t.Errorf("no JSON: %v", err)
+	}
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.unlearn", map[string]string{"items": "[]"}); err == nil {
+		t.Error("the CLI undid it")
 	}
 }

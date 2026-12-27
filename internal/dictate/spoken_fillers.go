@@ -10,7 +10,7 @@ import (
 var filler = regexp.MustCompile(`^([Uu]+h+m*|[Uu]+m+|[Ee]rm*)$`)
 
 func (p phrase) fillerAt(i int) bool {
-	if i < 0 || i >= len(p.words) || !filler.MatchString(p.words[i]) {
+	if i < 0 || i >= len(p.words) || p.terms[i] != "" || !filler.MatchString(p.words[i]) {
 		return false
 	}
 	switch p.word(i + 1) {
@@ -30,19 +30,19 @@ func (p phrase) fillerAt(i int) bool {
 }
 
 // applyFillers takes the fillers out, each with the comma or ellipsis that came with it, and
-// hands a sentence's capital on to the next word. Nothing is left of a phrase of fillers. One of
-// terms, written as the user writes it, is no filler.
-func applyFillers(text string, terms *Vocabulary) string {
-	p := parsePhrase(text)
+// hands a sentence's capital on to the next word. Nothing is left of a phrase of fillers. A term of
+// v's, written as the user writes it, is no filler.
+func applyFillers(text string, v *Vocabulary) string {
+	p := newPhrase(text, v)
 	removed := false
 	for i := 0; i < len(p.words); {
-		if !p.fillerAt(i) || terms.Has(p.words[i]) {
+		if !p.fillerAt(i) {
 			i++
 			continue
 		}
 		removed = true
 		capital := isTitled(p.words[i]) && p.startsSentence(i)
-		p.remove(i, p.gapAround(i))
+		p.remove(i, i+1, p.gapAround(i))
 		if capital && i < len(p.words) && isTitled(capitalized(p.words[i])) {
 			p.words[i] = capitalized(p.words[i])
 		}
@@ -103,11 +103,11 @@ var (
 )
 
 // applyStutters keeps the first of a stutter: "the the build", "I, I think", "the... The".
-func applyStutters(text string) string {
-	p := parsePhrase(text)
+func applyStutters(text string, v *Vocabulary) string {
+	p := newPhrase(text, v)
 	for i := 0; i+1 < len(p.words); {
 		if p.stutterAt(i) {
-			p.remove(i+1, p.gaps[i+2])
+			p.remove(i+1, i+2, p.gaps[i+2])
 			continue
 		}
 		i++
@@ -118,7 +118,7 @@ func applyStutters(text string) string {
 func (p phrase) stutterAt(i int) bool {
 	first, next := p.words[i], p.words[i+1]
 	word := strings.ToLower(first)
-	if !stutters[word] || strings.ToLower(next) != word {
+	if !stutters[word] || strings.ToLower(next) != word || p.terms[i] != "" || p.terms[i+1] != "" {
 		return false
 	}
 	if first != word && first != "I" && (!isTitled(first) || !p.startsSentence(i)) {

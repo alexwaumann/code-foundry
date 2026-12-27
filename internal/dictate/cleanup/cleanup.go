@@ -114,7 +114,7 @@ func (t *Tagger) Clean(ctx context.Context, text string, from Recognizer, terms 
 	if !said {
 		return text, Removed{}, nil
 	}
-	return finish(strings.Join(lines, "\n")), removed, nil
+	return finish(strings.Join(lines, "\n"), terms), removed, nil
 }
 
 // score runs the model over the words. A word read in two overlapping runs takes the scores

@@ -45,12 +45,14 @@ it("learns a corrected name with its misheard form, but not again once it was re
   const fix = ["Ask koval chick today.", "Ask Kowalczyk today."] as const;
 
   expect(learn("Ask her today.", "Ask him today.")).toEqual([]);
-  expect(learn(...fix)).toEqual([{ term: "Kowalczyk" }]);
+  expect(learn(...fix)).toEqual([{ after: { term: "Kowalczyk", misheard: ["koval chick"], learned: true } }]);
   expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }]);
   expect(learn(...fix)).toEqual([]);
-  expect(learn("Ask koval check today.", fix[1])).toEqual([{ term: "Kowalczyk", before: { term: "Kowalczyk", misheard: ["koval chick"], learned: true } }]);
+  expect(learn("Ask koval check today.", fix[1])).toEqual([
+    { after: { term: "Kowalczyk", misheard: ["koval chick", "koval check"], learned: true }, before: { term: "Kowalczyk", misheard: ["koval chick"], learned: true } },
+  ]);
 
-  expect(learn("Ask Zofia today.", "Ask Zofie today.")).toEqual([{ term: "Zofie" }]);
+  expect(learn("Ask Zofia today.", "Ask Zofie today.")).toEqual([{ after: { term: "Zofie", misheard: [], learned: true } }]);
   expect(world.vocabulary.list().terms[0]).toEqual({ spelling: "Zofie", misheard: [], learned: true });
 
   await world.invoke("dictation.vocabulary.remove", create(UiContextSchema, { origin: CallOrigin.CLI }), { term: "kowalczyk" });
@@ -72,6 +74,24 @@ it("dictation.learn reads the window's texts and says only what the list took", 
     }
   };
   expect(await learn("Ask koval chick")).toBe('corrections: want a JSON list of {"written": "...", "edited": "..."}');
-  expect(await learn(JSON.stringify([{ written: "Ask koval chick today.", edited: "Ask Kowalczyk today." }]))).toEqual({ message: "learned 1 term", json: { items: [{ term: "Kowalczyk" }] } });
+  expect(await learn(JSON.stringify([{ written: "Ask koval chick today.", edited: "Ask Kowalczyk today." }]))).toEqual({ message: "learned 1 term", json: { items: [{ after: { term: "Kowalczyk", misheard: ["koval chick"], learned: true } }] } });
   expect(await learn("[]")).toEqual({ message: "learned nothing", json: { items: [] } });
+});
+
+it("dictation.unlearn puts back all that a term was, unless it has changed since", async () => {
+  const world = new World();
+  world.settings.update({ "dictation.enabled": "true" });
+  const window = create(UiContextSchema, { activeView: "thread" });
+  const learn = (written: string) => world.vocabulary.learn([{ written, edited: "Ask Kowalczyk today." }]);
+  const undo = async (items: unknown) => {
+    const out = await world.invoke("dictation.unlearn", window, { items: JSON.stringify(items) });
+    return typeof out === "string" ? out : { message: out.message, json: JSON.parse(out.resultJson) as unknown };
+  };
+  const first = learn("Ask koval chick today.");
+  const second = learn("Ask koval check today.");
+  expect(await undo(second)).toEqual({ message: "took back 1 term", json: { count: 1 } });
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }]);
+  world.vocabulary.add({ spelling: "Kowalczyk", misheard: [], learned: false });
+  expect(await undo(first)).toEqual({ message: "took back 0 terms", json: { count: 0 } });
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: false }]);
 });

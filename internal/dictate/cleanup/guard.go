@@ -14,6 +14,8 @@ type Terms struct {
 	words set
 	// doubled are those that a term says twice itself ("Duran Duran"): said twice is no repeat.
 	doubled set
+	// several are the terms of several words, each word bare.
+	several [][]string
 }
 
 // NewTerms protects terms as the person writes them. A term of several words protects each
@@ -22,7 +24,15 @@ func NewTerms(terms []string) Terms {
 	t := Terms{words: set{}, doubled: set{}}
 	for _, term := range terms {
 		before := ""
-		for _, w := range strings.Fields(term) {
+		fields := strings.Fields(term)
+		if len(fields) > 1 {
+			several := make([]string, len(fields))
+			for i, w := range fields {
+				several[i] = bare(w)
+			}
+			t.several = append(t.several, several)
+		}
+		for _, w := range fields {
 			b := bare(w)
 			if len([]rune(b)) >= 2 {
 				t.words[b] = struct{}{}
@@ -37,6 +47,30 @@ func NewTerms(terms []string) Terms {
 }
 
 func (t Terms) has(word string) bool { return len(t.words) > 0 && t.words.has(bare(word)) }
+
+// leading is the longest term of several words that words start with, as it stands there, and how
+// many words it has.
+func (t Terms) leading(words []gapped) (text string, n int) {
+	for _, term := range t.several {
+		if len(term) <= n || len(term) > len(words) {
+			continue
+		}
+		var b strings.Builder
+		for i, w := range term {
+			if bare(words[i].word) != w {
+				break
+			}
+			if i > 0 {
+				b.WriteString(words[i].gap)
+			}
+			b.WriteString(words[i].word)
+			if i == len(term)-1 {
+				text, n = b.String(), len(term)
+			}
+		}
+	}
+	return text, n
+}
 
 func (t Terms) hasAny(words []string) bool { return slices.ContainsFunc(words, t.has) }
 

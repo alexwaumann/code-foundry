@@ -66,6 +66,8 @@ type DictationBackend interface {
 	RemoveTerm(ctx context.Context, spelling string) error
 	// Learn adds what the corrections teach to the vocabulary, and says what it added or changed.
 	Learn(ctx context.Context, texts []DictationCorrection) []LearnedDictationTerm
+	// Unlearn takes back what Learn said, but for a term that has changed since, and counts it.
+	Unlearn(ctx context.Context, learned []LearnedDictationTerm) (int, error)
 }
 
 // DictationDeps are the dependencies of the dictation.* commands. Nil Dictation or
@@ -174,7 +176,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			return otherwise
 		}
 	}
-	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status), learnCommand(d),
+	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status), learnCommand(d), unlearnCommand(d),
 		Command{
 			Internal:    ForWindow,
 			Name:        "dictation.toggle",

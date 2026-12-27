@@ -75,6 +75,11 @@ func TestCleanKeepsTerms(t *testing.T) {
 	if err != nil || got != "ask Uma to" || removed != (Removed{Fillers: 2, Kept: 1}) {
 		t.Errorf("%q, %+v, %v", got, removed, err)
 	}
+	// A term that reads like a file's name is none, and the file beside it is one.
+	got, _, err = tagger.Clean(context.Background(), "ask Main Dot Go, run tests dot go", Whisper, NewTerms([]string{"Main Dot Go"}))
+	if err != nil || got != "ask Main Dot Go, run tests.go" {
+		t.Errorf("%q, %v", got, err)
+	}
 }
 
 // A long line is read in several runs, each with the recogniser and the style in front.

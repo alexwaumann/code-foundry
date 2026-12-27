@@ -184,7 +184,9 @@ type fakeHoldOS struct {
 	mu       sync.Mutex
 	front    frontApp
 	secure   bool
-	password bool
+	password bool         // every app has the keyboard in a password field
+	secret   map[int]bool // these do
+	looked   map[int]int  // how often each app was asked
 	trust    bool
 	age      time.Duration
 	taps     []*fakeTap
@@ -265,10 +267,14 @@ func (f *fakeHoldOS) playTone(t holdTone, _ int) {
 	}
 }
 
-func (f *fakeHoldOS) passwordField(int) bool {
+func (f *fakeHoldOS) passwordField(pid int) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.password
+	if f.looked == nil {
+		f.looked = map[int]int{}
+	}
+	f.looked[pid]++
+	return f.password || f.secret[pid]
 }
 
 func (f *fakeHoldOS) charBeforeCaret(pid int) (rune, bool) {

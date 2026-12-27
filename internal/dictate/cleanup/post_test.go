@@ -45,7 +45,7 @@ func TestHandlesFollowTheName(t *testing.T) {
 }
 
 func TestFileNamesAndVersions(t *testing.T) {
-	checkPass(t, joinFileNames, map[string]string{
+	checkPass(t, func(text string) string { return joinFileNames(text, Terms{}) }, map[string]string{
 		"v two dot one": "v2.1", "v2 dot 1": "v2.1", "version 2 dot 1": "version 2.1", "Version two dot one.": "Version 2.1.",
 		"v 1 dot 2 dot 3": "v1.2.3", "v twenty-four dot zero": "v24.0",
 		"Ship (V twenty four dot zero dot one), please.": "Ship (V24.0.1), please.",
