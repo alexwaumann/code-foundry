@@ -89,7 +89,7 @@ func TestPasteLastHotKey(t *testing.T) {
 		r.log.lines = nil
 	}
 	change := func(edit func(*v1.DictationSnapshot)) {
-		r.snap.Store(holdSnapshot(func(s *v1.DictationSnapshot) { s.PasteLastChord = "alt+shift+v"; edit(s) }))
+		r.observe(nil, holdSnapshot(func(s *v1.DictationSnapshot) { s.PasteLastChord = "alt+shift+v"; edit(s) }))
 	}
 	const v = "set 9 0xa00"
 	is("on", v)
@@ -114,6 +114,57 @@ func TestPasteLastHotKey(t *testing.T) {
 	is("not tried again by itself")
 	change(func(s *v1.DictationSnapshot) { s.PasteLastChord = "cmd+alt+p" })
 	is("until it changes", "set 35 0x900")
+}
+
+// A chord another app had is tried again once the user turns it, or dictation, off and on, and
+// not for anything less: each try that fails is a line in the log.
+func TestPasteLastRefusedChord(t *testing.T) {
+	const v = "set 9 0xa00"
+	set := func(edit func(*v1.DictationSnapshot)) func(*pasteLastRig) {
+		return func(r *pasteLastRig) {
+			r.observe(nil, holdSnapshot(func(s *v1.DictationSnapshot) {
+				s.PasteLastChord = "alt+shift+v"
+				if edit != nil {
+					edit(s)
+				}
+			}))
+		}
+	}
+	same := set(nil)
+	none := set(func(s *v1.DictationSnapshot) { s.PasteLastChord = "" })
+	off := set(func(s *v1.DictationSnapshot) { s.Enabled = false })
+	hereOnly := set(func(s *v1.DictationSnapshot) { s.Anywhere = false })
+	front := func(on bool) func(*pasteLastRig) { return func(r *pasteLastRig) { r.setActive(on) } }
+	follow := func(r *pasteLastRig) { r.follow() }
+	for _, tt := range []struct {
+		name  string
+		steps []func(*pasteLastRig)
+		again bool
+	}{
+		{"cleared and set", []func(*pasteLastRig){none, follow, same, follow}, true},
+		{"cleared and set before it looked", []func(*pasteLastRig){none, same, follow}, true},
+		{"dictation off and on", []func(*pasteLastRig){off, follow, same, follow}, true},
+		{"the same snapshot", []func(*pasteLastRig){same, follow, same, follow}, false},
+		{"our app comes and goes", []func(*pasteLastRig){front(true), follow, front(false), follow}, false},
+		{"and with anywhere off", []func(*pasteLastRig){hereOnly, follow, front(true), follow, front(false), follow, front(true), follow}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newPasteLastRig(nil)
+			r.keys.err = errors.New("taken")
+			r.follow()
+			r.keys.err = nil
+			for _, step := range tt.steps {
+				step(r)
+			}
+			want := []string{v}
+			if tt.again {
+				want = append(want, v)
+			}
+			if got := r.log.all(); !reflect.DeepEqual(got, want) {
+				t.Errorf("%q, want %q", got, want)
+			}
+		})
+	}
 }
 
 func TestPasteLast(t *testing.T) {

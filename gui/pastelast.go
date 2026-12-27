@@ -63,10 +63,13 @@ type pasteLastService struct {
 	sync   chan struct{}
 	active atomic.Bool // Code Foundry is the active app
 	snap   atomic.Pointer[v1.DictationSnapshot]
+	// off: the user turned the chord or dictation off since the last follow, which may only see
+	// the snapshot after it.
+	off atomic.Bool
 
 	press   chordPress
 	set     hotKey
-	refused hotKey // could not be set: not tried again until the chord changes
+	refused hotKey // could not be set: not tried again until the user changes the setting
 }
 
 func (s *pasteLastService) init() {
@@ -80,6 +83,9 @@ func (s *pasteLastService) init() {
 // while it is away.
 func (s *pasteLastService) observe(_ dictationConn, snap *v1.DictationSnapshot) {
 	s.snap.Store(snap)
+	if !snap.GetEnabled() || snap.GetPasteLastChord() == "" {
+		s.off.Store(true)
+	}
 	s.wake()
 }
 
@@ -131,6 +137,11 @@ func wantedChord(snap *v1.DictationSnapshot, active bool) string {
 
 // follow sets the hot key that the settings and the app in front ask for.
 func (s *pasteLastService) follow() {
+	if s.off.Swap(false) {
+		// Turned on again, the same chord gets another try. Another app coming to the front is no
+		// reason for one.
+		s.refused = hotKey{}
+	}
 	chord := wantedChord(s.snap.Load(), s.active.Load())
 	want, err := parseHotKey(chord)
 	if err != nil {
@@ -140,7 +151,6 @@ func (s *pasteLastService) follow() {
 		return
 	}
 	s.press.drop()
-	s.refused = hotKey{}
 	if want == (hotKey{}) {
 		s.keys.clear()
 		s.set = want
@@ -152,7 +162,7 @@ func (s *pasteLastService) follow() {
 		s.set, s.refused = hotKey{}, want
 		return
 	}
-	s.set = want
+	s.set, s.refused = want, hotKey{}
 }
 
 func (s *pasteLastService) event(ev pasteLastEvent) {
