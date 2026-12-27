@@ -415,7 +415,9 @@ describe("the keyboard of a page that something over it took", () => {
   it("is the page's when its chord is what opened the layer", async () => {
     const { id, place } = open();
     deliver(id, { type: "message", origin: "null", json: JSON.stringify({ type: "cf:chord", key: "Escape", code: "Escape", meta: false, ctrl: false, alt: false, shift: false }) }, true);
-    expect(document.activeElement).toBe(place);
+    // The chord leaves the keyboard in the page: only what it opens takes it.
+    expect(messages.filter((m) => m.type === "shell")).toEqual([]);
+    expect(place.contains(document.activeElement) || document.activeElement === document.body).toBe(true);
     const { box, back } = await layer();
     back();
     box.remove();

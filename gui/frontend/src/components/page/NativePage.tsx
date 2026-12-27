@@ -5,9 +5,11 @@ import { takePreloaded } from "./pagePreload";
 import { spareBusy, takeSpare } from "./spareDocument";
 import { drawnIn, failedIn, heldBehind, letGo, onStandInEnded, standIn, stands, type Box } from "./standIn";
 import { useShellPane } from "@/shell/paneContext";
+import { pageKeyEnded, pageKeyRuns } from "@/shell/keyboardAt";
 import { onPageKeyboardAsk, takePageKeyboard } from "@/shell/pageKeyboard";
 import { cmdInPage } from "@/keys/jumpHold";
 import type { PageSight } from "@/components/plugin/pageGesture";
+import { clearStaleFocus } from "./staleFocus";
 import "./nativePage.css";
 
 export type PageMessage = { origin: string; data: unknown };
@@ -29,6 +31,14 @@ export type PageHandle = {
   element: HTMLElement;
   /** The app takes the keyboard from the page. For a message of the page that came with it, what takes it next gives it back. */
   focusShell: () => void;
+  /**
+   * A key pressed in the page runs in the app, as a key-down on the page's place (keys/bindings.ts
+   * takes it as pressed there). The page keeps the keyboard unless what the key runs moves it: WebKit
+   * gives the window's keyboard to whatever the shell focuses. The shell's focus left from before the
+   * page took the keyboard is cleared first (staleFocus.ts), so that a focus the key makes is always
+   * a move, also onto that element. For a key that came with the page's message being handled.
+   */
+  runKey: (init: KeyboardEventInit) => void;
   /** Gives the page the keyboard that the shell has, where it was in the page. */
   focusPage: () => void;
   evict: () => void;
@@ -85,8 +95,9 @@ function watchKeyboard(el: HTMLElement, give: (wanted: boolean) => void, schedul
   document.addEventListener("focusin", onFocus, true);
   document.addEventListener("pointerdown", onPointer, true);
   /** The page has it. No focus may move in the shell for that: it would take the keyboard with it. */
-  const entered = () => {
-    resting = document.activeElement;
+  /** `at`: what stands for the page in the shell meanwhile, by default the shell's focus. */
+  const entered = (at: Element | null = document.activeElement) => {
+    resting = at;
     layered = false;
     waiting = false;
   };
@@ -309,6 +320,8 @@ export function NativePage(props: ({
     const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
     let present = false, press = 0, keyed = false, vouched = false;
+    /** The window said that cmd is held alone in this page, and nothing ended that yet. */
+    let holding = false;
     const keys = watchKeyboard(el, (wanted) => {
       write({ type: "return" });
       // As a click in it would: ⌘F from the palette goes to this page now.
@@ -329,6 +342,23 @@ export function NativePage(props: ({
       focusShell: () => {
         write({ type: "shell" });
         if (present) keys.hold();
+      },
+      runKey: (init) => {
+        // With the page's keyboard (the key came with this message), the shell's focus is what had
+        // it before, the composer, say: cleared, which takes nothing from the page (a focus would).
+        // The browser's stand-in has the page's frame focused then, and keeps it.
+        if (present) {
+          const left = document.activeElement;
+          if (left instanceof HTMLElement && left !== el && left !== document.body && !(left instanceof HTMLIFrameElement) && !document.hasFocus()) clearStaleFocus(left);
+          // A layer the key opens (the palette, a dialog) hands the keyboard back to the page's
+          // place once it closes, and so to the page: with nothing focused in the shell, the place
+          // stands for the page (shell/keyboardAt.ts).
+          if (document.activeElement === document.body) {
+            keys.entered(el);
+            pageKeyRuns(el);
+          } else keys.entered();
+        }
+        el.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
       },
       focusPage: () => {
         keys.hold();
@@ -357,16 +387,19 @@ export function NativePage(props: ({
           break;
         case "enter":
           if (current.current.backgrounded) break;
+          pageKeyEnded();
           keys.entered();
           current.current.onEnter();
           break;
         case "leave":
           keys.drop();
+          pageKeyEnded(el);
           if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
         // cmd held alone in the page, or what ended that: the window's word, not the page's.
         case "hold":
-          cmdInPage(packet.cmd && !current.current.backgrounded);
+          holding = packet.cmd && !current.current.backgrounded;
+          cmdInPage(holding);
           break;
         case "failed":
           failedIn(place.current.paneId, id);
@@ -410,6 +443,9 @@ export function NativePage(props: ({
       attach(null);
       carried.current = keys.pending();
       keys.stop();
+      pageKeyEnded(el);
+      // Closed while cmd is held alone in it: the window's word on its end finds no page to tell.
+      if (holding) cmdInPage(false);
       keyboard.current = null;
       send.current = null;
       gone = true;

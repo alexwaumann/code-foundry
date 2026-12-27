@@ -18,7 +18,7 @@ import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
 import { checkedPort } from "./artifactCheck";
 import { ArtifactResources } from "./artifactResources";
-import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
+import { focusOwnPane, forwardFrameChord } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { FileEmptyState, FileLoading } from "@/components/viewer/states";
@@ -160,10 +160,7 @@ export function ArtifactView({ path, artifactId, documentId, thread = "", cacheT
       current.resources.receive(msg);
       if (hidden) return;
       const chord = frameChordOf(data);
-      if (chord && port.present() && !find.chord(chord)) forwardFrameChord(chord, paneId, lastChord, key => {
-        port.focusShell();
-        replayKey(port.element, key);
-      }, { escape: onKey, vouched: port.vouched() });
+      if (chord && port.present() && !find.chord(chord)) forwardFrameChord(chord, paneId, lastChord, key => { port.runKey(key); }, { escape: onKey, vouched: port.vouched() });
     }
   }
 
