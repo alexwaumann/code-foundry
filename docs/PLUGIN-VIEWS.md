@@ -224,7 +224,7 @@ is not yet: any thread can read it with `thread.read` and finds it with `thread.
 
 One view at a time. The built-in gets a list of what the original does, passes it, and becomes the default, with the
 original one switch away for the user's trial. The original is deleted in a step of its own once the user has tried the
-built-in. Code that core still uses moves out first. Ember gets a package of its own.
+built-in. Code that core still uses moves out first. Ember has a folder of its own (`ARCHITECTURE.md`, Ember's code).
 
 ## 7. What else a plugin can add (settled)
 

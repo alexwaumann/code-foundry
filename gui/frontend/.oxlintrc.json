@@ -242,6 +242,15 @@
                   "**/gen/*"
                 ],
                 "message": "Import generated protobuf types only in src/api/."
+              },
+              {
+                "group": [
+                  "@/ember/**",
+                  "**/ember/**",
+                  "!@/ember/state",
+                  "!@/ember/testing"
+                ],
+                "message": "Import Ember from @/ember (what is drawn), @/ember/state (names and state) or @/ember/testing (a test's fixtures): the rest of src/ember is Ember's own, so that its side chats are built in one place. Export what you need from the entry that fits."
               }
             ]
           }
@@ -251,6 +260,62 @@
     {
       "files": [
         "src/api/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "cn",
+                "message": "Import cn from @/lib/utils."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/ember/**",
+                  "**/ember/**",
+                  "!@/ember/state",
+                  "!@/ember/testing"
+                ],
+                "message": "Import Ember from @/ember (what is drawn), @/ember/state (names and state) or @/ember/testing (a test's fixtures): the rest of src/ember is Ember's own, so that its side chats are built in one place. Export what you need from the entry that fits."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/ember/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "cn",
+                "message": "Import cn from @/lib/utils: it knows the design tokens (src/design/tokens.ts)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/gen/*",
+                  "**/gen/*"
+                ],
+                "message": "Import generated protobuf types only in src/api/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/ember/api/**/*.{ts,tsx}"
       ],
       "rules": {
         "no-restricted-imports": [

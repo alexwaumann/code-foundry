@@ -13,8 +13,7 @@
 import { bounceDock, playAlertSound, setDockBadge } from "@/api/app";
 import type { SettingsSnapshotView } from "@/api/settings";
 import { isPageAttended } from "@/api/stream";
-import { EMBER_INTERRUPTIONS, emberAttention, interruptions, type Interruptions } from "@/ember/lib/emberAttention";
-import { EMBER_ENABLED, emberThreadOf } from "@/ember/stores/ember";
+import { EMBER_ENABLED, EMBER_INTERRUPTIONS, emberAttention, emberThreadOf, interruptions, type Interruptions } from "@/ember/state";
 import { useNotificationsStore } from "./notifications";
 import { attentionIds, useThreadsStore } from "./threads";
 import { useSettingsStore } from "./settings";

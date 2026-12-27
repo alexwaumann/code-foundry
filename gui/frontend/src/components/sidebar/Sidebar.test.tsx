@@ -28,7 +28,7 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { HOME, useUiStore } = await import("@/stores/ui");
 const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { addThreads, seedWorld, thread } = await import("@/test/projectsWorld");
-const { EMBER_THREAD, putEmberThread, setEmberEnabled, EmberWorld } = await import("@/ember/test/emberBoard");
+const { EMBER_THREAD, putEmberThread, setEmberEnabled, EmberWorld } = await import("@/ember/testing");
 
 /**
  * The sidebar over the mock daemon's world (src/test/projectsWorld.ts): s-2 waiting, s-6,

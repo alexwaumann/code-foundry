@@ -4,7 +4,7 @@ import { EmberBoardSchema } from "@/gen/codefoundry/v1/ember_pb";
 import { EventSchema } from "@/gen/codefoundry/v1/events_pb";
 import { AttachEventSchema } from "@/gen/codefoundry/v1/terminal_pb";
 import { ThreadEventSchema } from "@/gen/codefoundry/v1/thread_pb";
-import { watchEmberBoard } from "@/ember/api/ember";
+import { watchEmberBoard } from "@/ember/testing";
 import type { DaemonConnection } from "./endpoint";
 import { watchEvents } from "./events";
 import { HEARTBEAT } from "./stream";

@@ -11,7 +11,7 @@ import { shellTabDomId } from "@/shell/domIds";
 import { usePaneDrag } from "@/shell/drag/draggable";
 import { keepPreviewTab } from "@/shell/preview";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
-import { useIsEmberThread } from "@/ember/stores/ember";
+import { useIsEmberThread } from "@/ember/state";
 import { useTab, type TabEntry } from "@/stores/layout";
 import { useThreadsStore } from "@/stores/threads";
 import { FullscreenButton, PREVIEW_DASHES, StatusDot, TabContentIcon, TabContextMenu } from "./PaneTabStrip";
