@@ -40,6 +40,7 @@ import { threadTargets } from "@/lib/threadBatch";
 import { THREADS_OPEN_AS_KEY, threadLikeKind, threadsOpenAsOf } from "@/shell/threadsOpenAs";
 import { registerCommandGuard } from "./commandGuards";
 import { spaceOfThread, useLayoutStore, type LayoutState, type TabEntry } from "./layout";
+import { forgetPageTexts } from "./fileEdit";
 import { confirmDropUnheld, handInFirst, isUnheld } from "./pageUnheld";
 import { useSettingsStore } from "./settings";
 import { useTerminalsStore } from "./terminals";
@@ -62,6 +63,8 @@ export function unheldFirst(goes: (tab: TabEntry) => boolean, then: () => Promis
   return (async () => {
     const still = await handInFirst(tabs.map((t) => t.id));
     for (const t of tabs) if (still.has(t.id) && !(await confirmDropUnheld(t.name || t.title))) return false;
+    // Let go of: the window's copy of what their pages typed does not come back either.
+    for (const id of still) forgetPageTexts({ tabId: id });
     return then();
   })();
 }

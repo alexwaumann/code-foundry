@@ -3,7 +3,7 @@
  * fake daemon with the mock's own store (test/fakeUnsaved.ts): one test for each way a draft can
  * end, or not, that a test can show.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { FileWriteView } from "@/test/fakeUnsaved";
 import { fileTab } from "@/surfaces/fileTarget";
@@ -18,12 +18,18 @@ import {
   editorOpening,
   fileEditKey,
   flushUnsaved,
+  forgetPageTexts,
   handOver,
   heldChanged,
+  heldFollowed,
   keepOwnText,
+  keepPageText,
   noteDraft,
   noteEditor,
   observeRead,
+  pageFileUnheld,
+  pageTextAnswered,
+  pageTextFirst,
   reloadDraft,
   resumeEdit,
   saveFile,
@@ -540,6 +546,265 @@ describe("the daemon", () => {
     heldChanged();
     await vi.waitFor(() => {
       expect(shown()).toBeUndefined();
+    });
+  });
+
+  describe("what a File tab's page typed, as the window passed it on", () => {
+    const PAGE = "tab-page";
+    const OTHER_PAGE = "tab-other-page";
+    /** The page in `tab`, whose File tab the window gave ENV, hands in `text` over `etag` of `path`, and what came of it. */
+    const pageHandsIn = (text: string, etag: string, result: { ok: boolean; code?: string; data?: unknown }, { tab = PAGE, path = ENV, base = "", file = ENV } = {}) => {
+      const args = { path, ...(base && { base }), text, etag };
+      keepPageText(tab, file, args);
+      pageTextAnswered(tab, "file.edit", args, result);
+      return args;
+    };
+    const lost = { ok: false, code: "unavailable" };
+    /** The daemon took it: it holds it now, and said so. */
+    const takes = (text: string, etag: string, { tab = PAGE, path = ENV, base = "", file = ENV } = {}) => {
+      const t = fakeUnsaved.edit(ENV, path, text, etag);
+      if (typeof t === "string") throw new Error(t);
+      pageHandsIn(text, etag, { ok: true, data: { path: ENV, etag: t.etag } }, { tab, path, base, file });
+      return t.etag;
+    };
+    /** A new daemon, which holds nothing, and lets the window wait for what it hands in again. */
+    const restart = async (pid: number) => {
+      fakeUnsaved.reset();
+      ok(pid);
+      await vi.waitFor(() => { expect(useHealthStore.getState().health?.pid).toBe(pid); });
+      await heldFollowed();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const pageTextsIn = () => handedIn.filter((h) => h.path === ENV).map((h) => h.text);
+    afterEach(() => { for (const tab of [PAGE, OTHER_PAGE]) forgetPageTexts({ tabId: tab }); });
+
+    it("that the daemon did not take, or lost in a restart, goes in again when it is back, over the version it was typed over", async () => {
+      ok(10);
+      const stop = startUnsavedSync();
+      try {
+        takes("a=11\n", "4:100");
+        // Typed while the daemon was gone: no answer.
+        pageHandsIn("a=2\n", "4:100", lost);
+        await restart(11);
+        await vi.waitFor(() => { expect(held()).toBe("a=2\n"); });
+        expect(fakeUnsaved.get(ENV)?.base).toBe("4:100");
+        // Held, then lost with the daemon: in again, once.
+        await restart(12);
+        await vi.waitFor(() => { expect(held()).toBe("a=2\n"); });
+        expect(pageTextsIn()).toEqual(["a=2\n", "a=2\n"]);
+      } finally {
+        stop();
+      }
+    });
+
+    it("goes once saved, dropped or typed back to the file's, or let go of with its page", async () => {
+      ok(10);
+      const stop = startUnsavedSync();
+      try {
+        for (const [i, end] of [
+          () => { pageTextAnswered(PAGE, "file.write", { path: ENV }, { ok: true, data: { path: ENV, etag: "5:200" } }); },
+          () => { pageTextAnswered(PAGE, "file.discard", { path: ENV }, { ok: true, data: { discarded: true } }); },
+          () => { pageHandsIn("a=1\n", "4:100", { ok: true, data: { path: ENV, etag: "4:100" } }); },
+          () => { forgetPageTexts({ path: ENV }); },
+          () => { forgetPageTexts({ tabId: PAGE }); },
+        ].entries()) {
+          takes("a=11\n", "4:100");
+          pageHandsIn("a=2\n", "4:100", lost);
+          end();
+          await restart(11 + i);
+          await pageTextFirst(PAGE, { path: ENV });
+          expect(held()).toBeUndefined();
+        }
+        expect(handedIn).toEqual([]);
+      } finally {
+        stop();
+      }
+    });
+
+    it("a newer text there is the file's now: nothing goes over it, and the page's goes", async () => {
+      ok(10);
+      const stop = startUnsavedSync();
+      try {
+        takes("a=11\n", "4:100");
+        pageHandsIn("a=2\n", "4:100", lost);
+        // Another tab's, typed meanwhile into the new daemon.
+        fakeUnsaved.reset();
+        fakeUnsaved.edit(ENV, ENV, "a=3\n", "4:100");
+        ok(11);
+        await pageTextFirst(PAGE, { path: ENV });
+        expect(held()).toBe("a=3\n");
+        await restart(12);
+        await pageTextFirst(PAGE, { path: ENV });
+        expect(held()).toBeUndefined();
+      } finally {
+        stop();
+      }
+    });
+
+    it("before a page reads the file's text: a restart that came between two polls is looked for, and the text goes in first", async () => {
+      ok(10);
+      const refresh = useHealthStore.getState().refresh;
+      useHealthStore.setState({ refresh: () => { ok(11); return Promise.resolve(); } });
+      onTestFinished(() => { useHealthStore.setState({ refresh }); });
+      // Held by the daemon that went.
+      takes("a=2\n", "4:100");
+      fakeUnsaved.reset();
+      await pageTextFirst(PAGE, { path: ENV });
+      expect(held()).toBe("a=2\n");
+      expect(fakeUnsaved.get(ENV)?.base).toBe("4:100");
+    });
+
+    // The window hands it in with its own rights: the daemon's rule that a page touches only its own
+    // tab's file (internal/command commands_file_unsaved.go mayHoldText) holds for that too.
+    it("is only the tab's own file's, and goes in again only for a page that a daemon let hand it in", async () => {
+      ok(10);
+      const stop = startUnsavedSync();
+      try {
+        // Another file than the tab's: kept for nothing, also when the daemon refused it.
+        pageHandsIn("x=1\n", "4:100", { ok: false, code: "invalid" }, { path: "/w/other" });
+        // Refused to pages: kept until the daemon said no, and never after.
+        pageHandsIn("a=2\n", "4:100", { ok: false, code: "failed" });
+        await pageTextFirst(PAGE, { path: "/w/other" });
+        await pageTextFirst(PAGE, { path: ENV });
+        await restart(11);
+        // Never taken from this page: what it typed while the daemon was away is the page's to hand in.
+        pageHandsIn("a=3\n", "4:100", lost, { tab: OTHER_PAGE });
+        await pageTextFirst(OTHER_PAGE, { path: ENV });
+        await restart(12);
+        expect(handedIn).toEqual([]);
+        expect(fakeUnsaved.get("/w/other")).toBeUndefined();
+        expect(held()).toBeUndefined();
+      } finally {
+        stop();
+      }
+    });
+
+    it("of a page that may hand its file in, keeps nothing that it named of another file", async () => {
+      ok(10);
+      const stop = startUnsavedSync();
+      try {
+        takes("a=2\n", "4:100");
+        // Its call about another file got no answer, as the daemon went.
+        pageHandsIn("other\n", "4:100", lost, { path: "/w/other" });
+        await restart(11);
+        await vi.waitFor(() => { expect(held()).toBe("a=2\n"); });
+        expect(handedIn.map((h) => h.text)).toEqual(["a=2\n"]);
+      } finally {
+        stop();
+      }
+    });
+
+    describe("saved or dropped elsewhere, or replaced from another tab: the daemon that took it says so, and it does not come back", () => {
+      it.each([
+        ["saved or dropped in another window", () => { fakeUnsaved.discard(ENV, ""); }],
+        ["replaced from another window", () => { fakeUnsaved.edit(ENV, ENV, "a=3\n", fakeUnsaved.get(ENV)?.etag ?? ""); }],
+      ])("%s, read on a page's word that the file holds no text, or the next look", async (_, elsewhere) => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          takes("a=2\n", "4:100");
+          elsewhere();
+          pageFileUnheld(PAGE);
+          heldChanged();
+          await heldFollowed();
+          await restart(11);
+          await pageTextFirst(PAGE, { path: ENV });
+          expect(pageTextsIn()).toEqual([]);
+        } finally {
+          stop();
+        }
+      });
+
+      it("but a look asked before the daemon took it says nothing of it", async () => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          await heldFollowed();
+          heldChanged();
+          // Taken while that list was on its way: it was read before.
+          takes("a=2\n", "4:100");
+          await heldFollowed();
+          await restart(11);
+          await vi.waitFor(() => { expect(held()).toBe("a=2\n"); });
+        } finally {
+          stop();
+        }
+      });
+
+      it("saved in the window's own editor, as after a switch of the tab to it", async () => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          takes("a=2\n", "4:100");
+          // The tab's own editor opens on the daemon's text, and saves it.
+          await resumeEdit(KEY, A, view());
+          expect(edit()).toMatchObject({ dirty: true, seed: "a=2\n" });
+          api.write.mockResolvedValue(written());
+          await expect(saveFile(KEY)).resolves.toBe("saved");
+          handedIn.length = 0;
+          await restart(11);
+          await pageTextFirst(PAGE, { path: ENV });
+          expect(pageTextsIn()).not.toContain("a=2\n");
+        } finally {
+          stop();
+        }
+      });
+
+      it.each([
+        ["a path relative to its base", { file: ENV, path: ".env", base: "/w" }],
+        ["a link to it", { file: "/w/link", path: "/w/link", base: "" }],
+      ])("named as the daemon named it, of a page that named %s", async (_, named) => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          takes("a=2\n", "4:100", named);
+          // A save or drop names the file where its links lead.
+          forgetPageTexts({ path: ENV });
+          await restart(11);
+          await pageTextFirst(PAGE, { path: named.path, base: named.base });
+          expect(handedIn).toEqual([]);
+        } finally {
+          stop();
+        }
+      });
+    });
+
+    // Two tabs of the file: what the one that is behind typed does not get in before the text that
+    // the daemon held.
+    describe("of two tabs of the file", () => {
+      it("the one behind keeps nothing that the daemon refused", async () => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          const first = takes("a=0\n", "4:100", { tab: OTHER_PAGE });
+          takes("a=2\n", first);
+          // Typed over its own, which is not held any more.
+          pageHandsIn("a=1 behind\n", first, { ok: false, code: "changed" }, { tab: OTHER_PAGE });
+          // The other tab's text went meanwhile.
+          forgetPageTexts({ tabId: PAGE });
+          await restart(11);
+          expect(pageTextsIn()).toEqual([]);
+        } finally {
+          stop();
+        }
+      });
+
+      it("a text that a daemon held goes in before one that none took", async () => {
+        ok(10);
+        const stop = startUnsavedSync();
+        try {
+          takes("a=0\n", "4:100", { tab: OTHER_PAGE });
+          fakeUnsaved.reset();
+          takes("a=2\n", "4:100");
+          // Typed in the other tab while the daemon was away.
+          pageHandsIn("a=1 other\n", "4:100", lost, { tab: OTHER_PAGE });
+          await restart(11);
+          await vi.waitFor(() => { expect(held()).toBe("a=2\n"); });
+          expect(pageTextsIn()).toEqual(["a=2\n"]);
+        } finally {
+          stop();
+        }
+      });
     });
   });
 

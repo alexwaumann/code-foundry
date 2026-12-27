@@ -194,6 +194,7 @@
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
  *   POST /__mock/unsaved?path=/Users/dev/src/a.ts&text=…   (the user typed text into that file and has not
  *                                                 saved it, as a File tab's file.edit hands it in; reset forgets it)
+ *   GET  /__mock/unsaved?path=/Users/dev/src/a.ts   (the text held for that file: {text}, null for none)
  *   POST /__mock/skills/delay?ms=2000            (each skill.list of folders waits this long: the "/" card waits; reset: 0)
  *   Include patterns (files.include_ignored, project.edit --include-ignored, file.ignored,
  *        file.match's ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
@@ -1806,6 +1807,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       const t = path.startsWith("/") ? mockFiles.unsaved.edit(mockFiles.realOf(path), path, q.get("text") ?? "", mockFiles.unsaved.get(mockFiles.realOf(path))?.etag ?? "") : "invalid";
       if (typeof t === "string") json(res, 400, { error: `not held: ${t}` });
       else json(res, 200, { path: t.path, etag: t.etag });
+      break;
+    }
+    case "GET /__mock/unsaved": {
+      const path = q.get("path") ?? "";
+      json(res, 200, { text: path.startsWith("/") ? (mockFiles.unsaved.get(mockFiles.realOf(path))?.text ?? null) : null });
       break;
     }
     case "POST /__mock/text": {

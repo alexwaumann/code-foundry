@@ -384,9 +384,10 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   if (builtIn) {
     if (notShown && notShownView !== undefined) return notShownView;
     // What a plugin tab says of a plugin that is down, as one line in the app's card; a plugin
-    // that is on its way (starting) keeps the opening bars.
+    // that is on its way (starting) keeps the opening bars. A page whose stream broke off stays,
+    // as a plugin's does (away): it has what the user typed in it, and goes on in the next run.
     const failure = broken ? { heading: `${pluginName} cannot run`, reason: lastError }
-      : error !== null && !down ? { heading: `Cannot reach ${title}`, reason: error }
+      : error !== null && !down && !away ? { heading: `Cannot reach ${title}`, reason: error }
       : phase === "plugin-down" && (pluginState === "failed" || pluginState === "crashed") ? { heading: `${pluginName} ${downWords[pluginState] ?? "is not running"}`, reason: message || lastError }
       : phase === "not-responding" ? { heading: `${pluginName} is not responding`, reason: message || "It has not sent a page." }
       : phase === "failed" ? { heading: `${title} could not open`, reason: message }

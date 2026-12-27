@@ -378,9 +378,11 @@ class Edit {
       return true;
     }
     if (!r.ok && r.code === "changed") {
-      // Its own hand-in, whose answer did not come, is what Code Foundry holds: it goes on from there.
-      const held = this.#lost !== null ? await client.read("file.unsaved", this.#target) : null;
-      if (held?.ok && held.data.text === this.#lost && (held.data.base ?? "") === this.#base) {
+      // Its own text is what Code Foundry holds: a hand-in whose answer did not come, or its text
+      // that the window handed in again for it after a restart. It goes on from there.
+      const held = await client.read("file.unsaved", this.#target);
+      const own = held.ok && [this.#lost, this.#sent, text].includes(held.data.text);
+      if (held.ok && own && (held.data.base ?? "") === this.#base) {
         this.#etag = held.data.etag;
         this.#sent = held.data.text;
         this.#lost = null;

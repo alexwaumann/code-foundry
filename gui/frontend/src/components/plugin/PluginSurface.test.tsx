@@ -629,6 +629,23 @@ describe("custom plugin pages", () => {
       view.unmount();
     });
 
+    it("keeps its page while its stream breaks off with the daemon, as a plugin's: what was typed in it stays", async () => {
+      enable();
+      setPlugins([views]);
+      choose("");
+      const view = open();
+      await tick();
+      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      const doc = mount();
+      act(() => { drop(new ConnectError("Load failed", Code.Unknown, undefined, undefined, new TypeError("Load failed"))); });
+      await tick();
+      expect(screen.queryByTestId("builtin-failed")).toBeNull();
+      expect(screen.getByTestId("plugin-document")).toBeTruthy();
+      expect(messages.filter((m) => m.type === "close")).toEqual([]);
+      expect(mount()).toBe(doc);
+      view.unmount();
+    });
+
     it("says in a card of the app's when it fails itself: one line, Retry and where else it opens", async () => {
       enable();
       daemon.commands = [...daemon.commands, command("plugin.restart", "Restart Plugin"), command("url.open", "Open URL")];

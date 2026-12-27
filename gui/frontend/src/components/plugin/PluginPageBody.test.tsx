@@ -1,3 +1,5 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as notices from "@/lib/notify";
@@ -15,7 +17,9 @@ import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 import { retitleTab } from "@/shell/host";
 import { useCacheablePage } from "@/shell/pageCache";
-import { useFileEditStore } from "@/stores/fileEdit";
+import { forgetPageTexts, heldFollowed, startUnsavedSync, useFileEditStore } from "@/stores/fileEdit";
+import { useHealthStore } from "@/stores/health";
+import { fakeUnsaved, handedIn, resetFakeUnsaved } from "@/test/fakeUnsaved";
 import { takePrimes } from "@/components/page/pagePreload";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
@@ -23,6 +27,7 @@ vi.mock("@/components/page/pagePreload", async (orig) => ({ ...(await orig<typeo
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), readPluginPage: (await import("@/test/pageActFake")).pageCall, requestPageBackend: vi.fn() }));
 vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), ...(await import("@/test/pageActFake")).pageActFakes }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
+vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), () => Promise.reject(new Error("no write here"))));
 vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell/host")>()), retitleTab: vi.fn() }));
 vi.mock("@/shell/pageCache", async (orig) => {
   const real = await orig<typeof import("@/shell/pageCache")>();
@@ -37,7 +42,7 @@ vi.mock("@/shell/pageCache", async (orig) => {
 
 const A = "reader/file/file:1:/w/a.ts";
 const B = "reader/file/file:1:/w/b.ts";
-const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["diff.file"], commands: ["thread.pin", "file.edit", "file.write"] };
+const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["diff.file", "file.unsaved", "file.stat"], commands: ["thread.pin", "file.edit", "file.write"] };
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
@@ -53,11 +58,11 @@ function receive(instance: string | undefined, data: object, { present = true, k
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
-function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false, preferences = undefined as PagePreferencesView | undefined } = {}) {
+function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false, preferences = undefined as PagePreferencesView | undefined, target = "" } = {}) {
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session }, ...(preferences && { preferences }) };
   const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, rejoined: false, opened: { version, preferencesId: page.preferencesId }, target } } }));
   });
   return (
     <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true, ...(behind && { background: true }) }}>
@@ -354,6 +359,123 @@ it("lets a view behind another tab hand in its text, and goes on with one on its
   expect(answer(2)).toMatchObject({ ok: true, data: { etag: "e3" } });
   expect(answer(3)).toMatchObject({ ok: false, code: "unavailable" });
   expect(pageCall.mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit"]);
+});
+
+// The window hands what a page typed in again after a restart with its own rights, which the page
+// does not have: so only the text of the tab's own file, as the window gave it, and nothing that the
+// daemon refused (internal/command commands_file_unsaved.go mayHoldText).
+describe("what the window keeps of a page's typing, to hand in again", () => {
+  const ok = (pid: number) => { useHealthStore.setState({ status: "ok", health: { pid, version: "1", uptimeSeconds: 1 }, error: null }); };
+  let stop = () => {};
+  beforeEach(() => {
+    resetFakeUnsaved();
+    ok(10);
+    const refresh = useHealthStore.getState().refresh;
+    useHealthStore.setState({ refresh: () => Promise.resolve() });
+    onTestFinished(() => { useHealthStore.setState({ refresh }); });
+    stop = startUnsavedSync();
+  });
+  afterEach(() => {
+    stop();
+    forgetPageTexts({ tabId: tabOf(A) });
+  });
+
+  /** In A's tab, whose page the window gave `target`, the page hands in `args` and the daemon answers; the page reads the file's text, and the daemon restarts. */
+  async function typedThenRestart(target: string, args: { path: string; text: string; etag: string }, answer: () => Promise<unknown>) {
+    render(view(A, { target }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    pageCall.mockImplementationOnce(answer as never);
+    receive(A, { version: 1, type: "cf:view:invoke", id: 1, command: "file.edit", args }, { present: false });
+    await tick();
+    pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { files: [] } });
+    receive(A, { version: 1, type: "cf:view:read", id: 2, command: "file.unsaved", args: { path: args.path } }, { present: false });
+    await tick();
+    fakeUnsaved.reset();
+    ok(11);
+    await tick();
+    await tick();
+  }
+  const took = (path: string) => () => Promise.resolve({ ok: true, asked: false, exitCode: 0, message: "", data: { path, etag: "4:100~1" } });
+
+  it("hands in again the text of the tab's own file that the daemon took", async () => {
+    await typedThenRestart("file:/w/a.ts", { path: "/w/a.ts", text: "typed", etag: "4:100" }, took("/w/a.ts"));
+    await vi.waitFor(() => { expect(handedIn).toEqual([{ path: "/w/a.ts", text: "typed", etag: "4:100~1" }]); });
+  });
+
+  it("keeps what the page typed while the daemon was away, which the window held back, and hands it in once one is up", async () => {
+    render(view(A, { target: "file:/w/a.ts" }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    pageCall.mockImplementationOnce(took("/w/a.ts"));
+    receive(A, { version: 1, type: "cf:view:invoke", id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "4:100" } }, { present: false });
+    await tick();
+    // The page's stream broke off with the daemon.
+    act(() => {
+      usePluginSurfacesStore.setState((s) => {
+        const e = s.watches["w " + A];
+        return e ? { watches: { ...s.watches, ["w " + A]: { ...e, error: "connect to daemon: the daemon was stopped" } } } : s;
+      });
+    });
+    receive(A, { version: 1, type: "cf:view:invoke", id: 2, command: "file.edit", args: { path: "/w/a.ts", text: "typed on", etag: "4:100~1" } }, { present: false });
+    await tick();
+    expect(posts("response").find((m) => m.id === 2)?.result).toMatchObject({ ok: false, code: "unavailable" });
+    expect(pageCall).toHaveBeenCalledTimes(1);
+    fakeUnsaved.reset();
+    ok(11);
+    await vi.waitFor(() => { expect(handedIn).toEqual([{ path: "/w/a.ts", text: "typed on", etag: "4:100~1" }]); });
+  });
+
+  it("drops a text that the daemon refused as behind a newer one, which it answers as an error", async () => {
+    render(view(A, { target: "file:/w/a.ts" }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    pageCall.mockImplementationOnce(took("/w/a.ts"));
+    receive(A, { version: 1, type: "cf:view:invoke", id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "4:100" } }, { present: false });
+    await tick();
+    // Another tab handed in a newer text meanwhile.
+    pageCall.mockRejectedValueOnce(new ConnectError("another tab or window has newer text of the file", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "changed" } }]));
+    receive(A, { version: 1, type: "cf:view:invoke", id: 2, command: "file.edit", args: { path: "/w/a.ts", text: "typed on", etag: "4:100~1" } }, { present: false });
+    await vi.waitFor(() => { expect(posts("response").find((m) => m.id === 2)?.result).toMatchObject({ ok: false, code: "changed" }); });
+    fakeUnsaved.reset();
+    ok(11);
+    await tick();
+    await tick();
+    expect(handedIn).toEqual([]);
+  });
+
+  it("lets go of it once its watch of the file says that none is held, as after a save in another window", async () => {
+    render(view(A, { target: "file:/w/a.ts" }));
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    const taken = fakeUnsaved.edit("/w/a.ts", "/w/a.ts", "typed", "4:100");
+    if (typeof taken === "string") throw new Error(taken);
+    pageCall.mockResolvedValueOnce({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: taken.etag } });
+    receive(A, { version: 1, type: "cf:view:invoke", id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "4:100" } }, { present: false });
+    receive(A, { type: "cf:view:watchResources", watches: [{ version: 1, id: 7, command: "file.stat", args: { path: "/w/a.ts" } }] });
+    await vi.waitFor(() => { expect(watchDaemon.streams).toHaveLength(1); });
+    await heldFollowed();
+    // Saved in another window: the daemon holds nothing of the file, and the page's watch says so.
+    fakeUnsaved.discard("/w/a.ts", "");
+    watchDaemon.streams[0]?.say([{ id: 7, refused: false, result: { ok: true, data: { unsaved: false, etag: "4:200" } } }]);
+    await vi.waitFor(() => { expect(posts("resource")).not.toHaveLength(0); });
+    await heldFollowed();
+    fakeUnsaved.reset();
+    ok(11);
+    await tick();
+    await tick();
+    expect(handedIn).toEqual([]);
+  });
+
+  it.each([
+    ["another file than the tab's", "file:/w/a.ts", "/w/b.ts", () => Promise.reject(new ConnectError("a view does it only for the file of its own File tab", Code.InvalidArgument))],
+    ["a view that is not a File tab's", "pr:o/r#1", "/w/a.ts", took("/w/a.ts")],
+    ["a file refused to pages", "file:/w/.env", "/w/.env", () => Promise.reject(new ConnectError("only the app's window and a plugin's view of the file's own File tab do", Code.PermissionDenied))],
+  ])("hands in nothing of %s", async (_, target, path, answer) => {
+    await typedThenRestart(target, { path, text: "typed", etag: "4:100" }, answer);
+    expect(handedIn).toEqual([]);
+    expect(fakeUnsaved.get(path)).toBeUndefined();
+  });
 });
 
 // Its editor comes back as it was, with its undo. A page cannot keep itself loaded: only the user's

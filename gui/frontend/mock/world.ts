@@ -5385,6 +5385,8 @@ export class World {
     // The updater starts again as a new daemon's does (from the install on disk).
     this.update.comeBack();
     this.ember.endAll();
+    // The plugins stop with it, and the pages on screen lose what their documents held.
+    this.plugins.daemonRestarted();
     // A new instance: a new epoch and numbering (the GUI reloads its schema), pid and uptime.
     this.events.restart();
     this.termEvents.endAll();
