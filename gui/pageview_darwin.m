@@ -146,6 +146,43 @@ static void tellMissing(WKWebView *view, NSString *url);
 static BOOL hasKeyboard(NSView *view);
 static void deliver(CFPageView *view, NSDictionary *packet);
 
+// cfTrimPageMenu takes items out of WebKit's own menu on a right click in a page. It keeps what
+// works on the text, a link or an image where it is (Copy, Copy Link, Look Up, Translate, Share,
+// Speech, the spelling and media items). What would reload the page, navigate it, open a window
+// or download goes: a page is a document of the app, which does each of those its own way or not
+// at all, and the navigation guard (navguard_darwin.go) would refuse most of them without a word.
+// By the items' identifiers, which WebKit gives (WKMenuItemIdentifier...): an item it adds later
+// stays until it is named here. Separators are tidied where items between them went.
+void cfTrimPageMenu(NSMenu *menu) {
+    static NSSet<NSString *> *gone;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        gone = [[NSSet alloc] initWithArray:@[
+            @"WKMenuItemIdentifierReload", @"WKMenuItemIdentifierGoBack", @"WKMenuItemIdentifierGoForward",
+            @"WKMenuItemIdentifierOpenLink", @"WKMenuItemIdentifierOpenLinkInNewWindow",
+            @"WKMenuItemIdentifierOpenImageInNewWindow", @"WKMenuItemIdentifierOpenMediaInNewWindow",
+            @"WKMenuItemIdentifierOpenFrameInNewWindow", @"WKMenuItemIdentifierDownloadLinkedFile",
+            @"WKMenuItemIdentifierDownloadImage", @"WKMenuItemIdentifierDownloadMedia",
+        ]];
+    });
+    for (NSMenuItem *item in [[menu.itemArray copy] autorelease]) {
+        if (item.identifier && [gone containsObject:item.identifier]) [menu removeItem:item];
+    }
+    // No separator first, last or after another, where the items between them went.
+    BOOL afterItem = NO;
+    for (NSMenuItem *item in [[menu.itemArray copy] autorelease]) {
+        if (!item.isSeparatorItem) {
+            afterItem = YES;
+        } else if (!afterItem) {
+            [menu removeItem:item];
+        } else {
+            afterItem = NO;
+        }
+    }
+    NSMenuItem *last = menu.itemArray.lastObject;
+    if (last.isSeparatorItem) [menu removeItem:last];
+}
+
 @implementation CFPageView
 // The keyboard went from the page to something else in the window: the page hears that it lost it to
 // the app (pageHost.js), and its popovers close, as one in the app does then (components/ui/popover.tsx).
@@ -197,6 +234,12 @@ static void deliver(CFPageView *view, NSDictionary *packet);
 // remote accessibility subtree even if the enclosing view is AXHidden.
 - (NSArray *)accessibilityChildren {
     return self.blocked || self.hidden ? @[] : [super accessibilityChildren];
+}
+
+// WebKit's own menu, trimmed as it opens (cfTrimPageMenu, above).
+- (void)willOpenMenu:(NSMenu *)menu withEvent:(NSEvent *)event {
+    [super willOpenMenu:menu withEvent:event];
+    cfTrimPageMenu(menu);
 }
 
 - (void)dealloc {
