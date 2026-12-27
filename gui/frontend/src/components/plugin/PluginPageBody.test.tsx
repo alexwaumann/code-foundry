@@ -515,6 +515,37 @@ it("opens one stream with the first watches of a page, and changes it for none o
   expect(watchDaemon.changes).toEqual([]);
 });
 
+it("says nothing of its watches while its run is away after a restart, and opens them again as soon as the run is back", async () => {
+  await opened();
+  vi.useFakeTimers();
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
+  receive(A, { type: "cf:view:watchResources", watches: [{ version: 1, args: { id: 1 }, id: 1, command: "diff.file" }] });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(posts("resource").map((m) => m.values)).toEqual([[{ id: 1, result: { ok: true, data: "old" } }]]);
+  const away = (on: boolean) => {
+    act(() => {
+      usePluginSurfacesStore.setState((s) => {
+        const e = s.watches["w " + A];
+        return e ? { watches: { ...s.watches, ["w " + A]: { ...e, away: on } } } : s;
+      });
+    });
+  };
+  // The daemon restarted: the run is away, and until the next one is live the daemon refuses the page's watches.
+  const open = watchFakes.watchFrontendResources.getMockImplementation();
+  onTestFinished(() => { if (open) watchFakes.watchFrontendResources.mockImplementation(open); });
+  away(true);
+  // oxlint-disable-next-line require-yield -- it fails before it says anything
+  watchFakes.watchFrontendResources.mockImplementation(async function* () { await Promise.resolve(); throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition); });
+  watchDaemon.streams[0]?.end(new TypeError("Load failed"));
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(posts("resource")).toHaveLength(1);
+  if (open) watchFakes.watchFrontendResources.mockImplementation(open);
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "new" } });
+  away(false);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(posts("resource").slice(1).map((m) => m.values)).toEqual([[{ id: 1, result: { ok: true, data: "new" } }]]);
+});
+
 it("hands a page the result of an action, a request or an element after what they changed", async () => {
   const tab = await opened();
   const call = { version: 1, args: {} };

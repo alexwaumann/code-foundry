@@ -151,6 +151,73 @@ describe("cut off from the daemon", () => {
   });
 });
 
+describe("while the page's run is away", () => {
+  /** What the daemon says of a page whose run is not live yet, as for a moment after it restarted. */
+  const notYet = new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);
+  let runAway = false;
+  const open = watchFakes.watchFrontendResources.getMockImplementation();
+  /** Every try of a stream fails with `err`, once `wait` is over if one is given. */
+  const refuse = (err: unknown, wait?: Promise<void>) => {
+    // oxlint-disable-next-line require-yield -- it fails before it says anything
+    watchFakes.watchFrontendResources.mockImplementation(async function* () { await wait; throw err; });
+  };
+  /** The daemon takes the page's streams again. */
+  const takes = () => { if (open) watchFakes.watchFrontendResources.mockImplementation(open); };
+  afterEach(takes);
+  beforeEach(async () => {
+    watches.clear();
+    runAway = false;
+    watches = new PageWatches(feeds, {
+      open: (session, start, signal) => watchFakes.watchFrontendResources({}, session, start, signal),
+      tell: values => { told.push(values); },
+      away: () => runAway,
+    });
+    watchDaemon.answer = ({ id }) => ok(id);
+    add(1, 2);
+    await settled();
+    told.length = 0;
+  });
+
+  it("says nothing of the daemon's refusals, however long they go on, and opens again at once when the run is back", async () => {
+    runAway = true;
+    refuse(notYet);
+    watchDaemon.streams[0]?.end(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(2000);
+    // Long enough for the back-off to be seconds now: only the run coming back makes it go at once.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(told).toEqual([]);
+    takes();
+    const { length } = watchDaemon.opened;
+    runAway = false;
+    watches.retryNow();
+    await settled();
+    expect(watchDaemon.opened.slice(length)).toEqual([[1, 2]]);
+    expect(told.flat()).toEqual([1, 2].map(id => ({ id, result: { ok: true, data: id } })));
+  });
+
+  it("says nothing of the refusal of a try that began while the run was away, and tries again at once", async () => {
+    runAway = true;
+    let go = () => {};
+    refuse(notYet, new Promise<void>(resolve => { go = resolve; }));
+    watchDaemon.streams[0]?.end(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(2000);
+    // The run is back while that try is still on its way to the daemon, which refuses it.
+    runAway = false;
+    watches.retryNow();
+    takes();
+    go();
+    await settled();
+    expect(told.flat()).toEqual([1, 2].map(id => ({ id, result: { ok: true, data: id } })));
+  });
+
+  it("says that the daemon refuses once the run is not away", async () => {
+    refuse(notYet);
+    watchDaemon.streams[0]?.end(notYet);
+    await vi.advanceTimersByTimeAsync(quietWait);
+    expect(told.flat().map(({ id, result }) => ({ id, code: result.ok ? "ok" : result.code }))).toEqual([{ id: 1, code: "unavailable" }, { id: 2, code: "unavailable" }]);
+  });
+});
+
 describe("on another stream", () => {
   const value = (id: number, data: unknown) => ({ id, result: { ok: true, data } });
   const say = (stream: number, ...values: (readonly [id: number, data: unknown])[]) => {

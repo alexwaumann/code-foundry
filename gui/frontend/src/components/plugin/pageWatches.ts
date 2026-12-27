@@ -1,6 +1,7 @@
 import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchMessage, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
 import type { SettledReply } from "@/api/pageAct";
 import { failed, pageFailure } from "@/api/pageFailure";
+import { isTransportError } from "@/api/endpoint";
 import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
 import { frameNonce } from "@/lib/bridge";
 import type { PageStreams } from "./pageStreams";
@@ -52,6 +53,11 @@ interface Source {
   tell: (values: WatchTold[], later: number[]) => void;
   /** What to tell the page when an error means that it may watch nothing any more. */
   lost?: (err: unknown) => Result | null;
+  /**
+   * Whether the page's run is away: its plugin's stream broke off under it, as when the daemon
+   * restarts, and its next run is not live yet (SurfaceEntry.away).
+   */
+  away?: () => boolean;
 }
 
 /** The stream goes on without what the page asked for since, so it has to be opened again. The page hears nothing of it: only the next attempt can say whether something is wrong. */
@@ -89,6 +95,12 @@ export class PageWatches {
   private outage: { late: boolean; told: WatchTold[]; timer: ReturnType<typeof setTimeout> } | undefined;
   /** Who waits for any of the above to be another (settled). */
   private readonly waiting = new Set<() => void>();
+  /** Ends the stream's wait for its next try (retryNow). */
+  private wakeStream: (() => void) | undefined;
+  /** The page's run came back while a try was under way: the next one goes without a wait. */
+  private soon = false;
+  /** The page's run was away when the stream's current try began, so the daemon refuses it. */
+  private triedAway = false;
 
   constructor(private readonly feeds: PageStreams, private readonly source: Source) {}
 
@@ -113,6 +125,7 @@ export class PageWatches {
         open: signal => this.attempt(signal),
         onEvent: ({ values, later }) => { this.hear(values, later); },
         onError: err => { this.fail(err); },
+        sleep: (ms, signal) => this.nap(ms, signal),
       });
       return () => { this.live = undefined; stop(); };
     });
@@ -128,6 +141,42 @@ export class PageWatches {
     if (!this.start.delete(id)) this.end.add(id);
     if (this.watches.size) this.change();
     else this.clear();
+  }
+
+  /**
+   * The page's run is live again, as after a restart: a stream that the daemon refused until then
+   * goes again now, rather than after its back-off.
+   */
+  retryNow() {
+    if (!this.close) return;
+    // What the outage would say once it took quietWait is not so now: the next stream has as long.
+    if (this.outage && !this.outage.late) {
+      clearTimeout(this.outage.timer);
+      const { told } = this.outage;
+      this.outage = undefined;
+      this.quiet(told);
+    }
+    if (this.wakeStream) this.wakeStream();
+    else this.soon = true;
+  }
+
+  /** The stream's wait before its next try, which retryNow cuts short. */
+  private nap(ms: number, signal: AbortSignal) {
+    if (this.soon) {
+      this.soon = false;
+      return Promise.resolve();
+    }
+    return new Promise<void>(resolve => {
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        if (this.wakeStream === done) this.wakeStream = undefined;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      signal.addEventListener("abort", done);
+      this.wakeStream = done;
+    });
   }
 
   /**
@@ -199,12 +248,14 @@ export class PageWatches {
     this.shown.clear();
     this.dropRestart();
     this.reached();
+    this.soon = false;
     for (const id of [...this.retries.keys()]) this.settle(id);
     this.wake();
   }
 
   private async *attempt(outer: AbortSignal): AsyncGenerator<PageWatchMessage | Heartbeat> {
     const session = frameNonce();
+    this.triedAway = this.source.away?.() ?? false;
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
     const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); }, number: 0 };
@@ -219,6 +270,7 @@ export class PageWatches {
         }
         if (update !== HEARTBEAT && !update.values.length && !update.later.length) {
           this.live = live;
+          this.soon = false;
           this.start.clear();
           this.end.clear();
           for (const id of this.watches.keys()) if (!opened.has(id)) this.start.add(id);
@@ -334,6 +386,14 @@ export class PageWatches {
 
   private fail(err: unknown) {
     if (err instanceof ChangeFailed) return;
+    // The daemon refuses the stream until the page's next run is live, as for a few seconds after
+    // it restarted. That is no news for the page, which keeps what it shows: the stream goes again
+    // as soon as the run is live (retryNow). What the next stream brings, or its failure, is told.
+    // The daemon is there, so an outage before it is over.
+    if (!isTransportError(err) && (this.triedAway || this.source.away?.())) {
+      this.reached();
+      return;
+    }
     const lost = this.source.lost?.(err);
     const result = lost ?? pageFailure(err);
     const ended = !!lost || isPermanent(err);
