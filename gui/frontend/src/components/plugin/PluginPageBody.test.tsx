@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import * as notices from "@/lib/notify";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { readPluginPage, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
+import { readPluginPage, pagePreferences, reportPageErrors, requestPageBackend, type PagePreferencesView } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
 import { pageCall } from "@/test/pageActFake";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
@@ -53,8 +53,8 @@ function receive(instance: string | undefined, data: object, { present = true, k
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
-function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false } = {}) {
-  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session } };
+function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1, behind = false, preferences = undefined as PagePreferencesView | undefined } = {}) {
+  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session }, ...(preferences && { preferences }) };
   const watchKey = "w " + instance;
   act(() => {
     usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
@@ -113,6 +113,34 @@ it("waits for the new target's own values, and keeps the document", async () => 
   await tick();
   expect(posts("snapshot").at(-1)).toMatchObject({ instance: B, state: { of: "B" } });
   expect(mounts()).toHaveLength(1);
+});
+
+it("takes the values that the view brought, and asks Store for them when one may be missing there", async () => {
+  const since = performance.now();
+  const tab = render(view(A, { preferences: { state: '{"of":"view"}', shared: "", since } }));
+  receive(undefined, { type: "cf:view:ready" });
+  await tick();
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, state: { of: "view" } });
+  expect(pagePreferences).not.toHaveBeenCalled();
+  // The page hands its state in as it goes to B, and is back at once, before the daemon has it.
+  let saved!: () => void;
+  vi.mocked(pagePreferences).mockReturnValueOnce(new Promise((resolve) => { saved = () => { resolve({ state: "", shared: "" }); }; }));
+  receive(A, { type: "cf:view:remember", state: { of: "handed in" } });
+  tab.rerender(view(B, { preferences: { state: '{"of":"B"}', shared: "", since } }));
+  await tick();
+  tab.rerender(view(A, { preferences: { state: '{"of":"view"}', shared: "", since } }));
+  await tick();
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, state: { of: "handed in" } });
+  // Once it is in, the same view of a stream that opened before it is not taken for the daemon's word.
+  saved();
+  await tick();
+  tab.rerender(view(B, { preferences: { state: '{"of":"B"}', shared: "", since } }));
+  await tick();
+  vi.mocked(pagePreferences).mockClear();
+  tab.rerender(view(A, { preferences: { state: '{"of":"view"}', shared: "", since } }));
+  await tick();
+  expect(vi.mocked(pagePreferences).mock.calls).toEqual([[A, id(A), {}, expect.any(AbortSignal)]]);
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, state: { of: A } });
 });
 
 it("keeps what the page says of a target for that one, also after it was left", async () => {

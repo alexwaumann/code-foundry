@@ -43,7 +43,8 @@ import { heldChanged, useFileEditStore } from "@/stores/fileEdit";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
-import { landReader, loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
+import { landReader, loadPreferences, rememberTab, savePreferences, tabState, viewPreferences } from "./pageState";
+import { copyViewPreferences } from "./viewCopies";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
 import type { PageResult } from "@/pagelib/result";
@@ -250,8 +251,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   }, [tabId, saves, hidden, capture, covered, ready, gesture]);
   const shared = useSharedPreferences(instance);
   const [sharedSeq, setSharedSeq] = useState(0);
-  const saved = useRef<unknown>(null);
-  const [loaded, setLoaded] = useState(!id);
+  // What the view brought, while it is what Store would answer (viewPreferences): the page's first
+  // snapshot then waits for no read. Otherwise, and from a daemon that sends none, Store is asked.
+  const [brought] = useState(() => (id ? viewPreferences(id, page.preferences) : undefined));
+  const saved = useRef<unknown>(brought ? brought.state : null);
+  const [loaded, setLoaded] = useState(!id || brought !== undefined);
+  // What the window's own view kept, once, for the built-in that took its place (as loadPreferences).
+  useEffect(() => {
+    if (brought && id) void copyViewPreferences(instance, id);
+  }, [brought, instance, id]);
   // Read once for the target, in parallel with WebKit startup. A model
   // refresh or a new run of the plugin must never replace the page's latest edits with an old read.
   useEffect(() => {

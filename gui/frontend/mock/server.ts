@@ -630,7 +630,7 @@ function routes(base: ConnectRouter): void {
       open: (req, ctx) => {
         const page = req.page;
         if (page.case === "plugin" && page.value.ahead) return pluginView((async function* () { yield await Promise.resolve(world.plugins.ahead(page.value)); })());
-        if (page.case === "plugin") return tracked("PageService/Open", pluginView(world.plugins.watch(page.value, ctx.signal), page.value.heldPackage));
+        if (page.case === "plugin") return tracked("PageService/Open", pluginView(world.plugins.watch(page.value, ctx.signal), page.value.heldPackage, (instance, preferencesId) => world.plugins.pagePreferences({ instance, preferencesId })));
         if (page.case !== "html") throw new ConnectError("no page named", Code.InvalidArgument);
         if (page.value.viewId) return tracked("PageService/Open", holdArtifact(world, page.value, ctx.signal));
         if (!page.value.documentId) throw new ConnectError("a page's document_id, or a view_id to hold the view", Code.InvalidArgument);
@@ -903,12 +903,27 @@ function bump(name: string, by: number): void {
 }
 
 /** A plugin's view as PageService.Open sends it: without the files of the package that the window holds. */
-async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>, held = "") {
+/** A surface's updates as PageService.Open sends them: the stream's first view to the window, and
+ * a later one whose binding changed, has its page's preferences as Store would answer them now
+ * (`preferences`), and none when that read fails. */
+async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>, held = "", preferences?: (instance: string, preferencesId: string) => { stateJson: string; sharedJson: string }) {
+  let sentFor = "";
   for await (const value of updates) {
     const v = value.update?.case === "view" ? value.update.value : undefined;
     const f = v?.frontend;
+    let read: { stateJson: string; sharedJson: string } | undefined;
+    if (v?.preferencesId && preferences && v.preferencesId !== sentFor) {
+      sentFor = v.preferencesId;
+      try {
+        read = preferences(v.instance ?? "", v.preferencesId);
+      } catch {
+        read = undefined;
+      }
+    }
     // A copy: the view is the instance's, which other streams send whole.
-    const sent = v && f && held && f.packageSession === held ? ({ ...value, update: { case: "view", value: { ...v, frontend: { ...f, files: {} } } } } as SurfaceUpdateInit) : value;
+    const sent = v && ((f && held && f.packageSession === held) || read)
+      ? ({ ...value, update: { case: "view", value: { ...v, ...(f && held && f.packageSession === held && { frontend: { ...f, files: {} } }), ...(read && { preferences: read }) } } } as SurfaceUpdateInit)
+      : value;
     yield { update: { case: "plugin" as const, value: sent } };
   }
 }

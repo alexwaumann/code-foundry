@@ -2,7 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { pagePreferences } from "@/api/plugin";
 import { notify } from "@/lib/notify";
-import { changeShared, readingShared, useSharedPreferences } from "./sharedPreferences";
+import { changeShared, readingShared, takeViewShared, useSharedPreferences } from "./sharedPreferences";
 
 vi.mock("@/api/plugin", () => ({ pagePreferences: vi.fn() }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
@@ -83,4 +83,37 @@ it("refuses values that are too large together, says so when one cannot be saved
   expect(unkept).toMatchObject({ ok: false, code: "unavailable" });
   expect(result.current).toEqual({ wrap: true });
   expect(pagePreferences).not.toHaveBeenCalled();
+});
+
+it("takes what a view brought, unless this window changed the values after its stream opened or is saving them", async () => {
+  const { result } = renderHook(() => useSharedPreferences(a));
+  const opened = performance.now();
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: opened }); });
+  expect(result.current).toEqual({ wrap: true });
+  // Split, changed in another tab of the surface after the stream opened: the view may not have it.
+  act(() => { void changeShared(b, "id-b", { split: "side" }); });
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: opened }); });
+  expect(result.current).toEqual({ wrap: true, split: "side" });
+  // A stream opened while the change is on its way, nor one after it, as long as it is.
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  expect(result.current).toEqual({ wrap: true, split: "side" });
+  writes[0]?.done();
+  await settle();
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: opened }); });
+  expect(result.current).toEqual({ wrap: true, split: "side" });
+  // A stream that opened after it was saved: the daemon's record is the one.
+  act(() => { takeViewShared(a, { state: "", shared: '{"split":"side"}', since: performance.now() }); });
+  expect(result.current).toEqual({ split: "side" });
+});
+
+it("takes a later stream's record when it is what an earlier view brought, after this window changed it", async () => {
+  const { result } = renderHook(() => useSharedPreferences(a));
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  act(() => { void changeShared(a, "id-a", { wrap: false }); });
+  writes[0]?.done();
+  await settle();
+  expect(result.current).toEqual({ wrap: false });
+  // Another client put the record back as the first view had it: a stream opened since says so.
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  expect(result.current).toEqual({ wrap: true });
 });

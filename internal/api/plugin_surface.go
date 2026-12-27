@@ -133,6 +133,10 @@ func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *conn
 	}
 	beat := newHeartbeat(h.beat)
 	defer beat.Stop()
+	// The binding whose preferences this stream last carried: the page takes them as it mounts
+	// and never again, so a plugin that publishes many times a second does not pay two reads and
+	// the whole state per push. A page mounted from a later view asks Store.
+	var sentFor string
 	for {
 		select {
 		case <-ctx.Done():
@@ -155,12 +159,33 @@ func (h *Plugin) openSurface(ctx context.Context, r *v1.SurfaceRef, stream *conn
 				if f := msg.GetView().GetFrontend(); f != nil && held != "" && f.GetPackageSession() == held {
 					f.Files = nil
 				}
+				if v := msg.GetView(); window && v.GetPreferencesId() != "" && v.GetPreferencesId() != sentFor {
+					sentFor = v.GetPreferencesId()
+					h.withPreferences(v)
+				}
 				if err := stream.Send(&v1.OpenPageResponse{Update: &v1.OpenPageResponse_Plugin{Plugin: msg}}); err != nil {
 					return err
 				}
 			}
 		}
 	}
+}
+
+// withPreferences puts in a view what Store would answer for its binding now
+// (SurfaceView.preferences), read as it is sent so that no change since the view was made is
+// missed. A read that fails leaves them out: the page asks Store, which says why. The binding's
+// id is not empty.
+func (h *Plugin) withPreferences(view *v1.SurfaceView) {
+	id := view.GetPreferencesId()
+	state, err := h.surfaces.PagePreferences(view.GetInstance(), id, nil)
+	if err != nil {
+		return
+	}
+	shared, err := h.surfaces.SharedPreferences(view.GetInstance(), id, nil)
+	if err != nil {
+		return
+	}
+	view.Preferences = &v1.PagePreferences{StateJson: state, SharedJson: shared}
 }
 
 // defaultSurfaceWait is how long GetSurface waits for a view by default.

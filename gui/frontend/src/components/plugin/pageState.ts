@@ -1,5 +1,5 @@
 import type { DialogDraft } from "./windowDialog";
-import { pagePreferences } from "@/api/plugin";
+import { pagePreferences, type PagePreferencesView } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
 import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
@@ -65,6 +65,24 @@ useLayoutStore.subscribe((s, prev) => {
 // One in-flight write and at most one replacement per binding. A quick
 // remount must see the last edit even before the daemon has committed it.
 const writing = new Map<string, { json: string; told: ((result: PageResult<null>) => void)[] }>();
+/** When the last write of each binding ended (performance.now()), however it went. */
+const wroteAt = new Map<string, number>();
+/** The newest time evicted from wroteAt: a binding not in it may have been written up to then. */
+let wroteFloor = -Infinity;
+
+/**
+ * A page's preferences as its view brought them (PluginPage.preferences), when they are what Store
+ * would answer now. The edit on its way wins, as in loadPreferences. A write that ended after the
+ * view's stream opened may have reached the daemon after it read them: undefined, and the page asks
+ * Store. Reads nothing and changes nothing, so it is called while rendering.
+ */
+export function viewPreferences(id: string, view: PagePreferencesView | undefined): { state: unknown } | undefined {
+  if (!view) return;
+  const pending = writing.get(id)?.json;
+  if (pending === undefined && (wroteAt.get(id) ?? wroteFloor) >= view.since) return;
+  const json = pending ?? view.state;
+  return { state: json ? JSON.parse(json) as unknown : null };
+}
 
 export async function loadPreferences(instance: string, id: string, signal: AbortSignal): Promise<unknown> {
   const pending = writing.get(id)?.json;
@@ -108,6 +126,13 @@ async function save(instance: string, id: string, write: { json: string; told: (
       if (write.json === last) {
         notify({ level: "error", id: "page-write-" + id, title: "Could not save plugin preferences", description: errorMessage(err) });
       }
+    }
+    wroteAt.delete(id);
+    wroteAt.set(id, performance.now());
+    if (wroteAt.size > 256) {
+      const [oldest, at] = wroteAt.entries().next().value ?? ["", -Infinity];
+      wroteAt.delete(oldest);
+      wroteFloor = Math.max(wroteFloor, at);
     }
     // The next value has what this one had.
     if (!result.ok && write.json !== last) write.told.unshift(...told);
