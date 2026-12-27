@@ -105,6 +105,36 @@ void cfDriveStartBehind(void) {
     windowFront = (void (*)(id, SEL, id))override(NSWindow.class, @selector(makeKeyAndOrderFront:), (IMP)frontUnlessBehind);
 }
 
+// AppKit gives a key to the window it keeps as key itself, not to the one keyWindow names. A drive
+// window that opened behind (cfDriveStartBehind) was never key, so under simulated focus no key
+// would arrive anywhere: the drive names it there before it posts keys. Measured in an AppKit
+// program; in an app that is not active, no public call sets it (makeKeyWindow does not).
+static Ivar keyWindowIvar(void) {
+    Ivar ivar = class_getInstanceVariable(NSApplication.class, "_keyWindow");
+    return ivar && !strcmp(ivar_getTypeEncoding(ivar), "@\"NSWindow\"") ? ivar : NULL;
+}
+static BOOL named;
+
+// The window itself, as it was once a launch in front had made it key: never a sheet, which goes
+// while AppKit would still hold it there.
+static BOOL nameKeyWindow(NSWindow *win) {
+    Ivar ivar = keyWindowIvar();
+    if (!ivar) return NO;
+    if (object_getIvar(NSApp, ivar) != win) {
+        object_setIvar(NSApp, ivar, win);
+        named = YES;
+    }
+    return YES;
+}
+
+// What the drive named goes when real focus is asked for, unless the app has come forward since,
+// and then AppKit's own key window is in place of it.
+static void unnameKeyWindow(void) {
+    Ivar ivar = keyWindowIvar();
+    if (named && ivar && !NSRunningApplication.currentApplication.active) object_setIvar(NSApp, ivar, nil);
+    named = NO;
+}
+
 void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
     static dispatch_once_t once;
     driven = (__bridge NSWindow *)window;
@@ -119,6 +149,7 @@ void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
     });
     simulated = simulate;
     behind = simulate;
+    if (!simulate) unnameKeyWindow();
     for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
     // WebKit asks again when the window says so, and only then: until it does, a document that was
     // hidden stays so, gets no frames, and a dialog closing in it blocks the page under it for good.
@@ -221,6 +252,12 @@ static void post(NSWindow *win, NSArray *events, uintptr_t token) {
             return;
         }
         [made addObject:event];
+    }
+    BOOL keys = NO;
+    for (NSEvent *event in made) keys |= event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp || event.type == NSEventTypeFlagsChanged;
+    if (keys && simulated && !nameKeyWindow(win)) {
+        done(token, nil, @"this macOS gives a key only to a window it has as key itself: with the window behind, keys need `focus real`");
+        return;
     }
     __block id monitor = nil;
     monitor = [[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskApplicationDefined handler:^NSEvent *(NSEvent *event) {
