@@ -361,7 +361,7 @@ gui-mock: frontend-deps
 ## gui-drive: run the real Wails GUI for an agent to drive (.claude/skills/drive-app, "The real
 ## window"): gui/bin/drive/Code Foundry, built with Wails's `mcp` tag (an in-app server that
 ## evaluates JS and sets native zoom; gui/drive_darwin.go for input and pages), on a scratch home (DRIVE_HOME, else a new
-## /tmp dir). Foreground; scripts/gui-drive.sh call|eval|shot talk to it. Never a release build.
+## /tmp dir), its window behind the user's. Foreground; scripts/gui-drive.sh call|eval|shot talk to it. Never a release build.
 gui-drive: build
 	cd gui && $(WAILS3) build EXTRA_TAGS=mcp OUTPUT="bin/drive/Code Foundry"
 	scripts/gui-drive.sh

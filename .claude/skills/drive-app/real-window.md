@@ -11,8 +11,9 @@ the bindings step drops the tag. `scripts/gui-drive.sh` posts one `tools/call` p
 - A thrown error in `eval` comes back as a stack without its message: return values instead.
 - Under the window's zoom `devicePixelRatio` is multiplied by it (2 becomes 2.5 at 125%) and
   `innerWidth` divided.
-- With the screen locked or asleep WebKit gives the window no animation frames, so a dialog stays in its
-  closing animation and blocks what is under it, and `shot` fails with -3811. Use `focus simulated`.
+- Under `focus real` with the screen locked or asleep, WebKit gives the window no animation frames, so a
+  dialog stays in its closing animation and blocks what is under it, and `shot` fails with -3811.
+  Simulated focus, which the drive starts with, has them.
 - An alert of macOS itself (`UserNotificationCenter`) keeps every other app from the front until the
   user answers it. Leave it to them.
 - Under `focus simulated` the window gets no more keys once a panel of ours with the keyboard (the

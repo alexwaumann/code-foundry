@@ -12,6 +12,7 @@ extern void cfDriveViews(void *window, uintptr_t token);
 extern void cfDriveEval(void *window, const char *identifier, const char *script, uintptr_t token);
 extern void cfDriveInput(void *window, const char *json, uintptr_t token);
 extern void cfDriveFocus(void *window, bool simulate, uintptr_t token);
+extern void cfDriveStartBehind(void);
 extern void cfDriveShot(void *window, const char *file, uintptr_t token);
 extern void cfDriveQuit(uint32_t reason);
 */
@@ -21,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,6 +30,7 @@ import (
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // DriveService is what Wails's MCP server lacks for `make gui-drive`: real input, the pages,
@@ -37,8 +40,31 @@ type DriveService struct {
 	window *application.WebviewWindow
 }
 
-func addDrive(app *application.App, window *application.WebviewWindow) {
-	app.RegisterService(application.NewService(&DriveService{window: window}))
+// addDrive also has the window open behind the user's and driven with simulated focus from the
+// start, so that the drive takes nothing from the app in front (drive_darwin.m, behind).
+func addDrive(app *application.App, window *application.WebviewWindow, log *slog.Logger) {
+	C.cfDriveStartBehind()
+	s := &DriveService{window: window}
+	app.RegisterService(application.NewService(s))
+	var once sync.Once
+	// A hook runs before the listeners of the same event, the one in main.go that shows the window.
+	window.RegisterHook(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
+		once.Do(func() {
+			if err := s.ask(nil, func(w unsafe.Pointer, token C.uintptr_t) { C.cfDriveFocus(w, true, token) }); err != nil {
+				log.Error("drive: simulated focus", "err", err)
+				return
+			}
+			// Again once the window is in, which Focus also checks WebKit sees.
+			go func() {
+				for i := 0; i < 200 && !window.IsVisible(); i++ {
+					time.Sleep(50 * time.Millisecond)
+				}
+				if err := s.Focus("simulated"); err != nil {
+					log.Error("drive: simulated focus", "err", err)
+				}
+			}()
+		})
+	})
 }
 
 // DrivePage is a page in the window. Its box is in CSS pixels of the app's document.
@@ -62,7 +88,8 @@ type DrivePage struct {
 // DriveWindow is the window and who has its keyboard.
 type DriveWindow struct {
 	Zoom float64 `json:"zoom"`
-	// Focus is "real", or "simulated" after Focus: then Key says nothing about the user's screen.
+	// Focus is "simulated", as the drive starts, or "real" once asked for. Under simulated focus Key
+	// says nothing about the user's screen.
 	Focus string `json:"focus"`
 	// Key: the window is the one the user's keyboard is in.
 	Key      bool `json:"key"`
@@ -428,9 +455,10 @@ func (s *DriveService) Press(chords []string) error {
 	return nil
 }
 
-// Focus lets the window be driven behind a locked screen: "simulated" has it say that it is the
-// key window, and "real" is how it starts. What is checked under simulated focus says nothing
-// about activation, native menus or what another app in front does.
+// Focus is how the window is driven. "simulated", as it starts, has it say that it is the key
+// window, behind the user's windows or a locked screen. "real" lets it come to the front and take
+// the keyboard from the app there, and is only for what simulated focus cannot show: activation,
+// native menus, the keyboard between apps.
 func (s *DriveService) Focus(mode string) error {
 	if mode != "simulated" && mode != "real" {
 		return fmt.Errorf("%q is not simulated or real", mode)

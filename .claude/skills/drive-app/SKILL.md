@@ -90,9 +90,14 @@ The opt-in `gui/frontend/e2e/live.spec.ts` runs on the same dev drive, with real
 
 ## The real window
 
-The browser drive is the default: headless, parallel, real input events, no build. Use the real
-window only for what the browser cannot show: native zoom, the traffic lights and title band,
-the system WKWebView's own behaviour, the host's bound methods, a check before a release.
+Headless first: the browser drive (parallel, real input events, no build), a unit test, or an
+AppKit program that orders no window on screen. A real window is for what the native host alone
+shows: native zoom, the traffic lights and title band, the system WKWebView's own behaviour, the
+host's bound methods, a check before a release. Then as little of it as possible: one short run
+that covers every such check, not a launch per check, while the user's screen is locked, because
+a window that comes up while they work takes their screen. The drive build opens its window behind
+the others and drives it with simulated focus, so that it takes nothing from the app in front.
+A check that needs real focus, or that cannot wait for the lock, is the user's to allow first.
 
 ```bash
 make gui-drive           # background; builds gui/bin/drive/Code Foundry and opens it on a scratch home
@@ -116,14 +121,16 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
   app's: `eval` and the server's `dom_*` tools do not see them, `page` does. A page that the app
   blocks (a menu or a dialog is open) refuses input, as it does a user's.
 - `click`, `move`, `scroll`, `type` and `press` are the app's own AppKit events (`gui/drive_darwin.go`):
-  they take the way of a user's, through the menus, the page router and the native text system, and
-  bring the window to the front. They reach no other app. `cmd+c` writes the user's clipboard, and
+  they take the way of a user's, through the menus, the page router and the native text system,
+  and under real focus bring the window to the front. They reach no other app. `cmd+c` writes the user's clipboard, and
   `cmd+q` quits the window.
-- **Input needs the window in front**, and so an unlocked screen with no system alert on it. When
-  macOS does not let it there, a command fails and says so. `$G focus simulated` is for that: the
-  window says that it is the key window of an active app, WebKit draws it unseen, and `shot` puts
-  WebKit's own pictures together (no title bar, sheet or native menu in them). It takes nothing
-  from the app in front. `$G focus real` ends it, and `pages` says which of the two it is.
+- **The drive starts with simulated focus**: the window, behind the user's or a locked screen, says
+  that it is the key window of an active app, WebKit draws it unseen, and `shot` puts WebKit's own
+  pictures together (no title bar, sheet or native menu in them). Neither the launch nor a
+  command activates the app or orders the window to the front. `$G focus real`, asked for by name,
+  lets it come to the front and take the keyboard from the app there; input then needs the window
+  in front, and so an unlocked screen with no system alert on it, and a command that macOS does not
+  let there fails and says so. `$G focus simulated` goes back, and `pages` says which it is.
 - **A command fails when its click or keys did not arrive** in the page, so one that passed was
   received. Read its exit code: do not go on after `the input did not arrive`.
 - **Name the focus a check was made under.** Under simulated focus trust layout, page content, text
@@ -143,8 +150,8 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
 - Out of reach, and a check by hand: a file dropped from Finder, and drags (the window by its title
   band, pane gutters, the sidebar's edge). A Finder drop can be replayed from where AppKit hands it
   over (`real-window.md`, beside this file, with what else trips you up).
-- The window opens on the user's screen and takes focus. Do not leave it up: stop the
-  background task when done (it stops the GUI and its daemon by PID).
+- Do not leave it up: stop the background task as soon as the run is done (it stops the GUI and
+  its daemon by PID).
 
 Host checks worth a pass in the real window before a stable release, and after a Wails upgrade
 (`real-window.md` has the list): zoom at 80/125/150%, the traffic lights on the title
