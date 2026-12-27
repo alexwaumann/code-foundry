@@ -308,6 +308,8 @@ interface HandIn {
   failed: string | null;
   /** Each call about the session waits for the one before: a save goes after the hand-in of what it saves. */
   chain: Promise<unknown>;
+  /** The calls on the chain that are not answered yet. */
+  pending: number;
 }
 
 const handIns = new Map<string, HandIn>();
@@ -315,7 +317,7 @@ const handIns = new Map<string, HandIn>();
 function handInOf(s: Pick<FileEdit, "sid">): HandIn {
   let h = handIns.get(s.sid);
   if (!h) {
-    h = { etag: null, sent: null, lost: [], timer: undefined, failed: null, chain: Promise.resolve() };
+    h = { etag: null, sent: null, lost: [], timer: undefined, failed: null, chain: Promise.resolve(), pending: 0 };
     handIns.set(s.sid, h);
   }
   return h;
@@ -331,7 +333,11 @@ function nextSid(): string {
 
 /** Runs `job` once the session's calls before it are answered. */
 function inTurn<T>(h: HandIn, job: () => Promise<T>): Promise<T> {
-  const run = h.chain.then(job, job);
+  h.pending += 1;
+  const run = h.chain.then(job, job).finally(() => {
+    h.pending -= 1;
+    windowOnlyMoved();
+  });
   h.chain = run.catch(() => undefined);
   return run;
 }
@@ -357,6 +363,7 @@ function handInSoon(key: string): void {
     h.timer = undefined;
     void inTurn(h, () => sendText(key, s.sid));
   }, HAND_IN_MS);
+  windowOnlyMoved();
 }
 
 /** The text goes now, after whatever is out: before a save, a close, a hidden window, a restart. */
@@ -1290,12 +1297,22 @@ export function keepPageText(tabId: string, file: string, given: object): void {
   if (file === "" || !namesFile(given, file) || typeof text !== "string" || typeof etag !== "string") return;
   const was = pageTexts.get(tabId);
   pageTexts.set(tabId, { file, text, etag, pid: null, heard: 0, real: was?.file === file ? was.real : "" });
+  windowOnlyMoved();
 }
 
 /** What came of the file.edit, file.write or file.discard with `given` of the page in `tabId`. */
 export function pageTextAnswered(tabId: string, command: string, given: object, result: { ok: boolean; code?: string; data?: unknown }): void {
   const kept = pageTexts.get(tabId);
   if (!kept || !namesFile(given, kept.file)) return;
+  try {
+    answered(tabId, kept, command, given, result);
+  } finally {
+    windowOnlyMoved();
+  }
+}
+
+/** pageTextAnswered for the text that the window keeps for the tab. */
+function answered(tabId: string, kept: PageText, command: string, given: object, result: { ok: boolean; code?: string; data?: unknown }): void {
   const args = given as PageArgs;
   const own = kept.text === args.text && kept.etag === (args.etag ?? "");
   if (!result.ok) {
@@ -1324,6 +1341,7 @@ export function forgetPageTexts(of: { path: string } | { tabId: string }): void 
     if ("tabId" in of ? tabId === of.tabId : of.path !== "" && (kept.real === of.path || namesFile({ path: of.path }, kept.file))) pageTexts.delete(tabId);
   }
   if ("tabId" in of) admitted.delete(of.tabId);
+  windowOnlyMoved();
 }
 
 /**
@@ -1336,6 +1354,7 @@ function forgetLetGo(files: readonly UnsavedFile[], pid: number, asked: number):
     if (kept.pid !== pid || kept.heard === 0 || kept.heard > asked) continue;
     if (!files.some((f) => f.path === kept.real && f.etag === kept.etag)) pageTexts.delete(tabId);
   }
+  windowOnlyMoved();
 }
 
 /**
@@ -1364,6 +1383,7 @@ function handInPageAgain(tabId: string): Promise<void> {
       if (pageTexts.get(tabId) === kept && !PASSING.has(pageFailure(err).code)) pageTexts.delete(tabId);
     } finally {
       pageHandIns.delete(tabId);
+      windowOnlyMoved();
     }
   })();
   pageHandIns.set(tabId, run);
@@ -1390,6 +1410,52 @@ export async function pageTextFirst(tabId: string, given: object): Promise<void>
   if (!kept || !namesFile(given, kept.file)) return;
   await useHealthStore.getState().refresh();
   await handInPageAgain(tabId);
+}
+
+/** What the window has of a file's typed text that no daemon it reaches holds, and the tab that typed it. */
+export interface WindowOnlyText {
+  tabId: string;
+  path: string;
+}
+
+/**
+ * The texts that the window has alone, so that quitting it or loading it again would lose them
+ * (stores/quitFirst.ts): a File tab's that is not handed in yet, is behind another's or could not
+ * go, and a page's that the daemon has not taken since it went or restarted. While the daemon is
+ * away, every one of them, as it may have restarted.
+ */
+export function windowOnlyTexts(): WindowOnlyText[] {
+  const { status, health } = useHealthStore.getState();
+  const away = status !== "ok";
+  const out: WindowOnlyText[] = [];
+  for (const s of Object.values(useFileEditStore.getState().sessions)) {
+    if (!s.dirty) continue;
+    const h = handIns.get(s.sid);
+    if (away || s.behind || !h || h.timer !== undefined || h.pending > 0 || h.failed !== null || h.etag === null) out.push({ tabId: s.tabId, path: s.path });
+  }
+  for (const [tabId, kept] of pageTexts) if (away || kept.pid === null || kept.pid !== health?.pid) out.push({ tabId, path: kept.file });
+  return out;
+}
+
+/** Hands every page's text in again that the daemon does not hold, as after a restart, once the window has looked for one. */
+export async function handInPageTexts(): Promise<void> {
+  if (pageTexts.size === 0) return;
+  await useHealthStore.getState().refresh();
+  await handInPagesAgain();
+}
+
+const windowOnlyListeners = new Set<() => void>();
+
+/** Calls `fn` when windowOnlyTexts may have changed outside the stores: a hand-in that goes or is answered. Returns its removal. */
+export function onWindowOnlyTexts(fn: () => void): () => void {
+  windowOnlyListeners.add(fn);
+  return () => {
+    windowOnlyListeners.delete(fn);
+  };
+}
+
+function windowOnlyMoved(): void {
+  for (const fn of windowOnlyListeners) fn();
 }
 
 /**

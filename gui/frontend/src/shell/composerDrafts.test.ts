@@ -16,7 +16,8 @@ vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/
 const readAttachmentFile = vi.hoisted(() => vi.fn<(path: string) => Promise<Blob | null>>());
 vi.mock("@/stores/attachments", async (orig) => ({ ...(await orig<typeof import("@/stores/attachments")>()), readAttachmentFile }));
 
-const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, fillComposer, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, startComposerDrafts } = await import("./composerDrafts");
+const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, draftsUnwritten, fillComposer, onDraftsUnwritten, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, saveComposerDrafts, startComposerDrafts } =
+  await import("./composerDrafts");
 const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
 const { beforeRestart } = await import("@/stores/beforeRestart");
 const { chipToken } = await import("@/lib/prompt");
@@ -817,6 +818,28 @@ describe("a kept composer's attachments", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     await saving;
     expect(readStored().records.texts["d-1"]?.attachments).toMatchObject([{ path: "/att/last.png", name: "last.png" }]);
+  });
+
+  it("says while a change waits for its write, which a quit has done at once (it runs no pagehide)", async () => {
+    stop = startComposerDrafts();
+    const told: boolean[] = [];
+    const unsub = onDraftsUnwritten(() => told.push(draftsUnwritten()));
+    try {
+      useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null } }, order: ["s-1"], loaded: true } as never);
+      updateDraft(threadDraftKey("s-1"), { text: "typed" });
+      expect(draftsUnwritten()).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(250));
+      expect(draftsUnwritten()).toBe(false);
+      expect(readStored().threads).toEqual({ "s-1": "typed" });
+      updateDraft(threadDraftKey("s-1"), { text: "typed just now" });
+      expect(draftsUnwritten()).toBe(true);
+      await saveComposerDrafts(0);
+      expect(draftsUnwritten()).toBe(false);
+      expect(readStored().threads).toEqual({ "s-1": "typed just now" });
+      expect(told).toEqual([true, false, true, false]);
+    } finally {
+      unsub();
+    }
   });
 
   it("the page going away writes what it has at once", () => {

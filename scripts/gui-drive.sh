@@ -16,6 +16,7 @@
 #   gui-drive.sh page PAGE eval|click|move|scroll ...   the same in a page
 #   gui-drive.sh shot FILE.png      the window's pixels with its pages and title bar
 #   gui-drive.sh focus simulated|real   drive it behind a locked screen; `pages` says which it is
+#   gui-drive.sh quit [REASON]      the quit Apple event macOS sends: rlgo (a log out), rest, shut, quia
 #   gui-drive.sh call TOOL JSON     one tool of the app's server (tools/list names them)
 #
 # AT is a point (120,80, in CSS pixels of the app, or of the page), a CSS selector, or
@@ -113,6 +114,11 @@ case "${1:-start}" in
   focus)
     load
     drive Focus "${2:?usage: gui-drive.sh focus simulated|real}" >/dev/null
+    exit
+    ;;
+  quit)
+    load
+    drive Quit "${2:-}" >/dev/null
     exit
     ;;
   type)

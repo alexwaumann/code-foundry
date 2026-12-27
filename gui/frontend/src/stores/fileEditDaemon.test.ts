@@ -19,6 +19,7 @@ import {
   fileEditKey,
   flushUnsaved,
   forgetPageTexts,
+  handInPageTexts,
   handOver,
   heldChanged,
   heldFollowed,
@@ -37,6 +38,7 @@ import {
   startUnsavedSync,
   takeHeldText,
   useFileEditStore,
+  windowOnlyTexts,
 } from "./fileEdit";
 import { confirmCloseFile } from "./fileRequest";
 import { useHealthStore } from "./health";
@@ -533,6 +535,23 @@ describe("the daemon", () => {
     }
   });
 
+  // What a quit or a reload of the window asks about (stores/quitFirst.ts).
+  it("a File tab's text is the window's alone from the keystroke until the daemon took it, and while the daemon is away", async () => {
+    ok(10);
+    const mine = [{ tabId: tab.id, path: ENV }];
+    await typed("a=2\n");
+    expect(windowOnlyTexts()).toEqual(mine);
+    await flushUnsaved();
+    expect(held()).toBe("a=2\n");
+    expect(windowOnlyTexts()).toEqual([]);
+    type("a=22\n");
+    expect(windowOnlyTexts()).toEqual(mine);
+    await flushUnsaved();
+    expect(windowOnlyTexts()).toEqual([]);
+    useHealthStore.setState({ status: "error", error: "down" });
+    expect(windowOnlyTexts()).toEqual(mine);
+  });
+
   it("a plugin's view of the file hands in and drops: the window's dot and questions follow", async () => {
     const shown = () => useFileEditStore.getState().held[ENV];
     fakeUnsaved.edit(ENV, ENV, "a=2\n", versionEtag(view()));
@@ -639,6 +658,25 @@ describe("the daemon", () => {
       } finally {
         stop();
       }
+    });
+
+    it("is the window's alone while no daemon it reaches holds it, until it is in again", async () => {
+      ok(10);
+      const refresh = useHealthStore.getState().refresh;
+      useHealthStore.setState({ refresh: () => Promise.resolve() });
+      onTestFinished(() => { useHealthStore.setState({ refresh }); });
+      const page = [{ tabId: PAGE, path: ENV }];
+      pageHandsIn("a=2\n", "4:100", { ok: true, data: { etag: "4:100~x1" } });
+      expect(windowOnlyTexts()).toEqual([]);
+      useHealthStore.setState({ status: "error", error: "down" });
+      expect(windowOnlyTexts()).toEqual(page);
+      // A new daemon, which holds nothing.
+      fakeUnsaved.reset();
+      ok(11);
+      expect(windowOnlyTexts()).toEqual(page);
+      await handInPageTexts();
+      expect(held()).toBe("a=2\n");
+      expect(windowOnlyTexts()).toEqual([]);
     });
 
     it("before a page reads the file's text: a restart that came between two polls is looked for, and the text goes in first", async () => {

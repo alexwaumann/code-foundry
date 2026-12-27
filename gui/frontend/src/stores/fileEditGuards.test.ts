@@ -11,6 +11,7 @@ import { openTab } from "@/shell/host";
 import { fileTab } from "@/surfaces/fileTarget";
 import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
 import { useLayoutStore } from "./layout";
+import { useHealthStore } from "./health";
 import { useThreadsStore } from "./threads";
 import { markUnheld } from "./pageUnheld";
 import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
@@ -59,6 +60,8 @@ beforeEach(async () => {
   api.write.mockReset();
   resetFakeUnsaved();
   useThreadsStore.setState({ order: ["s-1", "s-3"], byId: { "s-1": thread("s-1", false), "s-3": thread("s-3", false) } as never });
+  // The daemon answers: while it does not, the window's relaunch asks about every text it has.
+  useHealthStore.setState({ status: "ok", health: { pid: 1 } as never, error: null });
 });
 
 afterEach(() => {
