@@ -25,8 +25,13 @@ type DictationLearned struct {
 
 // LearnedDictationTerm is a term that a correction added to the vocabulary, or changed in it.
 type LearnedDictationTerm struct {
-	Term   string                 `json:"term" doc:"How the user writes it now."`
-	Before *pageapi.DictationTerm `json:"before,omitempty" doc:"The term as it was, to put back. Left out for a new one."`
+	After  pageapi.DictationTerm  `json:"after" doc:"The term as it is now."`
+	Before *pageapi.DictationTerm `json:"before,omitempty" doc:"The term as it was. Left out for a new one."`
+}
+
+// DictationUnlearned is dictation.unlearn's --json.
+type DictationUnlearned struct {
+	Count int `json:"count" doc:"How many of them were taken back."`
 }
 
 // learnCommand is dictation.learn: the window sends the texts the user corrected after dictation
@@ -61,6 +66,38 @@ func learnCommand(d DictationDeps) Command {
 				return Result{Message: "learned nothing", JSON: out}, nil
 			}
 			return Result{Message: "learned " + plural(len(out.Items), "term"), JSON: out}, nil
+		},
+	}
+}
+
+// unlearnCommand is dictation.unlearn: the Undo of what the window was told that dictation learned.
+// The vocabulary's own commands are no undo: what they change is the user's by hand, and they do
+// not see an edit made since.
+func unlearnCommand(d DictationDeps) Command {
+	return Command{
+		Internal:     ForWindow,
+		Name:         "dictation.unlearn",
+		JSON:         reflect.TypeFor[DictationUnlearned](),
+		NoIndex:      true,
+		NoPalette:    true,
+		NoKeybinding: true,
+		Title:        "Undo Learning from Dictation Corrections",
+		Description: "Take back what dictation.learn answered: each term is again all that it was, and a new one is gone. " +
+			"A term that has changed since stays as it is.",
+		Category: dictationCategory,
+		Args: []ArgSpec{
+			{Name: "items", Type: String, Required: true, Description: "The items of dictation.learn's answer, as JSON"},
+		},
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			var items []LearnedDictationTerm
+			if json.Unmarshal([]byte(a.String("items")), &items) != nil {
+				return Result{}, InvalidArg("items", "want the items that dictation.learn answered")
+			}
+			n, err := d.Dictation.Unlearn(ctx, items)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: "took back " + plural(n, "term"), JSON: DictationUnlearned{Count: n}}, nil
 		},
 	}
 }

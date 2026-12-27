@@ -1812,6 +1812,24 @@
       "result": []
     },
     {
+      "name": "dictation.unlearn",
+      "title": "Undo Learning from Dictation Corrections",
+      "kind": "action",
+      "category": "Dictation",
+      "internal": "window",
+      "description": "Take back what dictation.learn answered: each term is again all that it was, and a new one is gone. A term that has changed since stays as it is.",
+      "args": [
+        {
+          "name": "items",
+          "type": "string",
+          "description": "The items of dictation.learn's answer, as JSON",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "dictation.vocabulary.add",
       "title": "Add to Dictation Vocabulary",
       "kind": "action",

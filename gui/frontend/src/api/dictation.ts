@@ -215,16 +215,23 @@ export function watchDictationVocabulary(signal: AbortSignal, conn: DaemonConnec
 
 /** What a correction added to the word list, or changed in it. */
 export interface LearnedTermView {
-  spelling: string;
+  after: DictationTermView;
   /** The term as it was; null for a new one. */
-  before: { spelling: string; misheard: string[] } | null;
+  before: DictationTermView | null;
 }
 
 /** dictation.learn: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
 export async function learnDictationCorrections(corrections: readonly DictationCorrection[], conn: DaemonConnection = daemon): Promise<LearnedTermView[]> {
   const res = await invokeCommand("dictation.learn", WINDOW, { corrections: JSON.stringify(corrections.map(({ written, edited }) => ({ written, edited }))) }, conn);
-  const { items = [] } = JSON.parse(res.resultJson || "{}") as { items?: { term: string; before?: DictationTerm }[] };
-  return items.map((l) => ({ spelling: l.term, before: l.before ? { spelling: l.before.term, misheard: [...l.before.misheard] } : null }));
+  const { items = [] } = JSON.parse(res.resultJson || "{}") as { items?: { after: DictationTerm; before?: DictationTerm }[] };
+  return items.map((l) => ({ after: toDictationTermView(l.after), before: l.before ? toDictationTermView(l.before) : null }));
+}
+
+/** dictation.unlearn: puts back what learnDictationCorrections said, but for a term that has changed since. */
+export async function unlearnDictationTerms(learned: readonly LearnedTermView[], conn: DaemonConnection = daemon): Promise<void> {
+  const term = (t: DictationTermView): DictationTerm => ({ term: t.spelling, misheard: t.misheard, learned: t.learned });
+  const items = learned.map((l) => ({ after: term(l.after), ...(l.before && { before: term(l.before) }) }));
+  await invokeCommand("dictation.unlearn", WINDOW, { items: JSON.stringify(items) }, conn);
 }
 
 /** Tells the daemon where a hold in this window goes, for the host's hold key: a composer (available), the text field that has the keyboard (field), or neither. */

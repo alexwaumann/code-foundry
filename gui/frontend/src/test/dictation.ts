@@ -117,6 +117,7 @@ const places: DictationPlace[] = [];
 const composerReports: boolean[] = [];
 const corrections: DictationCorrection[] = [];
 let taught: LearnedTermView[] = [];
+const unlearned: (readonly LearnedTermView[])[] = [];
 const fieldReports: boolean[] = [];
 
 interface FakeDictation {
@@ -130,6 +131,8 @@ interface FakeDictation {
   readonly corrections: readonly DictationCorrection[];
   /** What each learnDictationCorrections answers (nothing by default). */
   teach(t: LearnedTermView[]): void;
+  /** What each unlearnDictationTerms took back. */
+  readonly unlearned: readonly (readonly LearnedTermView[])[];
   /** The `field` of each of those reports. */
   readonly fieldReports: readonly boolean[];
   /** Sends a snapshot to every open Watch; one opened later starts with it. */
@@ -157,6 +160,7 @@ export const fakeDictation: FakeDictation = {
   composerReports,
   fieldReports,
   corrections,
+  unlearned,
   teach(t) {
     taught = t;
   },
@@ -211,6 +215,7 @@ export const fakeDictation: FakeDictation = {
     fieldReports.length = 0;
     corrections.length = 0;
     taught = [];
+    unlearned.length = 0;
   },
 };
 
@@ -243,6 +248,11 @@ export const fakeDictationApi = {
   learnDictationCorrections(sent: readonly DictationCorrection[]): Promise<LearnedTermView[]> {
     corrections.push(...sent);
     return Promise.resolve(taught);
+  },
+
+  unlearnDictationTerms(learned: readonly LearnedTermView[]): Promise<void> {
+    unlearned.push(learned);
+    return Promise.resolve();
   },
 
   reportComposerTarget(available: boolean, field = false): Promise<void> {

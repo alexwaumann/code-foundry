@@ -6,10 +6,9 @@
  */
 import { createElement } from "react";
 import { SpellCheck } from "lucide-react";
-import { learnDictationCorrections, type LearnedTermView } from "@/api/dictation";
+import { learnDictationCorrections, unlearnDictationTerms, type LearnedTermView } from "@/api/dictation";
 import type { DictationCorrection } from "@/lib/dictatedText";
 import { notify } from "@/lib/notify";
-import { runCommandForResult } from "./commands";
 import { useSettingsStore } from "./settings";
 
 /** The one id these toasts have: a newer one replaces the one showing. */
@@ -30,7 +29,7 @@ export function learnCorrections(corrections: readonly DictationCorrection[] | u
 }
 
 function say(learned: readonly LearnedTermView[]): void {
-  const words = [...new Set(learned.map((l) => `“${l.spelling}”`))];
+  const words = [...new Set(learned.map((l) => `“${l.after.spelling}”`))];
   notify({
     level: "neutral",
     id: TOAST_ID,
@@ -39,18 +38,10 @@ function say(learned: readonly LearnedTermView[]): void {
     action: {
       label: "Undo",
       onClick: () => {
-        void undo(learned);
+        unlearnDictationTerms(learned).catch(() => undefined);
       },
     },
     closable: true,
     duration: TOAST_MS,
   });
-}
-
-/** Takes back the newest first: one term may have learned two forms. */
-async function undo(learned: readonly LearnedTermView[]): Promise<void> {
-  for (const { spelling, before } of [...learned].reverse()) {
-    if (before) await runCommandForResult("dictation.vocabulary.add", { term: before.spelling, replaces: spelling, misheard: before.misheard.join("\n") }, { quiet: true });
-    else await runCommandForResult("dictation.vocabulary.remove", { term: spelling }, { quiet: true });
-  }
 }

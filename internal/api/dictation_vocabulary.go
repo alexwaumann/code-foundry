@@ -21,6 +21,7 @@ type DictationVocabulary interface {
 	EditTerm(spell string, t dictate.Term, keepMisheard bool) error
 	RemoveTerm(spell string) error
 	Learn(written, edited string) []dictation.Learned
+	Unlearn(learned []dictation.Learned) (int, error)
 }
 
 // AddTerm adds a term, or misheard forms to one.
@@ -52,14 +53,35 @@ func (h *Dictation) Learn(_ context.Context, texts []command.DictationCorrection
 	var out []command.LearnedDictationTerm
 	for _, c := range texts {
 		for _, l := range h.store.Learn(c.Written, c.Edited) {
-			learned := command.LearnedDictationTerm{Term: l.Spell}
+			learned := command.LearnedDictationTerm{After: pageTerm(l.After)}
 			if l.Before != nil {
-				learned.Before = &pageapi.DictationTerm{Term: l.Before.Spell, Misheard: append([]string{}, l.Before.Misheard...), Learned: l.Before.Learned}
+				before := pageTerm(*l.Before)
+				learned.Before = &before
 			}
 			out = append(out, learned)
 		}
 	}
 	return out
+}
+
+// Unlearn takes back what Learn answered (dictation.unlearn, the window's alone).
+func (h *Dictation) Unlearn(_ context.Context, learned []command.LearnedDictationTerm) (int, error) {
+	back := make([]dictation.Learned, len(learned))
+	for i, l := range learned {
+		back[i].After = dictate.Term{Spell: l.After.Term, Misheard: l.After.Misheard, Learned: l.After.Learned}
+		if l.Before != nil {
+			back[i].Before = &dictate.Term{Spell: l.Before.Term, Misheard: l.Before.Misheard, Learned: l.Before.Learned}
+		}
+	}
+	n, err := h.store.Unlearn(back)
+	if err != nil {
+		return n, vocabularyError(err)
+	}
+	return n, nil
+}
+
+func pageTerm(t dictate.Term) pageapi.DictationTerm {
+	return pageapi.DictationTerm{Term: t.Spell, Misheard: append([]string{}, t.Misheard...), Learned: t.Learned}
 }
 
 func vocabularyError(err error) error {

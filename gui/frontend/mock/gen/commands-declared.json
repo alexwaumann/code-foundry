@@ -431,6 +431,15 @@
         "whyUnavailable"
       ]
     },
+    "dictation.unlearn": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "items": {
+          "required": true
+        }
+      }
+    },
     "dictation.vocabulary.add": {
       "computed": [
         "when",

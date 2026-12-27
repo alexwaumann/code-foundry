@@ -2,11 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify: vi.fn() }));
-vi.mock("./commands", () => ({ runCommandForResult: vi.fn(() => Promise.resolve({})) }));
 
 const { fakeDictation } = await import("@/test/dictation");
 const { notify } = await import("@/lib/notify");
-const { runCommandForResult } = await import("./commands");
 const { useSettingsStore } = await import("./settings");
 const { learnCorrections } = await import("./dictationLearning");
 
@@ -24,24 +22,21 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("says what was learned, and Undo takes it back, the newest first", async () => {
-  fakeDictation.teach([
-    { spelling: "Kowalczyk", before: null },
-    { spelling: "kubectl", before: { spelling: "kubectl", misheard: ["cube cuttle", "cube control"] } },
-    { spelling: "Wails", before: { spelling: "Whales", misheard: [] } },
-  ]);
+it("says what was learned, and Undo hands all of it back as it came", async () => {
+  const learned = [
+    { after: { spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }, before: { spelling: "Kowalczik", misheard: ["koval chick"], learned: true } },
+    { after: { spelling: "kubectl", misheard: ["cube cuttle"], learned: false }, before: { spelling: "kubectl", misheard: [], learned: false } },
+    { after: { spelling: "Wails", misheard: [], learned: true }, before: null },
+  ];
+  fakeDictation.teach(learned);
   learnCorrections(sent);
   await settled();
   expect(fakeDictation.corrections).toEqual(sent);
   const notice = vi.mocked(notify).mock.lastCall?.[0];
   expect(notice).toMatchObject({ level: "neutral", title: "Learned “Kowalczyk”, “kubectl” and “Wails”" });
+  expect(fakeDictation.unlearned).toEqual([]);
   notice?.action?.onClick();
-  await settled();
-  expect(vi.mocked(runCommandForResult).mock.calls.map(([name, args]) => [name, args])).toEqual([
-    ["dictation.vocabulary.add", { term: "Whales", replaces: "Wails", misheard: "" }],
-    ["dictation.vocabulary.add", { term: "kubectl", replaces: "kubectl", misheard: "cube cuttle\ncube control" }],
-    ["dictation.vocabulary.remove", { term: "Kowalczyk" }],
-  ]);
+  expect(fakeDictation.unlearned).toEqual([learned]);
 });
 
 it("is silent when nothing was learned", async () => {

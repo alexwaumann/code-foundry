@@ -1,6 +1,7 @@
 package dictation
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -9,8 +10,8 @@ import (
 
 // Learned is an entry of the word list that a correction added or changed.
 type Learned struct {
-	Spell string
-	// Before is the entry as it was, nil for a new one.
+	// After is the entry as learning left it, Before as it was, nil for a new one.
+	After  dictate.Term
 	Before *dictate.Term
 }
 
@@ -47,6 +48,42 @@ func (s *Store) Learn(written, edited string) []Learned {
 	return out
 }
 
+// Unlearn takes back what Learn answered, the newest first, as one term may have learned two forms:
+// an entry is again all that it was, learned or not, and a new one is gone. One that has changed
+// since is left as it is, and so is one whose old form is another entry's by now. It counts what it
+// took back, and Learn does not bring that again.
+func (s *Store) Unlearn(learned []Learned) (int, error) {
+	n := 0
+	for _, l := range slices.Backward(learned) {
+		err := s.changeVocabulary(func(terms []dictate.Term) ([]dictate.Term, error) { return unlearn(terms, l) })
+		switch {
+		case err == nil:
+			n++
+		case !errors.Is(err, errTermChanged) && !errors.Is(err, ErrTermTaken) && !errors.Is(err, ErrTermInvalid):
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+var errTermChanged = errors.New("the term has changed since")
+
+func unlearn(terms []dictate.Term, l Learned) ([]dictate.Term, error) {
+	i := findTerm(terms, l.After.Spell)
+	if i < 0 || terms[i].Spell != l.After.Spell || terms[i].Learned != l.After.Learned || !slices.Equal(terms[i].Misheard, l.After.Misheard) {
+		return nil, errTermChanged
+	}
+	if l.Before == nil {
+		return slices.Delete(terms, i, i+1), nil
+	}
+	before, err := cleanTerm(*l.Before)
+	if err != nil {
+		return nil, err
+	}
+	terms[i] = before
+	return terms, check(terms, before, i)
+}
+
 // learn puts t, a learned term, into terms, in the place of heard.
 func learn(terms []dictate.Term, t dictate.Term, heard string) ([]dictate.Term, Learned, error) {
 	t, err := cleanTerm(t)
@@ -63,7 +100,7 @@ func learn(terms []dictate.Term, t dictate.Term, heard string) ([]dictate.Term, 
 		t.Spell = terms[i].Spell
 	}
 	if i < 0 {
-		return append(terms, t), Learned{Spell: t.Spell}, check(terms, t, -1)
+		return append(terms, t), Learned{After: t}, check(terms, t, -1)
 	}
 	before := terms[i]
 	t.Learned = before.Learned
@@ -75,7 +112,7 @@ func learn(terms []dictate.Term, t dictate.Term, heard string) ([]dictate.Term, 
 		return nil, Learned{}, ErrTermTaken // nothing new
 	}
 	terms[i] = t
-	return terms, Learned{Spell: t.Spell, Before: &before}, check(terms, t, i)
+	return terms, Learned{After: t, Before: &before}, check(terms, t, i)
 }
 
 // dropKeys are the keys of vocabulary.dropped for everything terms have.

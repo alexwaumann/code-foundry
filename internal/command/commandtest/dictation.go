@@ -109,3 +109,17 @@ func (d *Dictation) Learn(_ context.Context, texts []command.DictationCorrection
 	d.record(LearnDictation{texts})
 	return d.Learned
 }
+
+// UnlearnDictation is a call of Dictation.Unlearn.
+type UnlearnDictation struct {
+	Learned []command.LearnedDictationTerm
+}
+
+// Unlearn records the call and answers that it took all of it back.
+func (d *Dictation) Unlearn(_ context.Context, learned []command.LearnedDictationTerm) (int, error) {
+	d.record(UnlearnDictation{learned})
+	if d.Err != nil {
+		return 0, d.Err
+	}
+	return len(learned), nil
+}

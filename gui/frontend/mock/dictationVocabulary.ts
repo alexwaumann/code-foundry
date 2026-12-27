@@ -1,7 +1,7 @@
 /**
  * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go): the word list that
- * dictation.vocabulary.list gives, and the dictation.vocabulary.* commands and dictation.learn that
- * change it. No answer but those of dictation.vocabulary.list and dictation.learn has a word. Which edits teach something
+ * dictation.vocabulary.list gives, and the dictation.vocabulary.* commands, dictation.learn and
+ * dictation.unlearn that change it. No answer but those of dictation.vocabulary.list and dictation.learn has a word. Which edits teach something
  * is internal/dictate's to say (corrections.go): the mock knows only a new name or term, in capitals, that
  * starts as the words it replaced do.
  *
@@ -31,9 +31,19 @@ interface ListInit {
 
 /** A term that dictation.learn added or changed (command.LearnedDictationTerm). */
 interface LearnedTerm {
-  term: string;
-  before?: { term: string; misheard: string[]; learned?: true };
+  after: TermJson;
+  before?: TermJson;
 }
+
+/** pageapi.DictationTerm. */
+interface TermJson {
+  term: string;
+  misheard: string[];
+  learned?: boolean;
+}
+
+const toJson = (t: Term): TermJson => ({ term: t.spelling, misheard: t.misheard, ...(t.learned && { learned: true }) });
+const fromJson = (t: TermJson): Term => ({ spelling: t.term, misheard: t.misheard, learned: t.learned ?? false });
 
 /** dictation.learn reads at most this many texts (command.MaxDictationCorrections). */
 const MAX_CORRECTIONS = 50;
@@ -166,11 +176,33 @@ export class MockVocabulary {
         const now = cleanTerm(before ? { ...before, misheard: [...before.misheard, ...t.misheard] } : t);
         if (before && now.misheard.length === before.misheard.length) return [];
         this.put(now, i);
-        return [{ term: now.spelling, ...(before && { before: { term: before.spelling, misheard: before.misheard, ...(before.learned && { learned: true as const }) } }) }];
+        return [{ after: toJson(now), ...(before && { before: toJson(before) }) }];
       } catch {
         return [];
       }
     });
+  }
+
+  /** dictation.unlearn: the newest first. A term that has changed since stays, and so does one whose old form is another's. */
+  unlearn(learned: readonly LearnedTerm[]): number {
+    let n = 0;
+    for (const l of learned.toReversed()) {
+      const i = this.find(l.after.term);
+      const now = this.terms[i];
+      if (!now || JSON.stringify(now) !== JSON.stringify(fromJson(l.after))) continue;
+      if (l.before) {
+        const before = cleanTerm(fromJson(l.before));
+        try {
+          this.put(before, i);
+        } catch {
+          continue;
+        }
+        if (before.spelling.toLowerCase() !== now.spelling.toLowerCase()) this.dropped.add(now.spelling.toLowerCase());
+        this.dropped.delete(before.spelling.toLowerCase());
+      } else this.remove(now.spelling);
+      n++;
+    }
+    return n;
   }
 
   control(q: URLSearchParams): Record<string, unknown> {
@@ -231,6 +263,19 @@ export class MockVocabulary {
           if (!Array.isArray(texts)) throw new CommandError("invalid", 'corrections: want a JSON list of {"written": "...", "edited": "..."}');
           const items = this.learn((texts as Partial<DictationCorrection>[]).slice(0, MAX_CORRECTIONS).map((t) => ({ written: t.written ?? "", edited: t.edited ?? "" })));
           return Promise.resolve({ message: items.length ? `learned ${plural(items.length, "term")}` : "learned nothing", resultJson: JSON.stringify({ items }) });
+        },
+      }),
+      verb("dictation.unlearn", {
+        run: (_c, a) => {
+          let items: unknown;
+          try {
+            items = JSON.parse(a.items ?? "");
+          } catch {
+            items = null;
+          }
+          if (!Array.isArray(items)) throw new CommandError("invalid", "items: want the items that dictation.learn answered");
+          const count = this.unlearn(items as LearnedTerm[]);
+          return Promise.resolve({ message: `took back ${plural(count, "term")}`, resultJson: JSON.stringify({ count }) });
         },
       }),
       verb("dictation.vocabulary.remove", {
