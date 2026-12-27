@@ -139,7 +139,7 @@ func main() {
 	})
 	appService.window = window
 	appService.paste = &windowPaste{emit: func() { window.EmitEvent(EventTakePaste) }, wait: windowPasteWait}
-	addDrive(app, window)
+	addDrive(app, window, log)
 	// With dictation.anywhere on, closing the window leaves the app in the menu bar (menubar.go).
 	bar = installMenuBar(app, window, appService, log)
 	quits = &quitGate{emit: func(asks bool) { window.EmitEvent(EventQuit, asks) }, quit: app.Quit, wait: quitHeardWait, answerWait: quitAnswerWait, reason: quitReason}

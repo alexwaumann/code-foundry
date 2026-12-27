@@ -37,8 +37,8 @@ static WKWebView *viewNamed(NSWindow *win, NSString *identifier) {
     return nil;
 }
 
-// Simulated focus, for a locked screen: the driven window says that it is the key window of an
-// active app, and WebKit draws its views though nobody can see them. Off until asked for.
+// Simulated focus: the driven window says that it is the key window of an active app, and WebKit
+// draws its views though nobody can see them. A drive build starts with it (addDrive).
 static BOOL simulated;
 static NSWindow *driven;
 static BOOL (*windowIsKey)(id, SEL), (*windowIsMain)(id, SEL), (*appIsActive)(id, SEL);
@@ -81,6 +81,30 @@ static IMP override(Class cls, SEL sel, IMP with) {
     return was;
 }
 
+// A drive build opens behind the user's windows and takes nothing from the app in front. As it
+// launches, Wails activates the app and shows its window with makeKeyAndOrderFront, which would
+// put it over what the user is doing; while it is driven with simulated focus, neither happens.
+// Real focus, asked for by name (cfDriveFocus), lets it come forward again, as whenKey brings it.
+static BOOL behind = YES;
+static void (*appActivate)(id, SEL, BOOL);
+static void (*windowFront)(id, SEL, id);
+
+static void activateUnlessBehind(id self, SEL sel, BOOL ignoringOthers) {
+    if (!behind) appActivate(self, sel, ignoringOthers);
+}
+
+static void frontUnlessBehind(id self, SEL sel, id sender) {
+    // Unless the user brought the app forward, by its Dock icon say (NSApp.active is simulated).
+    if (behind && !NSRunningApplication.currentApplication.active) [self orderBack:sender];
+    else windowFront(self, sel, sender);
+}
+
+// Before the app runs, so that its first activation and its window's first show stay behind.
+void cfDriveStartBehind(void) {
+    appActivate = (void (*)(id, SEL, BOOL))override(NSApplication.class, @selector(activateIgnoringOtherApps:), (IMP)activateUnlessBehind);
+    windowFront = (void (*)(id, SEL, id))override(NSWindow.class, @selector(makeKeyAndOrderFront:), (IMP)frontUnlessBehind);
+}
+
 void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
     static dispatch_once_t once;
     driven = (__bridge NSWindow *)window;
@@ -94,6 +118,7 @@ void cfDriveFocus(void *window, bool simulate, uintptr_t token) {
         pageMoved = (void (*)(id, SEL))override(NSClassFromString(@"CFPageView"), @selector(viewDidMoveToWindow), (IMP)didMove);
     });
     simulated = simulate;
+    behind = simulate;
     for (WKWebView *view in [pagesOf(driven) arrayByAddingObject:cfShotWebView(driven.contentView)]) watchOcclusion(view, !simulate);
     // WebKit asks again when the window says so, and only then: until it does, a document that was
     // hidden stays so, gets no frames, and a dialog closing in it blocks the page under it for good.

@@ -3,7 +3,8 @@
 # real window"). The build is gui/bin/drive/Code Foundry (`make gui-drive`), compiled with
 # Wails's `mcp` tag: an HTTP server inside the app that evaluates JS in the window, sends it
 # input and controls it (native zoom included), and gui/drive_darwin.go, which gives the window
-# real input through AppKit and reaches the pages. Release builds never carry the tag.
+# real input through AppKit and reaches the pages. The window opens behind the user's and is
+# driven with simulated focus until `focus real`. Release builds never carry the tag.
 #
 #   gui-drive.sh                    start: the GUI and its own daemon on a scratch home
 #   gui-drive.sh eval 'JS'          run a function body in the app; `return` the value
@@ -15,7 +16,8 @@
 #   gui-drive.sh pages              the window's pages, and who has the keyboard
 #   gui-drive.sh page PAGE eval|click|move|scroll ...   the same in a page
 #   gui-drive.sh shot FILE.png      the window's pixels with its pages and title bar
-#   gui-drive.sh focus simulated|real   drive it behind a locked screen; `pages` says which it is
+#   gui-drive.sh focus simulated|real   simulated, as it starts, behind the user's windows; real
+#                                       brings it to the front. `pages` says which it is
 #   gui-drive.sh quit [REASON]      the quit Apple event macOS sends: rlgo (a log out), rest, shut, quia
 #   gui-drive.sh call TOOL JSON     one tool of the app's server (tools/list names them)
 #
