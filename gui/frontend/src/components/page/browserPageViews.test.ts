@@ -28,6 +28,7 @@ afterEach(() => {
   window.removeEventListener("cf-page-view", hear);
   for (const f of document.querySelectorAll("iframe")) f.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -47,6 +48,20 @@ async function mount(id = "d1", srcDoc = '<script src="cf-package://bundle/ui/ap
 }
 
 const message = (type: string, extra = "") => JSON.stringify({ type, extra });
+
+/**
+ * jsdom's window.focus() does nothing. In WebKit it takes the focus from a frame to the document:
+ * here it gets there through an element that goes at once.
+ */
+function focusLikeWebKit() {
+  vi.spyOn(window, "focus").mockImplementation(() => {
+    if (!(document.activeElement instanceof HTMLIFrameElement)) return;
+    const away = document.createElement("button");
+    document.body.append(away);
+    away.focus();
+    away.remove();
+  });
+}
 
 describe("a page's document in a browser", () => {
   it("is served at an address of its own, sandboxed, without a referrer, with the app's library and its files at the dev server's", async () => {
@@ -169,6 +184,52 @@ describe("a page's document in a browser", () => {
     relay("message", { json: message("cf:chord") });
     expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([true]);
     expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(0);
+  });
+
+  it("is left once it goes behind a tab or under a layer, so the page in front can take the keyboard", async () => {
+    focusLikeWebKit();
+    const one = await mount("d1");
+    const two = await mount("d2");
+    const lay = (id: string, w: number, blocked = false) => { views().postMessage({ type: "layout", id, x: 0, y: 0, w, h: w, blocked, exclude: [] }); };
+    const present = () => heard.filter((d) => d.packet.type === "message").map((d) => [d.id, d.present]);
+    lay("d1", 100);
+    lay("d2", 0);
+    one.frame.focus();
+    one.relay("input", { pointer: true });
+    // A chord in d1 brings d2's tab to the front: no press in the shell said so.
+    lay("d1", 0);
+    lay("d2", 100);
+    expect(document.activeElement).not.toBe(one.frame);
+    views().postMessage({ type: "return", id: "d2" });
+    expect(document.activeElement).toBe(two.frame);
+    two.relay("input", { pointer: false });
+    two.relay("message", { json: message("cf:chord") });
+    // d1 in front again is not entered until the user goes into it.
+    lay("d2", 0);
+    lay("d1", 100);
+    one.relay("message", { json: message("cf:chord") });
+    expect(present()).toEqual([["d2", true], ["d1", false]]);
+  });
+
+  it("is left under a dialog, and entered again when the shell gives it back the keyboard", async () => {
+    focusLikeWebKit();
+    const { frame, relay } = await mount();
+    const lay = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    lay(false);
+    frame.focus();
+    relay("input", { pointer: true });
+    lay(true);
+    expect(document.activeElement).not.toBe(frame);
+    lay(false);
+    // The dialog gave the focus back to the frame as it closed: it is the shell's return that enters
+    // it. A key pressed before that is no input of a page that was left.
+    frame.focus();
+    relay("input", { pointer: false });
+    relay("message", { json: message("cf:chord") });
+    views().postMessage({ type: "return", id: "d1" });
+    relay("input", { pointer: false });
+    relay("message", { json: message("cf:chord") });
+    expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([false, true]);
   });
 
   it("drops a message that is too long for its type, or is not one", async () => {
