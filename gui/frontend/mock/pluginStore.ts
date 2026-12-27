@@ -586,6 +586,8 @@ export class MockPlugins {
   private installing = new Set<string>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private recheckTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The daemon's run: its plugins' pages are of a package session of their own (actor.go's pageSession), so one shown again after a restart is a new document. */
+  private run = 0;
   /** The folders plugin.new made (a second one there is refused: it exists and is not empty). */
   readonly scaffolded = new Set<string>();
   /** The registries and Browse (mock/pluginRegistry.ts). */
@@ -629,6 +631,7 @@ export class MockPlugins {
     if (this.recheckTimer) clearTimeout(this.recheckTimer);
     this.recheckTimer = null;
     this.instances.clear();
+    this.run = 0;
     this.pinned.clear();
     this.installing.clear();
     this.scaffolded.clear();
@@ -1988,7 +1991,7 @@ export class MockPlugins {
     const page = extras?.frontend ?? extras?.pageAssets;
     const check = () => {
       const view = this.instances.get(q.instance)?.view;
-      if (!extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again");
+      if (!extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again", "unavailable");
     };
     check();
     if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}${nowCalled(name)}`);
@@ -2097,11 +2100,29 @@ export class MockPlugins {
     }
   }
 
-  /** A page package's files and session, which every page of it shares. */
+  /** A page package's files and session, which every page of it shares in this run of the daemon. */
   private packageOf(p: MockPlugin): { files: Record<string, Uint8Array>; session: string } {
-    return p.install?.kind === "bundled"
+    const { files, session } = p.install?.kind === "bundled"
       ? bundledPackage(p.name)
       : { files: this.deps.diskFiles?.(p.dev ? p.devPath : this.link(p.name)) ?? {}, session: `${p.name}-${String(p.startedAt?.getTime())}` };
+    return { files, session: this.run === 0 ? session : `${session}.${String(this.run)}` };
+  }
+
+  /**
+   * The daemon restarted (World.restartDaemon). Its plugins ran in it: every surface's instance
+   * went with it, and the streams of their pages end, as the GUI's watches of them do when the
+   * daemon exits. A page watched again is a new instance, and its document a new one.
+   */
+  daemonRestarted(): void {
+    this.run++;
+    // Out of the map first: a stream that ends now leaves no grace behind (serve).
+    const gone = [...this.instances];
+    this.instances.clear();
+    for (const [k, i] of gone) {
+      this.letGoOfPage(k);
+      if (i.grace) clearTimeout(i.grace);
+      i.view.close();
+    }
   }
 
   /**
@@ -2141,7 +2162,7 @@ export class MockPlugins {
       }
     }
     // A bundled package is read as built: a page that opened before an edit to it opens again with the edit (a reload in `make drive`).
-    if (p.install?.kind === "bundled" && inst.view.phase === SurfacePhase.LIVE && inst.view.extras.frontend?.packageSession !== bundledPackage(p.name).session) this.openView(inst);
+    if (p.install?.kind === "bundled" && inst.view.phase === SurfacePhase.LIVE && inst.view.extras.frontend?.packageSession !== this.packageOf(p).session) this.openView(inst);
     if (inst.grace) clearTimeout(inst.grace);
     inst.grace = null;
     inst.watchers++;

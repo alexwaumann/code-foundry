@@ -58,6 +58,17 @@ export async function handInText(ctx: UiContextView, path: string, text: string,
   return (JSON.parse(res.resultJson) as { etag: string }).etag;
 }
 
+/**
+ * file.edit of the text a page typed (`base`: what a relative path is under, "" for none), typed
+ * over `etag` ("" for a file that was not there). Gives the text's etag, and where the file's
+ * links lead.
+ */
+export async function handInPageText(ctx: UiContextView, file: { path: string; base: string }, text: string, etag: string, conn: DaemonConnection = daemon): Promise<{ etag: string; path: string }> {
+  const res = await invokeCommand("file.edit", ctx, { path: file.path, ...(file.base && { base: file.base }), text, ...(etag && { etag }) }, conn);
+  const { etag: now, path } = JSON.parse(res.resultJson) as { etag: string; path?: string };
+  return { etag: now, path: path ?? "" };
+}
+
 /** file.discard: drops the file's text, while it is still `etag`'s when given. Whether there was any. */
 export async function dropText(ctx: UiContextView, path: string, etag: string | null, conn: DaemonConnection = daemon): Promise<boolean> {
   const res = await invokeCommand("file.discard", ctx, etag ? { path, etag } : { path }, conn);

@@ -119,21 +119,24 @@ function fileOf(t: UnsavedText, text: boolean): UnsavedFile {
 
 /** The real `@/api/unsaved` with the daemon's side answered by the fake. */
 export function fakeUnsavedApi(real: UnsavedApi, write: FakeWrite, tell: FakeTell = () => Promise.resolve()): UnsavedApi {
+  const handInText: UnsavedApi["handInText"] = (_ctx, path, text, etag) => {
+    up();
+    const t = fakeUnsaved.edit(path, path, text, etag);
+    if (t === "behind") return Promise.reject(changedError(`newer unsaved text of ${path} is held, from another tab or window: this text was not taken`));
+    if (t === "large") return Promise.reject(new ConnectError("text is too large", Code.InvalidArgument));
+    if (t === "full") return Promise.reject(new ConnectError("unsaved text already takes 64 MiB, the most Code Foundry keeps: save or discard another file's to make room", Code.ResourceExhausted));
+    handedIn.push({ path, text, etag });
+    if (fakeDaemon.lose > 0) {
+      fakeDaemon.lose -= 1;
+      return Promise.reject(new TypeError("Load failed"));
+    }
+    return Promise.resolve(t.etag);
+  };
   return {
     ...real,
-    handInText: (_ctx, path, text, etag) => {
-      up();
-      const t = fakeUnsaved.edit(path, path, text, etag);
-      if (t === "behind") return Promise.reject(changedError(`newer unsaved text of ${path} is held, from another tab or window: this text was not taken`));
-      if (t === "large") return Promise.reject(new ConnectError("text is too large", Code.InvalidArgument));
-      if (t === "full") return Promise.reject(new ConnectError("unsaved text already takes 64 MiB, the most Code Foundry keeps: save or discard another file's to make room", Code.ResourceExhausted));
-      handedIn.push({ path, text, etag });
-      if (fakeDaemon.lose > 0) {
-        fakeDaemon.lose -= 1;
-        return Promise.reject(new TypeError("Load failed"));
-      }
-      return Promise.resolve(t.etag);
-    },
+    handInText,
+    // A page's file is named as the page named it; these tests name it whole.
+    handInPageText: (ctx, file, text, etag) => handInText(ctx, file.path, text, etag).then((now) => ({ etag: now, path: file.path })),
     dropText: (_ctx, path, etag) => {
       up();
       const r = fakeUnsaved.discard(path, etag ?? "");

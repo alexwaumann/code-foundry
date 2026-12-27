@@ -30,8 +30,10 @@
 import { create } from "zustand";
 import { blankFile, canEdit, readFile, type FileReadView } from "@/api/files";
 import { errorMessage, isUnreachable } from "@/api/stream";
-import { dropText, handInText, isChanged, listUnsaved, readText, saveText, type UnsavedFile } from "@/api/unsaved";
+import { pageFailure } from "@/api/pageFailure";
+import { dropText, handInPageText, handInText, isChanged, listUnsaved, readText, saveText, type UnsavedFile } from "@/api/unsaved";
 import { draftText, forgetDraft, loadCodeEditor, type EditorHandle, type EditorPlace } from "@/lib/codeEditor";
+import { resolvePath } from "@/lib/filePath";
 import { deepActiveElement } from "@/lib/keyTarget";
 import { afterRev } from "@/shell/commands";
 import { shownTab, tabPlace, targetOf } from "@/shell/host";
@@ -466,7 +468,11 @@ async function letGo(s: Pick<FileEdit, "path" | "where" | "view">, h: HandIn): P
   h.sent = null;
   try {
     const dropped = await dropText(getUiContext(), s.path, etag);
-    if (dropped) markHeld(heldFile(s), false);
+    if (dropped) {
+      markHeld(heldFile(s), false);
+      // What a page of the file typed into that text went with it.
+      for (const path of [s.where.realPath, s.path]) forgetPageTexts({ path });
+    }
     return dropped;
   } catch (err) {
     if (isUnreachable(err)) {
@@ -979,6 +985,8 @@ export async function saveFile(key: string, opts: { force?: boolean; tell?: stri
       h.sent = null;
       h.lost = [];
       markHeld(heldFile(s), r.unsaved);
+      // Saved here, as when a page's tab was switched to this editor: what the page typed does not come back.
+      if (!r.unsaved) for (const path of [r.path, s.path]) forgetPageTexts({ path });
       if (r.untold !== undefined) opts.untold?.(r.untold);
       step.layout = r.layoutRevision ?? 0;
       clock += 1;
@@ -1155,6 +1163,9 @@ export function canSaveFile(): boolean {
 
 /** Which files the daemon holds unsaved text of, again (the window came back, the daemon did). */
 async function refreshHeld(): Promise<void> {
+  // What the list can say of a page's text: only of one that the daemon took before it was asked.
+  const pid = useHealthStore.getState().health?.pid ?? null;
+  const asked = answers;
   let files: UnsavedFile[];
   try {
     files = await listUnsaved(getUiContext());
@@ -1167,6 +1178,7 @@ async function refreshHeld(): Promise<void> {
     if (f.asked) held[f.asked] = f.path;
   }
   useFileEditStore.setState({ held });
+  if (pid !== null && pid === (useHealthStore.getState().health?.pid ?? null)) forgetLetGo(files, pid, asked);
 }
 
 let following: Promise<void> | null = null;
@@ -1212,8 +1224,172 @@ async function rejoin(restarted: boolean): Promise<void> {
     if (restarted && s.behind) patch(key, { behind: false });
     if (h || s.dirty) void handInNow(key);
   }
+  const pages = handInPagesAgain();
   await settled();
+  await pages;
   await refreshHeld();
+}
+
+/**
+ * What the pages of File tabs typed (pagelib's useUnsavedText), as the window passed each hand-in
+ * on (PluginPageBody): by tab, the last text that its page handed in of the tab's own file, whether
+ * the daemon took it or not. A daemon that has not taken it, such as one that restarted, is handed
+ * it again, also before the page reads the file's text (pageTextFirst), so that a page whose
+ * document went meanwhile finds it there; until a page or the user saves or drops it, the daemon
+ * refuses it, or the daemon that took it holds it no longer. Memory only, as everything here: never
+ * persisted or logged, and given to no page, which reads it only as the daemon's (file.unsaved), as
+ * the view of that file.
+ *
+ * The window hands it in with its own rights, which a page does not have: so only the text of the
+ * file that the window gave the tab's page as its own, only for a page whose hand-in of that file a
+ * daemon has taken (`admitted`, the daemon's own-file rule), and nothing that a daemon refused.
+ */
+interface PageText {
+  /** The tab's file as the window gave it to the page's view (its target): what goes in again. */
+  file: string;
+  text: string;
+  /** What it is typed over: the daemon's etag of it, or the one that the page's hand-in named. */
+  etag: string;
+  /** The daemon, by pid, that holds it; null until one said that it does. */
+  pid: number | null;
+  /** Which of the window's answers said so (answers); 0 for none. */
+  heard: number;
+  /** Where the file's links lead, as that daemon said: what a save or drop of it names. */
+  real: string;
+}
+
+const pageTexts = new Map<string, PageText>();
+/** The tabs whose page a daemon let hand in the text of the tab's file, and that file. */
+const admitted = new Map<string, string>();
+/** A hand-in of a page's text again, by its tab, while it is on its way. */
+const pageHandIns = new Map<string, Promise<void>>();
+/** How many times a daemon said that it took a page's text: a list of what it holds asked before an answer says nothing of that text. */
+let answers = 0;
+
+/** The arguments of a page's call, as the bridge passes them on: an object, read field by field. */
+type PageArgs = Readonly<Record<string, unknown>>;
+
+/** Whether `given` names `file`: by its path, or one relative to its base. */
+function namesFile(given: object, file: string): boolean {
+  const { path, base = "" } = given as PageArgs;
+  return typeof path === "string" && path !== "" && typeof base === "string" && resolvePath(base, path) === resolvePath("", file);
+}
+
+/** A text's etag carries its base and a tilde (internal/store/unsaved etagMark); a file's has none. */
+const isTextEtag = (etag: unknown): etag is string => typeof etag === "string" && etag.includes("~");
+
+/** Out of reach, cut off by a restart, or sent to a page that had just changed: the text may still get there. */
+const PASSING: ReadonlySet<string> = new Set(["unavailable", "timeout", "cancelled"]);
+
+/**
+ * The page in `tabId`, which the window gave `file` as the tab's own, hands in `given` (file.edit's,
+ * which the window passes on): the window keeps the text, unless it is of another file.
+ */
+export function keepPageText(tabId: string, file: string, given: object): void {
+  const { text, etag = "" } = given as PageArgs;
+  if (file === "" || !namesFile(given, file) || typeof text !== "string" || typeof etag !== "string") return;
+  const was = pageTexts.get(tabId);
+  pageTexts.set(tabId, { file, text, etag, pid: null, heard: 0, real: was?.file === file ? was.real : "" });
+}
+
+/** What came of the file.edit, file.write or file.discard with `given` of the page in `tabId`. */
+export function pageTextAnswered(tabId: string, command: string, given: object, result: { ok: boolean; code?: string; data?: unknown }): void {
+  const kept = pageTexts.get(tabId);
+  if (!kept || !namesFile(given, kept.file)) return;
+  const args = given as PageArgs;
+  const own = kept.text === args.text && kept.etag === (args.etag ?? "");
+  if (!result.ok) {
+    if (command !== "file.edit" || !own || PASSING.has(result.code ?? "")) return;
+    // Refused: a newer text is held, or the page may not hand this file in. It never goes again.
+    pageTexts.delete(tabId);
+    if (result.code !== "changed") admitted.delete(tabId);
+    return;
+  }
+  // Saved or dropped.
+  if (command !== "file.edit") {
+    pageTexts.delete(tabId);
+    return;
+  }
+  admitted.set(tabId, kept.file);
+  const { etag, path } = (result.data ?? {}) as { etag?: unknown; path?: unknown };
+  if (!own) return;
+  // Typed back to the file's own, which holds nothing.
+  if (!isTextEtag(etag)) pageTexts.delete(tabId);
+  else Object.assign(kept, { etag, pid: useHealthStore.getState().health?.pid ?? null, heard: ++answers, real: typeof path === "string" ? path : "" });
+}
+
+/** The user saved or dropped the daemon's text of `path`, or let go of what the page in `tabId` had alone: it does not come back. */
+export function forgetPageTexts(of: { path: string } | { tabId: string }): void {
+  for (const [tabId, kept] of pageTexts) {
+    if ("tabId" in of ? tabId === of.tabId : of.path !== "" && (kept.real === of.path || namesFile({ path: of.path }, kept.file))) pageTexts.delete(tabId);
+  }
+  if ("tabId" in of) admitted.delete(of.tabId);
+}
+
+/**
+ * What daemon `pid` holds, as it listed it when asked after `asked` of its answers: a page's text
+ * that it took before then and holds no longer, or holds another of, was saved or dropped
+ * elsewhere, or replaced from another tab or window. It does not come back after a restart.
+ */
+function forgetLetGo(files: readonly UnsavedFile[], pid: number, asked: number): void {
+  for (const [tabId, kept] of pageTexts) {
+    if (kept.pid !== pid || kept.heard === 0 || kept.heard > asked) continue;
+    if (!files.some((f) => f.path === kept.real && f.etag === kept.etag)) pageTexts.delete(tabId);
+  }
+}
+
+/**
+ * The page in `tabId` heard from its watch of a file that the daemon holds no text of it: the window
+ * reads what it holds, and lets go of a text of its that was saved or dropped elsewhere.
+ */
+export function pageFileUnheld(tabId: string): void {
+  if (pageTexts.get(tabId)?.heard) heldChanged();
+}
+
+/** Hands a page's text in again, to a daemon that has not said that it holds it. */
+function handInPageAgain(tabId: string): Promise<void> {
+  const on = pageHandIns.get(tabId);
+  if (on) return on;
+  const kept = pageTexts.get(tabId);
+  const pid = useHealthStore.getState().health?.pid ?? null;
+  if (!kept || admitted.get(tabId) !== kept.file || (kept.pid !== null && kept.pid === pid)) return Promise.resolve();
+  const run = (async () => {
+    try {
+      const { etag, path } = await handInPageText(getUiContext(), { path: kept.file, base: "" }, kept.text, kept.etag);
+      if (pageTexts.get(tabId) !== kept) return;
+      if (isTextEtag(etag)) Object.assign(kept, { etag, pid, heard: ++answers, real: path });
+      else pageTexts.delete(tabId);
+    } catch (err) {
+      // Refused, as when a newer text is held, which is the file's now. Out of reach, it goes when the daemon answers.
+      if (pageTexts.get(tabId) === kept && !PASSING.has(pageFailure(err).code)) pageTexts.delete(tabId);
+    } finally {
+      pageHandIns.delete(tabId);
+    }
+  })();
+  pageHandIns.set(tabId, run);
+  return run;
+}
+
+/**
+ * Every page's text again, after a restart or a gap: first those that a daemon took, then the
+ * rest, so that a text that a daemon held is not refused for one that never got there.
+ */
+async function handInPagesAgain(): Promise<void> {
+  const taken = [...pageTexts].filter(([, kept]) => kept.pid !== null).map(([tabId]) => tabId);
+  await Promise.all(taken.map(handInPageAgain));
+  await Promise.all([...pageTexts.keys()].map(handInPageAgain));
+}
+
+/**
+ * Before the page in `tabId` reads the daemon's text of a file (file.unsaved, `given`): a text of
+ * that file that the window keeps for it goes in first when the daemon does not hold it, as after
+ * a restart, which is looked for now, as it may have come between two of the window's polls.
+ */
+export async function pageTextFirst(tabId: string, given: object): Promise<void> {
+  const kept = pageTexts.get(tabId);
+  if (!kept || !namesFile(given, kept.file)) return;
+  await useHealthStore.getState().refresh();
+  await handInPageAgain(tabId);
 }
 
 /**

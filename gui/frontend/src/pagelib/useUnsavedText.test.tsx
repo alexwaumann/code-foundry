@@ -336,6 +336,27 @@ describe("useUnsavedText", () => {
     expect(result.current.behind).toBe(false);
   });
 
+  it("goes on from its own text that the window handed in again for it after a restart", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two");
+    await rest();
+    const { base } = page.held.get("/a") ?? { base: "" };
+    // A restart, and the window's copy of the page's text went in before the page's own.
+    page.held.set("/a", { text: "two", etag: `${base}~99`, base });
+    type(result, "three");
+    await rest();
+    expect(page.held.get("/a")).toMatchObject({ text: "three", base });
+    expect(result.current).toMatchObject({ behind: false, failure: null });
+    // Another text there is not its own: it is behind that one, as ever.
+    page.held.set("/a", { text: "theirs", etag: `${base}~100`, base });
+    type(result, "four");
+    await rest();
+    expect(page.held.get("/a")?.text).toBe("theirs");
+    expect(result.current.behind).toBe(true);
+  });
+
   it("saves after Code Foundry restarted before the page heard, by handing the text in again", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);

@@ -567,6 +567,9 @@ func ReadErrorCode(err error) pageapi.ErrorCode {
 		return pageapi.Timeout
 	case errors.Is(err, ErrUnavailable), errors.Is(err, ErrClosed):
 		return pageapi.Unavailable
+	case errors.As(err, new(staleVersionError)):
+		// The page's run changed under the call, as for a moment after a restart: it may go again.
+		return pageapi.Unavailable
 	}
 	return pageapi.Failed
 }

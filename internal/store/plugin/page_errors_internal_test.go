@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // shownPage is one page of a plugin that runs, open in a window, with no process behind it.
@@ -188,5 +190,13 @@ func TestPlainLine(t *testing.T) {
 		if got := plainLine(tt.in, tt.n); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+// A call that met another run of its page, as for a moment after a restart, may go again: a page
+// tries it again, and the window keeps what it handed in (stores/fileEdit.ts).
+func TestStaleVersionIsUnavailable(t *testing.T) {
+	if got := ReadErrorCode(fmt.Errorf("file.edit: %w", staleVersionError{})); got != pageapi.Unavailable {
+		t.Fatalf("code %s, want %s", got, pageapi.Unavailable)
 	}
 }

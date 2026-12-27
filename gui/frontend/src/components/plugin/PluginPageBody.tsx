@@ -39,9 +39,9 @@ import { addPageError, documentErrorOf, documentFailureOf, type PageError } from
 import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/page/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
-import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { ownFileOf, runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { tellEnd } from "@/stores/leftAction";
-import { heldChanged, heldFollowed, useFileEditStore } from "@/stores/fileEdit";
+import { heldChanged, heldFollowed, keepPageText, pageFileUnheld, pageTextAnswered, pageTextFirst, useFileEditStore } from "@/stores/fileEdit";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -81,6 +81,8 @@ const watchEntry = Symbol("watch");
 
 /** What changes the user's unsaved text that the daemon holds, which only a view of a File tab may do of its own file. */
 const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "file.write"]);
+/** The read of the text Code Foundry holds of a file. */
+const UNSAVED = "file.unsaved";
 /**
  * The hand-in of a view's text needs no click or key press just before: it writes nothing, and the
  * daemon takes it only for the file of the view's own File tab, as the window names it, and holds
@@ -361,8 +363,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const resources = useRef<PageWatches>(undefined);
   /** The watches of the list being taken, which start together once all of them are checked. */
   const listed = useRef<{ watches: PageWatch[]; ids: Set<number> } | null>(null);
+  /** The page's watches of file.stat, whose word that no text is held the window follows (pageFileUnheld). */
+  const stats = useRef(new Set<number>());
   const endCalls = useCallback(() => {
     resources.current?.clear();
+    stats.current.clear();
     for (const call of calls.current.values()) leave(call);
     calls.current.clear();
     fetches.stop();
@@ -603,7 +608,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       if (!taken.watches.length) return;
       resources.current ??= new PageWatches(feeds, {
         open: (session, start, signal) => watchFrontendResources(mounted.current, session, start, signal),
-        tell: (values, later) => { handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*"); },
+        tell: (values, later) => {
+          // The daemon holds no text of a file the page watches, after it took the page's: it may
+          // have been saved or dropped elsewhere, which the window's copy follows.
+          if (values.some(v => stats.current.has(v.id) && v.result.ok && (v.result.data as { unsaved?: unknown } | null)?.unsaved === false)) pageFileUnheld(mounted.current.tabId);
+          handle.current?.post({ type: "cf:view:resource", values, ...(later.length && { later }) }, "*");
+        },
       });
       resources.current.add(taken.watches);
       return;
@@ -742,6 +752,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const handsIn = msg.type === "cf:view:invoke" && command === HANDS_IN;
       const keyed = handsIn && port.keyed();
+      const away = entry?.error ? failed("unavailable", entry.error) : null;
       const refused = !id ? noCalls
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
@@ -752,10 +763,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
         : !readOnly && !handsIn && !allows() ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
-        : entry?.error ? failed("unavailable", entry.error)
+        : entry?.error ? away
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
           (entry.version !== version || msg.version !== version) && !(ownCall && page.packaged) ? justChanged
         : null;
+      // What the page typed in the tab's own file, as the window gave it, stays with the window too,
+      // whatever comes of the call, also when the window holds it back only for now (the daemon is
+      // away, the page's run just changed): a daemon that was gone or restarted is handed it again
+      // (stores/fileEdit.ts keepPageText). Of any other file, or a call refused for itself, nothing.
+      if (handsIn && !capture && id && given && (!refused || refused === away || refused === justChanged)) keepPageText(tabId, ownFileOf(entry), given);
       if (refused || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
         return;
@@ -770,6 +786,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         listed.current?.watches.push({ id: seq, resource: command, argsJson, ...fields });
+        if (command === "file.stat") stats.current.add(seq);
         return;
       }
       const controller = new AbortController();
@@ -797,6 +814,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
+        // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
+        : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt))
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle);
       void promise
         .then(async result => {
@@ -805,6 +824,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           declined = !result.ok && result.code === "declined";
           // A view's editor hands the user's unsaved text in as the window's does: the window follows.
           if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
+          if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);
           const path = result.ok && keyed ? handedIn(result.data) : null;
           if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
           if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
@@ -825,9 +845,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             void followRevert(request, given, result.data, controller.signal);
           }
         }, (err: unknown) => {
+          const failure = pageFailure(err);
           if (call.navigates) preloadAnswered(command, false);
-          if (call.left) tellEnd(command, provider ?? caller ?? page.title, pageFailure(err));
-          else if (!controller.signal.aborted) respond(pageFailure(err));
+          // The daemon's refusal of a hand-in comes this way, as one that is behind a newer text.
+          if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, failure);
+          if (call.left) tellEnd(command, provider ?? caller ?? page.title, failure);
+          else if (!controller.signal.aborted) respond(failure);
         })
         .finally(() => {
           acts?.end(declined);

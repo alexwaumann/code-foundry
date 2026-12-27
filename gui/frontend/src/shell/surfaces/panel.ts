@@ -8,6 +8,7 @@ import { createElement } from "react";
 import { Puzzle } from "lucide-react";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { panelKindOf, seamTab } from "@/shell/kinds";
+import { forgetPageTexts } from "@/stores/fileEdit";
 import { confirmDropUnheld, handInFirst, isUnheld, useUnheld } from "@/stores/pageUnheld";
 import { surfaceOf } from "@/surfaces/registry";
 import type { SurfaceSpec } from "@/surfaces/types";
@@ -66,7 +67,13 @@ export function panelSurface(kind: string, spec: SurfaceSpec | undefined): Shell
     beforeClose: (tab: TabEntry) => {
       const own = () => (beforeClose ? beforeClose(panelKeyOfTab(tab), seamTab(tab, title)) : true);
       if (!isUnheld(tab.id)) return own();
-      return handInFirst([tab.id]).then(async (still) => still.size === 0 ? own() : (await confirmDropUnheld(tab.name || tab.title || title)) && own());
+      return handInFirst([tab.id]).then(async (still) => {
+        if (still.size === 0) return own();
+        if (!(await confirmDropUnheld(tab.name || tab.title || title))) return false;
+        // Let go of: the window's copy of what the page typed does not come back either.
+        forgetPageTexts({ tabId: tab.id });
+        return own();
+      });
     },
   };
 }

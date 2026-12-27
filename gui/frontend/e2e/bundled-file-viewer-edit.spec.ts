@@ -23,6 +23,12 @@ async function disk(path: string): Promise<string | null> {
   return ((await res.json()) as { text: string | null }).text;
 }
 
+/** The text of `path` that Code Foundry holds; null for none. */
+async function held(path: string): Promise<string | null> {
+  const res = await fetch(`${mockUrl}/__mock/unsaved?path=${encodeURIComponent(path)}`);
+  return ((await res.json()) as { text: string | null }).text;
+}
+
 async function writeDisk(path: string, text: string): Promise<void> {
   await mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
 }
@@ -422,19 +428,81 @@ test.describe("the text typed in the page is taken up again", () => {
     expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
 
-  test("after the daemon restarts, which held it in memory only", async ({ page }) => {
+  test("after the daemon restarts, which held it in memory only: the page goes on, and Code Foundry has it again", async ({ page }) => {
     await typed(page);
-    const handIns = async () => (await invocations()).filter((i) => i.name === "file.edit").length;
-    const before = await handIns();
+    await marked(page);
     await mockPost("daemon/restart");
-    // The page hands it in again by itself once its watch says that none of it is held. (A save
-    // that comes first hands it in then: useUnsavedText.test.tsx.)
-    await expect.poll(handIns).toBeGreaterThan(before);
-    await expect(dot(page)).toBeVisible();
+    // The plugin's new run has the same files: the document on screen goes on with it.
+    await expect.poll(() => held(FILE)).toBe("port = 10\nhost = \"a\"\n");
+    expect(await isMarked(page)).toBe(true);
     await expect(status(page)).toHaveText("Unsaved");
+    await expect(dot(page)).toBeVisible();
+    // Handed in again by the window, without a key: the original shows it from Code Foundry.
+    await switchTo(page, "Switch to Original");
+    const file = page.getByTestId("file-tab");
+    await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
+    await expect(file.locator('[data-content][contenteditable="true"] [data-line="1"]')).toHaveText("port = 10");
+  });
+
+  test("typed while the daemon is gone, the last keystrokes too, once a new one is up", async ({ page }) => {
+    await typed(page);
+    await marked(page);
+    const back = await cutOff(page);
+    await typeAt(page, 2, " # late");
+    // The page stays, with what was typed in it, while the window cannot reach the daemon.
+    await expect(status(page)).toHaveText("Unsaved");
+    await mockPost("daemon/restart");
+    await expect(page.getByTestId("builtin-failed")).toHaveCount(0);
+    await back();
+    await expect.poll(() => held(FILE)).toBe("port = 10\nhost = \"a\" # late\n");
+    expect(await isMarked(page)).toBe(true);
+    await expect(line(page, 2)).toHaveText("host = \"a\" # late");
+    await expect(status(page)).toHaveText("Unsaved");
+    await expect(dot(page)).toBeVisible();
     await line(page, 1).click();
     await page.keyboard.press("Meta+s");
     await expect(status(page)).toHaveText("Editing");
-    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\" # late\n");
+  });
+
+  test("the file changed on disk while the daemon was gone: the conflict, and nothing written over it", async ({ page }) => {
+    await typed(page);
+    const back = await cutOff(page);
+    await typeAt(page, 2, " # late");
+    await expect(status(page)).toHaveText("Unsaved");
+    await writeDisk(FILE, "port = 5\n");
+    await mockPost("daemon/restart");
+    await back();
+    await expect(line(page, 2)).toHaveText("host = \"a\" # late");
+    // Seen once the page's watches are back, before any save.
+    await expect(viewer(page).locator(".band")).toHaveText(/^Changed on disk\s*Reload\s*Overwrite$/);
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+s");
+    await expect(viewer(page).locator(".band")).toHaveText(/^Changed on disk\s*Reload\s*Overwrite$/);
+    expect(await disk(FILE)).toBe("port = 5\n");
   });
 });
+
+/**
+ * The window loses the daemon, as when it stops: every new call to it fails (a stream that is
+ * open runs on until the daemon ends it). Returns the way back.
+ */
+async function cutOff(page: Page): Promise<() => Promise<void>> {
+  const rpc = (url: URL) => url.origin === mockUrl && url.pathname.startsWith("/codefoundry.v1.");
+  const tried = page.waitForEvent("requestfailed", (r) => r.url().includes("/codefoundry.v1."));
+  await page.route(rpc, (route) => route.abort("connectionrefused"));
+  return async () => {
+    // At least one call failed meanwhile, such as the page's hand-in or the window's poll.
+    await tried;
+    await page.unroute(rpc);
+  };
+}
+
+/** Marks the page's document, which a new one does not have. */
+async function marked(page: Page): Promise<void> {
+  await viewer(page).locator("body").evaluate(() => { (window as { cfTestMark?: boolean }).cfTestMark = true; });
+}
+
+async function isMarked(page: Page): Promise<boolean> {
+  return viewer(page).locator("body").evaluate(() => (window as { cfTestMark?: boolean }).cfTestMark === true).catch(() => false);
+}

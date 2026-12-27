@@ -25,7 +25,7 @@ import { tildify } from "@/lib/path";
 import { plainLine, plainName, plainPath } from "@/lib/plainText";
 import { ASK_PARAMS, fileOfTab, fileTab, withoutParams, type FileAsk } from "@/surfaces/fileTarget";
 import { requestChoice } from "./confirm";
-import { discardEdit, fileEditKey, fileEditKeyOfTab, fileEditOf, focusEditor, focusedEdit, heldChanged, isHeld, noteEditFailure, pageSaveInFront, returnFromPalette, saveFile, shownBy, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
+import { discardEdit, fileEditKey, fileEditKeyOfTab, fileEditOf, focusEditor, focusedEdit, forgetPageTexts, heldChanged, isHeld, noteEditFailure, pageSaveInFront, returnFromPalette, saveFile, shownBy, type FileEdit, type FileWhere, type SaveOutcome } from "./fileEdit";
 import { afterRev } from "@/shell/commands";
 import { activateTab, findTab, setTabParams, type Tab } from "@/shell/host";
 import { getUiContext } from "./context";
@@ -289,6 +289,7 @@ async function saveHeld(h: HeldTab): Promise<boolean> {
   const release = h.ask ? holdFailedNotice(h.ask.thread) : () => {};
   try {
     const r = await saveText(getUiContext(), h.path, h.ask ? { tell: h.ask.id } : {});
+    forgetPageTexts({ path: h.path });
     if (r.untold !== undefined) {
       release();
       notify({ level: "warning", title: `Saved ${name}`, description: `${askerLabel(useThreadsStore.getState().byId[h.ask?.thread ?? ""]?.name, "The thread")} was not told: ${plainName(r.untold, MAX_WHY)}` });
@@ -346,6 +347,7 @@ async function dropHeld(drops: readonly HeldDrop[], now: boolean): Promise<void>
       try {
         if (!now && h.tabId && !(await tabGone(h.tabId, DROP_LAPSE_MS))) return;
         await dropText(ctx, h.path, etag);
+        forgetPageTexts({ path: h.path });
       } catch {
         // Kept: out of reach, or newer text came.
       }
