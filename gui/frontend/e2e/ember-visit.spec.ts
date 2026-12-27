@@ -108,7 +108,7 @@ async function emberChat(page: Page) {
   const finish = async () => {
     const { id } = JSON.parse((await task("add", { title: "Review release notes", state: "doing" })).resultJson) as { id: string };
     await task("done", { id, outcome: "Ready for review" });
-    await expect.poll(() => page.evaluate<string | undefined>(`__cfModule("/src/stores/ember.ts").then((m) =>
+    await expect.poll(() => page.evaluate<string | undefined>(`__cfModule("/src/ember/stores/ember.ts").then((m) =>
       m.useEmberStore.getState().board?.tasks.find((x) => x.id === ${JSON.stringify(id)})?.state)`)).toBe("done");
     return id;
   };

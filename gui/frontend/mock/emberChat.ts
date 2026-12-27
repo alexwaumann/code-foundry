@@ -253,7 +253,7 @@ export function scriptEmberLive(s: EmberChatScript, now = Date.now()): void {
 
 /**
  * Ember telling the user a task finished or is stuck: its worker's wake and a reply naming
- * the task, which delivers the task's card at the chat's end (lib/emberConversation). The
+ * the task, which delivers the task's card at the chat's end (ember/lib/emberConversation). The
  * release notes after POST /__mock/ember?versions=2, any task after POST /__mock/ember/deliver.
  */
 export function scriptDelivered(s: EmberChatScript, task: { id: string; title: string; threadId: string; threadName: string; text: string }, now = Date.now()): void {

@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { SettingSectionView } from "@/api/settings";
-import { EmberResetSection } from "./EmberResetSection";
+import { EmberResetSection } from "@/ember/settings/EmberResetSection";
 import { IncludeIgnoredSection } from "./IncludeIgnoredSettings";
 import type { SectionFields } from "./model";
 import { SnoozeEventsSection } from "./SnoozeEventsSettings";

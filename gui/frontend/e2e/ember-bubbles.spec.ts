@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
-// Which messages group, where the time shows and who spoke: unit-tested in src/lib/emberBubbles.test.ts and
-// src/components/ember/EmberTimeline.test.tsx. Here: where the bubbles sit, their colours from the theme, and
+// Which messages group, where the time shows and who spoke: unit-tested in src/ember/lib/emberBubbles.test.ts and
+// src/ember/components/EmberTimeline.test.tsx. Here: where the bubbles sit, their colours from the theme, and
 // that nothing spills at a narrow or wide pane.
 
 async function open(page: Page, width: number, scheme: "dark" | "light") {

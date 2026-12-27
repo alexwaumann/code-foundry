@@ -43,7 +43,7 @@ vi.mock("@tanstack/react-virtual", () => {
     },
   };
 });
-vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
+vi.mock("@/ember/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/ember/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 // Every verb a row, a menu or a button runs (the layout verbs reach it through shell/commands.ts).
 const runs: { name: string; args: Record<string, string>; thread?: string }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { Bell, GitBranch, Keyboard, Mic, Palette, PanelsTopLeft, Search, Settings2, SlidersHorizontal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
 import { FinderIcon } from "@/components/icons/AppIcon";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
-import { Flame } from "@/components/ember/Flame";
+import { Flame } from "@/ember/components/Flame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tip } from "@/components/ui/tooltip";
@@ -11,7 +11,7 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { SheetHeader } from "@/components/window/SheetHeader";
 import { tildify } from "@/lib/path";
 import { cn } from "@/lib/utils";
-import { useEmberEnabled } from "@/stores/ember";
+import { useEmberEnabled } from "@/ember/stores/ember";
 import { runCommand } from "@/stores/commands";
 import { loadSettingsSchema, useSettingsStore } from "@/stores/settings";
 import { closeSettings, setSettingsPage, useViewsStore } from "@/stores/views";

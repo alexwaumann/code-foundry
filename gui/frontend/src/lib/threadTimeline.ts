@@ -96,7 +96,7 @@ export type WorkNode =
   /**
    * Claude's text. `final`: one of the turn's trailing texts (its answer). `answer`, when
    * set, gives the row its own copy action copying those ids (joined by "\n"): Ember's
-   * reply only (lib/ember); a thread's turn copies from its gutter, so "" here.
+   * reply only (ember/lib/ember); a thread's turn copies from its gutter, so "" here.
    */
   | { type: "text"; key: string; id: string; final: boolean; answer: string; quiet?: boolean }
   | { type: "question"; key: string; id: string }

@@ -407,7 +407,7 @@ function replyText(threadId: string, ids: string): string {
 }
 
 /**
- * Copies Ember's reply (lib/ember: its text row's `answer`): a 24px button at the reply's
+ * Copies Ember's reply (ember/lib/ember: its text row's `answer`): a 24px button at the reply's
  * top right, shown while the reply is hovered, and while it shows its check after a copy
  * (thread.css: [data-copied]). A thread's turn copies from its gutter (GutterRow).
  */

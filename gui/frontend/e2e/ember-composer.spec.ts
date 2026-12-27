@@ -3,7 +3,7 @@ import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
  * Ember at the composer, frame by frame as WebKit draws it. When it comes and goes, what it eats
- * and every way to interrupt it: components/ember/place's unit tests.
+ * and every way to interrupt it: ember/components/place's unit tests.
  */
 
 interface Frame { flames: { size: string; x: number; y: number; w: number }[]; coals: boolean; morsels: number; sparks: string[] }

@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-virtual", () => ({
     return { getVirtualItems: () => items, getTotalSize: () => at, measure: () => undefined, measureElement: () => undefined, scrollToIndex: () => undefined, scrollToOffset: () => undefined };
   },
 }));
-vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
+vi.mock("@/ember/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/ember/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 vi.mock("@/components/sidebar/useLinkedPrs", async (orig) => ({ ...(await orig<typeof import("@/components/sidebar/useLinkedPrs")>()), useSidebarDashboard: () => undefined }));
 const runs: { name: string; args: Record<string, string> }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
