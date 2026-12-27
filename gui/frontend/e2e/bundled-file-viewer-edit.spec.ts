@@ -69,10 +69,17 @@ async function typed(page: Page): Promise<void> {
 test.beforeEach(async () => { await resetMock(); });
 
 test("the pencil edits in place; cmd+S and Save write the file, and the pencil goes back to reading", async ({ page }) => {
+  const pencil = viewer(page).locator('header .icon[aria-pressed="true"]');
+  const look = () => pencil.evaluate((b) => { const s = getComputedStyle(b); return [s.opacity, s.color, s.backgroundColor].join(" "); });
   await typed(page);
+  // Unsaved text holds the pencil down, and it looks pressed all the same, as the original's does.
+  await expect(pencil).toHaveAttribute("aria-disabled", "true");
+  const held = await look();
   await page.keyboard.press("Meta+s");
   await expect(status(page)).toHaveText("Editing");
   await expect(dot(page)).toHaveCount(0);
+  await expect(pencil).not.toHaveAttribute("aria-disabled", "true");
+  expect(held).toBe(await look());
   expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
 
   await typeAt(page, 2, " # b");
