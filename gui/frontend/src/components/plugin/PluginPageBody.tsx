@@ -780,8 +780,14 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       // whatever comes of the call, also when the window holds it back only for now (the daemon is
       // away, the page's run just changed): a daemon that was gone or restarted is handed it again
       // (stores/fileEdit.ts keepPageText). Of any other file, or a call refused for itself, nothing.
-      if (handsIn && !capture && id && given && (!refused || refused === away || refused === justChanged)) keepPageText(tabId, ownFileOf(entry), given);
-      if (refused || !id || !given || typeof command !== "string") {
+      const forNow = refused === away || refused === justChanged;
+      if (handsIn && !capture && id && given && (!refused || forNow)) keepPageText(tabId, ownFileOf(entry), given);
+      // A watch is the page's for as long as it wants it. One refused only because the run is away
+      // or not live yet waits with the page's others, which go again once it is back (PageWatches):
+      // told it is refused, the page would take it as ended and stay without its data. One refused
+      // for itself, or for a version or binding that is not the page's, is told at once.
+      const waits = watch && (refused === away || (refused === justChanged && entry?.phase !== "live"));
+      if ((refused && !waits) || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
         return;
       }

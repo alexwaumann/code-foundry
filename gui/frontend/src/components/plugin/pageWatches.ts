@@ -389,8 +389,9 @@ export class PageWatches {
     // The daemon refuses the stream until the page's next run is live, as for a few seconds after
     // it restarted. That is no news for the page, which keeps what it shows: the stream goes again
     // as soon as the run is live (retryNow). What the next stream brings, or its failure, is told.
-    // The daemon is there, so an outage before it is over.
-    if (!isTransportError(err) && (this.triedAway || this.source.away?.())) {
+    // The daemon is there, so an outage before it is over. A refusal that no try ends is told, as
+    // the stream stops for good after it (runStream).
+    if (!isTransportError(err) && !isPermanent(err) && (this.triedAway || this.source.away?.())) {
       this.reached();
       return;
     }
