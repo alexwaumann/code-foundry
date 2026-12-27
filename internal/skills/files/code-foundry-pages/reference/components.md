@@ -91,7 +91,7 @@ These draw inside the page's viewer, never over the app: give the page room for 
 - `DialogDescription`: muted text under the title.
 - `DialogFooter`: the buttons' row, at the end.
 - `DialogClose`: closes it (`asChild` around a `Button`).
-- `Popover`: `open` + `onOpenChange` or uncontrolled.
+- `Popover`: `open` + `onOpenChange` or uncontrolled. It closes on a click outside it, in the page or elsewhere in the app, and when its tab is left; going to another app closes nothing. One that holds the user's own words (a comment, a note) keeps itself open: `onInteractOutside={(e) => e.preventDefault()}` on its content, so that only Escape or its own buttons close it.
 - `PopoverTrigger`: what opens it (`asChild`).
 - `PopoverAnchor`: positions it against another element.
 - `PopoverContent`: the floating panel, 240px wide, no padding of its own: `className="p-3"` (`w-72` wider); `align`, `side`, `sideOffset`.

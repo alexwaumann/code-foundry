@@ -15,11 +15,19 @@ p { margin: 0 }
 .link:hover { text-decoration: underline }
 
 /* What is compared. */
-.bar { box-sizing: border-box; flex: none; gap: 6px; height: 44px; padding: 0 12px; border-bottom: 1px solid var(--cf-divider) }
+.bar { box-sizing: border-box; flex: none; gap: 6px; height: 44px; padding: 0 12px; border-bottom: 1px solid var(--cf-divider); container-type: inline-size }
 .bar .space { flex: 1 }
-.side { flex: 0 1 auto; min-width: 0; gap: 6px; font-weight: 400 }
+.side, .bar .all { flex: 0 1 auto; min-width: 0; gap: 6px; font-weight: 400 }
 .side svg, .files-menu svg { flex: none; width: 14px; height: 14px; color: var(--cf-text-muted) }
-.sides { width: 288px; padding: 0 }
+/* In a narrow page the names keep a few letters: the chevrons and some padding give way first. */
+@container (max-width: 280px) {
+  .side { padding-inline: 8px }
+  .side svg { display: none }
+}
+/* The list stays inside the page, however narrow or short it is: Radix says how much room there is. */
+.sides { display: flex; flex-direction: column; width: min(288px, var(--radix-popover-content-available-width)); max-height: var(--radix-popover-content-available-height); padding: 0 }
+.sides [data-slot=command] { min-height: 0 }
+.sides [data-slot=command-list] { flex: 1 1 auto; min-height: 0 }
 .sides .note { flex: none; margin-left: auto }
 .sides .picked { flex: none }
 .sides .name + .picked { margin-left: auto }

@@ -236,7 +236,29 @@ export function installBrowserPageViews(): void {
   const enter = (doc: Doc) => {
     for (const other of docs.values()) other.entered = other === doc;
     tell(doc, { type: "enter" });
+    // A press in a frame gives it the keyboard, also from another frame, which the shell hears nothing of.
+    lostTo(doc);
   };
+  /**
+   * The page whose frame has the keyboard. It is told once the keyboard went elsewhere in the app,
+   * as the window's resignFirstResponder tells it (pageview_darwin.m), and its popovers close. In
+   * WebKit a frame's element hears no focus or blur of its own: the shell's window does, as the
+   * keyboard goes into a frame and comes back. Another app taking the keyboard from a frame leaves the
+   * frame the shell's focus, and the shell hears nothing then: nothing closes.
+   */
+  let keyboardIn: Doc | null = null;
+  const lostTo = (next: Doc | null) => {
+    if (keyboardIn && keyboardIn !== next && !keyboardIn.closed) deliver(keyboardIn, { cfHost: "left" });
+    keyboardIn = next;
+  };
+  // An element's focus and blur do not bubble: these are the window's own.
+  window.addEventListener("blur", () => {
+    const doc = [...docs.values()].find((d) => d.frame === document.activeElement);
+    if (doc) lostTo(doc);
+  });
+  window.addEventListener("focus", () => {
+    if (document.activeElement !== keyboardIn?.frame) lostTo(null);
+  });
   // The shell's own presses and Tab, which the window sees as it routes them. No page can make an
   // event in the shell's document.
   const tab = { at: -Infinity, backwards: false };

@@ -221,6 +221,41 @@ describe("a page's document in a browser", () => {
     expect(holds()).toEqual([false, true, false, false, false]);
   });
 
+  it("tells the page when the keyboard went elsewhere in the app, and not when it went to another app", async () => {
+    const one = await mount("d1");
+    const two = await mount("d2");
+    for (const id of ["d1", "d2"]) views().postMessage({ type: "layout", id, x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    const told = (frame: HTMLIFrameElement) => {
+      const spy = vi.spyOn(frame.contentWindow as Window, "postMessage");
+      return () => spy.mock.calls.filter(([packet]) => (packet as { cfHost?: string }).cfHost === "left").length;
+    };
+    const oneLeft = told(one.frame);
+    const twoLeft = told(two.frame);
+    const field = document.createElement("input");
+    document.body.append(field);
+    // WebKit: the shell's window loses the focus as a frame takes it, and has it again as it comes back.
+    const into = (frame: HTMLIFrameElement) => {
+      frame.focus();
+      window.dispatchEvent(new FocusEvent("blur"));
+    };
+    const backTo = (el: HTMLElement) => {
+      el.focus();
+      window.dispatchEvent(new FocusEvent("focus"));
+    };
+    into(one.frame);
+    backTo(field);
+    expect(oneLeft()).toBe(1);
+    // Another app took the keyboard from the page and gave it back: the frame is still the shell's focus.
+    into(one.frame);
+    window.dispatchEvent(new FocusEvent("focus"));
+    expect(oneLeft()).toBe(1);
+    // A press in another page, which the shell's window does not hear.
+    two.frame.focus();
+    two.relay("input", { pointer: true });
+    expect([oneLeft(), twoLeft()]).toEqual([2, 0]);
+    field.remove();
+  });
+
   it("is left once it goes behind a tab or under a layer, so the page in front can take the keyboard", async () => {
     focusLikeWebKit();
     const one = await mount("d1");
