@@ -326,15 +326,19 @@ static void composeShot(NSWindow *win, NSString *path, uintptr_t token) {
 // The window with its title bar, its pages and its sheet, as the window server has them. An app
 // may have the pictures of its own windows without the user's consent (SCShareableContent.h).
 // The quit Apple event to the app's own pid, sent after this call returns: with a reason as macOS
-// sends one at the end of a session, which applicationShouldTerminate: then sees (quitreason_darwin.go).
+// sends one at the end of a session, which applicationShouldTerminate: then sees (terminate_darwin.go).
+// AppKit handles an event the app sends itself inside the send, and a held quit waits there: it
+// is sent from the run loop, as macOS's comes, and not from a block of the main dispatch queue,
+// which would wait with it, and the drive's own answers behind it.
 void cfDriveQuit(uint32_t reason) {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
         NSAppleEventDescriptor *me = [NSAppleEventDescriptor descriptorWithProcessIdentifier:getpid()];
         NSAppleEventDescriptor *ev = [NSAppleEventDescriptor appleEventWithEventClass:kCoreEventClass eventID:kAEQuitApplication targetDescriptor:me returnID:kAutoGenerateReturnID transactionID:kAnyTransactionID];
         if (reason != 0) [ev setAttributeDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:reason] forKeyword:kAEQuitReason];
         NSError *err = nil;
         if (![ev sendEventWithOptions:NSAppleEventSendNoReply timeout:kAEDefaultTimeout error:&err]) NSLog(@"gui-drive quit: %@", err);
     });
+    CFRunLoopWakeUp(CFRunLoopGetMain());
 }
 
 void cfDriveShot(void *window, const char *file, uintptr_t token) {

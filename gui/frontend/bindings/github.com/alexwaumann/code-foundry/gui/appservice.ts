@@ -87,6 +87,14 @@ export function QuitHeard(): $CancellablePromise<void> {
 }
 
 /**
+ * QuitStillAsking says, every second while the window's question about a quit is on screen,
+ * that it can still answer: a held log out stops waiting for a window that stopped saying so.
+ */
+export function QuitStillAsking(): $CancellablePromise<void> {
+    return $Call.ByID(2516869878);
+}
+
+/**
  * SaveFile shows the Mac's save dialog for file.write --save-as, as a sheet of the window that
  * asks (the daemon named it), opened in folder with name filled in. It asks the user before it
  * replaces a file, as macOS does. It returns the place the user picked, or "" when they cancel.
@@ -116,10 +124,11 @@ export function SetMenuState(enabled: string[] | null, archived: boolean, snooze
 
 /**
  * SetQuitAsks says whether the window has unsaved text that only it or a page has: while it
- * does, a quit asks the window first (quit.go).
+ * does, a quit asks the window first (quit.go). held says whether the daemon holds unsaved
+ * text: while it does, a log out, a restart or a shutdown asks too.
  */
-export function SetQuitAsks(asks: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2844930031, asks);
+export function SetQuitAsks(asks: boolean, held: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2844930031, asks, held);
 }
 
 /**
