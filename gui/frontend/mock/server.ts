@@ -902,10 +902,10 @@ function bump(name: string, by: number): void {
   else openStreams.delete(name);
 }
 
-/** A plugin's view as PageService.Open sends it: without the files of the package that the window holds. */
-/** A surface's updates as PageService.Open sends them: the stream's first view to the window, and
- * a later one whose binding changed, has its page's preferences as Store would answer them now
- * (`preferences`), and none when that read fails. */
+/** A surface's updates as PageService.Open sends them: a view without the files of the package
+ * that the window holds (`held`), and the stream's first view, and a later one whose binding
+ * changed, with its page's preferences as Store would answer them now (`preferences`), and none
+ * when that read fails. */
 async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>, held = "", preferences?: (instance: string, preferencesId: string) => { stateJson: string; sharedJson: string }) {
   let sentFor = "";
   for await (const value of updates) {
