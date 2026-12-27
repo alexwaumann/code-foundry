@@ -593,6 +593,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         if (page.pageZoom != zoom) page.pageZoom = zoom;
     }
     BOOL wasBlocked = page.blocked || page.hidden;
+    // The shell takes the keyboard before the page is hidden, as closePage does. Hidden with the
+    // keyboard, the page would give it to the window itself (AppKit finds no next key view for it),
+    // and then nothing has it: no key arrives anywhere. A page without it gives nobody anything.
+    if ((NSIsEmptyRect(box) || [packet[@"blocked"] boolValue]) && hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     page.hidden = NSIsEmptyRect(box);
     page.blocked = [packet[@"blocked"] boolValue];
     page.held = [packet[@"held"] boolValue];
@@ -606,7 +610,6 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         [page cancelCredential];
         page.lastInput = 0;
         page.entered = NO;
-        if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     }
 }
 
