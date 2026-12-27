@@ -484,7 +484,9 @@ Ember's window code is in `gui/frontend/src/ember`, so that its side chats are b
 The rest of the app imports it only from three entries, and a lint rule holds that: `@/ember` for
 what is drawn, `@/ember/state` for names and state (so that a store does not load what is drawn),
 and `@/ember/testing` for a test's fixtures. The daemon's side is `internal/store/ember`, with its
-handlers and verbs in their areas' packages like any store's.
+handlers and verbs in their areas' packages like any store's. What Ember adds to the settings (its
+page's icon, its reset, Enable Ember's flame, an editor) it registers when it loads
+(`src/ember/register.ts`), so that the settings do not import it.
 
 The app still knows Ember in these places. Each is something the side chats change, so each is
 left as it is until they are designed, and their design starts from this list:

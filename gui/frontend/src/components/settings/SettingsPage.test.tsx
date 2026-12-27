@@ -20,6 +20,8 @@ vi.mock("@/api/memory", async (orig) => ({
 vi.mock("@/stores/settings", async (orig) => ({ ...(await orig<typeof import("@/stores/settings")>()), saveSettings: save.fn }));
 
 const { SettingsSheet } = await import("./SettingsSheet");
+// Ember adds its page's flame, its reset and its editors when it loads, as the app does.
+await import("@/ember");
 const { TooltipProvider } = await import("@/components/ui/tooltip");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useSettingsPrefsStore } = await import("@/stores/settingsPrefs");

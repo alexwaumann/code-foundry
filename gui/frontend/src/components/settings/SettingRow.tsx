@@ -2,12 +2,10 @@ import type { ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingFieldView } from "@/api/settings";
-import { SettingFlame } from "@/ember";
-import { EMBER_ENABLED } from "@/ember/state";
 import { Tip } from "@/components/ui/tooltip";
 import { MatchedOptions, PickedOption } from "./EnumOptions";
 import { Highlight } from "./Highlight";
-import { keyDescriptions, keyDescriptionTails, keyEditors, keyHeld, keyTitleChips, tallKeyEditors } from "./keyEditors";
+import { keyDescriptions, keyDescriptionTails, keyEditors, keyHeld, keyMarks, keyTitleChips, tallKeyEditors } from "./keyEditors";
 import { displayValue, explainedOptions } from "./model";
 import { useSettingField } from "./useSettingField";
 
@@ -100,7 +98,7 @@ export interface SettingRowProps {
 /** One field in a section card: title, description, restart hint, editor, inline error, reset. */
 export function SettingRow({ field, className, crumb, words, indent = false, dimmed = false, note }: SettingRowProps) {
   const state = useSettingField(field);
-  const ember = !words && field.key === EMBER_ENABLED;
+  const Mark = words ? undefined : keyMarks[field.key];
   const TitleChip = keyTitleChips[field.key];
   const DescriptionTail = keyDescriptionTails[field.key];
   const Description = words ? undefined : keyDescriptions[field.key];
@@ -110,7 +108,7 @@ export function SettingRow({ field, className, crumb, words, indent = false, dim
     <div
       className={cn(
         "relative grid grid-cols-[minmax(0,1fr)_18rem] gap-x-6 gap-y-1 px-4 py-3",
-        ember && "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3",
+        Mark && "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3",
         tallKeyEditors.has(field.key) ? "items-start" : "items-center",
         // The hairline from the parent row down to this one, ending in a short elbow.
         indent &&
@@ -121,7 +119,7 @@ export function SettingRow({ field, className, crumb, words, indent = false, dim
       data-modified={state.modified || undefined}
       data-dimmed={dimmed || undefined}
     >
-      {ember && <SettingFlame enabled={state.value === "true"} />}
+      {Mark && <Mark value={state.value} />}
       <div className="min-w-0">
         <div className={cn(dimmed && "opacity-45")}>
           {crumb}
