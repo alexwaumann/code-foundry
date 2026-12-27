@@ -35,6 +35,25 @@ func TestScriptCarriesWhatActionsTake(t *testing.T) {
 	}
 }
 
+// A page's client lets the actions that carry a file's contents carry what the daemon takes of
+// them: the script names each, after what they take.
+func TestScriptCarriesWhatFilesTake(t *testing.T) {
+	_, rest, _ := strings.Cut(string(Script()), ";\n")
+	head, _, ok := strings.Cut(rest, ";\n")
+	object, found := strings.CutPrefix(head, "window.__cfCarries = ")
+	if !ok || !found {
+		t.Fatalf("the script goes on %.80q, want window.__cfCarries", head)
+	}
+	var got map[string]int
+	if err := json.Unmarshal([]byte(object), &got); err != nil {
+		t.Fatalf("window.__cfCarries: %v", err)
+	}
+	want := map[string]int{"file.edit": pageapi.CarriedArgs, "file.write": pageapi.CarriedArgs}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("window.__cfCarries = %v, want %v", got, want)
+	}
+}
+
 func TestLoads(t *testing.T) {
 	for document, want := range map[string]Loaded{
 		`<script src="/cf/v1/bridge.js"></script>`:                                    {Loaded: true},

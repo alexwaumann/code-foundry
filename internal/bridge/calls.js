@@ -13,7 +13,8 @@
   var KB = 1024;
   var limits = {
     readArgs: 8 * KB, // the arguments of a read or a watch, in UTF-8 bytes of JSON
-    // Those of an action: room for every one, as the daemon holds each to what it declares.
+    // Those of an action: room for every one, as the daemon holds each to what it declares; one
+    // that carries a file's contents has its own (carries).
     invokeArgs: 392 * KB,
     readMs: 16000, // how long a read may take at the app, which gives up by itself after 15 s
     invokeMs: 125000, // the app bounds its questions and each call by itself before that
@@ -35,6 +36,18 @@
   // (internal/bridge), the app for its own pages (pageCalls.ts).
   var takes = window.__cfTakes || {};
   delete window.__cfTakes;
+
+  // The actions that carry a file's contents, file.edit and file.write: how many bytes of JSON
+  // each call of one carries, in place of invokeArgs (pageapi's Operation.SentLimit). They come
+  // the same way.
+  var carries = window.__cfCarries || {};
+  delete window.__cfCarries;
+
+  // How many bytes of JSON the arguments of an action of that name may take.
+  function invokeArgs(name) {
+    var c = Object.prototype.hasOwnProperty.call(carries, name) ? carries[name] : 0;
+    return typeof c === "number" && c > limits.invokeArgs ? c : limits.invokeArgs;
+  }
 
   // How long a page waits for the app's answer to an action: invokeMs, and as much longer as the
   // action takes longer than callMs.
@@ -260,6 +273,7 @@
   window.__cfCalls = {
     limits: limits,
     invokeMs: invokeMs,
+    invokeArgs: invokeArgs,
     failure: failure,
     cancelled: cancelled,
     timedOut: timedOut,

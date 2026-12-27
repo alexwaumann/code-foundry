@@ -157,7 +157,10 @@ it("marks input independently of plugin fields and limits the serialized envelop
   expect(native).not.toHaveBeenCalled();
   send({ type: "cf:view:draft", state, input: true });
   expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
+  // An action has room for file.edit's 1 MiB of text however JSON escapes it, and no more.
   send({ type: "cf:view:invoke", state: state.repeat(25) });
+  expect(native).toHaveBeenCalled();
+  send({ type: "cf:view:invoke", state: "x".repeat(6 * 1024 * 1024 + 16 * 1024) });
   expect(native).not.toHaveBeenCalled();
 });
 

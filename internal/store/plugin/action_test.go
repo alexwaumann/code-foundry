@@ -1,7 +1,9 @@
 package plugin_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -314,9 +317,10 @@ func TestActionPanics(t *testing.T) {
 	}
 }
 
-// An action that carries a file's contents is held to what the call carries as it is sent, and
-// not to the worst that JSON's escapes could make of its text: a page's Export of a CSV of some
-// hundred KiB reaches the command whole.
+// An action that carries a file's contents is held to what such a call carries as it is sent,
+// which is the 1 MiB that the app writes at once however JSON escapes it: a page's Export of a
+// CSV, 1 MiB of bytes in base64, or 1 MiB of control characters reaches the command whole, which
+// holds the text to its own size.
 func TestCarryingActionLimit(t *testing.T) {
 	var got []string
 	e := newEnv(t, func(o *plugin.Options) {
@@ -339,15 +343,22 @@ func TestCarryingActionLimit(t *testing.T) {
 	for i := 0; csv.Len() < 200<<10; i++ {
 		fmt.Fprintf(&csv, "%d,\"Café, Zürich\",\"say \"\"hi\"\"\",\t%d\n", i, i*7)
 	}
-	contents := strings.Repeat("QUJD", (pageapi.SentArgs-1024)/4) // about 290 KiB of bytes
+	// What file.write and file.edit take, whatever JSON makes of it.
+	for _, most := range []int{command.MaxWriteBytes, unsaved.MaxText} {
+		if pageapi.SharedArgs+6*most > pageapi.CarriedArgs {
+			t.Errorf("a call carries %d bytes, too few for %d bytes of text", pageapi.CarriedArgs, most)
+		}
+	}
+	contents := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0xff}, command.MaxWriteBytes))
 	for _, tc := range []struct {
 		name string
 		args map[string]string
 		want string
 	}{
 		{"a CSV of 200 KiB", map[string]string{"path": "/wt/rows.csv", "text": csv.String()}, ""},
-		{"bytes in base64", map[string]string{"path": "/wt/rows.bin", "contents": contents}, ""},
-		{"past what a call carries", map[string]string{"path": "/wt/rows.csv", "text": strings.Repeat("x", pageapi.SentArgs)}, "at most 392 KiB"},
+		{"1 MiB of bytes in base64", map[string]string{"path": "/wt/rows.bin", "contents": contents}, ""},
+		{"1 MiB that JSON escapes to six bytes each", map[string]string{"path": "/wt/bell.txt", "text": strings.Repeat("\a", command.MaxWriteBytes)}, ""},
+		{"past what a call carries", map[string]string{"path": "/wt/rows.csv", "text": strings.Repeat("x", pageapi.CarriedArgs)}, "at most 6152 KiB"},
 	} {
 		raw, err := json.Marshal(tc.args)
 		if err != nil {

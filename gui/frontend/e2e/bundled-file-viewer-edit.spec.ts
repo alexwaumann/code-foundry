@@ -154,6 +154,24 @@ test("Dismiss ends a request and leaves the editor; a file to make opens empty a
   expect(await disk(made)).toBe("KEY=");
 });
 
+test("a file past what other calls carry: what is typed in it is handed in and saved whole", async ({ page }) => {
+  // About 800 KiB, with tabs and quotes, which JSON escapes: twice what any other call carries.
+  const rows = Array.from({ length: 5000 }, (_, i) => `"row ${String(i)}"\t${"x".repeat(150)}\n`).join("");
+  const big = `${CF}/rows.tsv`;
+  await mockPost(`fs/write?path=${encodeURIComponent(big)}`, rows);
+  await opened(page);
+  await fromThread("file.open", { path: big });
+  await viewer(page).getByRole("button", { name: "Edit", exact: true }).click();
+  await typeAt(page, 1, " # one");
+  await expect(status(page)).toHaveText("Unsaved");
+  const typed = rows.replace("\n", " # one\n");
+  await expect.poll(async () => (await invocations()).some((i) => i.name === "file.edit" && i.args.text === typed)).toBe(true);
+  await expect(dot(page, "rows.tsv")).toBeVisible();
+  await page.keyboard.press("Meta+s");
+  await expect(status(page)).toHaveText("Editing");
+  expect(await disk(big)).toBe(typed);
+});
+
 test("a file changed on disk under the text: Overwrite writes the text over it", async ({ page }) => {
   await typed(page);
   await writeDisk(FILE, "port = 3\n");

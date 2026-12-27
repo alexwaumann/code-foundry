@@ -953,7 +953,7 @@
     },
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").InvokeOptions} [options] */
     invoke(name, given, options) {
-      const { args, failure: wrong } = common.checked(name, given, options, limits.invokeArgs);
+      const { args, failure: wrong } = common.checked(name, given, options, common.invokeArgs(name));
       return wrong ? Promise.resolve(refused(name, wrong)) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
     },
     /** @param {string} name @param {object} input @param {CallOptions} [options] */

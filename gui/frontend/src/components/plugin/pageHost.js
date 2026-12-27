@@ -57,8 +57,10 @@
   // UTF-8 limits and verify each operation against the current binding.
   /** @param {RequestEnvelope} data */
   function messageLimit(data) {
-    // Room for the largest action. The daemon knows what each one may have.
-    if (data.type === "cf:view:dialog" || data.type === "cf:view:invoke") return 400 * 1024;
+    // Room for the largest action: file.edit's and file.write's 1 MiB of text, however JSON
+    // escapes it (pageapi.CarriedArgs). The page's client and the daemon know what each one may have.
+    if (data.type === "cf:view:invoke") return 6 * 1024 * 1024 + 16 * 1024;
+    if (data.type === "cf:view:dialog") return 400 * 1024;
     if (data.type === "cf:view:draft") return 808 * 1024;
     // A 1 MiB body grows when its control characters are escaped.
     if (data.type === "cf:view:fetch") return 8 * 1024 * 1024;

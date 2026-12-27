@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CALLS from "../../../../../internal/bridge/calls.js?raw";
 import BRIDGE from "../../../../../internal/bridge/bridge.js?raw";
 import type { PageResult } from "@/pagelib/result";
-import { pageClient, pageTakes } from "./pageCalls";
+import { pageCarries, pageClient, pageTakes } from "./pageCalls";
 import { testPageChannel } from "./testPageChannel";
 
 /*
@@ -29,7 +29,7 @@ interface Page {
 }
 
 const NONCE = "n0nce";
-const reads = ["pr.get", "pr.list"], actions = ["pr.close", "project.add", "tab.close"];
+const reads = ["pr.get", "pr.list"], actions = ["pr.close", "project.add", "tab.close", "file.edit", "file.write"];
 
 function framed(): Page {
   const posted: Record<string, unknown>[] = [];
@@ -41,7 +41,7 @@ function framed(): Page {
   };
   const document = { body: null, documentElement: null, querySelector: () => null, addEventListener: () => {} };
   // oxlint-disable-next-line typescript/no-implied-eval
-  const run = new Function("window", "navigator", "document", "location", pageTakes + CALLS + BRIDGE) as (...globals: unknown[]) => void;
+  const run = new Function("window", "navigator", "document", "location", pageTakes + pageCarries + CALLS + BRIDGE) as (...globals: unknown[]) => void;
   run(window, { userActivation: { isActive: true } }, document, { search: `?cf-nonce=${NONCE}`, hash: "" });
   const say = (data: object) => { hear({ source: parent, data }); };
   say({ type: "cf:ready", cf: 1, thread: null, verbs: [], actions, storage: {}, refusal: "" });
@@ -117,6 +117,17 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     void cf.invoke("pr.close", { text });
     await settled();
     expect([sent("read").length, sent("invoke").length]).toEqual([0, 1]);
+  });
+
+  it("lets file.edit and file.write carry the 1 MiB the app edits however JSON escapes it, and any other action 392 KiB", async () => {
+    const { cf, sent } = open();
+    const bells = "\u0007".repeat(1024 * 1024);
+    void cf.invoke("file.edit", { path: "a.txt", text: bells });
+    void cf.invoke("file.write", { path: "a.txt", text: bells });
+    await expect(cf.invoke("file.write", { path: "a.txt", text: bells + "\u0007".repeat(2048) })).resolves.toMatchObject({ ok: false, code: "invalid", error: "the arguments of file.write exceed 6152 KiB" });
+    await expect(cf.invoke("pr.close", { text: "x".repeat(392 * 1024) })).resolves.toMatchObject({ ok: false, code: "invalid", error: "the arguments of pr.close exceed 392 KiB" });
+    await settled();
+    expect(sent("invoke").map(c => c.name)).toEqual(["file.edit", "file.write"]);
   });
 
   it.each([

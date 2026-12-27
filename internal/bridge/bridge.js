@@ -318,7 +318,7 @@
   function invoke(name, args, options) {
     var gesture = inGesture();
     var label = callName("cf.invoke", name);
-    var call = calls.checked(name, args, options, limits.invokeArgs);
+    var call = calls.checked(name, args, options, calls.invokeArgs(name));
     if (call.failure) return Promise.resolve(refused(label, call.failure));
     options = options || {};
     var msg = { type: "cf:invoke", id: "", name: name, args: call.args };

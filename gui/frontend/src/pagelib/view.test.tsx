@@ -481,14 +481,19 @@ describe("the plugin SDK and injected client", () => {
   it("sends the largest arguments an action declares and stops what the native relay would drop", async () => {
     const { view, deliver, counts } = await loadSDK();
     const largest = Math.max(...[...pageOperations.values()].filter(op => op.kind !== "read").map(op => op.argsLimit));
-    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], theme: {} });
-    const args = { repo: "org/repo", number: 7, head: "a".repeat(40), verdict: "comment", body: "" } as const;
-    const body = "x".repeat(largest - JSON.stringify(args).length);
-    const submit = view.invoke("pr.review", { ...args, body });
+    // A file's contents (file.edit, file.write) take the most; every other action keeps its own limit.
+    expect(pageOperations.get("file.edit")?.argsLimit).toBe(largest);
+    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["file.edit", "pr.review"], actions: [], theme: {} });
+    const args = { path: "/w/a.txt", text: "" };
+    const text = "x".repeat(largest - JSON.stringify(args).length);
+    const submit = view.invoke("file.edit", { ...args, text });
     expect(counts("invoke")).toBe(1);
     deliver("response", { id: 1, result: { ok: true } });
     expect((await submit).ok).toBe(true);
-    expect(await view.invoke("pr.review", { ...args, body: body + "x" })).toMatchObject({ ok: false, code: "invalid" });
+    expect(await view.invoke("file.edit", { ...args, text: text + "x" })).toMatchObject({ ok: false, code: "invalid" });
+    const review = { repo: "org/repo", number: 7, head: "a".repeat(40), verdict: "comment", body: "" } as const;
+    const over = (pageOperations.get("pr.review")?.argsLimit ?? 0) - JSON.stringify(review).length + 1;
+    expect(await view.invoke("pr.review", { ...review, body: "x".repeat(over) })).toMatchObject({ ok: false, code: "invalid" });
     expect(counts("invoke")).toBe(1);
   });
 

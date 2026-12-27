@@ -39,7 +39,7 @@ var (
 	//go:embed bridge.js
 	client []byte
 
-	script   = slices.Concat(takes(), calls, client)
+	script   = slices.Concat(takes(), carries(), calls, client)
 	outdated = slices.Concat([]byte("window.__cfOutdated = true;\n"), script)
 )
 
@@ -53,6 +53,19 @@ func takes() []byte {
 		}
 	}
 	return []byte("window.__cfTakes = {" + strings.Join(each, ", ") + "};\n")
+}
+
+// carries is what calls.js finds in front of it too: the actions that carry a file's contents,
+// and how many bytes of JSON each call of one carries (pageapi.Operation.SentLimit). Any other
+// call carries pageapi.SentArgs.
+func carries() []byte {
+	var each []string
+	for _, op := range pageapi.Operations() {
+		if s := op.SentLimit(); s > 0 {
+			each = append(each, strconv.Quote(op.Name)+": "+strconv.Itoa(s))
+		}
+	}
+	return []byte("window.__cfCarries = {" + strings.Join(each, ", ") + "};\n")
 }
 
 // loads is the address of the script for any contract, or the one from before there was a number.

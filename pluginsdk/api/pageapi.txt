@@ -4395,6 +4395,7 @@ var WorktreeNew = action[WorktreeNewArgs, *Worktree]("worktree.new", AnyPage)
 Action
 AnyPage
 CallTime
+CarriedArgs
 Enum
 ErrorCode.Retried
 Field
