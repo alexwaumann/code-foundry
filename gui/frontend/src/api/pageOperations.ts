@@ -31,6 +31,8 @@ export interface PageOperation {
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
+  /** Of an action that carries a file's contents: the most bytes of JSON its call carries, which is its argsLimit, past what a page's bridge passes on of any other call. */
+  sentLimit?: number;
   /** Of an action or a navigation: the watchable reads that it can change, which the result of one waits for. */
   changes?: readonly string[];
 }
@@ -469,7 +471,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       text: { type: "string", required: true },
       etag: { type: "string", required: false },
     },
-    argsLimit: 401408,
+    argsLimit: 6299648,
+    sentLimit: 6299648,
     changes: ["file.stat"],
   }],
   ["file.goto", {
@@ -584,7 +587,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       tell: { type: "string", required: false },
       saved: { type: "boolean", required: false },
     },
-    argsLimit: 401408,
+    argsLimit: 6299648,
+    sentLimit: 6299648,
     changes: ["file.stat", "worktree.list"],
   }],
   ["git.branch.delete", {

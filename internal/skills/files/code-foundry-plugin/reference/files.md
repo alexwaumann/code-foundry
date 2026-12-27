@@ -205,8 +205,8 @@ saveButton.onclick = async () => {
 }
 ```
 
-- `text`, or `contents` in base64 for bytes: one of the two. A page sends at most 392 KiB of
-  JSON in one call: about that much plain text, or 290 KiB of bytes. The CLI writes up to 1 MiB.
+- `text`, or `contents` in base64 for bytes: one of the two, up to 1 MiB, as the CLI writes. The
+  call carries that much however JSON escapes it.
 - A file that is there is replaced only with its `etag` from "file.stat" or "file.read", and
   only while it still has that one. Otherwise nothing is written and the code is `changed`:
   `error` has the etag the file has now. Read the file again before you pass it, or you write
@@ -295,7 +295,7 @@ discardButton.onclick = () => {
 
 - Hand the text in a moment after typing stops. Unlike every other action, "file.edit" needs no
   click or key press just before; without one, it lets no other action follow it. Each hand-in
-  replaces the last. A call takes at most 392 KiB of JSON.
+  replaces the last. The text may be up to 1 MiB, however JSON escapes it.
 - A text that is the file's, as it was where the user began, holds nothing, and lets go of what
   the view held: the tab has no dot. Only that version counts. Over a file that changed on disk
   since, the text is held, even when it is what the file is now.

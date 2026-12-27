@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CALLS from "../../../../internal/bridge/calls.js?raw";
 import BRIDGE from "../../../../internal/bridge/bridge.js?raw";
 import { BRIDGE_LIMITS, parsePageMessage } from "./bridge";
+import { pageOperations } from "@/api/pageOperations";
 
 const SRC = CALLS + BRIDGE;
 
@@ -54,6 +55,7 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
   };
   // What the daemon puts in front of the script at /cf/bridge.js.
   if (opts.outdated) win.__cfOutdated = true;
+  win.__cfCarries = Object.fromEntries([...pageOperations].flatMap(([name, op]) => op.sentLimit ? [[name, op.sentLimit]] : []));
   win.parent = opts.embedded === false ? win : parent;
   if (opts.navigation) win.navigation = opts.navigation;
   if (opts.origin !== undefined) win.origin = opts.origin;
@@ -1091,7 +1093,15 @@ describe("bridge.js: cf.invoke", () => {
     const [m] = h.sent("cf:invoke");
     expect(m?.args).toEqual({ path: "rows.csv", base: "/wt", text: csv });
     expect(parsePageMessage(m)).toMatchObject({ kind: "invoke", name: "file.write", args: { text: csv } });
-    await expect(h.cf.invoke("file.write", { path: "rows.csv", base: "/wt", text: "x".repeat(392 * 1024) })).resolves.toEqual({ ok: false, code: "invalid", error: "the arguments of file.write exceed 392 KiB" });
+    // 1 MiB, the most it writes, however JSON escapes it; and no more.
+    const bells = "\u0007".repeat(1024 * 1024);
+    void h.cf.invoke("file.write", { path: "bell.txt", base: "/wt", text: bells });
+    await flush();
+    expect(parsePageMessage(h.sent("cf:invoke")[1])).toMatchObject({ kind: "invoke", name: "file.write", args: { text: bells } });
+    await expect(h.cf.invoke("file.write", { path: "rows.csv", base: "/wt", text: "x".repeat(6 * 1024 * 1024 + 8 * 1024) })).resolves.toEqual({ ok: false, code: "invalid", error: "the arguments of file.write exceed 6152 KiB" });
+    // Another action carries what any call does.
+    await expect(h.cf.invoke("pr.comment", { body: "x".repeat(392 * 1024) })).resolves.toEqual({ ok: false, code: "invalid", error: "the arguments of pr.comment exceed 392 KiB" });
+    expect(parsePageMessage({ cf: 1, type: "cf:invoke", id: 9, name: "pr.comment", args: { body: "x".repeat(BRIDGE_LIMITS.invokeArgsChars) } })).toMatchObject({ kind: "bad", message: "cf:invoke args are too large" });
   });
 
   it("needs a click, but lets the app say that a name is no action", async () => {

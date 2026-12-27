@@ -228,9 +228,9 @@ in its watch. Any other caller gets the error for what it left out.
 | `file.write` | **path**, base, text or contents, etag, create, save-as | Write a file. Without text, save what is held. Refused if the file changed since. With `save-as`, the user picks the place in the Mac's save dialog. Asks nothing, wherever it is. | `file.export` |
 
 Built so far: `file.write` with `text` or `contents`. A file that is there is replaced only with its etag, and
-without one the error has the etag it has now. A page or a view sends at most 392 KiB of JSON in one call, what the
-relay carries of any: about that much plain text, or 290 KiB of bytes in base64. Its text is held to the call as it
-is sent, not to the worst that JSON's escapes could make of it. The CLI and threads write 1 MiB.
+without one the error has the etag it has now. A page or a view writes up to 1 MiB too, as the CLI and threads do:
+`file.write` and `file.edit` carry that much in one call however JSON escapes it (`pageapi.CarriedArgs`), and the
+command holds the text to its 1 MiB. Any other call carries at most 392 KiB of JSON.
 
 The daemon holds the unsaved text: one per file, by where its links lead, in memory only, at most 1 MiB of it and
 64 MiB in all. It is the user's, so `file.edit`, `file.unsaved`, `file.discard` and `file.write` without text are

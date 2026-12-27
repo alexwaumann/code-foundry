@@ -220,10 +220,10 @@ func action[A, R any](name string, needs Needs, c changed, doc string, more ...f
 	return ActionOp[A, R]{declare[A, R](op)}
 }
 
-// carryingAction is action for one that carries a file's contents: its call takes what one call
-// carries (SentLimit).
+// carryingAction is action for one that carries a file's contents: its call takes what such a
+// call carries (CarriedArgs, SentLimit).
 func carryingAction[A, R any](name string, needs Needs, c changed, doc string, more ...func(*Operation)) ActionOp[A, R] {
-	return action[A, R](name, needs, c, doc, append([]func(*Operation){func(op *Operation) { op.sent = SentArgs }}, more...)...)
+	return action[A, R](name, needs, c, doc, append([]func(*Operation){func(op *Operation) { op.sent = CarriedArgs }}, more...)...)
 }
 
 func navigation[A, R any](name string, needs Needs, c changed, doc string) NavigationOp[A, R] {
@@ -285,10 +285,16 @@ func (o Operation) arguments(thread bool) []Field {
 // a Max is not among them. Outside the promise: only the app uses it.
 const SharedArgs = 8 << 10
 
-// SentArgs is the most bytes of JSON that one call's arguments take as they are sent: what the
-// app's relay carries of a request (internal/wstunnel) and a page's bridge passes on. Outside the
-// promise: only the app uses it.
+// SentArgs is the most bytes of JSON that one call's arguments take as they are sent: what a
+// page's bridge passes on of any call but one that carries a file's contents (CarriedArgs).
+// Outside the promise: only the app uses it.
 const SentArgs = 392 << 10
+
+// CarriedArgs is the most bytes of JSON that the arguments of an action that carries a file's
+// contents take (file.edit, file.write): the 1 MiB that the app edits and writes at once, however
+// JSON escapes it (a character takes up to six, \u0007), and SharedArgs for the rest. The action
+// holds the text itself to that 1 MiB. Outside the promise: only the app uses it.
+const CarriedArgs = SharedArgs + 6<<20
 
 // ArgsLimit is how many bytes of JSON the operation's arguments may have at most: SharedArgs,
 // and the longest of each text that has a Max. A character takes up to six (\u0007). An action
@@ -326,7 +332,7 @@ func takes(d time.Duration) func(*Operation) {
 }
 
 // SentLimit is, for an action that carries a file's contents, how many bytes of JSON its
-// arguments may have together as they are sent, and 0 for any other. Its texts have no Max: what
+// arguments may have together as they are sent (CarriedArgs), and 0 for any other. Its texts have no Max: what
 // counts is the call, and not the worst that JSON's escapes could make of each text, so that a
 // page writes as much plain text at once as the call carries. Outside the promise: only the app
 // uses it.

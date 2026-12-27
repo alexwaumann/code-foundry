@@ -59,9 +59,8 @@ const Prefix = "/stream/"
 const (
 	// readLimit caps each client message but the request's body.
 	readLimit = 64 << 10
-	// bodyLimit caps the body. Most requests that open a stream are small, but a trusted HTML
-	// file's action is one of them and carries its text: a comment or a file.write has up to
-	// 392 KiB of JSON (pageapi's ArgsLimit).
+	// bodyLimit caps the body. The requests that open a stream are small: an action, which may
+	// carry a file's text (pageapi.CarriedArgs), is a unary call and never comes this way.
 	bodyLimit = 512 << 10
 	// bigBuffer is the most a response keeps between messages: a thread's snapshot can be
 	// tens of megabytes, and the stream it opens may then stay idle for hours.

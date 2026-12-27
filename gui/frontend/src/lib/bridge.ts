@@ -84,7 +84,7 @@ export const BRIDGE_LIMITS = {
   messageChars: 256 * 1024,
   /** The JSON of a read's or a watch's arguments (bridge.js says so first, in bytes). */
   resourceArgsChars: 8 * 1024,
-  /** The JSON of an action's. */
+  /** The JSON of an action's, but one that carries a file's contents, which has its sentLimit. */
   invokeArgsChars: 392 * 1024,
   /** A cf:fetch's url, method, headers and body: a 1 MiB body and some. */
   fetchChars: 1024 * 1024 + 64 * 1024,
@@ -196,7 +196,7 @@ function parseInvoke(id: CallId, m: Record<string, unknown>): PageMessage {
   if (typeof m.name !== "string" || m.name === "") return bad("cf:invoke needs a name");
   const args = m.args ?? {};
   if (typeof args !== "object" || Array.isArray(args)) return bad("cf:invoke args must be an object");
-  if (JSON.stringify(args).length > BRIDGE_LIMITS.invokeArgsChars) return bad("cf:invoke args are too large");
+  if (JSON.stringify(args).length > (pageOperations.get(m.name)?.sentLimit ?? BRIDGE_LIMITS.invokeArgsChars)) return bad("cf:invoke args are too large");
   return { kind: "invoke", id, name: m.name, args, ...(m.yes === true && { yes: true }) };
 }
 

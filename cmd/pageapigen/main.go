@@ -314,6 +314,8 @@ export interface PageOperation {
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
+  /** Of an action that carries a file's contents: the most bytes of JSON its call carries, which is its argsLimit, past what a page's bridge passes on of any other call. */
+  sentLimit?: number;
   /** Of an action or a navigation: the watchable reads that it can change, which the result of one waits for. */
   changes?: readonly string[];
 }
@@ -352,6 +354,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 			b.WriteString("\n    ")
 		}
 		fmt.Fprintf(&b, "},\n    argsLimit: %d,\n", op.ArgsLimit())
+		if s := op.SentLimit(); s > 0 {
+			fmt.Fprintf(&b, "    sentLimit: %d,\n", s)
+		}
 		if op.Kind != pageapi.Read {
 			names := make([]string, 0, len(op.Changes()))
 			for _, name := range op.Changes() {
