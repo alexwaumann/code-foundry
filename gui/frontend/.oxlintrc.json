@@ -238,10 +238,10 @@
             "patterns": [
               {
                 "group": [
-                  "@/gen/*",
-                  "**/gen/*"
+                  "@/gen/**",
+                  "**/gen/**"
                 ],
-                "message": "Import generated protobuf types only in src/api/."
+                "message": "Import generated protobuf types only in src/api/ (and src/ember/api/, Ember's own api layer): they map the wire to view models, so that a change in proto/ stops there. Use the view model, or export the enum or constant you need from src/api."
               },
               {
                 "group": [
@@ -303,16 +303,17 @@
             "patterns": [
               {
                 "group": [
-                  "@/gen/*",
-                  "**/gen/*"
+                  "@/gen/**",
+                  "**/gen/**"
                 ],
-                "message": "Import generated protobuf types only in src/api/."
+                "message": "Import generated protobuf types only in src/api/ (and src/ember/api/, Ember's own api layer): they map the wire to view models, so that a change in proto/ stops there. Use the view model, or export the enum or constant you need from src/api."
               }
             ]
           }
         ]
       }
     },
+    // Ember's api layer, like src/api: it maps Ember's generated types to view models.
     {
       "files": [
         "src/ember/api/**/*.{ts,tsx}"
@@ -325,6 +326,58 @@
               {
                 "name": "cn",
                 "message": "Import cn from @/lib/utils."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // Tests and their fixtures may import generated types: they build what the daemon sends (a
+    // reply, an event, a refusal's detail) to feed a fake transport or to test a mapping in src/api.
+    {
+      "files": [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "cn",
+                "message": "Import cn from @/lib/utils: it knows the design tokens (src/design/tokens.ts)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@/ember/**",
+                  "**/ember/**",
+                  "!@/ember/state",
+                  "!@/ember/testing"
+                ],
+                "message": "Import Ember from @/ember (what is drawn), @/ember/state (names and state) or @/ember/testing (a test's fixtures): the rest of src/ember is Ember's own, so that its side chats are built in one place. Export what you need from the entry that fits."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    // The same inside Ember, whose own files it may import.
+    {
+      "files": [
+        "src/ember/**/*.test.{ts,tsx}",
+        "src/ember/test/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "cn",
+                "message": "Import cn from @/lib/utils: it knows the design tokens (src/design/tokens.ts)."
               }
             ]
           }
