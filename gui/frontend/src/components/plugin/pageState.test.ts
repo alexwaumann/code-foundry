@@ -38,3 +38,12 @@ it("takes a page's state from its view while no write of it can be missing there
   // A stream that opened after it has it.
   expect(viewPreferences(id, { state: '{"order":[2,1]}', shared: "", since: performance.now() })).toEqual({ state: { order: [2, 1] } });
 });
+
+it("takes a binding that no longer has its own write time for written as late as the newest one dropped", async () => {
+  vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+  const before = performance.now();
+  // One more binding than are remembered: the first one's time is dropped.
+  for (let i = 0; i <= 256; i++) await savePreferences("demo/main/global", `evicted-${String(i)}`, "{}");
+  expect(viewPreferences("evicted-0", { state: '{"order":[1]}', shared: "", since: before })).toBeUndefined();
+  expect(viewPreferences("evicted-0", { state: '{"order":[1]}', shared: "", since: performance.now() })).toEqual({ state: { order: [1] } });
+});

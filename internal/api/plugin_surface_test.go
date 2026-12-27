@@ -673,23 +673,24 @@ func TestRequestPageBackend(t *testing.T) {
 	}
 }
 
-// A view that the window gets on Open has what Store would answer for its binding as it is sent:
-// the state saved after an earlier view is in the next one. The CLI's views have none, and a read
-// that fails leaves them out, for the page's Store to say why.
+// The first view that the window gets on Open has what Store would answer for its binding as it
+// is sent, and a later one only when its binding changes: the page took them at mount. The CLI's
+// views have none, and a read that fails leaves them out, for the page's Store to say why.
 func TestAViewHasItsPagesPreferences(t *testing.T) {
 	h, surfaces, _ := newSurfaceServer(t)
 	const key = "hello/main/thread:s-1"
 	state, fail := `{"order":[1]}`, false
 	surfaces.Preferences = func(instance, id string, _ *string) (string, error) {
-		if instance != key || id != "binding" || fail {
+		if instance != key || fail {
 			return "", plugin.ErrFailedPrecondition
 		}
-		return state, nil
+		return id + " " + state, nil
 	}
 	surfaces.Shared = func(instance, id string, _ *string) (string, error) {
 		return `{"wrap":true}`, nil
 	}
 	surfaces.Available["hello/main"] = true
+	bindings := []string{"binding", "binding", "other"}
 	views := func(c codefoundryv1connect.PageServiceClient, next func(n int)) []string {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
@@ -702,9 +703,9 @@ func TestAViewHasItsPagesPreferences(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 		var got []string
-		for n := 1; n <= 2; n++ {
+		for n, id := range bindings {
 			next(n)
-			surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: uint64(n), PreferencesID: "binding", JSON: []byte(`{"key":"runs"}`)}})
+			surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: uint64(n + 1), PreferencesID: id, JSON: []byte(`{"key":"runs"}`)}})
 			for stream.Receive() {
 				if v := stream.Msg().GetPlugin().GetView(); v != nil {
 					p := v.GetPreferences()
@@ -720,13 +721,13 @@ func TestAViewHasItsPagesPreferences(t *testing.T) {
 			state = `{"order":[2,1]}`
 		}
 	})
-	if want := []string{`true {"order":[1]} {"wrap":true}`, `true {"order":[2,1]} {"wrap":true}`}; !slices.Equal(got, want) {
+	if want := []string{`true binding {"order":[1]} {"wrap":true}`, "false  ", `true other {"order":[2,1]} {"wrap":true}`}; !slices.Equal(got, want) {
 		t.Errorf("the window's views: %q, want %q", got, want)
 	}
-	if got := views(surfaceViews(t, h), func(int) {}); !slices.Equal(got, []string{"false  ", "false  "}) {
+	if got := views(surfaceViews(t, h), func(int) {}); !slices.Equal(got, []string{"false  ", "false  ", "false  "}) {
 		t.Errorf("the CLI's views: %q", got)
 	}
-	if got := views(pageBridge(t, h), func(n int) { fail = n == 2 }); !slices.Equal(got, []string{`true {"order":[2,1]} {"wrap":true}`, "false  "}) {
+	if got := views(pageBridge(t, h), func(n int) { fail = n == 0 }); !slices.Equal(got, []string{"false  ", "false  ", `true other {"order":[2,1]} {"wrap":true}`}) {
 		t.Errorf("after a failed read: %q", got)
 	}
 }

@@ -71,20 +71,16 @@ export function readingShared(instance: string): (json: string) => void {
   };
 }
 
-/** The last of a surface's records that a view brought, so that the same again changes nothing. */
-const brought = new Map<string, string>();
-
 /**
  * What a view brought of the surface's record (PluginPage.preferences), as readingShared takes a
  * read's answer: not when this window has changed the values since the view's stream opened, or
- * is saving them, since the daemon may have read them before that change reached it.
+ * is saving them, since the daemon may have read them before that change reached it. A stream
+ * brings them once, in its first view (SurfaceView.preferences), so none comes again to skip.
  */
 export function takeViewShared(instance: string, view: PagePreferencesView): void {
   const surface = surfaceOf(instance);
   const w = writes.get(surface);
   if (w && (w.busy || w.changedAt >= view.since || w.savedAt >= view.since)) return;
-  if (brought.get(surface) === view.shared && surface in useSharedStore.getState()) return;
-  brought.set(surface, view.shared);
   useSharedStore.setState({ [surface]: view.shared ? (JSON.parse(view.shared) as SharedValues) : NONE });
 }
 

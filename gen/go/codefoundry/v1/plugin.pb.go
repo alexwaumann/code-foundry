@@ -2344,7 +2344,8 @@ type SurfaceView struct {
 	PageJson string `protobuf:"bytes,8,opt,name=page_json,json=pageJson,proto3" json:"page_json,omitempty"`
 	// What PageService.Store would have answered for preferences_id as this view was sent, so that
 	// the page's first snapshot waits for no read. Only in a view the window gets on
-	// PageService.Open; absent when they could not be read: the page then asks Store, which says why.
+	// PageService.Open: the stream's first, and a later one whose preferences_id differs from the
+	// last that had them. Absent when they could not be read: the page then asks Store, which says why.
 	Preferences   *PagePreferences `protobuf:"bytes,9,opt,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

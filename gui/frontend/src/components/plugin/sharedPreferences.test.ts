@@ -105,3 +105,15 @@ it("takes what a view brought, unless this window changed the values after its s
   act(() => { takeViewShared(a, { state: "", shared: '{"split":"side"}', since: performance.now() }); });
   expect(result.current).toEqual({ split: "side" });
 });
+
+it("takes a later stream's record when it is what an earlier view brought, after this window changed it", async () => {
+  const { result } = renderHook(() => useSharedPreferences(a));
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  act(() => { void changeShared(a, "id-a", { wrap: false }); });
+  writes[0]?.done();
+  await settle();
+  expect(result.current).toEqual({ wrap: false });
+  // Another client put the record back as the first view had it: a stream opened since says so.
+  act(() => { takeViewShared(a, { state: "", shared: '{"wrap":true}', since: performance.now() }); });
+  expect(result.current).toEqual({ wrap: true });
+});

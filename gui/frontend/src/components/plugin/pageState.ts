@@ -67,6 +67,8 @@ useLayoutStore.subscribe((s, prev) => {
 const writing = new Map<string, { json: string; told: ((result: PageResult<null>) => void)[] }>();
 /** When the last write of each binding ended (performance.now()), however it went. */
 const wroteAt = new Map<string, number>();
+/** The newest time evicted from wroteAt: a binding not in it may have been written up to then. */
+let wroteFloor = -Infinity;
 
 /**
  * A page's preferences as its view brought them (PluginPage.preferences), when they are what Store
@@ -77,7 +79,7 @@ const wroteAt = new Map<string, number>();
 export function viewPreferences(id: string, view: PagePreferencesView | undefined): { state: unknown } | undefined {
   if (!view) return;
   const pending = writing.get(id)?.json;
-  if (pending === undefined && (wroteAt.get(id) ?? -Infinity) >= view.since) return;
+  if (pending === undefined && (wroteAt.get(id) ?? wroteFloor) >= view.since) return;
   const json = pending ?? view.state;
   return { state: json ? JSON.parse(json) as unknown : null };
 }
@@ -127,7 +129,11 @@ async function save(instance: string, id: string, write: { json: string; told: (
     }
     wroteAt.delete(id);
     wroteAt.set(id, performance.now());
-    if (wroteAt.size > 256) wroteAt.delete(wroteAt.keys().next().value ?? "");
+    if (wroteAt.size > 256) {
+      const [oldest, at] = wroteAt.entries().next().value ?? ["", -Infinity];
+      wroteAt.delete(oldest);
+      wroteFloor = Math.max(wroteFloor, at);
+    }
     // The next value has what this one had.
     if (!result.ok && write.json !== last) write.told.unshift(...told);
     else for (const tell of told) tell(result);

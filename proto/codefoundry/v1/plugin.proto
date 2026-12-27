@@ -417,7 +417,8 @@ message SurfaceView {
   string page_json = 8;
   // What PageService.Store would have answered for preferences_id as this view was sent, so that
   // the page's first snapshot waits for no read. Only in a view the window gets on
-  // PageService.Open; absent when they could not be read: the page then asks Store, which says why.
+  // PageService.Open: the stream's first, and a later one whose preferences_id differs from the
+  // last that had them. Absent when they could not be read: the page then asks Store, which says why.
   PagePreferences preferences = 9;
 }
 

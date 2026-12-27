@@ -903,17 +903,22 @@ function bump(name: string, by: number): void {
 }
 
 /** A plugin's view as PageService.Open sends it: without the files of the package that the window holds. */
-/** A surface's updates as PageService.Open sends them: a view to the window has its page's
- * preferences as Store would answer them now (`preferences`), and none when that read fails. */
+/** A surface's updates as PageService.Open sends them: the stream's first view to the window, and
+ * a later one whose binding changed, has its page's preferences as Store would answer them now
+ * (`preferences`), and none when that read fails. */
 async function* pluginView(updates: AsyncIterable<SurfaceUpdateInit>, held = "", preferences?: (instance: string, preferencesId: string) => { stateJson: string; sharedJson: string }) {
+  let sentFor = "";
   for await (const value of updates) {
     const v = value.update?.case === "view" ? value.update.value : undefined;
     const f = v?.frontend;
     let read: { stateJson: string; sharedJson: string } | undefined;
-    try {
-      read = v?.preferencesId && preferences ? preferences(v.instance ?? "", v.preferencesId) : undefined;
-    } catch {
-      read = undefined;
+    if (v?.preferencesId && preferences && v.preferencesId !== sentFor) {
+      sentFor = v.preferencesId;
+      try {
+        read = preferences(v.instance ?? "", v.preferencesId);
+      } catch {
+        read = undefined;
+      }
     }
     // A copy: the view is the instance's, which other streams send whole.
     const sent = v && ((f && held && f.packageSession === held) || read)
