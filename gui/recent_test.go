@@ -145,6 +145,80 @@ func TestPasteAgain(t *testing.T) {
 	}
 }
 
+// What was dictated from a password field, or into one, is never kept: not when it lands in another
+// app, and not when the hold was missed.
+func TestHoldKeepsNoPassword(t *testing.T) {
+	secret := func(apps ...frontApp) func(*fakeHoldOS) {
+		return func(f *fakeHoldOS) {
+			f.secret = map[int]bool{}
+			for _, a := range apps {
+				f.secret[a.PID] = true
+			}
+		}
+	}
+	goTo := func(app frontApp) func(*fakeHoldOS) { return func(f *fakeHoldOS) { f.front = app } }
+	release := func(r *holdRig) { r.s.event(flagsAt(500, 0)) }
+	missed := func(r *holdRig) { r.s.tapEnded() }
+	tests := []struct {
+		name                   string
+		start, during, landing []func(*fakeHoldOS)
+		taps                   bool // hands-free
+		end                    func(*holdRig)
+		want                   []string
+	}{
+		{name: "none anywhere", end: release, want: []string{"Said."}},
+		{name: "none anywhere, missed", end: missed, want: []string{"Said."}},
+		{name: "from one, another app by the time it lands", start: []func(*fakeHoldOS){secret(notesApp)}, landing: []func(*fakeHoldOS){goTo(mailApp)}, end: release},
+		{name: "from one, another app before the release", start: []func(*fakeHoldOS){secret(notesApp)}, during: []func(*fakeHoldOS){goTo(mailApp)}, end: release},
+		{name: "from one, which is gone since", start: []func(*fakeHoldOS){secret(notesApp)}, during: []func(*fakeHoldOS){secret()}, end: release},
+		{name: "one that got the keyboard meanwhile, another app by the time it lands", during: []func(*fakeHoldOS){secret(notesApp)}, landing: []func(*fakeHoldOS){goTo(mailApp)}, end: release},
+		{name: "one in the app in front at the release", during: []func(*fakeHoldOS){secret(mailApp), goTo(mailApp)}, landing: []func(*fakeHoldOS){goTo(notesApp)}, end: release},
+		{name: "one only where it lands", landing: []func(*fakeHoldOS){secret(notesApp)}, end: release},
+		{name: "one in another app, never in front", start: []func(*fakeHoldOS){secret(mailApp)}, end: release, want: []string{"Said."}},
+		{name: "missed, from one that is gone since", start: []func(*fakeHoldOS){secret(notesApp)}, during: []func(*fakeHoldOS){secret()}, end: missed},
+		{name: "missed, in another app than it began in", during: []func(*fakeHoldOS){secret(mailApp), goTo(mailApp)}, end: missed},
+		{name: "hands-free from one into another app", start: []func(*fakeHoldOS){secret(notesApp)}, during: []func(*fakeHoldOS){goTo(mailApp)}, taps: true, end: func(r *holdRig) {
+			for _, ev := range endingTap {
+				r.s.event(ev)
+			}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newHoldRig(t)
+			r.s.recent.setOn(true)
+			set := func(edits []func(*fakeHoldOS)) {
+				for _, edit := range edits {
+					r.os.set(edit)
+				}
+			}
+			set(tt.start)
+			r.conn.flushed = []string{"Said."}
+			r.s.update(holdUpdate{conn: r.conn, snap: handsFree(nil)})
+			presses := 1
+			if tt.taps {
+				presses = 2
+				r.doubleTap(t, "start system")
+			} else {
+				r.s.event(flagsAt(0, flagLeftAlt))
+			}
+			r.pump(t, "the app is asked at the press", func() bool {
+				asked := 0
+				r.os.set(func(f *fakeHoldOS) { asked = f.looked[notesApp.PID] })
+				return asked >= presses
+			})
+			set(tt.during)
+			tt.end(r)
+			r.wait(t)
+			set(tt.landing)
+			r.land()
+			if got := texts(r.s.recent); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("kept %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestComposerDictations(t *testing.T) {
 	composer := snapFor("c1", "thread:1@r1", false)
 	tests := []struct {
