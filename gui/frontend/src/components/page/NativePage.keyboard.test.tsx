@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShellPaneContext, type ShellPane } from "@/shell/paneContext";
 import { askPageKeyboard, resetPageKeyboard } from "@/shell/pageKeyboard";
 import { installJumpHold, useJumpHoldStore } from "@/keys/jumpHold";
-import { NativePage } from "./NativePage";
+import { NativePage, type PageHandle } from "./NativePage";
+import { resetStaleFocus } from "./staleFocus";
+import { resetKeyboardAt } from "@/shell/keyboardAt";
+import { takePaletteRestore, useUiStore } from "@/stores/ui";
 
 const messages: Record<string, unknown>[] = [];
 const onEnter = vi.fn();
@@ -153,5 +156,97 @@ describe("cmd held alone in a page", () => {
     hold(false);
     expect(useJumpHoldStore.getState().held).toBe(false);
     uninstall();
+  });
+
+  it("hides them when the page closes while cmd is held in it, which leaves the window's word on the end no page to tell", async () => {
+    const uninstall = installJumpHold();
+    const view = render(<Page />);
+    const id = String(messages.find((m) => m.type === "mount")?.id);
+    act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: "hold", cmd: true }, present: false } })); });
+    await waitFor(() => { expect(useJumpHoldStore.getState().held).toBe(true); });
+    view.unmount();
+    expect(useJumpHoldStore.getState().held).toBe(false);
+    uninstall();
+  });
+});
+
+describe("a chord pressed in the page, run in the app", () => {
+  /**
+   * A page whose user left `elsewhere` for it. `press` delivers a message of the page, which its
+   * host answers by running cmd+B in the app, as PluginPageBody does a chord the page sent.
+   */
+  async function entered(): Promise<{ press: (present: boolean) => void; elsewhere: HTMLElement; heard: string[] }> {
+    let port: PageHandle | null = null;
+    const take = (handle: PageHandle | null) => { if (handle) port = handle; };
+    const chord = () => { port?.runKey({ key: "b", code: "KeyB", metaKey: true }); };
+    render(
+      <ShellPaneContext.Provider value={PANE}>
+        <NativePage srcDoc="<p>page</p>" attach={take} scheme="dark" background="black" name="Board" testId="page" blocked={false} onEnter={onEnter}
+          onMessage={chord} onLoad={() => {}} onFailed={() => {}} />
+        <button type="button">elsewhere</button>
+      </ShellPaneContext.Provider>,
+    );
+    await waitFor(() => { expect(port).not.toBeNull(); });
+    const elsewhere = screen.getByText("elsewhere");
+    act(() => { elsewhere.focus(); });
+    const id = String(messages.find((m) => m.type === "mount")?.id);
+    const deliver = (packet: Record<string, unknown>, present: boolean) => {
+      act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } })); });
+    };
+    deliver({ type: "enter" }, false);
+    const heard: string[] = [];
+    for (const t of ["blur", "focusout"]) elsewhere.addEventListener(t, () => { heard.push(t); });
+    messages.length = 0;
+    return { press: (present) => { deliver({ type: "message", origin: "null", json: "{}" }, present); }, elsewhere, heard };
+  }
+
+  afterEach(() => {
+    resetStaleFocus();
+    resetKeyboardAt();
+    vi.restoreAllMocks();
+  });
+
+  it("leaves the keyboard in the page, lets the shell's old focus go unheard, and goes to the app as a key in the page's place", async () => {
+    const { press, heard } = await entered();
+    // The page's web view has the keyboard: the shell's document has not.
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const keys: [string, EventTarget | null][] = [];
+    const hear = (e: KeyboardEvent) => { keys.push([e.key, e.target]); };
+    window.addEventListener("keydown", hear, true);
+    press(true);
+    window.removeEventListener("keydown", hear, true);
+    expect(keys).toEqual([["b", screen.getByTestId("page")]]);
+    expect(messages.filter((m) => m.type === "shell")).toEqual([]);
+    // A focus that what the key runs makes is a move now, also onto the element that had it.
+    expect(document.activeElement).toBe(document.body);
+    expect(heard).toEqual([]);
+  });
+
+  it("cmd+K: the palette it opens hands the keyboard back to the page when it closes", async () => {
+    const { press } = await entered();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    press(true);
+    // What the key runs: the palette opens, and its field takes the window's keyboard.
+    act(() => { useUiStore.getState().openPalette(); });
+    const palette = document.body.appendChild(document.createElement("div"));
+    palette.setAttribute("role", "dialog");
+    palette.dataset.region = "palette";
+    const field = palette.appendChild(document.createElement("input"));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    act(() => { field.focus(); });
+    // Escape: as CommandPalette does once it is closed.
+    act(() => { useUiStore.getState().closePalette(true); });
+    palette.remove();
+    const back = takePaletteRestore();
+    expect(back).toBe(screen.getByTestId("page"));
+    act(() => { back?.focus(); });
+    await waitFor(() => { expect(messages.filter((m) => m.type === "return")).toHaveLength(1); });
+  });
+
+  it("with the keyboard in the app (a chord a page made up), leaves the app's focus alone", async () => {
+    const { press, elsewhere, heard } = await entered();
+    press(false);
+    expect(document.activeElement).toBe(elsewhere);
+    expect(heard).toEqual([]);
   });
 });

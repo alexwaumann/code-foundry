@@ -27,7 +27,7 @@ import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/p
 import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
 import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/page/NativePage";
-import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/page/frameInput";
+import { focusOwnPane, forwardFrameChord } from "@/components/page/frameInput";
 import { PageErrors } from "@/components/page/PageErrors";
 import { usePagePortAvailable } from "@/components/page/pagePort";
 import { Button } from "@/components/ui/button";
@@ -866,10 +866,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         port.post({ type: "cf:view:save", revision: memory.saves }, "*");
         return;
       }
-      forwardFrameChord(chord, paneId, lastChord, (key) => {
-        port.focusShell();
-        replayKey(port.element, key);
-      }, { vouched: port.vouched() });
+      forwardFrameChord(chord, paneId, lastChord, (key) => { port.runKey(key); }, { vouched: port.vouched() });
     }
   }
 

@@ -12,7 +12,7 @@ import { openShellApp, paneNode, seedLayout, tabOfKind, threadTab } from "./shel
  * browserPageViews.test.ts's, and which chords a page runs is keys/frameKeys.test.ts's.
  */
 
-const PLUGIN = `<!doctype html><button>Rename</button><output></output><script type="module">
+const PLUGIN = `<!doctype html><button>Rename</button><output></output><input aria-label="Note"><script type="module">
   import { view } from "@cf/view";
   const button = document.querySelector("button"), out = document.querySelector("output");
   const rename = async (name) => {
@@ -105,4 +105,17 @@ test("cmd held alone in the page shows the thread numbers, as in the shell, unti
   await page.keyboard.press("Shift");
   await expect(page.getByTestId("jump-hint")).toHaveCount(0);
   await page.keyboard.up("Meta");
+});
+
+test("a chord pressed in the page leaves the keyboard there: one pressed twice in quick succession runs twice, and typing goes on in the page", async ({ page }) => {
+  await openPage(page);
+  const note = frame(page).getByRole("textbox", { name: "Note" });
+  await note.click();
+  // Zoom moves no focus. (cmd+B would: the list it opens, or the thread's prompt, takes the keyboard.)
+  await page.keyboard.press("Meta+Equal");
+  await page.keyboard.press("Meta+Equal");
+  // The zoom itself is the host's: a browser only records the percent.
+  await expect(page.locator("html")).toHaveAttribute("data-zoom", "125");
+  await page.keyboard.type("x");
+  await expect(note).toHaveValue("x");
 });

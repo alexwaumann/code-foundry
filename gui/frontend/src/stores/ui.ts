@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import type { UiContextView } from "@/api/command";
 import { sidebarToggleEnd } from "@/components/window/titleBand";
 import { noteFocusRequest } from "@/lib/focusMoves";
+import { keyboardAt } from "@/shell/keyboardAt";
 import { bool, finite, persistedRecord } from "./persisted";
 import { clearRenameDraft, renameDraftOf } from "./renameDraft";
 
@@ -336,7 +337,8 @@ function noteReturn(open: boolean): void {
     paletteReturn = lastReturn.el;
     return;
   }
-  const el = typeof document === "undefined" ? null : document.activeElement;
+  // A key pressed in a page: the page's place (shell/keyboardAt.ts).
+  const el = typeof document === "undefined" ? null : keyboardAt();
   paletteReturn = el instanceof HTMLElement && el !== document.body ? el : null;
 }
 

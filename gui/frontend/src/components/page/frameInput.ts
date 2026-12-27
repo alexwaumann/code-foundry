@@ -38,9 +38,10 @@ export function focusOwnPane(paneId: string | null): void {
 }
 
 /**
- * A key pressed in the frame's page, as a key-down on the iframe element: the app's key
- * handling (keys/bindings.ts handleKeyDown, Shell's Escape out of full screen) takes it as a
- * key pressed there. Only what frameChordAllowed let through comes here.
+ * A key pressed in a frame in the app's own document, as a key-down on the iframe element: the
+ * app's key handling (keys/bindings.ts handleKeyDown, Shell's Escape out of full screen) takes it
+ * as a key pressed there. Only what frameChordAllowed let through comes here. A page in a view of
+ * its own has PageHandle.runKey.
  */
 export function replayKey(frame: HTMLElement | null, init: KeyboardEventInit): void {
   frame?.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));

@@ -5,6 +5,7 @@
  * back to what had it when the dialog opened, else into the current space's focused pane.
  */
 import { useCallback, useRef } from "react";
+import { keyboardAt } from "@/shell/keyboardAt";
 import { useLayoutStore } from "@/stores/layout";
 import { requestPaneFocus } from "@/stores/shellView";
 
@@ -57,7 +58,7 @@ export function useKeyboardReturn(): { remember: () => void; onCloseAutoFocus: (
   const remember = useCallback(() => {
     if (held.current) return;
     held.current = true;
-    opener.current = document.activeElement;
+    opener.current = keyboardAt();
   }, []);
   const onCloseAutoFocus = useCallback((e: Event) => {
     const to = opener.current;

@@ -436,8 +436,8 @@ export function HtmlFrame({
   });
   useEffect(() => {
     const replay = (chord: KeyboardEventInit) => {
-      native.current?.focusShell();
-      replayKey(native.current?.element ?? frameRef.current, chord);
+      if (native.current) native.current.runKey(chord);
+      else replayKey(frameRef.current, chord);
     };
     const receive = (e: PageMessage) => {
       if (!origin || e.origin !== origin) return;
