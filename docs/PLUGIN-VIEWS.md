@@ -218,6 +218,10 @@ is not yet: any thread can read it with `thread.read` and finds it with `thread.
 - Which package is the built-in of a view is the app's to say, in one map (`internal/store/plugin/builtin.go`), never a
   manifest's, so that no other package can claim it. A view with no entry there keeps its original.
 - To change one, copy it and choose the copy in Settings. "Switch to Built-in" is in the tab menu of a replacement.
+- Turning the chosen plugin off or removing it puts its views back on the built-in in the settings, from wherever it is
+  asked (the daemon does it, `plugin.Options.TurnedOff`), so that turning it on again does not choose it again. A crash,
+  a failed start, an update or a reinstall over it, a restart or a reload keeps the choice, and the built-in stands in
+  meanwhile. So does a choice already in the settings file at start for a plugin that is off or missing.
 - While the app still has the original that a built-in replaced, "Switch to Original" is in the built-in's tab menu, so
   that the user can compare the two in the trial.
 

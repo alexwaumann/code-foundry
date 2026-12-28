@@ -11,7 +11,9 @@ Settings → Plugins → Default views, and installing a plugin never does. The 
 is the surface's kind, `plugin.<name>.<surface>`. Change it only if the user asks.
 
 The app keeps the tab: its name, place, links and menu. The built-in view is drawn while the
-plugin is off, starting, failed or no longer answers, and yours again once it is back.
+plugin is starting, failed or no longer answers, and yours again once it is back. When the user
+turns the plugin off or removes it, the setting goes back to the built-in, and turning the plugin
+on again does not choose it again: the user does.
 **Switch to Original** in the tab's menu shows the built-in one until the user switches back.
 `snapshot.inHostTab` is true in a tab of the app.
 

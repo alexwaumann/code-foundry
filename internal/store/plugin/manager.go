@@ -177,6 +177,11 @@ type Options struct {
 	// SkillsChanged, when set, is called after the plugins' skills were put in place, which may
 	// have added or taken away some (the threads' slash commands).
 	SkillsChanged func()
+	// TurnedOff, when set, is called after the user turned plugin name off (Disable) or removed
+	// it (Uninstall), however they asked, and never for a crash, a failed start, a restart, a
+	// reload or an update. The daemon puts the views chosen for the plugin back on the built-in
+	// (settings.Store.ForgetPluginViews) and returns their titles, which the plugin's log names.
+	TurnedOff func(ctx context.Context, name string) ([]string, error)
 }
 
 func (o *Options) defaults() {
@@ -793,6 +798,30 @@ func (m *Manager) public(name string) Plugin {
 
 // Disable implements Store.
 func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
+	p, err := m.disable(ctx, name)
+	if err == nil {
+		m.turnedOff(ctx, name)
+	}
+	return p, err
+}
+
+// turnedOff tells Options.TurnedOff that the user turned name off or removed it, after opMu:
+// the settings it writes publish to hooks that may call back in here.
+func (m *Manager) turnedOff(ctx context.Context, name string) {
+	if m.opts.TurnedOff == nil {
+		return
+	}
+	views, err := m.opts.TurnedOff(ctx, name)
+	if err != nil {
+		m.log.Warn("plugin: put its views back on the built-in", "plugin", name, "err", err)
+		return
+	}
+	if e, ok := m.entry(name); ok && len(views) > 0 {
+		e.logs.add("host", "", "back on the built-in: "+strings.Join(views, ", "))
+	}
+}
+
+func (m *Manager) disable(ctx context.Context, name string) (Plugin, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	if m.isClosed() {

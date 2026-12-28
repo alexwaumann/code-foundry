@@ -479,7 +479,9 @@ A built-in plugin:
 
 - is always on, cannot be removed, needs no consent and runs no programs;
 - is what opens if the user's choice is off, broken or not made for the file. If the built-in fails
-  too, the app draws a plain card with Retry and a way to open the thing elsewhere;
+  too, the app draws a plain card with Retry and a way to open the thing elsewhere. The user turning
+  the chosen plugin off or removing it also clears the choice, in the daemon
+  (`settings.Store.ForgetPluginViews`); a crash, an update or a restart keeps it;
 - uses public names only, held by a test, so that a replacement can do as much;
 - is kept, once it is not on screen, as any plugin's page is: up to three hidden pages stay loaded
   for three minutes, and their streams stop after 15 seconds. One with text that is not saved stays

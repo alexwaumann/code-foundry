@@ -374,6 +374,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		// The enabled plugins' skills go beside the daemon's own (skills.go).
 		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
 		SkillsChanged: st.thread.PluginSkillsChanged,
+		TurnedOff:     st.settings.ForgetPluginViews,
 	})
 	if err != nil {
 		return err
