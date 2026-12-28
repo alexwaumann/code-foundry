@@ -3,7 +3,8 @@ import { callName, type CommandView } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { resetLayout } from "@/stores/layout";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
-import { frameChordAllowed, frameChordOf } from "./frameKeys";
+import { frameChordAllowed, frameChordOf, frameChordRuns } from "./frameKeys";
+import { takeOwnChord } from "./ownChords";
 
 function cmd(call: string, ...keybindings: string[]): CommandView {
   return { name: callName(call), call, title: call, description: "", category: "X", args: [], keybindings, available: true };
@@ -176,4 +177,32 @@ describe("frameChordAllowed for a chord the host saw pressed", () => {
     expect(frameChordAllowed("cmd+t", null, true)).toBe(false);
   });
 
+});
+
+describe("frameChordRuns", () => {
+  const press = (key: string, code: string, mods: Partial<KeyboardEventInit> = {}): KeyboardEventInit =>
+    ({ key, code, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+  it.each<[string, KeyboardEventInit, boolean, boolean]>([
+    ["a view action", press("k", "KeyK"), false, true],
+    ["a command the page may start", press("w", "KeyW"), false, true],
+    ["a command it may not", press("a", "KeyA", { shiftKey: true }), false, false],
+    ["that command, pressed in the page as the host saw", press("a", "KeyA", { shiftKey: true }), true, true],
+    ["a chord the app has nothing for", press("j", "KeyJ"), true, false],
+    ["Escape, which a page's full screen takes first", { key: "Escape", code: "Escape" }, true, false],
+  ])("%s", (_, chord, vouched, runs) => {
+    expect(frameChordRuns(chord, "p-1", vouched)).toBe(runs);
+  });
+
+  it("counts a chord that a listener of the shell's own takes, while any of them takes it", () => {
+    const l = press("l", "KeyL");
+    expect(frameChordRuns(l, "p-1", true)).toBe(false);
+    const one = takeOwnChord("cmd+l");
+    const two = takeOwnChord("Cmd+L");
+    expect(frameChordRuns(l, "p-1", true)).toBe(true);
+    one();
+    one();
+    expect(frameChordRuns(l, "p-1", true)).toBe(true);
+    two();
+    expect(frameChordRuns(l, "p-1", true)).toBe(false);
+  });
 });

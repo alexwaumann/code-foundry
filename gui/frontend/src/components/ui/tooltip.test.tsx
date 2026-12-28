@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Fragment } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { tooltipText } from "@/test/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import { Tip } from "./tooltip";
@@ -37,6 +37,25 @@ describe("Tip", () => {
       </Tip>,
     );
     expect(tooltipText(screen.getByRole("button"))).toBe(want);
+  });
+
+  it("goes into the element in full screen, over which nothing else shows, and not into a frame", () => {
+    const fullscreen = (el: Element | null) => { Object.defineProperty(document, "fullscreenElement", { configurable: true, value: el }); };
+    onTestFinished(() => { fullscreen(null); });
+    const ui = render(<div data-testid="player"><Tip label="Exit full screen"><button type="button">x</button></Tip></div>);
+    const player = ui.getByTestId("player");
+    fullscreen(player);
+    expect(tooltipText(screen.getByRole("button"))).toBe("Exit full screen");
+    expect(player.contains(screen.getByRole("tooltip"))).toBe(true);
+    cleanup();
+
+    // The shell's, while a page's frame is in full screen: the frame draws its own document only.
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    onTestFinished(() => { frame.remove(); });
+    fullscreen(frame);
+    render(<Tip label="Close tab"><button type="button">x</button></Tip>);
+    expect(tooltipText(screen.getByRole("button"))).toBe("Close tab");
+    expect(frame.contains(screen.getByRole("tooltip"))).toBe(false);
   });
 
   it("works without a provider, as in a plugin's page", () => {

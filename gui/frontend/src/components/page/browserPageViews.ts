@@ -22,6 +22,9 @@ import type { Port } from "./pagePort";
  * - A chord it posts runs as the user's only when the relay saw the user press those keys in it
  *   just before, as pageHost.js and the window vouch for one (keys/frameKeys.ts). cmd held alone
  *   in it shows the thread numbers, as the window tells of it.
+ * - Its full screen is told as the window tells of WebKit's: by the browser, in the shell's own
+ *   document, whose full-screen element is then the page's frame. What hides the page or covers
+ *   it ends it, as does the shell's `windowed`.
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
  */
@@ -55,6 +58,8 @@ type Doc = {
   typed: number;
   /** A press last went to it (pageview_darwin.m's `entered`). */
   entered: boolean;
+  /** Something in it is in full screen, as the shell was last told. */
+  fullscreen: boolean;
   blocked: boolean;
   shown: boolean;
   loads: number;
@@ -103,7 +108,7 @@ export function installBrowserPageViews(): void {
   const mount = (p: Packet) => {
     const old = docs.get(p.id);
     if (old) close(old);
-    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, typed: -Infinity, entered: false, blocked: true, shown: false, loads: 0, closed: false };
+    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, typed: -Infinity, entered: false, fullscreen: false, blocked: true, shown: false, loads: 0, closed: false };
     docs.set(p.id, doc);
     port.documents++;
     if (p.srcDoc === undefined) {
@@ -153,10 +158,11 @@ export function installBrowserPageViews(): void {
     if (doc.blocked || !doc.shown) {
       // As the window does (pageview_darwin.m layoutPage): a page behind a tab or under a layer is
       // left, and the shell has the keyboard. A hidden frame that kept it would take the keys meant
-      // for the page now in front.
+      // for the page now in front. It leaves full screen, so that the user sees what took its place.
       doc.input = -Infinity;
       doc.entered = false;
       leave(doc);
+      windowed(doc);
     }
     // The window keeps the page under the shell, which draws its menus and dialogs over it. A frame
     // takes input only on top, so it goes under the shell (through the hole the shell leaves for
@@ -173,6 +179,20 @@ export function installBrowserPageViews(): void {
   };
 
   const deliver = (doc: Doc, packet: Record<string, unknown>) => { doc.frame.contentWindow?.postMessage(packet, "*"); };
+
+  /** Ends the page's full screen, as WebKit's exit does in the window. The shell hears of it from the browser (below). */
+  const windowed = (doc: Doc) => {
+    if (document.fullscreenElement === doc.frame) void document.exitFullscreen().catch(() => undefined);
+  };
+  // Each page in full screen or out of it, as the window's KVO of WebKit's state tells the shell.
+  document.addEventListener("fullscreenchange", () => {
+    for (const doc of docs.values()) {
+      const on = document.fullscreenElement === doc.frame;
+      if (on === doc.fullscreen) continue;
+      doc.fullscreen = on;
+      tell(doc, { type: "fullscreen", on });
+    }
+  });
 
   /**
    * The keyboard goes from the page back to the shell's document, as with the window's
@@ -221,6 +241,11 @@ export function installBrowserPageViews(): void {
         break;
       case "shell":
         leave(doc);
+        break;
+      case "windowed":
+        // Out already: the shell hears so at once, as from the window.
+        if (document.fullscreenElement === doc.frame) windowed(doc);
+        else tell(doc, { type: "fullscreen", on: false });
         break;
       case "label":
         doc.frame.setAttribute("aria-label", p.name ?? "");

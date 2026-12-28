@@ -69,3 +69,30 @@ test("Escape leaves full screen even when the page takes every key", async ({ pa
   await expect.poll(() => inFullScreen(page)).toBe(false);
   await expect(player(page).getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
 });
+
+test("an app's chord pressed in the player in full screen ends it first, so that what it opens shows and has the keyboard", async ({ page }) => {
+  await player(page).getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect.poll(() => inFullScreen(page)).toBe(true);
+
+  await page.keyboard.press("Meta+k");
+  await expect.poll(() => inFullScreen(page)).toBe(false);
+  const palette = page.getByTestId("palette");
+  await expect(palette).toBeVisible();
+  await expect(palette.locator("input").first()).toBeFocused();
+});
+
+test("a tip on the bar in full screen shows over the player, where nothing from outside it does", async ({ page }) => {
+  await player(page).getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect.poll(() => inFullScreen(page)).toBe(true);
+  // Away first: the press on the button keeps its tip shut until the pointer leaves it.
+  await player(page).locator(".stage").hover();
+  await player(page).getByRole("button", { name: "Exit full screen" }).hover();
+
+  const tip = viewer(page).locator("[data-slot=tooltip-content]");
+  await expect(tip).toBeVisible();
+  expect(await tip.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return el.closest(".player") !== null && hit !== null && el.contains(hit);
+  })).toBe(true);
+});

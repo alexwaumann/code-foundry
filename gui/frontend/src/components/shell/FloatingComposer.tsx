@@ -4,6 +4,7 @@ import { useThreadActivity } from "@/components/thread/activity";
 import { ThreadContext } from "@/components/thread/context";
 import { ThreadComposer } from "@/components/thread/ThreadComposer";
 import "@/components/thread/thread.css";
+import { takeOwnChord } from "@/keys/ownChords";
 import { topModal } from "@/lib/modalFocus";
 import { cn } from "@/lib/utils";
 import { clampFloat } from "@/shell/fullscreen";
@@ -149,8 +150,11 @@ export function FloatingComposer({ threadId, paneId }: { threadId: string; paneI
       focusPrompt(ref.current);
     };
     window.addEventListener("keydown", onKey, { capture: true });
+    // A page's ⌘L runs this too (keys/frameKeys.ts frameChordRuns).
+    const given = takeOwnChord("cmd+l");
     return () => {
       window.removeEventListener("keydown", onKey, { capture: true });
+      given();
     };
   }, []);
 
