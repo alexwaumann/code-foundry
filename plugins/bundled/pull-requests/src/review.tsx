@@ -15,6 +15,7 @@ import { useFeedback } from "./compose.js";
 import { reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
 import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
+import { LinkToThread } from "./linkThread.js";
 import { Loading, Seeded } from "./seed.js";
 
 type Actions = ReturnType<typeof useActions>;
@@ -161,7 +162,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const fetched = age(d?.fetchedAt, now);
   const hint = refreshing ? "Refreshing…" : (fetched ? "Updated " + fetched + (fetched === "now" ? "" : " ago") : "Not fetched yet") +
     (stale ? " · last fetch failed" : "");
-  const menu = (secondary: ReactNode) => <>
+  const menu = (secondary: ReactNode, close: () => void) => <>
     {!!available.length && <Label>Start a thread</Label>}
     {available.map(([kind, label]) => <Item key={kind} disabled={!!busy || (kind === "findings" && !fresh)}
       onSelect={() => void run(kind, () => view.invoke("pr.task", { ...prTarget, kind }))}>
@@ -175,10 +176,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Content title={comment.draft ? "Edit comment" : "Comment"} />
     </Item>}
     {secondary}
-    {snapshot?.commands.includes("thread.pr.link") && <Item disabled={!!busy}
-      onSelect={() => void run("link", () => view.invoke("thread.pr.link", prTarget), "Thread linked")}>
-      <Content title="Link to thread" />
-    </Item>}
+    {snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
+      <LinkToThread target={prTarget} onLinked={close} onFailed={actions.fail} />}
     {/* The plugins' actions for this pull request, as the app's own ⋯ menu has them. */}
     <PluginsMenu target={prTarget} disabled={!!busy}
       onRun={(go, c) => void run(c.name, go, message => { if (message) actions.note(message); })}>

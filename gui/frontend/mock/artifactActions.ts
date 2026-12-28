@@ -6,6 +6,7 @@ import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { diffRefused } from "./diffShow";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { goQuote } from "./invoke";
 import { resolve } from "./pageFiles";
 import { menuContext, menuRunItem, offered } from "./pluginMenu";
 import type { PageCaller } from "./pageResources";
@@ -52,9 +53,12 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     : (!a.method || !isSha(a.head)) && "pr.auto-merge needs a method and the full head shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
   "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
-  // picked: a page cannot choose the thread itself.
+  // picked: a page gives a task no thread of its own choosing.
   "pr.task": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
-  "thread.pr.link": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
+  // prLink: the thread that the user picked in the page, by its whole id, or the app's dialog.
+  "thread.pr.link": (a) => a.pick === false ? "from a page the user picks the thread: leave pick out, or give true"
+    : a.thread !== undefined && a.pick !== undefined ? "give thread, which the user picked in the page, or pick, for the app's dialog: not both"
+    : a.thread !== undefined && !/^s-[^,\s]+$/.test(String(a.thread)) && "expected a thread's whole id",
 };
 
 /** plugin is whose page calls, none for an HTML page. */
@@ -117,6 +121,12 @@ const dataJson = (name: string, value: unknown) => {
 };
 
 function navigation(world: World, name: string, args: Args, by: By): Run {
+  // ToThread with the thread that the user picked in the page (prLink): the command of its name
+  // links it. One that is not there is not-found, as at the command line.
+  if (name === "thread.pr.link" && args.thread !== undefined) {
+    if (!world.threads.has(String(args.thread))) throw pageReadFailed(`no thread with the id ${goQuote(String(args.thread))}`, "not-found");
+    return byCommand(world, name, args, by, false);
+  }
   return (yes) => {
     const { data, question, opened } = navigations[name]?.(world, args, by.viewTab ?? "") ?? {};
     return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...openedTab(opened) } });

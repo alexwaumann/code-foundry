@@ -3855,13 +3855,15 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Links the pull request to a thread that the user picks. The result waits for the page's watches of pr.get, thread.list. */
+      /** Links the pull request to a thread: the one that the user picked in the page, at once, or else one that they pick in the app's dialog. The result waits for the page's watches of pr.get, thread.list. */
       "thread.pr.link": [
           {
               /** owner/name */
               repo: string;
               number: number;
-              /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
+              /** The thread, by its whole id, that the user picked in the page, such as from a menu of threads: it is linked at once, after their press. One that has the pull request already is a success that changes nothing. */
+              thread?: string;
+              /** The user picks the thread in the app's dialog, as without thread: only true. Not with thread. */
               pick?: boolean;
           },
           null

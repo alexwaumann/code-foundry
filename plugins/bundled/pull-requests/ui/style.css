@@ -326,3 +326,8 @@ button.commit { width: 100%; text-align: left }
   .detail-nav { position: static }
   .one-file { --bar: 0px }
 }
+/* Link to thread's rows: a long name is cut, and the tick of a thread that links it already is green. */
+.link-threads { width: 16rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
+.link-threads .thread-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.link-threads [role=menuitem] svg.linked { color: var(--cf-success-text) }
+.link-threads .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }

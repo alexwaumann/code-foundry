@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"strconv"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -29,6 +30,9 @@ type ThreadWork struct {
 	Operation string
 	// Task is which one of pageapi.PullRequestTaskKind, for a task.
 	Task string
+	// Thread is the one that the user picked in the page, for a link: the command of the
+	// operation's name links it at once, and the window asks nothing.
+	Thread string
 }
 
 // ToTab provides a navigation that opens a tab of the app, or shows it if it is open. Beside a
@@ -106,9 +110,14 @@ func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error)
 
 // ToThread provides a navigation that gives a pull request to a thread the user picks. Their
 // pick is the answer to its question: the window goes on once the page is found to be there
-// still.
+// still. One that they picked in the page already (ThreadWork.Thread) asks nothing: the
+// command does it, as any action's does.
 func ToThread[A any](op pageapi.NavigationOp[A, pageapi.None], n Navigator[A, ThreadWork]) Provider {
-	return navigation(op, n, func(_ *Manager, _ context.Context, _ actionCaller, work ThreadWork) (stepResult, error) {
+	return navigation(op, n, func(m *Manager, ctx context.Context, by actionCaller, work ThreadWork) (stepResult, error) {
+		if work.Thread != "" {
+			args := map[string]string{"repo": work.Repo, "number": strconv.Itoa(int(work.Number)), "thread": work.Thread}
+			return namedCommandStep(m, namedCommand{op: op.Operation, name: op.Name}, args, false)(ctx, by)
+		}
 		return stepResult{
 			asks: &Question{Thread: &work},
 			yes:  func(context.Context, actionCaller) (stepResult, error) { return stepResult{}, nil },

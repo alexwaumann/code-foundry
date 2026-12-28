@@ -1891,12 +1891,14 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, null];
-  /** Links the pull request to a thread that the user picks. The result waits for the page's watches of pr.get, thread.list. */
+  /** Links the pull request to a thread: the one that the user picked in the page, at once, or else one that they pick in the app's dialog. The result waits for the page's watches of pr.get, thread.list. */
   "thread.pr.link": [{
     /** owner/name */
     repo: string;
     number: number;
-    /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
+    /** The thread, by its whole id, that the user picked in the page, such as from a menu of threads: it is linked at once, after their press. One that has the pull request already is a success that changes nothing. */
+    thread?: string;
+    /** The user picks the thread in the app's dialog, as without thread: only true. Not with thread. */
     pick?: boolean;
   }, null];
   /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. A call may take up to 6 minutes. The result waits for the page's watches of thread.list, thread.read, worktree.list. */

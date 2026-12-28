@@ -3388,6 +3388,7 @@ ThreadOpenArgs.Thread string `json:"thread"`
 type ThreadPRLinkArgs struct
 ThreadPRLinkArgs embeds PullRequestTarget
 ThreadPRLinkArgs.Pick *bool `json:"pick,omitempty"`
+ThreadPRLinkArgs.Thread string `json:"thread,omitempty"`
 type ThreadPassUpArgs struct
 ThreadPassUpArgs.Request string `json:"request,omitempty"`
 ThreadPassUpArgs.Thread string `json:"thread"`
