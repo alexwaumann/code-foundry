@@ -2034,7 +2034,7 @@
           "name": "fresh",
           "type": "bool",
           "optional": true,
-          "doc": "Ask GitHub again now. A watch gets what the polls bring."
+          "doc": "Ask GitHub again now. When that fails the answer is the app's copy with error saying why, and a copy that is still current stays without it for others. A watch gets what the polls bring."
         }
       ],
       "paths": [

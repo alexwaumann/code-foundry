@@ -90,3 +90,32 @@ it("reads and watches a pull request, its checks and its repository", async () =
   expect(await failure("repo.search", { query: " " })).toBe("invalid");
   stop.abort();
 });
+
+// As the daemon (internal/pageop/pr_get.go): the copy is still current, so only the answer to the
+// read that asked GitHub says that it failed. Its watches and later reads have the copy as before.
+it("answers a refresh whose fetch failed with the copy and why, and tells no one else", async () => {
+  const world = new World();
+  const stop = new AbortController();
+  const read = async (args: object, select?: string[]) =>
+    JSON.parse(await pageResource(world, page, { resource: "pr.get", argsJson: JSON.stringify(args), ...(select && { select }) }, stop.signal)) as ReadTypes["pr.get"][1];
+  const updates = watchPageResource(world, page, { resource: "pr.get", argsJson: JSON.stringify({ repo, number: 145 }), select: ["fetchedAt", "error"] }, stop.signal);
+  // The watch's next value, or undefined when none comes.
+  const next = async () => {
+    const value = await Promise.race([updates.next(), new Promise<undefined>((resolve) => { setTimeout(resolve, 300); })]);
+    return value && JSON.parse((value.value as { dataJson: string }).dataJson) as ReadTypes["pr.get"][1];
+  };
+  const first = await next();
+  expect(Object.keys(first ?? {})).toEqual(["fetchedAt"]);
+
+  for (const select of [["fetchedAt", "error"], undefined]) {
+    world.gh.prDetails.failNext.add("pr.get");
+    const failed = await read({ repo, number: 145, fresh: true }, select);
+    expect(failed).toMatchObject({ fetchedAt: first?.fetchedAt, error: "github graphql: 502 Bad Gateway" });
+  }
+  expect(await next()).toBeUndefined();
+  expect((await read({ repo, number: 145 })).error).toBeUndefined();
+
+  const landed = await read({ repo, number: 145, fresh: true }, ["fetchedAt", "error"]);
+  expect(Object.keys(landed)).toEqual(["fetchedAt"]);
+  stop.abort();
+});

@@ -14,6 +14,7 @@ import { Requirements } from "./requirements.js";
 import { useFeedback } from "./compose.js";
 import { reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
+import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
 import { Loading, Seeded } from "./seed.js";
 
 type Actions = ReturnType<typeof useActions>;
@@ -117,7 +118,11 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   });
-  const stale = error || d?.error;
+  // A refresh that failed leaves the copy on screen marked until the watch tells another one.
+  const [failedRefresh, setFailedRefresh] = useState<FailedRefresh<typeof d>>();
+  const failedOn = stillFailed(failedRefresh, d);
+  if (failedOn !== failedRefresh) setFailedRefresh(failedOn);
+  const stale = error || d?.error || failedOn?.error;
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
   // The patch is one click away, for the diff tab that Diff opens.
@@ -139,7 +144,14 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const refreshing = busy === "refresh" || !!d?.refreshing;
   // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
   const updating = useLate(!!d?.refreshing && !stale, 2000);
-  function refresh() { void run("refresh", () => view.read("pr.get", { ...prTarget, fresh: true }, { select: ["fetchedAt"] }), "Refreshed"); }
+  function refresh() {
+    void run("refresh", async () => {
+      const { result, failed } = refreshOutcome(await view.read("pr.get", { ...prTarget, fresh: true }, { select: ["fetchedAt", "error"] }));
+      if (failed) setFailedRefresh({ error: failed });
+      else if (result.ok) setFailedRefresh(undefined);
+      return result;
+    }, "Refreshed");
+  }
   useEffect(() => view.setTabMenu?.([
     { id: "refresh", label: "Refresh", disabled: !!busy || refreshing, onSelect: refresh },
     { id: "copy", label: "Copy link", disabled: !!busy, copy: address(prTarget), onSelect: () => void run("copy", () => Promise.resolve({ ok: true, data: null }), "Link copied") },

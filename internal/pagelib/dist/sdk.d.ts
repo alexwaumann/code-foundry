@@ -2047,7 +2047,7 @@ declare module "@cf/view" {
               /** owner/name */
               repo?: string;
               number?: number;
-              /** Ask GitHub again now. A watch gets what the polls bring. */
+              /** Ask GitHub again now. When that fails the answer is the app's copy with error saying why, and a copy that is still current stays without it for others. A watch gets what the polls bring. */
               fresh?: boolean;
           },
           PullRequestDetail
@@ -6338,7 +6338,7 @@ declare module "@cf/view" {
       fetchedAt?: string;
       /** GitHub is being asked again, and this is the copy from before. */
       refreshing: boolean;
-      /** Why this is the copy from before: the last fetch failed. */
+      /** Why this is the copy from before: the last fetch failed, or the one that this fresh read asked for. */
       error?: string;
   }
   /**

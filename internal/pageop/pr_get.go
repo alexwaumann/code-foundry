@@ -97,16 +97,29 @@ func (p prGet) ReadPart(ctx context.Context, a pageapi.PRGetArgs, part string) (
 	if err != nil {
 		return pageapi.PullRequestDetail{}, err
 	}
-	failed := func(err error) error { return &pageapi.Error{Code: failure(err), Err: err} }
 	// A watch gets what the polls bring: asking GitHub at each of its reads would be a poll of
 	// its own, each answer a reason for the next.
-	if a.Fresh && !plugin.Followed(ctx) {
-		if _, err := p.Gh.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
-			RepoSlug: target.Repo, Number: target.Number, Refresh: true,
-		})); err != nil {
-			return pageapi.PullRequestDetail{}, failed(err)
-		}
+	if !a.Fresh || plugin.Followed(ctx) {
+		return p.readPart(ctx, a, target, part)
 	}
+	res, err := p.Gh.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
+		RepoSlug: target.Repo, Number: target.Number, Refresh: true,
+	}))
+	if err != nil {
+		return pageapi.PullRequestDetail{}, &pageapi.Error{Code: failure(err), Err: err}
+	}
+	out, err := p.readPart(ctx, a, target, part)
+	// A refresh that failed answers with the copy the app has. A copy that is still current
+	// is read by others without an error, so this answer alone says that asking GitHub failed.
+	if d := res.Msg.GetDetail(); err == nil && d.GetFetchFailed() {
+		out.Error = d.GetLastError()
+	}
+	return out, err
+}
+
+// readPart is part of what the app has of the pull request, asking GitHub for nothing.
+func (p prGet) readPart(ctx context.Context, a pageapi.PRGetArgs, target pageapi.PullRequestTarget, part string) (pageapi.PullRequestDetail, error) {
+	failed := func(err error) error { return &pageapi.Error{Code: failure(err), Err: err} }
 	switch part {
 	case prPartRow, prPartChecks, prPartWork:
 		pr, err := p.PullRequests.PullRequestSummary(ctx, target.Repo, int(target.Number))

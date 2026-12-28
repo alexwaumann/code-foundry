@@ -9,6 +9,7 @@ import { Layout, useLook } from "./layout.js";
 import { Review } from "./review.js";
 import { count, ROW } from "./rows.js";
 import { Notice, State } from "./states.js";
+import { refreshed } from "./refresh.js";
 import { useAct } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
 import { useWidthOver } from "./useWindow.js";
@@ -46,7 +47,8 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   useEffect(() => { if (!location.path && file) go({ path: file.path }); }, [location.path, file, go]);
 
   const onGitHub = () => void act(view.invoke("url.open", { url: `${pr?.url ?? `https://github.com/${target.repo}/pull/${target.number}`}/files` }));
-  const refresh = () => void act(view.read("pr.get", { ...target, fresh: true }, { select: ["fetchedAt"] })).then(reload);
+  // The diff is asked for again once the pull request was: a refresh that failed keeps what is shown.
+  const refresh = () => void act(view.read("pr.get", { ...target, fresh: true }, { select: ["fetchedAt", "error"] }).then(refreshed)).then((r) => { if (r.ok) reload(); });
   const refs = pr?.base.branch && pr.head.branch ? `${pr.base.branch} ← ${pr.head.branch}` : "";
   const list = files && <FileList files={files} current={file?.path} onPick={pick} beside query={query} onQuery={setQuery} />;
 
