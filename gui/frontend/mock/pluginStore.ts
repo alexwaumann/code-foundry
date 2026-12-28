@@ -891,7 +891,7 @@ export class MockPlugins {
   // Logs, secrets, environment, wake sources
 
   /** A line in the plugin's log (logBuffer.add). */
-  private log(name: string, text: string, source = "host", level = ""): void {
+  log(name: string, text: string, source = "host", level = ""): void {
     const buf = this.logBufs.get(name) ?? [];
     const last = buf[buf.length - 1];
     const line: LogLine = { seq: (last?.seq ?? 0n) + 1n, time: new Date(), source, level, text };

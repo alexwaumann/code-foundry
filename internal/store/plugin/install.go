@@ -784,6 +784,14 @@ func (m *Manager) linkOverPackage(name, real, link string) error {
 // consent); without purge those stay, so a reinstall picks up where it left off (still
 // disabled).
 func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (UninstallResult, error) {
+	res, err := m.uninstall(ctx, name, purge)
+	if err == nil {
+		m.turnedOff(ctx, name)
+	}
+	return res, err
+}
+
+func (m *Manager) uninstall(ctx context.Context, name string, purge bool) (UninstallResult, error) {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
 	if m.isClosed() {

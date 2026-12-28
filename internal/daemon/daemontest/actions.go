@@ -762,9 +762,12 @@ var app = []Action{
 		Changes: "plugin.list plugin.logs", Later: "plugin.list plugin.logs"},
 	{Name: "plugin.enable", Args: Args{"plugin": "$plugin", "enabled": false},
 		Changes: "command.list plugin.list plugin.logs settings.get"},
+	{Name: "settings.set", User: true, Args: Args{"key": "plugins.file_view", "value": "plugin.$plugin.file"},
+		Changes: "settings.get"},
 	// An HTML page's call asks the user (SpeaksForUser), whose yes it is: the user's own here.
+	// The File view it was chosen for goes back to the built-in.
 	{Name: "plugin.uninstall", User: true, Args: Args{"plugin": "$plugin"},
-		Changes: "plugin.list plugin.logs"},
+		Changes: "plugin.list plugin.logs settings.get"},
 	{Name: "plugin.install", User: true, Args: Args{"ref": "$plug", "enable": true}, Until: []string{ready, running},
 		Changes: "command.list plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},
 	{Name: "skill.enable", Args: Args{"skill": "taught", "plugin": "$plugin", "enabled": false}, Before: steps{

@@ -266,6 +266,10 @@ func (s *Store) OnChange(fn func(*Snapshot)) {
 func (s *Store) Update(_ context.Context, partial map[string]string) (*Snapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.updateLocked(partial)
+}
+
+func (s *Store) updateLocked(partial map[string]string) (*Snapshot, error) {
 	if s.loadErr != "" {
 		return nil, fmt.Errorf("%w: %s; fix %s by hand first", ErrFileInvalid, s.loadErr, s.opts.Path)
 	}

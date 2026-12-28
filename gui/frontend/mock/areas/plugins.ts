@@ -34,6 +34,7 @@ import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
 import { checkAct } from "../artifactActions";
 import { watchPage } from "../pageWatches";
+import { forgetPluginViews } from "../viewChoices";
 import {
   enabledMessage,
   formatBrowse,
@@ -394,6 +395,7 @@ export const commands: AreaCommands = (world) => {
         const name = a.plugin ?? "";
         if (a.enabled === "false") {
           plugins.disable(name);
+          turnedOff(world, name);
           return pluginResult(`disabled ${name}`, name);
         }
         const res = plugins.enable(name, true, a["consent-digest"] ?? "");
@@ -539,6 +541,7 @@ export const commands: AreaCommands = (world) => {
       run: (_ctx, a) => {
         const name = a.plugin ?? "";
         const res = plugins.uninstall(name, yes(a, "purge"));
+        turnedOff(world, name);
         let msg = `uninstalled ${name}`;
         if (res.removed) msg += ` (removed ${res.removed})`;
         if (res.removedThreadIds.length > 0) msg += `\nremoved ${threadsWords(res.removedThreadIds.length)}: ${res.removedThreadIds.join(", ")}`;
@@ -550,6 +553,12 @@ export const commands: AreaCommands = (world) => {
   // What the enabled plugins register: their own commands and a Show command per surface.
   return [...entries, ...plugins.commands()];
 };
+
+/** turnedOff: Manager.turnedOff, after the user turned name off or removed it: its views go back to the built-in, and its log says which. */
+function turnedOff(world: World, name: string): void {
+  const views = forgetPluginViews(world.settings, name);
+  if (views.length > 0 && world.plugins.has(name)) world.plugins.log(name, `back on the built-in: ${views.join(", ")}`);
+}
 
 /** takeoverConfirm: the second stage of a command refused for another source's name, or err when it is no such refusal. */
 function takeoverConfirm(command: string, err: unknown, consent?: () => string): unknown {
