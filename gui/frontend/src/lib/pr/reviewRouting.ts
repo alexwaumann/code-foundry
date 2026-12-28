@@ -68,19 +68,3 @@ export function reviewMenu(r: ReviewRouting): TaskMenu {
     items: r.targets.map((t) => ({ target: t, text: text(t), hint: menuHint(t) })),
   };
 }
-
-/**
- * The row's line naming the review thread, around its name: "Changed since <name>
- * reviewed a3f9c21", "<name> reviewed an earlier version" (the recorded head unknown),
- * "<name> is reviewing a3f9c21" while it runs, "<name> reviewed a3f9c21" after. Null in
- * state none (the row keeps its own line).
- */
-export function reviewLine(r: Pick<ReviewRouting, "state" | "thread">, headSha: string, running: boolean): { lead: string; tail: string } | null {
-  const t = r.thread;
-  if (t === null || r.state === "none") return null;
-  const short = (sha: string) => sha.slice(0, 7);
-  if (r.state === "changed") return t.headSha === "" ? { lead: "", tail: "reviewed an earlier version" } : { lead: "Changed since", tail: `reviewed ${short(t.headSha)}` };
-  const sha = short(headSha || t.headSha);
-  const verb = running ? "is reviewing" : "reviewed";
-  return { lead: "", tail: sha ? `${verb} ${sha}` : `${verb} it` };
-}

@@ -5,7 +5,7 @@ import { tooltipText } from "@/test/tooltip";
 
 // Bodies as markers: which pane mounts one is the question.
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
-vi.mock("@/components/prs/PullRequestsPage", () => ({ PullRequestsPage: () => <div data-testid="body" data-body="prs" /> }));
+vi.mock("@/components/plugin/DefaultView", () => ({ DefaultView: ({ view, children }: { view: string; children?: React.ReactNode }) => children ?? <div data-testid="body" data-body={view} /> }));
 vi.mock("@/components/diff/DiffView", () => ({ DiffView: ({ tabId }: { tabId: string }) => <div data-testid="body" data-body={`diff:${tabId}`} /> }));
 vi.mock("@/components/files/FileTab", () => ({ FileTab: () => <div data-testid="body" data-body="file" /> }));
 vi.mock("@/shell/viewport", () => ({ reportViewport: () => undefined, resendViewport: () => undefined }));

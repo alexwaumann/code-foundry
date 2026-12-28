@@ -1,20 +1,15 @@
 import { ChartColumn, Folders, GitPullRequest } from "lucide-react";
 import { ProjectsTab } from "@/components/projects/ProjectsTab";
 import { DefaultView } from "@/components/plugin/DefaultView";
-import { PullRequestsPage } from "@/components/prs/PullRequestsPage";
 import { UsagePage } from "@/components/usage/UsagePage";
 import type { ShellSurface } from "./types";
 
-/** The Pull Requests page as a tab (one per space). Its header stays: it holds the page's controls and freshness. */
+/** The Pull Requests page as a tab (one per space), which the app's own plugin draws (plugins/bundled/pull-requests). */
 export const prsSurface: ShellSurface = {
   kind: "prs",
   icon: GitPullRequest,
   useTitle: () => "Pull Requests",
-  render: (tab) => (
-    <DefaultView view="prs" tabId={tab.id}>
-      <PullRequestsPage />
-    </DefaultView>
-  ),
+  render: (tab) => <DefaultView view="prs" tabId={tab.id} />,
 };
 
 /**

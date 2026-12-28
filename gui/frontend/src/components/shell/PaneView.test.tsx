@@ -5,14 +5,14 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 // Each body as a marker naming what it was given: which one mounts is the question here.
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
 const plugin = vi.hoisted(() => ({ ready: false, owner: "", evict: vi.fn() }));
-vi.mock("@/components/prs/PullRequestsPage", () => ({ PullRequestsPage: () => <div data-testid="body" data-body="prs" /> }));
+// A view's plugin page: once ready, a page the cache may keep (plugin.owner names its document).
 vi.mock("@/components/plugin/DefaultView", async () => {
   const { useCacheablePage } = await import("@/shell/pageCache");
   const { useShellPane } = await import("@/shell/paneContext");
-  return { DefaultView: ({ tabId, children }: { tabId: string; children: React.ReactNode }) => {
+  return { DefaultView: ({ view, tabId, children }: { view: string; tabId: string; children?: React.ReactNode }) => {
     useCacheablePage(tabId, plugin.ready ? plugin.evict : undefined, plugin.owner);
     const pane = useShellPane();
-    return plugin.ready ? <div data-testid="body" data-body="prs" data-focused={pane?.focused} /> : children;
+    return plugin.ready ? <div data-testid="body" data-body={view} data-focused={pane?.focused} /> : (children ?? <div data-testid="body" data-body={view} />);
   } };
 });
 vi.mock("@/components/projects/ProjectsPage", () => ({

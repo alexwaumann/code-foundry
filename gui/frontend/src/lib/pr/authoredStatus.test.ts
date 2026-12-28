@@ -1,9 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { PrNeedView, PrStatusView, PullRequestView } from "@/api/gh";
-import { authoredRows, authoredStatus } from "./authoredStatus";
-
-const fix = (kind: PrNeedView["kind"]): PrNeedView => ({ kind, reason: "", pushedSince: false });
+import type { PrStatusView, PullRequestView } from "@/api/gh";
+import { authoredStatus, otherStatus } from "./authoredStatus";
 
 /** One whose status the daemon gave (its rule is internal/store/gh/pr_needs.go's, tested there). */
 function pr(status: PrStatusView, o: Partial<PullRequestView> = {}): PullRequestView {
@@ -34,18 +32,19 @@ describe("authoredStatus", () => {
   });
 });
 
-describe("authoredRows", () => {
-  it("what needs the author first, worst first; then the rest newest updated first", () => {
-    const rows = authoredRows([
-      pr("ready", { number: 1, updatedAtMs: 90 }),
-      pr("behind", { number: 2, updatedAtMs: 10, needs: [fix("behind")] }),
-      pr("draft", { number: 3, updatedAtMs: 80 }),
-      pr("conflicts", { number: 4, updatedAtMs: 5, needs: [fix("conflicts"), fix("checks")] }),
-      pr("checks-running", { number: 5, updatedAtMs: 95 }),
-      pr("checks-failing", { number: 6, updatedAtMs: 50, needs: [fix("checks")] }),
-      pr("", { number: 7, updatedAtMs: null }),
-      pr("", { number: 8, updatedAtMs: 60 }),
-    ]);
-    expect(rows.map((r) => r.pr.number)).toEqual([4, 6, 2, 5, 1, 3, 8, 7]);
+describe("otherStatus", () => {
+  it.each<[string, PrStatusView, Partial<PullRequestView>, string]>([
+    ["ready, approved", "ready", { review: "approved" }, "Approved"],
+    ["ready, no review required", "ready", { review: null }, "Mergeable"],
+    ["draft", "draft", {}, "Draft"],
+    ["awaiting two reviewers", "awaiting-review", { reviewRequests: ["kim", "lee"] }, "Awaiting review · 2"],
+    ["changes requested", "changes-requested", { review: "approved" }, "Changes requested"],
+  ])("%s", (_name, status, o, label) => {
+    const s = otherStatus(pr(status, o));
+    expect([s?.kind, s?.label]).toEqual([status, label]);
+  });
+
+  it("none for one not read yet", () => {
+    expect(otherStatus(pr(""))).toBeNull();
   });
 });

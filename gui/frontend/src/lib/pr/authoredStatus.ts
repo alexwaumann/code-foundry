@@ -9,12 +9,7 @@ export interface AuthoredStatus {
   kind: AuthoredStatusKind;
   label: string;
   tone: StatusTone;
-  /** Sort rank, worst first: 1–5 need the author's action. */
-  rank: number;
 }
-
-/** Statuses up to this rank need the author's action. */
-export const ACTION_RANK = 5;
 
 /** The page's words for the daemon's statuses, in the daemon's order. */
 const LOOKS: Record<AuthoredStatusKind, { label: string; tone: StatusTone }> = {
@@ -31,8 +26,6 @@ const LOOKS: Record<AuthoredStatusKind, { label: string; tone: StatusTone }> = {
   open: { label: "Open", tone: "neutral" },
 };
 
-const ORDER = Object.keys(LOOKS) as AuthoredStatusKind[];
-
 type Input = Pick<PullRequestView, "status" | "reviewRequests" | "reviewRequestsTotal">;
 
 /**
@@ -45,21 +38,16 @@ export function authoredStatus(pr: Input): AuthoredStatus | null {
   const look = LOOKS[pr.status];
   // GitHub's count where it gave one: the list has the first few.
   const label = pr.status === "awaiting-review" ? `${look.label} · ${String(pr.reviewRequestsTotal ?? pr.reviewRequests.length)}` : look.label;
-  return { kind: pr.status, label, tone: look.tone, rank: ORDER.indexOf(pr.status) + 1 };
-}
-
-export interface AuthoredRow {
-  pr: PullRequestView;
-  /** Null while the pull request is not read yet. */
-  status: AuthoredStatus | null;
+  return { kind: pr.status, label, tone: look.tone };
 }
 
 /**
- * The viewer's open pull requests with their status: those that need something of the viewer
- * first (the daemon's needs), worst status first, then newest updated.
+ * Someone else's open pull request's status, in the same words, except that an approved,
+ * mergeable one is "Approved" (and one mergeable without a required review "Mergeable"):
+ * "Ready to merge" is an author's call.
  */
-export function authoredRows(prs: readonly PullRequestView[]): AuthoredRow[] {
-  const rows = prs.map((pr) => ({ pr, status: authoredStatus(pr) }));
-  const bucket = (r: AuthoredRow) => (r.pr.needs.length > 0 ? (r.status?.rank ?? ACTION_RANK) : ACTION_RANK + 1);
-  return rows.sort((a, b) => bucket(a) - bucket(b) || (b.pr.updatedAtMs ?? -Infinity) - (a.pr.updatedAtMs ?? -Infinity));
+export function otherStatus(pr: Input & Pick<PullRequestView, "review">): AuthoredStatus | null {
+  const s = authoredStatus(pr);
+  if (s?.kind !== "ready") return s;
+  return { ...s, label: pr.review === "approved" ? "Approved" : "Mergeable" };
 }

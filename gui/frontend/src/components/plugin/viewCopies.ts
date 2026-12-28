@@ -58,7 +58,7 @@ const ROOM = SHARED_MAX_BYTES / 2;
 /** The rows, in the order they run: what is small and asked for most first, as it gets the room first. */
 export const viewCopies: readonly ViewCopy[] = [
   {
-    // stores/mergeDefaults.ts: { bySlug: { "<owner>/<name>": "squash" } }, lower-case slugs.
+    // The app's own view kept { bySlug: { "<owner>/<name>": "squash" } }, lower-case slugs.
     from: "code-foundry.mergeMethods",
     to: "pull-requests/detail",
     shared: (old) => {
@@ -67,7 +67,7 @@ export const viewCopies: readonly ViewCopy[] = [
     },
   },
   {
-    // stores/reviewerRecents.ts: { bySlug: { "<owner>/<name>": [{ login, name, avatarUrl, kind }] } },
+    // The app's own view kept { bySlug: { "<owner>/<name>": [{ login, name, avatarUrl, kind }] } },
     // newest first. The plugin keeps { login, kind, name? }, eight at most.
     from: "code-foundry.reviewerRecents",
     to: "pull-requests/detail",

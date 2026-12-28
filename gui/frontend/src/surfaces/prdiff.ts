@@ -9,7 +9,7 @@ import type { SurfaceSpec } from "./types";
 /**
  * Pull request diff: one pull request's diff from GitHub in a tab of its own
  * (components/diff/PrDiffTab.tsx), beside the pull request's tab. Opened only for a pull request
- * (stores/prDiffPanel.ts openPullRequestDiff), so it is not listed and has no letter. Tabs: params
+ * (diff.open with --repo and --number), so it is not listed and has no letter. Tabs: params
  * { slug, number, path? }, title "Diff #N" (surfaces/prDiffTarget.ts).
  */
 export const prDiffSurface: SurfaceSpec = {

@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { GitPullRequest } from "lucide-react";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { PullRequestTabIcon } from "@/lib/pr/PrRefIcon";
-import { PullRequestSurface } from "@/components/pr/PullRequestSurface";
 import { COPY_LINK_CHORD } from "@/lib/pr/keys";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
 import { copyPullRequestLink, panelPullRequestTab } from "@/stores/prPanel";
@@ -76,12 +75,7 @@ export const pullRequestSurface: SurfaceSpec = {
   render: (tab) => {
     const ref = prRefOfTab(tab);
     if (!ref) return null;
-    return createElement(DefaultView, {
-      view: "pr",
-      tabId: tab.id,
-      target: `pr:${ref.slug.toLowerCase()}#${String(ref.number)}`,
-      children: createElement(PullRequestSurface, { tabId: tab.id, slug: ref.slug, number: ref.number }),
-    });
+    return createElement(DefaultView, { view: "pr", tabId: tab.id, target: `pr:${ref.slug.toLowerCase()}#${String(ref.number)}` });
   },
   openDefault: (ctx) => {
     const ref = currentPullRequest(ctx.selection);

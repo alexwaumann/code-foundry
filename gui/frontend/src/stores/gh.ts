@@ -1,6 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { notify } from "@/lib/notify";
-import { useMemo } from "react";
 import { create } from "zustand";
 import { invokeCommand } from "@/api/command";
 import {
@@ -21,64 +20,21 @@ import {
 } from "@/api/gh";
 import { errorMessage, isPageVisible, onBecameVisible } from "@/api/stream";
 import { getUiContext } from "./context";
-import { isProjectOnly, pullRequestAt, pullRequestKey, pullRequestsAt, sweepPullRequests, takePullRequests, usePullRequest, usePullRequestsOf, usePullRequestsStore } from "./pullRequests";
+import { isProjectOnly, pullRequestAt, pullRequestKey, pullRequestsAt, sweepPullRequests, takePullRequests, usePullRequest, usePullRequestsStore } from "./pullRequests";
 import { createResource, useResource, type Resource } from "./resource";
 
 /**
  * GitHub views fed by GhService unary reads. The daemon polls GitHub and announces a
  * change only when its data changed; these re-read its cache then, and only for what is
- * on screen. "updated Ns ago" comes from the polled event instead (usePollStore), so a
- * poll that changed nothing costs the GUI no reads.
+ * on screen. A poll that changed nothing costs the GUI no reads.
  */
 
 interface PollState {
-  /** When the daemon's last successful poll finished; null before the first event or poll. */
-  fetchedAtMs: number | null;
-  /** The last poll's error; "" when it succeeded. */
-  lastError: string;
-  /** Whether a polled event arrived since the stream (re)connected. */
-  known: boolean;
-  /** When the project-wide lists (the Pull Requests page's) were last fetched, from the same polled event; null if never. */
-  projectsFetchedAtMs: number | null;
-  /** Their last fetch's error; "" when it succeeded. */
-  projectsLastError: string;
-}
-
-export const usePollStore = create<PollState>()(() => ({ fetchedAtMs: null, lastError: "", known: false, projectsFetchedAtMs: null, projectsLastError: "" }));
-
-export interface Freshness {
-  fetchedAtMs: number | null;
+  /** The daemon's last poll's error; "" when it succeeded (or before the first polled event). */
   lastError: string;
 }
 
-/**
- * Freshness of data the poll covers: once a polled event arrived, its time is the
- * answer. Every successful poll confirms the data (it would have been re-read had it
- * changed), and the daemon sends the data events of a poll before its polled event.
- */
-export function pollFreshness(poll: Pick<PollState, "fetchedAtMs" | "lastError" | "known">, fetchedAtMs: number | null, lastError: string): Freshness {
-  if (!poll.known) return { fetchedAtMs, lastError };
-  return { fetchedAtMs: poll.fetchedAtMs ?? fetchedAtMs, lastError: poll.lastError || lastError };
-}
-
-/** pollFreshness for data the poll covers (polled: true); otherwise the data's own. */
-export function useFreshness(fetchedAtMs: number | null, lastError: string, polled: boolean): Freshness {
-  const pollAt = usePollStore((s) => s.fetchedAtMs);
-  const pollErr = usePollStore((s) => s.lastError);
-  const known = usePollStore((s) => s.known);
-  return polled ? pollFreshness({ fetchedAtMs: pollAt, lastError: pollErr, known }, fetchedAtMs, lastError) : { fetchedAtMs, lastError };
-}
-
-/**
- * useFreshness for the project-wide lists (DashboardView.projectOpen, projectMerged): the
- * polled event's projects fetch time and error once one arrived, else the dashboard's.
- */
-export function useProjectsFreshness(fetchedAtMs: number | null, lastError: string): Freshness {
-  const pollAt = usePollStore((s) => s.projectsFetchedAtMs);
-  const pollErr = usePollStore((s) => s.projectsLastError);
-  const known = usePollStore((s) => s.known);
-  return pollFreshness({ fetchedAtMs: pollAt, lastError: pollErr, known }, fetchedAtMs, lastError);
-}
+export const usePollStore = create<PollState>()(() => ({ lastError: "" }));
 
 /** The one key of viewerResource. */
 export const VIEWER_KEY = "viewer";
@@ -129,7 +85,7 @@ const MINE = ["authored", "reviewRequested", "reviewed", "recentlyMerged"] as co
 
 /**
  * The dashboard as it is held: each list is the keys of its pull requests, in its order, and
- * stores/pullRequests.ts has them. useDashboard joins the two.
+ * stores/pullRequests.ts has them. dashboard() joins the two.
  */
 export type DashboardLists = Omit<DashboardView, (typeof MINE)[number] | "projectOpen" | "projectMerged"> &
   Record<(typeof MINE)[number], readonly string[]> & { projectOpen: ProjectList; projectMerged: ProjectList };
@@ -509,9 +465,6 @@ export function onPullRequestDetails(cb: () => void): () => void {
   };
 }
 
-/** Every pull request of the dashboard's lists, each list's in its order. */
-const dashboardKeys = (d: DashboardLists): string[] => [...MINE.flatMap((l) => d[l]), ...d.projectOpen.pullRequests, ...d.projectMerged.pullRequests];
-
 /**
  * A list of open pull requests without those that were merged or closed since it was read:
  * the pull request's own change arrives before the list without it.
@@ -537,13 +490,6 @@ export function dashboard(): DashboardView | null {
   return d ? joinDashboard(d, (keys) => pullRequestsAt(s, keys)) : null;
 }
 
-/** dashboard while mounted: the same object until a list or one of its pull requests changes. It does not watch the key. */
-export function useDashboard(): DashboardView | null {
-  const d = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);
-  const at = usePullRequestsOf(useMemo(() => (d ? dashboardKeys(d) : null), [d]));
-  return useMemo(() => (d ? joinDashboard(d, at) : null), [d, at]);
-}
-
 /**
  * Invalidates currently watched branch PR lists and PR details when EventService.Watch
  * reconnects with a full gh snapshot (could not resume via since_seq) or after a gh
@@ -558,7 +504,7 @@ export function invalidateWatchedGhOnReconnect(): void {
 export function applyGhEvent(ev: GhEventView): void {
   switch (ev.kind) {
     case "polled":
-      usePollStore.setState({ fetchedAtMs: ev.fetchedAtMs, lastError: ev.lastError, known: true, projectsFetchedAtMs: ev.projectsFetchedAtMs, projectsLastError: ev.projectsLastError });
+      usePollStore.setState({ lastError: ev.lastError });
       break;
     case "viewer":
     case "dashboard":

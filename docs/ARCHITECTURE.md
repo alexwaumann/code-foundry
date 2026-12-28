@@ -491,7 +491,8 @@ A built-in plugin:
 
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
 does, passes it, and becomes the default, with the original one switch away while the user tries it.
-Then the original goes, in a step of its own. Code that core still uses moves out first.
+Then the original goes, in a step of its own. Code that core still uses moves out first. The pull
+request views' originals are gone; the diff's and the file view's are still one switch away.
 
 ### Ember's code
 

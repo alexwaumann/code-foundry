@@ -1,36 +1,7 @@
-import { useCallback, useState, type KeyboardEvent } from "react";
 import { imeKeyDown } from "@/lib/ime";
-import { paneBoxOf } from "@/shell/paneBox";
 
 /** The surface's copy-link chord (SurfaceSpec.onKey in surfaces/pullrequest.ts). */
 export const COPY_LINK_CHORD = "cmd+shift+c";
-
-/**
- * Keys inside portalled popups still bubble to the panel through React. Keep plain keys
- * (typeahead letters) from reaching its surface hotkeys; chords (cmd+w, shift+cmd+c) go on.
- */
-export function stopPlainKeys(e: KeyboardEvent): void {
-  if (!e.metaKey && !e.ctrlKey) e.stopPropagation();
-}
-
-/**
- * Popups (menu, picker) stay inside the surface's pane: pass `ref` to the trigger and
- * `boundary` as the content's collisionBoundary, with POPUP_FIT in its className. The
- * pane is the trigger's box (shell/paneBox.ts); outside one, the window.
- */
-export function usePanelBoundary(): { ref: (el: HTMLElement | null) => void; boundary: Element | null } {
-  const [boundary, setBoundary] = useState<Element | null>(null);
-  const ref = useCallback((el: HTMLElement | null) => {
-    setBoundary(paneBoxOf(el));
-  }, []);
-  return { ref, boundary };
-}
-
-/**
- * Never wider than the room Radix measured inside the collision boundary (less its padding).
- */
-export const POPUP_FIT = "max-w-[calc(var(--radix-popper-available-width)-8px)]";
-export const POPUP_COLLISION_PADDING = 8;
 
 /**
  * The panel composers' keys. Escape cancels. `submit: "enter"` (the ask composer): Enter

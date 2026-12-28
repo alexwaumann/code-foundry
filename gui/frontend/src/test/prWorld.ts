@@ -23,13 +23,10 @@ import type {
   PullRequestDetailView,
   PullRequestReviewerView,
   PullRequestView,
-  ReviewerCandidateView,
-  ReviewerCandidatesView,
   ReviewStateView,
   ReviewThreadView,
   StatsView,
 } from "@/api/gh";
-import { matchesReviewerSearch, reviewerSearchTokens } from "@/lib/pr/reviewerSearch";
 import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
 import { routeOf } from "../../mock/prWork";
@@ -444,21 +441,6 @@ const STORED_LAST_FIRST: readonly Candidate[] = [
 ];
 const NO_ACCESS = new Set(["outside-olga"]);
 
-/** The daemon's search rank (mock/prDetail.ts searchRank). */
-function searchRank(c: Candidate, term: string): number | null {
-  const words = reviewerSearchTokens(term);
-  if (words.length < 2) {
-    const q = term.toLowerCase();
-    return c.login.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) ? 0 : null;
-  }
-  if (!matchesReviewerSearch(c.login, c.name, term)) return null;
-  const fold = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const tokens = words.map(fold).filter((t) => t !== "");
-  if (tokens.some((t) => fold(c.login).startsWith(t))) return 0;
-  const nameWords = c.name.split(/[^\p{L}\p{N}']+/u).map(fold);
-  return tokens.every((t) => nameWords.some((w) => w.startsWith(t))) ? 1 : 2;
-}
-
 const titles: Record<string, string> = {
   "pr.get": "Show Pull Request",
   "pr.request-review": "Request Review",
@@ -507,7 +489,7 @@ class PrWorld {
   readonly candidates = new Map<string, Candidate[]>();
   dashboard: DashboardView;
   /** Reads of the dashboard (GetDashboard) and of a detail (GetPullRequestDetail), by key. */
-  readonly reads = { dashboard: 0, dashboardWatch: [] as boolean[], detail: new Map<string, number>(), candidates: [] as string[] };
+  readonly reads = { dashboard: 0, dashboardWatch: [] as boolean[], detail: new Map<string, number>() };
   /** Commands whose next run fails (the mock's POST /__mock/gh/pr-fail?command=…). */
   readonly failNext = new Set<string>();
   /** Threads pr.task --thread finds removed (the daemon's removedWaitResult: exit 1, no thread id, nothing sent). */
@@ -611,31 +593,9 @@ class PrWorld {
     const err = this.readErrors.get(k);
     if (err) throw err;
     const d = this.details.get(k);
-    // getPullRequestDetail marks NOT_FOUND this way (api/gh.ts).
+    // getPullRequestDetail words NOT_FOUND this way (api/gh.ts).
     if (!d) throw new Error(`not found: Could not resolve to a PullRequest with the number of ${String(number)}.`);
     return d;
-  }
-
-  /** The pending requests, then (for a query) up to 20 people matching it, as the mock lists them. */
-  listCandidates(slug: string, number: number, query: string): ReviewerCandidatesView {
-    const q = query.trim();
-    this.reads.candidates.push(q);
-    const list = this.candidateList(slug, number);
-    const byLogin = (a: Candidate, b: Candidate) => a.login.localeCompare(b.login);
-    const requested = list.filter((c) => c.isRequested).sort(byLogin);
-    const found =
-      q === ""
-        ? []
-        : list
-            .filter((c) => c.kind !== "team")
-            .map((c) => ({ c, rank: searchRank(c, q) }))
-            .filter((x): x is { c: Candidate; rank: number } => x.rank !== null)
-            .slice(0, 20)
-            .filter((x) => !x.c.isRequested)
-            .sort((a, b) => a.rank - b.rank || byLogin(a.c, b.c))
-            .map((x) => x.c);
-    const view = (c: Candidate): ReviewerCandidateView => ({ id: `${c.kind === "team" ? "T" : "U"}_${c.login}`, kind: c.kind, login: c.login, name: c.name, avatarUrl: avatar(c.login), isRequested: c.isRequested ?? false });
-    return { candidates: [...requested, ...found].map(view) };
   }
 
   private candidateList(slug: string, number: number): Candidate[] {
@@ -912,7 +872,6 @@ export const prGhFakes = {
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
   },
-  listReviewerCandidates: (slug: string, number: number, query: string): Promise<ReviewerCandidatesView> => Promise.resolve(prWorld.listCandidates(slug, number, query)),
   getDashboard: (_conn?: unknown, _signal?: AbortSignal, opts?: { watchProjects?: boolean }): Promise<DashboardView> => {
     prWorld.reads.dashboard++;
     prWorld.reads.dashboardWatch.push(opts?.watchProjects === true);

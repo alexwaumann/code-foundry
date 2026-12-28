@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setPreviewMode, useCodeViewStore } from "./codeView";
 import { addRecentFile, useRecentFilesStore } from "./recentFiles";
-import { addRecentReviewer, useReviewerRecentsStore } from "./reviewerRecents";
 import { lastSearchMode, setSearchMode, useSearchDialogStore } from "./searchDialog";
 import { useSettingsPrefsStore } from "./settingsPrefs";
 import { toggleNeedsCollapsed, useShellSidebarStore } from "./shellSidebar";
@@ -42,16 +41,6 @@ const stores: Persisted[] = [
       expect(["unified", "split"]).toContain(s.diffStyle);
       for (const m of Object.values(s.preview)) expect(typeof m).toBe("string");
       setPreviewMode("html", "source");
-    },
-  },
-  {
-    name: "code-foundry.reviewerRecents",
-    version: 1,
-    rehydrate: () => useReviewerRecentsStore.persist.rehydrate(),
-    fields: ["bySlug"],
-    use: () => {
-      addRecentReviewer("o/r", { login: "a", name: "", avatarUrl: "", kind: "user" });
-      for (const list of Object.values(useReviewerRecentsStore.getState().bySlug)) for (const r of list) expect(typeof r.login.toLowerCase()).toBe("string");
     },
   },
   {

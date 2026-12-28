@@ -1,12 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, type LayoutNode } from "./shell";
+import { layoutState, openShellApp, paneNode, paneOf, seedLayout, type LayoutNode } from "./shell";
 import { focusForNarrow, paneMinimumOf, windowFor } from "./shell-surfaces";
 
 /**
- * Helpers for the Pull Requests and Projects pages and the Pull request surface in the window
- * shell: the pages are tabs (one per space), and a pull request is a tab of its own, seeded beside
- * the page in a pane sized to the width a test measures at (the classic side panel's 280, 360, 420
- * and 560px widths become a pane's).
+ * Helpers for the Pull Requests and Projects pages and a pull request's tab in the window shell:
+ * the pages are tabs (one per space), and a pull request is a tab of its own, seeded beside the
+ * page in a pane sized to the width a test measures at. The pull request views' own: prPages.ts.
  */
 
 export const SLUG = "alexwaumann/code-foundry";
@@ -32,63 +31,14 @@ export async function openLayout(page: Page, root: LayoutNode, focus: string): P
   await openShellApp(page);
 }
 
-/** The Pull Requests page as the space's one tab, its rows drawn. */
-export async function openPrsTab(page: Page): Promise<void> {
-  await openLayout(page, paneNode("p-1", [PRS_TAB]), "p-1");
-  await expect(page.getByTestId("prs-list").locator("[data-nav-key]").first()).toBeVisible();
-}
-
 /** The Projects tab as the space's one tab, on its index. */
 export async function openProjectsTab(page: Page): Promise<void> {
   await openLayout(page, paneNode("p-1", [PROJECTS_TAB]), "p-1");
   await expect(page.getByTestId("projects-page")).toHaveAttribute("data-page", "index");
 }
 
-/** The pane the pull request surface sits in, beside the Pull Requests page. */
+/** The pane a pull request's tab sits in, beside the Pull Requests page. */
 export const PR_PANE = "p-pr";
-
-/**
- * The Pull Requests page (pane p-1) with pull request `n` in a pane to its right (PR_PANE), that
- * pane focused; `width` sizes it. The surface is drawn.
- */
-export async function openPrBesidePage(page: Page, n: number, width?: number): Promise<void> {
-  await openLayout(page, rowNode([paneNode("p-1", [PRS_TAB]), paneNode(PR_PANE, [prTab(n)])], [0.55, 0.45]), PR_PANE);
-  await expect(page.getByTestId("pr-surface")).toHaveAttribute("data-pr", `${SLUG}#${String(n)}`);
-  if (width !== undefined) await sizePane(page, PR_PANE, width);
-}
-
-/**
- * Thread `thread` (pane p-1) with pull request `n` as its linked tab in a pane to its right
- * (PR_PANE), that pane focused; `width` sizes it.
- */
-export async function openPrBesideThread(page: Page, thread: string, n: number, width?: number): Promise<void> {
-  await openLayout(page, rowNode([paneNode("p-1", [{ id: `t-${thread}`, kind: "thread", thread }]), paneNode(PR_PANE, [prTab(n, thread)])], [0.55, 0.45]), PR_PANE);
-  await expect(page.getByTestId("pr-surface")).toHaveAttribute("data-pr", `${SLUG}#${String(n)}`);
-  if (width !== undefined) await sizePane(page, PR_PANE, width);
-}
-
-/**
- * Pull request `n` shown in pane `paneId`: opened there through the app's own store (a new tab, or
- * the open one), then its tab focused as a click on it does (in the focused pane a tab opened
- * without the focus waits behind the active one).
- */
-export async function showPr(page: Page, n: number, paneId = PR_PANE): Promise<void> {
-  await page.evaluate(`__cfModule("/src/stores/prPanel.ts").then((m) => m.openPullRequestInPanel({ slug: "${SLUG}", number: ${String(n)} }, "pane:${paneId}"))`);
-  const tabId = async () => {
-    const root = (await layoutState()).spaces[0]?.root ?? null;
-    const find = (node: LayoutNode | null): string => {
-      if (!node) return "";
-      if (node.t === "split") return node.kids.map(find).find(Boolean) ?? "";
-      if (node.id !== paneId) return "";
-      const tab = node.tabs.find((t) => t.kind === "pullrequest" && (t.params as Record<string, string> | undefined)?.number === String(n));
-      return tab ? String(tab.id) : "";
-    };
-    return find(root);
-  };
-  await expect.poll(tabId).not.toBe("");
-  await page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => m.applyLayout({ op: "focus_tab", tab: ${JSON.stringify(await tabId())} }))`);
-  await expect(paneOf(page, paneId).getByTestId("pr-surface")).toHaveAttribute("data-pr", `${SLUG}#${String(n)}`);
-}
 
 /** The split above a pane (in the seeded layouts: the root row) and the pane's index in it. */
 function splitOf(root: LayoutNode | null, paneId: string): { id: string; index: number; sizes: number[] } | null {

@@ -227,23 +227,27 @@ const comingBuiltIns: Readonly<Record<string, { package: string; surface: string
   projects: { package: "projects", surface: "page" },
 };
 
-/** A kind that is neither the app's built-in nor a coming one: a spec that names it has a typo. */
-function unknownKind(kinds: readonly string[], known: Readonly<Record<string, unknown>>): void {
+/** The built-ins whose originals the app still keeps for the user's trial (DefaultView's Switch to
+ * Original): only these have a view of the app's own to go back to. The pull request views have none. */
+const keptOriginals: Readonly<Record<string, true>> = { file: true, diff: true };
+
+/** A kind that is not in `known`: a spec that names it has a typo, or names a view that has no such thing. */
+function unknownKind(kinds: readonly string[], known: Readonly<Record<string, unknown>>, what: string): void {
   const unknown = kinds.filter((kind) => !Object.hasOwn(known, kind));
-  if (unknown.length > 0) throw new Error(`no built-in for ${unknown.join(", ")}: the kinds are ${Object.keys(known).join(", ")}`);
+  if (unknown.length > 0) throw new Error(`no ${what} for ${unknown.join(", ")}: the kinds are ${Object.keys(known).join(", ")}`);
 }
 
-/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=prs,pr,file,diff): the specs of
+/** The app as it was before these views had built-ins (POST /__mock/built-ins?off=file,diff): the specs of
  * the originals that the app keeps for the user's trial draw them so. The reset puts them back. */
 export function builtInsOff(kinds: readonly string[]): void {
-  unknownKind(kinds, { ...appBuiltIns, ...comingBuiltIns });
+  unknownKind(kinds, { ...keptOriginals, ...comingBuiltIns }, "original");
   for (const kind of kinds) Reflect.deleteProperty(mockBuiltIns, kind);
 }
 
 /** The app as it will be once these views have built-ins (POST /__mock/built-ins?on=projects); the
  * store then lists their packages (MockPlugins.builtInsChanged). The reset takes them away. */
 export function builtInsOn(kinds: readonly string[]): void {
-  unknownKind(kinds, comingBuiltIns);
+  unknownKind(kinds, comingBuiltIns, "coming built-in");
   for (const kind of kinds) {
     const b = comingBuiltIns[kind];
     if (b) mockBuiltIns[kind] = { ...b };

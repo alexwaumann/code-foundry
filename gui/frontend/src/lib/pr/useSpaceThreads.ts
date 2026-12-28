@@ -19,7 +19,3 @@ export function useSpaceThreads(): readonly string[] {
 export function links(byId: ReturnType<typeof useThreadsStore.getState>["byId"], threadId: string, ref: PrRef): boolean {
   return (byId[threadId]?.linkedPullRequests ?? []).some((l) => samePullRequest(l, ref));
 }
-
-export function useLinks(threadId: string, ref: PrRef): boolean {
-  return useThreadsStore((s) => links(s.byId, threadId, ref));
-}

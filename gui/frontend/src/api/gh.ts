@@ -18,7 +18,6 @@ import {
   PullRequestStatus,
   ReviewDecision,
   ReviewReason,
-  ReviewerKind,
   type ActivityStats,
   type CheckRollup,
   type CheckRun,
@@ -28,7 +27,6 @@ import {
   type PullRequest,
   type PullRequestComment,
   type PullRequestDetail,
-  type ReviewerCandidate,
 } from "@/gen/codefoundry/v1/gh_pb";
 import { GetBranchesPullRequestsResponseSchema } from "@/gen/codefoundry/v1/gh_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -256,7 +254,6 @@ export type GhEventView =
 export type ReviewStateView = "" | "pending" | "commented" | "approved" | "changes_requested" | "dismissed";
 export type CommentKindView = "issue_comment" | "review" | "review_comment" | "unknown";
 export type DiffSideView = "left" | "right" | null;
-export type ReviewerKindView = "user" | "team";
 
 export interface PullRequestLabelView {
   name: string;
@@ -408,21 +405,6 @@ export interface MergeabilityView {
 
 /** pr.merge's method arg: a merge commit, squash, or rebase. */
 export type MergeMethodView = "merge" | "squash" | "rebase";
-
-export interface ReviewerCandidateView {
-  id: string;
-  kind: ReviewerKindView;
-  /** User login, or "org/team". */
-  login: string;
-  name: string;
-  avatarUrl: string;
-  isRequested: boolean;
-}
-
-export interface ReviewerCandidatesView {
-  /** The pending requests, then (for a query) GitHub's matches, each by login; the author is left out. */
-  candidates: ReviewerCandidateView[];
-}
 
 const rollupStates: Record<CheckRollupState, RollupStateView> = {
   [CheckRollupState.UNSPECIFIED]: "none",
@@ -736,12 +718,6 @@ const diffSides: Record<DiffSide, DiffSideView> = {
   [DiffSide.RIGHT]: "right",
 };
 
-const reviewerKinds: Record<ReviewerKind, ReviewerKindView> = {
-  [ReviewerKind.UNSPECIFIED]: "user",
-  [ReviewerKind.USER]: "user",
-  [ReviewerKind.TEAM]: "team",
-};
-
 function toCommentView(c: PullRequestComment): PullRequestCommentView {
   return {
     id: c.id,
@@ -847,10 +823,6 @@ function toMergeabilityView(m: PullRequestDetail["mergeability"]): MergeabilityV
   return { blocker, unknown: m?.unknown ?? false, reason: m?.reason ?? "" };
 }
 
-export function toReviewerCandidateView(c: ReviewerCandidate): ReviewerCandidateView {
-  return { id: c.id, kind: reviewerKinds[c.kind], login: c.login, name: c.name, avatarUrl: c.avatarUrl, isRequested: c.isRequested };
-}
-
 /** GetPullRequestDetail: any cached copy answers at once, unless refresh (see GhService). */
 export async function getPullRequestDetail(
   repoSlug: string,
@@ -864,41 +836,13 @@ export async function getPullRequestDetail(
     const r = await c.getPullRequestDetail({ repoSlug, number, refresh }, { signal });
     return toPullRequestDetailView(r.detail ?? create(PullRequestDetailSchema));
   } catch (err) {
-    // The resource keeps only a message: mark NOT_FOUND so views can tell it apart.
+    // The resource keeps only a message: a missing pull request reads "not found: <GitHub's words>".
     if (err instanceof ConnectError && err.code === Code.NotFound) throw new Error(NOT_FOUND_PREFIX + err.rawMessage, { cause: err });
     throw err;
   }
 }
 
 const NOT_FOUND_PREFIX = "not found: ";
-
-/** Whether a detail read's error message (errorMessage of what getPullRequestDetail threw) is NOT_FOUND. */
-export function isNotFoundMessage(message: string | null | undefined): boolean {
-  return (message ?? "").startsWith(NOT_FOUND_PREFIX);
-}
-
-/** The new pull request's number in pr.revert's result JSON ({number}); null if it has none. */
-export function parseRevertResult(resultJson: string): { number: number } | null {
-  try {
-    const v = JSON.parse(resultJson) as { number?: unknown };
-    const number = Number(v.number);
-    if (!Number.isInteger(number) || number <= 0) return null;
-    return { number };
-  } catch {
-    return null;
-  }
-}
-
-/** What pr.merge did, from its result JSON ({merged, branchDeleted}); null if it is not one. */
-export function parseMergeResult(resultJson: string): { merged: boolean; branchDeleted: boolean } | null {
-  try {
-    const v = JSON.parse(resultJson) as { merged?: unknown; branchDeleted?: unknown } | null;
-    if (!v || typeof v !== "object") return null;
-    return { merged: v.merged === true, branchDeleted: v.branchDeleted === true };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The thread id in pr.task's result JSON (threadId: the thread it started or sent to); null
@@ -911,17 +855,4 @@ export function parseThreadResult(resultJson: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** An empty query lists only the pending requests; otherwise GitHub matches login and name (up to 20). */
-export async function listReviewerCandidates(
-  repoSlug: string,
-  number: number,
-  query: string,
-  conn: DaemonConnection = daemon,
-  signal?: AbortSignal,
-): Promise<ReviewerCandidatesView> {
-  const c = await conn.client(GhService);
-  const r = await c.listReviewerCandidates({ repoSlug, number, query }, { signal });
-  return { candidates: r.candidates.map(toReviewerCandidateView) };
 }

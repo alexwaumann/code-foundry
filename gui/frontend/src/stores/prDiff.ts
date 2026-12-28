@@ -1,7 +1,6 @@
 /**
  * A pull request's diff tab's data (components/diff/PrDiffView.tsx): the pull request's diff,
- * read while the tab shows, and warmed ahead of it while the pull request's page does, for its
- * Diff button (warmPullRequestDiff). Keyed like the detail (pullRequestKey). The daemon serves its cached
+ * read while the tab shows. Keyed like the detail (pullRequestKey). The daemon serves its cached
  * diff when it was fetched for the head and base in the cached detail, so the tab reads it only
  * after the detail loaded; when either commit of that detail moves, a watched diff is read again (syncPullRequestDiffs).
  */
@@ -11,8 +10,7 @@ import { getPullRequestDiff, getPullRequestFile, type PullRequestDiffView } from
 import { errorMessage } from "@/api/stream";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { ExpandError, prFileLoader } from "@/components/diff/diffModel";
-import { onPullRequestDetails, pullRequestDetail, pullRequestDetailResource, pullRequestKey } from "./gh";
-import { prefetchHeld } from "./prPrefetch";
+import { onPullRequestDetails, pullRequestDetail, pullRequestKey } from "./gh";
 import { createResource } from "./resource";
 
 function parseKey(key: string): [string, number] {
@@ -31,30 +29,6 @@ export const pullRequestDiffResource = createResource(
   },
   { abortOnRelease: true, maxIdle: 20 },
 );
-
-/** How long a landed detail waits before its diff is read, and between looks at a busy queue. */
-export const DIFF_WARM_AFTER_MS = 600;
-
-/**
- * Reads key's diff before the diff tab asks, behind what someone is waiting for: it starts
- * once no detail read is in flight, and not at all while reads would fail or spend a budget
- * that is running out (prefetchHeld). Returns the release: a read not finished by then is
- * abandoned.
- */
-export function warmPullRequestDiff(key: string): () => void {
-  let release: (() => void) | null = null;
-  const tick = () => {
-    if (prefetchHeld()) return;
-    const busy = Object.values(pullRequestDetailResource.store.getState().entries).some((e) => e.loading);
-    if (busy) timer = setTimeout(tick, DIFF_WARM_AFTER_MS);
-    else release = pullRequestDiffResource.watch(key);
-  };
-  let timer = setTimeout(tick, DIFF_WARM_AFTER_MS);
-  return () => {
-    clearTimeout(timer);
-    release?.();
-  };
-}
 
 interface PrDiffState {
   /** pullRequestKey → a refresh in flight. */

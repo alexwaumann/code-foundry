@@ -338,7 +338,7 @@ declare module "@cf/ui" {
   /**
    * shadcn's Textarea (new-york) at the app's density (px-2.5, text-sm at every width).
    * No `field-sizing-content`: WebKit (the app's engine) ignores it. Callers size it with
-   * `rows` or their own fit (pr/PrAskComposer.tsx).
+   * `rows` or their own fit (thread/cite/CiteLayer.tsx).
    */
   export function Textarea({ className, ...props }: React.ComponentProps<"textarea">): React.JSX.Element;
   /**

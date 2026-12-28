@@ -1,21 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { CheckRollupView } from "@/api/gh";
-import { checksSummary, freshness } from "./format";
-
-const NOW = new Date(2026, 9, 8, 12, 0, 0).getTime();
-const M = 60 * 1000;
-
-describe("freshness", () => {
-  it.each([
-    [NOW - M, "", "fresh"],
-    [NOW - 10 * M, "", "stale"],
-    [NOW - M, "boom", "error"],
-    [null, "", "never"],
-  ] as const)("%s %s -> %s", (ms, err, want) => {
-    expect(freshness(ms, err, NOW, 5 * M)).toBe(want);
-  });
-});
+import { checksSummary } from "./format";
 
 describe("checksSummary", () => {
   const r = (o: Partial<CheckRollupView>): CheckRollupView => ({ state: "success", total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, ...o });

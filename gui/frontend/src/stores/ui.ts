@@ -23,7 +23,7 @@ export type Selection =
    */
   | { kind: "compose"; projectId: string; workspaceId?: string; noProject?: boolean; likeThreadId?: string }
   /**
-   * A top-level page that is not a sidebar row (see components/prs). The Projects pages
+   * A top-level page that is not a sidebar row (the Pull Requests page, "prs"). The Projects pages
    * (`name` "projects") are the index without an id, a project's page with `projectId`,
    * a workspace's page with `workspaceId` (components/projects/ProjectsPage.tsx).
    */
