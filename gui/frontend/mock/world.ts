@@ -1346,6 +1346,7 @@ export class World {
     release: (plugin) => this.plugins.releaseOf(plugin),
     realOf: (path) => this.files?.realOf(path) ?? path,
     isFile: (path) => this.files?.kindAt(path) === "file",
+    exists: (path) => this.files?.kindAt(path) !== undefined,
   });
   /** The window shell's layout (mock/layout.ts); LayoutService and the EventService layout source. */
   readonly layout = new MockLayout({

@@ -16,9 +16,9 @@ type FileGrants interface {
 	// Grant is what the page of the surface kind (SurfaceKind) in the layout tab called tab may
 	// read of the file at path beside what pages may: nil for nothing.
 	Grant(tab, kind, path string) fsx.Grant
-	// Showable reports whether the user may show the file at path to a view of a File tab,
-	// though pages may not read it.
-	Showable(path string) bool
+	// ShowablePlace reports whether a file at path would be one that the user may show to a
+	// view of a File tab, though pages may not read it, whatever is there now.
+	ShowablePlace(path string) bool
 	// Watch says that the window shows a view of the File tab called tab, until stop: what was
 	// shown there is looked at while it is on screen (ReattachTab).
 	Watch(tab string) (stop func())
@@ -26,6 +26,8 @@ type FileGrants interface {
 
 // ErrNotShown refuses a view of a File tab whose file pages may not read and the user has not
 // shown in that tab: the window shows the Show button in its place (internal/command file.show).
+// It goes by where the file is, so that a file that is not there yet gets the button too, which
+// shows it once it is.
 var ErrNotShown = fmt.Errorf("%w: %w", ErrFailedPrecondition, errors.New("this file is shown to a plugin's view only when the user asks for it in its tab"))
 
 // ErrNeverShown refuses a view of a File tab whose file pages may not read and the user may not
@@ -42,7 +44,7 @@ func (m *Manager) openFile(model *pluginsdk.UiContext, at tabView) error {
 	if m.opts.FileRefused != nil && m.opts.FileRefused(model.Path) {
 		g := m.opts.FileGrants
 		switch {
-		case g == nil || !g.Showable(model.Path):
+		case g == nil || !g.ShowablePlace(model.Path):
 			return ErrNeverShown
 		case at.tab == "" || g.Grant(at.tab, at.kind, model.Path) == nil:
 			return ErrNotShown

@@ -10,8 +10,8 @@
 // something else takes the file's name. It is the view's while the settings choose that view and
 // its plugin stays on and the same: once another view is chosen, or the plugin is turned off,
 // updated or removed, the view's part of it ends. The built-in view of File tabs, which is the
-// app's own as the original was, reads what the user showed in its tab whichever view it was shown
-// to, and so keeps a file shown when it stands in for another view. What the built-in was shown
+// app's own, reads what the user showed in its tab whichever view it was shown to, and so keeps a
+// file shown when it stands in for another view. What the built-in was shown
 // is its alone: another plugin that draws the tab asks again. A grant is kept in memory only, so
 // a restarted daemon has none, and the tab asks again.
 package filegrant
@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"sync"
@@ -41,6 +42,9 @@ var (
 	// ErrNotShowable: nobody may show the tab's file to a page, whoever asks
 	// (preview.Floor.Showable).
 	ErrNotShowable = errors.New("this file is never shown to a plugin's view")
+	// ErrNoFile: there is nothing at the tab's path yet, where the user may show a file once there
+	// is one (preview.Floor.ShowablePlace).
+	ErrNoFile = errors.New("there is no such file")
 )
 
 // Options are a Store's dependencies.
@@ -57,6 +61,9 @@ type Options struct {
 	// Showable reports whether the user may show it to a view all the same
 	// (preview.Floor.Showable).
 	Showable func(path string) bool
+	// ShowablePlace reports whether a file at path would be one that the user may show, whatever
+	// is there now (preview.Floor.ShowablePlace).
+	ShowablePlace func(path string) bool
 	// Lapsed is told of a tab whose grant the store ended because something else took its file's name,
 	// such as a link to another file: the views open in that tab are refused from then on, and
 	// the window asks the user again (plugin.Manager.ReattachTab). Nil tells nobody.
@@ -182,8 +189,9 @@ func (g *grant) covers(path string) bool {
 
 // Show lets the surface that draws File tabs read the file of the File tab called tab, which
 // the user showed there: file, as the window named it to them. Nothing is granted for a file that
-// pages may read, or while the app's original view draws File tabs. ErrNotFound for no File tab,
-// or one that shows another file now; ErrNotShowable for a file nobody may show.
+// pages may read, or while no surface draws File tabs. ErrNotFound for no File tab, or one that
+// shows another file now; ErrNotShowable for a file nobody may show; ErrNoFile for nothing there
+// yet, where a file may be shown once it is.
 func (s *Store) Show(tab, file string) error {
 	snap := s.opts.Layout.Snapshot()
 	if now, ok := s.fileOf(snap.State, tab); ok && !sameFile(now, file) {
@@ -213,6 +221,13 @@ func (s *Store) ShowIn(st *core.State, rev uint64, tab string) error {
 	kind := plugins.DrawnBy(hostkit.ViewFile, set.Settings.Plugins.Views[hostkit.ViewFile], file)
 	if kind == "" || !s.opts.Refused(file) {
 		return nil
+	}
+	// The place first, which the tab offered Show by.
+	if !s.opts.ShowablePlace(file) {
+		return fmt.Errorf("%w: %s", ErrNotShowable, file)
+	}
+	if _, err := os.Stat(file); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %s", ErrNoFile, file)
 	}
 	if !s.opts.Showable(file) {
 		return fmt.Errorf("%w: %s", ErrNotShowable, file)
@@ -270,9 +285,10 @@ func (s *Store) Grant(tab, kind, path string) fsx.Grant {
 	return a
 }
 
-// Showable reports whether the user may show the file at path to a view of a File tab, though
-// pages may not read it: then the tab shows the Show button in its place.
-func (s *Store) Showable(path string) bool { return s.opts.Showable(path) }
+// ShowablePlace reports whether a file at path would be one that the user may show to a view of
+// a File tab, though pages may not read it, whatever is there now: then the tab shows the Show
+// button in its place.
+func (s *Store) ShowablePlace(path string) bool { return s.opts.ShowablePlace(path) }
 
 // current is the grant of tab, checked against what is now for a change whose event run has not
 // had yet: nil once it has ended.

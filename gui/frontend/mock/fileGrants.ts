@@ -15,9 +15,9 @@ import { findTab, type State } from "./layoutcore/model";
 
 export interface FileGrantDeps {
   layout: () => State;
-  /** The plugins.file_view setting now: "plugin.<name>.<surface>", or "" for the app's own. */
+  /** The plugins.file_view setting now: "plugin.<name>.<surface>", or "" for none chosen. */
   view: () => string;
-  /** Snapshot.DrawnBy: the kind of the surface that draws a File tab of path, chosen being the setting's: "" for the original. */
+  /** Snapshot.DrawnBy: the kind of the surface that draws a File tab of path, chosen being the setting's: "" for none. */
   drawnBy: (chosen: string, path: string) => string;
   /** Snapshot.BuiltInOf: the kind of the built-in of File tabs, "" for none. */
   builtIn: () => string;
@@ -27,6 +27,8 @@ export interface FileGrantDeps {
   realOf: (path: string) => string;
   /** Whether there is a file at the path, and no folder. */
   isFile: (path: string) => boolean;
+  /** Whether there is anything at the path: a file or a folder. */
+  exists: (path: string) => boolean;
 }
 
 /** What a page reads under (fsx.Grant): Covers, while the grant holds. */
@@ -61,6 +63,11 @@ export class FileGrants {
     return this.deps.isFile(path) && pageShowable(this.deps.realOf(path));
   }
 
+  /** Floor.ShowablePlace: a file there would be one that the user may show, whatever is there now. */
+  showablePlace(path: string): boolean {
+    return pageShowable(this.deps.realOf(path));
+  }
+
   /** Store.Show: file.show of `file`, as the window named it to the user. */
   show(tab: string, file: string): void {
     const now = this.fileOf(tab);
@@ -68,13 +75,16 @@ export class FileGrants {
     this.showIn(tab);
   }
 
-  /** Store.ShowIn: nothing to grant for a file that pages may read, or while the app's original view draws File tabs. */
+  /** Store.ShowIn: nothing to grant for a file that pages may read, or while no surface draws File tabs. The place first, then what is there. */
   showIn(tab: string): void {
     const file = this.fileOf(tab);
     if (file === undefined) throw new CommandError("notfound", `no such File tab: ${tab}`);
     const kind = this.deps.drawnBy(this.deps.view(), file), real = this.deps.realOf(file);
     if (!kind || !pageRefused(real)) return;
-    if (!this.showable(file)) throw new ConnectError(`this file is never shown to a plugin's view: ${file}`, Code.PermissionDenied);
+    const never = () => new ConnectError(`this file is never shown to a plugin's view: ${file}`, Code.PermissionDenied);
+    if (!this.showablePlace(file)) throw never();
+    if (!this.deps.exists(file)) throw new CommandError("notfound", `there is no such file: ${file}`);
+    if (!this.showable(file)) throw never();
     const g: Grant = { kind, builtIn: kind === this.deps.builtIn(), release: this.deps.release(pluginOf(kind)), file, real, moved: false };
     const old = this.current(tab);
     if (old && old.file === g.file && old.real === g.real) {
