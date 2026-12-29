@@ -81,7 +81,7 @@ it("loads the chosen file viewer's document at the press", async () => {
   expect(mounts()[0]).toMatchObject({ packageSession: "fv-session" });
 });
 
-// No built-in for files, as with the mock's built-ins?off=file, and none chosen: the original draws them.
+// No built-in for files and none chosen, as before the plugins are known: no page draws them.
 it("loads nothing while the app's own view draws files", async () => {
   await window_([viewer()]);
   expect(loadAhead).not.toHaveBeenCalled();

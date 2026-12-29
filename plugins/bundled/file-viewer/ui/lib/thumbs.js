@@ -1,7 +1,6 @@
 /**
- * A gallery's thumbnails, as the app's own gallery makes them (gui/frontend/src/components/gallery
- * thumbStore.ts and thumbnail.ts): each image is read once for the grid and the filmstrip, at most
- * two at a time, and kept at most THUMB_EDGE px on a side, so that a grid of large screenshots does
+ * A gallery's thumbnails: each image is read once for the grid and the filmstrip, at most two at a
+ * time, and kept at most THUMB_EDGE px on a side, so that a grid of large screenshots does
  * not hold a full-size decode per tile. A tile that scrolls away before its turn is not read.
  */
 /** A failure to show the user as it is; anything else reads as FAILED_READ. */

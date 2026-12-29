@@ -1,6 +1,5 @@
 /**
- * The gallery's moves, as the app's own gallery has them (gui/frontend/src/components/gallery/layout.ts):
- * what can be worked out without a browser. Pure.
+ * The gallery's moves: what can be worked out without a browser. Pure.
  */
 /**
  * What a key does in the single view at image `at` of `count`: the image to show, "grid" to go

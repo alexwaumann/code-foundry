@@ -7,7 +7,7 @@ import { nativePages } from "./page-port";
  * A plugin chosen as the file viewer, for what only the whole app shows: its document drawn in a
  * File tab, moved to a line by a transcript link without a reload, given the file of the next
  * tab, the view's built-in in its place while the plugin fails, and a thread's request to edit in
- * the page's location. Which tabs stay with the app's own viewer, what a page is told and what it
+ * the page's location. Which tabs stay with the app, what a page is told and what it
  * keeps are src/components/files/FileView.test.tsx's, src/components/plugin/PluginPageBody.test.tsx's
  * and src/pagelib/target.test.tsx's.
  */

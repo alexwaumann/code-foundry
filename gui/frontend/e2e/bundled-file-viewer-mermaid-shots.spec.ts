@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
- * SHOTS=<dir>: Mermaid in the app's own File tab and in the bundled file viewer, side by side,
- * in both schemes: a file, one that does not parse, and Markdown with a fence of each. What
- * they do is in bundled-file-viewer-mermaid.spec.ts and file-previews-mermaid.spec.ts.
+ * SHOTS=<dir>: Mermaid in the bundled file viewer, in both schemes: a file, one that does not
+ * parse, and Markdown with a fence of each. What they do is in bundled-file-viewer-mermaid.spec.ts.
  */
 const FILES = ["docs/architecture.mmd", "docs/broken.mmd", "docs/diagrams.md"];
 const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
@@ -18,20 +17,6 @@ for (const scheme of ["dark", "light"] as const) {
     test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
     test.skip(!process.env.SHOTS, "SHOTS=<dir>");
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
-
-    test("the original", async ({ page }) => {
-      await originalFileViews();
-      await mockPost("thread?state=idle"); // s-r1, in the project
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      for (const file of FILES) {
-        expect(await invokeAs("s-r1", "file.open", { path: `${CF}/${file}` })).toMatchObject({ ok: true });
-        const tab = page.getByTestId("file-tab");
-        await expect(tab).toHaveAttribute("data-path", `${CF}/${file}`);
-        await expect(tab.locator(".cf-mermaid svg, [data-testid=file-mermaid-error]").first()).toBeVisible();
-        await shot(page, `original-${file.split("/")[1] ?? ""}`);
-      }
-    });
 
     test("the bundled file viewer", async ({ page }) => {
       await mockPost("thread?state=idle");

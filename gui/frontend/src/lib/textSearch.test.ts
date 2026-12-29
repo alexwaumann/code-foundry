@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TextFileView, TextLineView, TextSummaryView } from "@/api/textSearch";
-import { countLabel, firstMatch, keepMatch, lineRuns, matchPosition, matchRanges, moreLabel, moveMatch, queryReady, queryRegExp, searchKey, smartCaseSensitive, statusText, textRows, type MatchRow } from "./textSearch";
+import { countLabel, findBarQuery, firstMatch, keepMatch, lineRuns, matchPosition, matchRanges, moreLabel, moveMatch, queryReady, queryRegExp, searchKey, smartCaseSensitive, statusText, textRows, type MatchRow } from "./textSearch";
 
 function line(n: number, text: string, ranges: [number, number][] = [], cut: { start?: boolean; end?: boolean } = {}): TextLineView {
   return { line: n, text, ranges: ranges.map(([start, end]) => ({ start, end })), cutStart: cut.start ?? false, cutEnd: cut.end ?? false };
@@ -85,6 +85,20 @@ describe("queryRegExp and matchRanges", () => {
   it("null for a regex JavaScript cannot compile, or no query", () => {
     expect(queryRegExp({ query: "(a", wholeWord: false, regex: true }, false)).toBeNull();
     expect(queryRegExp({ query: "", wholeWord: false, regex: false }, false)).toBeNull();
+  });
+});
+
+describe("findBarQuery: what the page's find bar takes over", () => {
+  const q = (query: string, o: { wholeWord?: boolean; regex?: boolean } = {}) => ({ query, matchCase: false, wholeWord: o.wholeWord ?? false, regex: o.regex ?? false });
+  it.each<[string, ReturnType<typeof q>, boolean, string | null]>([
+    ["a plain literal", q("render"), false, "render"],
+    ["a literal with a capital (both smart case)", q("Render"), true, "Render"],
+    ["spaces are text", q("func Home"), true, "func Home"],
+    ["match case forced on a lower-case query: the bar would ignore case", q("render"), true, null],
+    ["a regex", q("ren.er", { regex: true }), false, null],
+    ["whole word", q("render", { wholeWord: true }), false, null],
+  ])("%s", (_name, query, cs, want) => {
+    expect(findBarQuery(query, cs)).toBe(want);
   });
 });
 

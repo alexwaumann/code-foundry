@@ -69,7 +69,7 @@ export interface Notice extends NoticeContent {
   corner?: ReactNode;
 }
 
-/** A button's label, with its chord after it, quieter (as FileEditBar and the menus draw one). */
+/** A button's label, with its chord after it, quieter (as the menus draw one). */
 function buttonLabel(b: NoticeButton): ReactNode {
   if (!b.chord) return b.label;
   return createElement(Fragment, null, b.label, createElement("span", { className: "ml-1.5 font-normal opacity-70", "data-chord": "" }, formatChord(b.chord)));

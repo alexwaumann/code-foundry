@@ -490,9 +490,9 @@ A built-in plugin:
   "Switch to Built-in".
 
 **The originals are deleted one view at a time.** The built-in gets a list of what the original
-does, passes it, and becomes the default, with the original one switch away while the user tries it.
-Then the original goes, in a step of its own. Code that core still uses moves out first. The pull
-request and diff views' originals are gone; the file view's is still one switch away.
+does, passes it, and becomes the default. Then the original goes, in a step of its own, once the user
+has tried the built-in. Code that core still uses moves out first. The pull request, diff and file
+views' originals are gone; the Projects pages, which have no built-in yet, keep theirs.
 
 ### Ember's code
 

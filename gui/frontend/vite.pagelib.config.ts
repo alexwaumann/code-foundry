@@ -71,7 +71,7 @@ function reactEntries(): Plugin {
 function uiStylesheet(): Plugin {
   const file = path.resolve(here, "src/pagelib/ui.css");
   const index = path.resolve(here, "src/index.css");
-  // What a File tab loads for a Markdown file, in its order (MarkdownPreview.tsx).
+  // What a page's Markdown takes from the window's own styles, in this order.
   const sheets = [index, ...["thread/thread.css", "thread/codeActions.css", "files/files.css"].map((f) => path.resolve(here, "src/components", f))];
   return {
     name: "cf-pagelib-css",

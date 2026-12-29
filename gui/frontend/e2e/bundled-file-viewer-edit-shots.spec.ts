@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
  * SHOTS=<dir>: a thread's request to edit a file, text typed in it, and a save whose thread was
- * not told, in the app's own File tab and in the bundled file viewer, in both schemes. What they
- * do is in bundled-file-viewer-edit.spec.ts and file-request.spec.ts.
+ * not told, in the bundled file viewer, in both schemes. What they do is in
+ * bundled-file-viewer-edit.spec.ts.
  */
 const FILE = `${CF}/config.toml`;
 const NOTE = "Set the port to 8080, the one the proxy expects";
@@ -43,22 +43,6 @@ for (const scheme of ["dark", "light"] as const) {
     test.skip(!process.env.SHOTS, "SHOTS=<dir>");
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
 
-    test("the original", async ({ page }) => {
-      await originalFileViews();
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await ask();
-      const tab = page.getByTestId("file-tab");
-      await expect(page.getByTestId("file-request")).toContainText(NOTE);
-      await expect(tab.locator('[data-content][contenteditable="true"] [data-line="1"]')).toHaveText("port = 3000");
-      await shot(page, "original-request");
-      await tab.locator('[data-content][contenteditable="true"] [data-line="1"]').click();
-      await port(page);
-      await expect(page.getByTestId("file-edit-status")).toHaveText("Unsaved");
-      await expect(page.getByTestId("tab-unsaved")).toBeVisible();
-      await shot(page, "original-unsaved");
-    });
-
     test("the bundled file viewer", async ({ page }) => {
       await nativePages(page);
       await openApp(page);
@@ -72,20 +56,6 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(viewer(page).locator(".edit-status")).toHaveText("Unsaved");
       await expect(page.getByTestId("tab-unsaved")).toBeVisible();
       await shot(page, "plugin-unsaved");
-    });
-
-    test("the original, untold", async ({ page }) => {
-      await originalFileViews();
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      await askAndGo();
-      const tab = page.getByTestId("file-tab");
-      await tab.locator('[data-content][contenteditable="true"] [data-line="1"]').click();
-      await port(page);
-      await mockPost("thread/forget?id=s-1");
-      await page.getByTestId("file-request-tell").click();
-      await expect(page.getByTestId("file-edit-failed")).toContainText("was not told");
-      await shot(page, "original-untold");
     });
 
     test("the bundled file viewer, untold", async ({ page }) => {

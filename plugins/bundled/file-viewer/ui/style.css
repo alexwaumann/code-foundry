@@ -179,7 +179,7 @@ html:has(.grid-table) { scroll-padding-left: 48px }
 .code [data-diff-file] .icon { color: var(--cf-text-muted) }
 .code [data-diff-file] .icon:hover { color: var(--cf-text) }
 
-/* A Gallery tab: a grid of images, and one image over a filmstrip, as the app's own gallery. Two columns at least. */
+/* A Gallery tab: a grid of images, and one image over a filmstrip. Two columns at least. */
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, calc((100% - 12px) / 2)), 1fr)); gap: 12px; margin: 0; padding: 12px; list-style: none }
 .gallery-count { margin: 0; padding: 8px 12px 0; color: var(--cf-text-muted) }
 .gallery-grid li { min-width: 0 }

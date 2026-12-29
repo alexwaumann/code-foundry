@@ -10,7 +10,7 @@ import { copyViewPreferences } from "./viewCopies";
 
 interface TabState {
   tabId: string;
-  /** The app's side of the tab shows in place of the page: its details, or the original view. */
+  /** The app's side of the tab shows in place of the page: its details, or the app's own view. */
   other?: boolean;
   draft?: unknown;
   dialogs?: Map<string, DialogDraft>;

@@ -242,7 +242,7 @@ and `plugin act`, which run a view's operations for whoever runs them. Everybody
 answers with an etag for the next: a hand-in over an older one is refused, so that two tabs of the same file lose
 nothing, and the one refused reads the other's with `file.unsaved`. A view's hand-in is held as the window's is, so a
 view that is unloaded or crashes, or whose plugin is turned off or no longer trusted, loses nothing: the tab's dot,
-the questions before a close, a restart or a stop count it, and the app's own viewer shows it. A write by a thread
+the questions before a close, a restart or a stop count it, and the view that opens the file next shows it. A write by a thread
 goes ahead, and the tab then says the file changed. A save marks the file's requests to edit (`file.open --edit`) as
 saved, and on the user's Save and tell the daemon tells the thread that asked; the window and the view do that. A
 view's text survives a restart of the daemon in its page only: the new daemon holds nothing until the view hands it in

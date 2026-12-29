@@ -8,7 +8,7 @@ import { narrowedTo } from "./files";
 /**
  * Which thread framed this Diff tab (diff.open --title, --note, --hide, or a narrowed
  * list), and the user's way back. A title and a note are model text, which anyone's input can
- * have written, so as in FileRequestBand neither may pass for the app: the thread is named,
+ * have written, so as in the file viewer's request band neither may pass for the app: the thread is named,
  * the title sits in that sentence, the note is a quotation, and all are plain text. A list a
  * thread narrowed says so. No thread can lock a user out of the tab: anything taken away comes
  * back from here, and a note can be dismissed.

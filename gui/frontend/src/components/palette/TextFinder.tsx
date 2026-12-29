@@ -6,7 +6,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Toggle } from "@/components/ui/toggle";
 import { Tip } from "@/components/ui/tooltip";
 import { imeKeyDown } from "@/lib/ime";
-import { isMatch, keepMatch, moveMatch, queryReady, queryRegExp, smartCaseSensitive, statusText, TEXT_MIN_QUERY, textRows, type MatchRow } from "@/lib/textSearch";
+import { findBarQuery, isMatch, keepMatch, moveMatch, queryReady, queryRegExp, smartCaseSensitive, statusText, TEXT_MIN_QUERY, textRows, type MatchRow } from "@/lib/textSearch";
 import { useListSelection } from "@/lib/useListSelection";
 import { cn } from "@/lib/utils";
 import { openTextMatch, tagFoundFile } from "@/stores/fileFinder";
@@ -157,7 +157,7 @@ export function TextFinder({
   const act = (r: MatchRow, tag: boolean) => {
     const f = { projectId: r.file.projectId, checkout: r.file.checkout, path: r.file.path };
     if (tag) tagFoundFile(threadId, f, r.line.line);
-    else openTextMatch(threadId, f, r.line.line);
+    else openTextMatch(threadId, f, r.line.line, shownQ ? findBarQuery(shownQ, caseSensitive) : null);
   };
 
   // Enter or ⌘⏎ before the typed query's first answer: waits for it, then takes its first match.

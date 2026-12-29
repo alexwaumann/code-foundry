@@ -21,8 +21,8 @@ var fileLookArg = ArgSpec{Name: "look", Type: Enum, Enum: pageapi.FileLook("").V
 		"An open tab of the file changes that alone, where it is, and rendered ends its being open to edit, " +
 		"but not a thread's request to edit it. Only for an .html or .htm file, and not with --edit"}
 
-// htmlFile reports whether path is an HTML page, which the app can show as one (the html kind of
-// gui/frontend/src/components/files/previews/registry.ts).
+// htmlFile reports whether path is an HTML page, which the app can show as one (isHtmlFile in
+// gui/frontend/src/components/code/fileKind.ts).
 func htmlFile(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".html", ".htm":

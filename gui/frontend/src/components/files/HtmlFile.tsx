@@ -39,7 +39,7 @@ export function HtmlFile({ target, held }: { target: FileTarget; held: string | 
   const key = `${base}\u0000${path}`;
   const panelKey = usePanelKey();
   const tabId = fileTab(target).id;
-  // A path not found at base is looked for once in the checkout, as FileTab does.
+  // A path not found at base is looked for once in the checkout, as a page's path is (pagePath.ts).
   const found = useRef<{ key: string; path: string | null } | null>(null);
   const read = useTabRead<FileReadView>(key, async (signal) => {
     const tried = found.current?.key === key ? found.current : null;

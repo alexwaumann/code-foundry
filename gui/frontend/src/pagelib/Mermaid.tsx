@@ -136,8 +136,7 @@ export function Mermaid({ text, onSource, onDetails }: MermaidProps) {
 }
 
 /**
- * A ```mermaid fence in a `cf-markdown` document, as the app's File tab draws one
- * (components/mermaid/MermaidFence): the diagram in a frame, and until it is drawn the code
+ * A ```mermaid fence in a `cf-markdown` document: the diagram in a frame, and until it is drawn the code
  * block it is. One that cannot be drawn stays the code block, with a line that says why; the
  * parser's whole message opens under it when the line is only its start.
  */

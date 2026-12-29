@@ -80,8 +80,7 @@ export function changeableNow({ path, head }: Readonly<Record<string, string>>):
 }
 
 /**
- * A File tab's location: its line, and what the tab is for, which the app's own viewer reads from
- * the same params. A request lets a missing file be made. `threadName` is the asker's name now, and
+ * A File tab's location: its line, and what the tab is for, from the tab's params. A request lets a missing file be made. `threadName` is the asker's name now, and
  * `readOnly` why the tab cannot edit (useFileHold). Null for a file opened with nothing more.
  */
 export function fileLocation(t: FileTarget, threadName: string, readOnly: string | null): ViewLocation | null {

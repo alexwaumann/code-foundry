@@ -74,10 +74,10 @@ under `src/components` where no other place is given.
   `@/lib/useWidth` (`projects/CheckoutsTable.test.tsx`).
 - There is no `scrollIntoView` or `scrollTo`: stub them on `Element.prototype`
   (`compose/ProjectPicker.test.tsx`). `ResizeObserver` is stubbed in `src/test/setup.ts`, pointer
-  capture is missing, and nothing ever intersects (`files/FileTab.test.tsx` fakes
+  capture is missing, and nothing ever intersects (`pagelib/markdownPaths.test.tsx` fakes
   `IntersectionObserver`).
-- An image never fires `load`: set `naturalWidth` and `naturalHeight` and fire it
-  (`files/FileTab.test.tsx`). pdf.js does not run, for want of a canvas.
+- An image never fires `load`: set `naturalWidth` and `naturalHeight` and fire it. pdf.js does
+  not run, for want of a canvas.
 - ProseMirror asks for range rects: stub `Range.prototype.getBoundingClientRect`
   (`compose/hostFiles.test.tsx`). `fireEvent.keyDown` on `composer-input` reaches the editor's key
   handler, but typing does not: use the node's `.editor.commands` (`compose/ComposerSend.test.tsx`).

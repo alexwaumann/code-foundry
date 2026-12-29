@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
+import { CF, mockPost, openApp, resetMock, row, SHOWN_PAGE, threadPrompt } from "./fixtures";
+import { nativePages } from "./page-port";
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
 /**
  * The finder's Text mode (file.goto --text, cmd+shift+P) for what only the whole app shows: the
  * chord through the keymap from a thread's prompt, the dialog widening on Tab, the preview
  * scrolled to the selected match painted solid with the Custom Highlight API inside
- * @pierre/diffs' shadow root, and Enter landing in the File tab at the line with the find bar
- * (the keyboard in the panel). Rows, streaming, toggles, errors, selection and the actions'
+ * @pierre/diffs' shadow root, and Enter landing in the File tab's page at the line with its find
+ * bar on the query (the keyboard in the panel). Rows, streaming, toggles, errors, selection and the actions'
  * args are src/components/palette/TextFinder.test.tsx's and src/lib/textSearch.test.ts's.
  */
 
@@ -46,6 +47,7 @@ function currentMatch(page: Page): Promise<{ text: string; at: number } | null> 
 }
 
 test("cmd+shift+p opens Text mode wide; Tab narrows to Files; the preview centres the painted match; Enter lands in the File tab at the line with the find bar", async ({ page }) => {
+  await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
   await expect(threadPrompt(page)).toBeFocused();
@@ -76,9 +78,11 @@ test("cmd+shift+p opens Text mode wide; Tab narrows to Files; the preview centre
   await expect(palette(page)).toHaveCount(0);
   const filePane = paneWith(page, "file");
   await expect(filePane.locator('[data-testid="shell-tab"][data-kind="file"]')).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("file-find-input")).toBeFocused();
-  await expect(page.getByTestId("file-find-input")).toHaveValue("renderComposer");
-  await expect(page.getByTestId("file-find-count")).toHaveText("2 of 2");
+  await expect(page.getByTestId("page-find-input")).toBeFocused();
+  await expect(page.getByTestId("page-find-input")).toHaveValue("renderComposer");
+  // The page makes the first match from the top of what it shows current: line 80's, where it opened.
+  await expect(page.getByTestId("page-find-count")).toHaveText("2 of 2");
+  await expect(page.frameLocator(SHOWN_PAGE).locator('[data-content] [data-line="80"]')).toBeInViewport();
   const paneId = String(await filePane.getAttribute("data-pane-id"));
   await expect.poll(() => keyboardPane(page)).toBe(paneId);
   // The preview's paint went with the dialog.

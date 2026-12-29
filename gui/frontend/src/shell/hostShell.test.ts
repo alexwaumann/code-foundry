@@ -75,6 +75,26 @@ describe("the host seam in the shell", () => {
     expect(host.tabPlace(host.threadTarget("s-1"))).toBe(before);
   });
 
+  it("hands over a tab's layout id once it is open: at once, after a while, or never past the wait", async () => {
+    const got: string[] = [];
+    const fileId = (path: string) => host.tabId("files", { path });
+    host.whenTabOpen(host.threadTarget("s-1"), fileId("/w/a.ts"), (id) => got.push(id));
+    expect(got).toEqual(["t-f"]);
+    vi.useFakeTimers();
+    try {
+      host.whenTabOpen(host.threadTarget("s-1"), fileId("/w/b.ts"), (id) => got.push(id));
+      host.whenTabOpen(host.threadTarget("s-1"), fileId("/w/c.ts"), (id) => got.push(id), 50);
+      vi.advanceTimersByTime(60);
+      await seedLayout(layoutOf([space(row("s-r", [
+        pane("p-1", [tab("t-th", "thread", "s-1")]),
+        pane("p-2", [tab("t-b", "file", "s-1", { params: { path: "/w/b.ts" }, title: "b.ts" }), tab("t-c", "file", "s-1", { params: { path: "/w/c.ts" }, title: "c.ts" })], "t-b"),
+      ]), "p-2")], 2));
+      expect(got).toEqual(["t-f", "t-b"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("finds a tab by its layout id from any target, and by the id a surface made from its kind and params", () => {
     expect(host.findTab("current", "t-m")?.kind).toBe("mcp");
     expect(host.findTab(host.threadTarget("s-1"), host.tabId("files", { path: "/w/a.ts" }))?.params.path).toBe("/w/a.ts");
