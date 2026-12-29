@@ -251,19 +251,24 @@ plugin's views with the clicked thing. That is one more field on the item, and n
 start from the palette, so that none needs a plugin's view to be open. A plugin opens that dialog, or draws its own and
 calls the same action with the answers. No view needs another plugin's.
 
-**`ask` opens the app's dialog for an action (settled, not built).** It is written like `yes`, on every action that has a dialog,
-and there is no second way. What else the call gives is filled in, and what is left out is not an error, since the dialog
-asks for it. The call waits, and answers with what the action answers, or `cancelled`. If the work outlasts the call, the
-call ends as `running` and names the read that shows the end, as `project.add` does today. It takes the place of the
-calls that open a dialog when an argument is missing, and of `pick` on `thread.move`, `thread.pr.link` and `pr.task`. The
-window, the user's own terminal, a plugin's view and a trusted page can use it; a page only from a click or key, so that
-no dialog comes over what the user does. A thread opens only those that it can today, `project.add` and `project.publish`,
-and does not wait.
+**`ask` opens the app's dialog for an action (settled; built for the first five rows below).** It is written like `yes`, on
+every action that has a dialog (`dialog` in `command.list`), and there is no second way: without it nothing opens, and what is
+left out is the error it always was. What else the call gives is filled in, and what is left out is not an error, since the
+dialog asks for it. The call waits, and answers with what the action answers, or `declined` when the user closed the dialog.
+If the work that the user started there outlasts the call, the call ends as `running` and names the read that shows the
+end; if the user has not answered by then, as `timeout`, and the dialog stays for them. A second call while one is up is
+`too-many`, and with no window open it is `unavailable`. It takes the place of the calls that opened a dialog when an
+argument was missing, and of `pick` on `thread.move`, `thread.pr.link` and `pr.task`. The window, the user's own terminal,
+a plugin's view and a trusted page can use it; a page only from a click or key, so that no dialog comes over what the
+user does. A thread opens only `project.add` and `project.publish`, in a window that shows it, and does not wait. `ask`
+with `yes` is refused. The window answers by its own run of the action, or with `dialog.answered`, and either counts only
+from that window, for the dialog that it shows of that action. A caller in the user's own terminal that goes, as with
+Ctrl-C, closes its dialog unless the user started its work there.
 
-| Action | Its dialog today |
+| Action | Its dialog |
 | --- | --- |
-| `project.add`, also for a new project (`from`) | Opens, and answers with what was added |
-| `workspace.new`, `project.publish`, `action.add`, `action.edit` | Opens, and the caller does not hear what the user did |
+| `project.add`, also for a new project (`from`) | `ask`: answers with what was added |
+| `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
 | `thread.pr.link`, `pr.task` | Opens, with `pick` |
 | `thread.snooze`, `thread.move`, `space.remove` | Only the window can open it |
 | `pr.merge`, `pr.auto-merge`, `pr.review`, `pr.comment` | Drawn for the built-in views through `cfView`, and in no palette row. They become the app's, with today's look |
@@ -272,7 +277,7 @@ and does not wait.
 A new thread has the composer for this (`composer.open`), which waits for nobody.
 
 **`pick` gives the caller what the user picked (settled, not built).** `thread.goto`, `file.goto` and `pr.goto` open what is
-picked. With `pick` they open nothing, and answer with it, or `cancelled`.
+picked. With `pick` they open nothing, and answer with it, or `declined`.
 
 **Picking a pull request in the palette (proposed).** To merge or review, the user has to be sure which pull request it is.
 

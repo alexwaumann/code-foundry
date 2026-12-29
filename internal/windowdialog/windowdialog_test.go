@@ -188,3 +188,64 @@ func TestEachKindHasItsWords(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Past the wait the dialog stays for the user, who may still finish it: the window is busy, and
+// the dialog is still the one it shows for what it is for. Work that the user started there is
+// running, not late.
+func TestADialogPastTheWaitStaysForTheUser(t *testing.T) {
+	w := &windows{front: []string{"w"}}
+	d := newDialogs(w, 10*time.Millisecond)
+	ids := make(chan string, 1)
+	_, err := d.AskFor(t.Context(), "project.add", func(id, _ string) { ids <- id })
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("nobody answered: %v", err)
+	}
+	id := <-ids
+	if of, window, ok := d.Of(id); !ok || of != "project.add" || window != "w" {
+		t.Fatalf("Of = %q, %q, %v: the window still shows it", of, window, ok)
+	}
+	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("a second dialog on the window") }); !errors.Is(err, ErrBusy) {
+		t.Fatalf("asked again while it shows one: %v", err)
+	}
+
+	d = newDialogs(&windows{front: []string{"w"}}, 10*time.Millisecond)
+	_, err = d.AskFor(t.Context(), "workspace.new", func(id, window string) {
+		if err := d.Started(id, window, true); err != nil {
+			t.Error(err)
+		}
+	})
+	if !errors.Is(err, ErrRunning) {
+		t.Fatalf("the user started it: %v", err)
+	}
+}
+
+// A caller that goes closes its dialog, unless the user started what it is for there.
+func TestACallerThatGoesClosesItsDialog(t *testing.T) {
+	d := newDialogs(&windows{front: []string{"w"}}, time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	told, done := ask(t, d, ctx)
+	s := <-told
+	cancel()
+	<-done
+	if !d.Close(s.id) {
+		t.Fatal("a dialog nobody started stays")
+	}
+	if _, _, ok := d.Of(s.id); ok {
+		t.Fatal("a closed dialog is still asked")
+	}
+
+	ctx, cancel = context.WithCancel(t.Context())
+	told, done = ask(t, d, ctx)
+	s = <-told
+	if err := d.Started(s.id, "w", true); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	<-done
+	if d.Close(s.id) {
+		t.Fatal("a dialog whose work runs was closed")
+	}
+	if err := d.Started("nope", "w", true); !errors.Is(err, ErrNotAsked) {
+		t.Fatalf("Started of no dialog: %v", err)
+	}
+}

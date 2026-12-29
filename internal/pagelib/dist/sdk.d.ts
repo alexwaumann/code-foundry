@@ -746,6 +746,13 @@ declare module "@cf/view" {
        * about uncommitted work, or which thread gets the work.
        */
       yes?: boolean;
+      /**
+       * Opens the app's own dialog for the action, with what the call gives filled in, and waits for
+       * what the user does there: the action's own result, or `declined` when they close it. Only an
+       * action whose `dialog` command.list says, and only from a click or key. Without it, what the
+       * action needs is the call's to give. Not with `yes`.
+       */
+      ask?: boolean;
   }
   /** The items of a list that draws only some of them, for the app's find (onFind). */
   export interface FindItems {
@@ -2358,7 +2365,7 @@ declare module "@cf/view" {
   }
   /** Every action and navigation: what it takes, and its result. */
   export interface CommandTypes {
-      /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. Without a name or a command, a page's call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the action once the user saves it. The result waits for the page's watches of action.list. */
+      /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of action.list. */
       "action.add": [
           {
               /** Name, unique in the project (ignoring case) */
@@ -2376,7 +2383,7 @@ declare module "@cf/view" {
           },
           ProjectAction | null
       ];
-      /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a page's call from a click opens the action editor on it in the app and answers at once, with nothing: action.list shows the change once the user saves it. The result waits for the page's watches of action.list. */
+      /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of action.list. */
       "action.edit": [
           {
               /** Action name (ignoring case) or id */
@@ -2683,7 +2690,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. It writes up to 1 MiB, of text or of bytes in base64, and the call carries that much however JSON escapes it. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of file.stat, worktree.list. */
+      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. If they close it, the call fails as declined and nothing is written. It writes up to 1 MiB, of text or of bytes in base64, and the call carries that much however JSON escapes it. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of file.stat, worktree.list. */
       "file.write": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -3178,14 +3185,14 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app, on the tab that from names. A page's call from a click then waits until the user adds something there or closes it, and answers with what was added, or cancelled. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A page's call without a click is refused. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
+      /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With ask it opens the Add Project dialog in the app, on the tab that from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
       "project.add": [
           {
               /** Project folder to add without the dialog (a git repository or any folder under home) */
               path?: string;
               /** A repository to clone and add: owner/repo or https://github.com/owner/repo */
               repo?: string;
-              /** Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project */
+              /** With ask: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project */
               from?: ProjectAddFrom;
           },
           ProjectAdded | null
@@ -3228,16 +3235,16 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. A call may take up to 6 minutes. The result waits for the page's watches of pr.get, project.list, worktree.list. */
+      /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. With ask the app's publish dialog asks the user, with what the call gives filled in, and the call answers with the project once it is published. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, project.list, worktree.list. */
       "project.publish": [
           {
               /** Project id, name, or a path inside it (CLI default: the working directory's project) */
               project: string;
-              /** GitHub user or organization (without it and a visibility: the app's dialog asks) */
+              /** GitHub user or organization */
               owner?: string;
               /** Repository name on GitHub (default: the project's name) */
               name?: string;
-              /** Repository visibility (without it and an owner: the app's dialog asks) */
+              /** Repository visibility */
               visibility?: RepoVisibility;
           },
           ProjectSummary | null
@@ -4119,7 +4126,7 @@ declare module "@cf/view" {
           },
           WorkspaceSummary | null
       ];
-      /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: workspace.list shows the workspace once the user saves it. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
+      /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
       "workspace.new": [
           {
               /** Workspace name (with only root: default the folder's name) */
@@ -4540,6 +4547,8 @@ declare module "@cf/view" {
       confirm?: boolean;
       /** It can wait for the user's yes when a thread or a page calls it. */
       asks?: boolean;
+      /** It has a dialog in the app, which a call with ask opens with what the call gives filled in, and whose answer is the call's. */
+      dialog?: boolean;
       /** Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command. */
       internal?: CommandOwner;
       /** With command. */
@@ -5480,8 +5489,6 @@ declare module "@cf/view" {
       unsaved: boolean;
       /** With tell: why the thread that asked was not told, such as that its request had ended or the thread was archived. The file is saved all the same. Left out when it was told. */
       untold?: string;
-      /** With saveAs: the user closed the save dialog without saving. Nothing was written, and the rest is empty. */
-      cancelled?: boolean;
   }
   /** DeletedBranch is what git.branch.delete deleted. */
   export interface DeletedBranch {
@@ -6868,10 +6875,8 @@ declare module "@cf/view" {
   export type ProjectAddFrom = "folder" | "github" | "new";
   /**
    * ProjectAdded is what project.add did. With a path or a repo it is the project, as project.list
-   * has it. Without either, a page's call from a click waits for the Add Project dialog, and then
-   * exactly one of three is set: the project's fields, when the user added a project; workspace,
-   * when they added a folder of repositories as a workspace; or cancelled, when they closed the
-   * dialog without adding anything.
+   * has it. With ask it is what the user added in the Add Project dialog: the project's fields, or
+   * workspace, when they added a folder of repositories as a workspace.
    */
   export interface ProjectAdded {
       id?: string;
@@ -6894,8 +6899,6 @@ declare module "@cf/view" {
       includeIgnored?: string[];
       /** The workspace that the user added in the Add Project dialog, from a folder of repositories, as workspace.list has it. Its projects are in project.list. */
       workspace?: WorkspaceSummary;
-      /** The user closed the Add Project dialog without adding anything. */
-      cancelled?: boolean;
   }
   /** WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it. */
   export interface WorkspaceSummary {

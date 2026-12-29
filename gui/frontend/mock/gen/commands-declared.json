@@ -6,8 +6,14 @@
         "whyUnavailable"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "project": {
           "context": "project"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -20,8 +26,14 @@
         "action": {
           "required": true
         },
+        "dialog": {
+          "internal": "window"
+        },
         "project": {
           "context": "project"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -355,6 +367,21 @@
       "args": {
         "asked-unsaved": {
           "internal": "question"
+        }
+      }
+    },
+    "dialog.answered": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "answer": {
+          "required": true
+        },
+        "dialog": {
+          "required": true
+        },
+        "window": {
+          "required": true
         }
       }
     },
@@ -1812,21 +1839,6 @@
       }
     },
     "project.add": {},
-    "project.added": {
-      "noKeybinding": true,
-      "internal": "window",
-      "args": {
-        "answer": {
-          "required": true
-        },
-        "dialog": {
-          "required": true
-        },
-        "window": {
-          "required": true
-        }
-      }
-    },
     "project.delete": {
       "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
       "confirmLabel": "Delete",
@@ -1901,10 +1913,16 @@
         "whyUnavailable"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "project": {
           "context": "project",
           "required": true,
           "id": "project"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -3256,7 +3274,16 @@
     "workspace.list": {
       "noKeybinding": true
     },
-    "workspace.new": {},
+    "workspace.new": {
+      "args": {
+        "dialog": {
+          "internal": "window"
+        },
+        "window": {
+          "internal": "window"
+        }
+      }
+    },
     "workspace.remove": {
       "confirm": "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
       "confirmLabel": "Remove",

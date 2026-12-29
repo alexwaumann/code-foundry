@@ -182,6 +182,9 @@ message Command {
   // their name, or changes what a thread may do without asking. A chord pressed in a page
   // never runs it, since there it would answer what the user is not looking at.
   bool answers_for_user = 16;
+  // It has a dialog in the app, which a call with ask opens (InvokeCommandRequest.ask). The
+  // command's own call from a key or the palette of the window opens it.
+  bool dialog = 17;
 }
 
 message ListCommandsRequest {
@@ -231,6 +234,10 @@ message InvokeCommandRequest {
   // first (InvokeCommandResponse.settled) and the window need not ask DataService.Settle. A
   // session of another page, or one that is over, gives no number, and the act runs as without.
   string settle = 11;
+  // Open the command's dialog in the app (Command.dialog) with what args give filled in, and
+  // answer with what the user did there: the action's own result, or a declined failure when they
+  // closed it. The window and a thread go on at once; anybody else waits. Not with confirmed or yes.
+  bool ask = 12;
 }
 
 // PageAnswer is the user's answer to a page's question.

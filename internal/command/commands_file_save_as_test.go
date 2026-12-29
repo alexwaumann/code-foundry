@@ -100,7 +100,7 @@ func TestSaveAsWritesWhereTheUserPicked(t *testing.T) {
 		t.Fatal(err)
 	}
 	written := res.JSON.(pageapi.FileWritten)
-	if written.Path != picked || !written.Created || written.Etag != h.etag(t, picked) || written.Cancelled {
+	if written.Path != picked || !written.Created || written.Etag != h.etag(t, picked) {
 		t.Errorf("result %+v", written)
 	}
 	if got := h.read(t, picked); got != "# Report\n" {
@@ -124,15 +124,13 @@ func TestSaveAsWritesWhereTheUserPicked(t *testing.T) {
 	}
 }
 
-func TestSaveAsCancelledIsAnAnswer(t *testing.T) {
+// The user's no is declined, so that a caller tells it from a page that ended its own call.
+func TestSaveAsClosedIsDeclined(t *testing.T) {
 	h, w := saveAsHome(t, time.Minute)
 	w.answer = pick(t, h, "front", "")
-	res, err := h.reg.Invoke(context.Background(), writePage, "file.write", map[string]string{"path": filepath.Join(h.outside, "a.txt"), "text": "a", "save-as": "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if written := res.JSON.(pageapi.FileWritten); !written.Cancelled || written.Path != "" || !strings.Contains(res.Message, "cancelled") {
-		t.Errorf("result %+v, %q", written, res.Message)
+	_, err := h.reg.Invoke(context.Background(), writePage, "file.write", map[string]string{"path": filepath.Join(h.outside, "a.txt"), "text": "a", "save-as": "true"})
+	if errCode(err) != pageapi.Declined || !strings.Contains(err.Error(), "closed the save dialog") {
+		t.Errorf("err %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(h.outside, "a.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a cancelled dialog wrote: %v", err)
@@ -220,17 +218,14 @@ func TestOnlyTheWindowAnswers(t *testing.T) {
 		// The window in front, which was asked, cancels.
 		_, _ = h.reg.Invoke(ctx, windowAt, "file.picked", map[string]string{"dialog": p["id"], "window": p["window"], "answer": "cancelled"})
 	}
-	res, err := h.reg.Invoke(ctx, writeCLI, "file.write", map[string]string{"path": filepath.Join(h.outside, "x.txt"), "text": "x", "save-as": "true"})
-	if err != nil {
-		t.Fatal(err)
+	_, err := h.reg.Invoke(ctx, writeCLI, "file.write", map[string]string{"path": filepath.Join(h.outside, "x.txt"), "text": "x", "save-as": "true"})
+	if errCode(err) != pageapi.Declined {
+		t.Errorf("err %v", err)
 	}
 	for range 4 {
 		if err := <-answered; err == nil {
 			t.Error("an answer of somebody else's went in")
 		}
-	}
-	if !res.JSON.(pageapi.FileWritten).Cancelled {
-		t.Errorf("result %+v", res.JSON)
 	}
 	if _, err := os.Stat(stolen); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("somebody else's answer wrote: %v", err)

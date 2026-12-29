@@ -25,7 +25,10 @@ import { presentDictationHold, presentDictationToggle } from "./dictation";
 import { setAddingTerm } from "./dictationVocabulary";
 import { openAddProject, type AddProjectTab } from "./addProject";
 import { openNewWorkspaceDialog } from "./workspaceActions";
-import { openActionEditor } from "./actionDialog";
+import { openActionEditor, type GivenAction } from "./actionDialog";
+import { closeAsked, openAsked } from "./askedDialog";
+import { givenVisibility, openPublishDialog } from "./publish";
+import { ACTION_ICONS } from "@/api/actions";
 import { currentClientId } from "@/api/events";
 import { openThreadPicker } from "./movePicker";
 import { isActingWindow } from "./windowFocus";
@@ -194,10 +197,9 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
     case "project.add": {
-      // project.add without a folder: the Add Project dialog on the tab asked for, which leaves the
-      // window where it is once the project is added. A page's click names the one window that
-      // shows it, and waits for what the user adds there (project.added); the CLI's and a
-      // thread's open everywhere.
+      // project.add with ask: the Add Project dialog on the tab asked for, which leaves the
+      // window where it is once the project is added. A caller that waits names the one window
+      // that shows it (stores/askedDialog); a thread's opens everywhere.
       const tab: AddProjectTab = params?.tab === "github" || params?.tab === "new" ? params.tab : "local";
       if (!params?.id) {
         openAddProject(tab, { stay: true });
@@ -207,26 +209,32 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       if (window && params.window === window) openAddProject(tab, { stay: true, asked: { id: params.id, window } });
       return true;
     }
-    case "workspace.new":
-      // workspace.new without projects, from a page's click: the New Workspace dialog, in one
-      // window (as thread.move).
-      void isActingWindow().then((acts) => {
-        if (acts) openNewWorkspaceDialog();
+    case "project.publish":
+      // project.publish with ask: the publish dialog for its project, with what the call gave.
+      openAsked(params, (asked) => {
+        openPublishDialog(params?.project ?? "", { owner: params?.owner, name: params?.name, visibility: givenVisibility(params?.visibility) }, asked);
       });
+      return true;
+    case "workspace.new":
+      // workspace.new with ask: the New Workspace dialog, with what the call gave.
+      openAsked(params, (asked) => openNewWorkspaceDialog({ name: params?.name, projects: params?.projects }, asked));
       return true;
     case "action.add":
     case "action.edit": {
-      // action.add without a name or a command, action.edit with only the action, from a page's
-      // click: the action editor, in one window (as thread.move).
+      // action.add or action.edit with ask: the action editor, with what the call gave.
       const projectId = params?.project ?? "";
       const actionId = params?.action ?? "";
       if (!projectId || (name === "action.edit" && !actionId)) return true;
-      void isActingWindow().then((acts) => {
-        if (!acts) return;
-        openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects" } : { mode: "edit", actionId, projectId, from: "projects" });
+      const given = givenAction(params);
+      openAsked(params, (asked) => {
+        openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects", given } : { mode: "edit", actionId, projectId, from: "projects", given }, asked);
       });
       return true;
     }
+    case "dialog.close":
+      // The caller of an ask went before the user answered: its dialog closes.
+      closeAsked(params);
+      return true;
     case "thread.move": {
       // thread.move --pick from the CLI: the move picker under that thread's crumb (the window
       // selects it), or Run In for a thread with a project, in one window only: the focused
@@ -301,6 +309,18 @@ function requestPromptFocus(): void {
 /** Opens the settings page on one of its pages (SettingPageView.id), over any other window page. */
 export function openSettingsPage(page: string): void {
   setPages({ settingsOpen: true, settingsPage: page, themesOpen: false, helpOpen: false });
+}
+
+/** What a call of action.add or action.edit with ask gave (ShowView params), for the editor. */
+function givenAction(params: Readonly<Record<string, string>> | undefined): GivenAction {
+  const given: GivenAction = {};
+  if (params?.name !== undefined) given.name = params.name;
+  if (params?.command !== undefined) given.command = params.command;
+  const icon = ACTION_ICONS.find((n) => n === params?.icon);
+  if (icon) given.icon = icon;
+  if (params?.["on-worktree-create"] !== undefined) given.onWorktreeCreate = params["on-worktree-create"] === "true";
+  if (params?.mode) given.mode = params.mode;
+  return given;
 }
 
 /** ShowView param of settings.open --setting: the key of the row to bring into view (internal/command ViewSettingParam). */

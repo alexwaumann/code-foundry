@@ -52,9 +52,10 @@ export function normalizePullRequestRef(v: string): string {
 
 /**
  * What a call says to its command's question before anybody asks it (command.invokeOptions):
- * true, the user agreed (Confirmed); "yes", a page's or a plugin's own yes up front (Yes).
+ * true, the user agreed (Confirmed); "yes", a page's or a plugin's own yes up front (Yes); "ask",
+ * the command's dialog in the app asks the user (Ask, appDialogs.ts), which a Run never sees.
  */
-export type Answer = boolean | "yes";
+export type Answer = boolean | "yes" | "ask";
 
 /**
  * The context a command's `when` and `run` see: the caller's with the explicit
@@ -173,11 +174,6 @@ export function viewFile(ctx: UiContext | undefined): string {
 /** Context.AfterClick of a call's context: a page's act that the page's own click started. */
 export function afterClick(ctx: UiContext | undefined): boolean {
   return (ctx as Partial<CallContext> | undefined)?.afterClick ?? false;
-}
-
-/** Context.OpensDialogs: the window's own controls, or a page's act from a click, open the dialog of what they left out. */
-export function opensDialogs(ctx: UiContext | undefined): boolean {
-  return fromWindow(ctx) || (afterClick(ctx) && (ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN));
 }
 
 /** Context.ByUser of a Run's context: the window's own controls, or a CLI that no thread runs. */

@@ -51,7 +51,8 @@ import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
 import { SidebarOrders } from "./sidebarOrders";
-import { MockWindowDialogs, type AddProjectAnswer, type SaveDialogAnswer } from "./windowDialogs";
+import { MockWindowDialogs, type SaveDialogAnswer } from "./windowDialogs";
+import { mayAsk, openDialog, runFromDialog, type DialogAnswer } from "./appDialogs";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -1532,8 +1533,8 @@ export class World {
   readonly sidebarOrders = new SidebarOrders(() => this.clients.front());
   /** The save dialogs of file.write --save-as, in the window in front (internal/windowdialog). */
   readonly saveDialogs = new MockWindowDialogs<SaveDialogAnswer>(this.clients);
-  /** The Add Project dialogs that a page's project.add from a click waits for, in the window in front. */
-  readonly addProjectDialogs = new MockWindowDialogs<AddProjectAnswer>(this.clients);
+  /** The app's dialogs of actions that a call with ask waits for, in the window in front (appDialogs.ts). */
+  readonly appDialogs = new MockWindowDialogs<DialogAnswer>(this.clients);
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */
@@ -6692,6 +6693,7 @@ export class World {
       args: raw,
       confirmed: answer === true,
       ...(answer === "yes" && { yes: true }),
+      ...(answer === "ask" && { ask: true }),
       at: new Date().toISOString(),
     });
     if (!entry) {
@@ -6702,6 +6704,12 @@ export class World {
     const { cmd } = entry;
     const decl = declaredCommand(name) ?? entry.declared;
     const window = !fromRpc || fromWindow(ctx);
+    // Ask: the dialog asks the user, so nothing is confirmed and what is left out is no error.
+    const ask = answer === "ask";
+    if (ask) {
+      answer = false;
+      mayAsk(name, { ...(ctx ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "", fromUser: !fromRpc || fromUser(ctx, ctx?.activeThreadId ?? ""), ...(afterClick(ctx) && { afterClick: true }) }, false);
+    }
     const refusal = internalRefusal(name, decl);
     if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal);
     const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
@@ -6718,7 +6726,7 @@ export class World {
       const why = cmd.whyUnavailable?.(eff) ?? "";
       throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
-    checkRequired(name, cmd.args, decl, args);
+    if (!ask) checkRequired(name, cmd.args, decl, args);
     if (daemonCommand(name)?.watch && args.values.watch === "true") throw new CommandError("invalid", "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own");
     const isUnnamed = fromRpc && unnamed(ctx);
     const caller = ctx?.activeThreadId ?? "";
@@ -6742,6 +6750,7 @@ export class World {
       if (decl?.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
       return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind);
     };
+    if (ask) return openDialog(this, name, call, args.values);
     if (decl?.speaksForUser && decl.confirm) {
       // Registry.ask of what speaks for the user: a thread's call, or a page's, asks in every thread.
       const confirm = decl.confirm;
@@ -6797,6 +6806,15 @@ export class World {
       });
     }
     try {
+      const fromDialog = runFromDialog(this, name, values, async () => {
+        const out = await entry.run(call, values);
+        return typeof out === "string" ? { message: out, resultJson: "" } : out;
+      });
+      if (fromDialog) {
+        return fromDialog.catch((err: unknown) => {
+          throw hinted(err);
+        });
+      }
       const out = entry.run(call, values);
       return typeof out === "string"
         ? out

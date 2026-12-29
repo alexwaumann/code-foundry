@@ -28,8 +28,8 @@ var notAnswers = map[string]string{
 	// The mode of the thread the user then makes by their own send in the composer.
 	"thread.new": "permission",
 	// What became of the app's own dialog, which the user answered there.
-	"project.added": "answer",
-	"file.picked":   "answer",
+	"dialog.answered": "answer",
+	"file.picked":     "answer",
 	// Files a message the user wrote as one of their decisions: it decides nothing itself.
 	"ember.request.link": "decision",
 }

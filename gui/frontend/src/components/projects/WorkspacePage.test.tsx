@@ -766,6 +766,27 @@ describe("the New workspace dialog", () => {
     expect(within(dialog()).getByTestId("new-workspace-error").textContent).toBe("a workspace named books exists in the config");
   });
 
+  it("a dialog a caller asked for saves and closes as any, also once the daemon no longer knows its wait", async () => {
+    // The daemon runs it as an ordinary run when its wait is gone (a restart, a reconnect): the
+    // dialog then closes as after any save, and nothing more is said about it.
+    daemon.handlers.set("workspace.new", (inv) => {
+      addWorkspace(inv.args.name ?? "", ["repo-cf"]);
+      return { message: "", resultJson: "" };
+    });
+    render(<NewWorkspaceDialog />);
+    act(() => {
+      openNewWorkspaceDialog({ name: "payments", projects: "repo-cf" }, { id: "d-1", window: "w1" });
+    });
+    await settle();
+    expect(nameInput().value).toBe("payments");
+    fireEvent.click(submit());
+    await settle();
+    expect(screen.queryByTestId("new-workspace-dialog")).toBeNull();
+    expect(lastInvocation("workspace.new")?.args).toMatchObject({ name: "payments", dialog: "d-1", window: "w1" });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+    expect(useNewWorkspaceDialogStore.getState().asked).toBeNull();
+  });
+
   it("lists the projects by name", async () => {
     updateProject("repo-cf", (p) => ({ ...p, name: "Zebra" }));
     openDialog();

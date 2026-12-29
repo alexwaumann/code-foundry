@@ -42,7 +42,8 @@ import {
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ActionListResult, ActionRunRecord, ActionRunsResult, ActionRunText } from "../src/pagelib/operations";
 import { verb, type CommandEntry } from "./command";
-import { callSignal, expandPath, goQuote, opensDialogs } from "./invoke";
+import { callSignal, expandPath, goQuote } from "./invoke";
+import { appDialog } from "./appDialogs";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { DENY_LABEL, shown } from "./requests";
@@ -995,8 +996,32 @@ export class MockActions {
     return { message: msg, resultJson: JSON.stringify({ ...got, ...printed }), outputJson: JSON.stringify(text), exitCode: code < 0 || code > 255 ? 125 : code };
   }
 
+  /** Gives action.add and action.edit the action editor (AppDialog), with what the call gives. */
+  private editorDialogs(): void {
+    const given = (values: Record<string, string>, call: { given?: ReadonlySet<string> }, params: Record<string, string>) => {
+      for (const n of ["name", "command", "icon", "mode", "on-worktree-create"]) if (values[n] !== undefined && (call.given?.has(n) ?? true)) params[n] = values[n];
+      return params;
+    };
+    appDialog("action.add", {
+      view: "action.add",
+      name: "the action editor",
+      shows: "action.list",
+      params: (_w, call, values) => given(values, call, { project: this.projectFor(call, values) }),
+    });
+    appDialog("action.edit", {
+      view: "action.edit",
+      name: "the action editor",
+      shows: "action.list",
+      params: (_w, call, values) => {
+        const a = this.find(call, values);
+        return given(values, call, { action: a.id, project: a.projectId });
+      },
+    });
+  }
+
   /** The action.* commands (internal/command/commands_action.go). */
   commands(world: World): CommandEntry[] {
+    this.editorDialogs();
     // canUseActions, canStartShell.
     const canUse = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeProjectId || ctx?.activeWorktreePath || !ctx?.activeView);
     const canRun = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView);
@@ -1064,13 +1089,8 @@ export class MockActions {
         },
         run: async (ctx, args) => {
           const missing = missingAction(args);
-          if (missing && !opensDialogs(ctx)) throw missing;
+          if (missing) throw missing;
           const projectId = this.projectFor(ctx, args);
-          if (missing) {
-            // A page's click, or the window: the action editor asks the user (commands_dialog_paths.go).
-            world.emit({ intent: { case: "showView", value: { name: "action.add", params: { project: projectId } } } });
-            return { message: "", resultJson: "" };
-          }
           const a = this.create({
             projectId,
             name: args.name ?? "",
@@ -1114,11 +1134,7 @@ export class MockActions {
           const a = this.find(ctx, args);
           const has = (name: string) => args[name] !== undefined;
           if (!["name", "command", "icon", "mode", "on-worktree-create", "position"].some(has)) {
-            if (opensDialogs(ctx)) {
-              world.emit({ intent: { case: "showView", value: { name: "action.edit", params: { action: a.id, project: a.projectId } } } });
-              return { message: "", resultJson: "" };
-            }
-            throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position");
+            throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position, or ask for the action editor");
           }
           const out = this.update({
             id: a.id,
@@ -1230,7 +1246,7 @@ export class MockActions {
 /** missingAction (commands_action.go): action.add without a name or a command, which the action editor asks for. */
 function missingAction(args: Record<string, string>): CommandError | null {
   for (const name of ["name", "command"]) {
-    if (!args[name]) return new CommandError("invalid", `action.add: missing required argument ${goQuote(name)}`);
+    if (!args[name]) return new CommandError("invalid", `action.add: missing required argument ${goQuote(name)}: give it, or pass ask for the action editor`);
   }
   return null;
 }

@@ -139,7 +139,8 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"subscriptions --all", []string{"thread", "subscriptions", "--all"}, nil, "", ""},
 		// Not found: a state, not a usage mistake (exit 1, no pointer to help).
 		{"kebab-case verb with a positional", []string{"thread", "pass-up", "s-nope"}, exits(2), "", "code-foundry thread.pass-up: only a lead passes up"},
-		{"project add prints the CLI hint", []string{"project", "add"}, nil, "code-foundry project add <folder>", ""},
+		{"project add without a folder says to give one or ask", []string{"project", "add"}, exits(2), "",
+			"code-foundry project.add: give a folder or a repository (--repo), or pass ask for the Add Project dialog"},
 		{"project add resolves a relative folder against the working directory", []string{"project", "add", "rel"}, exits(2), "",
 			"code-foundry project.add: /work/rel does not exist"},
 		{"workspace new --root refuses a folder outside home", []string{"workspace", "new", "--root", "/"}, exits(2), "", "outside your home directory"},

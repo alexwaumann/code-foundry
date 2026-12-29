@@ -314,6 +314,7 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
       case "gone":
         throw notShown("the window closed before a place was picked: nothing was written");
       case "timeout":
+      case "running":
         throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
       case "cancelled":
         throw new ConnectError("context canceled", Code.Canceled);
@@ -321,7 +322,7 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
   }
   if ("noDialog" in ans) throw notShown("the window in front is a browser, which has no save dialog of the Mac's, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
   if ("failed" in ans) throw new CommandError("unavailable", "the app's window could not show the save dialog, so nothing was written", true);
-  if ("cancelled" in ans) return { message: "the user cancelled the save dialog: nothing was written", resultJson: JSON.stringify({ path: "", etag: "", size: 0, created: false, unsaved: false, cancelled: true }) };
+  if ("cancelled" in ans) throw new CommandError("unavailable", "the user closed the save dialog: nothing was written", true, { why: "declined" });
   const files = disk(world);
   const created = files.kindAt(ans.path) !== "file";
   let out: ReturnType<MockFiles["writeFile"]>;

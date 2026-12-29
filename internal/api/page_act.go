@@ -32,7 +32,7 @@ import (
 // actPage is the page's act of the operation called name. thread is the one that an HTML page acts
 // for, as the window names it. view is an HTML page's view that Open holds, "" for none. session is
 // the page's watches that the reply settles (InvokeCommandRequest.settle), "" for none.
-func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, yes bool, session string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
 	if op, ok := pageapi.Lookup(name); ok && op.Kind == pageapi.Read {
 		// What the page reads needs no gesture, and takes nothing from one: it is the page's read.
 		data, err := h.readPage(ctx, doc, mounted, view, name, args, nil)
@@ -42,9 +42,9 @@ func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted 
 		return &v1.InvokeCommandResponse{ResultJson: data}, nil
 	}
 	if mounted != nil {
-		return h.actPlugin(ctx, *mounted, name, args, yes, session)
+		return h.actPlugin(ctx, *mounted, name, args, up, session)
 	}
-	return h.actHTML(ctx, *doc, view, name, args, thread, yes, session)
+	return h.actHTML(ctx, *doc, view, name, args, thread, up, session)
 }
 
 // withoutGesture refuses an HTML page's plugin command that comes with no click or key press:
@@ -66,12 +66,12 @@ type htmlAct struct {
 	doc               page.ArtifactDocument
 	active            context.Context
 	name, args, named string
-	yes               bool
+	up                plugin.Upfront
 	// thread is the one it acts for: named, if it was one of the page's owners and live.
 	thread string
 }
 
-func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, yes bool, session string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
 	if !plugin.ArtifactAction(name) && !plugin.PluginCommand(name) {
 		return nil, pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, name))
 	}
@@ -83,7 +83,7 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 	if err != nil {
 		return nil, pageError(err)
 	}
-	act := htmlAct{doc: doc, active: active, name: name, args: args, named: named, yes: yes, thread: h.actingThread(active, doc, named)}
+	act := htmlAct{doc: doc, active: active, name: name, args: args, named: named, up: up, thread: h.actingThread(active, doc, named)}
 	action, err := h.htmlAction(act)
 	if err != nil {
 		release()
@@ -129,7 +129,7 @@ func (h *Page) actingThread(ctx context.Context, doc page.ArtifactDocument, name
 }
 
 func (h *Page) htmlAction(act htmlAct) (*plugin.PageAction, error) {
-	action, err := h.actions.actor.PageAct(act.name, act.args, fmt.Sprintf("Page %q", filepath.Base(act.doc.Path)), act.thread, act.yes)
+	action, err := h.actions.actor.PageAct(act.name, act.args, fmt.Sprintf("Page %q", filepath.Base(act.doc.Path)), act.thread, act.up)
 	if err != nil {
 		return nil, pageCallError(err)
 	}
@@ -180,7 +180,7 @@ func (h *Page) htmlStep(ctx context.Context, act htmlAct, action *plugin.PageAct
 	return pageStep{result: res, ran: &actRun{name: act.name, began: began}}, nil
 }
 
-func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, yes bool, session string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
 	if err := h.needPlugins(); err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 		return nil, pageCallError(err)
 	}
 	call := mounted
-	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Reask = name, args, true, yes, true
+	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Ask, call.Reask = name, args, true, up.Yes, up.Ask, true
 	step, err := h.pluginStep(ctx, call)
 	if err != nil {
 		return nil, err

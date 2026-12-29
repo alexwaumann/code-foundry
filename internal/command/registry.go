@@ -37,7 +37,9 @@ type Registry struct {
 	sealKey []byte
 	// emberThread is Ember's thread, whose agent runs what is ForEmber (internal.go).
 	emberThread func() string
-	log         *slog.Logger
+	// dialogs show the app's dialogs that a call with ask opens (dialog.go).
+	dialogs AppDialogs
+	log     *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it
@@ -121,6 +123,7 @@ func (r *Registry) Register(cmd Command) error {
 		cmd.Args = append(cmd.Args, reasonArg)
 	}
 	readFlags(&cmd)
+	cmd = withDialogArgs(cmd)
 	cmd.Keybindings = slices.Clone(cmd.Keybindings)
 	cmd.Rows = cmd.ownRows()
 	r.mu.Lock()
@@ -244,12 +247,25 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 
 func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[string]string, o invokeOptions) (Result, error) {
 	name := c.Name
-	args, eff, err := r.prepare(ctx, c, uctx, raw)
+	if o.ask {
+		if err := mayAsk(c, uctx, o); err != nil {
+			return Result{}, err
+		}
+	}
+	args, eff, err := r.prepare(ctx, c, uctx, raw, !o.ask)
 	if err != nil {
 		return Result{}, err
 	}
 	if c.watches && args.Bool(watchArg.Name) {
 		return Result{}, InvalidArg(watchArg.Name, "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own")
+	}
+	if o.ask {
+		// The dialog asks for what the call leaves out, and the user's answer there is theirs.
+		return r.openDialog(ctx, c, eff, args)
+	}
+	dialog, window, fromDialog, err := r.fromDialog(c, args)
+	if err != nil {
+		return Result{}, err
 	}
 	answer, asked, passed, err := r.ask(ctx, c, eff, args, o)
 	if asked {
@@ -288,6 +304,10 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if c.AskedAgain != nil && c.AskedAgain(args) {
 		return Result{}, r.askAgain(ctx, c, eff, args, o)
 	}
+	if fromDialog {
+		res, err := r.runFromDialog(ctx, c, eff, args, dialog, window)
+		return res, shortIDHint(c.Args, args, err)
+	}
 	res, err := c.Run(ctx, eff, args)
 	if err == nil {
 		err = r.checkJSON(c, res)
@@ -298,7 +318,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 // prepare is what Invoke does before it asks anybody anything: the arguments that the caller may
 // give, parsed and with their ids resolved, and the context the command runs in. It refuses a
 // call that the command does not take here.
-func (r *Registry) prepare(ctx context.Context, c Command, uctx Context, raw map[string]string) (Args, Context, error) {
+func (r *Registry) prepare(ctx context.Context, c Command, uctx Context, raw map[string]string, required bool) (Args, Context, error) {
 	name := c.Name
 	raw, err := r.ownArgs(c, uctx, raw)
 	if err != nil {
@@ -332,8 +352,11 @@ func (r *Registry) prepare(ctx context.Context, c Command, uctx Context, raw map
 		}
 		return Args{}, Context{}, fmt.Errorf("%s: %w", name, ErrUnavailable)
 	}
-	if err := checkRequired(c.Args, args); err != nil {
-		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	// Without required, a dialog asks for what is missing.
+	if required {
+		if err := checkRequired(c.Args, args); err != nil {
+			return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+		}
 	}
 	eff.CallerThreadID = uctx.callerThread()
 	return args, eff, nil

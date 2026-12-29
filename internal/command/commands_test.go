@@ -171,7 +171,7 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "project.add with a folder registers it", cmd: "project.add", args: map[string]string{"path": "~/src/app"},
 			wantMsg: "registered repo (r1)", wantJSON: `"id":"r1"`,
 			wantReq: &v1.RegisterProjectRequest{Path: "/Users/me/src/app"}},
-		{name: "project.add without a folder opens the dialog in the windows", cmd: "project.add", wantMsg: "windows=2"},
+		{name: "project.add without a folder says to give one or ask", cmd: "project.add", wantErr: command.ErrInvalidArgs},
 		{name: "project.list without projects", cmd: "project.list", wantMsg: "no projects"},
 		{name: "project.remove without a project", cmd: "project.remove", wantErr: command.ErrInvalidArgs},
 		{name: "worktree.new with explicit project", cmd: "worktree.new", args: map[string]string{"project": "r2", "branch": "feat", "base": "main"},

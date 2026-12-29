@@ -599,8 +599,11 @@ type Command struct {
 	// their name, or changes what a thread may do without asking. A chord pressed in a page
 	// never runs it, since there it would answer what the user is not looking at.
 	AnswersForUser bool `protobuf:"varint,16,opt,name=answers_for_user,json=answersForUser,proto3" json:"answers_for_user,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// It has a dialog in the app, which a call with ask opens (InvokeCommandRequest.ask). The
+	// command's own call from a key or the palette of the window opens it.
+	Dialog        bool `protobuf:"varint,17,opt,name=dialog,proto3" json:"dialog,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Command) Reset() {
@@ -745,6 +748,13 @@ func (x *Command) GetAnswersForUser() bool {
 	return false
 }
 
+func (x *Command) GetDialog() bool {
+	if x != nil {
+		return x.Dialog
+	}
+	return false
+}
+
 type ListCommandsRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Context            *UiContext             `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
@@ -879,7 +889,11 @@ type InvokeCommandRequest struct {
 	// window holds the act's result for, so that the reply says how far that stream must be
 	// first (InvokeCommandResponse.settled) and the window need not ask DataService.Settle. A
 	// session of another page, or one that is over, gives no number, and the act runs as without.
-	Settle        string `protobuf:"bytes,11,opt,name=settle,proto3" json:"settle,omitempty"`
+	Settle string `protobuf:"bytes,11,opt,name=settle,proto3" json:"settle,omitempty"`
+	// Open the command's dialog in the app (Command.dialog) with what args give filled in, and
+	// answer with what the user did there: the action's own result, or a declined failure when they
+	// closed it. The window and a thread go on at once; anybody else waits. Not with confirmed or yes.
+	Ask           bool `protobuf:"varint,12,opt,name=ask,proto3" json:"ask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -989,6 +1003,13 @@ func (x *InvokeCommandRequest) GetSettle() string {
 		return x.Settle
 	}
 	return ""
+}
+
+func (x *InvokeCommandRequest) GetAsk() bool {
+	if x != nil {
+		return x.Ask
+	}
+	return false
 }
 
 // PageAnswer is the user's answer to a page's question.
@@ -1548,7 +1569,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03ask\x18\t \x03(\tR\x03ask\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x88\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x04\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1567,12 +1588,13 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x04rows\x18\r \x03(\v2\x1a.codefoundry.v1.CommandRowR\x04rows\x12\x10\n" +
 	"\x03ask\x18\x0e \x03(\tR\x03ask\x12\x14\n" +
 	"\x05watch\x18\x0f \x01(\bR\x05watch\x12(\n" +
-	"\x10answers_for_user\x18\x10 \x01(\bR\x0eanswersForUser\"{\n" +
+	"\x10answers_for_user\x18\x10 \x01(\bR\x0eanswersForUser\x12\x16\n" +
+	"\x06dialog\x18\x11 \x01(\bR\x06dialog\"{\n" +
 	"\x13ListCommandsRequest\x123\n" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xd4\x03\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xe6\x03\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1585,7 +1607,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\agesture\x18\t \x01(\bR\agesture\x122\n" +
 	"\x06answer\x18\n" +
 	" \x01(\v2\x1a.codefoundry.v1.PageAnswerR\x06answer\x12\x16\n" +
-	"\x06settle\x18\v \x01(\tR\x06settle\x1a7\n" +
+	"\x06settle\x18\v \x01(\tR\x06settle\x12\x10\n" +
+	"\x03ask\x18\f \x01(\bR\x03ask\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +

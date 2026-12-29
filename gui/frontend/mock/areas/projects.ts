@@ -7,15 +7,15 @@
  * ./projectGitOps.ts; workspaces in ./projectWorkspaces.ts; the stores' rules and words in
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
-import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
 import { createProject, deleteProject, publishProject } from "../create";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { callerThread, fromWindow, opensDialogs } from "../invoke";
-import { ADD_PROJECT_TABS, addProjectDialog } from "./projectAddDialog";
+import { appDialog, dialogAnswered } from "../appDialogs";
+import { addProjectDialog } from "./projectAddDialog";
 import type { WorktreeListResult } from "../../src/pagelib/operations";
 import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
 import { cleanedWorktrees } from "../publicRecords";
@@ -240,8 +240,6 @@ function deleteWorkConfirm(command: string, wts: MockWorktree[], what: string): 
 
 // ---- project.add, workspace.new --root -------------------------------------------
 
-const ADD_PROJECT_HINT = "Add a project from the CLI with `code-foundry project add <folder>` or `code-foundry project add --repo <owner/repo>`; in the app, project.add opens the Add Project dialog.";
-
 /** gh.ParseRepoRef: owner/repo or an https://github.com URL. */
 function parseRepoRef(ref: string): { owner: string; name: string } {
   const s = ref.trim();
@@ -381,7 +379,13 @@ function projectCommands(world: World): CommandEntry[] {
   const name = projectNamer(world);
   const git = (ctx: UiContext | undefined) => hasProject(ctx) && !notGit(world, ctx);
   const ctxProject = (ctx: UiContext | undefined) => world.projects.get(ctx?.activeProjectId ?? "");
-  const dialog = addProjectDialog(world, projectOut);
+  addProjectDialog(projectOut);
+  appDialog("project.publish", {
+    view: "project.publish",
+    name: "the publish dialog",
+    shows: "project.list",
+    threads: true,
+  });
   return [
     verb("project.list", {
       run: async (_ctx, a) => {
@@ -496,9 +500,9 @@ function projectCommands(world: World): CommandEntry[] {
       },
     }),
     verb("project.add", {
-      run: async (ctx, a) => {
+      run: async (_ctx, a) => {
         if (a.path && a.repo) throw new CommandError("invalid", "invalid argument: repo: give a folder or a repository, not both");
-        if (a.from && (a.path || a.repo)) throw new CommandError("invalid", "invalid argument: from: names the dialog's tab, which a folder or a repository does without");
+        if (a.from) throw new CommandError("invalid", "names the Add Project dialog's tab: pass it with ask");
         if (a.repo) {
           const { owner, name: repo } = parseRepoRef(a.repo);
           const p = await cloneNow(world, owner, repo);
@@ -508,20 +512,10 @@ function projectCommands(world: World): CommandEntry[] {
           const p = world.registerFolder(a.path);
           return projectOut(world, `registered ${p.name} (${p.id})`, p.id);
         }
-        const tab = ADD_PROJECT_TABS[a.from ?? ""] ?? "";
-        // A page's click waits for the dialog; a page or a plugin otherwise is refused.
-        if (opensDialogs(ctx) && !fromWindow(ctx)) return dialog.wait(ctx, tab);
-        if (ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN) {
-          throw new CommandError("unavailable", "project.add without a folder or a repository opens the Add Project dialog, which a page does only from the user's click or key press: start it in the handler, before slow awaits", true, { why: "gesture" });
-        }
-        // The dialog opens when a window is open and, from a thread's CLI, a window shows that thread.
-        const caller = callerThread(ctx);
-        const fromThread = !ctx?.activeView && caller !== "";
-        if (world.clients.windows() === 0 || (fromThread && !world.logs.viewed(caller))) return { message: ADD_PROJECT_HINT, resultJson: "" };
-        return world.emitTo({ intent: { case: "showView", value: { name: "project.add", params: tab ? { tab } : {} } } }).cliResult(ctx);
+        throw new CommandError("invalid", "give a folder or a repository (--repo), or pass ask for the Add Project dialog");
       },
     }),
-    dialog.added,
+    dialogAnswered(world),
     verb("project.new", {
       run: (_ctx, a) => {
         const r = createProject(world, a.name ?? "");
@@ -534,7 +528,10 @@ function projectCommands(world: World): CommandEntry[] {
       run: async (_ctx, a) => {
         const vis = a.visibility ?? "";
         const id = a.project ?? "";
-        const r = await publishProject(world, id, a.owner ?? "", a.name ?? "", vis);
+        if (!a.owner && !vis) throw new CommandError("invalid", "give the owner and the visibility, or pass ask for the app's publish dialog");
+        if (!a.owner) throw new CommandError("invalid", "give the owner with the visibility");
+        if (!vis) throw new CommandError("invalid", "give the visibility with the owner");
+        const r = await publishProject(world, id, a.owner, a.name ?? "", vis);
         const p = projectOf(world, id);
         return projectOut(world, `published ${r.name}${p.githubSlug ? ` to https://github.com/${p.githubSlug}` : ""} (${vis})`, p.id);
       },

@@ -7,7 +7,7 @@ import { showProjectOnProjectsPage, showWorkspacePage } from "./projectsPage";
 vi.mock("./projectsPage", () => ({ showWorkspacePage: vi.fn(), showProjectOnProjectsPage: vi.fn(() => true) }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
-// The commands that the dialog runs: project.added, the answer to a page that waits.
+// The commands that the dialog runs: dialog.answered, the answer to a caller that waits.
 const ran = vi.hoisted(() => [] as { name: string; args: Record<string, string> }[]);
 vi.mock("./commands", () => ({
   invokeConfirmed: vi.fn(),
@@ -107,7 +107,7 @@ describe("noticeAdded", () => {
   });
 });
 
-describe("a page's project.add that waits for the dialog", () => {
+describe("a caller's project.add with ask that waits for the dialog", () => {
   const asked = { id: "d1", window: "w1" };
   beforeEach(async () => {
     ran.length = 0;
@@ -117,24 +117,24 @@ describe("a page's project.add that waits for the dialog", () => {
   });
 
   it.each([
-    ["a project", { project: "web" }, { answer: "project", id: "web" }],
-    ["a workspace", { workspace: "w-1" }, { answer: "workspace", id: "w-1" }],
+    ["a project", { project: "web" }, { answer: "done", value: "project:web" }],
+    ["a workspace", { workspace: "w-1" }, { answer: "done", value: "workspace:w-1" }],
   ] as const)("hears of %s that the user added, once", (_what, what, answer) => {
     finishAddProject(what);
     finishAddProject(what);
-    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", ...answer } }]);
+    expect(ran).toEqual([{ name: "dialog.answered", args: { dialog: "d1", window: "w1", ...answer } }]);
     expect(useAddProjectStore.getState().asked).toBeNull();
   });
 
-  it("hears that nothing was added when the user closes the dialog", () => {
+  it("hears declined when the user closes the dialog", () => {
     closeAddProject();
-    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", answer: "cancelled" } }]);
+    expect(ran).toEqual([{ name: "dialog.answered", args: { dialog: "d1", window: "w1", answer: "declined" } }]);
   });
 
-  it("hears that nothing was added there when the dialog opens again for something else", async () => {
+  it("hears declined when the dialog opens again for something else", async () => {
     openAddProject("local");
     await Promise.resolve();
-    expect(ran).toEqual([{ name: "project.added", args: { dialog: "d1", window: "w1", answer: "cancelled" } }]);
+    expect(ran).toEqual([{ name: "dialog.answered", args: { dialog: "d1", window: "w1", answer: "declined" } }]);
     expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", asked: null });
     finishAddProject({ project: "web" });
     expect(ran).toHaveLength(1);

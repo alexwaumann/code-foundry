@@ -86,17 +86,17 @@ describe("showView", () => {
   it("\"workspace.new\" and \"action.add\" and \"action.edit\" open their dialogs", async () => {
     useNewWorkspaceDialogStore.setState({ open: false });
     useActionDialogStore.setState({ editor: null });
-    expect(showView("workspace.new")).toBe(true);
+    expect(showView("workspace.new", { name: "shop" })).toBe(true);
     await vi.waitFor(() => {
-      expect(useNewWorkspaceDialogStore.getState().open).toBe(true);
+      expect(useNewWorkspaceDialogStore.getState()).toMatchObject({ open: true, name: "shop", asked: null });
     });
-    expect(showView("action.add", { project: "r1" })).toBe(true);
+    expect(showView("action.add", { project: "r1", name: "Lint", icon: "lint", "on-worktree-create": "true" })).toBe(true);
     await vi.waitFor(() => {
-      expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects" });
+      expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects", given: { name: "Lint", icon: "lint", onWorktreeCreate: true } });
     });
     expect(showView("action.edit", { action: "a-1", project: "r1" })).toBe(true);
     await vi.waitFor(() => {
-      expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects" });
+      expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects", given: {} });
     });
   });
 });

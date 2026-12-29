@@ -13,7 +13,7 @@ import (
 // plugin's page has.
 type ArtifactActor interface {
 	// PageAct is a page's act on CommandService.Invoke (page_act.go).
-	PageAct(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
+	PageAct(name, args, caller, thread string, up plugin.Upfront) (*plugin.PageAction, error)
 	// WithoutGesture is the refusal of a page's plugin command that came with no click or key
 	// press.
 	WithoutGesture(name string) error

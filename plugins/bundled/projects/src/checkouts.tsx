@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Button, Tip, cn } from "@cf/ui";
 import { VirtualList, view } from "@cf/view";
 import { ArrowDown, ArrowUp, Broom, Bug, Check, FileDiff, FlaskConical, FolderRoot, Hammer, Layers, ListChecks, Play, Split, Trash2, Wrench } from "@cf/icons";
-import { copyWithToast, newTerminalIn, newThreadIn, openThread, removeWorktree, run, showChanges, cleanup } from "./actions.js";
+import { copyWithToast, newTerminalIn, newThreadIn, openThread, removeWorktree, run, runAsked, showChanges, cleanup } from "./actions.js";
 import { ChecksBadge, Pill, PrStateIcon, RowAction, SectionHeader, StatusDot, useNow, type PillTone } from "./bits.js";
 import { useBranchPr, type Action, type BranchPr } from "./data.js";
 import { checkoutOpenIn } from "./entries.js";
@@ -130,10 +130,10 @@ function ActionsSub({ actions, project, path }: { actions: readonly Action[]; pr
     <>
       {actions.map((a) => {
         const Icon = ACTION_ICON[a.icon as keyof typeof ACTION_ICON] ?? Play;
-        return <GearItem key={a.id} label={a.name} icon={<Icon aria-hidden />} onRun={() => void run(view.invoke("action.run", { action: a.id, worktree: path }))} onGear={() => void run(view.invoke("action.edit", { action: a.id }))} />;
+        return <GearItem key={a.id} label={a.name} icon={<Icon aria-hidden />} onRun={() => void run(view.invoke("action.run", { action: a.id, worktree: path }))} onGear={() => void runAsked(view.invoke("action.edit", { action: a.id }, { ask: true }))} />;
       })}
       <SubSeparator />
-      <MenuItem onSelect={() => void run(view.invoke("action.add", { project }))}>Add action</MenuItem>
+      <MenuItem onSelect={() => void runAsked(view.invoke("action.add", { project }, { ask: true }))}>Add action</MenuItem>
     </>
   );
 }

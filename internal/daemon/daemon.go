@@ -205,12 +205,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// What each window's sidebar draws, for thread.next; a window that goes takes its own.
 	orders := sidebar.New(clients)
 	defer clients.OnChange(orders.Prune)()
-	// The save dialogs of file.write --save-as and the Add Project dialogs of a page's project.add,
+	// The save dialogs of file.write --save-as and the app's dialogs that a call with ask opens,
 	// in the window in front; one that goes ends its own.
 	dialogs := windowdialog.New[string](clients, pageapi.UserWait, command.SaveDialogWords)
 	defer clients.OnChange(dialogs.Prune)()
-	addProjectDialogs := windowdialog.New[command.AddedProject](clients, pageapi.UserWait, command.AddProjectDialogWords)
-	defer clients.OnChange(addProjectDialogs.Prune)()
+	appDialogs := windowdialog.New[command.DialogAnswer](clients, pageapi.UserWait, command.DialogWords)
+	defer clients.OnChange(appDialogs.Prune)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
@@ -402,9 +402,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
 	pluginAPI.WithPages(pageAPI)
 	if err := all.Register(commands, all.Deps{
-		Sidebar:           orders,
-		SaveDialogs:       dialogs,
-		AddProjectDialogs: addProjectDialogs,
+		Sidebar:     orders,
+		SaveDialogs: dialogs,
+		Dialogs:     appDialogs,
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},

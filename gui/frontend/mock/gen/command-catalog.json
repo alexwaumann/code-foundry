@@ -6,7 +6,8 @@
       "kind": "action",
       "category": "Action",
       "asks": true,
-      "description": "Add an action to a project: a command line run as `$SHELL -lc \u003ccommand\u003e` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured. Without a name or a command, a page's call from a click opens the action editor in the app and answers at once, with nothing: action.list shows the action once the user saves it.",
+      "dialog": true,
+      "description": "Add an action to a project: a command line run as `$SHELL -lc \u003ccommand\u003e` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured. With --ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved.",
       "args": [
         {
           "name": "name",
@@ -100,7 +101,8 @@
       "kind": "action",
       "category": "Action",
       "asks": true,
-      "description": "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With only the action, a page's call from a click opens the action editor on it in the app and answers at once, with nothing: action.list shows the change once the user saves it.",
+      "dialog": true,
+      "description": "Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With --ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved.",
       "args": [
         {
           "name": "action",
@@ -1262,6 +1264,7 @@
         "items.watch",
         "items.confirm",
         "items.asks",
+        "items.dialog",
         "items.internal",
         "items.description",
         "items.args",
@@ -1629,6 +1632,49 @@
       "result": [
         "threadsInterrupted"
       ]
+    },
+    {
+      "name": "dialog.answered",
+      "title": "Answer the App's Dialog",
+      "kind": "action",
+      "category": "Window",
+      "internal": "window",
+      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done).",
+      "args": [
+        {
+          "name": "dialog",
+          "type": "string",
+          "description": "The dialog's id, the ShowView's",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "window",
+          "type": "string",
+          "description": "The window that answers: its events stream's client id",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "answer",
+          "type": "enum",
+          "description": "What became of the dialog",
+          "required": true,
+          "values": [
+            "done",
+            "declined",
+            "started",
+            "stopped"
+          ]
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "With done: what the dialog made, as its command takes it",
+          "values": []
+        }
+      ],
+      "result": []
     },
     {
       "name": "dictation.allow",
@@ -4566,7 +4612,7 @@
       "title": "Save File",
       "kind": "action",
       "category": "View",
-      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab. With --save-as the user picks the place in the Mac's save dialog, which opens in the path's folder with its name filled in, and asks them before it replaces a file: it shows in the app's window in front, and waits for them.",
+      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab. With --save-as the user picks the place in the Mac's save dialog, which opens in the path's folder with its name filled in, and asks them before it replaces a file: it shows in the app's window in front, and waits for them. If they close it, the call fails as declined and nothing is written.",
       "args": [
         {
           "name": "path",
@@ -4631,8 +4677,7 @@
         "size",
         "created",
         "unsaved",
-        "untold",
-        "cancelled"
+        "untold"
       ]
     },
     {
@@ -8785,7 +8830,8 @@
       "title": "Add Project",
       "kind": "action",
       "category": "Project",
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app, on the tab that --from names. A page's call from a click then waits until the user adds something there or closes it, and answers with what was added, or cancelled. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A page's call without a click is refused.",
+      "dialog": true,
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/\u003cowner\u003e/\u003crepo\u003e and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
       "args": [
         {
           "name": "path",
@@ -8803,7 +8849,7 @@
         {
           "name": "from",
           "type": "enum",
-          "description": "Without a folder or a repository: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project",
+          "description": "With ask: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project",
           "values": [
             "folder",
             "github",
@@ -8833,51 +8879,8 @@
         "workspace.defaultPrimary",
         "workspace.managedDir",
         "workspace.instructions",
-        "workspace.skills",
-        "cancelled"
+        "workspace.skills"
       ]
-    },
-    {
-      "name": "project.added",
-      "title": "Answer the Add Project Dialog",
-      "kind": "action",
-      "category": "Project",
-      "internal": "window",
-      "description": "The window's answer to the Add Project dialog that a page's project.add had it show: the project or the workspace that the user added, or that they closed it.",
-      "args": [
-        {
-          "name": "dialog",
-          "type": "string",
-          "description": "The dialog's id, the ShowView's id",
-          "required": true,
-          "values": []
-        },
-        {
-          "name": "window",
-          "type": "string",
-          "description": "The window that answers: its events stream's client id",
-          "required": true,
-          "values": []
-        },
-        {
-          "name": "answer",
-          "type": "enum",
-          "description": "What became of the dialog",
-          "required": true,
-          "values": [
-            "project",
-            "workspace",
-            "cancelled"
-          ]
-        },
-        {
-          "name": "id",
-          "type": "string",
-          "description": "With project or workspace: the id of the one that the user added",
-          "values": []
-        }
-      ],
-      "result": []
     },
     {
       "name": "project.delete",
@@ -9218,7 +9221,8 @@
       "title": "Publish to GitHub",
       "kind": "action",
       "category": "Project",
-      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create \u003cowner\u003e/\u003cname\u003e --source \u003cproject\u003e --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.",
+      "dialog": true,
+      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create \u003cowner\u003e/\u003cname\u003e --source \u003cproject\u003e --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. With --ask the app's publish dialog asks the user, with what the call gives filled in, and the call answers with the project once it is published.",
       "args": [
         {
           "name": "project",
@@ -9230,7 +9234,7 @@
         {
           "name": "owner",
           "type": "string",
-          "description": "GitHub user or organization (without it and a visibility: the app's dialog asks)",
+          "description": "GitHub user or organization",
           "values": []
         },
         {
@@ -9242,7 +9246,7 @@
         {
           "name": "visibility",
           "type": "enum",
-          "description": "Repository visibility (without it and an owner: the app's dialog asks)",
+          "description": "Repository visibility",
           "values": [
             "public",
             "internal",
@@ -17824,7 +17828,8 @@
       "title": "New Workspace",
       "kind": "action",
       "category": "Workspace",
-      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: workspace.list shows the workspace once the user saves it.",
+      "dialog": true,
+      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With --ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved.",
       "args": [
         {
           "name": "name",

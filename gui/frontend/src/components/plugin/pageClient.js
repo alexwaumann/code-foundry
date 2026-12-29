@@ -182,8 +182,8 @@
     const wrong = common.wrongOptions(options);
     return wrong ? Promise.resolve(wrong) : run();
   }
-  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
-  function call(type, command, args, signal, { yes, select } = {}) {
+  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  function call(type, command, args, signal, { yes, ask, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     if (signal?.aborted) return Promise.resolve(common.cancelled());
@@ -298,7 +298,7 @@
         // What the page does may change what came with the mount: a read changes nothing.
         if (!read && (primed.size || priming.size || primedReads.size)) forgetPrimed();
         try {
-          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
+          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(ask && { ask }), ...(select !== undefined && { select }) });
         } catch {
           finish(failure("invalid", "these arguments cannot be sent"));
         }
@@ -954,7 +954,7 @@
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").InvokeOptions} [options] */
     invoke(name, given, options) {
       const { args, failure: wrong } = common.checked(name, given, options, common.invokeArgs(name));
-      return wrong ? Promise.resolve(refused(name, wrong)) : call("invoke", name, args, options?.signal, { yes: options?.yes === true });
+      return wrong ? Promise.resolve(refused(name, wrong)) : call("invoke", name, args, options?.signal, { yes: options?.yes === true, ask: options?.ask === true });
     },
     /** @param {string} name @param {object} input @param {CallOptions} [options] */
     request(name, input, options) {

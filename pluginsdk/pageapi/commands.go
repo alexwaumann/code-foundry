@@ -59,6 +59,7 @@ type Command struct {
 	Watch    bool         `json:"watch,omitempty" doc:"A read whose changes can be followed: a page's watch, and --watch on the command line."`
 	Confirm  bool         `json:"confirm,omitempty" doc:"It asks whoever runs it before it runs, as before something is deleted."`
 	Asks     bool         `json:"asks,omitempty" doc:"It can wait for the user's yes when a thread or a page calls it."`
+	Dialog   bool         `json:"dialog,omitempty" doc:"It has a dialog in the app, which a call with ask opens with what the call gives filled in, and whose answer is the call's."`
 	Internal CommandOwner `json:"internal,omitempty" doc:"Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command."`
 	// With command.
 	Description string            `json:"description,omitempty" doc:"With command."`

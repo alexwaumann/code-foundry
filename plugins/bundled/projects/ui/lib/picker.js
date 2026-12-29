@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useMemo } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from "@cf/ui";
 import { ChevronDown } from "@cf/icons";
-import { run } from "./actions.js";
+import { runAsked } from "./actions.js";
 import { AgeText, KindIcon, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces } from "./data.js";
 import { projectActivity, projectKind, sortByActivity, workspaceActivity } from "./model.js";
@@ -44,9 +44,9 @@ function PickerItems({ project, workspace }) {
             }), order.workspaces.length > 0 && _jsx(DropdownMenuSeparator, {}), order.workspaces.map((id) => (_jsxs(DropdownMenuItem, { className: cn(id === workspace && "bg-cf-control-active"), onSelect: () => { if (id !== workspace)
                     go({ workspace: id }); }, children: [_jsx(WorkspaceIcon, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaces.get(id)?.name ?? id }), _jsx(AgeText, { at: order.wLast.get(id) ?? null, className: "ml-auto pl-4" })] }, id))), _jsx(DropdownMenuSeparator, {}), _jsx(DropdownMenuItem, { className: "text-cf-text-muted", onSelect: () => void addProject(go), children: "Add project" })] }));
 }
-/** project.add: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
+/** project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
 export async function addProject(go, from) {
-    const added = await run(view.invoke("project.add", from ? { from } : {}));
+    const added = await runAsked(view.invoke("project.add", from ? { from } : {}, { ask: true }));
     if (added?.id)
         go({ project: added.id });
     else if (added?.workspace?.id)

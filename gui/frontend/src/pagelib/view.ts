@@ -351,6 +351,13 @@ export interface InvokeOptions extends CallOptions {
    * about uncommitted work, or which thread gets the work.
    */
   yes?: boolean;
+  /**
+   * Opens the app's own dialog for the action, with what the call gives filled in, and waits for
+   * what the user does there: the action's own result, or `declined` when they close it. Only an
+   * action whose `dialog` command.list says, and only from a click or key. Without it, what the
+   * action needs is the call's to give. Not with `yes`.
+   */
+  ask?: boolean;
 }
 
 /** The items of a list that draws only some of them, for the app's find (onFind). */

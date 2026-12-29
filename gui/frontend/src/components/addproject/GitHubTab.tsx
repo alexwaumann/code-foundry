@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseGitHubInput } from "@/lib/githubRef";
 import { tildify } from "@/lib/path";
-import { finishAddProject, noticeAdded, registerFolder, selectAddedProject } from "@/stores/addProject";
+import { askedWork, finishAddProject, noticeAdded, registerFolder, selectAddedProject } from "@/stores/addProject";
 
 /** What the tab shows under the input. */
 type View =
@@ -96,6 +96,7 @@ function RepoCard({ repo, onBack, onRunning }: { repo: GitHubRepoView; onBack: (
     // The input above is locked while a clone runs (a new lookup would replace, and so
     // cancel, this card), set with the card's own state so both change in one render.
     onRunning(true);
+    askedWork(true);
     try {
       const added = await cloneRepo(
         repo.owner,
@@ -111,6 +112,7 @@ function RepoCard({ repo, onBack, onRunning }: { repo: GitHubRepoView; onBack: (
       finishAddProject({ project: added.id });
       selectAddedProject(added.id);
     } catch (err) {
+      askedWork(false);
       if (isAbort(err) || ac.signal.aborted) return;
       setClone({ state: "failed", lines, error: errorMessage(err) });
       onRunning(false);

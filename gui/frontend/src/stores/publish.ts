@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { invokeCommand } from "@/api/command";
-import type { Visibility } from "@/lib/publish";
+import { visibilityOrder, type Visibility } from "@/lib/publish";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
 import { invokeConfirmed, refreshCommands } from "./commands";
 import { getUiContext } from "./context";
 import { useProjectsStore } from "./projects";
@@ -21,25 +22,59 @@ interface PublishDialogState {
   projectId: string;
   /** Incremented on every open, so the dialog's body starts fresh. */
   seq: number;
+  /** What the call that opened it gave. */
+  given: GivenPublish;
+  /** The caller's ask that waits for the dialog (stores/askedDialog). */
+  asked: AskedDialog | null;
 }
 
-export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, busy: false, projectId: "", seq: 0 }));
+/** What a call of project.publish with ask gave, which the dialog starts with. */
+export interface GivenPublish {
+  owner?: string;
+  name?: string;
+  visibility?: Visibility;
+}
+
+export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, busy: false, projectId: "", seq: 0, given: {}, asked: null }));
+
+/** project.publish's visibility as the dialog takes it: undefined for none or one it does not know. */
+export function givenVisibility(v: string | undefined): Visibility | undefined {
+  return visibilityOrder.find((x) => x === v);
+}
 
 /**
- * Opens the publish dialog for a project (project.publish's presenter). False when
- * there is no such project, so the command falls back to its prompts. Deferred like
+ * Opens the publish dialog for a project (project.publish's presenter, and a caller's ask). False
+ * when there is no such project, so the command falls back to its prompts. Deferred like
  * openAddProject, so a palette closing after its presenter ran keeps focus off.
  */
-export function openPublishDialog(projectId: string): boolean {
-  if (!projectId || !useProjectsStore.getState().byId[projectId]) return false;
+export function openPublishDialog(projectId: string, given: GivenPublish = {}, asked: AskedDialog | null = null): boolean {
+  if (!projectId || !useProjectsStore.getState().byId[projectId]) {
+    answerAsked(asked, "declined");
+    return false;
+  }
   queueMicrotask(() => {
-    usePublishDialogStore.setState((s) => ({ open: true, busy: false, projectId, seq: s.seq + 1 }));
+    declinePublishAsk();
+    usePublishDialogStore.setState((s) => ({ open: true, busy: false, projectId, seq: s.seq + 1, given, asked }));
+    onAskedClose(asked, () => {
+      const s = usePublishDialogStore.getState();
+      if (s.asked === asked && !s.busy) usePublishDialogStore.setState({ open: false, asked: null });
+    });
   });
   return true;
 }
 
+/** Closes the dialog; a caller that waits for it hears that the user closed it (declined). */
 export function closePublishDialog(): void {
-  if (!usePublishDialogStore.getState().busy) usePublishDialogStore.setState({ open: false });
+  if (usePublishDialogStore.getState().busy) return;
+  declinePublishAsk();
+  usePublishDialogStore.setState({ open: false });
+}
+
+function declinePublishAsk(): void {
+  const { asked } = usePublishDialogStore.getState();
+  if (!asked) return;
+  usePublishDialogStore.setState({ asked: null });
+  answerAsked(asked, "declined");
 }
 
 /** Cancel, Escape and outside clicks share the same lock, even before the next render. */
@@ -54,7 +89,8 @@ export function beginPublish(seq: number): boolean {
 export function finishPublish(seq: number, success: boolean): boolean {
   const s = usePublishDialogStore.getState();
   if (!s.open || s.seq !== seq) return false;
-  usePublishDialogStore.setState({ busy: false, open: !success });
+  // A publish that went through was the answer to a caller that waits: closing declines nothing.
+  usePublishDialogStore.setState({ busy: false, open: !success, ...(success && { asked: null }) });
   return true;
 }
 
@@ -83,6 +119,8 @@ export interface PublishRequest {
   /** GitHub repository name; the project's name when empty. */
   name: string;
   visibility: Visibility;
+  /** The publish dialog's caller that waits, which this run answers. */
+  asked?: AskedDialog | null;
 }
 
 /**
@@ -92,7 +130,7 @@ export interface PublishRequest {
 export async function publishProject(req: PublishRequest): Promise<string> {
   const ctx = { ...getUiContext(), activeProjectId: req.projectId, activeWorktreePath: "", activeThreadId: "", activeTerminalId: "", activeWorkspaceId: "" };
   try {
-    const res = await invokeConfirmed("project.publish", { project: req.projectId, owner: req.owner, name: req.name, visibility: req.visibility }, ctx);
+    const res = await invokeConfirmed("project.publish", { project: req.projectId, owner: req.owner, name: req.name, visibility: req.visibility, ...askedArgs(req.asked ?? null) }, ctx);
     if (!res) throw new Error("cancelled");
     return res.message;
   } finally {

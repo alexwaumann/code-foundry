@@ -44,20 +44,20 @@ test("the welcome page beside its thread: steps, a sent bubble, Add a project, t
   await expect(doc.getByText("Sent:")).toBeVisible();
 
   // No project yet: Add a project opens the dialog, and the page's call waits for it. Closed, it
-  // hears that nothing was added, which is no problem to show.
-  const answered = async () => (await invocations()).filter((i) => i.name === "project.added").map((i) => i.args.answer);
+  // hears declined, which is no problem to show.
+  const answered = async () => (await invocations()).filter((i) => i.name === "dialog.answered").map((i) => i.args.answer);
   await doc.getByRole("button", { name: "Add a project…" }).click();
   await expect(page.getByTestId("add-project-dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("add-project-dialog")).toHaveCount(0);
-  await expect.poll(answered).toEqual(["cancelled"]);
+  await expect.poll(answered).toEqual(["declined"]);
   await expect(doc.getByRole("alert")).toHaveCount(0);
   // A folder added there: the page hears of the project, and its watch shows it.
   await doc.getByRole("button", { name: "Add a project…" }).click();
   await page.getByTestId("add-project-local-input").fill("src/code-foundry");
   await page.getByTestId("add-project-local-submit").click();
   await expect(page.getByTestId("add-project-dialog")).toHaveCount(0);
-  await expect.poll(answered).toEqual(["cancelled", "project"]);
+  await expect.poll(answered).toEqual(["declined", "done"]);
   await expect(doc.getByText("code-foundry", { exact: true })).toBeVisible();
 
   // The board lists the thread's child and reads its state; finished is done, not a request.

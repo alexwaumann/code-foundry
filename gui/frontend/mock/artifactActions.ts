@@ -12,6 +12,7 @@ import { menuContext, menuRunItem, offered } from "./pluginMenu";
 import type { PageCaller } from "./pageResources";
 import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
+import { upfrontAnswer, type Upfront } from "./appDialogs";
 
 /** The registry's name of a page's argument (internal/store/plugin CommandArg). */
 const commandArg = (name: string) => name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
@@ -161,7 +162,7 @@ function launch(world: World, name: string, args: Args): Run {
 }
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
-function byCommand(world: World, name: string, args: Args, by: By, said: boolean): Run {
+function byCommand(world: World, name: string, args: Args, by: By, said: Upfront): Run {
   const given = commandArgs(args);
   // InNewTab and MovesFocus: a click, which every call here comes after, takes the user there
   // unless the page says false. No plugin's page types into the shell.
@@ -171,7 +172,7 @@ function byCommand(world: World, name: string, args: Args, by: By, said: boolean
   if (pageOperations.get(name)?.args.focus) given.focus = String(args.focus !== false);
   return async (yes, signal) => {
     try {
-      const result = await world.invoke(name, contextOf(by), given, yes || (said && "yes"), true, signal);
+      const result = await world.invoke(name, contextOf(by), given, upfrontAnswer(yes, said), true, signal);
       if (typeof result === "string") return { result: { message: result } };
       return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
     } catch (error) {
@@ -191,12 +192,12 @@ export const ownRuns: ReadonlySet<string> = new Set(["plugin.menu.run"]);
 
 // plugin.menu.run (internal/store/plugin ByMenu): a command that command.list with menu offers
 // for the item now, with the item in its menu arg and as its context, asking what the command asks.
-function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
+function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: Upfront): Run {
   const { command, item: it } = menuRunItem(world, args);
   return async (yes, signal) => {
     const c = offered(world, it, command);
     try {
-      const result = await world.invoke(command, menuContext(world, it, by.origin ?? CallOrigin.PAGE), { [c.arg ?? ""]: it.item }, yes || (said && "yes"), true, signal);
+      const result = await world.invoke(command, menuContext(world, it, by.origin ?? CallOrigin.PAGE), { [c.arg ?? ""]: it.item }, upfrontAnswer(yes, said), true, signal);
       return { result: { message: typeof result === "string" ? result : result.message } };
     } catch (error) {
       if (!(error instanceof ConfirmNeeded)) throw error;
@@ -208,7 +209,7 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
   };
 }
 
-export function running(world: World, name: string, args: Args, by: By, said: boolean): Run {
+export function running(world: World, name: string, args: Args, by: By, said: Upfront): Run {
   return name === "plugin.menu.run" ? byMenu(world, args, by, said)
     : isOwnTab(name) ? ownTab(world, name, args, by)
     : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args, by)

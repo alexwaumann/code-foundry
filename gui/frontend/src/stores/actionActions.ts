@@ -12,7 +12,8 @@ import { errorMessage } from "@/api/stream";
 import { addArgs, editArgs, type ActionDraft } from "@/lib/actions";
 import { ACTION_LABEL, ACTION_RUN_LABEL, PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { useActionsStore } from "./actions";
-import { openActionRunOutput } from "./actionDialog";
+import { answeredActionAsk, openActionRunOutput, useActionDialogStore } from "./actionDialog";
+import { askedArgs } from "./askedDialog";
 import { clearStopRequested, markStopRequested } from "./actionStops";
 import { closeTerminal, focusTerminalTab, showTerminal } from "@/shell/terminalActions";
 import { refreshCommands, runCommandForResult, useCommandsStore } from "./commands";
@@ -122,10 +123,15 @@ export async function saveAction(target: { projectId: string; actionId?: string 
     if (!a) return "This action was deleted meanwhile.";
     name = "action.edit";
     args = editArgs(a, draft);
+    // A caller that waits gets the action as it is: its name again changes nothing.
+    if (args === null && useActionDialogStore.getState().asked) args = { action: a.id, name: a.name, project: a.projectId };
     if (args === null) return null;
   }
   const failed = { message: "Could not save the action." };
-  const res = await runCommandForResult(name, args, {
+  // With the ask of a caller that waits, this run is its answer.
+  const { asked, editor } = useActionDialogStore.getState();
+  const mode = asked && editor?.given?.mode;
+  const res = await runCommandForResult(name, { ...args, ...(mode && { mode }), ...askedArgs(asked) }, {
     ctx: projectContext(target.projectId),
     quiet: true,
     onError: (m) => {
@@ -133,6 +139,7 @@ export async function saveAction(target: { projectId: string; actionId?: string 
     },
     expected: () => true,
   });
+  if (res !== null) answeredActionAsk(asked);
   return res === null ? failed.message : null;
 }
 

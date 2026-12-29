@@ -2,8 +2,9 @@
  * The dialogs that a window shows for the daemon (internal/windowdialog): the window in front is
  * named in a ShowView, shows the dialog, and answers by its own call. The save dialog of
  * file.write --save-as answers with file.picked (the mock's windows are browsers, which have no
- * such dialog and answer so: src/stores/saveDialog.ts); the Add Project dialog of a page's
- * project.add with project.added. Each kind has its own MockWindowDialogs.
+ * such dialog and answer so: src/stores/saveDialog.ts); an action's dialog that a call with ask
+ * opens answers with dialog.answered or the action's own run (appDialogs.ts). Each kind has its
+ * own MockWindowDialogs.
  */
 import { randomBytes } from "node:crypto";
 import { userWaitMs } from "../src/api/pageOperations";
@@ -12,11 +13,8 @@ import type { MockClients } from "./clients";
 /** The save dialog's windowdialog.Answer: one of the four. */
 export type SaveDialogAnswer = { path: string } | { cancelled: true } | { noDialog: true } | { failed: true };
 
-/** The Add Project dialog's: the project or the workspace that the user added, or that they closed it. */
-export type AddProjectAnswer = { project: string } | { workspace: string } | { cancelled: true };
-
 /** Why a dialog ended without an answer, or was not shown (windowdialog's errors). */
-export type WindowDialogEnd = "no-window" | "busy" | "gone" | "timeout" | "cancelled";
+export type WindowDialogEnd = "no-window" | "busy" | "gone" | "timeout" | "running" | "cancelled";
 
 export class WindowDialogEnded extends Error {
   constructor(readonly why: WindowDialogEnd) {
@@ -26,10 +24,14 @@ export class WindowDialogEnded extends Error {
 
 interface Asked<A> {
   window: string;
+  /** What the dialog is for, as its caller named it (AskFor): the command whose dialog it is. */
+  of: string;
   answer: (a: A) => void;
   /** The end of the wait. left: the caller stopped waiting, and the window still shows the dialog until the user answers, it goes, or until. */
   until: number;
   left?: true;
+  /** The work that the user asked for in the dialog runs (Started). */
+  started?: boolean;
 }
 
 export class MockWindowDialogs<A> {
@@ -40,8 +42,12 @@ export class MockWindowDialogs<A> {
     private readonly waitMs = userWaitMs,
   ) {}
 
-  /** Dialogs.Ask: the window in front shows one (show tells it), and the answer comes back; it ends with the caller, the window or the wait. */
-  ask(show: (id: string, window: string) => void, signal?: AbortSignal): Promise<A> {
+  /**
+   * Dialogs.AskFor: the window in front shows one (show tells it), and the answer comes back; it
+   * ends with the caller, the window or the wait. Past the wait, and when the caller goes, the
+   * window still shows it: running once the user started its work, else timeout.
+   */
+  ask(show: (id: string, window: string) => void, signal?: AbortSignal, of = ""): Promise<A> {
     const window = this.clients.front()[0];
     if (window === undefined) return Promise.reject(new WindowDialogEnded("no-window"));
     const now = Date.now();
@@ -58,23 +64,29 @@ export class MockWindowDialogs<A> {
         signal?.removeEventListener("abort", left);
         fn();
       };
-      const timer = setTimeout(() => {
-        end(() => {
-          reject(new WindowDialogEnded("timeout"));
-        });
-      }, this.waitMs);
       // The window still shows the dialog: it is busy until the user answers, which writes nothing.
-      const left = () => {
+      const leave = (): boolean => {
         const asked = this.byId.get(id);
-        if (!asked) return;
+        if (!asked) return false;
         asked.left = true;
+        asked.until = Date.now() + this.waitMs;
         clearTimeout(timer);
         watching.abort();
+        signal?.removeEventListener("abort", left);
+        return asked.started === true;
+      };
+      const timer = setTimeout(() => {
+        reject(new WindowDialogEnded(leave() ? "running" : "timeout"));
+      }, this.waitMs);
+      const left = () => {
+        if (!this.byId.has(id)) return;
+        leave();
         reject(new WindowDialogEnded("cancelled"));
       };
       signal?.addEventListener("abort", left, { once: true });
       this.byId.set(id, {
         window,
+        of,
         until: now + this.waitMs,
         answer: (a) => {
           end(() => {
@@ -110,6 +122,28 @@ export class MockWindowDialogs<A> {
       return false;
     }
     asked.answer(a);
+    return true;
+  }
+
+  /** Dialogs.Of: what the dialog id is for and the window that shows it, or undefined once it ended or was never asked. */
+  of(id: string): { of: string; window: string } | undefined {
+    const asked = this.byId.get(id);
+    return asked && { of: asked.of, window: asked.window };
+  }
+
+  /** Dialogs.Started: the work that the user asked for in the dialog runs now, or no longer. False for no such dialog. */
+  started(id: string, window: string, on: boolean): boolean {
+    const asked = this.byId.get(id);
+    if (asked?.window !== window) return false;
+    asked.started = on;
+    return true;
+  }
+
+  /** Dialogs.Close: ends the dialog for a caller that went, unless the user started its work there. */
+  close(id: string): boolean {
+    const asked = this.byId.get(id);
+    if (!asked || asked.started) return false;
+    this.byId.delete(id);
     return true;
   }
 }

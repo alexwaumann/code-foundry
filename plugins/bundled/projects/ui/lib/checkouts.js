@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { Button, Tip, cn } from "@cf/ui";
 import { VirtualList, view } from "@cf/view";
 import { ArrowDown, ArrowUp, Broom, Bug, Check, FileDiff, FlaskConical, FolderRoot, Hammer, Layers, ListChecks, Play, Split, Trash2, Wrench } from "@cf/icons";
-import { copyWithToast, newTerminalIn, newThreadIn, openThread, removeWorktree, run, showChanges, cleanup } from "./actions.js";
+import { copyWithToast, newTerminalIn, newThreadIn, openThread, removeWorktree, run, runAsked, showChanges, cleanup } from "./actions.js";
 import { ChecksBadge, Pill, PrStateIcon, RowAction, SectionHeader, StatusDot, useNow } from "./bits.js";
 import { useBranchPr } from "./data.js";
 import { checkoutOpenIn } from "./entries.js";
@@ -73,8 +73,8 @@ function ThreadsSub({ threads }) {
 function ActionsSub({ actions, project, path }) {
     return (_jsxs(_Fragment, { children: [actions.map((a) => {
                 const Icon = ACTION_ICON[a.icon] ?? Play;
-                return _jsx(GearItem, { label: a.name, icon: _jsx(Icon, { "aria-hidden": true }), onRun: () => void run(view.invoke("action.run", { action: a.id, worktree: path })), onGear: () => void run(view.invoke("action.edit", { action: a.id })) }, a.id);
-            }), _jsx(SubSeparator, {}), _jsx(MenuItem, { onSelect: () => void run(view.invoke("action.add", { project })), children: "Add action" })] }));
+                return _jsx(GearItem, { label: a.name, icon: _jsx(Icon, { "aria-hidden": true }), onRun: () => void run(view.invoke("action.run", { action: a.id, worktree: path })), onGear: () => void runAsked(view.invoke("action.edit", { action: a.id }, { ask: true })) }, a.id);
+            }), _jsx(SubSeparator, {}), _jsx(MenuItem, { onSelect: () => void runAsked(view.invoke("action.add", { project }, { ask: true })), children: "Add action" })] }));
 }
 /** A checkout's menu: its threads, new thread and terminal here, what to look at, where it is, its actions, remove. */
 function checkoutMenu(p, w, threads, pr, actions) {

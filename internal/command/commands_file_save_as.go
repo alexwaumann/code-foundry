@@ -82,7 +82,7 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 	case ans.Failed:
 		return Result{}, Failed(errors.New("the app's window could not show the save dialog, so nothing was written"))
 	case ans.Cancelled || ans.Value == "":
-		return Result{Message: "the user cancelled the save dialog: nothing was written", JSON: pageapi.FileWritten{Cancelled: true}}, nil
+		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed the save dialog: nothing was written"))
 	}
 	out, err := d.Files.WriteAnywhere(ctx, FileWrite{Path: ans.Value, Contents: contents, Force: true})
 	if err != nil {

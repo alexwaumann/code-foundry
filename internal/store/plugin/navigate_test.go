@@ -120,7 +120,7 @@ func TestNavigationToATab(t *testing.T) {
 		t.Error("a refused navigation changed the layout")
 	}
 
-	a, err := e.m.PageAct(toTab.Name, `{"to":"file"}`, "a file", "", false)
+	a, err := e.m.PageAct(toTab.Name, `{"to":"file"}`, "a file", "", plugin.Upfront{})
 	if err != nil {
 		t.Fatal(err)
 	}

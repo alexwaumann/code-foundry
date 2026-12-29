@@ -1,0 +1,201 @@
+/**
+ * `ask` (internal/command/dialog.go): a call with ask opens the app's own dialog for an action,
+ * with what the call gives filled in. The window in front is named in a ShowView with the
+ * dialog's id, shows it, and answers by its own run of the command with `dialog` and `window`
+ * (whose result is the answer), or with dialog.answered. The caller waits for that, except the
+ * window itself and a thread, which nobody makes wait for the user.
+ */
+import { Code, ConnectError } from "@connectrpc/connect";
+import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
+import { verb, type CommandEntry } from "./command";
+import { CommandError } from "./errors";
+import type { InvokeOut } from "./gitops";
+import { askingThread, byUser, fromWindow, type CallContext } from "./invoke";
+import { WindowDialogEnded } from "./windowDialogs";
+import type { World } from "./world";
+
+/** AppDialog: a command's dialog in the app. */
+export interface MockAppDialog {
+  /** The ShowView name that opens it. */
+  view: string;
+  /** The dialog as the user knows it, in the errors. */
+  name: string;
+  /** The read that shows what came of the dialog once its work outlasts the call. */
+  shows: string;
+  /** A thread's call opens it too, without waiting, in a window that shows the thread. */
+  threads?: boolean;
+  /** What the call gives as the dialog takes it; undefined: each argument given, as it came. */
+  params?: (world: World, call: CallContext, values: Record<string, string>) => Record<string, string> | Promise<Record<string, string>>;
+  /** The answer for what dialog.answered --value names; undefined: the dialog ends with a run of its command. */
+  resolve?: (world: World, value: string) => Promise<InvokeOut>;
+}
+
+/** How a dialog ended: the result of the run of its command, the value of dialog.answered done, or the user's no. */
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true };
+
+const dialogs = new Map<string, MockAppDialog>();
+
+/** Gives command `name` its dialog (Command.Dialog). */
+export function appDialog(name: string, d: MockAppDialog): void {
+  dialogs.set(name, d);
+}
+
+/** The dialog of command `name`, if it has one. */
+export function dialogOf(name: string): MockAppDialog | undefined {
+  return dialogs.get(name);
+}
+
+const failed = (why: "unavailable" | "declined" | "too-many" | "timeout" | "running" | "gesture", message: string) => new CommandError("unavailable", message, true, { why });
+
+/** mayAsk: refuses a call with ask that the command or the caller does not take. */
+export function mayAsk(name: string, call: CallContext, yes: boolean): void {
+  const d = dialogs.get(name);
+  if (!d) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  if (yes) throw new CommandError("invalid", "ask opens the dialog, where the user answers: leave out yes");
+  if (fromWindow(call) || byUser(call)) return;
+  if (call.origin === CallOrigin.PAGE || call.origin === CallOrigin.PLUGIN) {
+    if (call.afterClick) return;
+    throw failed("gesture", `ask opens ${d.name}, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits. A plugin's backend gives the arguments`);
+  }
+  if (askingThread(call)) {
+    if (d.threads) return;
+    throw failed("unavailable", `a thread does not open ${d.name}, which is the user's to start: give its arguments, or tell the user what to do in the app`);
+  }
+  throw failed("unavailable", `ask opens ${d.name}, which only the app, the user's own terminal, a plugin's view and a trusted page do`);
+}
+
+/**
+ * The answer of a call that passes ask (InvokeCommandRequest.ask): "ask", or false without it.
+ * With a yes too it is refused, after a command without a dialog (mayAsk's order).
+ */
+export function askAnswer(name: string, ask: boolean, yes: boolean): "ask" | false {
+  if (!ask) return false;
+  if (!dialogs.has(name)) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  if (yes) throw new CommandError("invalid", "ask opens the dialog, where the user answers: leave out yes");
+  return "ask";
+}
+
+/**
+ * What a page's act says up front (plugin.Upfront): its own yes (true), ask, or neither. Ask with a
+ * yes is refused as for any caller.
+ */
+export type Upfront = boolean | "ask";
+
+export function upfront(name: string, ask: boolean, yes: boolean): Upfront {
+  return askAnswer(name, ask, yes) || yes;
+}
+
+/** The invoke answer of a page's act: the user's yes to its question, else what it said up front. */
+export function upfrontAnswer(yes: boolean, said: Upfront): boolean | "yes" | "ask" {
+  return yes || (said === "ask" ? "ask" : said && "yes");
+}
+
+const isPublic = (arg: string) => arg !== "dialog" && arg !== "window";
+
+/** openDialog: the window and a thread open the dialog and go on, anybody else waits for the user's answer there. */
+export async function openDialog(world: World, name: string, call: CallContext, values: Record<string, string>): Promise<InvokeOut> {
+  const d = dialogs.get(name);
+  if (!d) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  const params = d.params ? await d.params(world, call, values) : Object.fromEntries(Object.entries(values).filter(([k]) => isPublic(k) && (call.given?.has(k) ?? true)));
+  if (fromWindow(call)) return world.emitTo({ intent: { case: "showView", value: { name: d.view, params } } }).cliResult(call);
+  const thread = askingThread(call);
+  if (thread) {
+    if (world.clients.windows() === 0 || !world.logs.viewed(thread)) {
+      throw failed("unavailable", `no app window shows this thread to open ${d.name} in: give its arguments, or tell the user what to do in the app`);
+    }
+    const out = await world.emitTo({ intent: { case: "showView", value: { name: d.view, params } } }).cliResult(call);
+    return { ...out, message: `opened ${d.name} in the app; ${d.shows} shows what the user does there` };
+  }
+  return waitDialog(world, name, d, call, params);
+}
+
+async function waitDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
+  let shown = "", shownIn = "";
+  let ans: DialogAnswer;
+  try {
+    ans = await world.appDialogs.ask(
+      (id, window) => {
+        shown = id;
+        shownIn = window;
+        world.emit({ intent: { case: "showView", value: { name: d.view, params: { ...params, id, window } } } });
+      },
+      call.signal,
+      name,
+    );
+  } catch (err) {
+    if (!(err instanceof WindowDialogEnded)) throw err;
+    switch (err.why) {
+      case "no-window":
+        throw failed("unavailable", `no app window is open to show ${d.name}: open the app (app.open), or give the arguments`);
+      case "busy":
+        throw failed("too-many", `the window in front shows ${d.name} for a caller already, which the user answers first`);
+      case "gone":
+        throw failed("unavailable", `the window closed before the user answered ${d.name}`);
+      case "timeout":
+        throw failed("timeout", `the user did not answer ${d.name} within 10m0s: it stays open for them, and ${d.shows} shows what they do there`);
+      case "running":
+        throw failed("running", `what the user started in ${d.name} goes on past 10m0s: ${d.shows} shows it once it is done`);
+      case "cancelled": {
+        // The user's own terminal that gives up closes what it opened, unless the user started its work there.
+        if (byUser(call) && shown && world.appDialogs.close(shown)) world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id: shown, window: shownIn } } } });
+        throw new ConnectError("context canceled", Code.Canceled);
+      }
+    }
+  }
+  if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
+  if ("result" in ans) return ans.result;
+  if (d.resolve) return d.resolve(world, ans.value);
+  throw failed("unavailable", `the app's window could not show ${d.name}`);
+}
+
+/**
+ * fromDialog and runFromDialog: the window's run of a command from the dialog that a caller waits
+ * for answers that caller once it ran. undefined for any other run, and for an id that the daemon
+ * does not know (it restarted, or the window's dialogs were pruned): that is an ordinary run, so
+ * that what the user typed is saved. An id open for another command or window is refused.
+ */
+export function runFromDialog(world: World, name: string, values: Record<string, string>, run: () => Promise<InvokeOut>): Promise<InvokeOut> | undefined {
+  const d = dialogs.get(name);
+  if (!d || d.resolve || (values.dialog === undefined && values.window === undefined)) return undefined;
+  const id = values.dialog ?? "", window = values.window ?? "";
+  const open = world.appDialogs.of(id);
+  if (!open) return undefined;
+  if (open.of !== name || open.window !== window) throw new CommandError("invalid", `no dialog of ${name} is open in that window`);
+  world.appDialogs.started(id, window, true);
+  return run().then(
+    (out) => {
+      // A caller that went no longer hears it: what the dialog did is done all the same.
+      world.appDialogs.answered(id, window, { result: out });
+      return out;
+    },
+    (err: unknown) => {
+      world.appDialogs.started(id, window, false);
+      throw err;
+    },
+  );
+}
+
+/** dialog.answered: the window's answer to a dialog that a call with ask had it show, other than a run of its command. */
+export function dialogAnswered(world: World): CommandEntry {
+  return verb("dialog.answered", {
+    run: (_ctx, a) => {
+      const id = a.dialog ?? "", window = a.window ?? "";
+      const open = world.appDialogs.of(id);
+      if (open?.window !== window) throw new ConnectError("no dialog of the app waits for that answer: its caller stopped waiting", Code.FailedPrecondition);
+      switch (a.answer) {
+        case "started":
+        case "stopped":
+          world.appDialogs.started(id, window, a.answer === "started");
+          return Promise.resolve({ message: "", resultJson: "" });
+        case "declined":
+          world.appDialogs.answered(id, window, { declined: true });
+          return Promise.resolve({ message: "", resultJson: "" });
+      }
+      const of = open.of;
+      if (!dialogs.get(of)?.resolve) throw new CommandError("invalid", `the dialog of ${of} answers with its own run of ${of}`);
+      if (!(a.value ?? "").trim()) throw new CommandError("invalid", "done names what the dialog made");
+      world.appDialogs.answered(id, window, { value: a.value ?? "" });
+      return Promise.resolve({ message: "", resultJson: "" });
+    },
+  });
+}

@@ -12,10 +12,10 @@ export function toast(title: string, level: "success" | "error" = "success", bod
  * The result of an action: a refusal is said in a toast, as the app's own commands say it. One
  * the user declined, or that the page ended, says nothing.
  */
-async function said<T>(call: Promise<PageResult<T>>): Promise<T | null> {
+async function said<T>(call: Promise<PageResult<T>>, quiet: readonly string[] = ["declined", "cancelled"]): Promise<T | null> {
   const res = await call;
   if (res.ok) return res.data;
-  if (res.code !== "declined" && res.code !== "cancelled") toast(res.error, "error");
+  if (!quiet.includes(res.code)) toast(res.error, "error");
   return null;
 }
 
@@ -24,6 +24,13 @@ async function said<T>(call: Promise<PageResult<T>>): Promise<T | null> {
  * call with its name, so that the package's names can be checked as public.
  */
 export const run = said;
+
+/**
+ * A call with ask, which waits for the app's dialog: as run, and also quiet when the wait ends
+ * with the dialog still the user's (timeout) or with the work they started there going on
+ * (running). The dialog, and then this page's watches, show what becomes of it.
+ */
+export const runAsked = <T>(call: Promise<PageResult<T>>) => said(call, ["declined", "cancelled", "timeout", "running"]);
 
 export const openUrl = (url: string) => void run(view.invoke("url.open", { url }));
 
@@ -45,7 +52,7 @@ export const showChanges = (project: string, worktree: string) => void run(view.
 // whenever it opens in the page's pane.
 export const openThread = (thread: string) => void run(view.invoke("thread.open", { thread, focus: true }));
 export const removeWorktree = (worktree: string) => void run(view.invoke("worktree.delete", { worktree }));
-export const publish = (project: string) => void run(view.invoke("project.publish", { project }));
+export const publish = (project: string) => void runAsked(view.invoke("project.publish", { project }, { ask: true }));
 export const initGit = (project: string) => void run(view.invoke("git.init", { project }));
 export const removeProject = (project: string) => void run(view.invoke("project.remove", { project }));
 export const removeWorkspace = (workspace: string) => void run(view.invoke("workspace.remove", { workspace }));

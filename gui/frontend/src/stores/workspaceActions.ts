@@ -12,6 +12,7 @@ import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib/workspaceCard";
 import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
 import { emptyContext } from "./context";
 import { openFileInPanel } from "./filePanel";
@@ -147,9 +148,11 @@ export async function editWorkspaceInstructions(workspaceId: string): Promise<bo
  */
 export async function createWorkspace(name: string, projectIds: readonly string[]): Promise<string> {
   let error = "";
+  const asked = useNewWorkspaceDialogStore.getState().asked;
   const res = await runCommandForResult(
     "workspace.new",
-    { name: name.trim(), projects: projectIds.map(ref).join(",") },
+    // With the ask of a caller that waits, this run is its answer.
+    { name: name.trim(), projects: projectIds.map(ref).join(","), ...askedArgs(asked) },
     {
       ctx: { ...emptyContext, activeView: "projects" },
       quiet: true,
@@ -159,6 +162,7 @@ export async function createWorkspace(name: string, projectIds: readonly string[
       expected: () => true,
     },
   );
+  if (res && useNewWorkspaceDialogStore.getState().asked === asked) useNewWorkspaceDialogStore.setState({ asked: null });
   return res ? "" : error || "cancelled";
 }
 
@@ -166,18 +170,52 @@ interface NewWorkspaceDialogState {
   open: boolean;
   /** Incremented on every open, so the dialog's body starts fresh. */
   seq: number;
+  /** What the call that opened it gave: the name, and the projects by id. */
+  name: string;
+  projectIds: readonly string[];
+  /** The caller's ask that waits for the dialog (stores/askedDialog). */
+  asked: AskedDialog | null;
 }
 
-export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0 }));
+export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0, name: "", projectIds: [], asked: null }));
 
-/** workspace.new's presenter (the page's New workspace button, the palette): the dialog. Deferred like openPublishDialog. */
-export function openNewWorkspaceDialog(): boolean {
+/** What a call of workspace.new with ask gave, which the dialog starts with. */
+export interface GivenWorkspace {
+  name?: string;
+  /** workspace.new's projects: ids, names or paths, comma-separated. */
+  projects?: string;
+}
+
+/**
+ * workspace.new's presenter (the page's New workspace button, the palette, a caller's ask): the
+ * dialog. Deferred like openPublishDialog.
+ */
+export function openNewWorkspaceDialog(given: GivenWorkspace = {}, asked: AskedDialog | null = null): boolean {
   queueMicrotask(() => {
-    useNewWorkspaceDialogStore.setState((s) => ({ open: true, seq: s.seq + 1 }));
+    declineWorkspaceAsk();
+    const projects = useProjectsStore.getState();
+    const projectIds = (given.projects ?? "")
+      .split(",")
+      .map((r) => r.trim().toLowerCase())
+      .filter(Boolean)
+      .flatMap((r) => projects.order.filter((id) => id.toLowerCase() === r || projects.byId[id]?.name.toLowerCase() === r || projects.byId[id]?.path.toLowerCase() === r));
+    useNewWorkspaceDialogStore.setState((s) => ({ open: true, seq: s.seq + 1, name: given.name ?? "", projectIds, asked }));
+    onAskedClose(asked, () => {
+      if (useNewWorkspaceDialogStore.getState().asked === asked) useNewWorkspaceDialogStore.setState({ open: false, asked: null });
+    });
   });
   return true;
 }
 
+/** Closes the dialog; a caller that waits for it hears that the user closed it (declined). */
 export function closeNewWorkspaceDialog(): void {
+  declineWorkspaceAsk();
   useNewWorkspaceDialogStore.setState({ open: false });
+}
+
+function declineWorkspaceAsk(): void {
+  const { asked } = useNewWorkspaceDialogStore.getState();
+  if (!asked) return;
+  useNewWorkspaceDialogStore.setState({ asked: null });
+  answerAsked(asked, "declined");
 }
