@@ -306,6 +306,44 @@ describe("what it cannot merge now", () => {
   });
 });
 
+describe("what the confirm does changes while it is open", () => {
+  it("#162: a check passes and Merge when ready becomes a merge: it waits again, the keyboard on Cancel, and the branch box shows", async () => {
+    await open(162);
+    expect(confirm().textContent).toBe("Merge when ready");
+    expect(document.activeElement).toBe(confirm());
+    await change(162, (d) => ({ ...d, pullRequest: { ...d.pullRequest, mergeState: "clean" } }));
+    expect(confirm().textContent).toBe("Squash and merge");
+    expect(byTestId("pr-merge-dialog-branch")).not.toBeNull();
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(cancel());
+    fireEvent.click(confirm());
+    await settle();
+    expect(merges()).toEqual([]);
+    await arm();
+    fireEvent.click(confirm());
+    await settle();
+    expect(merges().at(-1)?.[0]).toMatchObject({ number: "162", "delete-branch": "true" });
+    expect(merges().at(-1)?.[0]).not.toHaveProperty("auto");
+  });
+
+  it("#142: blocked now, a merge becomes Merge when ready: it waits again, the keyboard on Cancel", async () => {
+    await open(142);
+    expect(document.activeElement).toBe(confirm());
+    await change(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, mergeState: "blocked", checks: { ...d.pullRequest.checks, state: "pending" } } }));
+    expect(confirm().textContent).toBe("Merge when ready");
+    expect(queryTestId("pr-merge-dialog-branch")).toBeNull();
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(cancel());
+    fireEvent.click(confirm());
+    await settle();
+    expect(merges()).toEqual([]);
+    await arm();
+    fireEvent.click(confirm());
+    await settle();
+    expect(merges().at(-1)?.[0]).toMatchObject({ number: "142", auto: "true", "delete-branch": "false" });
+  });
+});
+
 describe("new commits", () => {
   it("#142 pushed to while it is open: says so, the keyboard leaves the confirm, and it waits again; Merge then sends the new head", async () => {
     await open(142);

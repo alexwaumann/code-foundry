@@ -260,8 +260,9 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
   const deletable = detail ? branchDelete(detail).deletable : false;
   const loaded = detail !== null;
   // Always a moment before a press counts: the Enter that picked the palette's row, held or
-  // pressed twice, is not an answer. A push starts it again.
-  const armed = useArmed(true, `${String(loaded)}|${moved?.to ?? ""}`);
+  // pressed twice, is not an answer. A push starts it again, and so does a change of what the
+  // confirm does (a check passed and Merge when ready became a merge, or back).
+  const armed = useArmed(true, `${String(loaded)}|${moved?.to ?? ""}|${state.confirm ?? ""}`);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -275,12 +276,19 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
   useEffect(() => {
     if (moved?.to) cancelRef.current?.focus({ preventScroll: true });
   }, [moved?.to]);
-  // The confirm went off under the keyboard (the pull request was merged elsewhere, or is blocked now).
-  const off = state.confirm === null;
+  // What the confirm does changed under the keyboard: it went off (merged elsewhere, blocked now),
+  // or does another act (Merge when ready became a merge, which deletes the branch, or back).
+  // Doing the new one takes a deliberate act, so the keyboard leaves it. Its first answer, once
+  // the pull request is read, keeps it (the effect above).
+  const does = state.confirm;
+  const did = useRef(does);
   useEffect(() => {
+    const before = did.current;
+    did.current = does;
+    if (before === does || (before === null && does !== null)) return;
     const at = document.activeElement;
-    if (off && (at === confirmRef.current || at === document.body)) cancelRef.current?.focus({ preventScroll: true });
-  }, [off]);
+    if (at === confirmRef.current || at === document.body) cancelRef.current?.focus({ preventScroll: true });
+  }, [does]);
 
   return (
     <MergeDialog
