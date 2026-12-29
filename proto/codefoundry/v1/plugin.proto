@@ -478,6 +478,12 @@ message PageCallFailure {
   string code = 1;
 }
 
+// PageCallNotRun is an error detail, beside PageCallFailure, of a page's call that the daemon
+// refused before any of it ran: the page that it names is not the one mounted any more, as for a
+// moment after a restart (plugin.ErrNotRun). The window may send it again once it has the page of
+// the next run.
+message PageCallNotRun {}
+
 message FrontendAsset {
   string mime = 1;
   bytes data = 2;

@@ -55,7 +55,7 @@ import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { pageRefused } from "./fsRules";
 import { askingThread, confirmDigest as confirmDigestOf, goQuote, normalizePullRequestRef, type CallContext } from "./invoke";
-import { nowCalled, pageReadFailed } from "./pageReadFailed";
+import { nowCalled, pageNotRun, pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
@@ -1983,11 +1983,15 @@ export class MockPlugins {
     const inst = this.instances.get(q.instance);
     const { extras, threadId } = inst?.view ?? {};
     const page = extras?.frontend ?? extras?.pageAssets;
-    const check = () => {
+    const stale = () => {
       const view = this.instances.get(q.instance)?.view;
-      if (!extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again", "unavailable");
+      return !extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId;
     };
-    check();
+    const check = () => {
+      if (stale()) throw pageReadFailed("the page changed before this action reached it; try again", "unavailable");
+    };
+    // Before any of it ran (frontend_call.go notRunIfStale).
+    if (stale()) throw pageNotRun("the page changed before this action reached it; try again");
     if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}${nowCalled(name)}`);
     // Manager.fileGrant: the file that the user showed in the tab that the window names, to the
     // page of that tab (`granted`: the window relays its call or its watches).

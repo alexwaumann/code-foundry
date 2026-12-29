@@ -164,6 +164,8 @@ func TestFrontendConfirmation(t *testing.T) {
 	wrong := linked
 	wrong.Approved, wrong.ConfirmationID = true, q.ID
 	call(wrong, false, "pr.merge", merge, denied)
+	// The yes to a question is never sent again by itself, whatever refused it: the act it
+	// answers began, and asked.
 	stale := yes
 	stale.Version++
 	call(stale, false, "pr.merge", merge, denied)

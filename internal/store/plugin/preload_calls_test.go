@@ -54,8 +54,8 @@ func testNoCallsBeforeTheTabOpens(t *testing.T, backend bool) {
 	w.cancel()
 	for range w.ch {
 	}
-	denied := plugin.ErrFailedPrecondition
-	pin(detail, denied)
+	// Refused before any of it ran.
+	pin(detail, plugin.ErrNotRun)
 	if mounted(detail) || watches(detail) {
 		t.Fatal("a page with no open tab is taken")
 	}
@@ -71,7 +71,7 @@ func testNoCallsBeforeTheTabOpens(t *testing.T, backend bool) {
 	if _, err := e.m.PackageAhead("demo", "nope"); err == nil {
 		t.Fatal("a surface the plugin does not have loads ahead")
 	}
-	pin(detail, denied)
+	pin(detail, plugin.ErrNotRun)
 	if mounted(detail) || watches(detail) {
 		t.Fatal("a load ahead made a page that calls are taken from")
 	}
