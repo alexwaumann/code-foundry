@@ -17,7 +17,7 @@ decision is Settled.
 | 3. File editing | Settled |
 | 4. Asking the user | Settled |
 | 5, 6. Built-in plugins, deleting the originals | Settled |
-| 7. Menus and dialogs of plugins | Settled, except for how dialogs look: on hold |
+| 7. Menus and dialogs | Settled, except for a plugin's own dialog (a prototype comes first) and picking a pull request from the palette (proposed) |
 | 8. Artifacts and names | Settled |
 | 11. One-time code to remove | Settled |
 | 12. Build order | Settled. Stages 1 and 2 are built, stage 3 is under way: [where it stands](#where-it-stands-2026-12-26) |
@@ -239,35 +239,74 @@ Projects pages are the one original left. Ember has a folder of its own (`ARCHIT
 `project` and `artifact`, in the same Plugins submenu. A plugin without a backend can have an item too: it opens one of the
 plugin's views with the clicked thing. That is one more field on the item, and no new idea.
 
-**Dialogs (what they do is settled, how they look is not).** Two forms of one action, `dialog.show`, for a plugin's view and its backend:
+**Dialogs.** There are three, in one frame.
 
-- **Title, text and buttons.** Any number of buttons, each with an id, a label and one of the app's own looks (`primary`,
-  `secondary`, `outline`, `ghost`, `destructive`). The text is Markdown. The answer is the id, or nothing if the user closed it.
-- **A view of the plugin.** The app draws the frame: backdrop, title, close button, Escape, keyboard focus. In it is the same
-  page that a tab would load, told that it is in a dialog. It closes itself with a value, and that value is the answer. A
-  form is always this, so the first form never needs fields. A menu item, a key or `plugin.open` can open a view this way too,
-  with nobody waiting for a value.
+| | Drawn by | For |
+| --- | --- | --- |
+| The app's dialog for an action | the app | what a user can start from the palette, and what guards trust or unsaved work |
+| A plugin's own dialog | the plugin, in the app's frame | everything else, and a plugin's own way of asking for one of the app's actions |
+| A question, `dialog.show` | the app | a title, a text and buttons, also when the plugin has no page open |
 
-**Size.** The plugin gives a width and a height, or leaves one out: then the width is that of the app's own dialogs, and the
-height follows the content. It never gets larger than the window.
+**The daemon does the act, whoever draws the dialog (settled).** The app has a dialog of its own for each action that a user can
+start from the palette, so that none needs a plugin's view to be open. A plugin opens that dialog, or draws its own and
+calls the same action with the answers. No view needs another plugin's.
 
-**A button** only says which one was pressed, and the plugin's code goes on from there. Or it names an action with its
-arguments: then the app runs it, the dialog stays open and busy meanwhile, shows an error in place, and closes when it worked.
-The dialog was the question, so the action asks nothing more, unless the button says `ask`. What an action refuses, such
-as deleting a worktree with uncommitted work, is an error and not a question, and is shown in the dialog.
-A view that has asked in its own way passes `yes` with its call. (The preview of the pull request view does not, so a merge is
-confirmed twice.)
+**`ask` opens the app's dialog for an action (settled, not built).** It is written like `yes`, on every action that has a dialog,
+and there is no second way. What else the call gives is filled in, and what is left out is not an error, since the dialog
+asks for it. The call waits, and answers with what the action answers, or `cancelled`. If the work outlasts the call, the
+call ends as `running` and names the read that shows the end, as `project.add` does today. It takes the place of the
+calls that open a dialog when an argument is missing, and of `pick` on `thread.move`, `thread.pr.link` and `pr.task`. The
+window, the user's own terminal, a plugin's view and a trusted page can use it; a page only from a click or key, so that
+no dialog comes over what the user does. A thread opens only those that it can today, `project.add` and `project.publish`,
+and does not wait.
 
-**When it opens.** At once, whoever asks, a backend too. A plugin that gets in the way is disabled, or fixed by its author. Two
-things are the app's own, and not limits on plugins: one dialog at a time, the next one waits; and a button takes no click or
-Enter in the first moment after the dialog appeared, since that was meant for what was under it. With no window open, it
-appears when one opens.
+| Action | Its dialog today |
+| --- | --- |
+| `project.add`, also for a new project (`from`) | Opens, and answers with what was added |
+| `workspace.new`, `project.publish`, `action.add`, `action.edit` | Opens, and the caller does not hear what the user did |
+| `thread.pr.link`, `pr.task` | Opens, with `pick` |
+| `thread.snooze`, `thread.move`, `space.remove` | Only the window can open it |
+| `pr.merge`, `pr.auto-merge`, `pr.review`, `pr.comment` | Drawn for the built-in views through `cfView`, and in no palette row. They become the app's, with today's look |
+| `pr.request-review`, `action.run` | None: a list to choose from, in a view or a menu |
 
-The answer goes back through the daemon. A plugin can take its question back, and it goes when the plugin stops.
+A new thread has the composer for this (`composer.open`), which waits for nobody.
 
-**Used by the app first (settled).** The built-in views have no other dialogs than these, and the app's own confirmations and
-sheets use the same frame and buttons. It becomes public after that, with what we learned. Adding an optional field later
-breaks nothing. Changing what one means does, so there are few. Today's `confirm` and `compose` dialogs of `cfView` become these two.
+**`pick` gives the caller what the user picked (settled, not built).** `thread.goto`, `file.goto` and `pr.goto` open what is
+picked. With `pick` they open nothing, and answer with it, or `cancelled`.
+
+**Picking a pull request in the palette (proposed).** To merge or review, the user has to be sure which pull request it is.
+
+- With a pull request or its diff in front, or in a thread with one open pull request, the row names it: "Merge #142" and its
+  title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another. Review has the same two rows.
+- The list is `pr.goto`'s, in groups. For a merge: this thread's, those ready to merge, and those that are not, dimmed and with the
+  reason. For a review: those that wait for the user's, this thread's, and the other open ones.
+- The dialog shows the number, title, repository and branches, and has "Pick another". One that is not ready says what is missing,
+  and offers to merge when it is ready or to open it. A review names the commit it is for, and opens the diff.
+
+**A plugin's own dialog (a prototype comes first).** `Dialog` of the page library today stays inside the page's own pane. The aim
+is that the same component shows over the whole window, with the plugin's own React content in it and the page's state at hand.
+The app draws the backdrop, frame, title and close button, and names a plugin that the user installed. It has Escape, a click
+outside, and the keyboard's way in and back. The plugin has everything inside, the width and height (left out, they follow the
+content, and never pass the window's), and may refuse a close while there is unsaved text. A trusted HTML page may get the
+same, through a call.
+
+**A question** has a title, a Markdown text and any number of buttons, each with an id, a label and one of the app's looks. The answer
+is the button's id, or nothing if the user closed it. It has no fields: a form is a dialog of the plugin's own. The plugin's code goes
+on from the answer, and passes `yes` with its call when the question was the confirmation. A backend may ask at once. With no
+window open, the question appears when one opens. It goes through the daemon, a plugin can take it back, and it goes when
+the plugin stops.
+
+**What every dialog does (settled).**
+
+- One that is opened from a dialog comes on top of it, and the one below waits. Any other waits until those are closed. The
+  question before a log out, a restart or a quit never waits.
+- A button takes no click or Enter in the first moment, since that was meant for what was under it.
+- Where something would be deleted, the button that has the keyboard is the one that keeps it.
+- Typed text does not go without a question.
+- An error is shown in place, and may bring other buttons.
+
+**How they look** is drawn (small ones without a title bar, forms with one) and is confirmed with the prototype. The app's own
+dialogs use the frame first. Today's `confirm` and `compose` dialogs of `cfView` go once the built-in views have moved off them.
 
 ## 8. Artifacts and names
 
@@ -429,7 +468,7 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 | **0. Clearing** | The security fix (done), unused RPCs, one-time code | |
 | **1. Foundations** | **Names:** keys and palette rows carry arguments, then the 200 names, one area at a time, with the user's own keys translated | |
 | | **Requests:** the queue, the sandbox check, a command in a terminal of its own, and the answer that wakes the thread | the card is approved |
-| | **Dialogs:** one frame, used by the app's own dialogs first. It ends the double question on a merge. **On hold**: their look is not settled, so do not build them yet | more sketches |
+| | **Dialogs:** `ask` and `pick`, the app's dialogs for merging and reviewing, one frame used by the app's own dialogs first, then a plugin's own dialog | the prototype, and picking a pull request |
 | | **Artifacts:** record, links, versions, actions, and the move of the pages | the UI, drawn meanwhile |
 | **2. The daemon decides** | The gaps of section 9 that the built-in views need, and the rest of the window's reads by name | |
 | | Every public action can be called from a plugin's view | |
@@ -442,9 +481,9 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 Names come first because every later step adds or uses some. Ember's side chats come before 1.0.0, since they change Ember's API and
 Ember is then on for everybody.
 
-### Where it stands (2026-12-28)
+### Where it stands (2026-12-29)
 
-Stage 1 is built, except for the dialogs, which are on hold. Stage 2 is built, and so is the page bridge of PLUGIN-INTERNAL. Stage
+Stage 1 is built, except for the dialogs, whose plan is section 7. Stage 2 is built, and so is the page bridge of PLUGIN-INTERNAL. Stage
 3 is under way: the bundled views of pull requests, diffs and files are on main. They are the views' built-ins, and
 their originals are gone. The Projects pages still draw their original unless the user chooses a plugin.
 
@@ -455,7 +494,7 @@ their originals are gone. The Projects pages still draw their original unless th
 | 1 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437). Every area on its 1.0.0 names: window (#1443), pull requests (#1448), Ember, search and memory (#1450), app (#1456, #1457), artifacts and plugins (#1461), projects (#1463), files (#1465, #1469), threads (#1455, #1470, #1471). Each read a command of its own (#1475), and `command.list` in place of `plugin.menu`, `data.*` and `daemon.capabilities` (#1481) | – |
 | 1 | Requests | Command lines and actions (#1444). Terminal reads and output files (#1447). Plugin and skill installs, and Code Foundry's own folder (#1451). Private files, and a socket call taken for the process that makes it (#1460). What speaks for the user, the settings that name a program, and permission modes (#1476). Updates, setup scripts, and whose yes counts (#1478). The threads that a sandboxed thread starts (#1479). A call whose question cannot be worked out is refused (#1484). Cards that show all that a yes carries out, and a question put again when its answer would lose newer unsaved text (#1489) | – |
 | 1 | Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser (#1446). The move of the pages (#1453). Ember's artifacts kept to Ember and the user (#1490). The tag in the composer (#1492). Files beside a page in an earlier version (#1493) | The UI |
-| 1 | Dialogs | | On hold |
+| 1 | Dialogs | Which there are and what they do (section 7) | All of it. `ask` and `pick` do not wait for the prototype |
 | 2 | The daemon decides | What a pull request needs from the user (#1501), whether it can merge (#1504) and which thread gets a task (#1510). `diff.get` and `diff.file` for a pull request too (#1499). The daemon holds unsaved text (#1516) and answers a thread's request to edit a file (#1556). Quotes and files staged for any thread (#1503). What each thread needs the user for (#1496), and `thread.next` (#1494). Online or not (#1488, #1498) | The gaps of section 9 that wait for 1.0.0 or later |
 | 2 | Actions from a view | Every public action from a plugin's view: projects, worktrees, Git and actions (#1506), pull requests (#1511), threads (#1514), the window (#1519), data (#1522), plugins, terminals, pages and the app (#1536). A page waits as long as an action takes (#1529), and a view hands in its text without a click (#1535). A page's acts, of either kind, on `Command.Invoke`, with one way of asking the user (#1591, #1596, #1603, #1608), and their reply says how far the page's watches must be (#1604). An HTML page opens a plugin's view (#1600) | – |
 | 3 | Built-ins | A built-in view stays on and stands in for a plugin that is off, failed or removed (#1544). A test holds the built-ins to public names (#1538). A built-in is its view, with no show command of its own (#1571), takes once what the window kept for the original (#1573), and keeps a shown file's grant (#1564) | An entry in the map for each view, after its trial |
