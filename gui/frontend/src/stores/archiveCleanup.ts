@@ -1,8 +1,8 @@
 /**
  * When a thread is archived, snoozed or removed (from this window, another one, or the CLI):
- * where its tabs go is the layout's (the daemon closes them). Removing a thread drops its file
- * drafts and its recent files entry, since nothing can reach them after; a thread list that
- * failed reports no removal, though it empties the store. Only a transition counts (not archived
+ * where its tabs go is the layout's (the daemon closes them). Removing a thread drops its recent
+ * files entry, since nothing can reach it after; a thread list that failed reports no removal,
+ * though it empties the store. Only a transition counts (not archived
  * or snoozed to so, on a thread this window already knew). The selection follows the same rule,
  * before the shell's layout has loaded: when the selected thread is archived, snoozed or removed
  * (a `removed` event, or a snapshot without it) the window selects HOME (the No project composer)
@@ -11,7 +11,6 @@
  */
 import type { ThreadView } from "@/api/threads";
 import { isSnoozed } from "@/lib/snooze";
-import { dropPanelDrafts } from "./fileEdit";
 import { targetOf } from "@/shell/host";
 import { useRecentFilesStore } from "./recentFiles";
 import { useLayoutStore } from "./layout";
@@ -43,11 +42,10 @@ function without<T>(byKey: Readonly<Record<string, T>>, key: string): Record<str
   return rest;
 }
 
-/** Drops a removed thread's file drafts and its recent files entry. */
+/** Drops a removed thread's recent files entry. */
 function forgetThread(id: string): void {
   const key = targetOf({ kind: "thread", id });
   if (key === null) return;
-  dropPanelDrafts(key);
   if (key in useRecentFilesStore.getState().byKey) useRecentFilesStore.setState((s) => ({ byKey: without(s.byKey, key) }));
 }
 
@@ -63,7 +61,7 @@ export function putAwaySelected(selection: Selection, putAway: ReadonlySet<strin
 }
 
 /**
- * Starts forgetting removed threads' drafts, and selecting HOME when the selected thread is
+ * Starts forgetting removed threads' recent files, and selecting HOME when the selected thread is
  * archived, snoozed or removed; returns the unsubscribe.
  */
 export function startArchiveCleanup(): () => void {

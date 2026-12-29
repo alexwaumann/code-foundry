@@ -2,7 +2,6 @@ import { callName, callOf, type CommandView, type UiContextView } from "@/api/co
 import { MOVE_PICK, NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
-import { keyTarget } from "@/lib/keyTarget";
 import { statusLine } from "@/lib/statusLine";
 import { canNewLike, canRunElsewhere } from "@/lib/threadRow";
 import { canMarkUnread } from "@/lib/markUnread";
@@ -317,9 +316,9 @@ export function pageCommand(chord: string): CommandView | undefined {
 }
 
 /**
- * Commands for the File tab's code editor: it yields their chords, a prompt or a shell does
- * not. cmd+S in a prompt belongs to its prompt history picker, and a save must not leave a
- * file from a field the user was typing something else in.
+ * Commands that a prompt or a shell does not yield their chords to: cmd+S in a prompt belongs to
+ * its prompt history picker, and a save must not leave a file from a field the user was typing
+ * something else in.
  */
 const editorOnly: ReadonlySet<string> = new Set(["file.write"]);
 
@@ -327,12 +326,12 @@ const editorOnly: ReadonlySet<string> = new Set(["file.write"]);
  * The command a focused terminal (a terminal tab or the quick terminal) or thread prompt
  * ([data-chord-yield]) yields this chord to (see terminalYieldable; a prompt also
  * promptYieldable), so thread.rename, cmd+j and cmd+t still fire while typing to Claude or a
- * shell. The code editor (`code`) yields the same, and its own commands.
+ * shell.
  */
-function terminalYields(chord: string, code = false, prompt = false): CommandView | undefined {
+function terminalYields(chord: string, prompt = false): CommandView | undefined {
   if (!(prompt ? promptYieldable(chord) : terminalYieldable(chord))) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  return c && (code || !has(editorOnly, callOf(c))) ? c : undefined;
+  return c && !has(editorOnly, callOf(c)) ? c : undefined;
 }
 
 /**
@@ -440,22 +439,6 @@ function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
   e.preventDefault();
   e.stopPropagation();
   startFromKey(e, chord, c);
-}
-
-/**
- * What the File tab's code editor keeps for itself: the cmd chords of the library's keymap
- * (@pierre/diffs editor/command.js) that the app also binds or could. Its other cmd chords
- * are clipboard and history (terminalYieldable) or move the caret (editingChord).
- */
-const codeEditorChords: ReadonlySet<string> = new Set(["cmd+f", "cmd+alt+f", "cmd+g", "cmd+shift+g", "cmd+d", "cmd+[", "cmd+]", "cmd+/"]);
-
-/**
- * Whether the keys go to the File tab's code editor (or its find field): the host is what
- * `e.target` shows, the shadow root holds what has focus. Like a thread prompt, it types
- * and yields the cmd chords bound to commands (cmd+s among them), but not its own.
- */
-function inCodeEditor(e: KeyboardEvent, target: Element | null): boolean {
-  return Boolean(target?.closest("[data-code-editor]")) && isEditable(keyTarget(e));
 }
 
 /** The chord is bound to one of `names`. */
@@ -589,8 +572,8 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "file.goto": () => presentFileFinder(),
   // Window-local: the same finder in its Text mode (Search in Files…). The CLI's reaches every window through ShowView.
   "file.goto --text": () => presentTextFinder(),
-  // Window-local: cmd+S saves the File tab in front (stores/fileEdit.ts), file.write without text
-  // over what it handed in. The daemon refuses that to every other caller, so an agent cannot
+  // Window-local: cmd+S saves the page in front (stores/fileRequest.ts presentFileSave), file.write
+  // without text over what it handed in. The daemon refuses that to every other caller, so an agent cannot
   // save a user's half-typed draft.
   "file.write": () => presentFileSave(),
   // Window-local: the find bar of the thread in the content pane, or a step through its
@@ -737,9 +720,9 @@ const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-cont
  * What has its own use for Escape where the keyboard is: a text field (the rename field, a
  * deny reason, a find bar), a prompt with its completion or history card open (the editor
  * names the card: aria-controls; a tab's names its panel), a docked ask ([data-keys-local]),
- * and a terminal or the code editor, where Escape is the program's (vim).
+ * and a terminal, where Escape is the program's (vim).
  */
-const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host], [data-code-editor]';
+const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host]';
 
 /**
  * Whether the put-away Undo toast takes this cmd+z or Escape. Neither under a dialog or the
@@ -750,7 +733,7 @@ const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"])
  */
 function undoTakes(chord: string, target: Element | null): boolean {
   if (topModal() !== null) return false;
-  if (chord === UNDO_CHORD) return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host], [data-code-editor]")));
+  if (chord === UNDO_CHORD) return !(undoFieldEdited() && (isEditable(target) || target?.closest("[data-terminal-host]")));
   if (document.querySelector(ESCAPE_LAYER) !== null || useUiStore.getState().renamingThreadId !== null) return false;
   return !target?.closest(ESCAPE_OWNER);
 }
@@ -767,11 +750,10 @@ function undoTakes(chord: string, target: Element | null): boolean {
  *  2. Global view actions (cmd+k, cmd+b, cmd+1..9, ctrl+cmd+1..9,
  *     zoom) win (cmd+1..9 belong to the project picker while it is open); with the palette
  *     open, only cmd+k and zoom.
- *  3. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
- *     editor consumes everything else, except cmd chords bound to commands (see
- *     terminalYields), and in a prompt the ctrl chords that type nothing and the user's own
- *     (see promptYieldable); the editor keeps its own (see codeEditorChords). In a terminal
- *     its own commands come first (see terminalCommand).
+ *  3. A focused terminal or a thread prompt's text ([data-chord-yield]) consumes everything
+ *     else, except cmd chords bound to commands (see terminalYields), and in a prompt the ctrl
+ *     chords that type nothing and the user's own (see promptYieldable). In a terminal its own
+ *     commands come first (see terminalCommand).
  *  4. A focused text field (palette input, rename field) consumes everything else, except
  *     the cmd chords of the commands it yields to (back, forward, settings, dictation and
  *     search; see fieldYielded) outside the palette.
@@ -812,7 +794,6 @@ export function handleKeyDown(e: KeyboardEvent): void {
   }
   const target = e.target instanceof Element ? e.target : null;
   const shell = Boolean(target?.closest("[data-terminal-host]"));
-  const code = inCodeEditor(e, target);
   const inPage = useUiStore.getState().palette.open || isEditable(target) || pageFindAt(target) === null ? undefined : pageCommand(chord);
   if (inPage) {
     e.preventDefault();
@@ -820,13 +801,12 @@ export function handleKeyDown(e: KeyboardEvent): void {
     startFromKey(e, chord, inPage);
     return;
   }
-  if (code && (codeEditorChords.has(chord) || editingChord(chord))) return;
   // Only the prompt's text yields: a composer button or picker keeps the usual keys
   // (F2 renames).
-  const prompt = !shell && !code && isEditable(target) && Boolean(target?.closest("[data-chord-yield]"));
-  if (shell || code || prompt) {
+  const prompt = !shell && isEditable(target) && Boolean(target?.closest("[data-chord-yield]"));
+  if (shell || prompt) {
     if (useUiStore.getState().palette.open) return;
-    const yielded = (shell ? terminalCommand(chord) : undefined) ?? terminalYields(chord, code, prompt);
+    const yielded = (shell ? terminalCommand(chord) : undefined) ?? terminalYields(chord, prompt);
     if (yielded) {
       e.preventDefault();
       e.stopPropagation();

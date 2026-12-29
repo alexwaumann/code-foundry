@@ -53,7 +53,7 @@ describe("the host seam in the shell", () => {
   it("a thread's place is its linked tabs, grouped by pane, with the side panel's kinds", () => {
     const place = host.tabPlace(host.threadTarget("s-1"));
     expect(place.shown).toBe(true);
-    // A File tab keeps the side panel's id, its path (kinds.ts seamTab): its edit session's.
+    // A File tab keeps the side panel's id, its path (kinds.ts seamTab).
     const fileId = host.tabId("files", { path: "/w/a.ts" });
     expect(place.tabs.map((t) => [t.id, t.kind])).toEqual([
       ["t-d", "diff"],

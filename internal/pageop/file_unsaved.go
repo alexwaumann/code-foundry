@@ -8,10 +8,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A plugin's view of a File tab is the editor of that tab's file, and does with the user's unsaved
-// text what the window's own editor does (internal/command commands_file_unsaved.go): it hands it
-// in, saves it and drops it through the commands, which hold it to its tab's file, and reads it
-// back here, under the same rule (plugin.FileGuard).
+// A plugin's view of a File tab is the editor of that tab's file, and the user's unsaved text is
+// its (internal/command commands_file_unsaved.go): it hands it in, saves it and drops it through
+// the commands, which hold it to its tab's file, and reads it back here, under the same rule
+// (plugin.FileGuard).
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.ByCommand(pageapi.FileEdit, d.fileEditTarget, nil) })
 	provide(func(d Deps) plugin.Provider { return plugin.ByCommand(pageapi.FileDiscard, d.fileDiscardTarget, nil) })

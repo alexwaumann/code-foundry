@@ -1,32 +1,20 @@
 /**
  * What a log out asks about when the list of what the daemon holds fails or comes late
- * (stores/quitFirst.ts beforeEnd, stores/fileEdit.ts), with the window's real edit store against
+ * (stores/quitFirst.ts beforeEnd, stores/fileEdit.ts), with the window's real store of it against
  * a fake daemon (test/fakeUnsaved.ts): a text handed in a moment ago is never taken for nothing
  * held, by the host or by the question.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { QuitEnds } from "@/api/app";
-import { fileTab } from "@/surfaces/fileTarget";
-import { openTab, findTab } from "@/shell/host";
-import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";
+import { resetFakeLayout } from "@/test/fakeLayout";
 import { fakeUnsaved, resetFakeUnsaved, versionEtag } from "@/test/fakeUnsaved";
 import { answerConfirm, useConfirmStore } from "./confirm";
-import { fileEditKey, flushUnsaved, forgetPageTexts, heldChanged, heldFollowed, keepPageText, noteDraft, noteEditor, pageTextAnswered, startEdit, useFileEditStore } from "./fileEdit";
+import { forgetPageTexts, heldChanged, heldFollowed, keepPageText, pageTextAnswered, useFileEditStore } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { beforeEnd, startQuitFirst } from "./quitFirst";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-
-// The library's memory: a draft per key.
-const lib = vi.hoisted(() => ({ drafts: new Map<string, string>() }));
-vi.mock("@/lib/codeEditor", () => ({
-  loadCodeEditor: () => Promise.resolve(),
-  draftText: (k: string) => lib.drafts.get(k) ?? null,
-  forgetDraft: (k: string) => {
-    lib.drafts.delete(k);
-  },
-}));
 
 vi.mock("@/shell/composerDrafts", async (orig) => ({
   ...(await orig<typeof import("@/shell/composerDrafts")>()),
@@ -76,25 +64,7 @@ const view = (): FileReadView => {
   const v = { path: ENV, realPath: ENV, mode: 0o600, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
   return { ...v, etag: versionEtag(v) };
 };
-const tab = fileTab({ project: "", base: "/w", path: ".env" });
-const A = { panelKey: "thread:s-1", tabId: tab.id, base: "/w" };
-const KEY = fileEditKey(A.panelKey, A.tabId);
 const PAGE = "tab-page";
-
-/** The window's own editor of the file: text typed, then handed in. */
-async function editorHandsIn(): Promise<void> {
-  if (!findTab(A.panelKey, tab.id)) {
-    openTab(A.panelKey, tab);
-    await layoutSettled();
-  }
-  await startEdit(KEY, A, view());
-  const s = useFileEditStore.getState().sessions[KEY];
-  if (!s) throw new Error("no session");
-  noteEditor(KEY, { focus: vi.fn(), caret: () => null, select: vi.fn(), focusInPlace: vi.fn() });
-  lib.drafts.set(s.stateKey, "a=2\n");
-  noteDraft(KEY, "a=2\n");
-  await flushUnsaved();
-}
 
 /** A page's view of the file hands its text in and the daemon takes it, as PluginPageBody passes it on. */
 function pageHandsIn(): Promise<void> {
@@ -136,7 +106,7 @@ beforeEach(async () => {
   await resetFakeLayout("spaces");
   resetFakeUnsaved();
   useHealthStore.setState({ status: "ok", health: { pid: 10, version: "1", uptimeSeconds: 1 }, error: null });
-  useFileEditStore.setState({ sessions: {}, held: {} });
+  useFileEditStore.setState({ held: {} });
   list.mode = "ok";
   host.words = [];
   stop = startQuitFirst();
@@ -148,16 +118,11 @@ afterEach(async () => {
   for (const answer of [...list.held.splice(0), ...list.late.splice(0)]) answer();
   await heldFollowed();
   forgetPageTexts({ tabId: PAGE });
-  await flushUnsaved();
-  lib.drafts.clear();
-  useFileEditStore.setState({ sessions: {}, held: {} });
+  useFileEditStore.setState({ held: {} });
   useConfirmStore.setState({ pending: null });
 });
 
-describe.each([
-  { name: "the window's own editor", handsIn: editorHandsIn },
-  { name: "a page's view of the file", handsIn: pageHandsIn },
-])("a text that $name handed in a moment ago", ({ handsIn }) => {
+describe("a text that a page's view of the file handed in a moment ago", () => {
   it.each([
     { name: "that fails", before: false, after: "fail" as const },
     { name: "that comes late", before: false, after: "late" as const },
@@ -168,7 +133,7 @@ describe.each([
       heldChanged();
     }
     list.mode = after;
-    await handsIn();
+    await pageHandsIn();
     for (const answer of list.held.splice(0)) answer();
     await settle();
     expect(host.words.at(-1)).toEqual({ own: false, held: true });

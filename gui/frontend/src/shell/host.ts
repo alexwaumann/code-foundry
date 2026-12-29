@@ -92,12 +92,6 @@ export function shownTab(place: TabPlace): Tab | null {
   return place.groups[place.focused]?.active ?? null;
 }
 
-/** The index of the group holding a tab; null when the place does not hold it. */
-export function groupOfTab(place: TabPlace, id: string): number | null {
-  const g = place.groups.findIndex((x) => x.tabs.some((t) => t.id === id));
-  return g < 0 ? null : g;
-}
-
 /**
  * Selects from a target's place, re-rendering only when the selection changes. Return a
  * primitive or a part of the place (it keeps its identity). `target` is a resolved target

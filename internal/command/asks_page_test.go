@@ -109,8 +109,8 @@ var moreForAView = []struct {
 }
 
 // usersText is the rule of what the user typed in a File tab and did not save.
-const usersText = "it is the user's, typed in the editor of the tab, and often a secret: the window's own editor " +
-	"and the view that stands in for it hold it, for the tab's file alone (commands_file_unsaved.go)"
+const usersText = "it is the user's, typed in the editor of the tab, and often a secret: the tab's view holds it, " +
+	"for the tab's file alone (commands_file_unsaved.go)"
 
 // pageFile is a.txt in s-1's worktree, which the user typed in (heldText).
 const pageFile = actFeat + "/a.txt"

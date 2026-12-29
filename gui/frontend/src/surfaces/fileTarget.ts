@@ -72,7 +72,7 @@ export interface FileAsk {
 /**
  * The params a File tab's request lives in: dropping them finishes it, for good. The daemon
  * writes all but askSaved (file.open --edit, internal/command fileAskParams); focus=1 is
- * the user's ask to be taken there (stores/fileRequestArrivals.ts).
+ * the user's ask to be taken there, which the open itself did.
  */
 export const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved", "focus"] as const;
 

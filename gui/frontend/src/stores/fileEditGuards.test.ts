@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { FileReadView } from "@/api/files";
 import type { FileWriteView } from "@/test/fakeUnsaved";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
-import { fileEditKey, noteDraft, startEdit, useFileEditStore } from "./fileEdit";
+import { useFileEditStore } from "./fileEdit";
 import { confirmRestartOverHeld, guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";
 import { guardCommand } from "./commandGuards";
 import { layoutOf, pane, seedLayout, space, tab as layoutTab } from "@/test/shellLayout";
@@ -17,42 +16,40 @@ import { markUnheld } from "./pageUnheld";
 import { fakeUnsaved, resetFakeUnsaved } from "@/test/fakeUnsaved";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-const lib = vi.hoisted(() => ({ drafts: new Map<string, string>() }));
-vi.mock("@/lib/codeEditor", () => ({
-  loadCodeEditor: () => Promise.resolve(),
-  draftText: (k: string) => lib.drafts.get(k) ?? null,
-  forgetDraft: (k: string) => lib.drafts.delete(k),
-}));
 const api = vi.hoisted(() => ({ write: vi.fn() }));
 // The daemon holds the unsaved text, and saves it through the writes the tests answer.
 vi.mock("@/api/unsaved", async (orig) => (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...a) => api.write(...a) as Promise<FileWriteView>));
 
-const view: FileReadView = { path: "/w/.env", realPath: "", mode: 0, size: 4, truncated: false, binary: false, mime: "text/plain", modifiedAtMs: 100, etag: "4:100", notFound: false, isDir: false, outsideHome: false, text: "a=1\n", lossless: true, image: null, pdf: null };
 const tab = fileTab({ project: "", base: "/w", path: ".env" });
 const PANEL = "thread:s-1";
-const KEY = fileEditKey(PANEL, tab.id);
 const ctx = { activeThreadId: "s-1" };
 
-/** Thread s-1's .env with unsaved edits, its tab open or (`putAway`) closed with its thread. */
-async function dirty(putAway = false): Promise<void> {
+const thread = (id: string, archived: boolean) => ({ id, name: `Thread ${id}`, archivedAtMs: archived ? 1 : null });
+
+/** The daemon holds text of .env that the page of a File tab typed. */
+function heldEnv(): void {
+  fakeUnsaved.edit("/w/.env", "/w/.env", "a=22\n", "4:100");
+  useFileEditStore.setState({ held: { "/w/.env": "/w/.env" } });
+}
+
+/** Thread s-1's .env with unsaved text, its tab open or (`putAway`) closed with its thread. */
+async function unsaved(putAway = false): Promise<void> {
   openTab(PANEL, tab);
   await layoutSettled();
-  await startEdit(KEY, { panelKey: PANEL, tabId: tab.id, base: "/w" }, view);
-  const s = useFileEditStore.getState().sessions[KEY];
-  lib.drafts.set(s?.stateKey ?? "", "a=22\n");
-  noteDraft(KEY, "a=22\n");
+  heldEnv();
   if (putAway) {
     await applyLayoutOp({ op: "close_thread", thread: "s-1" });
     await layoutSettled();
   }
 }
 
-const thread = (id: string, archived: boolean) => ({ id, name: `Thread ${id}`, archivedAtMs: archived ? 1 : null });
+/** The text the daemon holds of .env; undefined once it went. */
+const kept = () => fakeUnsaved.get("/w/.env")?.text;
 
-/** The daemon holds text of .env that a plugin's view typed: no session of the window's has it. */
-function heldEnv(): void {
-  fakeUnsaved.edit("/w/.env", "/w/.env", "a=22\n", "4:100");
-  useFileEditStore.setState({ held: { "/w/.env": "/w/.env" } });
+/** .env saved elsewhere: nothing of it is held. */
+function clean(): void {
+  fakeUnsaved.discard("/w/.env", "");
+  useFileEditStore.setState({ held: {} });
 }
 
 beforeEach(async () => {
@@ -65,8 +62,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  lib.drafts.clear();
-  useFileEditStore.setState({ sessions: {}, held: {} });
+  useFileEditStore.setState({ held: {} });
   useConfirmStore.setState({ pending: null });
 });
 
@@ -85,8 +81,8 @@ describe("archiving a thread with unsaved files", () => {
     expect(threadsArchived({}, ctx)).toEqual([]);
   });
 
-  it("asks for each dirty file, open or put away; Keep editing stops the archive and keeps the edits", async () => {
-    await dirty(true);
+  it("asks for each unsaved file, open or put away; Keep editing stops the archive and keeps the text", async () => {
+    await unsaved(true);
     const asked = guardArchive({ archived: "true" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -94,11 +90,11 @@ describe("archiving a thread with unsaved files", () => {
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
-    expect(useFileEditStore.getState().sessions[KEY]?.dirty).toBe(true);
+    expect(kept()).toBe("a=22\n");
   });
 
-  it("Discard lets the archive go and the edits go with it", async () => {
-    await dirty();
+  it("Discard lets the archive go, writing nothing", async () => {
+    await unsaved();
     const asked = guardArchive({ archived: "true" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -106,15 +102,14 @@ describe("archiving a thread with unsaved files", () => {
     });
     answerAlternate();
     await expect(asked).resolves.toBe(true);
-    expect(useFileEditStore.getState().sessions[KEY]).toBeUndefined();
     expect(api.write).not.toHaveBeenCalled();
   });
 
-  it("another thread's archive, an unarchive or a clean file asks nothing", async () => {
-    await dirty();
+  it("another thread's archive, an unarchive or a file saved since asks nothing", async () => {
+    await unsaved();
     expect(guardArchive({ archived: "true" }, { activeThreadId: "s-3" })).toBe(true);
     expect(guardArchive({ archived: "false" }, ctx)).toBe(true);
-    noteDraft(KEY, "a=1\n");
+    clean();
     expect(guardArchive({ archived: "true" }, ctx)).toBe(true);
   });
 });
@@ -139,7 +134,7 @@ describe("removing a thread with unsaved files", () => {
   });
 
   it.each(["keep", "discard", "save", "save failed"])("guards a put-away grandchild through an archived creator: %s", async (choice) => {
-    await dirty(true);
+    await unsaved(true);
     const byId = {
       lead: thread("lead", false),
       worker: { ...thread("worker", true), createdBy: "lead" },
@@ -150,7 +145,7 @@ describe("removing a thread with unsaved files", () => {
     const args = { thread: "lead,worker,lead" };
     expect(threadsRemoved(args, ctx)).toEqual(["lead", "worker", "s-1"]);
     if (choice === "save failed") api.write.mockRejectedValueOnce(new Error("read only"));
-    else api.write.mockResolvedValueOnce({ path: view.path, size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
+    else api.write.mockResolvedValueOnce({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
     const asked = guardRemove(choice === "save" ? { thread: "lead" } : args, ctx);
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.title).toBe("Save changes to .env?");
@@ -160,11 +155,13 @@ describe("removing a thread with unsaved files", () => {
     const proceed = choice === "save" || choice === "discard";
     await expect(asked).resolves.toBe(proceed);
     expect(api.write).toHaveBeenCalledTimes(choice.startsWith("save") ? 1 : 0);
-    expect(useFileEditStore.getState().sessions[KEY]?.dirty ?? false).toBe(!proceed);
+    await vi.waitFor(() => {
+      expect(fakeUnsaved.has("/w/.env")).toBe(!proceed);
+    });
   });
 
-  it("asks for each dirty file, open or put away; Keep editing stops the removal and keeps the edits", async () => {
-    await dirty(true);
+  it("asks for each unsaved file, open or put away; Keep editing stops the removal and keeps the text", async () => {
+    await unsaved(true);
     const asked = guardRemove({ thread: "s-1" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -172,11 +169,11 @@ describe("removing a thread with unsaved files", () => {
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
-    expect(useFileEditStore.getState().sessions[KEY]?.dirty).toBe(true);
+    expect(kept()).toBe("a=22\n");
   });
 
   it("several threads say so; Discard lets the removal go", async () => {
-    await dirty();
+    await unsaved();
     const asked = guardRemove({ thread: "s-1,s-3" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -184,20 +181,19 @@ describe("removing a thread with unsaved files", () => {
     });
     answerAlternate();
     await expect(asked).resolves.toBe(true);
-    expect(useFileEditStore.getState().sessions[KEY]).toBeUndefined();
   });
 
-  it("another thread's removal or a clean file asks nothing, at once", async () => {
-    await dirty();
+  it("another thread's removal or a file saved since asks nothing, at once", async () => {
+    await unsaved();
     expect(guardRemove({ thread: "s-3" }, ctx)).toBe(true);
-    noteDraft(KEY, "a=1\n");
+    clean();
     expect(guardRemove({}, ctx)).toBe(true);
   });
 });
 
 describe("removing a space with unsaved files", () => {
-  it("asks about its threads' dirty files when it archives them, not another space's", async () => {
-    await dirty();
+  it("asks about its threads' unsaved files when it archives them, not another space's", async () => {
+    await unsaved();
     expect(useLayoutStore.getState().currentSpaceId).toBe("sp-main");
     expect(guardRemoveSpace("sp-review", true)).toBe(true);
     const asked = guardRemoveSpace("sp-main", true);
@@ -210,24 +206,17 @@ describe("removing a space with unsaved files", () => {
   });
 
   it("moving its threads keeps their files: nothing asked", async () => {
-    await dirty();
+    await unsaved();
     expect(guardRemoveSpace("sp-main", false)).toBe(true);
   });
 
-  // Two spaces: Main (sp-a) and Other (sp-b). Each File tab shows `.env` (one session key per
-  // thread, or "" unlinked); `where` says which space holds it.
+  // Two spaces: Main (sp-a) and Other (sp-b). Each File tab shows `.env` (one key per thread, or
+  // "" unlinked); `where` says which space holds it.
   const envParams = fileTab({ project: "", base: "/w", path: ".env" }).params;
-  const UNLINKED = fileEditKey("", tab.id);
   async function seedSpaces(tabs: { id: string; where: "sp-a" | "sp-b"; thread?: string; stays?: boolean }[], spaces: ("sp-a" | "sp-b")[] = ["sp-a", "sp-b"]): Promise<void> {
     const of = (sp: string) => tabs.filter((t) => t.where === sp).map((t) => layoutTab(t.id, "file", t.thread ?? "", { params: envParams, stays: t.stays ?? false }));
     const names: Record<string, string> = { "sp-a": "Main", "sp-b": "Other" };
     await seedLayout(layoutOf(spaces.map((id) => space(of(id).length > 0 ? pane(`p-${id}`, of(id)) : null, of(id).length > 0 ? `p-${id}` : "", { id, name: names[id] ?? id })), 5));
-  }
-  async function dirtyKey(key: string, panelKey: string): Promise<void> {
-    await startEdit(key, { panelKey, tabId: tab.id, base: "/w" }, view);
-    const s = useFileEditStore.getState().sessions[key];
-    lib.drafts.set(s?.stateKey ?? "", "a=22\n");
-    noteDraft(key, "a=22\n");
   }
 
   it.each([
@@ -236,27 +225,6 @@ describe("removing a space with unsaved files", () => {
     ["the same unlinked file open in another space too", [{ id: "t-f", where: "sp-a" as const }, { id: "t-g", where: "sp-b" as const }], false, "none"],
     ["an unlinked File tab of another space", [{ id: "t-f", where: "sp-b" as const }], false, "none"],
   ])("%s", async (_name, tabs, archive, want) => {
-    await seedSpaces(tabs);
-    await dirtyKey(UNLINKED, "");
-    const asked = guardRemoveSpace("sp-a", archive);
-    if (want === "none") {
-      expect(asked).toBe(true);
-      return;
-    }
-    if (asked === true) throw new Error("did not ask");
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toBe("Removing this space closes this file. Unsaved edits are lost if you discard them.");
-    });
-    answerConfirm(false);
-    await expect(asked).resolves.toBe(false);
-  });
-
-  it.each([
-    ["an unlinked File tab, moving", [{ id: "t-f", where: "sp-a" as const }], false, "ask"],
-    ["an unlinked File tab, archiving", [{ id: "t-f", where: "sp-a" as const }], true, "ask"],
-    ["the same unlinked file open in another space too", [{ id: "t-f", where: "sp-a" as const }, { id: "t-g", where: "sp-b" as const }], false, "none"],
-    ["an unlinked File tab of another space", [{ id: "t-f", where: "sp-b" as const }], false, "none"],
-  ])("%s, its text held by the daemon alone", async (_name, tabs, archive, want) => {
     await seedSpaces(tabs);
     heldEnv();
     const asked = guardRemoveSpace("sp-a", archive);
@@ -274,7 +242,7 @@ describe("removing a space with unsaved files", () => {
 
   it("a linked File tab with Closes with thread off is closed: asked even when moving; one that goes with its thread is not", async () => {
     await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: true }]);
-    await dirtyKey(KEY, PANEL);
+    heldEnv();
     const asked = guardRemoveSpace("sp-a", false);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -284,18 +252,19 @@ describe("removing a space with unsaved files", () => {
     await expect(asked).resolves.toBe(true);
 
     await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: false }]);
-    await dirtyKey(KEY, PANEL);
+    heldEnv();
     expect(guardRemoveSpace("sp-a", false)).toBe(true);
   });
 
   it("archiving asks about a thread's file once, though its tab stays and closes", async () => {
     await seedSpaces([{ id: "t-f", where: "sp-a", thread: "s-1", stays: true }]);
     useLayoutStore.setState((l) => ({ threads: { ...l.threads, "s-1": { remembered: [], ...l.threads["s-1"], space: "sp-a" } as never }, defaultSpaceId: "sp-a" }));
-    await dirtyKey(KEY, PANEL);
+    heldEnv();
     const asked = guardRemoveSpace("sp-a", true);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.message).toContain("archives its threads");
+      // Archiving leaves the tab, which stays; the removal closes it.
+      expect(useConfirmStore.getState().pending?.message).toBe("Removing this space closes this file. Unsaved edits are lost if you discard them.");
     });
     answerAlternate();
     await expect(asked).resolves.toBe(true);
@@ -304,7 +273,7 @@ describe("removing a space with unsaved files", () => {
 
   it("the last space or an unknown one asks nothing: the daemon refuses it", async () => {
     await seedSpaces([{ id: "t-f", where: "sp-a" }], ["sp-a"]);
-    await dirtyKey(UNLINKED, "");
+    heldEnv();
     expect(guardRemoveSpace("sp-a", true)).toBe(true);
     expect(guardRemoveSpace("sp-zzz", false)).toBe(true);
   });
@@ -329,9 +298,9 @@ describe("removing a space with unsaved files", () => {
   it.each([
     ["moving", { space: "sp-a" }],
     ["archiving", { space: "Main", archive: "true" }],
-  ])("the palette or a key's space.remove asks when %s closes an unlinked dirty file", async (_name, args) => {
+  ])("the palette or a key's space.remove asks when %s closes an unlinked unsaved file", async (_name, args) => {
     await seedSpaces([{ id: "t-f", where: "sp-a" }]);
-    await dirtyKey(UNLINKED, "");
+    heldEnv();
     const asked = guardSpaceRemoveCommand(args);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -348,8 +317,8 @@ describe("restarting with unsaved files", () => {
     expect(guardRestart()).toBe(true);
   });
 
-  it("asks about every dirty file, linked or not; Discard lets it go", async () => {
-    await dirty(true);
+  it("asks about every unsaved file, its tab put away too; Discard lets it go", async () => {
+    await unsaved(true);
     const asked = guardRestart();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -359,29 +328,6 @@ describe("restarting with unsaved files", () => {
     await expect(asked).resolves.toBe(true);
     // Discarded: the daemon's copy went before the restart was let through.
     expect(fakeUnsaved.has("/w/.env")).toBe(false);
-  });
-
-  it("the window's relaunch asks nothing: what was typed goes to the daemon first, which keeps it", async () => {
-    await dirty();
-    const asked = guardRestart({ window: "true" });
-    if (asked === true) throw new Error("did not hand in");
-    await expect(asked).resolves.toBe(true);
-    expect(useConfirmStore.getState().pending).toBeNull();
-    expect(fakeUnsaved.get("/w/.env")?.text).toBe("a=22\n");
-  });
-
-  it("Save writes it, and nothing is left for the daemon's own question", async () => {
-    await dirty();
-    api.write.mockResolvedValue({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
-    const asked = guardRestart();
-    if (asked === true) throw new Error("did not ask");
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).not.toBeNull();
-    });
-    answerConfirm(true);
-    await expect(asked).resolves.toBe(true);
-    expect(api.write).toHaveBeenCalledTimes(1);
-    expect(fakeUnsaved.list()).toEqual([]);
   });
 });
 
@@ -458,22 +404,12 @@ describe("a tab whose page has text that Code Foundry does not hold", () => {
   });
 });
 
-describe("a File tab whose text only the daemon holds", () => {
-  /** Thread s-1's .env, its tab open or (`putAway`) closed with its thread. */
-  async function held(putAway = false): Promise<void> {
-    openTab(PANEL, tab);
-    await layoutSettled();
-    heldEnv();
-    if (putAway) {
-      await applyLayoutOp({ op: "close_thread", thread: "s-1" });
-      await layoutSettled();
-    }
-  }
+describe("a File tab whose text the daemon holds", () => {
   const question = () => useConfirmStore.getState().pending;
   const layoutId = () => Object.values(useLayoutStore.getState().tabs).find((t) => t.params.path === "/w/.env")?.id ?? "";
 
   it.each([["put away", true], ["open", false]])("archiving its thread asks about it, its tab %s; Keep editing stops it and keeps the text", async (_name, putAway) => {
-    await held(putAway);
+    await unsaved(putAway);
     const asked = guardArchive({ archived: "true" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -481,13 +417,12 @@ describe("a File tab whose text only the daemon holds", () => {
     });
     answerConfirm(false);
     await expect(asked).resolves.toBe(false);
-    expect(fakeUnsaved.get("/w/.env")?.text).toBe("a=22\n");
-    expect(useFileEditStore.getState().sessions).toEqual({});
+    expect(kept()).toBe("a=22\n");
   });
 
   it.each([["open", false], ["put away", true]])("Discard of one file and Keep editing of the next drops neither, their tabs %s, also once they close later without a question", async (_name, putAway) => {
     openTab(PANEL, fileTab({ project: "", base: "/w", path: "b.txt" }));
-    await held(putAway);
+    await unsaved(putAway);
     fakeUnsaved.edit("/w/b.txt", "/w/b.txt", "b=2\n", "4:100");
     useFileEditStore.setState({ held: { "/w/.env": "/w/.env", "/w/b.txt": "/w/b.txt" } });
     const asked = guardArchive({ archived: "true" }, ctx);
@@ -512,13 +447,13 @@ describe("a File tab whose text only the daemon holds", () => {
   });
 
   it("another thread's archive or removal asks nothing", async () => {
-    await held();
+    await unsaved();
     expect(guardArchive({ archived: "true" }, { activeThreadId: "s-3" })).toBe(true);
     expect(guardRemove({ thread: "s-3" }, ctx)).toBe(true);
   });
 
   it("Discard drops a put-away tab's text at once", async () => {
-    await held(true);
+    await unsaved(true);
     const asked = guardArchive({ archived: "true" }, ctx);
     answerAlternate();
     await expect(asked).resolves.toBe(true);
@@ -528,7 +463,7 @@ describe("a File tab whose text only the daemon holds", () => {
   });
 
   it("Discard drops an open tab's text once the tab has gone with its thread", async () => {
-    await held();
+    await unsaved();
     const asked = guardRemove({ thread: "s-1" }, ctx);
     answerAlternate();
     await expect(asked).resolves.toBe(true);
@@ -542,7 +477,7 @@ describe("a File tab whose text only the daemon holds", () => {
   });
 
   it("a restart asks; Discard drops it before the restart goes, so the daemon's own question does not name it", async () => {
-    await held();
+    await unsaved();
     const asked = guardRestart();
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
@@ -554,7 +489,7 @@ describe("a File tab whose text only the daemon holds", () => {
   });
 
   it("a restart's Save writes it; the window's relaunch asks nothing and keeps it", async () => {
-    await held();
+    await unsaved();
     expect(guardRestart({ window: "true" })).toBe(true);
     api.write.mockResolvedValue({ path: "/w/.env", size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
     const asked = guardRestart();
@@ -600,14 +535,12 @@ describe("the update dialog's restart", () => {
 });
 
 describe("startFileEditGuards", () => {
-  it("guards archive, remove, space.remove and app.restart (the window's relaunch only hands in), and its removal lets them all through", async () => {
-    await dirty();
+  it("guards archive, remove, space.remove and app.restart (not the window's relaunch, as the daemon keeps the text), and its removal lets them all through", async () => {
+    await unsaved();
     const ui = { activeThreadId: "s-1" } as never;
     const stop = startFileEditGuards();
     try {
-      const relaunch = guardCommand("app.restart", { window: "true" }, ui);
-      expect(relaunch).not.toBe(true);
-      await expect(relaunch).resolves.toBe(true);
+      expect(guardCommand("app.restart", { window: "true" }, ui)).toBe(true);
       expect(useConfirmStore.getState().pending).toBeNull();
       for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}]] as const) {
         const asked = guardCommand(name, args, ui);

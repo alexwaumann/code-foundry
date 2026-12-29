@@ -236,8 +236,8 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 // fileAskParams are a request to edit a file, as its File tab's params
 // (gui/frontend/src/surfaces/fileTarget.ts ASK_PARAMS): edit, the thread that asked (asker),
 // the request's own id (askId: two requests are two, the same note or not), the note when
-// there is one, and focus=1 when the user asked to be taken there (the window then puts the
-// caret on the line). The window only reads them; its Save and tell answers the asker.
+// there is one, and focus=1 when the user asked to be taken there (the open brings the tab to
+// the front). The window only reads them; the tab's view answers the asker (Save and tell).
 func fileAskParams(asker, note string, focus bool) map[string]string {
 	p := map[string]string{"edit": "1", "asker": asker, "askId": newAskID()}
 	if note != "" {
