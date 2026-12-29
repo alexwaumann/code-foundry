@@ -31,6 +31,7 @@ type fileGrants struct {
 func openFileGrants(ctx context.Context, home string, p paths.Paths, temps []string, pages *fsx.Reader,
 	layout layoutstore.Store, set *settings.Store, events *bus.Bus, log *slog.Logger) *fileGrants {
 	g := &fileGrants{}
+	floor := preview.NewFloor(home, p).WithTemp(temps)
 	g.Store = filegrant.New(filegrant.Options{
 		Home: home, Layout: layout, Settings: set.Snapshot,
 		Plugins: func() *plugin.Snapshot {
@@ -39,7 +40,7 @@ func openFileGrants(ctx context.Context, home string, p paths.Paths, temps []str
 			}
 			return nil
 		},
-		Refused: pages.Refused, Showable: preview.NewFloor(home, p).WithTemp(temps).Showable,
+		Refused: pages.Refused, Showable: floor.Showable, ShowablePlace: floor.ShowablePlace,
 		Lapsed: func(tab string) {
 			if m := g.plugins.Load(); m != nil {
 				m.ReattachTab(tab)
@@ -52,7 +53,7 @@ func openFileGrants(ctx context.Context, home string, p paths.Paths, temps []str
 }
 
 // opened shows the file of a File tab that the window opened (api.Layout.WithShown). One that
-// nobody may show opens in the app's own view, as before.
+// nobody may show, or that is not there yet, is not: its tab says so, or offers Show.
 func (g *fileGrants) opened(st *core.State, rev uint64, tab string) { _ = g.ShowIn(st, rev, tab) }
 
 // shower is file.show's: the store's refusals with their codes.
@@ -61,7 +62,7 @@ type shower struct{ grants *filegrant.Store }
 func (s shower) Show(tab, file string) error {
 	err := s.grants.Show(tab, file)
 	switch {
-	case errors.Is(err, filegrant.ErrNotFound):
+	case errors.Is(err, filegrant.ErrNotFound), errors.Is(err, filegrant.ErrNoFile):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, filegrant.ErrNotShowable):
 		return connect.NewError(connect.CodePermissionDenied, err)

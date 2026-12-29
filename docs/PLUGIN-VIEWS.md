@@ -111,13 +111,13 @@ when the tab closes or goes to another file. It is not kept on disk, so after a 
 again. It follows the file and not its name: once something else is at the path, such as a link, the grant ends and the
 tab offers Show again. The view that was shown the file reads it while the settings choose it and its plugin stays on and
 the same package. A view's built-in, which is the app's own, reads what the user showed in its tab to any view: when it
-takes the tab from a plugin that is off, failed or removed, or that the user stopped choosing, the file stays shown, as the
-original viewer always showed it. What the built-in was shown is its own: a plugin that takes the tab from it offers Show
-again. The daemon and the window decide what draws a view the same way (`plugin.Snapshot.DrawnBy`, `viewChoice`). Of
-Code Foundry's own folder only what the app opens for the user to edit is ever shown (`paths.Shown`: settings, a
-workspace's instructions, a turned-off skill); its tokens, ports and database never are. The tab of a file that is
-never shown says that Code Foundry does not show it, and opens it in the editor: no Retry, which could not change that. While the app's original viewer
-draws File tabs, these files show in it as they always did.
+takes the tab from a plugin that is off, failed or removed, or that the user stopped choosing, the file stays shown. What
+the built-in was shown is its own: a plugin that takes the tab from it offers Show again. The daemon and the window decide
+what draws a view the same way (`plugin.Snapshot.DrawnBy`, `viewChoice`). Of Code Foundry's own folder only what the app
+opens for the user to edit is ever shown (`paths.Shown`: settings, a workspace's instructions, a turned-off skill); its
+tokens, ports and database never are. A file that the user may show gets Show also before it is there, and Show works
+once it is. The tab of a file that is never shown says that Code Foundry does not show it, and opens it in the editor: no
+Retry, which could not change that.
 
 **Settled:** the editor stays what it is today, with no new features. It is for a quick fix or a secret. Work on code goes to the agent.
 

@@ -14,6 +14,8 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/preview"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -44,6 +46,9 @@ type env struct {
 	// every is how often the store looks at the names (Options.Every): an hour, as a test looks itself
 	// (Store.lapse), unless it says otherwise.
 	every time.Duration
+	// refused, showable and place are Options.Refused, Showable and ShowablePlace, unless a setup
+	// gives its own: by the names, as said above.
+	refused, showable, place func(string) bool
 }
 
 // viewPlugin is a plugin whose surface view can draw File tabs, on and running.
@@ -83,20 +88,29 @@ func newEnv(t *testing.T, setup ...func(*env)) *env {
 			}
 			return snap
 		},
-		Refused: func(p string) bool {
+		Refused: orFake(e.refused, func(p string) bool {
 			return strings.HasPrefix(filepath.Base(p), ".") || strings.HasPrefix(filepath.Base(p), "never")
-		},
-		Showable: func(p string) bool {
+		}),
+		Showable: orFake(e.showable, func(p string) bool {
 			fi, err := os.Stat(p)
 			return err == nil && !fi.IsDir() && !strings.HasPrefix(filepath.Base(p), "never")
-		},
-		Lapsed: func(tab string) { e.mu.Lock(); defer e.mu.Unlock(); e.lapsed = append(e.lapsed, tab) },
-		Every:  e.every,
+		}),
+		ShowablePlace: orFake(e.place, func(p string) bool { return !strings.HasPrefix(filepath.Base(p), "never") }),
+		Lapsed:        func(tab string) { e.mu.Lock(); defer e.mu.Unlock(); e.lapsed = append(e.lapsed, tab) },
+		Every:         e.every,
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	e.s.Start(ctx)
 	return e
+}
+
+// orFake is f, or fake when a setup gave none.
+func orFake(f, fake func(string) bool) func(string) bool {
+	if f != nil {
+		return f
+	}
+	return fake
 }
 
 func (e *env) write(name string) string {
@@ -243,8 +257,102 @@ func TestShowRefuses(t *testing.T) {
 	}
 }
 
-// TestNothingToGrant: a file that pages read, and the app's original view, need no grant, and get
-// none. With no built-in, the original draws File tabs for a plugin that cannot.
+// TestShowWhereNothingIsYet: the tab of a file that is not there yet offers Show, which says so
+// and grants nothing, and shows the file once it is there. Where nobody may show a file, Show
+// says that, whatever is there.
+func TestShowWhereNothingIsYet(t *testing.T) {
+	e := newEnv(t)
+	later, never := filepath.Join(e.home, ".later"), filepath.Join(e.home, "never.later")
+	tab, neverTab := e.open(later), e.open(never)
+	if err := e.s.Show(neverTab, never); !errors.Is(err, ErrNotShowable) {
+		t.Errorf("Show where nobody may show a file = %v, want %v", err, ErrNotShowable)
+	}
+	if err := e.s.Show(tab, later); !errors.Is(err, ErrNoFile) || e.held(tab) {
+		t.Fatalf("Show of nothing = %v, held %v; want %v and no grant", err, e.held(tab), ErrNoFile)
+	}
+	e.write(".later")
+	if err := e.s.Show(tab, later); err != nil || !e.held(tab) {
+		t.Fatalf("Show once it is there = %v, held %v", err, e.held(tab))
+	}
+	// A folder there is no file that Show takes.
+	folder := filepath.Join(e.home, ".keys")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.Show(e.open(folder), folder); !errors.Is(err, ErrNotShowable) {
+		t.Errorf("Show of a folder = %v, want %v", err, ErrNotShowable)
+	}
+}
+
+// TestShowByTheFloor is Show by the daemon's own rules (preview.Floor): a place where nobody may
+// show a file is refused whether or not anything is there, one where the user may is told that
+// nothing is there yet, and a file shown there once it is gets nothing at the read once a link or
+// a second name for another file takes its place.
+func TestShowByTheFloor(t *testing.T) {
+	var cf paths.Paths
+	e := newEnv(t, func(e *env) {
+		cf = paths.New(filepath.Join(e.home, ".code-foundry"))
+		floor := preview.NewFloor(e.home, cf)
+		e.refused, e.showable, e.place = func(string) bool { return true }, floor.Showable, floor.ShowablePlace
+	})
+	token := filepath.Join(cf.Home(), "daemon.token")
+	if err := os.MkdirAll(cf.Home(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(token, []byte("secret\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	later := filepath.Join(e.home, "db-later")
+	if err := os.Symlink(filepath.Join(cf.Home(), "later.db"), later); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, file string }{
+		{"Code Foundry's own data, with nothing there", filepath.Join(cf.Home(), "later.toml")},
+		{"a link to nothing yet in it", later},
+		{"its token", token},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tab := e.open(tc.file)
+			if err := e.s.Show(tab, tc.file); !errors.Is(err, ErrNotShowable) || e.held(tab) {
+				t.Errorf("Show = %v, held %v; want %v and no grant", err, e.held(tab), ErrNotShowable)
+			}
+		})
+	}
+	instructions := filepath.Join(cf.Workspaces(), "ws-1", "CLAUDE.md")
+	tab := e.open(instructions)
+	if err := e.s.Show(tab, instructions); !errors.Is(err, ErrNoFile) || e.held(tab) {
+		t.Fatalf("Show of a workspace's instructions that are not there yet = %v, held %v; want %v", err, e.held(tab), ErrNoFile)
+	}
+	if err := os.MkdirAll(filepath.Dir(instructions), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		swap func() error
+	}{
+		{"a link to the token in its place", func() error { return os.Symlink(token, instructions) }},
+		{"a hard link to the token in its place", func() error { return os.Link(token, instructions) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			replace(t, instructions, func() error { return os.WriteFile(instructions, []byte("# notes\n"), 0o600) })
+			if err := e.s.Show(tab, instructions); err != nil {
+				t.Fatal(err)
+			}
+			g := e.s.Grant(tab, files, instructions)
+			if g == nil {
+				t.Fatal("not granted once it is there")
+			}
+			replace(t, instructions, tc.swap)
+			if g.Covers(instructions) || e.s.Grant(tab, files, instructions) != nil {
+				t.Errorf("read under the grant after %s", tc.name)
+			}
+		})
+	}
+}
+
+// TestNothingToGrant: a file that pages read, and a File tab that no surface draws, need no grant,
+// and get none. These plugins have no built-in, so nothing draws File tabs for a plugin that
+// cannot.
 func TestNothingToGrant(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -252,7 +360,7 @@ func TestNothingToGrant(t *testing.T) {
 		file  string
 	}{
 		{"a file that pages read", nil, "notes.txt"},
-		{"the app's own view", func(e *env) { e.setView("") }, ".npmrc"},
+		{"no view chosen", func(e *env) { e.setView("") }, ".npmrc"},
 		{"a view whose plugin is off", func(e *env) { e.change("files", func(p *plugin.Plugin) { p.Enabled = false }) }, ".npmrc"},
 		{"a view whose plugin failed", func(e *env) { e.change("files", func(p *plugin.Plugin) { p.State = plugin.StateFailed }) }, ".npmrc"},
 		{"a view whose plugin is gone", func(e *env) { e.remove("files") }, ".npmrc"},

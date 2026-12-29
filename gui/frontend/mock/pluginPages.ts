@@ -61,7 +61,7 @@ export interface TargetDeps {
   /** The registered checkout that holds a path (pluginFacts.Checkout). */
   checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
   /** The files that the user showed to a File tab's view (plugin.FileGrants, mock/fileGrants.ts). */
-  fileGrants?: () => Pick<FileGrants, "showable" | "grant">;
+  fileGrants?: () => Pick<FileGrants, "showablePlace" | "grant">;
   /** The window's layout tab called id (plugin.Options.TabOf): a Gallery tab's images. */
   tabOf?: (id: string) => { kind: string; thread?: string | undefined; params?: Readonly<Record<string, string>> | undefined } | undefined;
 }
@@ -94,7 +94,7 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
     // openFile (file_grants.go): one that pages may not read opens in the tab where the user showed it.
     if (pageRefused(path)) {
       const grants = deps.fileGrants?.();
-      if (!grants?.showable(path)) throw neverShown();
+      if (!grants?.showablePlace(path)) throw neverShown();
       if (!shownIn?.tab || !grants.grant(shownIn.tab, shownIn.kind, path)) throw notShown();
     }
     const at = deps.checkout(path);

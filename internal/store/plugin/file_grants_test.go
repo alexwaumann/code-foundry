@@ -71,8 +71,8 @@ func (s *shownFiles) onScreen(tab string) int {
 	return s.watched[tab]
 }
 
-// Showable is every file but those called never.env.
-func (s *shownFiles) Showable(path string) bool { return filepath.Base(path) != "never.env" }
+// ShowablePlace is every place but those called never.env.
+func (s *shownFiles) ShowablePlace(path string) bool { return filepath.Base(path) != "never.env" }
 
 type shownFile struct {
 	s         *shownFiles
@@ -186,6 +186,8 @@ func TestAShownFileIsItsTabsAlone(t *testing.T) {
 		{"not shown", e.secret, "t-1", plugin.ErrNotShown},
 		{"opened for no tab", e.secret, "", plugin.ErrNotShown},
 		{"never shown", e.never, "t-1", plugin.ErrNeverShown},
+		// Where it would be decides, and Show shows it once it is there.
+		{"not there yet", filepath.Join(filepath.Dir(e.secret), "later.env"), "t-1", plugin.ErrNotShown},
 	} {
 		_, _, err := e.m.WatchSurface(t.Context(), fileRef(c.path, c.tab))
 		if !errors.Is(err, c.want) || !errors.Is(err, plugin.ErrFailedPrecondition) || c.want != plugin.ErrNotShown && errors.Is(err, plugin.ErrNotShown) || c.want != plugin.ErrNeverShown && errors.Is(err, plugin.ErrNeverShown) {

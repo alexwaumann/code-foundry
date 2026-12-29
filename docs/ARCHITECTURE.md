@@ -354,10 +354,11 @@ A plugin's view can stand in for one of the app's own. The roles are declared on
 diff of a checkout and the diff of a pull request. A setting chooses the plugin for each. Only the
 user can change it.
 
-Packages for all five ship with the app, in `plugins/bundled`. Today they are ordinary plugins:
-they start disabled, ask for consent and can be removed, and the app's own views are the default.
-Editing a file, folders and an HTML file shown Rendered always stay with the app's own view, which
-gives an HTML file's Source to the chosen one.
+Their packages ship with the app, in `plugins/bundled`. Those of the pull requests, the diff and
+the file are built-in plugins (below): always on, and what opens unless the user chose another. The
+Projects package is an ordinary plugin, which starts disabled and asks for consent, and the Projects
+pages draw their original meanwhile. An HTML file shown Rendered stays with the app's own view,
+which gives its Source to the chosen one.
 
 ### On disk
 
