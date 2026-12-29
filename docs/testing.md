@@ -61,6 +61,12 @@ Makefile exports. Without them the build fails, or Go's cache reuses a link line
 another worktree. A small makefile with `include Makefile` and a target that runs `go test $(ARGS)`
 has them all.
 
+### AppKit and WebKit in the window's tests
+
+A view tree is fine on a test's goroutine, but a web view wants the main thread with its run loop
+turning. A test in `gui` that needs one names a function in `onMainThread` and calls
+`runOnMainThread`, which runs it in a process of its own (`gui/mainthread_darwin_test.go`).
+
 ## Component tests
 
 vitest with jsdom and React Testing Library, in `gui/frontend`. Each point names a test to copy from,
