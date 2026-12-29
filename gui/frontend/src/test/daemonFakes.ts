@@ -13,6 +13,9 @@ import type { CommandView, InvokeResultView, UiContextView } from "@/api/command
 import { confirmationRequiredError } from "@/api/commandErrors";
 import type { BranchPullRequestsQuery, BranchPullRequestsView, RepoActivityView } from "@/api/gh";
 import type { WorktreeDetailView } from "@/api/worktreeDetail";
+import { commands as declared } from "../../mock/gen/commands-declared.json";
+import { commands as listed } from "../../mock/gen/commands.json";
+import renamed from "../../mock/gen/renamed.json";
 
 /** One CommandService.Invoke the GUI made. */
 export interface Invocation {
@@ -85,8 +88,26 @@ export function refuse(message: string, code = Code.FailedPrecondition): Connect
   return new ConnectError(message, code);
 }
 
+const declaredArgs = new Map(Object.entries(declared).map(([name, c]) => [name, "args" in c ? Object.keys(c.args) : []]));
+/** What each built-in command takes; the arguments only the app's window gives are in the declared ones. */
+const taken = new Map(listed.map((c) => [c.name, new Set([...(c.args ?? []).map((a) => a.name), ...(declaredArgs.get(c.name) ?? [])])]));
+const whyGone = new Map(Object.entries(renamed));
+
+/**
+ * An argument a built-in command does not take is refused, as the daemon refuses it, and the call
+ * is not recorded: a test that expects it then fails, rather than agreeing with an old name.
+ */
+function refuseUnknownArgs(name: string, args: Record<string, string>): void {
+  const takes = taken.get(name);
+  if (!takes) return;
+  for (const arg of Object.keys(args)) {
+    if (!takes.has(arg)) throw refuse(whyGone.get(`${name} --${arg}`) ?? `${name}: unknown argument "${arg}"`, Code.InvalidArgument);
+  }
+}
+
 export const commandFakes = {
   invokeCommand: async (name: string, ctx: UiContextView, args: Record<string, string>, _conn?: unknown, opts: { confirmed?: boolean } = {}): Promise<InvokeResultView> => {
+    refuseUnknownArgs(name, args);
     const inv: Invocation = { name, args: { ...args }, context: ctx, confirmed: opts.confirmed ?? false };
     daemon.invocations.push(inv);
     const h = daemon.handlers.get(name);

@@ -232,7 +232,7 @@ describe("add, then edit (gear by pointer and by keyboard), then delete an actio
     fireEvent.click(save());
     await settle();
     expect(dialog()).toBeNull();
-    expect(invocationsOf("action.add").map((i) => i.args)).toEqual([{ name: "Lint", command: "golangci-lint run\nstaticcheck ./...", icon: "lint", "in-terminal": "true", "on-worktree-create": "true", project: "repo-cf" }]);
+    expect(invocationsOf("action.add").map((i) => i.args)).toEqual([{ name: "Lint", command: "golangci-lint run\nstaticcheck ./...", icon: "lint", mode: "terminal", "on-worktree-create": "true", project: "repo-cf" }]);
     openMenu();
     expect(items().map((e) => e.textContent)).toEqual([...ACTION_NAMES, "Lint"]);
     fireEvent.keyDown(menu(), { key: "Escape" });
