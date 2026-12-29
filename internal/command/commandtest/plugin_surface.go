@@ -2,6 +2,7 @@ package commandtest
 
 import (
 	"context"
+	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -60,4 +61,24 @@ func (f *PullRequestChecks) GetPullRequest(_ context.Context, repoSlug string, n
 		return nil, f.Err
 	}
 	return f.Res, nil
+}
+
+// PullRequestRecords is a fake command.PullRequestRecords: the daemon's record of each pull
+// request in PRs by "owner/name#number", else Err (or a not-found error).
+type PullRequestRecords struct {
+	PRs map[string]*v1.PullRequest
+	Err error
+}
+
+var _ command.PullRequestRecords = (*PullRequestRecords)(nil)
+
+// PullRequestSummary returns the record of slug#number.
+func (f *PullRequestRecords) PullRequestSummary(_ context.Context, slug string, number int) (*v1.PullRequest, error) {
+	if pr, ok := f.PRs[fmt.Sprintf("%s#%d", slug, number)]; ok {
+		return pr, nil
+	}
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	return nil, fmt.Errorf("no record of %s#%d", slug, number)
 }

@@ -258,6 +258,25 @@ describe("a caller's ask (pr.merge with ask)", () => {
     await settle();
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #142 changed on GitHub/) as string }]);
   });
+
+  it("opened again for a later caller while the first one's merge runs: the later caller hears that an earlier try merged it, not declined", async () => {
+    await asked({});
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(cancel());
+    await settle();
+    act(() => {
+      presentAskedMerge({ repo: SLUG, number: "142", id: "d2", window: "w1" });
+    });
+    await settle();
+    release();
+    await settle();
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    // The first caller hears the merge itself, from the daemon: its run carried d1.
+    expect(merges()).toEqual([[expect.objectContaining({ dialog: "d1", window: "w1" }), true]]);
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "declined", value: "#142 was merged by an earlier try" }]);
+  });
 });
 
 describe("a merge that still runs", () => {

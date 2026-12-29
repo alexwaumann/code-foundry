@@ -3,14 +3,13 @@ package command
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
-
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -55,19 +54,24 @@ func (d ViewDeps) pullRequestPicker() *AppDialog {
 		Resolve: func(ctx context.Context, _ map[string]string, value string) (Result, error) {
 			slug, num, _ := strings.Cut(value, "#")
 			n, err := strconv.Atoi(num)
-			if slug == "" || err != nil || n <= 0 {
+			if _, bad := gh.NormalizeSlug(slug); bad != nil || err != nil || n <= 0 {
 				return Result{}, InvalidArg("value", "the Go to Pull Request picker answers with owner/name#number")
 			}
-			if d.PullRequests == nil {
-				return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("pull requests are not configured"))
+			picked := pageapi.PickedPullRequest{Repo: slug, Number: n}
+			// The user did pick: a record that cannot be read (GitHub out of reach, and the daemon
+			// has none yet) leaves the title empty, as PickedPullRequest.Title says, and fails nothing.
+			if d.PullRequestRecords != nil {
+				if pr, err := d.PullRequestRecords.PullRequestSummary(ctx, slug, n); err == nil {
+					picked.Repo, picked.Title = cmp.Or(pr.GetRepoSlug(), slug), pr.GetTitle()
+				}
 			}
-			res, err := d.PullRequests.GetPullRequest(ctx, slug, n)
-			if err != nil {
-				return Result{}, fmt.Errorf("the pull request that the user picked, %s#%d: %w", slug, n, err)
-			}
-			pr := res.PullRequest
-			picked := pageapi.PickedPullRequest{Repo: cmp.Or(pr.GetRepoSlug(), slug), Number: n, Title: pr.GetTitle()}
 			return Result{Message: fmt.Sprintf("the user picked %s#%d", picked.Repo, n), JSON: pageapi.PullRequestGotoResult{PullRequest: &picked}}, nil
 		},
 	}
+}
+
+// PullRequestRecords is the daemon's record of a pull request as the lists show it, which asks
+// GitHub only when it has none (internal/api's Gh).
+type PullRequestRecords interface {
+	PullRequestSummary(ctx context.Context, slug string, number int) (*v1.PullRequest, error)
 }

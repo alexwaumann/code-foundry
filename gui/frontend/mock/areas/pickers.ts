@@ -6,6 +6,7 @@
  */
 import { appDialog, type MockAppDialog } from "../appDialogs";
 import { CommandError } from "../errors";
+import { normalizeSlug } from "../ghRules";
 import { givenArg, type CallContext } from "../invoke";
 import type { InvokeOut } from "../gitops";
 import type { World } from "../world";
@@ -46,6 +47,16 @@ const threadPicker: MockAppDialog = {
 };
 appDialog("thread.goto", threadPicker);
 
+/** gh.NormalizeSlug's check, of an owner/name pair. */
+function validSlug(slug: string): boolean {
+  try {
+    normalizeSlug(slug);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 appDialog("pr.goto", {
   view: "pr.goto",
   name: "the Go to Pull Request picker",
@@ -57,8 +68,14 @@ appDialog("pr.goto", {
     const at = value.lastIndexOf("#");
     const slug = at < 0 ? "" : value.slice(0, at);
     const n = Number(value.slice(at + 1));
-    if (!slug || !Number.isInteger(n) || n <= 0) throw new CommandError("invalid", `argument "value": the Go to Pull Request picker answers with owner/name#number`);
-    const pr = world.gh.prDetails.get(slug, n, false).pullRequest;
+    if (!validSlug(slug) || !Number.isInteger(n) || n <= 0) throw new CommandError("invalid", `argument "value": the Go to Pull Request picker answers with owner/name#number`);
+    // The user did pick: a record that cannot be read leaves the title empty, and fails nothing.
+    let pr: { repoSlug?: string; title?: string } | undefined;
+    try {
+      pr = world.gh.prDetails.get(slug, n, false).pullRequest;
+    } catch {
+      pr = undefined;
+    }
     const repo = pr?.repoSlug || slug;
     return picked(`the user picked ${repo}#${String(n)}`, { pullRequest: { repo, number: n, title: pr?.title ?? "" } });
   },

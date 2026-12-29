@@ -57,16 +57,16 @@ func confirmationOf(err error) *v1.ConfirmationRequired {
 // then a second stage such as deleting uncommitted work).
 const maxConfirmStages = 3
 
+// opens is what a call opens in the app for the user to answer: the command's dialog (--ask) or
+// its picker (--pick).
+type opens struct{ ask, pick bool }
+
 // invoke calls the command, asking for confirmation when the daemon requires it: on a
 // terminal the user is prompted and the command re-invoked with confirmed set (and a
 // second-stage confirmation's args merged in); otherwise the message is printed with a
 // pointer to --yes (exit 3). --yes never answers a second-stage confirmation (one with
 // args, e.g. deleting uncommitted work): the command's declined result stands when it
 // has one, else it fails pointing at the flag (--force) to pass on purpose.
-// opens is what a call opens in the app for the user to answer: the command's dialog (--ask) or
-// its picker (--pick).
-type opens struct{ ask, pick bool }
-
 func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, vals map[string]string, yes bool, in opens) (*v1.InvokeCommandResponse, error) {
 	c, err := cl.daemon(ctx)
 	if err != nil {

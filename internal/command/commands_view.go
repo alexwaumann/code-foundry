@@ -48,6 +48,9 @@ type ViewDeps struct {
 	Projects ProjectLister
 	// PullRequests backs pr.open's check (internal/api's Gh).
 	PullRequests PullRequestChecksBackend
+	// PullRequestRecords has the repository and title of the pull request that pr.goto's picker
+	// answers with (internal/api's Gh). Nil: it answers with an empty title.
+	PullRequestRecords PullRequestRecords
 	// Browser opens a pull request on GitHub for pr.open --browser (internal/api's GitOps). Nil:
 	// that refuses.
 	Browser PullRequestBrowser

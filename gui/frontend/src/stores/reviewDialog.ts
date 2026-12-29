@@ -14,11 +14,12 @@
  * refusal stays until the next try or until the pull request changes (reviewFacts). Closed while
  * its review is sent, the dialog lets it run, and a refusal that nothing shows then is toasted. A
  * review belongs to its pull request, not to one opening: the dialog opened again for it
- * meanwhile shows it sending, sends no second one, and takes its outcome.
+ * meanwhile shows it sending, sends no second one, and takes its outcome; a later caller's ask
+ * there hears that an earlier try sent it (unavailable), since the user closed nothing.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
-import { answerAsked, askedArgs, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
 import { VERDICTS, type Verdict } from "@/lib/pr/review";
 import { prRefOf, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
@@ -126,6 +127,14 @@ function settleAsk(refused: string | null): void {
   useReviewDialogStore.setState({ open: { ...open, asked: null } });
 }
 
+/** Answers the ask of the opening there, whose work an earlier try did: why, as unavailable (couldNotShow). */
+function overtaken(why: string): void {
+  const open = useReviewDialogStore.getState().open;
+  if (!open?.asked) return;
+  couldNotShow(open.asked, why);
+  useReviewDialogStore.setState({ open: { ...open, asked: null } });
+}
+
 /** Whether the dialog shows the pull request `key` now. */
 function showing(s: ReviewDialogState, key: string): boolean {
   return s.shown && s.open !== null && pullRequestKey(s.open.pr.slug, s.open.pr.number) === key;
@@ -229,7 +238,10 @@ export async function confirmReview(verdict: Verdict, text: string, head: string
     notify({ level: "success", title: res.message || `Reviewed #${String(open.pr.number)}` });
     // The daemon answered the caller with this run.
     if (mine && now.open && asked) useReviewDialogStore.setState({ open: { ...now.open, asked: null } });
-    // Opened again and written on while it was sent, the dialog stays with what is new.
+    // Opened again and written on while it was sent, the dialog stays with what is new. Opened
+    // again for a later caller and not written on, the user closed nothing: it hears that an
+    // earlier try sent the review (unavailable), not a no.
+    if (here && cleared && !mine) overtaken(`#${String(open.pr.number)} was reviewed by an earlier try`);
     if (here && cleared) closeReviewDialog();
     return;
   }

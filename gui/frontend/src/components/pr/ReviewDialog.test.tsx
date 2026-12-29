@@ -391,6 +391,25 @@ describe("a caller's ask (pr.review with ask)", () => {
     await settle();
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #139: GitHub did not confirm the review/) as string }]);
   });
+
+  it("opened again for a later caller while the first one's review is sent, and left as it was: the later caller hears that an earlier try sent it, not declined", async () => {
+    await asked({ verdict: "comment", body: "Nice" });
+    const release = world.hold("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await settle();
+    act(() => {
+      presentAskedReview({ repo: SLUG, number: "139", id: "d2", window: "w1" });
+    });
+    await settle();
+    release();
+    await settle();
+    expect(dialog()).toBeNull();
+    // The first caller hears the review itself, from the daemon: its run carried d1.
+    expect(reviews()).toEqual([[expect.objectContaining({ dialog: "d1", window: "w1" }), true]]);
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "declined", value: "#139 was reviewed by an earlier try" }]);
+  });
 });
 
 describe("the verdict it starts on", () => {

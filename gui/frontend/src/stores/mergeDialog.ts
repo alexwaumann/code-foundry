@@ -13,13 +13,14 @@
  * that brings the same pull request leaves it. Closed while its merge runs, the dialog lets it
  * run, and a refusal that nothing shows then is toasted. A merge belongs to its pull request, not
  * to one opening: the dialog opened again for it meanwhile shows it running, sends no second one,
- * and takes its outcome.
+ * and takes its outcome; a later caller's ask there hears that an earlier try merged it
+ * (unavailable), since the user closed nothing.
  */
 import { create } from "zustand";
 import type { MergeMethodView } from "@/api/gh";
 import { mergeArgs } from "@/lib/pr/merge";
 import { notify } from "@/lib/notify";
-import { answerAsked, askedArgs, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
 import { prRefOf, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { registerOwnDialog } from "./confirm";
@@ -103,6 +104,14 @@ function settleAsk(refused: string | null): void {
   const open = s.open;
   if (!open?.asked || s.running[pullRequestKey(open.pr.slug, open.pr.number)]?.seq === open.seq) return;
   answerAsked(open.asked, refused === null ? "declined" : "refused", refused ?? undefined);
+  useMergeDialogStore.setState({ open: { ...open, asked: null } });
+}
+
+/** Answers the ask of the opening there, whose work an earlier try did: why, as unavailable (couldNotShow). */
+function overtaken(why: string): void {
+  const open = useMergeDialogStore.getState().open;
+  if (!open?.asked) return;
+  couldNotShow(open.asked, why);
   useMergeDialogStore.setState({ open: { ...open, asked: null } });
 }
 
@@ -202,6 +211,9 @@ export async function confirmMerge(method: MergeMethodView, deleteBranch: boolea
     notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
     // The daemon answered the caller with this run.
     if (mine && now.open && asked) useMergeDialogStore.setState({ open: { ...now.open, asked: null } });
+    // Opened again for a later caller, which watched this run: the user closed nothing, and it
+    // hears that an earlier try did the work (unavailable), not a no.
+    if (here && !mine) overtaken(auto ? `auto-merge of #${String(open.pr.number)} was turned on by an earlier try` : `#${String(open.pr.number)} was merged by an earlier try`);
     if (here) closeMergeDialog();
     return;
   }
