@@ -14,7 +14,8 @@ The app keeps the tab: its name, place, links and menu. The built-in view is dra
 plugin is starting, failed or no longer answers, and yours again once it is back. When the user
 turns the plugin off or removes it, the setting goes back to the built-in, and turning the plugin
 on again does not choose it again: the user does.
-**Switch to Original** in the tab's menu shows the built-in one until the user switches back.
+**Switch to Built-in** in the tab's menu shows the built-in one in that tab, and **Show** with your
+plugin's name brings yours back.
 `snapshot.inHostTab` is true in a tab of the app.
 
 If the tab belongs to a thread, `snapshot.model` has its `threadId`, in every view but
@@ -38,9 +39,10 @@ operations on [the linked thread](pages.md#reading-and-changing-application-data
 
 A path that a thread got slightly wrong is put right before your page hears of it. The file can
 still be missing: "file.stat" then says `exists: false`, and tells when it appears. Read it with
-"file.read" ([files](files.md)). These stay with the built-in view: folders, files
-that cannot be read, HTML shown as a page, editing, and a tab in which a thread waits for the
-user.
+"file.read" ([files](files.md)). Only an HTML file shown as a page stays with the app. A folder
+("file.stat" says `dir`), a file that cannot be read ("file.read" says why), a file opened to
+edit and a tab in which a thread waits for the user come to your page, the last two in its
+location.
 
 A file that [pages may not read](files.md#reading-the-users-disk), such as `~/.npmrc`, comes to
 your page only when the user asks for it: they opened it from the app's own controls, or
@@ -51,9 +53,10 @@ another file, something else is put at the file's name, another view is chosen, 
 is updated, turned off or removed; after a restart of the app the card is there again. Code Foundry's own data stays with the built-in view, but for the files that the
 app opens for the user to edit, such as its settings.
 
-For an Edit button, when "file.stat" says `editable`, call "file.open" with the same `path` and
-`edit: true`. The tab shows the
-app's own editor, and your page comes back when the user is done. See
+A file opened to edit, by the user or a thread, comes to your page with `edit` in its location,
+at its `line`: start your editor there ([editing in a File tab](files.md#editing-in-a-file-tab)).
+A viewer that does not edit leaves out an Edit button: the user edits in the built-in viewer, one
+switch away in the tab's menu. See
 [opening a file](files.md#opening-a-file-in-the-app-or-beside-it).
 
 One file open from two threads is two instances, and neither is told of the other's thread. A

@@ -87,15 +87,32 @@ export function findTab(target: TabTarget, id: string): Tab | undefined {
   return t ? seamTab(t) : undefined;
 }
 
+/**
+ * The layout id of a target's tab that `id` names (as findTab), as soon as it is open: at once, or
+ * once the layout has it, which an open just asked for may take a moment. Never after `ms`.
+ */
+export function whenTabOpen(target: TabTarget, id: string, then: (layoutId: string) => void, ms = 10_000): void {
+  const now = findShellTab(useLayoutStore.getState(), target, id);
+  if (now) {
+    then(now.id);
+    return;
+  }
+  const stop = useLayoutStore.subscribe((s) => {
+    const t = findShellTab(s, target, id);
+    if (!t) return;
+    end();
+    then(t.id);
+  });
+  const late = setTimeout(stop, ms);
+  const end = () => {
+    stop();
+    clearTimeout(late);
+  };
+}
+
 /** The tab a place's focused group shows: what keys act on. Null while it shows none. */
 export function shownTab(place: TabPlace): Tab | null {
   return place.groups[place.focused]?.active ?? null;
-}
-
-/** The index of the group holding a tab; null when the place does not hold it. */
-export function groupOfTab(place: TabPlace, id: string): number | null {
-  const g = place.groups.findIndex((x) => x.tabs.some((t) => t.id === id));
-  return g < 0 ? null : g;
 }
 
 /**

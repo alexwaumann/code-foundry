@@ -37,8 +37,7 @@ const stateOf = (old: unknown): Record<string, unknown> => persistedRecord(persi
 const bySlugOf = (old: unknown): unknown => stateOf(old).bySlug;
 
 /**
- * The File tab's kinds with a look of their own (components/files/previews/kinds), as the File
- * Viewer's kinds that remember Source for them (plugins/bundled/file-viewer/src/kinds): terminal
+ * The kinds with a look of their own of the window's former File view, as the File Viewer's kinds that remember Source for them (plugins/bundled/file-viewer/src/kinds): terminal
  * output is two kinds there, one by its name and one by what it holds.
  */
 const SOURCE_KINDS: Readonly<Record<string, readonly string[]>> = {
@@ -83,7 +82,7 @@ export const viewCopies: readonly ViewCopy[] = [
     },
   },
   {
-    // stores/codeView.ts: { state: { wrap, diffStyle, preview: { "<kind>": "<mode>" } } }. The plugin
+    // The former File view's settings: { state: { wrap, diffStyle, preview: { "<kind>": "<mode>" } } }. The plugin
     // keeps wrap, a patch's split, and true for each kind of its own that opens in its source.
     from: "code-foundry.codeView",
     to: "file-viewer/file",
@@ -98,7 +97,7 @@ export const viewCopies: readonly ViewCopy[] = [
     },
   },
   {
-    // stores/mediaPlayer.ts: { state: { volume, muted, rate } }, which the plugin keeps as playback.
+    // The former File view's player: { state: { volume, muted, rate } }, which the plugin keeps as playback.
     from: "code-foundry.mediaPlayer",
     to: "file-viewer/file",
     shared: (old) => {

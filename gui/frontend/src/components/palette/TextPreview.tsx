@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 import { CodeBody } from "@/components/code/CodeBody";
-import { previewKindOf } from "@/components/files/previews/registry";
-import { observeShadow } from "@/components/code/useFileFind";
+import { sourceLanguageOf } from "@/components/code/fileKind";
+import { observeShadow } from "@/components/code/codeDom";
 import { matchPosition, type MatchRow } from "@/lib/textSearch";
 import { textRuns } from "@/lib/threadSearch";
 import { clearTextPreviewPaint, paintTextPreview, previewView, revealMatch } from "./previewPaint";
@@ -61,7 +61,7 @@ function LineOnly({ row, note }: { row: MatchRow; note: string }) {
  */
 function CodePreview({ row, abs, text, lines, re }: { row: MatchRow; abs: string; text: string; lines: number; re: RegExp | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  const lang = useMemo(() => previewKindOf(abs, null)?.source?.lang, [abs]);
+  const lang = sourceLanguageOf(abs);
   const match = row.line;
   const revealed = useRef("");
   useEffect(() => {

@@ -5,8 +5,8 @@ import { nativePages } from "./page-port";
 /**
  * The bundled file viewer as the File tabs' view, editing, for what only the whole app shows: the
  * editor in the page, what it hands Code Foundry and writes, a thread's request and its answer,
- * the text typed there taken up again after the window reloads, the page crashes and the daemon
- * restarts, and by the app's own viewer one switch away. What the hook hands in and when is
+ * the text typed there taken up again after the window reloads, the page crashes, the daemon
+ * restarts and its tab moves to another pane. What the hook hands in and when is
  * src/pagelib/useUnsavedText.test.tsx's.
  */
 
@@ -17,6 +17,7 @@ const line = (page: Page, n: number) => viewer(page).locator(`[data-content][con
 const status = (page: Page) => viewer(page).locator(".edit-status");
 const request = (page: Page) => viewer(page).locator(".request");
 const dot = (page: Page, name = "config.toml") => page.getByRole("tab", { name }).getByTestId("tab-unsaved");
+const whole = { above: 0, below: 0 };
 
 async function disk(path: string): Promise<string | null> {
   const res = await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(path)}`);
@@ -72,7 +73,7 @@ test("the pencil edits in place; cmd+S and Save write the file, and the pencil g
   const pencil = viewer(page).locator('header .icon[aria-pressed="true"]');
   const look = () => pencil.evaluate((b) => { const s = getComputedStyle(b); return [s.opacity, s.color, s.backgroundColor].join(" "); });
   await typed(page);
-  // Unsaved text holds the pencil down, and it looks pressed all the same, as the original's does.
+  // Unsaved text holds the pencil down, and it looks pressed all the same.
   await expect(pencil).toHaveAttribute("aria-disabled", "true");
   const held = await look();
   await page.keyboard.press("Meta+s");
@@ -318,9 +319,7 @@ test.describe("text Code Foundry holds asks before its tab closes", () => {
     await close(page);
     await page.getByTestId("confirm-cancel").click();
     await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
-    // The page goes on drawing the tab: the app's own editor does not take it.
     await expect(line(page, 1)).toHaveText("port = 10");
-    await expect(page.getByTestId("file-tab")).toHaveCount(0);
     await expect(dot(page)).toBeVisible();
     await close(page);
     await page.getByTestId("confirm-alternate").click();
@@ -389,54 +388,6 @@ test("such text asks before another thread opens in its thread's place, and Keep
   await expect.poll(opens).toBe(1);
 });
 
-/** Picks `name` in config.toml's tab menu. */
-async function switchTo(page: Page, name: string): Promise<void> {
-  await page.getByRole("tab", { name: "config.toml" }).click({ button: "right" });
-  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name }).click();
-}
-
-const whole = { above: 0, below: 0 };
-
-// While the user tries the built-in, the app's own viewer is one switch away (FileView.test.tsx has
-// the switch). The page stays behind it, so what the browser shows is that the viewer has the
-// whole tab all the same, with or without an edit, and the page again after the switch back.
-test("the original that the tab menu switches to has the whole tab, and the built-in after the switch back", async ({ page }) => {
-  await opened(page);
-  await fromThread("file.open", { path: FILE });
-  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
-  await switchTo(page, "Switch to Original");
-  const file = page.getByTestId("file-tab");
-  await expect(file.locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
-  await expect.poll(() => placeInPane(file)).toEqual(whole);
-  await switchTo(page, "Switch to Built-in");
-  await expect(file).toHaveCount(0);
-  await expect(viewer(page).locator('[data-content] [data-line="1"]')).toHaveText("port = 1");
-  await expect.poll(() => placeInPane(page.getByTestId("plugin-surface"))).toEqual(whole);
-});
-
-// What the whole app shows is that the text typed in either goes along.
-test("the tab menu switches to the original and back, and the text typed in either goes along", async ({ page }) => {
-  await typed(page);
-  await switchTo(page, "Switch to Original");
-  const file = page.getByTestId("file-tab");
-  const own = (n: number) => file.locator(`[data-content][contenteditable="true"] [data-line="${String(n)}"]`);
-  await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
-  await expect(own(1)).toHaveText("port = 10");
-  await expect.poll(() => placeInPane(file)).toEqual(whole);
-  await own(2).click();
-  await page.keyboard.press("End");
-  await page.keyboard.type(" # own");
-
-  await switchTo(page, "Switch to Built-in");
-  await expect(file).toHaveCount(0);
-  await expect(status(page)).toHaveText("Unsaved");
-  await expect(line(page, 2)).toHaveText("host = \"a\" # own");
-  await line(page, 1).click();
-  await page.keyboard.press("Meta+s");
-  await expect(status(page)).toHaveText("Editing");
-  expect(await disk(FILE)).toBe("port = 10\nhost = \"a\" # own\n");
-});
-
 test.describe("the text typed in the page is taken up again", () => {
   test("after the window reloads", async ({ page }) => {
     await typed(page);
@@ -454,7 +405,6 @@ test.describe("the text typed in the page is taken up again", () => {
     await page.evaluate(() => { (window as unknown as { webkit: { messageHandlers: { pageViews: { crash: () => void } } } }).webkit.messageHandlers.pageViews.crash(); });
     // A built-in that fails says so in its place, and Code Foundry holds the text meanwhile.
     await expect(page.getByTestId("builtin-failed")).toBeVisible();
-    await expect(page.getByTestId("file-tab")).toHaveCount(0);
     await expect.poll(() => placeInPane(page.getByTestId("plugin-surface"))).toEqual(whole);
     await expect(dot(page)).toBeVisible();
     await page.getByTestId("builtin-retry").click();
@@ -476,11 +426,26 @@ test.describe("the text typed in the page is taken up again", () => {
     expect(await isMarked(page)).toBe(true);
     await expect(status(page)).toHaveText("Unsaved");
     await expect(dot(page)).toBeVisible();
-    // Handed in again by the window, without a key: the original shows it from Code Foundry.
-    await switchTo(page, "Switch to Original");
-    const file = page.getByTestId("file-tab");
-    await expect(file.getByTestId("file-edit-status")).toHaveText("Unsaved");
-    await expect(file.locator('[data-content][contenteditable="true"] [data-line="1"]')).toHaveText("port = 10");
+    // A save after a restart: "typed while the daemon is gone", below.
+  });
+
+  test("after its tab moves to another pane, where cmd+S saves it", async ({ page }) => {
+    // Room for a pane of its own under the two.
+    await page.setViewportSize({ width: 1600, height: 1100 });
+    await typed(page);
+    const shell = page.locator('[data-testid="shell-tab"][data-kind="file"]');
+    const paneOf = () => shell.evaluate((el) => el.closest('[data-testid="shell-pane"]')?.getAttribute("data-pane-id"));
+    const from = await paneOf();
+    await fromThread("tab.move", { tab: (await shell.getAttribute("data-tab-id")) ?? "", outer: "bottom" });
+    await expect.poll(paneOf).not.toBe(from);
+    await expect(status(page)).toHaveText("Unsaved");
+    await expect(line(page, 1)).toHaveText("port = 10");
+    await expect(dot(page)).toBeVisible();
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+s");
+    await expect(status(page)).toHaveText("Editing");
+    await expect(dot(page)).toHaveCount(0);
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
 
   test("typed while the daemon is gone, the last keystrokes too, once a new one is up", async ({ page }) => {

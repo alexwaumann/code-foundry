@@ -21,6 +21,8 @@ const { useUpdateStore, useCutOffThreadIds } = await import("@/stores/update");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useFileEditStore } = await import("@/stores/fileEdit");
+const { useLayoutStore } = await import("@/stores/layout");
+const { fileTab } = await import("@/surfaces/fileTarget");
 const { answerConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 function status(state: UpdateStateView, over: Partial<UpdateStatusView> = {}): UpdateStatusView {
@@ -186,7 +188,10 @@ describe("UpdateDialog", () => {
   });
 
   it("an unsaved file asks before Install and restart now; Keep editing restarts nothing and closes the dialog", async () => {
-    useFileEditStore.setState({ sessions: { k: { panelKey: "", tabId: "file:/w/.env", path: "/w/.env", dirty: true, view: null } as never } });
+    // A File tab whose page typed text the daemon holds.
+    const tabs = useLayoutStore.getState().tabs;
+    useLayoutStore.setState({ tabs: { ...tabs, "t-env": { id: "t-env", kind: "file", thread: "", paneId: "", params: fileTab({ project: "", base: "/w", path: ".env" }).params } as never } });
+    useFileEditStore.setState({ held: { "/w/.env": "/w/.env" }, heldKnown: true });
     try {
       useCommandsStore.setState({ commands: [{ name: "app.restart" } as never] });
       show(status("downloaded"));
@@ -203,7 +208,8 @@ describe("UpdateDialog", () => {
       expect(calls()).toEqual([]);
       expect(useUpdateStore.getState()).toMatchObject({ pending: null, restarting: null });
     } finally {
-      useFileEditStore.setState({ sessions: {} });
+      useLayoutStore.setState({ tabs });
+      useFileEditStore.setState({ held: {}, heldKnown: true });
       useConfirmStore.setState({ pending: null });
     }
   });

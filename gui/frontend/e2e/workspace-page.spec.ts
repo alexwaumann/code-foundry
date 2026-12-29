@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openWorkspacePage, resetMock } from "./fixtures";
+import { mockPost, openWorkspacePage, resetMock, SHOWN_PAGE } from "./fixtures";
+import { nativePages } from "./page-port";
 import { paneOf } from "./shell";
 import { openProjectsTab } from "./shell-pages";
 
@@ -30,13 +31,14 @@ async function twoWorkspaces(): Promise<{ shop: string; mono: string }> {
 // Left: that tab drawn, in the page's pane (a surface that belongs to no thread).
 test("a rooted workspace: View opens the root's instructions as a File tab in the page's own pane, shown", async ({ page }) => {
   const { mono } = await twoWorkspaces();
+  await nativePages(page);
   await openProjectsTab(page);
   await openWorkspacePage(page, mono);
   await body(page, mono).getByTestId("workspace-instructions-open").click();
   const tab = paneOf(page, "p-1").locator('[data-testid="shell-tab"][data-kind="file"]');
   await expect(tab).toHaveText("CLAUDE.md");
   await expect(tab).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("file-tab")).toBeVisible();
+  await expect(page.frameLocator(SHOWN_PAGE).locator("header strong")).toHaveText("CLAUDE.md");
 });
 
 // Start here on a project and on a rooted workspace's folder, its args and the pill moving: WorkspacePage.test.tsx. Left: the hover-only CSS.

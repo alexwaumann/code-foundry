@@ -4,10 +4,10 @@ import "context"
 
 // ViewFind is the ShowView name of view.find, with the params "in" (file or terminal) and "to"
 // (next or previous; none opens the bar): an action on per-window GUI state like
-// ViewThreadFind. It opens the find bar of the File tab or the terminal with the keyboard, else
-// of the one on screen (or focuses the bar and selects its query); a step makes the next or
-// previous match current, opening the bar when it is closed. A window with nothing of the kind
-// on screen ignores it.
+// ViewThreadFind. It opens the find bar of the terminal with the keyboard, else of the one on
+// screen (or focuses the bar and selects its query); a step makes the next or previous match
+// current, opening the bar when it is closed. In a File tab it is page.find's, of the page that
+// draws the file. A window with nothing of the kind on screen ignores it.
 const ViewFind = "view.find"
 
 // SharedChords maps a call to the one whose default chord it shares: the chord runs the key
@@ -33,16 +33,15 @@ var SharedChords = map[string]string{
 func canFindInTerminal(c Context) bool { return hasTerminal(c) }
 
 // canSearchFile is whether a thread view is on screen, whose File tabs are linked to it. The
-// GUI's palette further lists the file's rows only while a File tab it can search is on screen
-// (keys/bindings.ts inPalette), as it does for file.write.
+// GUI's palette leaves the file's rows to page.find's, which are the same find (keys/bindings.ts
+// inPalette).
 func canSearchFile(c Context) bool { return c.ActiveView == "thread" && hasThread(c) }
 
 // findCommand is view.find, the window's own: the find bar of a terminal, which searches its
-// scrollback (only the screen in the alternate screen), and of a File tab, under the tab's
-// header, which searches the file's text in view and edit mode alike, and a markdown file's
-// rendered text in Rendered. The GUI presents it in the window (keys/bindings.ts). Its chords
-// are thread.find's (SharedChords): the GUI runs them while the keyboard is in a terminal or a
-// File tab (its code, editor or find bar), and the thread's everywhere else.
+// scrollback (only the screen in the alternate screen), and of a File tab, which is the find of
+// the page that draws the file (page.find). The GUI presents it in the window
+// (keys/bindings.ts). Its chords are thread.find's (SharedChords): the GUI runs them while the
+// keyboard is in a terminal or a page, and the thread's everywhere else.
 func (d ViewDeps) findCommand() Command {
 	row := func(in, to, title, desc, chord string, when func(Context) bool) Row {
 		args := map[string]string{"in": in}
@@ -72,11 +71,11 @@ func (d ViewDeps) findCommand() Command {
 			row("terminal", "previous", "Find Previous in Terminal",
 				"Go to the previous match of the terminal's find bar (opens the bar when it is closed).", "cmd+shift+g", canFindInTerminal),
 			row("file", "", "Find in File",
-				"Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.", "cmd+f", canSearchFile),
+				"Find in the File tab: the find bar of the page that shows its file, as page.find.", "cmd+f", canSearchFile),
 			row("file", "next", "Find Next in File",
-				"Next match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+g", canSearchFile),
+				"Next match in the File tab, as page.find.next. Opens the find bar when it is closed.", "cmd+g", canSearchFile),
 			row("file", "previous", "Find Previous in File",
-				"Previous match in the File tab. Opens the File tab's find bar when it is closed.", "cmd+shift+g", canSearchFile),
+				"Previous match in the File tab, as page.find.previous. Opens the find bar when it is closed.", "cmd+shift+g", canSearchFile),
 		},
 		Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
 			params := map[string]string{"in": a.String("in")}

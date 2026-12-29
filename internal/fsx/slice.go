@@ -15,7 +15,7 @@ type SliceRange struct {
 	Offset int64
 	// Length is the most bytes to read. Zero means MaxSliceBytes, which is also the most.
 	Length int64
-	// Tail: the last Length bytes, for text from a line start (ReadTail), in place of Offset.
+	// Tail: the last Length bytes, for text from a line start (tailStart), in place of Offset.
 	Tail bool
 	// MaxJSON is the most bytes that text may take as a JSON string. At least a few dozen.
 	MaxJSON int

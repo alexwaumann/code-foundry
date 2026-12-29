@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setPreviewMode, useCodeViewStore } from "./codeView";
 import { addRecentFile, useRecentFilesStore } from "./recentFiles";
 import { lastSearchMode, setSearchMode, useSearchDialogStore } from "./searchDialog";
 import { useSettingsPrefsStore } from "./settingsPrefs";
@@ -29,18 +28,6 @@ const stores: Persisted[] = [
       for (const n of [s.sidebarWidth, s.fontSize, s.zoom]) expect(Number.isFinite(n)).toBe(true);
       expect(typeof s.sidebarExpanded).toBe("boolean");
       expect(s.selection).toEqual(HOME);
-    },
-  },
-  {
-    name: "code-foundry.codeView",
-    version: 1,
-    rehydrate: () => useCodeViewStore.persist.rehydrate(),
-    fields: ["diffStyle", "wrap", "preview"],
-    use: () => {
-      const s = useCodeViewStore.getState();
-      expect(["unified", "split"]).toContain(s.diffStyle);
-      for (const m of Object.values(s.preview)) expect(typeof m).toBe("string");
-      setPreviewMode("html", "source");
     },
   },
   {

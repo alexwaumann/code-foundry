@@ -6,7 +6,7 @@ import { isSnoozed } from "@/lib/snooze";
 import { callOf } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
-import { canSaveFile, useFileEditStore } from "@/stores/fileEdit";
+import { canSaveFile } from "@/stores/fileEdit";
 import { canFindIn } from "@/stores/fileFinder";
 import { useLayoutStore } from "@/stores/layout";
 import { usePageSaves } from "@/stores/pageOnSave";
@@ -105,7 +105,6 @@ function syncMenu(names: string[]): () => void {
     useCommandsStore.subscribe(schedule),
     useUiStore.subscribe(schedule),
     useLayoutStore.subscribe(schedule),
-    useFileEditStore.subscribe(schedule),
     usePageSaves.subscribe(schedule),
     useThreadsStore.subscribe(schedule),
     useSubagentViewStore.subscribe(schedule),

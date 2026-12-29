@@ -61,12 +61,6 @@ export function diagramTypeOf(source: string): string | null {
   return null;
 }
 
-/** Row two of a Mermaid file: "Flowchart · 9 nodes · 312 B · Mermaid", the parts that are known. */
-export function diagramMeta(type: string | null, nodes: number | null, size: string): string {
-  const parts = [type, nodes === null ? null : `${String(nodes)} ${nodes === 1 ? "node" : "nodes"}`, size, "Mermaid"];
-  return parts.filter((p): p is string => p !== null).join(" · ");
-}
-
 /** A fenced block's info string names Mermaid (```mermaid, as GitHub draws it). */
 export function isMermaidFence(lang: string): boolean {
   return lang.trim().toLowerCase() === "mermaid";

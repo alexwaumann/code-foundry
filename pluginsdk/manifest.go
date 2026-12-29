@@ -226,7 +226,7 @@ type SurfaceSpec struct {
 	// drawn as if no plugin were chosen. None is every file. hostkit.FileGlobProblem has the rules.
 	Files []string `json:"files,omitempty"`
 	// Gallery: a surface with provides "file" draws the app's Gallery tabs too, several images
-	// with their captions (snapshot.model.images). Without it they keep the app's own gallery.
+	// with their captions (snapshot.model.images). Without it the built-in file viewer draws them.
 	Gallery bool `json:"gallery,omitempty"`
 }
 

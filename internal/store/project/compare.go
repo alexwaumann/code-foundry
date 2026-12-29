@@ -389,7 +389,7 @@ func (c *comparison) resolve(s DiffSource, b currentBase) (_ ResolvedSource, why
 			return r, "", nil
 		}
 		if isSHA(s.Ref) && c.g != nil && c.g.compareCache != nil {
-			if _, ok := c.g.compareCache.verified.get(commitBodyKey{projectID: c.projectID, sha: s.Ref}); ok {
+			if _, ok := c.g.compareCache.verified.get(commitKey{projectID: c.projectID, sha: s.Ref}); ok {
 				r.SHA = s.Ref
 				return r, "", nil
 			}
@@ -408,7 +408,7 @@ func (c *comparison) resolve(s DiffSource, b currentBase) (_ ResolvedSource, why
 			return r, fmt.Sprintf("%s does not name a commit in this checkout", s.Ref), nil
 		}
 		if c.g != nil && c.g.compareCache != nil {
-			c.g.compareCache.verified.put(commitBodyKey{projectID: c.projectID, sha: r.SHA}, struct{}{}, 0)
+			c.g.compareCache.verified.put(commitKey{projectID: c.projectID, sha: r.SHA}, struct{}{}, 0)
 		}
 	default:
 		r.Label = "HEAD"

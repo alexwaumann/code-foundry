@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, expect, it } from "vitest";
 import { PluginSchema, PluginState, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { builtInsOff, builtInsOn, mockBuiltIns, resetBuiltIns } from "./pluginStore";
+import { builtInsOn, mockBuiltIns, resetBuiltIns } from "./pluginStore";
 import { World } from "./world";
 
 // internal/store/plugin's bundled.go includeBuiltIn: the package of a built-in view comes with the
@@ -19,11 +19,6 @@ it("has a built-in's bundled package from the start: on, running, asking nothing
   expect(p.install?.installedAt).toBeUndefined();
   expect(p.consentedAt).toBeUndefined();
   expect(p.surfaces.map((s) => [s.id, s.builtInFor])).toEqual([["diff", "diff"]]);
-});
-
-it("has no bundled package of a view whose built-in is off (/__mock/built-ins?off=)", () => {
-  builtInsOff(["file"]);
-  expect(new World().plugins.pluginMsg("file-viewer")).toBeUndefined();
 });
 
 it("serves the built-in's page from its folder in plugins/bundled", async () => {
@@ -56,14 +51,10 @@ it("turns on a coming built-in after the reset, its package then listed as the s
   expect(world.plugins.pluginMsg("projects")).toBeUndefined();
 });
 
-it("refuses a kind it does not know, on or off, and changes nothing", () => {
+it("refuses a kind it does not know, and changes nothing", () => {
   const before = structuredClone(mockBuiltIns);
   expect(() => { builtInsOn(["project"]); }).toThrow("no coming built-in for project");
   // The app's own built-ins are already on.
   expect(() => { builtInsOn(["prs"]); }).toThrow("no coming built-in for prs");
-  expect(() => { builtInsOff(["file", "prz"]); }).toThrow("no original for prz");
-  // The pull request and diff views' originals are gone: there is nothing to draw instead of their built-in.
-  expect(() => { builtInsOff(["pr"]); }).toThrow("no original for pr");
-  expect(() => { builtInsOff(["diff"]); }).toThrow("no original for diff");
   expect(mockBuiltIns).toEqual(before);
 });

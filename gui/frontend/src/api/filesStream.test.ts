@@ -3,9 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema } from "@/gen/codefoundry/v1/filesystem_pb";
 import type { DaemonConnection } from "./endpoint";
-import { blankFile, canEdit, mediaKind, previewFile, readFileTail, streamFile, toFileReadView } from "./files";
-
-const enc = new TextEncoder();
+import { blankFile, canEdit, mediaKind, previewFile, streamFile, toFileReadView } from "./files";
 
 /** A connection whose FilesystemService answers `methods`, recording what each was asked. */
 function connected(methods: Record<string, () => Promise<unknown>>) {
@@ -23,19 +21,6 @@ function connected(methods: Record<string, () => Promise<unknown>>) {
   return { asked, conn };
 }
 
-describe("readFileTail", () => {
-  it("asks for the tail and says where the text starts", async () => {
-    const { asked, conn } = connected({
-      readFile: () =>
-        Promise.resolve(create(ReadFileResponseSchema, { contents: enc.encode("newest\n"), size: 38_000_000n, truncatedStart: true, offset: 37_999_993n, mimeType: "text/plain", resolvedPath: "/x/server.log" })),
-    });
-    const v = await readFileTail("/x", "server.log", conn);
-    expect(asked).toEqual([["readFile", { baseDir: "/x", path: "server.log", maxBytes: 33_554_432n, tail: true }]]);
-    expect([v.text, v.truncatedStart, v.offset, v.truncated, v.size]).toEqual(["newest\n", true, 37_999_993, false, 38_000_000]);
-    expect(canEdit(v)).toBe(false);
-  });
-});
-
 describe("media reads", () => {
   it("a video read has no bytes, no text, and is not editable", () => {
     const v = toFileReadView(create(ReadFileResponseSchema, { size: 3_100_000n, binary: true, media: true, mimeType: "video/webm", resolvedPath: "/x/demo.webm" }));
@@ -44,9 +29,8 @@ describe("media reads", () => {
   });
 
   it("a view made by hand without the new fields edits as before", () => {
-    const { truncatedStart: _t, offset: _o, media: _m, ...old } = blankFile("/x/a.txt");
+    const { media: _m, ...old } = blankFile("/x/a.txt");
     expect(canEdit(old)).toBe(true);
-    expect(canEdit({ ...old, truncatedStart: true })).toBe(false);
     expect(canEdit({ ...old, media: true })).toBe(false);
   });
 

@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
  * An HTML file in a File tab: shown Rendered, it is the app's own page whatever view is chosen for
- * File tabs, and its Source is that view's, which edits it: the built-in File Viewer's, or the app's
- * own viewer's while the app still has it. The look is
+ * File tabs, and its Source is that view's, which edits it: the built-in File Viewer's. The look is
  * the tab's, which file.open's look changes in place. Which tab goes to which body:
  * src/components/files/FileView.test.tsx; the page itself: page-*.spec.ts.
  */
@@ -17,20 +16,6 @@ test.beforeEach(async () => {
   await resetMock();
   await mockPost("thread?state=idle"); // s-r1, in the project
   await mockPost(`fs/write?path=${encodeURIComponent(FILE)}&text=${encodeURIComponent("<h1>Hello</h1>\n")}`);
-});
-
-test("in the original viewer, Source is its own, whose switch goes back to Rendered in the same tab", async ({ page }) => {
-  await originalFileViews();
-  await openApp(page);
-  await row(page, "s:s-r1").click();
-  expect(await invokeAs("s-r1", "file.open", { path: FILE })).toMatchObject({ ok: true });
-  await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
-  await page.getByTestId("file-mode-source").click();
-  await expect(page.getByTestId("file-tab")).toHaveAttribute("data-mode", "source");
-  await expect(page.getByTestId("file-html-frame")).toHaveCount(0);
-  await page.getByTestId("file-mode-rendered").click();
-  await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "page.html" })).toHaveCount(1);
 });
 
 test.describe("in the built-in viewer", () => {

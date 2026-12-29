@@ -72,7 +72,7 @@ export interface FileAsk {
 /**
  * The params a File tab's request lives in: dropping them finishes it, for good. The daemon
  * writes all but askSaved (file.open --edit, internal/command fileAskParams); focus=1 is
- * the user's ask to be taken there (stores/fileRequestArrivals.ts).
+ * the user's ask to be taken there, which the open itself did.
  */
 export const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved", "focus"] as const;
 
@@ -138,8 +138,7 @@ export function fileOfTab(tab: Pick<Tab, "params">): FileTarget | null {
 
 /**
  * A File tab's params with its HTML file's look picked: Rendered ends the tab's being open to edit,
- * but not a thread's request to edit it, which stays until it is answered or dismissed, as it does
- * when the app's own viewer leaves its editor.
+ * but not a thread's request to edit it, which stays until it is answered or dismissed.
  */
 export function withLook(look: FileLook): (params: Readonly<Record<string, string>>) => Record<string, string> {
   return (params) => {

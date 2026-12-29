@@ -437,13 +437,6 @@ type GitReader interface {
 	// CompareFile returns both sides of one file of a comparison, read now, with
 	// CompareWorktree's refusals.
 	CompareFile(ctx context.Context, req CompareFileRequest) (CompareSides, error)
-	// CompareCommits lists the commits a comparison's head has and its base does not, with
-	// CompareWorktree's refusals (compare_commits.go).
-	CompareCommits(ctx context.Context, req CompareCommitsRequest) (CompareLog, error)
-	// CompareCommitBody returns one commit's message under its subject, which the list
-	// leaves out. ErrInvalidArgument for anything but a full sha; a sha that names no commit
-	// here is CompareCommitMessage.Error.
-	CompareCommitBody(ctx context.Context, req CompareCommitRequest) (CompareCommitMessage, error)
 }
 
 // GitChanges changes a project's repository at a user's request. It knows what git refuses,

@@ -1474,8 +1474,7 @@ declare module "@cf/view" {
    */
   export function Mermaid({ text, onSource, onDetails }: MermaidProps): import("react").JSX.Element;
   /**
-   * A ```mermaid fence in a `cf-markdown` document, as the app's File tab draws one
-   * (components/mermaid/MermaidFence): the diagram in a frame, and until it is drawn the code
+   * A ```mermaid fence in a `cf-markdown` document: the diagram in a frame, and until it is drawn the code
    * block it is. One that cannot be drawn stays the code block, with a line that says why; the
    * parser's whole message opens under it when the line is only its start.
    */
@@ -2626,7 +2625,7 @@ declare module "@cf/view" {
           },
           FileDiscarded | null
       ];
-      /** Hands the app what the user typed in the view's file and has not saved, the whole text. The app holds it in memory only, never on disk, until it is saved (file.write without text) or dropped (file.discard), or the app stops: the tab's dot, the question before the tab closes or the app restarts, and the app's own viewer, when the view is gone, all come from it. Only a plugin's view of a File tab hands it in, and only for that tab's file. Each hand-in answers with an etag for the next: one over an older etag is changed, as another tab or window handed in newer text; file.unsaved then has it. Unlike other actions, it needs no click or key press just before, so a view hands its text in again by itself when the app lost it: file.stat's unsaved turned false while its etag is still that of the version the text is typed over. A text that is the file's, as it was in the version that the text is typed over, holds nothing and drops what the view held; the answer then has the file's etag. The text may be up to 1 MiB, and the call carries that much however JSON escapes it. The result waits for the page's watches of file.stat. */
+      /** Hands the app what the user typed in the view's file and has not saved, the whole text. The app holds it in memory only, never on disk, until it is saved (file.write without text) or dropped (file.discard), or the app stops: the tab's dot, the question before the tab closes or the app restarts, and the view that opens the file next all come from it. Only a plugin's view of a File tab hands it in, and only for that tab's file. Each hand-in answers with an etag for the next: one over an older etag is changed, as another tab or window handed in newer text; file.unsaved then has it. Unlike other actions, it needs no click or key press just before, so a view hands its text in again by itself when the app lost it: file.stat's unsaved turned false while its etag is still that of the version the text is typed over. A text that is the file's, as it was in the version that the text is typed over, holds nothing and drops what the view held; the answer then has the file's etag. The text may be up to 1 MiB, and the call carries that much however JSON escapes it. The result waits for the page's watches of file.stat. */
       "file.edit": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -2659,9 +2658,9 @@ declare module "@cf/view" {
               base?: string;
               /** The line to go to, counted from 1. */
               line?: number;
-              /** The last line of a range that begins at line. The app's own viewer marks the first alone. */
+              /** The last line of a range that begins at line, which the file's view may mark. */
               endLine?: number;
-              /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
+              /** Open it to edit, at the line: the view of its File tab hears of it in its location. A file that may not be edited (file.stat's editable), such as a binary one or one in a temp folder, opens to read, and the page is not told. */
               edit?: boolean;
               /** How the tab shows an HTML file: rendered, the page that it makes; source, its text in the viewer chosen for files. A tab of the file that is open changes where it is, the page's own when it is the file's view, and rendered ends its being open to edit, but not a thread's request to edit it. Invalid for any file but .html and .htm, and with edit. */
               look?: FileLook;
@@ -5433,7 +5432,7 @@ declare module "@cf/view" {
       mode?: number;
       /** It is in a temp folder or was reached through one, where other programs may replace it. */
       outsideHome: boolean;
-      /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
+      /** It may be edited in its File tab: file.open with edit opens it there to edit. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
       editable: boolean;
       /** The user typed in it in the app's editor and has not saved: their text is held in memory until they save it or drop it. What it is, and how much, nobody but the user sees. A file that is not there can have it too. */
       unsaved: boolean;

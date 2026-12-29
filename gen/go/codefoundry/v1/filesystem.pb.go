@@ -583,12 +583,7 @@ type ReadFileRequest struct {
 	// Maximum bytes of contents. Zero means 1 MiB. A text file (a text MIME type and no
 	// NUL in the first 8 KiB) is always capped at 1 MiB whatever this asks; any other
 	// file (images, PDFs, archives) is read up to this, at most 32 MiB.
-	MaxBytes int64 `protobuf:"varint,3,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
-	// Read the end of a text file rather than its start (a log's newest lines): a file over
-	// the cap comes back from the first line that starts in its last max_bytes (at most
-	// 1 MiB), or, with no line break there, from its first whole UTF-8 character. A file
-	// within the cap, and anything that is not text, reads as without it.
-	Tail          bool `protobuf:"varint,4,opt,name=tail,proto3" json:"tail,omitempty"`
+	MaxBytes      int64 `protobuf:"varint,3,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -644,13 +639,6 @@ func (x *ReadFileRequest) GetMaxBytes() int64 {
 	return 0
 }
 
-func (x *ReadFileRequest) GetTail() bool {
-	if x != nil {
-		return x.Tail
-	}
-	return false
-}
-
 type ReadFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The first max_bytes of the file (zero: 1 MiB), at most 1 MiB for text and 32 MiB
@@ -683,12 +671,6 @@ type ReadFileResponse struct {
 	// the path leads to can change. The File tab offers no editing and no page gets the
 	// bridge.
 	OutsideHome bool `protobuf:"varint,12,opt,name=outside_home,json=outsideHome,proto3" json:"outside_home,omitempty"`
-	// A tail read left out the file's start: contents begin at offset, a line's start (or a
-	// character's, when no line break was in reach), and run to the end. truncated is then
-	// false. Like truncated, the File tab does not edit such a read.
-	TruncatedStart bool `protobuf:"varint,13,opt,name=truncated_start,json=truncatedStart,proto3" json:"truncated_start,omitempty"`
-	// The byte of the file contents begin at: 0 but with truncated_start.
-	Offset int64 `protobuf:"varint,14,opt,name=offset,proto3" json:"offset,omitempty"`
 	// A video or audio file (by its name): contents are empty and truncated false; binary,
 	// mime_type, size and modified_at are set. Stream it with StreamFile.
 	Media bool `protobuf:"varint,15,opt,name=media,proto3" json:"media,omitempty"`
@@ -811,20 +793,6 @@ func (x *ReadFileResponse) GetOutsideHome() bool {
 		return x.OutsideHome
 	}
 	return false
-}
-
-func (x *ReadFileResponse) GetTruncatedStart() bool {
-	if x != nil {
-		return x.TruncatedStart
-	}
-	return false
-}
-
-func (x *ReadFileResponse) GetOffset() int64 {
-	if x != nil {
-		return x.Offset
-	}
-	return 0
 }
 
 func (x *ReadFileResponse) GetMedia() bool {
@@ -1169,12 +1137,11 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\x0ecase_sensitive\x18\a \x01(\bR\rcaseSensitive\x12\x1d\n" +
 	"\n" +
 	"elapsed_ms\x18\b \x01(\x03R\telapsedMs\x12'\n" +
-	"\x0fincluded_capped\x18\t \x01(\bR\x0eincludedCapped\"q\n" +
+	"\x0fincluded_capped\x18\t \x01(\bR\x0eincludedCapped\"i\n" +
 	"\x0fReadFileRequest\x12\x19\n" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
-	"\tmax_bytes\x18\x03 \x01(\x03R\bmaxBytes\x12\x12\n" +
-	"\x04tail\x18\x04 \x01(\bR\x04tail\"\xce\x03\n" +
+	"\tmax_bytes\x18\x03 \x01(\x03R\bmaxBytesJ\x04\b\x04\x10\x05R\x04tail\"\xb2\x03\n" +
 	"\x10ReadFileResponse\x12\x1a\n" +
 	"\bcontents\x18\x01 \x01(\fR\bcontents\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1c\n" +
@@ -1189,11 +1156,9 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\treal_path\x18\n" +
 	" \x01(\tR\brealPath\x12\x12\n" +
 	"\x04mode\x18\v \x01(\rR\x04mode\x12!\n" +
-	"\foutside_home\x18\f \x01(\bR\voutsideHome\x12'\n" +
-	"\x0ftruncated_start\x18\r \x01(\bR\x0etruncatedStart\x12\x16\n" +
-	"\x06offset\x18\x0e \x01(\x03R\x06offset\x12\x14\n" +
+	"\foutside_home\x18\f \x01(\bR\voutsideHome\x12\x14\n" +
 	"\x05media\x18\x0f \x01(\bR\x05media\x12\x12\n" +
-	"\x04etag\x18\x10 \x01(\tR\x04etag\"b\n" +
+	"\x04etag\x18\x10 \x01(\tR\x04etagJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\x0ftruncated_startR\x06offset\"b\n" +
 	"\x12PreviewFileRequest\x12\x19\n" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +

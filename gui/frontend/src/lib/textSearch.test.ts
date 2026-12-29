@@ -88,7 +88,7 @@ describe("queryRegExp and matchRanges", () => {
   });
 });
 
-describe("findBarQuery: what the File tab's find bar takes over", () => {
+describe("findBarQuery: what the page's find bar takes over", () => {
   const q = (query: string, o: { wholeWord?: boolean; regex?: boolean } = {}) => ({ query, matchCase: false, wholeWord: o.wholeWord ?? false, regex: o.regex ?? false });
   it.each<[string, ReturnType<typeof q>, boolean, string | null]>([
     ["a plain literal", q("render"), false, "render"],

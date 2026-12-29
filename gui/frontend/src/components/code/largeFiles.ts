@@ -152,15 +152,3 @@ export function colourRows(rows: Rows, file: FileContents, done: FileContents): 
     if (from?.type === "element" && to?.type === "element") to.children = from.children;
   });
 }
-
-/**
- * Gives the pool its own copy of a file's rows, for the view that is about to edit the ones it
- * has: the editor numbers them again in place as lines come and go.
- */
-export function keepRows(file: FileContents): void {
-  const { cacheKey } = file;
-  const cached = largeFilePool().getFileResultCache(file);
-  if (!cached || cacheKey === undefined) return;
-  const code = cached.result.code.map((row) => (row.type === "element" ? { ...row, properties: { ...row.properties } } : row));
-  largeFilePool().inspectCaches().fileCache.set(cacheKey, { ...cached, result: { ...cached.result, code } });
-}

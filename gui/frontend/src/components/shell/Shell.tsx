@@ -4,7 +4,6 @@ import "@/shell/firstDraw";
 import { startSelectionBridge } from "@/stores/selectionBridge";
 import { startProjectsAskTidy } from "@/stores/projectsAsk";
 import { startFocusHistory } from "@/stores/focusHistory";
-import { startFileRequests } from "@/stores/fileRequestArrivals";
 import { useLayoutStore } from "@/stores/layout";
 import { useShellViewStore } from "@/stores/shellView";
 import { escapeLeaves, fullscreenOn, leaveFullscreen, promptEscapeLeaves } from "@/shell/fullscreen";
@@ -42,8 +41,6 @@ export function Shell() {
   // Composer drafts' text back from storage, kept there, dropped with the draft (shell/composerDrafts.ts).
   useEffect(() => (mode === "shell" ? startComposerDrafts() : undefined), [mode]);
   useEffect(() => (mode === "shell" ? startFocusHistory() : undefined), [mode]);
-  // A thread's request to edit a file: the caret on its line with --focus, else behind the editor in use.
-  useEffect(() => (mode === "shell" ? startFileRequests() : undefined), [mode]);
   // Escape leaves full screen when nothing before it took the key (a menu, a popover, the
   // floating composer collapsing, a terminal): this listener bubbles last, after the keymap's.
   // A prompt marks every Escape handled, so one typed there is taken first, in capture, unless

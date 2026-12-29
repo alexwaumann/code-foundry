@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { FileQuestion, Folder, Pencil, TriangleAlert } from "lucide-react";
 import { canEdit, readFile, type FileReadView } from "@/api/files";
-import { fileIconOf } from "@/components/code/fileKind";
+import { fileIconOf, formatSize } from "@/components/code/fileKind";
 import { FinderIcon } from "@/components/icons/AppIcon";
 import { HtmlPreview } from "@/components/page/HtmlPreview";
 import { Button } from "@/components/ui/button";
@@ -10,18 +10,18 @@ import { FileActions, FileHeader, HeaderAction, HeaderMeta, ModeSwitch } from "@
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
 import { useDebounced, useFileChanges, useOnWindowVisible, useTabRead, useWorktreeChanges } from "@/components/viewer/useTabRead";
 import { dirPart, fileName, relativeTo, resolvePath } from "@/lib/filePath";
+import { useNow } from "@/lib/clock";
 import { tildify } from "@/lib/path";
+import { ago } from "@/lib/pr/model";
 import { setTabParams } from "@/shell/host";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { fileTab, withLook, type FileTarget } from "@/surfaces/fileTarget";
 import { findMissing } from "./findMissing";
-import { savedMeta } from "./previews/meta";
-import { SOURCE } from "./previews/types";
 
 const GONE_TOO = { gone: true } as const;
 const LOOKS = [
   { value: "rendered", label: "Rendered" },
-  { value: SOURCE.id, label: SOURCE.label },
+  { value: "source", label: "Source" },
 ];
 
 /**
@@ -31,15 +31,15 @@ const LOOKS = [
  * for File tabs, as it is a page that acts for a thread. Its Source is that view's (FileView), and
  * so is every edit: Source in the switch hands this tab to it (FileTarget.look), as do the pencil
  * (the tab opened to edit), and, until a look is picked, a line to show, a request to edit the file
- * and text of it that Code Foundry holds. Read again as FileTab
- * is (useTabRead): the page loads again when the file's text changes, and on Refresh.
+ * and text of it that Code Foundry holds. Read through useTabRead: the page loads again when the
+ * file's text changes, and on Refresh.
  */
 export function HtmlFile({ target, held }: { target: FileTarget; held: string | null }) {
   const { project, base, path, line, page } = target;
   const key = `${base}\u0000${path}`;
   const panelKey = usePanelKey();
   const tabId = fileTab(target).id;
-  // A path not found at base is looked for once in the checkout, as FileTab does.
+  // A path not found at base is looked for once in the checkout, as a page's path is (pagePath.ts).
   const found = useRef<{ key: string; path: string | null } | null>(null);
   const read = useTabRead<FileReadView>(key, async (signal) => {
     const tried = found.current?.key === key ? found.current : null;
@@ -88,13 +88,13 @@ export function HtmlFile({ target, held }: { target: FileTarget; held: string | 
             options={LOOKS}
             value="rendered"
             onChange={(m) => {
-              if (m === SOURCE.id) setTabParams(panelKey, tabId, withLook("source"));
+              if (m === "source") setTabParams(panelKey, tabId, withLook("source"));
             }}
             label="Show as"
             testId="file-mode"
           />
         )}
-        {shown && <HeaderMeta testId="file-meta">{savedMeta({ file, path: abs })}</HeaderMeta>}
+        {shown && <HeaderMeta testId="file-meta"><SavedAgo ms={file.modifiedAtMs} />{file.modifiedAtMs !== null && " · "}{formatSize(file.size)}</HeaderMeta>}
       </FileHeader>
       {held && <NoticeBar testId="file-held">{held}</NoticeBar>}
       {file && read.error && <NoticeBar testId="file-refresh-error">Refresh failed: {read.error}</NoticeBar>}
@@ -138,4 +138,10 @@ function HtmlBody({ file, error, reload, abs, name, place, page, refreshes }: { 
       </FileEmptyState>
     );
   return <HtmlPreview path={abs} text={file.text ?? ""} name={name} page={page} reloads={refreshes} />;
+}
+
+/** "saved 2m ago" in the meta; nothing when the time is not known. */
+function SavedAgo({ ms }: { ms: number | null }) {
+  const now = useNow(30_000);
+  return ms === null ? null : <>saved {ago(ms, now)}</>;
 }

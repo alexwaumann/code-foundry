@@ -1,7 +1,7 @@
 /**
  * The text the user typed in a File tab and has not saved, which the daemon holds in memory so
- * that it outlives this window (internal/command commands_file_unsaved.go): handed in, read back,
- * saved and dropped by the user's window alone. The text is never logged, put in an error or kept
+ * that it outlives this window (internal/command commands_file_unsaved.go): what the window hands
+ * in again of a page's text, lists, saves and drops with its own rights. The text is never logged, put in an error or kept
  * in the browser's storage: an edited file is often a secret.
  */
 import { ConnectError } from "@connectrpc/connect";
@@ -52,12 +52,6 @@ export function isChanged(err: unknown): boolean {
 
 // Each takes the window's context: the daemon lets in only a call of the app's own controls.
 
-/** file.edit: hands `text` in, typed over `etag` (the last hand-in's, or the file's for a first one). Gives the text's etag. */
-export async function handInText(ctx: UiContextView, path: string, text: string, etag: string, conn: DaemonConnection = daemon): Promise<string> {
-  const res = await invokeCommand("file.edit", ctx, { path, text, etag }, conn);
-  return (JSON.parse(res.resultJson) as { etag: string }).etag;
-}
-
 /**
  * file.edit of the text a page typed (`base`: what a relative path is under, "" for none), typed
  * over `etag` ("" for a file that was not there). Gives the text's etag, and where the file's
@@ -73,12 +67,6 @@ export async function handInPageText(ctx: UiContextView, file: { path: string; b
 export async function dropText(ctx: UiContextView, path: string, etag: string | null, conn: DaemonConnection = daemon): Promise<boolean> {
   const res = await invokeCommand("file.discard", ctx, etag ? { path, etag } : { path }, conn);
   return (JSON.parse(res.resultJson) as { discarded: boolean }).discarded;
-}
-
-/** file.unsaved with a path: that file's text; null when none is held. */
-export async function readText(ctx: UiContextView, path: string, conn: DaemonConnection = daemon): Promise<UnsavedFile | null> {
-  const res = await invokeCommand("file.unsaved", ctx, { path }, conn);
-  return (JSON.parse(res.resultJson) as { files: UnsavedFile[] }).files[0] ?? null;
 }
 
 /** file.unsaved: every file with unsaved text, without the texts. */

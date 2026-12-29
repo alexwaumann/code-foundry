@@ -9,7 +9,7 @@
  *   POST /__mock/fs/link?path=…&real=…    (ReadFile says a link leads from the path to real; reset forgets it)
  *   GET  /__mock/fs/text?path=…           ({ text }: a file's contents on disk, null when absent)
  *   POST /__mock/fs/log?path=…&bytes=N    (a generated log of N bytes at path, default
- *                                          ~/src/code-foundry/logs/big.log and 3 MiB: the tail read's)
+ *                                          ~/src/code-foundry/logs/big.log and 3 MiB: a page's tail read's)
  *
  * Video and audio (docs/media/clip.mp4, docs/media/tone.m4a, from mock/media/) read as media
  * with no bytes and stream from GET /media/<grant>/<name> (StreamFile; mock/media.ts).
@@ -27,7 +27,7 @@ import { goQuote } from "./invoke";
 import type { MockGrant } from "./fileGrants";
 import { checkPageRead, cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, keptFromThreads, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { WELCOME_PAGE } from "./pages";
-import { mockLog, tailOf } from "./media";
+import { mockLog } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
 import { MERMAID_FILES } from "./mermaid";
 import { DAEMON_LOG, TEST_RUN } from "./logs";
@@ -1035,8 +1035,8 @@ export class MockFiles {
     return { data: e.data, mime, modifiedAt: e.modifiedAt ?? FIXTURE_MTIME };
   }
 
-  /** FilesystemService.ReadFile (fsx.ReadFile): ReadTail with `tail`. */
-  readFile(baseDir: string, path: string, maxBytes: bigint, tail = false): ReadInit {
+  /** FilesystemService.ReadFile (fsx.ReadFile). */
+  readFile(baseDir: string, path: string, maxBytes: bigint): ReadInit {
     if (maxBytes < 0n) throw invalidArg(`max_bytes ${String(maxBytes)} is negative`);
     const abs = resolveReadPath(baseDir, path);
     // EvalSymlinks: a parent that is a file is no "not found" but a failed read.
@@ -1070,10 +1070,6 @@ export class MockFiles {
     // Zero is 1 MiB; text never more than 1 MiB, anything else up to 32 MiB.
     const asked = maxBytes === 0n ? TEXT_MAX : maxBytes > BigInt(READ_MAX) ? READ_MAX : Number(maxBytes);
     const limit = Math.min(asked, binary ? READ_MAX : TEXT_MAX);
-    if (tail && !binary && size > limit) {
-      const t = tailOf(e.data, limit);
-      return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: mime, modifiedAt, etag };
-    }
     return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary, mimeType: mime, modifiedAt, etag };
   }
 
@@ -1154,7 +1150,7 @@ export class MockFiles {
     if ((f.mimeType ?? "").startsWith("image/")) why = "is an image, which the File tab shows but does not edit";
     else if (f.media) why = "is a video or audio file, which the File tab plays but does not edit";
     else if (f.binary) why = "is a binary file, which the File tab does not edit";
-    else if (f.truncated || f.truncatedStart) why = "is over 1 MiB, the most the File tab edits";
+    else if (f.truncated) why = "is over 1 MiB, the most the File tab edits";
     else if (contents[0] === 0xef && contents[1] === 0xbb && contents[2] === 0xbf) why = "starts with a byte order mark, which saving would drop";
     else {
       try {

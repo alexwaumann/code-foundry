@@ -5,9 +5,9 @@
  * them, though: what was typed a moment ago and is not handed in yet, a page's that is behind
  * another tab's newer text, and a page's that the daemon has not taken since it went. So the
  * window tells the host whether it has such text (gui/quit.go), and the host asks it first while
- * it does. Then, as before a close: every page with such text hands it in at once, and so does a
- * File tab of the window's own, the window waits for them up to HAND_IN_WAIT_MS, and asks about
- * each text that is still only here; Keep editing keeps the window. The composer drafts are written
+ * it does. Then, as before a close: every page with such text hands it in at once, the window
+ * waits for them up to HAND_IN_WAIT_MS, and asks about each text that is still only here; Keep
+ * editing keeps the window. The composer drafts are written
  * then too: a quit runs no pagehide, so the 250 ms after a key would otherwise be lost.
  *
  * A log out, a restart or a shutdown of the Mac ends the daemon too, and the text it holds with it:
@@ -21,7 +21,7 @@ import { onQuit, quitFront, setQuitAsks, type QuitEnds } from "@/api/app";
 import { tildify } from "@/lib/path";
 import { draftsUnwritten, onDraftsUnwritten, saveComposerDrafts } from "@/shell/composerDrafts";
 import { requestConfirm } from "./confirm";
-import { flushUnsaved, handInPageTexts, heldFiles, heldKnown, onWindowOnlyTexts, readHeld, useFileEditStore, windowOnlyTexts } from "./fileEdit";
+import { handInPageTexts, heldFiles, heldKnown, onWindowOnlyTexts, readHeld, useFileEditStore, windowOnlyTexts } from "./fileEdit";
 import { useHealthStore } from "./health";
 import { useLayoutStore } from "./layout";
 import { HAND_IN_WAIT_MS, anyUnheld, confirmDropUnheld, handInFirst, isUnheld, onUnheldChange } from "./pageUnheld";
@@ -63,7 +63,7 @@ async function handInAll(): Promise<Map<string, OwnText>> {
   const late = after(HAND_IN_WAIT_MS);
   const [still] = await Promise.all([
     handInFirst(tabs.map((t) => t.id)),
-    Promise.race([Promise.all([flushUnsaved(), handInPageTexts()]), late.done]),
+    Promise.race([handInPageTexts(), late.done]),
     // After the attachments still being staged, at most as long: then written whatever is left.
     saveComposerDrafts(HAND_IN_WAIT_MS),
   ]);

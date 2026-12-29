@@ -68,7 +68,7 @@ func notEditable(f FileContents) string {
 		return "is a video or audio file, which the File tab plays but does not edit"
 	case f.Binary:
 		return "is a binary file, which the File tab does not edit"
-	case f.Truncated || f.TruncatedStart:
+	case f.Truncated:
 		return "is over 1 MiB, the most the File tab edits"
 	case bytes.HasPrefix(f.Contents, byteOrderMark):
 		return "starts with a byte order mark, which saving would drop"

@@ -1,18 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, openApp, openThreadChanges, originalFileViews, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { CF, openApp, openThreadChanges, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
-import { activeOfKind, paneWith } from "./shell-surfaces";
+import { paneWith } from "./shell-surfaces";
 
 /**
- * The File tabs against the mock daemon's files (mock/files.ts), opened beside a thread's Diff
- * tab, for what only a browser shows: @pierre/diffs marking a line (scrolled into view), the HTML
- * sandbox's interactive page, images decoding, pdf.js drawing a PDF's pages. Their headers, states
- * and choices are src/components/files/*.test.tsx's.
+ * An HTML file in a File tab shown Rendered, which is the app's own page, against the mock daemon's
+ * files (mock/files.ts), opened beside a thread's Diff tab, for what only a browser shows: the
+ * sandbox's interactive page and what WebKit's opaque frame lets it do. What the File Viewer draws
+ * is bundled-file-viewer*.spec.ts's; which tab goes to which body is src/components/files/FileView.test.tsx's.
  */
 
 /** The pane of the thread's linked tabs, beside its own. */
 const panel = (page: Page) => paneWith(page, "diff");
-const activeTab = (page: Page) => panel(page).getByTestId("shell-tab-strip").locator('[role="tab"][aria-selected="true"]');
 const file = (page: Page) => page.getByTestId("file-tab");
 
 /** Opens a thread's tab and its own Diff tab, linked to it (the card's Changes row). */
@@ -26,44 +25,21 @@ async function worktreeTab(page: Page, threadId: string): Promise<void> {
  * Opens a File tab linked to the current thread the way path chips do (stores/filePanel.ts):
  * beside its diff, shown. A chip is in the conversation, so the thread's pane has the focus.
  */
-async function openFile(page: Page, path: string, line?: number): Promise<void> {
+async function openFile(page: Page, path: string): Promise<void> {
   await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').click();
-  const target = JSON.stringify({ project: "repo-cf", base: CF, path, ...(line ? { line } : {}) });
+  const target = JSON.stringify({ project: "repo-cf", base: CF, path });
   await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${target}))`);
 }
 
 test.beforeEach(async () => {
   await resetMock();
-  await originalFileViews();
   // A spec about thread tabs: a reset is a new home, on Panes.
   await threadsOpenAsTabs();
 });
 
-// Rendered ↔ Source, the meta, the wrap toggle and the remembered mode: src/components/files/FileTab.test.tsx;
-// the File and Diff entries: src/surfaces/files.test.ts. Left here: a local image decoding, and the library
-// marking the line. The Diff tab is the Diff Viewer's (bundled-diff-viewer.spec.ts).
-test("a markdown image decodes; Source marks the line the tab was opened at", async ({ page }) => {
+test("the HTML sandbox runs its page", async ({ page }) => {
   await openApp(page);
   await worktreeTab(page, "s-1");
-  await openFile(page, "README.md", 3);
-  await expect(activeOfKind(page, "file")).toHaveCount(1);
-  await expect(file(page).getByTestId("file-markdown").getByTestId("md-local-image")).toHaveJSProperty("naturalWidth", 2);
-  await file(page).getByTestId("file-mode-source").click();
-  await expect(file(page).getByTestId("file-code").locator('[data-line="3"][data-selected-line]').first()).toBeVisible();
-});
-
-// The meta lines, the same tab for another line, the HTML frame's attributes and footer, the binary, folder and
-// truncated notices: src/components/files/FileTab.test.tsx and HtmlPreview.test.tsx. Left here: the line scrolled
-// into view, the interactive sandboxed page, and an image decoding.
-test("a TypeScript file at a line scrolls to it; the HTML sandbox runs its page; an image decodes", async ({ page }) => {
-  await openApp(page);
-  await worktreeTab(page, "s-1");
-
-  await openFile(page, "src/app.ts", 43);
-  await expect(activeTab(page)).toHaveText("app.ts");
-  const marked = file(page).getByTestId("file-code").locator('[data-line="43"][data-selected-line]').first();
-  await expect(marked).toBeVisible();
-  await expect(marked).toBeInViewport();
 
   await openFile(page, "docs/preview.html");
   await expect(file(page)).toHaveAttribute("data-mode", "rendered");
@@ -83,11 +59,6 @@ test("a TypeScript file at a line scrolls to it; the HTML sandbox runs its page;
   await inner.locator("#sibling").click();
   await expect(inner.locator("img")).toHaveJSProperty("naturalWidth", 2);
   await expect(inner.locator("#count")).toHaveCount(0);
-  await file(page).getByTestId("file-mode-source").click();
-  await expect(file(page).getByTestId("file-code")).toBeVisible();
-
-  await openFile(page, "docs/logo.png");
-  await expect(file(page).getByTestId("file-image").locator("img")).toHaveJSProperty("naturalWidth", 2);
 });
 
 // What only WebKit's opaque frame shows: the page's own empty hash, though the frame carries its
@@ -107,32 +78,3 @@ test("an HTML page in a File tab sees its own hash and keeps storage in memory, 
   expect(kept).toEqual(["[1]", "2", false]);
   await expect(file(page).getByTestId("file-html-footer").getByTestId("page-errors")).toHaveText("1");
 });
-
-// The PDF and image meta, no mode or wrap for a PDF, and the too-large states: src/components/files/FileTab.test.tsx.
-// Left here: pdf.js counting and drawing the pages, the page column filling the tab and scrolling, and a 1.5 MB
-// image coming back whole (the tab's 32 MiB read through the daemon) and decoding.
-test("a PDF shows its pages; a 1.5 MB image comes back whole", async ({ page }) => {
-  await openApp(page);
-  await worktreeTab(page, "s-1");
-
-  // docs/spec.pdf is 1.2 MB: whole only because the tab asks for 32 MiB (pdf.js cannot open a cut PDF).
-  await openFile(page, "docs/spec.pdf");
-  await expect(activeTab(page)).toHaveText("spec.pdf");
-  const pdf = file(page).getByTestId("file-pdf");
-  await expect(pdf.getByTestId("pdf-pages")).toHaveAttribute("data-pages", "3");
-  await expect(pdf.getByTestId("pdf-page")).toHaveCount(3);
-  await expect(pdf.locator('[data-testid="pdf-page"][data-page="1"]')).toHaveAttribute("data-rendered", "true");
-  const canvas = pdf.locator('[data-testid="pdf-page"][data-page="1"] canvas');
-  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(0);
-  // The column fills the tab body and scrolls inside it.
-  const [tab, column] = await Promise.all([file(page).boundingBox(), pdf.getByTestId("pdf-pages").boundingBox()]);
-  expect(Math.abs((column?.y ?? 0) + (column?.height ?? 0) - ((tab?.y ?? 0) + (tab?.height ?? 0)))).toBeLessThanOrEqual(1);
-  expect(await pdf.getByTestId("pdf-pages").evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-
-  await openFile(page, "docs/photo.png");
-  await expect(file(page).getByTestId("file-image").locator("img")).toHaveJSProperty("naturalWidth", 2);
-});
-
-// A missing file, Retry, the re-read when the worktree changes and Refresh: src/components/files/FileTab.test.tsx.
-
-// A path missing at the checkout opening the one file that ends with it, two candidates staying not found: src/components/files/FileTab.test.tsx ("a path not found at the checkout opens the one file…", "a path in two places…"); the line marked is the tests above.

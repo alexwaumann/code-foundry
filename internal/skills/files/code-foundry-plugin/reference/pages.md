@@ -314,8 +314,8 @@ lines. For a long list give `VirtualList` `getText(id, index)`, the text a row s
 a list of your own that draws some of its items, use `view.onFind` ([find](views.md#find-in-a-page)).
 A search field of your own is ordinary UI beside it.
 
-A live page fills the tab. Right-click its tab for **Plugin details** or
-**Switch to Original** in a provider tab. Code Foundry owns those actions
+A live page fills the tab. Right-click its tab for **Plugin details**, or
+**Switch to Built-in** in a view you provide. Code Foundry owns those actions
 and Close.
 
 To add to the tab menu, see [tab menu actions](navigation.md#tab-menu-actions).

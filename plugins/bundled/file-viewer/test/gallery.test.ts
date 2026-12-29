@@ -2,8 +2,6 @@ import { describe, expect, mock, test } from "bun:test";
 import { followNav, framesNear, moveNav, openIndex, singleKey, startNav, stripScroll } from "../src/galleryMoves";
 import { FAILED_READ, ImageFailure, refused, ThumbStore, thumbMime, thumbSize } from "../src/thumbs";
 
-// The app's own gallery's tests (gui/frontend/src/components/gallery), for the page's copy of it.
-
 const path = (n: number) => `/tmp/${String(n)}.png`;
 
 /** A store whose loads the test answers, by path. */

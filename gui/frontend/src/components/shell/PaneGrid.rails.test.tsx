@@ -7,7 +7,6 @@ import { tooltipText } from "@/test/tooltip";
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
 vi.mock("@/components/plugin/DefaultView", () => ({ DefaultView: ({ view, children }: { view: string; children?: React.ReactNode }) => children ?? <div data-testid="body" data-body={view} /> }));
 vi.mock("@/components/diff/DiffView", () => ({ DiffView: ({ tabId }: { tabId: string }) => <div data-testid="body" data-body={`diff:${tabId}`} /> }));
-vi.mock("@/components/files/FileTab", () => ({ FileTab: () => <div data-testid="body" data-body="file" /> }));
 vi.mock("@/shell/viewport", () => ({ reportViewport: () => undefined, resendViewport: () => undefined }));
 const focusedTabs: string[] = [];
 const focusedPanes: string[] = [];

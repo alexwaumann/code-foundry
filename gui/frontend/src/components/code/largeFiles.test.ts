@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdLargeFile, isLargeFile, keepRows, LARGE_FILE, largeFile, largeFileHighlighted, largeFilePool } from "./largeFiles";
+import { holdLargeFile, isLargeFile, LARGE_FILE, largeFile } from "./largeFiles";
 
 const lines = (characters: number, each: number) => Array.from({ length: Math.ceil(characters / each) }, () => "x".repeat(each)).join("\n");
 
@@ -39,19 +39,5 @@ describe("largeFile", () => {
     release[1]?.();
     others();
     expect(open()).not.toBe(file);
-  });
-});
-
-describe("the pool", () => {
-  it("keeps rows of its own when an editor takes a view's", async () => {
-    const file = largeFile({ name: "rows.ts", contents: "let a = 1;\nlet b = 2;" });
-    const release = holdLargeFile(file);
-    await largeFileHighlighted(file);
-    const taken = largeFilePool().getFileResultCache(file)?.result.code ?? [];
-    keepRows(file);
-    for (const row of taken) if (row.type === "element") row.properties["data-line"] = 99;
-    const kept = largeFilePool().getFileResultCache(file)?.result.code ?? [];
-    expect(kept.map((row) => row.type === "element" && row.properties["data-line"])).toEqual([1, 2]);
-    release();
   });
 });

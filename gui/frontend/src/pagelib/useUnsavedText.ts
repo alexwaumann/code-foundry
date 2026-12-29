@@ -5,7 +5,7 @@ import type { FileTarget, FileWritten, UnsavedText } from "./operations";
 import type { PageResult } from "./result";
 import type { FileState, FileText } from "./useFile";
 
-/** How long typing rests before the text is handed in, as in the app's own editor. */
+/** How long typing rests before the text is handed in. */
 const HAND_IN_MS = 300;
 
 export interface UnsavedTextOptions {

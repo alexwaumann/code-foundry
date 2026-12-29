@@ -167,10 +167,9 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
 ```
 
 - `line` counts from 1. `endLine` needs a `line`.
-- `edit` starts the app's own editor. Use it in place of one of your own: it saves, and asks
-  before it overwrites a change made meanwhile. With `line` the caret goes there, and your page
-  comes back at the reader's place, not at that line. Show an Edit button
-  only when "file.stat" has `editable: true`: any other file opens in the viewer and you are not
+- `edit` opens the file to edit in its File tab: the view chosen for files gets `edit` in its
+  location, at `line`, and the built-in viewer opens its editor there. Show an Edit button
+  only when "file.stat" has `editable: true`: any other file opens to read and you are not
   told.
 - `look` is for an HTML file: `"rendered"` shows the page that it makes, as the app runs it, and
   `"source"` its text in the viewer chosen for files. A tab of the file that is open changes where
@@ -240,9 +239,9 @@ exportButton.onclick = async () => {
 ## Editing in a File tab
 
 A view of the role "file" that edits its file hands what the user types to Code Foundry, as
-the app's own editor does. It is held in memory only, so a view that is unloaded or crashes,
+the built-in viewer does. It is held in memory only, so a view that is unloaded or crashes,
 or that the user turns off, loses nothing but what was typed after the last hand-in: the tab's
-dot, the question before a close or a restart, and the app's own viewer have it. It is the user's, and often a secret, so these
+dot, the question before a close or a restart, and the view that opens the file next have it. It is the user's, and often a secret, so these
 take only the file of the view's own tab, the path in its model. Any other is `invalid`.
 
 | Operation | Arguments | Data |

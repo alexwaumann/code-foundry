@@ -1,5 +1,5 @@
 /**
- * A fake of the daemon's unsaved text for tests of the File tab's edit store: `@/api/unsaved` with
+ * A fake of the daemon's unsaved text for tests of the window's unsaved-text store: `@/api/unsaved` with
  * the mock daemon's own store (mock/unsaved.ts MockUnsaved) behind file.edit, file.discard and
  * file.unsaved, and file.write without text saving through `write`, a write of the disk that the
  * test answers, so that a test says what the disk did as it always has. Its etags are a version's
@@ -113,13 +113,14 @@ function up(): void {
   if (fakeDaemon.down) throw new TypeError("Load failed");
 }
 
-function fileOf(t: UnsavedText, text: boolean): UnsavedFile {
-  return { path: t.path, asked: t.asked, etag: t.etag, base: t.base, size: t.text.length, ...(text && { text: t.text }) };
+function fileOf(t: UnsavedText): UnsavedFile {
+  return { path: t.path, asked: t.asked, etag: t.etag, base: t.base, size: t.text.length };
 }
 
 /** The real `@/api/unsaved` with the daemon's side answered by the fake. */
 export function fakeUnsavedApi(real: UnsavedApi, write: FakeWrite, tell: FakeTell = () => Promise.resolve()): UnsavedApi {
-  const handInText: UnsavedApi["handInText"] = (_ctx, path, text, etag) => {
+  // A page's file is named as the page named it; these tests name it whole.
+  const handInPageText: UnsavedApi["handInPageText"] = (_ctx, { path }, text, etag) => {
     up();
     const t = fakeUnsaved.edit(path, path, text, etag);
     if (t === "behind") return Promise.reject(changedError(`newer unsaved text of ${path} is held, from another tab or window: this text was not taken`));
@@ -130,27 +131,20 @@ export function fakeUnsavedApi(real: UnsavedApi, write: FakeWrite, tell: FakeTel
       fakeDaemon.lose -= 1;
       return Promise.reject(new TypeError("Load failed"));
     }
-    return Promise.resolve(t.etag);
+    return Promise.resolve({ etag: t.etag, path });
   };
   return {
     ...real,
-    handInText,
-    // A page's file is named as the page named it; these tests name it whole.
-    handInPageText: (ctx, file, text, etag) => handInText(ctx, file.path, text, etag).then((now) => ({ etag: now, path: file.path })),
+    handInPageText,
     dropText: (_ctx, path, etag) => {
       up();
       const r = fakeUnsaved.discard(path, etag ?? "");
       if (r === "behind") return Promise.reject(changedError(`newer unsaved text of ${path} was handed in since, from another tab or window: nothing was dropped`));
       return Promise.resolve(r);
     },
-    readText: (_ctx, path) => {
-      up();
-      const t = fakeUnsaved.get(path);
-      return Promise.resolve(t ? fileOf(t, true) : null);
-    },
     listUnsaved: () => {
       up();
-      return Promise.resolve(fakeUnsaved.list().map((t) => fileOf(t, false)));
+      return Promise.resolve(fakeUnsaved.list().map((t) => fileOf(t)));
     },
     saveText: async (_ctx, path, opts) => {
       up();

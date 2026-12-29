@@ -21,8 +21,8 @@ export function layoutKindOf(kind: string): string {
 
 /**
  * A layout tab as the panel surfaces read it. A File tab keeps the id the old side panel gave
- * it, its path alone (shell/tabs.ts tabId, surfaces/fileTarget.ts fileTab): its edit session,
- * a thread's request and the unsaved dot address it by that id, and the host finds a layout tab by
+ * it, its path alone (shell/tabs.ts tabId, surfaces/fileTarget.ts fileTab): the question before
+ * it closes, a thread's request and the unsaved dot address it by that id, and the host finds a layout tab by
  * it too (hostShell.ts findShellTab). Every other kind is known by its layout id.
  */
 export function seamTab(tab: Pick<TabEntry, "id" | "kind" | "title" | "name" | "params">, fallbackTitle = ""): Tab {

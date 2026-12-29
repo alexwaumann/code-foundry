@@ -34,7 +34,7 @@ import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
 import { changeShared } from "./sharedPreferences";
 import { DefaultView } from "./DefaultView";
-import { GalleryView } from "@/components/gallery/GalleryView";
+import { GalleryView } from "@/components/files/GalleryView";
 import { useSettingsStore } from "@/stores/settings";
 import { listSetting } from "@/lib/settingList";
 
@@ -582,49 +582,39 @@ describe("custom plugin pages", () => {
       view.unmount();
     });
 
-    it("keeps the original it replaced one switch away in the tab menu, while the app has it", async () => {
+    it("has nothing to switch to in the tab menu: no view of the app's is under it", async () => {
       enable();
       setPlugins([views, replacement]);
       choose("");
       const view = open();
       await tick();
       await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      const first = mount();
+      mount();
       expect(screen.queryByText(original)).toBeNull();
-      chooseTabItem("host-pr", "Switch to Original");
-      expect(messages).toContainEqual({ type: "close", id: first });
-      expect(screen.getByText(original)).toBeTruthy();
-      chooseTabItem("host-pr", "Switch to Built-in");
-      expect(screen.queryByText(original)).toBeNull();
-      expect(mount()).not.toBe(first);
+      expect(() => { chooseTabItem("host-pr", "Switch to Original"); }).toThrow();
+      expect(() => { chooseTabItem("host-pr", "Switch to Built-in"); }).toThrow();
       view.unmount();
-      // Without it, or behind a chosen plugin, there is nothing to switch to.
-      const bare = render(<DefaultView view="pr" target="pr:owner/repo#42" tabId="host-bare">{null}</DefaultView>);
-      await tick();
-      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
-      expect(() => { chooseTabItem("host-bare", "Switch to Original"); }).toThrow();
-      bare.unmount();
     });
 
-    it("has the page hand in what was typed a moment ago before it switches to the original", async () => {
+    it("has a replacement's page hand in what was typed a moment ago before it switches to the built-in", async () => {
       enable();
       setPlugins([views, replacement]);
-      choose("");
+      choose(review.kind);
       const view = open();
       await tick();
-      await send({ ...builtInLive }, { ...update(1), instance: builtInLive.instance });
+      await send({ ...replacementLive }, { ...update(1), instance: replacementLive.instance });
       const first = mount();
       receive(first, { type: "cf:view:ready" });
       receive(first, { type: "cf:view:unheld", on: true });
       expect(isUnheld("host-pr")).toBe(true);
       const asked = () => messages.flatMap(m => m.type === "post" && (m.data as { type?: string } | undefined)?.type === "cf:view:handIn" ? [m.data as { id: number }] : []);
-      chooseTabItem("host-pr", "Switch to Original");
+      chooseTabItem("host-pr", "Switch to Built-in");
       await waitFor(() => { expect(asked()).toHaveLength(1); });
       // The page stays until it answers.
-      expect(screen.queryByText(original)).toBeNull();
+      expect(messages).not.toContainEqual({ type: "close", id: first });
       receive(first, { type: "cf:view:handedIn", id: asked()[0]?.id, held: true });
-      await waitFor(() => { expect(screen.getByText(original)).toBeTruthy(); });
-      expect(messages).toContainEqual({ type: "close", id: first });
+      await waitFor(() => { expect(messages).toContainEqual({ type: "close", id: first }); });
+      expect(watching()).toEqual(["detail", "review"]);
       expect(useConfirmStore.getState().pending).toBeNull();
       view.unmount();
     });

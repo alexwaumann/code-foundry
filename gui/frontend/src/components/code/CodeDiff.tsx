@@ -4,7 +4,6 @@ import type { DiffHunksRenderer, SelectedLineRange } from "@pierre/diffs";
 import { useCodeTheme } from "@/lib/codeTheme";
 import { cn } from "@/lib/utils";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "@/pagelib/code/slotTheme";
-import { useCodeViewStore, type DiffStyle } from "@/stores/codeView";
 import { diffPool } from "./diffs";
 import { useCodeHost } from "./useCodeHost";
 import { useKeptSelection } from "./useKeptSelection";
@@ -25,9 +24,9 @@ export interface CodeDiffInput {
 }
 
 export interface CodeDiffProps extends CodeDiffInput {
-  /** The codeView store's choice when unset. */
-  diffStyle?: DiffStyle;
-  /** Long lines wrap instead of scrolling; the codeView store's choice when unset. */
+  /** Unified unless set. */
+  diffStyle?: "unified" | "split";
+  /** Long lines wrap instead of scrolling; off unless set. */
   wrap?: boolean;
   /** Line numbers in the gutter (on by default; off for snippets whose place in the file is unknown). */
   lineNumbers?: boolean;
@@ -39,10 +38,8 @@ type Options = FileDiffOptions<undefined, undefined>;
 /** The house options every diff shares; the rest are the library's defaults (word-alt inline diff, line-info separators). */
 function useDiffOptions({ diffStyle, wrap, lineNumbers = true, loadDiffFiles, selection }: CodeDiffProps, onPostRender: NonNullable<Options["onPostRender"]>): Options {
   const { themeType } = useCodeTheme();
-  const store = useCodeViewStore((s) => s.diffStyle);
-  const storeWrap = useCodeViewStore((s) => s.wrap);
-  const style = diffStyle ?? store;
-  const overflow = (wrap ?? storeWrap) ? "wrap" : "scroll";
+  const style = diffStyle ?? "unified";
+  const overflow = wrap ? "wrap" : "scroll";
   const select = selection?.select;
   return useMemo(
     (): Options => ({
@@ -66,7 +63,7 @@ function useDiffOptions({ diffStyle, wrap, lineNumbers = true, loadDiffFiles, se
 /**
  * A diff on @pierre/diffs with the house options: the app theme (pagelib/code/slotTheme), no
  * file header (callers draw their own), bars, word-level inline changes, line numbers on,
- * unified/split and wrap from the codeView store unless a prop fixes them. One too large to
+ * unified and scrolled unless a prop says otherwise. One too large to
  * highlight in one go shows its text first and its colours when they are ready
  * (pagelib/code/diffPool.ts).
  */

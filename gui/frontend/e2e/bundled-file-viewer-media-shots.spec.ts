@@ -1,15 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
- * SHOTS=<dir>: video and audio in the app's own File tab and in the bundled file viewer's player,
- * side by side, in both schemes. What they do is in bundled-file-viewer-media.spec.ts.
+ * SHOTS=<dir>: video and audio in the bundled file viewer's player, in both schemes. What they do
+ * is in bundled-file-viewer-media.spec.ts.
  */
-const FILES: Record<string, { original: string; plugin: string }> = {
-  "clip.mp4": { original: "[data-testid=media-controls]", plugin: ".controls" },
-  "tone.m4a": { original: "[data-testid=media-controls]", plugin: ".controls" },
-  "broken.webm": { original: "[data-testid=file-media-unplayable]", plugin: "[role=status]" },
+const FILES: Record<string, { plugin: string }> = {
+  "clip.mp4": { plugin: ".controls" },
+  "tone.m4a": { plugin: ".controls" },
+  "broken.webm": { plugin: "[role=status]" },
 };
 const viewer = (page: Page) => page.frameLocator(SHOWN_PAGE);
 
@@ -22,22 +22,6 @@ for (const scheme of ["dark", "light"] as const) {
     test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
     test.skip(!process.env.SHOTS, "SHOTS=<dir>");
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
-
-    test("the original", async ({ page }) => {
-      await originalFileViews();
-      await mockPost("thread?state=idle"); // s-r1, in the project
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      for (const [name, { original }] of Object.entries(FILES)) {
-        expect(await invokeAs("s-r1", "file.open", { path: `${CF}/docs/media/${name}` })).toMatchObject({ ok: true });
-        const tab = page.getByTestId("file-tab");
-        await expect(tab).toHaveAttribute("data-path", `${CF}/docs/media/${name}`);
-        await expect(tab.locator(original).first()).toBeVisible();
-        // Its length is known once the metadata is in.
-        if (!name.endsWith(".webm")) await expect(tab.getByTestId("media-duration")).not.toHaveText("--:--");
-        await shot(page, `original-${name}`);
-      }
-    });
 
     test("the bundled file viewer", async ({ page }) => {
       await mockPost("thread?state=idle");

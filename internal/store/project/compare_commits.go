@@ -1,31 +1,25 @@
 package project
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
-// The commits of a comparison: the Diff tab's Commits section. WorktreeDetail's log is HEAD
-// against the checkout's base, with no parents or messages, and the section follows the two
-// sides instead.
+// The commits of a comparison, which Log pages through (commit_log.go). WorktreeDetail's log is
+// HEAD against the checkout's base, with no parents or messages; this follows the two sides.
 
 const (
 	// CompareCommitsMax caps the list: a branch that long is read by ranges, not row by row.
 	CompareCommitsMax = 500
-	// commitSubjectMax caps a subject, and commitBodyMax the message under one. No message is
-	// held whole: the list carries no bodies and every field is cut as git writes it
-	// (runFields), since a commit's message can be any size and the list is read again on
-	// every live update.
+	// commitSubjectMax caps a subject. No message is held whole: the list carries no bodies and
+	// every field is cut as git writes it (runFields), since a commit's message can be any size
+	// and the list is read again on every live update.
 	commitSubjectMax = 1 << 10
-	commitBodyMax    = 8 << 10
 	// commitFieldMax is what the list keeps of each field as it arrives: enough for the parents
 	// of any real merge, 99 of them.
 	commitFieldMax = 4 << 10
@@ -34,8 +28,6 @@ const (
 	commitFormat = "%H%x00%h%x00%P%x00%at%x00%s%x00%an%x00%ae%x00%ct"
 	// commitFields is how many NUL-separated fields one commit has.
 	commitFields = 8
-	// commitGone is the answer for a sha that names no commit here.
-	commitGone = "this commit is not in this checkout"
 )
 
 // commitLogArgs start every read of a message. A checkout's config is not to be trusted: a fifo
@@ -68,8 +60,6 @@ type CompareLog struct {
 	// Commits is newest first, at most CompareCommitsMax; Total counts them all.
 	Commits []CompareCommit
 	Total   int
-	// Error says why a source could not be resolved; the list is then empty.
-	Error string
 }
 
 // CompareCommitsRequest names the two sides of a comparison.
@@ -81,14 +71,6 @@ type CompareCommitsRequest struct {
 // CompareCommitRequest names one commit of a checkout, by its full sha.
 type CompareCommitRequest struct {
 	ProjectID, Path, SHA string
-}
-
-// CompareCommitMessage is what the list leaves out of one commit.
-type CompareCommitMessage struct {
-	// Body is the message under the subject, at most commitBodyMax.
-	Body string
-	// Error says why the commit could not be read.
-	Error string
 }
 
 // commitOf is the commit a side stands on, "" for the empty tree or an unborn branch: the
@@ -160,23 +142,6 @@ func markShallow(run func(args ...string) ([]byte, error), commits []CompareComm
 	return nil
 }
 
-// CompareCommits implements GitReader.
-func (g *Git) CompareCommits(ctx context.Context, req CompareCommitsRequest) (CompareLog, error) {
-	ctx = guarded(ctx)
-	c, err := g.openLog(ctx, req)
-	if err != nil {
-		return CompareLog{}, err
-	}
-	if c.err != "" {
-		return CompareLog{Error: c.err}, nil
-	}
-	res, err := c.log(ctx, c.commitOf(c.base), c.commitOf(c.head), 0)
-	if isMissingObject(err) {
-		return CompareLog{Error: objectsMissing}, nil
-	}
-	return res, err
-}
-
 func (g *Git) openLog(ctx context.Context, req CompareCommitsRequest) (*comparison, error) {
 	needBase := req.Base.Kind != SourceRef || req.Head.Kind != SourceRef
 	return g.openCompare(ctx, req.ProjectID, req.Path, req.Base, req.Head, needBase)
@@ -233,7 +198,7 @@ func (c *comparison) log(ctx context.Context, from, to string, skip int) (Compar
 }
 
 // errCommitGone is readCommit's answer for a sha that names no commit.
-var errCommitGone = fmt.Errorf("%w: %s", ErrNotFound, commitGone)
+var errCommitGone = fmt.Errorf("%w: this commit is not in this checkout", ErrNotFound)
 
 // readCommit is `git log --format=format` of one commit, each field cut at limit bytes.
 func (g *Git) readCommit(ctx context.Context, dir, sha, format string, limit int) ([]byte, error) {
@@ -246,35 +211,6 @@ func (g *Git) readCommit(ctx context.Context, dir, sha, format string, limit int
 	}
 	args := append(slices.Clone(commitLogArgs), "-n", "1", "--format="+format, sha, "--")
 	return runFields(ctx, g.runner, dir, limit, args...)
-}
-
-// CompareCommitBody implements GitReader.
-func (g *Git) CompareCommitBody(ctx context.Context, req CompareCommitRequest) (CompareCommitMessage, error) {
-	ctx = guarded(ctx)
-	dir, err := g.commitDir(req)
-	if err != nil {
-		return CompareCommitMessage{}, err
-	}
-	cacheKey := commitBodyKey{projectID: req.ProjectID, sha: req.SHA}
-	if g.compareCache != nil {
-		if cached, ok := g.compareCache.bodies.get(cacheKey); ok {
-			return cached, nil
-		}
-	}
-	out, err := g.readCommit(ctx, dir, req.SHA, "%b", commitBodyMax+utf8.UTFMax)
-	switch {
-	case errors.Is(err, errCommitGone):
-		return CompareCommitMessage{Error: commitGone}, nil
-	case isMissingObject(err):
-		return CompareCommitMessage{Error: objectsMissing}, nil
-	case err != nil:
-		return CompareCommitMessage{}, err
-	}
-	msg := CompareCommitMessage{Body: commitText(string(bytes.TrimRight(out, "\x00")), commitBodyMax)}
-	if g.compareCache != nil {
-		g.compareCache.bodies.put(cacheKey, msg, int64(len(msg.Body))+128)
-	}
-	return msg, nil
 }
 
 // commitDir is the checkout that req names a commit of.

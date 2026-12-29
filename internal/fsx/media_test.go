@@ -107,14 +107,12 @@ func TestOpenMedia(t *testing.T) {
 // ReadFile reads no byte of a video or audio file: the GUI streams it.
 func TestReadFileMedia(t *testing.T) {
 	roots, at := mediaHome(t)
-	for _, read := range []func(ReadRoots, string, string, int64) (FileContents, error){ReadFile, ReadTail} {
-		got, err := read(roots, "", at("home/proj/clip.mp4"), MaxBinaryReadBytes)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !got.Media || !got.Binary || got.MIMEType != "video/mp4" || got.Size != 11 || len(got.Contents) != 0 || got.Truncated || got.ModifiedAt.IsZero() {
-			t.Errorf("got %+v", got)
-		}
+	got, err := ReadFile(roots, "", at("home/proj/clip.mp4"), MaxBinaryReadBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Media || !got.Binary || got.MIMEType != "video/mp4" || got.Size != 11 || len(got.Contents) != 0 || got.Truncated || got.ModifiedAt.IsZero() {
+		t.Errorf("got %+v", got)
 	}
 	// The read's own refusals still come first.
 	if _, err := ReadFile(roots, "", at("home/proj/out.mp4"), 0); !errors.Is(err, ErrInvalidArgument) {

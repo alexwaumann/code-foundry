@@ -77,7 +77,7 @@ type Deps struct {
 	// Checkout is the registered checkout that holds the file at path, which need not be there,
 	// its project and the file's path in it. All are empty for a file outside every project.
 	Checkout func(path string) (projectID, worktreePath, file string)
-	// CheckEdit is an error for a file that the app's own editor does not take
+	// CheckEdit is an error for a file that may not be edited in its File tab
 	// (api.Filesystem.CheckEdit).
 	CheckEdit func(ctx context.Context, base, path string) (string, error)
 	// Unsaved is the text the user typed in the app's editor and has not saved, of which a page

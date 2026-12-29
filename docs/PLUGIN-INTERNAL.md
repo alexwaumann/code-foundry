@@ -90,7 +90,8 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    54 to 53) make.
 5. **With each built-in view:** its own RPCs go when the original does. The diff view's six went with it: the compare
    RPCs of `Project` and `Gh.GetPullRequestDiff` and `GetPullRequestFile`, whose reads pages make as `diff.get`,
-   `diff.file` and `git.log` (53 to 47).
+   `diff.file` and `git.log` (53 to 47). The file view's original had no RPC of its own: the reads it made are the
+   finder's preview's and the HTML page's too, and only `ReadFile`'s `tail`, for a log's last part, went with it.
 
 ## The page bridge
 

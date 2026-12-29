@@ -21,8 +21,6 @@ const (
 	maxCompareFileBytes       = 24 << 20 // 24 MiB
 	maxCompareCommitsEntries  = 64
 	maxCompareCommitsBytes    = 8 << 20 // 8 MiB
-	maxCommitBodyEntries      = 512
-	maxCommitBodyBytes        = 4 << 20 // 4 MiB
 	maxVerifiedCommits        = 2048
 	maxOpenCompareEntries     = 128
 	openCompareTTL            = 5 * time.Second
@@ -171,7 +169,7 @@ type compareCommitsKey struct {
 	projectID, fromSHA, toSHA string
 }
 
-type commitBodyKey struct {
+type commitKey struct {
 	projectID, sha string
 }
 
@@ -227,8 +225,7 @@ type compareCaches struct {
 	worktree *lruCache[compareWorktreeKey, []CompareChange]
 	files    *lruCache[compareFileKey, CompareSides]
 	commits  *lruCache[compareCommitsKey, CompareLog]
-	bodies   *lruCache[commitBodyKey, CompareCommitMessage]
-	verified *lruCache[commitBodyKey, struct{}]
+	verified *lruCache[commitKey, struct{}]
 	open     *lruCache[openCompareKey, openCompareEntry]
 }
 
@@ -237,8 +234,7 @@ func newCompareCaches() *compareCaches {
 		worktree: newLRUCache[compareWorktreeKey, []CompareChange](maxCompareWorktreeEntries, maxCompareWorktreeBytes),
 		files:    newLRUCache[compareFileKey, CompareSides](maxCompareFileEntries, maxCompareFileBytes),
 		commits:  newLRUCache[compareCommitsKey, CompareLog](maxCompareCommitsEntries, maxCompareCommitsBytes),
-		bodies:   newLRUCache[commitBodyKey, CompareCommitMessage](maxCommitBodyEntries, maxCommitBodyBytes),
-		verified: newLRUCache[commitBodyKey, struct{}](maxVerifiedCommits, 0),
+		verified: newLRUCache[commitKey, struct{}](maxVerifiedCommits, 0),
 		open:     newLRUCache[openCompareKey, openCompareEntry](maxOpenCompareEntries, 0),
 	}
 }
@@ -250,8 +246,7 @@ func (c *compareCaches) forgetProject(projectID string) {
 	c.worktree.deleteFunc(func(k compareWorktreeKey) bool { return k.projectID == projectID })
 	c.files.deleteFunc(func(k compareFileKey) bool { return k.projectID == projectID })
 	c.commits.deleteFunc(func(k compareCommitsKey) bool { return k.projectID == projectID })
-	c.bodies.deleteFunc(func(k commitBodyKey) bool { return k.projectID == projectID })
-	c.verified.deleteFunc(func(k commitBodyKey) bool { return k.projectID == projectID })
+	c.verified.deleteFunc(func(k commitKey) bool { return k.projectID == projectID })
 	c.open.deleteFunc(func(k openCompareKey) bool { return k.projectID == projectID })
 }
 
@@ -262,7 +257,6 @@ func (c *compareCaches) clear() {
 	c.worktree.clear()
 	c.files.clear()
 	c.commits.clear()
-	c.bodies.clear()
 	c.verified.clear()
 	c.open.clear()
 }

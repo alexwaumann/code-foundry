@@ -2,16 +2,15 @@
  * The file finder's presentation and its two actions (file.goto, cmd+P, and its Text mode,
  * file.goto --text, cmd+shift+P). The finder is a page of the command palette
  * (components/palette/FileFinder.tsx) over the thread on screen. Enter opens the file as a
- * File tab beside that thread (at a line, with its find bar on the searched text when the
+ * File tab beside that thread (at a line, with its page's find bar on the searched text when the
  * bar can search it); ⌘⏎ puts it in the thread's prompt as an @ file (at a line).
  */
 import { isNoProject } from "@/lib/threadRow";
 import { fileTab } from "@/surfaces/fileTarget";
 import { insertTagInto, visibleThreadDraftKey } from "./cite";
-import { fileEditKey } from "./fileEdit";
-import { openFileFind, setFileFindCurrent, setFileFindQuery } from "./fileFind";
 import { openFileInPanel, pressFile } from "./filePanel";
-import { threadTarget } from "@/shell/host";
+import { openPageFind, setPageFindQuery } from "./pageFind";
+import { threadTarget, whenTabOpen } from "@/shell/host";
 import { useProjectsStore } from "./projects";
 import { useThreadsStore } from "./threads";
 import { useUiStore, type FileFinderMode } from "./ui";
@@ -70,18 +69,18 @@ export function openFoundFile(threadId: string, f: FinderFile, line?: number): v
 
 /**
  * Enter on a text match: the file at the match's line (openFoundFile), and with `find` (the
- * searched text, when the File tab's find bar can search it: lib/textSearch findBarQuery)
- * its find bar open on it, the line's first match current. The bar then has the keyboard,
- * in the panel.
+ * searched text, when the page's find bar can search it: lib/textSearch findBarQuery) the bar of
+ * the page that shows the file open on it. The bar then has the keyboard; the page makes the first
+ * match from the top of what it shows current, which is at the line.
  */
 export function openTextMatch(threadId: string, f: FinderFile, line: number, find: string | null): void {
   openFoundFile(threadId, f, line);
   if (find === null) return;
-  const key = fileEditKey(threadTarget(threadId), fileTab({ project: f.projectId, base: f.checkout, path: f.path }).id);
-  openFileFind(key);
-  setFileFindQuery(key, find);
-  // The bar's matches count lines from 0: the line's first match, brought into view when the tab already shows.
-  setFileFindCurrent(key, { line: line - 1, nth: 0 }, true);
+  // A page's find goes by the tab's layout id, which a tab that opens just now has only once it is open.
+  whenTabOpen(threadTarget(threadId), fileTab({ project: f.projectId, base: f.checkout, path: f.path }).id, (tab) => {
+    openPageFind(tab);
+    setPageFindQuery(tab, find);
+  });
 }
 
 /**

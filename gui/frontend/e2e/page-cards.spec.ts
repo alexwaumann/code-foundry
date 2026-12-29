@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { CF, infoCardOff, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, infoCardOff, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { nativePages } from "./page-port";
 import { paneWith } from "./shell-surfaces";
 
 for (const theme of ["dark", "light"] as const) {
@@ -8,6 +9,7 @@ for (const theme of ["dark", "light"] as const) {
     await infoCardOff();
     await mockPost("thread?state=idle");
     await page.emulateMedia({ colorScheme: theme });
+    await nativePages(page);
     await openApp(page);
     await row(page, "s:s-r1").click();
     const attached: Record<string, string>[] = [
@@ -32,7 +34,7 @@ for (const theme of ["dark", "light"] as const) {
     await cards.nth(1).click();
     await expect(paneWith(page, "file")).toBeVisible();
     await cards.last().click();
-    await expect(page.getByTestId("gallery-tile")).toHaveCount(2);
+    await expect(page.frameLocator(SHOWN_PAGE).locator(".gallery-tile")).toHaveCount(2);
     await expect(page.getByTestId("thread-html-lightbox")).toHaveCount(0);
     await cards.first().focus();
     await page.keyboard.press("Enter");

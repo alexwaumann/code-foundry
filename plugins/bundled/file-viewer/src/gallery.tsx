@@ -18,8 +18,7 @@ const FILM_GAP = 8;
 
 /**
  * A Gallery tab: the images a thread or an artifact shows, as a grid that opens one image over a
- * filmstrip, as the app's own gallery does (gui/frontend/src/components/gallery). `open` is the
- * path the tab keeps, null for the grid. The page goes by index, so that the second of two copies
+ * filmstrip. `open` is the path the tab keeps, null for the grid. The page goes by index, so that the second of two copies
  * of one file is a place of its own; the path only says where to start, and where to go when
  * another than this page changes it.
  */

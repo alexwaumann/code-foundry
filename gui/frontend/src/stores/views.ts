@@ -18,7 +18,6 @@ import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
-import { presentFileFind } from "./fileFind";
 import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -172,9 +171,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "thread.find.previous":
       return presentThreadFind("previous");
     case "view.find": {
-      // view.find: the find bar of the terminal or the File tab with the keyboard, else of the one on screen, or a step through its matches.
+      // view.find: the find bar of the terminal with the keyboard, else of the one on screen, or a
+      // step through its matches; of a File tab, its page's (page.find).
       const step = params?.to === "next" || params?.to === "previous" ? params.to : "open";
-      return params?.in === "file" ? presentFileFind(step) : presentTerminalFind(step);
+      return params?.in === "file" ? presentPageFind(step) : presentTerminalFind(step);
     }
     case "page.find":
       // page.find: the find bar of the plugin's page with the keyboard, else of the one on screen.

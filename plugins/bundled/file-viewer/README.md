@@ -5,10 +5,8 @@ that uses only the public page SDK, as any plugin can: the app supplies the file
 React, icons, Markdown and the code view, and the packaged UI runs without a build step. It
 comes with the app and is always on.
 
-While the app still has its original viewer, right-click a File or Gallery tab and choose
-**Switch to Original** to see that tab in it, and **Switch to Built-in** to come back. To change
-this viewer, copy it (Create editable copy in Settings → Plugins) and choose the copy for files
-under **Default views**.
+To change this viewer, copy it (Create editable copy in Settings → Plugins) and choose the copy
+for files under **Default views**.
 
 | Kind | Files | Shown as |
 | --- | --- | --- |
@@ -25,7 +23,7 @@ under **Default views**.
 | JSON Lines | `.jsonl`, `.ndjson` | A row for each record and a column for each key, sorted as a table is. A row opens into its tree, and a line that is no JSON says why |
 | Patches | `.patch`, `.diff` | As the app draws a diff, unified or split, or source |
 
-Folders stay with the app's own viewer, and so does an HTML page shown Rendered: this viewer
+A folder says that it is one. An HTML page shown Rendered stays with the app: this viewer
 shows its source, and **Rendered** in its switch shows the page again in the tab.
 
 A text opens with its first 4 MiB. **Show more** adds as much again. Select lines by their

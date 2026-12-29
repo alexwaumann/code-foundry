@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invokeAs, mockPost, openApp, originalFileViews, resetMock, row, SHOWN_PAGE } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
- * SHOTS=<dir>: a Markdown file's paths in code, in the app's own File tab and in the bundled
- * file viewer, side by side, in both schemes. What they do is in bundled-file-viewer-paths.spec.ts.
+ * SHOTS=<dir>: a Markdown file's paths in code, in the bundled file viewer, in both schemes. What
+ * they do is in bundled-file-viewer-paths.spec.ts.
  */
 const DOC = `${CF}/docs/notes/paths.md`;
 const TEXT = [
@@ -28,16 +28,6 @@ for (const scheme of ["dark", "light"] as const) {
     test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
     test.skip(!process.env.SHOTS, "SHOTS=<dir>");
     const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/${name}-${scheme}.png` });
-
-    test("the original", async ({ page }) => {
-      await originalFileViews();
-      await mockPost("thread?state=idle"); // s-r1, in the project
-      await openApp(page);
-      await row(page, "s:s-r1").click();
-      expect(await invokeAs("s-r1", "file.open", { path: DOC })).toMatchObject({ ok: true });
-      await expect(page.getByTestId("file-tab").getByTestId("path-chip")).toHaveCount(5);
-      await shot(page, "original-paths");
-    });
 
     test("the bundled file viewer", async ({ page }) => {
       await mockPost("thread?state=idle");

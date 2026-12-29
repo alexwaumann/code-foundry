@@ -211,13 +211,12 @@
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
- *   POST /__mock/built-ins?off=file                (no built-in for that view, so its original draws: mock/pluginStore.ts; reset puts it back)
  *   POST /__mock/built-ins?on=projects             (a built-in not yet the app's draws that view, as the switch will; reset takes it away)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
  *                                                 write its plugin.json (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
- *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: ReadFile's tail)
+ *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: file.read's tail)
  *   GET  /media/<grant>/<name>                    (StreamFile's URL: the media file, Range requests answered; mock/media.ts)
  *   GET  /__mock/fs/text?path=…                   ({ text }: a file's contents, null when absent)
  *   thread.new with a prompt containing FAIL fails (after the worktree delay, if any).
@@ -361,7 +360,7 @@ import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState }
 import { watchCommand } from "./commandWatch";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
-import { builtInsOff, builtInsOn, resetBuiltIns } from "./pluginStore";
+import { builtInsOn, resetBuiltIns } from "./pluginStore";
 import { commandsHeld, holdCommands, mockHeldCommands, resetHeldCommands } from "./bridge";
 import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
@@ -1757,7 +1756,6 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/built-ins":
       try {
-        builtInsOff((q.get("off") ?? "").split(",").filter(Boolean));
         builtInsOn((q.get("on") ?? "").split(",").filter(Boolean));
       } catch (err) {
         json(res, 400, { error: err instanceof Error ? err.message : String(err) });

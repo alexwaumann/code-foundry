@@ -622,7 +622,7 @@ export const commands: AreaCommands = (world) => [
 // ---- RPCs ----
 
 export const filesystemService: AreaService<typeof FilesystemService> = (world) => ({
-  readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes, req.tail),
+  readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes),
   // With who owns the page and whether it is trusted (mock/pages.ts).
   previewFile: (req) => {
     const r = disk(world).previewFile(req.baseDir, req.path, req.grantHost);

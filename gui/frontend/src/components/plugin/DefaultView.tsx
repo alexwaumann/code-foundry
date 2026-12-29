@@ -31,8 +31,7 @@ interface ViewProps {
   /** In place of the plugin's page while the daemon refuses it the tab's file, which the user has
    * not shown it (PluginSurfaceBody). Without it the app's own view shows then. */
   notShownView?: ReactNode;
-  /** The app's own view, for a view that has no built-in. One that has draws nothing until the
-   * plugins are known. */
+  /** The app's own view, for a view that has no built-in, and until the plugins are known. */
   children?: ReactNode;
 }
 
@@ -41,9 +40,7 @@ interface ViewProps {
  *
  * What draws the body: the plugin chosen in Settings while it can, else the view's built-in, with
  * why the chosen one cannot above it, else (a view with no built-in, or before the plugins are
- * known) `children`. While a view that has a built-in still has `children`, its original, the
- * built-in's tab menu switches to it, for the user's trial; not where the built-in only stands
- * behind a chosen plugin.
+ * known) `children`.
  *
  * The page of a view with a target is told the thread that the tab is linked to, never the one
  * that is selected. A global view is of no thread. */
@@ -53,7 +50,7 @@ export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView
   const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
   const { chosen, builtIn, standIn } = useViewChoice(view, images ?? (target.startsWith("file:") ? target.slice("file:".length) : undefined));
   const hidden = useShellPane()?.background;
-  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above}>{chosen ? null : children}</BuiltInBody> : children;
+  const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
   if (!chosen) return builtIn ? own : hidden ? null : children;
   const watchKey = watchKeyOf([view, chosen.kind, threadId, target].join("/"), tabId);
   return <ProvidedBody key={watchKey} view={view} panel={chosen} watchKey={watchKey} threadId={threadId} {...props} originalIsBuiltIn={!!builtIn}>{own}</ProvidedBody>;
@@ -82,7 +79,6 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, 
       originalView={builtIn ? undefined : children}
       originalIsBuiltIn={originalIsBuiltIn}
       builtIn={builtIn}
-      original={builtIn ? children : undefined}
       notShownView={notShownView}
       above={above}
       tabId={tabId}
