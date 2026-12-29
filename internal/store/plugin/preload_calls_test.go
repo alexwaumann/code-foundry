@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -38,11 +39,15 @@ func testNoCallsBeforeTheTabOpens(t *testing.T, backend bool) {
 		_, err := e.m.MountedPage(page)
 		return err == nil
 	}
+	sessions := 0
 	watches := func(page plugin.FrontendCall) bool {
 		page.ReadOnly = true
+		// A name of its own each time, as the window gives: the one before is free only some time
+		// after its cancel.
+		sessions++
 		c, cancel := context.WithCancel(ctx)
 		defer cancel()
-		_, err := e.m.WatchFrontendResources(c, page, "s")
+		_, err := e.m.WatchFrontendResources(c, page, fmt.Sprintf("s-%d", sessions))
 		return err == nil
 	}
 	pin(detail, nil)
