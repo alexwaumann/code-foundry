@@ -245,6 +245,9 @@ export interface PluginSurfaceBodyProps {
   /** In place of the provider's page while the daemon refuses it a file that the user has not
    * shown it in this tab (SurfaceEntry.notShown): what offers Show. */
   notShownView?: ReactNode;
+  /** In place of the provider's page while the daemon refuses it a file that pages may never read
+   * (SurfaceEntry.neverShown): what says so, with nothing to retry. */
+  neverShownView?: ReactNode;
   /** What the app says above that provider's page, or what comes before it. */
   above?: ReactNode;
   /** What part of its target that tab shows (Snapshot.location), and how the page changes it. */
@@ -287,7 +290,7 @@ function SurfaceHeader({ name, icon, loading }: { name: string; icon: string; lo
  * tab (PluginSurface), a tab whose view the plugin provides (DefaultView) and the shot page
  * (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, notShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, originalIsBuiltIn = false, builtIn, notShownView, neverShownView, above, location, setLocation, reusable, plugin, surface, unavailable = false, broken = false, off = false, incompatible = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -302,6 +305,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   const instance = useSurfaceEntry(watchKey, (e) => e?.instance ?? "");
   const error = useSurfaceEntry(watchKey, (e) => e?.error ?? null);
   const notShown = useSurfaceEntry(watchKey, (e) => e?.notShown ?? false);
+  const neverShown = useSurfaceEntry(watchKey, (e) => e?.neverShown ?? false);
   const away = useSurfaceEntry(watchKey, (e) => e?.away ?? false);
   const opened = useSurfaceEntry(watchKey, (e) => e?.opened);
 
@@ -369,6 +373,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
   // showing the original so recovery does not require changing settings.
   if (originalView !== undefined) {
     if (notShown && notShownView !== undefined) return notShownView;
+    if (neverShown && neverShownView !== undefined) return neverShownView;
     if (banner && originalIsBuiltIn) return <>{banner}{originalView}</>;
     if (banner || (phase === "live" && version > 0 && !page)) return originalView;
     if (!pageDocument) return <>{above}<Opening late /></>;
@@ -381,6 +386,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, or
 
   if (builtIn) {
     if (notShown && notShownView !== undefined) return notShownView;
+    if (neverShown && neverShownView !== undefined) return neverShownView;
     // What a plugin tab says of a plugin that is down, as one line in the app's card; a plugin
     // that is on its way (starting) keeps the opening bars. A page whose stream broke off stays,
     // as a plugin's does (away): it has what the user typed in it, and goes on in the next run.

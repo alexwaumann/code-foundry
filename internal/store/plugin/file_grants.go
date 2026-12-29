@@ -28,6 +28,10 @@ type FileGrants interface {
 // shown in that tab: the window shows the Show button in its place (internal/command file.show).
 var ErrNotShown = fmt.Errorf("%w: %w", ErrFailedPrecondition, errors.New("this file is shown to a plugin's view only when the user asks for it in its tab"))
 
+// ErrNeverShown refuses a view of a File tab whose file pages may not read and the user may not
+// show to one either: the window says that it does not show the file, with nothing to retry.
+var ErrNeverShown = fmt.Errorf("%w: %w", ErrFailedPrecondition, errors.New("pages may not read this file"))
+
 // tabView is the layout tab that a surface is opened for, and its kind (SurfaceKind): a File
 // tab's, for the file that the user showed there (FileGrants).
 type tabView struct{ tab, kind string }
@@ -39,7 +43,7 @@ func (m *Manager) openFile(model *pluginsdk.UiContext, at tabView) error {
 		g := m.opts.FileGrants
 		switch {
 		case g == nil || !g.Showable(model.Path):
-			return fmt.Errorf("%w: pages may not read this file", ErrFailedPrecondition)
+			return ErrNeverShown
 		case at.tab == "" || g.Grant(at.tab, at.kind, model.Path) == nil:
 			return ErrNotShown
 		}

@@ -467,6 +467,11 @@ message PrefetchResourceResponse {}
 // place of the view, which calls file.show.
 message FileNotShown {}
 
+// FileNeverShown is the error detail of PageService.Open for a File tab whose file pages may not
+// read and the user may not show to one either: the window says that it does not show the file,
+// and offers to open it in the editor.
+message FileNeverShown {}
+
 // PageCallFailure is the error detail of a page's call that was refused or failed.
 message PageCallFailure {
   // One of pageapi.ErrorCodes (pluginsdk/pageapi), for the page beside the error's text.

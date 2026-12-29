@@ -14,6 +14,7 @@ import type { PageResult } from "@/pagelib/result";
 import { base64Encode } from "@bufbuild/protobuf/wire";
 import { ConnectError } from "@connectrpc/connect";
 import {
+  FileNeverShownSchema,
   FileNotShownSchema,
   PluginIndexRelation,
   PluginInstallPhase,
@@ -609,6 +610,14 @@ export interface SurfaceRefView {
  */
 export function isFileNotShown(err: unknown): boolean {
   return err instanceof ConnectError && err.findDetails(FileNotShownSchema).length > 0;
+}
+
+/**
+ * The daemon refused a view of a File tab whose file pages may not read and the user may not show
+ * them either (FileNeverShown): the tab says that it does not show the file, with nothing to retry.
+ */
+export function isFileNeverShown(err: unknown): boolean {
+  return err instanceof ConnectError && err.findDetails(FileNeverShownSchema).length > 0;
 }
 
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */

@@ -517,7 +517,8 @@ func TestPrefetchResourceIsTheWindows(t *testing.T) {
 }
 
 // The window's watch of a view names its tab, which nobody else's does, and the refusal of a
-// file that the user has not shown there says so, for the window to offer it.
+// file that the user has not shown there says so, for the window to offer it; of one that the
+// user may not show, that it is never shown.
 func TestOpenAViewOfAFileNotShown(t *testing.T) {
 	surfaces := plugintest.NewSurfaces()
 	route := NewPage(nil, "", nil).WithPlugins(NewPlugin(plugintest.New(bus.New())).WithSurfaces(surfaces)).Route()
@@ -537,10 +538,13 @@ func TestOpenAViewOfAFileNotShown(t *testing.T) {
 	var tabs []string
 	surfaces.Refuse = func(ref plugin.SurfaceRef) error {
 		tabs = append(tabs, ref.Tab)
-		if ref.Target == "file:/h/.npmrc" {
+		switch ref.Target {
+		case "file:/h/.npmrc":
 			return plugin.ErrNotShown
+		case "file:/h/.ssh/id_ed25519":
+			return plugin.ErrNeverShown
 		}
-		return fmt.Errorf("%w: pages may not read this file", plugin.ErrFailedPrecondition)
+		return fmt.Errorf("%w: no such file", plugin.ErrFailedPrecondition)
 	}
 	watch := func(target string, window bool) error {
 		t.Helper()
@@ -556,27 +560,36 @@ func TestOpenAViewOfAFileNotShown(t *testing.T) {
 		}
 		return stream.Err()
 	}
-	shown := func(err error) bool {
+	// The detail that the refusal carries: "not" (FileNotShown), "never" (FileNeverShown) or "".
+	detail := func(err error) string {
 		var ce *connect.Error
 		if !errors.As(err, &ce) || ce.Code() != connect.CodeFailedPrecondition {
 			t.Fatalf("not a refusal: %v", err)
 		}
-		return slices.ContainsFunc(ce.Details(), func(d *connect.ErrorDetail) bool {
-			v, err := d.Value()
-			_, is := v.(*v1.FileNotShown)
-			return err == nil && is
-		})
+		var out []string
+		for _, d := range ce.Details() {
+			switch v, _ := d.Value(); v.(type) {
+			case *v1.FileNotShown:
+				out = append(out, "not")
+			case *v1.FileNeverShown:
+				out = append(out, "never")
+			}
+		}
+		return strings.Join(out, ",")
 	}
-	if err := watch("file:/h/.npmrc", true); !shown(err) {
-		t.Errorf("a file not shown: %v", err)
+	if got := detail(watch("file:/h/.npmrc", true)); got != "not" {
+		t.Errorf("a file not shown: %q", got)
 	}
-	if err := watch("file:/h/.ssh/id_ed25519", true); shown(err) {
-		t.Errorf("a file that is never shown: %v", err)
+	if got := detail(watch("file:/h/.ssh/id_ed25519", true)); got != "never" {
+		t.Errorf("a file that is never shown: %q", got)
 	}
-	if err := watch("file:/h/.npmrc", false); !shown(err) {
-		t.Errorf("a file not shown, for a thread: %v", err)
+	if got := detail(watch("file:/h/gone.txt", true)); got != "" {
+		t.Errorf("another refusal: %q", got)
 	}
-	if want := []string{"t-1", "t-1", ""}; !slices.Equal(tabs, want) {
+	if got := detail(watch("file:/h/.npmrc", false)); got != "not" {
+		t.Errorf("a file not shown, for a thread: %q", got)
+	}
+	if want := []string{"t-1", "t-1", "t-1", ""}; !slices.Equal(tabs, want) {
 		t.Errorf("the tabs: %q, want %q", tabs, want)
 	}
 }

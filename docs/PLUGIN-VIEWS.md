@@ -115,7 +115,8 @@ takes the tab from a plugin that is off, failed or removed, or that the user sto
 original viewer always showed it. What the built-in was shown is its own: a plugin that takes the tab from it offers Show
 again. The daemon and the window decide what draws a view the same way (`plugin.Snapshot.DrawnBy`, `viewChoice`). Of
 Code Foundry's own folder only what the app opens for the user to edit is ever shown (`paths.Shown`: settings, a
-workspace's instructions, a turned-off skill); its tokens, ports and database never are. While the app's original viewer
+workspace's instructions, a turned-off skill); its tokens, ports and database never are. The tab of a file that is
+never shown says that Code Foundry does not show it, and opens it in the editor: no Retry, which could not change that. While the app's original viewer
 draws File tabs, these files show in it as they always did.
 
 **Settled:** the editor stays what it is today, with no new features. It is for a quick fix or a secret. Work on code goes to the agent.
