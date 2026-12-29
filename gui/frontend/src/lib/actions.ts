@@ -4,6 +4,7 @@
  * what Save sends.
  */
 import type { ActionIconName, ActionView } from "@/api/actions";
+import type { CommandArgNames } from "@/api/commandArgs";
 import type { DurationUnits } from "./duration";
 
 export type ActionTabStatus = "running" | "stopping" | "ok" | "stopped" | "failed";
@@ -43,7 +44,13 @@ export function commandEcho(command: string): { first: string; more: number } {
   return { first: lines[0] ?? "", more: Math.max(0, lines.length - 1) };
 }
 
-/** What the editor edits. Only terminal runs are offered in the GUI (in_terminal stays true). */
+/**
+ * A command's arguments by the names the daemon takes: saveAction passes them on as a plain
+ * Record, which runCommand's own check (api/commandCall.ts) lets through.
+ */
+type ArgsOf<N extends keyof CommandArgNames> = { [K in CommandArgNames[N]]?: string };
+
+/** What the editor edits. Only terminal runs are offered in the GUI (its mode stays terminal). */
 export interface ActionDraft {
   name: string;
   command: string;
@@ -70,19 +77,19 @@ export function addArgs(projectId: string, d: ActionDraft): Record<string, strin
     name: d.name.trim(),
     command: d.command,
     icon: d.icon,
-    "in-terminal": "true",
+    mode: "terminal",
     "on-worktree-create": String(d.onWorktreeCreate),
     project: projectId,
-  };
+  } satisfies ArgsOf<"action.add">;
 }
 
 /**
  * action.edit's args: only the fields that changed (the daemon refuses an edit with
- * none, so the caller skips it when this returns null). in-terminal is left alone: an
+ * none, so the caller skips it when this returns null). mode is left alone: an
  * action an agent made a background one stays so.
  */
 export function editArgs(a: ActionView, d: ActionDraft): Record<string, string> | null {
-  const out: Record<string, string> = {};
+  const out: ArgsOf<"action.edit"> = {};
   const name = d.name.trim();
   if (name !== a.name) out.name = name;
   if (d.command !== a.command) out.command = d.command;

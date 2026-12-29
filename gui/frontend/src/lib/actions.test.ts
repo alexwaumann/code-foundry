@@ -77,7 +77,7 @@ describe("drafts", () => {
       name: "Lint",
       command: "make lint",
       icon: "lint",
-      "in-terminal": "true",
+      mode: "terminal",
       "on-worktree-create": "true",
       project: "repo-cf",
     });
