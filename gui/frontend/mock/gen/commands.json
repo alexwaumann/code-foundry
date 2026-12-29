@@ -9793,7 +9793,7 @@
     {
       "name": "file.edit",
       "title": "Hand In Unsaved Text",
-      "description": "The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: anybody else is refused, and file.stat tells only that a file has unsaved text. A text that is the file's, as it was in the version it was typed over, holds nothing, and drops what was held.",
+      "description": "The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only the view of the file's own File tab reads it back: anybody else is refused, and file.stat tells only that a file has unsaved text. A text that is the file's, as it was in the version it was typed over, holds nothing, and drops what was held.",
       "category": "View",
       "args": [
         {
@@ -10593,21 +10593,8 @@
     {
       "name": "file.unsaved",
       "title": "Unsaved Text",
-      "description": "The files with unsaved text, and with a path that file's text, for the window to show again after it reloaded.",
+      "description": "The files with unsaved text, without their texts, for the window to know them again after it or Code Foundry came back.",
       "category": "View",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "description": "The file whose text to give",
-          "positional": true
-        },
-        {
-          "name": "base",
-          "type": "ARG_TYPE_PATH",
-          "description": "The folder a relative path starts from"
-        }
-      ],
       "readOnly": true,
       "noPalette": true,
       "internal": true

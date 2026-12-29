@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema, PageCallNotRunSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as notices from "@/lib/notify";
@@ -434,7 +434,8 @@ describe("what the window keeps of a page's typing, to hand in again", () => {
     });
     receive(A, { version: 1, type: "cf:view:invoke", id: 2, command: "file.edit", args: { path: "/w/a.ts", text: "typed on", etag: "4:100~1" } }, { present: false });
     await tick();
-    expect(posts("response").find((m) => m.id === 2)?.result).toMatchObject({ ok: false, code: "unavailable" });
+    // The page's own call waits for the run ("a change of the file's text ... while its run is away").
+    expect(posts("response").find((m) => m.id === 2)).toBeUndefined();
     expect(pageCall).toHaveBeenCalledTimes(1);
     fakeUnsaved.reset();
     ok(11);
@@ -644,6 +645,195 @@ describe("a watch that the page starts while its run is away", () => {
     receive(A, { type: "cf:view:watchResources", watches: [{ version: 1, args: {}, id: 9, command: "pr.nope" }] });
     await tick();
     expect(posts("resource")).toMatchObject([{ id: 9, result: { ok: false, code: "invalid" } }]);
+  });
+});
+
+// A save that the window refused only because the daemon or the page's run was not there goes once
+// the run is back, as a watch does: the window refused it before it went, so nothing of it ran.
+describe("a change of the file's text that the page makes while its run is away", () => {
+  const entry = (change: object) => {
+    usePluginSurfacesStore.setState((s) => {
+      const e = s.watches["w " + A];
+      return e ? { watches: { ...s.watches, ["w " + A]: { ...e, ...change } } } : s;
+    });
+  };
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  const save = { version: 1, type: "cf:view:invoke", command: "file.write", args: { path: "/w/a.ts", etag: "4:100" } };
+  /** The daemon's refusal of a call before any of it ran (frontend_call.go ErrNotRun). */
+  const notRun = () => new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }, { desc: PageCallNotRunSchema, value: {} }]);
+  /** A's page, whose run is away after a restart of the daemon: the page saves with the user's press. */
+  async function savedWhileAway() {
+    const tab = await opened();
+    act(() => { entry({ error: "connect to daemon: the daemon was stopped", away: true }); });
+    pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "4:200" } });
+    receive(A, { ...save, id: 1 });
+    await tick();
+    act(() => { entry({ error: null, phase: "opening", away: true }); });
+    await tick();
+    expect(answer(1)).toBeUndefined();
+    expect(pageCall).not.toHaveBeenCalled();
+    return tab;
+  }
+
+  it.each([
+    { name: "the same binding", binding: id(A) },
+    { name: "a new binding, which the document on screen goes on with", binding: "session-next" },
+  ])("waits, and goes once the run is back with $name, with what the page sent at the press", async ({ binding }) => {
+    const tab = await savedWhileAway();
+    act(() => { tab.rerender(view(A, { binding })); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: true, data: { etag: "4:200" } }); });
+    expect(pageCall).toHaveBeenCalledTimes(1);
+    expect(pageCall.mock.calls[0]?.[0]).toMatchObject({ command: "file.write", instance: A, binding, argsJson: JSON.stringify(save.args), readOnly: false });
+  });
+
+  it("waits for the next run's page when the run says that it is live before it sent one", async () => {
+    const tab = await savedWhileAway();
+    act(() => { entry({ phase: "live", away: false }); });
+    await tick();
+    expect(pageCall).not.toHaveBeenCalled();
+    act(() => { tab.rerender(view(A, { binding: "session-next" })); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: true }); });
+    expect(pageCall.mock.calls[0]?.[0]).toMatchObject({ command: "file.write", binding: "session-next" });
+  });
+
+  it("goes once a run that is opening with the page on screen is live", async () => {
+    await opened();
+    act(() => { entry({ phase: "opening" }); });
+    pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "4:200" } });
+    receive(A, { ...save, id: 1 });
+    await tick();
+    expect(answer(1)).toBeUndefined();
+    act(() => { entry({ phase: "live" }); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: true }); });
+    expect(pageCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told that the plugin changed when its run comes back with another version of the page", async () => {
+    const tab = await savedWhileAway();
+    act(() => { tab.rerender(view(A, { version: 2, opened: 1 })); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: false, code: "unavailable", error: "the plugin has just changed: call again" }); });
+    expect(pageCall).not.toHaveBeenCalled();
+  });
+
+  it("lets no other call go on the press it waits with", async () => {
+    await savedWhileAway();
+    receive(A, { ...save, id: 2 }, { present: false });
+    await tick();
+    expect(answer(2)).toMatchObject({ ok: false, code: "gesture" });
+  });
+
+  it("goes no more once the page called it off", async () => {
+    await savedWhileAway();
+    receive(A, { type: "cf:view:cancelInvoke", id: 1 });
+    act(() => { entry({ phase: "live", away: false }); });
+    await tick();
+    await tick();
+    expect(pageCall).not.toHaveBeenCalled();
+    expect(answer(1)).toBeUndefined();
+  });
+
+  it("says why, past 10 s, and nothing is written", async () => {
+    await opened();
+    // Drawn, so that the window does not end the page while it waits.
+    receive(A, { type: "cf:view:drawn" });
+    act(() => { entry({ error: "Code Foundry's daemon is not reachable", away: true }); });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    receive(A, { ...save, id: 1 });
+    await tick();
+    act(() => { vi.advanceTimersByTime(9_000); });
+    await tick();
+    expect(answer(1)).toBeUndefined();
+    act(() => { vi.advanceTimersByTime(1_000); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: false, code: "unavailable", error: "Code Foundry was not back within 10 seconds, so nothing was written: Code Foundry's daemon is not reachable" }); });
+    expect(pageCall).not.toHaveBeenCalled();
+  });
+
+  // The window had not heard that the run changed: the daemon's refusal says that nothing ran.
+  it("goes again with the next run's page when the daemon refused it before any of it ran", async () => {
+    const tab = await opened();
+    pageCall.mockRejectedValueOnce(new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }, { desc: PageCallNotRunSchema, value: {} }]));
+    pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "4:200" } });
+    receive(A, { ...save, id: 1 });
+    await tick();
+    expect(answer(1)).toBeUndefined();
+    act(() => { tab.rerender(view(A, { binding: "session-next" })); });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: true }); });
+    expect(pageCall.mock.calls.map(([req]) => [req.binding, req.argsJson])).toEqual([[id(A), JSON.stringify(save.args)], ["session-next", JSON.stringify(save.args)]]);
+  });
+
+  it("is told, and goes no more, when the daemon's refusal comes past its 10 s", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    onTestFinished(() => { now.mockRestore(); });
+    const tab = await opened();
+    let refuse!: () => void;
+    pageCall.mockReturnValueOnce(new Promise((_, reject) => { refuse = () => { reject(notRun()); }; }));
+    receive(A, { ...save, id: 1 });
+    await tick();
+    now.mockReturnValue(11_001);
+    refuse();
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: false, code: "unavailable", error: "the page changed before this action reached it; try again" }); });
+    act(() => { tab.rerender(view(A, { binding: "session-next" })); });
+    await tick();
+    expect(pageCall).toHaveBeenCalledTimes(1);
+  });
+
+  // The press lets it go once, whenever that is, and is no new press for the page: what runs
+  // late lets no other call of the page's go, as an action that runs at the press would.
+  it.each([
+    { name: "after its wait", away: true },
+    { name: "again after the daemon's refusal", away: false },
+  ])("goes $name and lets no other call go while it runs", async ({ away }) => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    onTestFinished(() => { now.mockRestore(); });
+    const tab = away ? await savedWhileAway() : await opened();
+    if (!away) {
+      pageCall.mockRejectedValueOnce(notRun());
+      receive(A, { ...save, id: 1 });
+      await tick();
+    }
+    pageCall.mockReturnValue(new Promise(() => {}));
+    now.mockReturnValue(6_000);
+    act(() => { tab.rerender(view(A, { binding: "session-next" })); });
+    await vi.waitFor(() => { expect(pageCall.mock.calls.at(-1)?.[0]).toMatchObject({ command: "file.write", binding: "session-next" }); });
+    receive(A, { version: 1, type: "cf:view:invoke", id: 2, command: "thread.pin", args: { pinned: true } }, { present: false });
+    await tick();
+    expect(answer(2)).toMatchObject({ ok: false, code: "gesture" });
+    expect(pageCall.mock.calls.map(([req]) => req.command)).not.toContain("thread.pin");
+  });
+
+  it("goes again at once when the next run's page came while the refusal was on its way", async () => {
+    const tab = await opened();
+    let refuse!: () => void;
+    pageCall.mockReturnValueOnce(new Promise((_, reject) => { refuse = () => { reject(new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition, undefined, [{ desc: PageCallNotRunSchema, value: {} }])); }; }));
+    pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "4:200" } });
+    receive(A, { ...save, id: 1 });
+    await tick();
+    act(() => { tab.rerender(view(A, { binding: "session-next" })); });
+    await tick();
+    refuse();
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: true }); });
+    expect(pageCall.mock.calls.map(([req]) => req.binding)).toEqual([id(A), "session-next"]);
+  });
+
+  it("is told at once of a refusal that says nothing of whether it ran", async () => {
+    await opened();
+    pageCall.mockRejectedValueOnce(new ConnectError("this action is already in progress", Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }]));
+    receive(A, { ...save, id: 1 });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: false, code: "unavailable" }); });
+    expect(pageCall).toHaveBeenCalledTimes(1);
+  });
+
+  // Not one whose answer did not come: it may have written, and the page decides what follows.
+  it("is never sent again when it went and its answer did not come", async () => {
+    await opened();
+    pageCall.mockRejectedValueOnce(new ConnectError("fetch failed", Code.Unavailable));
+    receive(A, { ...save, id: 1 });
+    await vi.waitFor(() => { expect(answer(1)).toMatchObject({ ok: false }); });
+    act(() => { entry({ error: "connect to daemon: the daemon was stopped", away: true }); });
+    act(() => { entry({ error: null, away: false }); });
+    await tick();
+    await tick();
+    expect(pageCall).toHaveBeenCalledTimes(1);
   });
 });
 

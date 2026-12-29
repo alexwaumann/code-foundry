@@ -16,6 +16,7 @@ import { ConnectError } from "@connectrpc/connect";
 import {
   FileNeverShownSchema,
   FileNotShownSchema,
+  PageCallNotRunSchema,
   PluginIndexRelation,
   PluginInstallPhase,
   PluginService,
@@ -618,6 +619,14 @@ export function isFileNotShown(err: unknown): boolean {
  */
 export function isFileNeverShown(err: unknown): boolean {
   return err instanceof ConnectError && err.findDetails(FileNeverShownSchema).length > 0;
+}
+
+/**
+ * The daemon refused a page's call before any of it ran, as the page that it names is not the one
+ * mounted any more (PageCallNotRun): it may go again with the next run's page.
+ */
+export function isPageCallNotRun(err: unknown): boolean {
+  return err instanceof ConnectError && err.findDetails(PageCallNotRunSchema).length > 0;
 }
 
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */

@@ -10,6 +10,7 @@ import { maxWatches, PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
 import { PageGesture } from "./pageGesture";
+import { RunWaits, RUN_WAIT_MS, runOf } from "./runWait";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -21,7 +22,7 @@ import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
 import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import { useThreadPrompt } from "./useThreadPrompt";
-import { readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
+import { isPageCallNotRun, readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
 import type { SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
 import { watchFrontendResources, type PageWatch } from "@/api/pageWatches";
@@ -360,6 +361,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   // The tab too: what the user showed in a File tab is read there alone (file.show).
   const mounted = useRef({ instance, binding: id ?? "", version, tabId });
   useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version, tabId }; });
+  // The page's changes of its file's text that wait for its run to be back (receive, `later`): each
+  // looks again once the run or its page changed, against the page as it is then.
+  const [runWaits] = useState(() => new RunWaits());
+  const run = usePluginSurfacesStore(s => runOf(s.watches[watchKey]));
+  const runPage = usePluginSurfacesStore(s => s.watches[watchKey]?.page);
+  useEffect(() => { runWaits.look(); }, [run, runPage, runWaits]);
   const resources = useRef<PageWatches>(undefined);
   // The page's run is away from a restart of the daemon until its next run is live, and the daemon
   // refuses its watches until then: they go again as soon as it is back.
@@ -782,7 +789,13 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       // told it is refused, the page would take it as ended and stay without its data. One refused
       // for itself, or for a version or binding that is not the page's, is told at once.
       const waits = watch && (refused === away || (refused === justChanged && entry?.phase !== "live"));
-      if ((refused && !waits) || !id || !given || typeof command !== "string") {
+      // So does a change of the user's text of the tab's file (HOLDS_TEXT), a save too: the window
+      // refused it before it went, so nothing of it ran, and it goes once the run is back, with the
+      // text and the etag that the page sent at the press. One whose answer did not come may have
+      // written, and is never sent again by itself.
+      const holdsText = !watch && msg.type === "cf:view:invoke" && typeof command === "string" && HOLDS_TEXT.has(command);
+      const later = refused !== null && holdsText && (refused === away || (refused === justChanged && entry?.phase !== "live"));
+      if ((refused && !waits && !later) || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
         return;
       }
@@ -792,80 +805,124 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         return;
       }
       const argsJson = JSON.stringify(args);
-      const request = { instance, binding: id, version: entry?.version ?? version, argsJson, tabId, ...fields };
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         listed.current?.watches.push({ id: seq, resource: command, argsJson, ...fields });
         if (command === "file.stat") stats.current.add(seq);
         return;
       }
-      const controller = new AbortController();
-      const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
-      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command), handsIn };
-      calls.current.set(seq, call);
-      // An act that opens a tab: its page's document loads now, if the press did not start it.
-      if (call.navigates) preloadFor(command);
-      // It came with the user's press (allows above): the tab it opens with the focus takes the keyboard.
-      const opened = call.navigates ? keyboardToOpened : undefined;
-      const acts = readOnly || !allows() ? undefined : gesture.start();
-      // A read (a watch has returned above) holds the press it came within until it answers.
-      const held = readOnly ? gesture.hold(port.press()) : undefined;
-      let declined = false;
+      // How long a change of the text waits for the page's run, from the press, which is asked of
+      // now: it lets this call go once the run is back, and no other.
       // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
-      const began = Date.now();
-      // The number that an act's reply brought for the page's watches, which they wait for in place of asking Settle.
-      let replied: SettledReply | undefined;
-      const session = readOnly ? undefined : resources.current?.settleSession();
-      const settle = session ? { session, got: (reply: SettledReply | undefined) => { replied = reply; } } : undefined;
-      const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
-        : dictate ? dictation.start(controller.signal) : input?.url
-        ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
-        : credential
-        ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
-        : backend
-        ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
-        // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
-        : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt))
-        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle, opened);
-      void promise
-        .then(async result => {
-          if (call.navigates) preloadAnswered(command, result.ok);
-          declined = !result.ok && result.code === "declined";
-          // A view's editor hands the user's unsaved text in as the window's does: the window follows.
-          if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
-          if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);
-          const path = result.ok && keyed ? handedIn(result.data) : null;
-          if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
-          if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
-          if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
-            call.done = true;
-            // A request to the plugin's backend may have done anything; an action says what it changes.
-            await resources.current?.settled(began, backend ? undefined : command, replied);
-          }
-          if (call.left) {
-            tellEnd(command, provider ?? caller ?? page.title, result);
-            return;
-          }
-          if (controller.signal.aborted) return;
-          respond(result);
-          if (!result.ok) return;
-          if (msg.type !== "cf:view:invoke") return;
-          if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.open")) {
-            void followRevert(request, given, result.data, controller.signal);
-          }
-        }, (err: unknown) => {
-          const failure = pageFailure(err);
-          if (call.navigates) preloadAnswered(command, false);
-          // The daemon's refusal of a hand-in comes this way, as one that is behind a newer text.
-          if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, failure);
-          if (call.left) tellEnd(command, provider ?? caller ?? page.title, failure);
-          else if (!controller.signal.aborted) respond(failure);
-        })
-        .finally(() => {
-          acts?.end(declined);
-          held?.end();
-          if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
+      const until = performance.now() + RUN_WAIT_MS;
+      if (holdsText) allows();
+      const packaged = ownCall && page.packaged;
+      /** It goes once the run is live with a page other than `before`; past `until` it says why. */
+      const waitForRun = (before: PluginPage | null | undefined) => {
+        const controller = new AbortController();
+        calls.current.set(seq, { controller, readOnly, acts: false, handsIn });
+        void runWaits.wait(() => {
+          const now = usePluginSurfacesStore.getState().watches[watchKey];
+          if (now?.error || now?.phase !== "live" || now.away || (before && now.page === before)) return "wait";
+          // The page on screen is another than the run's until the window has drawn that one.
+          const { instance: own, binding, version: drawn } = mounted.current;
+          if (now.instance !== own || now.page?.preferencesId !== binding || now.version !== drawn) return "wait";
+          return msg.version !== drawn && !packaged ? justChanged : null;
+        }, () => {
+          // Past the wait it says why, and the page keeps its text.
+          const why = usePluginSurfacesStore.getState().watches[watchKey]?.error;
+          const within = `within ${String(RUN_WAIT_MS / 1000)} seconds, so nothing was written`;
+          return failed("unavailable", why ? `Code Foundry was not back ${within}: ${why}` : `${provider ?? caller ?? "the plugin"} did not start again ${within}`);
+        }, controller.signal, until - performance.now()).then(refusal => {
+          if (calls.current.get(seq)?.controller !== controller) return;
+          calls.current.delete(seq);
+          if (refusal) respond(refusal);
+          else if (refusal === null) start({ binding: mounted.current.binding, version: usePluginSurfacesStore.getState().watches[watchKey]?.version ?? mounted.current.version }, true);
         });
+      };
+      /** `late`: after a wait for the run, which the press let it do and nothing more. */
+      const start = (run: { binding: string; version: number }, late = false) => {
+        const request = { instance, binding: run.binding, version: run.version, argsJson, tabId, ...fields };
+        const sentOn = usePluginSurfacesStore.getState().watches[watchKey]?.page;
+        const controller = new AbortController();
+        const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
+        const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command), handsIn };
+        calls.current.set(seq, call);
+        // An act that opens a tab: its page's document loads now, if the press did not start it.
+        if (call.navigates) preloadFor(command);
+        // It came with the user's press (allows above): the tab it opens with the focus takes the keyboard.
+        const opened = call.navigates ? keyboardToOpened : undefined;
+        // One that goes late starts no action of the press's, which would let the page start more.
+        const acts = readOnly || late || !allows() ? undefined : gesture.start();
+        // A read (a watch has returned above) holds the press it came within until it answers.
+        const held = readOnly ? gesture.hold(port.press()) : undefined;
+        let declined = false;
+        // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
+        const began = Date.now();
+        // The number that an act's reply brought for the page's watches, which they wait for in place of asking Settle.
+        let replied: SettledReply | undefined;
+        const session = readOnly ? undefined : resources.current?.settleSession();
+        const settle = session ? { session, got: (reply: SettledReply | undefined) => { replied = reply; } } : undefined;
+        const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
+          : dictate ? dictation.start(controller.signal) : input?.url
+          ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
+          : credential
+          ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
+          : backend
+          ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
+          // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
+          : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt))
+          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle, opened);
+        void promise
+          .then(async result => {
+            if (call.navigates) preloadAnswered(command, result.ok);
+            declined = !result.ok && result.code === "declined";
+            // A view's editor hands the user's unsaved text in as the window's does: the window follows.
+            if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
+            if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);
+            const path = result.ok && keyed ? handedIn(result.data) : null;
+            if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
+            if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
+            if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
+              call.done = true;
+              // A request to the plugin's backend may have done anything; an action says what it changes.
+              await resources.current?.settled(began, backend ? undefined : command, replied);
+            }
+            if (call.left) {
+              tellEnd(command, provider ?? caller ?? page.title, result);
+              return;
+            }
+            if (controller.signal.aborted) return;
+            respond(result);
+            if (!result.ok) return;
+            if (msg.type !== "cf:view:invoke") return;
+            if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.open")) {
+              void followRevert(request, given, result.data, controller.signal);
+            }
+          }, (err: unknown) => {
+            // The daemon refused it before any of it ran, as the page's run changed under it, which
+            // the window had not heard yet: it goes again with the next run's page, within its wait.
+            if (holdsText && isPageCallNotRun(err) && !call.left && !controller.signal.aborted && performance.now() < until) {
+              waitForRun(sentOn);
+              return;
+            }
+            const failure = pageFailure(err);
+            if (call.navigates) preloadAnswered(command, false);
+            // The daemon's refusal of a hand-in comes this way, as one that is behind a newer text.
+            if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, failure);
+            if (call.left) tellEnd(command, provider ?? caller ?? page.title, failure);
+            else if (!controller.signal.aborted) respond(failure);
+          })
+          .finally(() => {
+            acts?.end(declined);
+            held?.end();
+            if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
+          });
+      };
+      // A page that is of the run that went away: its binding and version may not be the next run's,
+      // which the window has once that run sent its page. The run may say that it is live first.
+      if (later) waitForRun(entry?.away && !entry.rejoined ? entry.page : undefined);
+      else start({ binding: id, version: entry?.version ?? version });
       return;
     }
     if (msg.type === "cf:view:shared") {

@@ -426,7 +426,12 @@ test.describe("the text typed in the page is taken up again", () => {
     expect(await isMarked(page)).toBe(true);
     await expect(status(page)).toHaveText("Unsaved");
     await expect(dot(page)).toBeVisible();
-    // A save after a restart: "typed while the daemon is gone", below.
+    // Saved at once, before the plugin's next run is live: the save waits for it and goes then.
+    await line(page, 1).click();
+    await page.keyboard.press("Meta+s");
+    await expect(status(page)).toHaveText("Editing");
+    await expect(dot(page)).toHaveCount(0);
+    expect(await disk(FILE)).toBe("port = 10\nhost = \"a\"\n");
   });
 
   test("after its tab moves to another pane, where cmd+S saves it", async ({ page }) => {

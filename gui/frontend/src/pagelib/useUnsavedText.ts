@@ -111,6 +111,8 @@ class Edit {
   #sent: string | null = null;
   /** A hand-in whose answer did not come: Code Foundry may have it all the same. */
   #lost: string | null = null;
+  /** Why the last hand-in did not reach Code Foundry, which a save says: null when it did. */
+  #unreached: string | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #chain: Promise<unknown> = Promise.resolve();
   #ended = false;
@@ -361,6 +363,7 @@ class Edit {
    */
   async #handIn(): Promise<boolean> {
     const text = this.#doc;
+    this.#unreached = null;
     if (this.#shown.behind) return false;
     if (text === this.#sent || (this.#etag === null && !this.#shown.unsaved && !this.#create)) {
       if (this.#shown.unheld) this.#set({ unheld: false });
@@ -395,6 +398,7 @@ class Edit {
       // Code Foundry may have taken it: if so, the next hand-in is refused as over an older one.
       this.#lost = text;
       this.#sent = null;
+      this.#unreached = r.error;
       if (!this.#ended) this.#set({ unheld: true });
       return false;
     }
@@ -419,10 +423,11 @@ class Edit {
       }
       const handedIn = async () => {
         if (await this.#handIn()) return true;
-        this.#idle();
+        // One that did not reach Code Foundry says why, as a write that failed does, and the text stays.
+        this.#idle(this.#unreached !== null && !this.#shown.behind ? { failure: `Could not save: ${this.#unreached}` } : {});
         return false;
       };
-      const notHandedIn = () => failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#shown.failure ?? "the text could not be handed in"));
+      const notHandedIn = () => failure(this.#shown.behind ? "another tab or window has newer text of the file" : (this.#unreached ?? this.#shown.failure ?? "the text could not be handed in"));
       if (!(await handedIn())) return notHandedIn();
       const disk = this.#disk;
       const how = over ? (disk?.etag ? { etag: disk.etag } : { create: true }) : this.#base === "" ? { create: true } : {};

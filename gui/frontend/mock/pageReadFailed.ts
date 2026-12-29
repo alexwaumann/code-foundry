@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema, PageCallNotRunSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { PageErrorCode } from "../src/pagelib/operations";
 import { CommandError } from "./errors";
 import { RENAMED } from "./gen";
@@ -8,6 +8,9 @@ import { RENAMED } from "./gen";
  * page, and the code as a detail. Refused arguments are InvalidArgument and end a watch. */
 export const pageReadFailed = (text: string, code: PageErrorCode = "failed") =>
   new ConnectError(text, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code } }]);
+/** A page's call refused before any of it ran, as its page is not the one mounted (plugin.ErrNotRun): the window may send it again. */
+export const pageNotRun = (text: string) =>
+  new ConnectError(text, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code: "unavailable" } }, { desc: PageCallNotRunSchema, value: {} }]);
 export const pageReadRefused = (text: string) =>
   new ConnectError(text, Code.InvalidArgument, undefined, [{ desc: PageCallFailureSchema, value: { code: "invalid" } }]);
 /** plugin.NowCalled: what a refusal of name adds when name is one from before 1.0.0, so that an old read answers as an old command does. */

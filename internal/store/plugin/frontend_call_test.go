@@ -58,15 +58,20 @@ func testFrontendCalls(t *testing.T, backend bool) {
 	call(detail, true, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, false, "plugin.enable", "{}", denied)
 	call(detail, false, "thread.list", "{}", denied)
+	// One refused for itself is no ErrNotRun, which says that its page changed under it.
+	if _, err := e.m.CallFrontend(t.Context(), plugin.FrontendCall{Instance: detail.Instance, Binding: detail.Binding, Version: detail.Version, Command: "plugin.enable", ArgsJSON: "{}"}); !errors.Is(err, denied) || errors.Is(err, plugin.ErrNotRun) {
+		t.Fatalf("plugin.enable: %v, want a refusal of its own", err)
+	}
 	for _, raw := range []string{`{"thread":"s-2","pinned":true}`, `{"pinned":1}`, "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
 		call(detail, false, "thread.pin", raw, plugin.ErrInvalidArgument)
 	}
+	// What is refused as its page is not the one mounted ran not at all, and may go again.
 	stale := detail
 	stale.Version++
-	call(stale, false, "thread.pin", `{"pinned":false}`, denied)
+	call(stale, false, "thread.pin", `{"pinned":false}`, plugin.ErrNotRun)
 	stale = detail
 	stale.Binding = board.Binding
-	call(stale, false, "thread.pin", `{"pinned":false}`, denied)
+	call(stale, false, "thread.pin", `{"pinned":false}`, plugin.ErrNotRun)
 	if r := call(detail, false, "thread.pin", `{"pinned":false}`, nil); r.Message != "unpinned" || len(r.JSON) != 0 || pins != 1 {
 		t.Fatal(r, pins)
 	}
@@ -84,7 +89,7 @@ func testFrontendCalls(t *testing.T, backend bool) {
 	w.cancel()
 	for range w.ch {
 	}
-	call(detail, false, "thread.pin", `{"pinned":false}`, denied)
+	call(detail, false, "thread.pin", `{"pinned":false}`, plugin.ErrNotRun)
 }
 
 // listedTerminal reads terminal.list as the one terminal that it names.
@@ -124,7 +129,7 @@ func testFrontendCompanions(t *testing.T, backend bool) {
 	call(board, false, "terminal.list", key, denied)
 	stale := detail
 	stale.Binding = board.Binding
-	call(stale, false, "terminal.new", key, denied)
+	call(stale, false, "terminal.new", key, plugin.ErrNotRun)
 	for _, raw := range []string{`{"key":"./x"}`, `{"key":"review","terminal":"t-1"}`, `{"key":"review","cwd":"/tmp"}`, `{"key":"review","argv":["x"]}`, `{"key":"` + strings.Repeat("a", 65) + `"}`} {
 		call(board, false, "terminal.new", raw, plugin.ErrInvalidArgument)
 	}
@@ -151,7 +156,7 @@ func testFrontendCompanions(t *testing.T, backend bool) {
 	w.cancel()
 	for range w.ch {
 	}
-	call(detail, false, "terminal.new", key, denied)
+	call(detail, false, "terminal.new", key, plugin.ErrNotRun)
 }
 
 type frontendCaller func(plugin.FrontendCall, bool, string, string, error) plugin.FrontendResult
@@ -237,6 +242,13 @@ func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watche
 		result, err := m.CallFrontend(ctx, req)
 		if !errors.Is(err, want) {
 			t.Fatalf("%s %q: %v, want %v", name, raw, err, want)
+		}
+		if want == plugin.ErrNotRun && !errors.Is(err, plugin.ErrFailedPrecondition) {
+			t.Fatalf("%s %q: %v is no failed precondition", name, raw, err)
+		}
+		// Only what was refused before any of it ran says so: the window sends that again.
+		if want != plugin.ErrNotRun && errors.Is(err, plugin.ErrNotRun) {
+			t.Fatalf("%s %q: %v says that nothing of it ran", name, raw, err)
 		}
 		return result
 	}

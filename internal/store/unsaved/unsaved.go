@@ -2,7 +2,8 @@
 // that it outlives the window: a reload, a crash of the window and a close of it, for as long as
 // the daemon runs. It is kept in memory only, because an edited file is often a secret: never on
 // disk, in a log, in an error or in an event. Whoever asks whether a file has unsaved text learns
-// only that (Has); its text goes to the user's window alone (internal/command file.unsaved).
+// only that (Has); its text goes to a plugin's view of the file's own File tab alone
+// (internal/pageop file_unsaved.go).
 //
 // One file, by where its symlinks lead, has one text, whichever tabs show it. Each hand-in gets
 // an etag, and the next one has to name it, so that of two tabs typed in at once the one that is

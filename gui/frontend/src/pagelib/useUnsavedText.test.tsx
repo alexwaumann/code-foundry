@@ -371,6 +371,20 @@ describe("useUnsavedText", () => {
     expect(result.current).toMatchObject({ unsaved: false, failure: null, conflict: null });
   });
 
+  it("says why a save did not go when its hand-in did not reach Code Foundry, keeps the text, and saves it the next time", async () => {
+    const page = await openPage({ "/a": fakeFile("one\n") });
+    const { result } = editor(page);
+    await started(result);
+    type(result, "two\n");
+    page.lose.untaken = 1;
+    expect(await act(() => result.current.save())).toMatchObject({ ok: false, error: "Code Foundry is not running" });
+    expect(result.current).toMatchObject({ unsaved: true, busy: false, failure: "Could not save: Code Foundry is not running" });
+    expect(page.text("/a")).toBe("one\n");
+    expect(await act(() => result.current.save())).toMatchObject({ ok: true });
+    expect(page.text("/a")).toBe("two\n");
+    expect(result.current).toMatchObject({ unsaved: false, failure: null });
+  });
+
   it("follows a version of the file that came after its save while the save was on its way", async () => {
     const page = await openPage({ "/a": fakeFile("one\n") });
     const { result } = editor(page);

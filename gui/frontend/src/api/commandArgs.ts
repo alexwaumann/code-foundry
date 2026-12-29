@@ -95,7 +95,7 @@ export interface CommandArgNames {
   "file.search": "checkouts" | "limit" | "match-case" | "query" | "regex" | "select" | "whole-word";
   "file.show": "path" | "tab";
   "file.stat": "base" | "path" | "select" | "watch";
-  "file.unsaved": "base" | "path";
+  "file.unsaved": never;
   "file.viewable": "paths" | "select";
   "file.write": "base" | "contents" | "create" | "etag" | "path" | "save-as" | "saved" | "tell" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";

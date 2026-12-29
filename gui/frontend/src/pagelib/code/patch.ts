@@ -1,29 +1,14 @@
 /**
- * A patch's model: a `.patch` / `.diff` text split into commits (a `git format-patch` mailbox,
- * `git show` / `git log -p` output, or none) and each commit into one section per file. Our own
- * parsing is only the splitting and the commit header; each file's diff is the library's
- * (@pierre/diffs `processFile`), as the Diff part uses it. Pure.
+ * A patch's files: a `.patch` / `.diff` text split into one section per file (patchFiles.ts), and
+ * what each section holds. Our own parsing is only the splitting; each file's diff is the
+ * library's (@pierre/diffs `processFile`), as the Diff part uses it. Pure.
  */
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 import { diffKey } from "./compareSides";
 
-/** A commit's header: format-patch's mail headers, or `git show`'s. Missing parts are "". */
-export interface PatchCommitHeader {
-  sha: string;
-  author: string;
-  /** As the patch has it (RFC 2822 or git's default format). */
-  date: string;
-  /** `[PATCH n/m]` stripped. */
-  subject: string;
-  /** The message after the subject, trimmed ("" when there is none). */
-  body: string;
-}
-
 export type PatchFileStatus = "added" | "deleted" | "renamed" | "copied" | "modified";
 
 export interface PatchFile {
-  /** Unique within the patch: the CodeView item's id. */
-  id: string;
   /** The library's metadata; null when nothing in the section parses as a diff. */
   fileDiff: FileDiffMetadata | null;
   path: string;
@@ -43,23 +28,6 @@ export interface PatchFile {
   lines: number;
 }
 
-export interface PatchCommit {
-  header: PatchCommitHeader | null;
-  files: PatchFile[];
-}
-
-export interface PatchModel {
-  commits: PatchCommit[];
-  /** Every commit's files, in order. */
-  files: PatchFile[];
-  added: number;
-  deleted: number;
-  /** Sections with a problem. */
-  problems: number;
-}
-
-const FORMAT_PATCH_START = /^From ([0-9a-f]{7,64}) /;
-const GIT_LOG_START = /^commit ([0-9a-f]{7,64})\b/;
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 
 /** The text's lines without their line ends. */
@@ -70,16 +38,6 @@ export function linesOf(text: string): string[] {
     if (l.endsWith("\r")) lines[i] = l.slice(0, -1);
   }
   return lines;
-}
-
-/** Indexes of the lines that start a commit (format-patch's `From <sha>`, git log's `commit <sha>`). */
-function commitStarts(lines: readonly string[]): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i] ?? "";
-    if ((l.startsWith("From ") && FORMAT_PATCH_START.test(l)) || (l.startsWith("commit ") && GIT_LOG_START.test(l))) out.push(i);
-  }
-  return out;
 }
 
 /**
@@ -134,102 +92,6 @@ export function fileStarts(lines: readonly string[], from = 0, to = lines.length
     }
   }
   return out;
-}
-
-/** RFC 2047 encoded words (`=?UTF-8?q?caf=C3=A9?=`), as git writes non-ASCII names and subjects. */
-export function decodeMimeWords(s: string): string {
-  if (!s.includes("=?")) return s;
-  return s.replace(/=\?([^?]+)\?([bqBQ])\?([^?]*)\?=(\s+(?==\?))?/g, (whole, charset: string, enc: string, data: string) => {
-    try {
-      let bytes: Uint8Array;
-      if (enc.toLowerCase() === "b") {
-        bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      } else {
-        const raw = data.replace(/_/g, " ");
-        const out: number[] = [];
-        for (let i = 0; i < raw.length; i++) {
-          const hex = raw.slice(i + 1, i + 3);
-          if (raw[i] === "=" && /^[0-9a-fA-F]{2}$/.test(hex)) {
-            out.push(parseInt(hex, 16));
-            i += 2;
-          } else out.push(raw.charCodeAt(i));
-        }
-        bytes = Uint8Array.from(out);
-      }
-      return new TextDecoder(charset).decode(bytes);
-    } catch {
-      return whole;
-    }
-  });
-}
-
-/** `"Doe, Jane" <jane@x.org>` → `Doe, Jane`; a bare address stays. */
-function personOf(s: string): string {
-  const v = decodeMimeWords(s.trim());
-  const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(v);
-  if (!m) return v;
-  const name = (m[1] ?? "").replace(/^"(.*)"$/, "$1").trim();
-  return name || (m[2] ?? "");
-}
-
-/** `[PATCH v2 3/7] subject` → `subject`; `[RFC PATCH]` too. */
-export function stripPatchPrefix(subject: string): string {
-  return subject.replace(/^\s*\[[^\]]*\bPATCH\b[^\]]*\]\s*/i, "");
-}
-
-/** A format-patch mail header: `From <sha> …`, then From/Date/Subject (folded lines joined), a blank line, the body up to `---`. */
-function mailHeader(lines: readonly string[], sha: string): PatchCommitHeader {
-  const fields = new Map<string, string>();
-  let i = 1;
-  let last = "";
-  for (; i < lines.length; i++) {
-    const l = lines[i] ?? "";
-    if (l === "") {
-      i++;
-      break;
-    }
-    if ((l.startsWith(" ") || l.startsWith("\t")) && last) {
-      fields.set(last, `${fields.get(last) ?? ""} ${l.trim()}`);
-      continue;
-    }
-    const colon = l.indexOf(":");
-    if (colon < 1) break;
-    last = l.slice(0, colon).toLowerCase();
-    fields.set(last, l.slice(colon + 1).trim());
-  }
-  const body: string[] = [];
-  for (; i < lines.length; i++) {
-    const l = lines[i] ?? "";
-    if (l === "---") break;
-    body.push(l);
-  }
-  return {
-    sha,
-    author: personOf(fields.get("from") ?? ""),
-    date: fields.get("date") ?? "",
-    subject: stripPatchPrefix(decodeMimeWords(fields.get("subject") ?? "")).trim(),
-    body: body.join("\n").trim(),
-  };
-}
-
-/** `git show` / `git log -p`: `commit <sha>`, `Author:`, `Date:`, a blank line, the message indented four spaces. */
-function logHeader(lines: readonly string[], sha: string): PatchCommitHeader {
-  let author = "";
-  let date = "";
-  let i = 1;
-  for (; i < lines.length; i++) {
-    const l = lines[i] ?? "";
-    if (l === "") break;
-    if (l.startsWith("Author:")) author = personOf(l.slice(7));
-    else if (l.startsWith("Date:")) date = l.slice(5).trim();
-  }
-  const message = lines
-    .slice(i + 1)
-    .map((l) => (l.startsWith("    ") ? l.slice(4) : l))
-    .join("\n")
-    .trim();
-  const nl = message.indexOf("\n");
-  return { sha, author, date, subject: nl < 0 ? message : message.slice(0, nl).trim(), body: nl < 0 ? "" : message.slice(nl + 1).trim() };
 }
 
 const STATUS: Record<FileDiffMetadata["type"], PatchFileStatus> = {
@@ -292,7 +154,7 @@ export function blankContext(section: string): string {
 }
 
 /** One file's section: the library parses it; we add what it leaves out (binary, status of a plain diff, copies). */
-export function fileOf(given: string, git: boolean, id: string): PatchFile | null {
+export function fileOf(given: string, git: boolean): PatchFile | null {
   const section = blankContext(given);
   const cacheKey = diffKey();
   let problem: string | null = null;
@@ -314,7 +176,7 @@ export function fileOf(given: string, git: boolean, id: string): PatchFile | nul
   const binary = /^(?:Binary files .* differ|GIT binary patch)$/m.test(head);
   if (!fd) {
     const name = /^(?:\+\+\+|---) (?:[ab]\/)?([^\t\n]+)/m.exec(head)?.[1] ?? /^diff --git a\/(\S+)/m.exec(head)?.[1] ?? "";
-    return { id, fileDiff: null, path: name, prevPath: "", status: "modified", added: 0, deleted: 0, binary, mode: null, note: binary ? "Binary file" : "Nothing here parses as a diff", problem: problem ?? "no diff", lines: 0 };
+    return { fileDiff: null, path: name, prevPath: "", status: "modified", added: 0, deleted: 0, binary, mode: null, note: binary ? "Binary file" : "Nothing here parses as a diff", problem: problem ?? "no diff", lines: 0 };
   }
   if (!git) {
     // A plain diff names both sides and says nothing of renames: different names are the
@@ -348,7 +210,6 @@ export function fileOf(given: string, git: boolean, id: string): PatchFile | nul
     }
   }
   return {
-    id,
     fileDiff: fd,
     path: fd.name,
     prevPath: fd.prevName ?? "",
@@ -415,51 +276,4 @@ export function sectionText(lines: readonly string[], from: number, to: number):
     out.push(l);
   }
   return out.join("\n") + "\n";
-}
-
-/** One commit's lines (its header, if any, first): the header and its files. */
-function commitOf(lines: readonly string[], index: number): PatchCommit {
-  const first = lines[0] ?? "";
-  const fmt = FORMAT_PATCH_START.exec(first);
-  const log = fmt ? null : GIT_LOG_START.exec(first);
-  const starts = fileStarts(lines);
-  const headEnd = starts[0] ?? lines.length;
-  let header: PatchCommitHeader | null = null;
-  if (fmt) header = mailHeader(lines.slice(0, headEnd), fmt[1] ?? "");
-  else if (log) header = logHeader(lines.slice(0, headEnd), log[1] ?? "");
-  const git = starts.length > 0 && (lines[starts[0] ?? 0] ?? "").startsWith("diff --git ");
-  const files: PatchFile[] = [];
-  for (let s = 0; s < starts.length; s++) {
-    const from = starts[s] ?? 0;
-    const to = starts[s + 1] ?? lines.length;
-    const f = fileOf(sectionText(lines, from, to), git, `${String(index)}:${String(s)}`);
-    if (f) files.push(f);
-  }
-  return { header, files };
-}
-
-/** Parses a patch or diff file: its commits (or one without a header) and their files. Never throws. */
-export function parsePatch(text: string): PatchModel {
-  const lines = linesOf(text);
-  if (lines.at(-1) === "") lines.pop();
-  const starts = commitStarts(lines);
-  const bounds = starts[0] === 0 ? starts : [0, ...starts];
-  const commits: PatchCommit[] = [];
-  for (let c = 0; c < bounds.length; c++) {
-    const part = lines.slice(bounds[c], bounds[c + 1] ?? lines.length);
-    const commit = commitOf(part, c);
-    // Text before the first commit that holds no diff (a mail's preamble) is not a commit.
-    if (!commit.header && commit.files.length === 0) continue;
-    commits.push(commit);
-  }
-  const files = commits.flatMap((c) => c.files);
-  let added = 0;
-  let deleted = 0;
-  let problems = 0;
-  for (const f of files) {
-    added += f.added;
-    deleted += f.deleted;
-    if (f.problem) problems++;
-  }
-  return { commits, files, added, deleted, problems };
 }

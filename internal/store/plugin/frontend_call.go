@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -66,6 +67,29 @@ type pageCaller struct {
 	grant fsx.Grant
 }
 
+// ErrNotRun is a page's call that the daemon refused before any of it ran, as the page that it
+// names is not the one mounted any more: for a moment after a restart, or after the plugin's run
+// changed. The window may send it again once it has the page of the next run. A refusal by the
+// call's command, or of an answer to a question, is never one.
+var ErrNotRun = errors.New("nothing of the call ran")
+
+// notRunError is a refusal of a page's call before any of it ran (ErrNotRun), in its own words.
+type notRunError struct{ error }
+
+func (e notRunError) Is(target error) bool { return target == ErrNotRun }
+
+func (e notRunError) Unwrap() error { return e.error }
+
+// notRunIfStale is err, a refusal of req before any of it ran, marked ErrNotRun when its page was
+// not the one mounted. Never that of an answer to a question: the act that it answers began, and
+// asked, and the window does not send it again by itself.
+func notRunIfStale(req FrontendCall, err error) error {
+	if req.ConfirmationID == "" && errors.As(err, new(staleVersionError)) {
+		return notRunError{err}
+	}
+	return err
+}
+
 // authorizePage checks that the document is the one mounted and that a page may run
 // the command, before any lookup in
 // shared caches. A restart can reuse an instance name and revision.
@@ -120,7 +144,7 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 func (m *Manager) MountedPage(req FrontendCall) (open context.Context, err error) {
 	g, err := m.callingPage(req)
 	if err != nil {
-		return nil, err
+		return nil, notRunIfStale(req, err)
 	}
 	return g.page.open(), nil
 }
@@ -209,16 +233,16 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	g, err := m.authorizePage(req)
 	if err != nil {
-		return FrontendResult{}, err
+		return FrontendResult{}, notRunIfStale(req, err)
 	}
 	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.op
 	ctx, cancel := context.WithTimeout(ctx, m.callLimit(spec))
 	defer cancel()
 	select {
 	case <-pg.done:
-		return FrontendResult{}, staleVersionError{}
+		return FrontendResult{}, notRunIfStale(req, staleVersionError{})
 	case <-pg.stop:
-		return FrontendResult{}, staleVersionError{}
+		return FrontendResult{}, notRunIfStale(req, staleVersionError{})
 	default:
 	}
 	// What the page reads ends with it. An action has begun, and stopping it halfway would leave

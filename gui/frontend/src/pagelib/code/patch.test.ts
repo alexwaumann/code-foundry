@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decodeMimeWords, fileStarts, parsePatch, sectionText, stripPatchPrefix } from "./patch";
+import { fileOf, fileStarts, sectionText } from "./patch";
+import { sectionsOf } from "./patchFiles";
 
 const A = `diff --git a/src/a.ts b/src/a.ts
 index 3f813da..a4a92c6 100644
@@ -50,41 +51,29 @@ const PLAIN = `--- old/main.c\t2026-11-13 10:00:00.000000000 +0100
 
 const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
 
+/** A patch's files, as patchFiles.ts reads them. */
+const filesOf = (text: string) => sectionsOf(text).flatMap((s) => fileOf(s.text, s.git) ?? []);
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("parsePatch", () => {
-  it("reads a format-patch file: its header and its files", () => {
-    const m = parsePatch(FORMAT_PATCH);
-    expect(m.commits).toHaveLength(1);
-    expect(m.commits[0]?.header).toEqual({
-      sha: "a4a92c61b0aa1d2e3f4a5b6c7d8e9f0a1b2c3d4e",
-      author: "Dev Person",
-      date: "Fri, 13 Nov 2026 16:20:11 -0800",
-      subject: "fix(gui): send a window's layout ops one at a time, in order",
-      body: "Posting them all at once let a later op land first.\n\nSigned-off-by: Dev Person <dev@example.com>",
-    });
-    expect(m.files.map((f) => [f.path, f.status, f.added, f.deleted, f.note, f.problem])).toEqual([
+describe("fileOf", () => {
+  it("reads a format-patch file's files", () => {
+    expect(filesOf(FORMAT_PATCH).map((f) => [f.path, f.status, f.added, f.deleted, f.note, f.problem])).toEqual([
       ["src/a.ts", "modified", 2, 1, null, null],
       ["src/b.ts", "added", 2, 0, null, null],
     ]);
-    expect([m.added, m.deleted, m.problems]).toEqual([4, 1, 0]);
   });
 
-  it("reads git diff output: no header", () => {
-    const m = parsePatch(A + B);
-    expect(m.commits).toHaveLength(1);
-    expect(m.commits[0]?.header).toBeNull();
-    expect(m.files.map((f) => f.path)).toEqual(["src/a.ts", "src/b.ts"]);
-  });
-
-  it("reads a mailbox of several patches, each with its subject", () => {
-    const second = FORMAT_PATCH.replace("a4a92c61b0aa1d2e3f4a5b6c7d8e9f0a1b2c3d4e", "1d276ed05aa1d2e3f4a5b6c7d8e9f0a1b2c3d4e").replace("[PATCH 1/2] fix(gui): send a window's layout ops one at a time,\n in order", "[PATCH 2/2] test: cover it");
-    const m = parsePatch(FORMAT_PATCH + second);
-    expect(m.commits.map((c) => c.header?.subject)).toEqual(["fix(gui): send a window's layout ops one at a time, in order", "test: cover it"]);
-    expect(m.files).toHaveLength(4);
-    expect(new Set(m.files.map((f) => f.id)).size).toBe(4);
+  it("reads a mailbox of several patches", () => {
+    const second = FORMAT_PATCH.replace("a4a92c61b0aa1d2e3f4a5b6c7d8e9f0a1b2c3d4e", "1d276ed05aa1d2e3f4a5b6c7d8e9f0a1b2c3d4e");
+    expect(filesOf(FORMAT_PATCH + second).map((f) => [f.path, f.problem])).toEqual([
+      ["src/a.ts", null],
+      ["src/b.ts", null],
+      ["src/a.ts", null],
+      ["src/b.ts", null],
+    ]);
   });
 
   it("reads git log -p output", () => {
@@ -97,14 +86,11 @@ Date:   Fri Nov 13 16:20:11 2026 -0800
     Why it is.
 
 ${A}`;
-    const m = parsePatch(log);
-    expect(m.commits[0]?.header).toMatchObject({ sha: "2ae608d4e1a2b3c4d5e6f708192a3b4c5d6e7f80", author: "Dev Person", subject: "feat: a thing", body: "Why it is." });
-    expect(m.files.map((f) => f.path)).toEqual(["src/a.ts"]);
+    expect(filesOf(log).map((f) => [f.path, f.problem])).toEqual([["src/a.ts", null]]);
   });
 
   it("reads a plain diff -u: one file, names as written, header-like lines inside a hunk", () => {
-    const m = parsePatch(PLAIN);
-    expect(m.files.map((f) => [f.path, f.prevPath, f.status, f.added, f.deleted, f.problem])).toEqual([["new/main.c", "", "modified", 1, 1, null]]);
+    expect(filesOf(PLAIN).map((f) => [f.path, f.prevPath, f.status, f.added, f.deleted, f.problem])).toEqual([["new/main.c", "", "modified", 1, 1, null]]);
   });
 
   it("reads diff -ruN: one section per file, /dev/null for the side that is not there", () => {
@@ -126,8 +112,7 @@ diff -ruN a/born.txt b/born.txt
 @@ -0,0 +1 @@
 +hi
 `;
-    const m = parsePatch(text);
-    expect(m.files.map((f) => [f.path, f.status, f.added, f.deleted, f.problem])).toEqual([
+    expect(filesOf(text).map((f) => [f.path, f.status, f.added, f.deleted, f.problem])).toEqual([
       ["b/x.txt", "modified", 1, 1, null],
       ["a/new.txt", "deleted", 0, 1, null],
       ["b/born.txt", "added", 1, 0, null],
@@ -156,9 +141,9 @@ diff -ruN a/born.txt b/born.txt
     ["a deleted file", "diff --git a/gone.ts b/gone.ts\ndeleted file mode 100644\nindex 4444444..0000000\n--- a/gone.ts\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n", { path: "gone.ts", status: "deleted", deleted: 2, note: null }],
     ["an empty new file", "diff --git a/empty b/empty\nnew file mode 100644\nindex 0000000..e69de29\n", { path: "empty", status: "added", note: "Empty file" }],
   ])("%s", (_, text, want) => {
-    const m = parsePatch(text);
-    expect(m.files).toHaveLength(1);
-    expect(m.files[0]).toMatchObject({ problem: null, ...want });
+    const files = filesOf(text);
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ problem: null, ...want });
   });
 
   it.each([
@@ -166,39 +151,30 @@ diff -ruN a/born.txt b/born.txt
     ["blank lines", "\n\n"],
     ["prose", "Just some notes,\nnot a diff at all.\n"],
   ])("finds no files in %s", (_, text) => {
-    const m = parsePatch(text);
-    expect(m.files).toEqual([]);
-    expect(m.commits).toEqual([]);
-  });
-
-  it("keeps a format-patch cover letter with no files as a commit", () => {
-    const m = parsePatch("From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001\nFrom: A <a@x>\nSubject: [PATCH 0/2] the series\n\nIt does things.\n");
-    expect(m.commits).toEqual([{ header: expect.objectContaining({ subject: "the series", body: "It does things." }) as unknown, files: [] }]);
+    expect(filesOf(text)).toEqual([]);
   });
 
   it("flags a hunk cut short and shows what parsed", () => {
     quiet();
     const cut = A + B.split("\n").slice(0, -2).join("\n") + "\n";
-    const m = parsePatch(cut);
-    expect(m.files.map((f) => [f.path, f.problem === null])).toEqual([
+    const files = filesOf(cut);
+    expect(files.map((f) => [f.path, f.problem === null])).toEqual([
       ["src/a.ts", true],
       ["src/b.ts", false],
     ]);
-    expect(m.files[1]?.problem).toMatch(/count|lines/);
-    expect(m.files[1]?.added).toBe(1);
-    expect(m.problems).toBe(1);
+    expect(files[1]?.problem).toMatch(/count|lines/);
+    expect(files[1]?.added).toBe(1);
   });
 
   it("flags a git section with nothing after its header", () => {
     quiet();
-    const m = parsePatch("diff --git a/x b/x\nindex 1..2 100644\n");
-    expect(m.files[0]).toMatchObject({ path: "x", note: "Nothing here parses as a diff" });
-    expect(m.files[0]?.problem).not.toBeNull();
+    const [file] = filesOf("diff --git a/x b/x\nindex 1..2 100644\n");
+    expect(file).toMatchObject({ path: "x", note: "Nothing here parses as a diff" });
+    expect(file?.problem).not.toBeNull();
   });
 
   it("reads CRLF line ends", () => {
-    const m = parsePatch(A.replace(/\n/g, "\r\n"));
-    expect(m.files.map((f) => [f.path, f.added, f.deleted, f.problem])).toEqual([["src/a.ts", 2, 1, null]]);
+    expect(filesOf(A.replace(/\n/g, "\r\n")).map((f) => [f.path, f.added, f.deleted, f.problem])).toEqual([["src/a.ts", 2, 1, null]]);
   });
 });
 
@@ -209,28 +185,6 @@ describe("fileStarts", () => {
     ["plain with a diff command above the header", "diff -u a b\n--- a\n+++ b\n@@ -1 +1 @@\n-x\n+y\n".split("\n"), [0]],
   ])("%s", (_, lines, want) => {
     expect(fileStarts(lines)).toEqual(want);
-  });
-});
-
-describe("header text", () => {
-  it.each([
-    ["[PATCH] fix: x", "fix: x"],
-    ["[PATCH 2/7] fix: x", "fix: x"],
-    ["[PATCH v3 02/10] fix: x", "fix: x"],
-    ["[RFC PATCH] fix: x", "fix: x"],
-    ["[gui] fix: x", "[gui] fix: x"],
-  ])("stripPatchPrefix(%j)", (s, want) => {
-    expect(stripPatchPrefix(s)).toBe(want);
-  });
-
-  it.each([
-    ["plain", "plain"],
-    ["=?UTF-8?q?Ren=C3=A9e_Dupont?=", "Renée Dupont"],
-    ["=?UTF-8?b?UmVuw6ll?=", "Renée"],
-    ["=?UTF-8?q?caf=C3=A9?= =?UTF-8?q?_au_lait?=", "café au lait"],
-    ["=?bogus-charset?q?x?=", "=?bogus-charset?q?x?="],
-  ])("decodeMimeWords(%j)", (s, want) => {
-    expect(decodeMimeWords(s)).toBe(want);
   });
 });
 
@@ -248,8 +202,10 @@ describe("sectionText", () => {
   });
 
   it("parses a patch whose blank context lines lost their space, without a problem", () => {
-    const m = parsePatch(FORMAT_PATCH.replace(/^ $/gm, "").replace("-- \n", "--\n"));
-    expect(m.problems).toBe(0);
-    expect([m.added, m.deleted]).toEqual([4, 1]);
+    const files = filesOf(FORMAT_PATCH.replace(/^ $/gm, "").replace("-- \n", "--\n"));
+    expect(files.map((f) => [f.added, f.deleted, f.problem])).toEqual([
+      [2, 1, null],
+      [2, 0, null],
+    ]);
   });
 });

@@ -223,8 +223,8 @@ func TestPanelFileEditThreads(t *testing.T) {
 		t.Fatal(err)
 	}
 	tb := opened(t, reg, asked)
-	if tb.Thread != "s-aaaaaaaaaaa1" || tb.Params["asker"] != "s-bbbbbbbbbbb2" || tb.Params["focus"] != "1" || tb.Params["askId"] == "" {
-		t.Errorf("tab = %+v, want the thread's tab, the caller as the asker, a request id, and focus", tb)
+	if tb.Thread != "s-aaaaaaaaaaa1" || tb.Params["asker"] != "s-bbbbbbbbbbb2" || tb.Params["askId"] == "" {
+		t.Errorf("tab = %+v, want the thread's tab, the caller as the asker and a request id", tb)
 	}
 	first := tb.Params["askId"]
 	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "file.open", map[string]string{"path": path, "edit": "true"})
@@ -235,10 +235,10 @@ func TestPanelFileEditThreads(t *testing.T) {
 		t.Errorf("message = %q, want what to do next", res.Message)
 	}
 	sameIntents(t, emit.Intents(), nil)
-	// A second request for the same file is the same tab with a new request: its own id, its own
-	// asker, and no focus.
+	// A second request for the same file is the same tab with a new request: its own id and its
+	// own asker.
 	again := opened(t, reg, res)
-	if again.ID != tb.ID || again.Params["askId"] == "" || again.Params["askId"] == first || again.Params["asker"] != "s-aaaaaaaaaaa1" || again.Params["focus"] != "" {
-		t.Errorf("second request = %+v, want tab %s with a new request id (not %s) from s-aaaaaaaaaaa1, no focus", again, tb.ID, first)
+	if again.ID != tb.ID || again.Params["askId"] == "" || again.Params["askId"] == first || again.Params["asker"] != "s-aaaaaaaaaaa1" {
+		t.Errorf("second request = %+v, want tab %s with a new request id (not %s) from s-aaaaaaaaaaa1", again, tb.ID, first)
 	}
 }

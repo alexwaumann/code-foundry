@@ -115,7 +115,7 @@ func TestBackendPageReads(t *testing.T) {
 			call(page, true, "test.branch", branchArgs, nil)
 			future := page
 			future.Version = v.Version + 1
-			call(future, true, "test.branch", branchArgs, plugin.ErrFailedPrecondition)
+			call(future, true, "test.branch", branchArgs, plugin.ErrNotRun)
 
 			if err := tc.end(e, page, tab); err != nil {
 				t.Fatal(err)
@@ -126,13 +126,13 @@ func TestBackendPageReads(t *testing.T) {
 				t.Fatal("the watches go on")
 			}
 			if tc.next == nil {
-				call(page, true, "test.branch", branchArgs, plugin.ErrFailedPrecondition)
-				call(page, false, "thread.pin", `{"pinned":true}`, plugin.ErrFailedPrecondition)
+				call(page, true, "test.branch", branchArgs, plugin.ErrNotRun)
+				call(page, false, "thread.pin", `{"pinned":true}`, plugin.ErrNotRun)
 				return
 			}
 			next := tc.next(e, page, tab)
 			if next.Binding != page.Binding {
-				call(page, true, "test.branch", branchArgs, plugin.ErrFailedPrecondition)
+				call(page, true, "test.branch", branchArgs, plugin.ErrNotRun)
 			}
 			call(next, true, "test.branch", branchArgs, nil)
 			w, err = e.m.WatchFrontendResources(t.Context(), next, "next")

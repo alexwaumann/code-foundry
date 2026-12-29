@@ -19,7 +19,7 @@ import type { World } from "./world";
 export const UNTOLD_WARNING = "the thread that asked was not told: ";
 
 /** core.FileAskParams: the params a File tab's request lives in. */
-const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved", "focus"];
+const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved"];
 
 /** fileAsk: a request standing in a File tab. */
 export interface FileAsk {

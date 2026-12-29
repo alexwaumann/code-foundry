@@ -424,7 +424,7 @@ function sameText(files: MockFiles, real: string, base: string, text: string): b
   return files.readFile("", real, 0n).etag === base && data?.length === want.length && data.every((b, i) => b === want[i]);
 }
 
-/** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window and a plugin's view of the file's own File tab hand in, read, save and drop. */
+/** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window and a plugin's view of the file's own File tab hand in, save and drop. The window lists the files that have some, and a view reads its own back (pageReads.ts). */
 function unsavedCommands(world: World): CommandEntry[] {
   return [
     verb("file.edit", {
@@ -457,15 +457,8 @@ function unsavedCommands(world: World): CommandEntry[] {
       },
     }),
     verb("file.unsaved", {
-      run: (_ctx, a) => {
-        const files = disk(world);
-        const entry = (t: { path: string; asked: string; etag: string; base: string; text: string }, text: boolean) => ({ path: t.path, asked: t.asked, etag: t.etag, ...(t.base && { base: t.base }), size: Buffer.byteLength(t.text), ...(text && { text: t.text }) });
-        if (a.path) {
-          const t = files.unsaved.get(files.realOf(a.path));
-          const out = t ? [entry(t, true)] : [];
-          return Promise.resolve({ message: `${String(out.length)} file`, resultJson: JSON.stringify({ files: out }) });
-        }
-        const out = files.unsaved.list().map((t) => entry(t, false));
+      run: () => {
+        const out = disk(world).unsaved.list().map((t) => ({ path: t.path, asked: t.asked, etag: t.etag, ...(t.base && { base: t.base }), size: Buffer.byteLength(t.text) }));
         return Promise.resolve({ message: `${String(out.length)} files`, resultJson: JSON.stringify({ files: out }) });
       },
     }),

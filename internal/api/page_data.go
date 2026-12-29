@@ -121,7 +121,13 @@ func (h *PageData) Settle(ctx context.Context, req *connect.Request[v1.SettleDat
 // pageCallError is a failed read, watch, action or navigation of a page: pluginError in the
 // words for a page, with the code for the page as a detail.
 func pageCallError(err error) error {
-	return saying(connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err))), plugin.ReadErrorCode(err))
+	e := saying(connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err))), plugin.ReadErrorCode(err))
+	if errors.Is(err, plugin.ErrNotRun) {
+		if d, derr := connect.NewErrorDetail(&v1.PageCallNotRun{}); derr == nil {
+			e.AddDetail(d)
+		}
+	}
+	return e
 }
 
 // watchData is what one view of an HTML page watches, while the page is trusted and the same.

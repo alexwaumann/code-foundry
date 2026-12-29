@@ -1374,7 +1374,6 @@ function editCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   params.asker = asker;
   params.askId = newAskId();
   if (note) params.note = note;
-  if (a.focus === "true") params.focus = "1";
   return params;
 }
 
