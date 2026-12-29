@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import { isSnoozed } from "@/lib/snooze";
 import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
 import { runCommandForResult } from "./commands";
@@ -25,6 +26,8 @@ interface SnoozeDialogState {
 }
 
 export const useSnoozeDialogStore = create<SnoozeDialogState>()(() => ({ open: false, threadId: "", ids: [], seq: 0, untilMs: null, asked: null }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(useSnoozeDialogStore, (s) => s.open);
 
 /** What a call of thread.snooze with ask gave the dialog. */
 export interface SnoozeAsk {

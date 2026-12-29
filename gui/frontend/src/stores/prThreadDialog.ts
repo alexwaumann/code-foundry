@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import type { UiContextView } from "@/api/command";
 import type { TaskKind } from "@/lib/pr/readiness";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
@@ -28,6 +29,8 @@ interface PrThreadDialogState {
 }
 
 export const usePrThreadDialogStore = create<PrThreadDialogState>()(() => ({ intent: null, thread: null, asked: null, seq: 0 }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(usePrThreadDialogStore, (s) => s.intent !== null);
 
 /** A run of the dialog's command: the answer to the caller's ask, in the context of the caller's thread. */
 export interface AskedRun {

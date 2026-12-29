@@ -4,6 +4,7 @@
  * opens it too, on what the call gave, and its run answers that caller (stores/askedDialog).
  */
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { useLayoutStore } from "./layout";
 
@@ -25,6 +26,8 @@ export interface RemoveSpaceGiven {
 }
 
 export const useRemoveSpaceDialogStore = create<RemoveSpaceDialogState>()(() => ({ spaceId: "", seq: 0, given: {}, asked: null }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(useRemoveSpaceDialogStore, (s) => s.spaceId !== "");
 
 /**
  * Opens the dialog for a space, after the menu that asked has closed and handed back the focus.

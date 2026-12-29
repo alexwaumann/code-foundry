@@ -201,6 +201,9 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
       case "gone":
         throw failed("unavailable", `the window closed before the user answered ${d.name}`);
       case "timeout":
+        // guardedTimeout: a Guarded dialog is not left for the user to finish (end above).
+        if (d.guarded && d.typed?.(params)) throw failed("timeout", `the user did not answer ${d.name} within 10m0s: it stays open with what they typed, and an answer there no longer runs`);
+        if (d.guarded) throw failed("timeout", `the user did not answer ${d.name} within 10m0s: it closed, and nothing ran`);
         throw failed("timeout", `the user did not answer ${d.name} within 10m0s: it stays open for them, and ${d.shows} shows what they do there`);
       case "running":
         throw failed("running", `what the user started in ${d.name} goes on past 10m0s: ${d.shows} shows it once it is done`);

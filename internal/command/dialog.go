@@ -306,20 +306,29 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	if shown != "" {
 		defer r.guards.Delete(shown)
 	}
-	closeShown := func() {
+	// closeShown ends the dialog for its caller, unless the user started its work there (ok false).
+	closeShown := func() (ok bool) {
+		ok = d.Waits.Close(shown)
 		// A Guarded dialog with a field stays on the window, which no longer waits for it.
-		if d.Waits.Close(shown) && !(dlg.Guarded && dlg.typed(params)) {
+		if ok && !(dlg.Guarded && dlg.typed(params)) {
 			d.Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": shown, "window": in}))
 		}
+		return ok
 	}
 	if ctx.Err() != nil && shown != "" {
 		// The user's own terminal that gives up closes what it opened, unless the user started its
 		// work there. A page's dialog stays: the user is at it, and finishes it for the app. A
 		// Guarded one ends, since nobody may answer it for a page that went.
+		closed := false
 		if uctx.ByUser() || dlg.Guarded {
-			closeShown()
+			closed = closeShown()
 		}
 		if dlg.Guarded && caller.Gone != nil && chanClosed(caller.Gone) {
+			if !closed {
+				// The user's run passed the page's check before it went, and goes on.
+				return Result{}, Failed(pageapi.Errorf(pageapi.Running,
+					"the page that asked for %s has gone, and what the user started there goes on: %s shows it once it is done", dlg.Name, dlg.Shows))
+			}
 			return Result{}, pageGone(dlg, errors.New("it went"))
 		}
 		return Result{}, err
@@ -329,6 +338,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		closeShown()
 	}
 	switch {
+	case err != nil && dlg.Guarded && errors.Is(err, windowdialog.ErrTimeout):
+		return Result{}, guardedTimeout(dlg, params)
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
 	case ans.Cancelled && ans.Value.LastRefusal != "":
@@ -348,6 +359,16 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		return dlg.Resolve(ctx, ans.Value.Value)
 	}
 	return Result{}, couldNotShow(dlg, "")
+}
+
+// guardedTimeout is a Guarded dialog that the user did not answer in time, which closeShown ended:
+// unlike another dialog's, it is not left open for them to finish.
+func guardedTimeout(dlg *AppDialog, params map[string]string) error {
+	if dlg.typed(params) {
+		return Failed(pageapi.Errorf(pageapi.Timeout, "the user did not answer %s within %v: it stays open with what they typed, and an answer there no longer runs",
+			dlg.Name, pageapi.UserWait))
+	}
+	return Failed(pageapi.Errorf(pageapi.Timeout, "the user did not answer %s within %v: it closed, and nothing ran", dlg.Name, pageapi.UserWait))
 }
 
 // typed reports whether the dialog that params open has a field.

@@ -13,22 +13,28 @@ import (
 )
 
 // guardedEnv is a dialogEnv with test.link, whose dialog is Guarded, as thread.pr.link's and
-// pr.task's are: one with kind ask has a field (Typed). runs counts what it ran.
+// pr.task's are: one with kind ask has a field (Typed). runs counts what it ran; a run of kind hold
+// says so on held and waits for hold to close.
 type guardedEnv struct {
 	dialogEnv
-	runs *atomic.Int32
+	runs       *atomic.Int32
+	held, hold chan struct{}
 }
 
 func newGuardedEnv(t *testing.T, wait time.Duration) guardedEnv {
 	t.Helper()
-	env := guardedEnv{dialogEnv: newDialogEnv(t, wait, nil), runs: new(atomic.Int32)}
+	env := guardedEnv{dialogEnv: newDialogEnv(t, wait, nil), runs: new(atomic.Int32), held: make(chan struct{}, 1), hold: make(chan struct{})}
 	err := env.reg.Register(command.Command{
 		Name: "test.link", Title: "Link", Category: "Test", NoPalette: true,
 		Dialog: &command.AppDialog{View: "test.link", Name: "the Link dialog", Guarded: true,
 			Typed: func(p map[string]string) bool { return p["kind"] == "ask" }},
 		Args: []command.ArgSpec{{Name: "kind", Type: command.String}, {Name: "thread", Type: command.String}},
-		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+		Run: func(_ context.Context, _ command.Context, a command.Args) (command.Result, error) {
 			env.runs.Add(1)
+			if a.String("kind") == "hold" {
+				env.held <- struct{}{}
+				<-env.hold
+			}
 			return command.Result{Message: "linked"}, nil
 		},
 	})
@@ -153,8 +159,11 @@ func TestAGuardedDialogNobodyWaitsFor(t *testing.T) {
 	for _, kind := range []string{"link", "ask"} {
 		env := newGuardedEnv(t, 50*time.Millisecond)
 		shown, done := env.page(t, kind, nil, func() error { return nil })
-		if err := <-done; errCode(err) != pageapi.Timeout {
-			t.Fatalf("%s: %v, want timeout", kind, err)
+		// It is not left open for the user to finish, as another dialog is: it closed, or its answer
+		// no longer runs.
+		says := map[string]string{"link": "it closed, and nothing ran", "ask": "it stays open with what they typed, and an answer there no longer runs"}[kind]
+		if err := <-done; errCode(err) != pageapi.Timeout || !strings.Contains(err.Error(), says) {
+			t.Fatalf("%s: %v, want timeout that says %q", kind, err, says)
 		}
 		if n, want := env.closes(), map[string]int{"link": 1, "ask": 0}[kind]; n != want {
 			t.Errorf("%s: %d dialog.close, want %d", kind, n, want)
@@ -169,5 +178,30 @@ func TestAGuardedDialogNobodyWaitsFor(t *testing.T) {
 		if env.runs.Load()+restarted.runs.Load() != 0 {
 			t.Fatalf("%s ran", kind)
 		}
+	}
+}
+
+// A page that goes after the user started its work in the dialog does not stop that work: its call
+// hears running, not that nothing ran, the dialog stays until the work is done, and it runs once.
+func TestAGuardedDialogsWorkOutlivesItsPage(t *testing.T) {
+	env := newGuardedEnv(t, time.Minute)
+	gone := make(chan struct{})
+	shown, done := env.page(t, "hold", gone, func() error { return nil })
+	saved := make(chan error, 1)
+	go func() { saved <- env.save(shown) }()
+	<-env.held
+	close(gone)
+	if err := <-done; errCode(err) != pageapi.Running || strings.Contains(err.Error(), "nothing ran") {
+		t.Fatalf("the page's call: %v, want running", err)
+	}
+	if n := env.closes(); n != 0 {
+		t.Errorf("%d dialog.close while the work runs, want 0", n)
+	}
+	close(env.hold)
+	if err := <-saved; err != nil {
+		t.Fatalf("the window's run: %v", err)
+	}
+	if env.runs.Load() != 1 {
+		t.Fatalf("ran %d times", env.runs.Load())
 	}
 }

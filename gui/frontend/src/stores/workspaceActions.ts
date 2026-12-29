@@ -5,6 +5,7 @@
  */
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import type { UiContextView } from "@/api/command";
 import type { WorkspaceView } from "@/api/workspace";
 import { createdThreadId } from "@/lib/compose";
@@ -178,6 +179,8 @@ interface NewWorkspaceDialogState {
 }
 
 export const useNewWorkspaceDialogStore = create<NewWorkspaceDialogState>()(() => ({ open: false, seq: 0, name: "", projectIds: [], asked: null }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(useNewWorkspaceDialogStore, (s) => s.open);
 
 /** What a call of workspace.new with ask gave, which the dialog starts with. */
 export interface GivenWorkspace {

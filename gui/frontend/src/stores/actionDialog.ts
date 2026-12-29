@@ -5,6 +5,7 @@
  * commands (stores/actionActions.ts); they add no user action of their own.
  */
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import type { ActionDraft } from "@/lib/actions";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 
@@ -33,6 +34,8 @@ interface ActionDialogState {
 }
 
 export const useActionDialogStore = create<ActionDialogState>()(() => ({ editor: null, asked: null, runId: null, runName: "", seq: 0 }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(useActionDialogStore, (s) => s.editor !== null);
 
 /**
  * Opens the editor. Deferred, so the menu that picked "New action…" or a pencil finishes

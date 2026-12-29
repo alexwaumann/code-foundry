@@ -275,7 +275,9 @@ mounted version or its thread has changed, or the page has gone, nothing runs an
 goes first, its call hears `unavailable` at once and the window's place is free for the next call. A dialog without a field
 closes then. `pr.task`'s dialog for `ask` has the question the user typed, so it stays, says that the page has gone or
 changed, and refuses each answer, so that the user can copy the text. An answer after the daemon has forgotten the
-dialog, as after a restart, is refused the same way.
+dialog, as after a restart, is refused the same way. If the user had already started the work there when the page went,
+that work goes on and the call is `running`. Past its wait such a dialog is not left for the user to finish: the call is
+`timeout`, and the dialog closes, or keeps the question the user typed with its answer refused.
 
 | Action | Its dialog |
 | --- | --- |
