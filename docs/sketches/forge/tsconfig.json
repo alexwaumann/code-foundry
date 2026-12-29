@@ -1,0 +1,15 @@
+{
+  "extends": "../../../gui/frontend/tsconfig.app.json",
+  "compilerOptions": {
+    "typeRoots": ["../../../gui/frontend/node_modules", "../../../gui/frontend/node_modules/@types"],
+    "paths": {
+      "@/*": ["../../../gui/frontend/src/*"],
+      "react": ["../../../gui/frontend/node_modules/@types/react/index.d.ts"],
+      "react/*": ["../../../gui/frontend/node_modules/@types/react/*"],
+      "react-dom": ["../../../gui/frontend/node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["../../../gui/frontend/node_modules/@types/react-dom/*"],
+      "*": ["../../../gui/frontend/node_modules/*"]
+    }
+  },
+  "include": ["*.tsx", "*.ts", "../../../gui/frontend/src/devModules.ts"]
+}
