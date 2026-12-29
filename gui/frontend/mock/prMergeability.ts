@@ -25,6 +25,10 @@ export interface MergeFacts {
   /** "" or "unknown" while GitHub computes it. */
   mergeState: string;
   baseRef: string;
+  /** The checks' rollup in lower case ("pending", "failure"); "" or "none" for none. */
+  checks: string;
+  /** The review decision in lower case ("review_required", "changes_requested"); "" for none. */
+  review: string;
 }
 
 const writers = ["admin", "maintain", "write"];
@@ -33,6 +37,18 @@ const writers = ["admin", "maintain", "write"];
 export function mergeRefusalOf(m: MergeWord): string {
   if (m.blocker === "blocked") return `${m.reason}; an admin can still merge it on GitHub`;
   return m.blocker === "" ? "" : m.reason;
+}
+
+/** What keeps a blocked one from merging, as far as GitHub has told (blockedReason). */
+function blockedReason(f: MergeFacts): string {
+  const known: string[] = [];
+  if (f.checks === "pending" || f.checks === "expected") known.push("checks are still running");
+  else if (f.checks === "failure" || f.checks === "error") known.push("checks are failing");
+  if (f.review === "changes_requested") known.push("changes were requested");
+  else if (f.review === "review_required") known.push("a review is required");
+  if (known.length === 0) return "Blocked: required checks or reviews are missing";
+  const s = known.join(" and ");
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)}; GitHub does not allow merging yet`;
 }
 
 export function mergeabilityOf(f: MergeFacts): MergeWord {
@@ -44,7 +60,7 @@ export function mergeabilityOf(f: MergeFacts): MergeWord {
   if (f.permission !== "" && !writers.includes(f.permission)) return no("access", "Merging needs write access");
   if (f.mergeable === "conflicting" || f.mergeState === "dirty") return no("conflicts", "Resolve conflicts first");
   if (f.mergeState === "behind") return no("behind", `Behind ${f.baseRef || "the base branch"}: this repository merges only up-to-date branches`);
-  if (f.mergeState === "blocked") return no("blocked", "Blocked: required checks or reviews are missing");
+  if (f.mergeState === "blocked") return no("blocked", blockedReason(f));
   if (f.permission === "") return unknown("Your access to the repository is not known yet: GitHub decides when asked");
   const computing = (f.mergeable === "" || f.mergeable === "unknown") && (f.mergeState === "" || f.mergeState === "unknown");
   if (computing) return unknown("GitHub has not worked out yet whether it can be merged: it decides when asked");

@@ -24,6 +24,10 @@ type Gh struct {
 	// answers (defaults: see those).
 	Draft     *command.SetPullRequestDraftResult
 	AutoMerge *command.SetPullRequestAutoMergeResult
+	// AutoMergeErr is SetPullRequestAutoMerge's refusal alone (GitHub's clean status).
+	AutoMergeErr error
+	// Titles are PullRequestTitle's answers by "owner/name#123".
+	Titles map[string]string
 }
 
 var _ command.GhBackend = (*Gh)(nil)
@@ -82,6 +86,11 @@ func (f *Gh) RevertPullRequest(_ context.Context, repoSlug string, number int) (
 		return nil, f.Err
 	}
 	return &command.RevertPullRequestResult{Number: 99, URL: "https://github.com/o/r/pull/99"}, nil
+}
+
+// PullRequestTitle implements command.GhBackend: Titles' entry.
+func (f *Gh) PullRequestTitle(repoSlug string, number int) string {
+	return f.Titles[repoSlug+"#"+strconv.Itoa(number)]
 }
 
 // MergePullRequest implements command.GhBackend: merged, sha "5e1f00d…", and the
@@ -182,6 +191,9 @@ func (f *Gh) SetPullRequestAutoMerge(_ context.Context, p command.SetPullRequest
 	f.record(p)
 	if f.Err != nil {
 		return nil, f.Err
+	}
+	if f.AutoMergeErr != nil {
+		return nil, f.AutoMergeErr
 	}
 	if f.AutoMerge != nil {
 		res := *f.AutoMerge

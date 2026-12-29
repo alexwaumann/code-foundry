@@ -190,6 +190,15 @@ func (s *Store) CachedPullRequest(slug string, number int) (PullRequest, bool) {
 	return p, ok
 }
 
+// KnownPullRequest implements Service.
+func (s *Store) KnownPullRequest(slug string, number int) (PullRequest, bool) {
+	k, err := fullKeyOf(slug, number)
+	if err != nil {
+		return PullRequest{}, false
+	}
+	return s.records.get(k)
+}
+
 // LookupPullRequest asks GitHub for a pull request now, past every cache, for a decision
 // a stale copy must not make. An error wrapping ErrNotFound means GitHub answered without
 // it; an answer that holds it beside a nested failure counts as found.

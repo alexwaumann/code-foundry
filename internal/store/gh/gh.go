@@ -47,6 +47,10 @@ type Service interface {
 	Refresh(ctx context.Context, slug string) error
 	// PullRequest returns one pull request with its head commit's checks.
 	PullRequest(ctx context.Context, slug string, number int) (PullRequestDetail, error)
+	// KnownPullRequest is a pull request as the store knows it now, from whatever read it:
+	// never asks GitHub and watches nothing; false when nothing is known of it. Cheap, for
+	// a palette row's title.
+	KnownPullRequest(slug string, number int) (PullRequest, bool)
 	// PullRequestSummary returns the fields of one pull request that every list has too, as
 	// the lists show them, and keeps it in the poll for a while (pr_follow.go):
 	// PullRequestUpdated says when they change. It waits for GitHub only when nothing is

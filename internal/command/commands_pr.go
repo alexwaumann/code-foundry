@@ -166,6 +166,9 @@ type GhBackend interface {
 	SetReviewRequest(context.Context, SetReviewRequestParams) ([]string, error)
 	RevertPullRequest(ctx context.Context, repoSlug string, number int) (*RevertPullRequestResult, error)
 	MergePullRequest(context.Context, MergePullRequestParams) (*MergePullRequestResult, error)
+	// PullRequestTitle is a pull request's title as the daemon knows it now, never asking
+	// GitHub; "" when it is not known. For a palette row's title, which List reads often.
+	PullRequestTitle(repoSlug string, number int) string
 	SubmitPullRequestReview(context.Context, SubmitPullRequestReviewParams) (*SubmitPullRequestReviewResult, error)
 	AddPullRequestComment(ctx context.Context, repoSlug string, number int, body string) (*AddPullRequestCommentResult, error)
 	SetPullRequestDraft(ctx context.Context, repoSlug string, number int, draft bool) (*SetPullRequestDraftResult, error)

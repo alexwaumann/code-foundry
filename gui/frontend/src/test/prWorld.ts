@@ -67,7 +67,7 @@ export function withNeeds(pr: PullRequestView, requested = false, viewer = VIEWE
 /** d with whether the viewer can merge it, as the daemon's detail says it (the mock's port, mock/prMergeability.ts). */
 export function withMergeability(d: PullRequestDetailView): PullRequestDetailView {
   const pr = d.pullRequest;
-  const m = mergeabilityOf({ state: pr.state, draft: pr.draft, permission: d.viewerPermission, mergeable: pr.mergeable ?? "", mergeState: pr.mergeState, baseRef: pr.baseRef });
+  const m = mergeabilityOf({ state: pr.state, draft: pr.draft, permission: d.viewerPermission, mergeable: pr.mergeable ?? "", mergeState: pr.mergeState, baseRef: pr.baseRef, checks: pr.checks.state, review: pr.review ?? "" });
   return { ...d, mergeability: { blocker: m.blocker === "" ? null : m.blocker, unknown: m.unknown, reason: m.reason } };
 }
 
@@ -678,6 +678,13 @@ class PrWorld {
         throw needsConfirm({ command: "pr.merge", title: titles["pr.merge"], message: msg, tone: "success" });
       }
       await this.gate("pr.merge");
+      // --auto (the app's dialog only): auto-merge on, unless GitHub can merge it now (ErrMergeableNow), which merges it at once.
+      if (inv.args.auto === "true" && pr.mergeState !== "clean") {
+        if (inv.args["delete-branch"] === "true") throw new ConnectError("auto-merge cannot delete the branch: the repository's own setting does", Code.InvalidArgument);
+        if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed since it was shown (head ${pr.headSha.slice(0, 7)}, shown ${(inv.args.head ?? "").slice(0, 7)}); refresh and try again`);
+        this.details.set(key(slug, n), { ...d, autoMergeEnabled: true, autoMergeMethod: method as PullRequestDetailView["autoMergeMethod"], fetchedAtMs: Date.now() });
+        return { message: `Auto-merge on for #${String(n)}`, resultJson: JSON.stringify({ merged: false, branchDeleted: false, autoMerge: true }) };
+      }
       // The daemon holds every caller to the detail's mergeability (mergeRefusal).
       const why = mergeRefusalOf({ ...d.mergeability, blocker: d.mergeability.blocker ?? "" });
       if (why) throw this.refuse(`pull request #${String(n)}: ${why}`);
@@ -691,7 +698,7 @@ class PrWorld {
       this.dashboard = { ...dash, authored: dash.authored.filter((p) => !(p.repoSlug === slug && p.number === n)), recentlyMerged: [merged, ...dash.recentlyMerged], recentlyMergedTotal: dash.recentlyMergedTotal + 1 };
       let message = `Merged #${String(n)} (${sha.slice(0, 7)})`;
       if (inv.args["delete-branch"] === "true") message += pr.isCrossRepository ? `; kept ${pr.headRef}: it is in a fork` : `; deleted origin/${pr.headRef}`;
-      return { message, resultJson: JSON.stringify({ merged: true, branchDeleted: !pr.isCrossRepository && inv.args["delete-branch"] === "true" }) };
+      return { message, resultJson: JSON.stringify({ merged: true, branchDeleted: !pr.isCrossRepository && inv.args["delete-branch"] === "true", autoMerge: false }) };
     });
     h.set("pr.review", async (inv) => {
       const [slug, n, d] = this.target(inv);

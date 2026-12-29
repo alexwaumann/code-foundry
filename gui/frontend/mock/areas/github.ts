@@ -70,6 +70,27 @@ function out(message: string, json: unknown): Promise<InvokeOut> {
   return Promise.resolve({ message, resultJson: JSON.stringify(json) });
 }
 
+/** autoMergeConfirm (commands_pr_merge.go): pr.auto-merge's question, and pr.merge's with auto. */
+function autoMergeConfirm(a: Args): string {
+  const words = methodWords[a.method ?? ""];
+  if (!words || !argsOk(a)) return "";
+  return `Turn on auto-merge for #${a.number ?? ""} in ${a.repo ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
+}
+
+/** inFrontTitle (commands_pr_merge.go): "Merge #142 “title”" for the pull request in front; "" for none. */
+function inFrontTitle(ctx: UiContext | undefined, verbWord: string, titleOf: (slug: string, n: number) => string): string {
+  const m = /^\s*([^\s#]+\/[^\s#]+)#(\d+)\s*$/.exec(ctx?.activePullRequest ?? "");
+  if (!m) return "";
+  const n = Number(m[2]);
+  let title = `${verbWord} #${String(n)}`;
+  const t = titleOf(m[1] ?? "", n);
+  if (t !== "") {
+    const r = Array.from(t);
+    title += ` “${r.length <= 60 ? t : `${r.slice(0, 59).join("").trim()}…`}”`;
+  }
+  return title;
+}
+
 const wait = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
 export const commands: AreaCommands = (world) => {
@@ -99,17 +120,37 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.merge", {
+      // pullRequestInFront and inFrontTitle (commands_pr_merge.go): the palette row merges the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: (ctx) => inFrontTitle(ctx, "Merge", (slug, n) => d.knownTitle(slug, n)),
       confirmIf: (ctx, a) => !headRefused(ctx, a),
-      confirm: (_ctx, a) => (argsOk(a) ? d.mergeConfirm(a.repo ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a.head ?? "") : ""),
+      confirm: (_ctx, a) => {
+        if (!argsOk(a)) return "";
+        if (a.auto === "true") return autoMergeConfirm(a);
+        return d.mergeConfirm(a.repo ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a.head ?? "");
+      },
       run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         checkHeadSha(ctx, a);
         const method = methodNames[a.method ?? ""];
         if (method === undefined) throw new CommandError("invalid", "method must be merge, squash, or rebase");
-        await wait(d.threadDelayMs);
-        const r = prDetailCall(() => d.merge(slug, n, method, a["delete-branch"] === "true", a.head ?? ""));
+        const deleteBranch = a["delete-branch"] === "true";
+        if (a.auto === "true") {
+          if (deleteBranch) throw new CommandError("invalid", "auto-merge cannot delete the branch: the repository's own setting does");
+          await wait(d.threadDelayMs);
+          try {
+            const r = prDetailCall(() => d.setAutoMerge(slug, n, true, method, a.head ?? ""));
+            return await out(r.message, { merged: false, branchDeleted: false, autoMerge: true });
+          } catch (err) {
+            // ErrMergeableNow: GitHub will not wait for one it can merge, so it is merged at once.
+            if (!(err instanceof Error) || !err.message.includes("clean status")) throw err;
+          }
+        } else {
+          await wait(d.threadDelayMs);
+        }
+        const r = prDetailCall(() => d.merge(slug, n, method, deleteBranch, a.head ?? ""));
         const msg = r.message || `Merged #${String(n)}${r.sha ? ` (${r.sha.slice(0, 7)})` : ""}`;
-        return out(msg, { merged: r.merged, branchDeleted: r.branchDeleted });
+        return out(msg, { merged: r.merged, branchDeleted: r.branchDeleted, autoMerge: false });
       },
     }),
     verb("pr.revert", {
@@ -181,11 +222,7 @@ export const commands: AreaCommands = (world) => {
     verb("pr.auto-merge", {
       // Only a request it would send asks: on with a method, valid args and head.
       confirmIf: (ctx, a) => methodNames[a.method ?? ""] !== undefined && a.on !== "false" && argsOk(a) && !headRefused(ctx, a),
-      confirm: (_ctx, a) => {
-        const words = methodWords[a.method ?? ""];
-        if (!words || !argsOk(a)) return "";
-        return `Turn on auto-merge for #${a.number ?? ""} in ${a.repo ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
-      },
+      confirm: (_ctx, a) => autoMergeConfirm(a),
       run: (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const off = a.on === "false";

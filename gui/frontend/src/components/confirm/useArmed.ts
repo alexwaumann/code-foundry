@@ -11,9 +11,9 @@ const ANSWER = "[data-confirm-answer]";
  * once CONFIRM_ARM_MS have passed with no key or pointer pressed or let go and nothing still
  * down, so neither a press begun on something else nor a run of presses can end on it. Once
  * on, a pointer press anywhere but the answers starts the wait again. Keys do not: Tab
- * has to reach Confirm, and the focus starts on Cancel.
+ * has to reach Confirm, and the focus starts on Cancel. A change of `again` starts it again too.
  */
-export function useArmed(guarded: boolean): boolean {
+export function useArmed(guarded: boolean, again?: unknown): boolean {
   const [armed, setArmed] = useState(!guarded);
   useEffect(() => {
     if (!guarded) return;
@@ -76,6 +76,7 @@ export function useArmed(guarded: boolean): boolean {
       for (const [type, fn] of listen) window.removeEventListener(type, fn, true);
       window.removeEventListener("blur", lost);
     };
-  }, [guarded]);
+    // `again` changing starts the wait over: what the button does has changed (a push to the pull request).
+  }, [guarded, again]);
   return armed;
 }

@@ -5055,6 +5055,7 @@ export type CommitsSource = "search" | "contributions";
 export interface MergeOutcome {
   merged: boolean;
   branchDeleted: boolean;
+  autoMerge: boolean;
 }
 
 /** PullRequestTarget names a pull request. */

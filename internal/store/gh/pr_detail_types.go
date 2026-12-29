@@ -13,6 +13,11 @@ import (
 // requesting a review from someone who cannot review (HTTP 422).
 var ErrFailedPrecondition = errors.New("failed precondition")
 
+// ErrMergeableNow, with ErrFailedPrecondition, is GitHub's refusal to turn on auto-merge for a
+// pull request that it would merge right away (its "clean status"): auto-merge only waits for
+// requirements that are not met. pr.merge's own auto merges it then (commands_pr_merge.go).
+var ErrMergeableNow = errors.New("mergeable now")
+
 // FullPullRequest is everything the detail panel shows about one pull request. Fetched
 // on demand with one GraphQL request (pull_request_full.graphql) and cached per pull
 // request.

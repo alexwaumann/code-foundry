@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Whether the viewer can merge a pull request now, and if not why: worked out here and nowhere
@@ -55,13 +56,38 @@ func (d *FullPullRequest) Mergeability() Mergeability {
 	case pr.MergeStateStatus == "BEHIND":
 		return no(BlockerBehind, fmt.Sprintf("Behind %s: this repository merges only up-to-date branches", cmp.Or(pr.BaseRef, "the base branch")))
 	case pr.MergeStateStatus == "BLOCKED":
-		return no(BlockerBlocked, "Blocked: required checks or reviews are missing")
+		return no(BlockerBlocked, blockedReason(pr))
 	case d.ViewerPermission == "":
 		return Mergeability{Unknown: true, Reason: "Your access to the repository is not known yet: GitHub decides when asked"}
 	case computing(pr):
 		return Mergeability{Unknown: true, Reason: "GitHub has not worked out yet whether it can be merged: it decides when asked"}
 	}
 	return Mergeability{}
+}
+
+// blockedReason says what keeps a blocked pull request from merging, as far as GitHub has
+// told: its checks and its review decision. GitHub does not say which of its rules is unmet,
+// and checks that run or fail may not be required, so it names what it knows without saying
+// that is the cause.
+func blockedReason(p PullRequest) string {
+	var known []string
+	switch p.Checks.State {
+	case RollupPending, RollupExpected:
+		known = append(known, "checks are still running")
+	case RollupFailure, RollupError:
+		known = append(known, "checks are failing")
+	}
+	switch p.ReviewDecision {
+	case ReviewChangesRequested:
+		known = append(known, "changes were requested")
+	case ReviewRequired:
+		known = append(known, "a review is required")
+	}
+	if len(known) == 0 {
+		return "Blocked: required checks or reviews are missing"
+	}
+	s := strings.Join(known, " and ")
+	return strings.ToUpper(s[:1]) + s[1:] + "; GitHub does not allow merging yet"
 }
 
 // adminMergeNote ends pr.merge's refusal of a blocked pull request.

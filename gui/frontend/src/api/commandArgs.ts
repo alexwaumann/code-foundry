@@ -164,7 +164,7 @@ export interface CommandArgNames {
   "pr.goto": never;
   "pr.image": "number" | "repo" | "select" | "url";
   "pr.list": "branch" | "fresh" | "limit" | "query" | "relation" | "repo" | "select" | "state" | "watch";
-  "pr.merge": "delete-branch" | "head" | "method" | "number" | "repo";
+  "pr.merge": "auto" | "delete-branch" | "head" | "method" | "number" | "repo";
   "pr.open": "browser" | "focus" | "number" | "pane" | "repo" | "thread" | "worktree";
   "pr.request-review": "kind" | "login" | "number" | "repo" | "requested";
   "pr.revert": "number" | "repo";

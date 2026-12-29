@@ -5778,10 +5778,15 @@
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"
+        },
+        {
+          "name": "auto",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Turn on GitHub's auto-merge with the method instead, and merge at once if GitHub says it can be merged now; no --delete-branch",
+          "internal": true
         }
       ],
-      "requiresConfirmation": true,
-      "noPalette": true
+      "requiresConfirmation": true
     },
     {
       "name": "pr.open",

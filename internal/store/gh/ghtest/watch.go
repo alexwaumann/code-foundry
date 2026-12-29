@@ -42,6 +42,11 @@ func (s *Store) LookupPullRequest(ctx context.Context, slug string, number int) 
 	return d.PullRequest, err
 }
 
+// KnownPullRequest answers as CachedPullRequest does.
+func (s *Store) KnownPullRequest(slug string, number int) (gh.PullRequest, bool) {
+	return s.CachedPullRequest(slug, number)
+}
+
 // CachedPullRequest finds a pull request in the dashboard lists, the branches set with
 // SetBranchPullRequests, then the details set with SetPullRequest.
 func (s *Store) CachedPullRequest(slug string, number int) (gh.PullRequest, bool) {
