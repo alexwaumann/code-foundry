@@ -13,7 +13,7 @@ import { create } from "zustand";
 import type { MergeMethodView } from "@/api/gh";
 import { mergeArgs } from "@/lib/pr/merge";
 import { notify } from "@/lib/notify";
-import type { PrRef } from "@/surfaces/pullrequestTarget";
+import { prRefOf, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { registerOwnDialog } from "./confirm";
 import { getUiContext } from "./context";
@@ -73,18 +73,10 @@ export function setMergeDialogMethod(method: MergeMethodView): void {
  * names. false with none, so that the palette asks for the arguments.
  */
 export function presentMerge(): boolean {
-  const pr = refOf(getUiContext().activePullRequest ?? "");
+  const pr = prRefOf(getUiContext().activePullRequest ?? "");
   if (pr === null) return false;
   openMergeDialog(pr);
   return true;
-}
-
-/** owner/name#123 as a PrRef; null for anything else. */
-function refOf(v: string): PrRef | null {
-  const i = v.lastIndexOf("#");
-  const number = Number(v.slice(i + 1));
-  const slug = v.slice(0, Math.max(i, 0));
-  return i > 0 && slug.includes("/") && Number.isInteger(number) && number > 0 ? { slug, number } : null;
 }
 
 /**

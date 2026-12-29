@@ -180,13 +180,15 @@ func TestPullRequestMergeAuto(t *testing.T) {
 
 // The palette's row for the pull request in front of the user names it, with its title when
 // the daemon knows it; with none in front there is no row.
-func TestPullRequestMergeInFront(t *testing.T) {
+// TestPullRequestInFront: the palette's Merge and Review rows name the pull request in front of
+// the user, and are offered only with one.
+func TestPullRequestInFront(t *testing.T) {
 	reg, be := newPullRequestRegistry(t)
 	be.Titles = map[string]string{"o/r#142": "Fix the race in the session store when two windows " + strings.Repeat("write ", 5)}
-	call := func(ctx command.Context) (command.Call, bool) {
+	call := func(name string, ctx command.Context) (command.Call, bool) {
 		for _, l := range reg.List(ctx, true) {
 			for _, c := range l.Calls {
-				if c.Call == "pr.merge" {
+				if c.Call == name {
 					return c, true
 				}
 			}
@@ -195,20 +197,24 @@ func TestPullRequestMergeInFront(t *testing.T) {
 	}
 	tests := []struct {
 		name      string
+		command   string
 		ctx       command.Context
 		title     string
 		available bool
 	}{
-		{name: "nothing in front", ctx: command.Context{Window: true}, title: "Merge Pull Request"},
-		{name: "a pull request with a known title", ctx: command.Context{Window: true, ActivePullRequest: "o/r#142"},
+		{name: "nothing in front", command: "pr.merge", ctx: command.Context{Window: true}, title: "Merge Pull Request"},
+		{name: "a pull request with a known title", command: "pr.merge", ctx: command.Context{Window: true, ActivePullRequest: "o/r#142"},
 			title: "Merge #142 “Fix the race in the session store when two windows write wr…”", available: true},
-		{name: "a title not known yet", ctx: command.Context{Window: true, ActivePullRequest: "o/r#7"}, title: "Merge #7", available: true},
+		{name: "a title not known yet", command: "pr.merge", ctx: command.Context{Window: true, ActivePullRequest: "o/r#7"}, title: "Merge #7", available: true},
+		{name: "review, nothing in front", command: "pr.review", ctx: command.Context{Window: true}, title: "Review Pull Request"},
+		{name: "review, a pull request in front", command: "pr.review", ctx: command.Context{Window: true, ActivePullRequest: "o/r#142"},
+			title: "Review #142 “Fix the race in the session store when two windows write wr…”", available: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, ok := call(tt.ctx)
+			c, ok := call(tt.command, tt.ctx)
 			if !ok {
-				t.Fatal("pr.merge is not listed")
+				t.Fatalf("%s is not listed", tt.command)
 			}
 			if c.Title != tt.title || c.Available != tt.available || c.NoPalette {
 				t.Errorf("got %q available %v noPalette %v, want %q available %v", c.Title, c.Available, c.NoPalette, tt.title, tt.available)
