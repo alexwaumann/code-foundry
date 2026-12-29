@@ -566,8 +566,13 @@ describe("a watch that the page starts while its run is away", () => {
   interface Cf { watch: (name: string, args: object, hear: (v: unknown) => void) => () => void }
   /** The page's own client (pageClient.js) in the document on screen: what it sends goes to the view, and what the view posts to the document reaches it. */
   function realClient(): Cf {
+    // Its document closes with the test. The client's own timers go on (its ready 1.5 s in,
+    // pageClient.js), and would otherwise speak for the document of a later test.
+    let closed = false;
+    onTestFinished(() => { closed = true; });
     const port = {
       postMessage: (data: object) => {
+        if (closed) return;
         window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify(data) }, present: false, press: 0, key: false } }));
       },
       onmessage: null as ((event: MessageEvent) => void) | null,
