@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 import { invokeCommand } from "@/api/command";
 import { visibilityOrder, type Visibility } from "@/lib/publish";
 import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
@@ -36,6 +37,8 @@ export interface GivenPublish {
 }
 
 export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, busy: false, projectId: "", seq: 0, given: {}, asked: null }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(usePublishDialogStore, (s) => s.open);
 
 /** project.publish's visibility as the dialog takes it: undefined for none or one it does not know. */
 export function givenVisibility(v: string | undefined): Visibility | undefined {

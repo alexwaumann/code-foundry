@@ -220,7 +220,7 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 		return nil, pageCallError(err)
 	}
 	call := mounted
-	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Ask, call.Reask = name, args, true, up.Yes, up.Ask, true
+	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Ask, call.Pick, call.Reask = name, args, true, up.Yes, up.Ask, up.Pick, true
 	// The app's dialog that a call with ask opens goes with the mount, and checks it again at the
 	// user's answer: the same plugin, enabled, on the same page.
 	ctx = command.WithDialogCaller(ctx, command.DialogCaller{Gone: open.Done(), Still: func() error {

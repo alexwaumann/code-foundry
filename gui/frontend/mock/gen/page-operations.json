@@ -145,7 +145,7 @@
       "result": "FileEdited"
     },
     "file.goto": {
-      "result": "ShownInWindows"
+      "result": "FileGotoResult"
     },
     "file.ignored": {
       "result": "IgnoredFiles"
@@ -298,7 +298,7 @@
       "result": "PullRequestDetail"
     },
     "pr.goto": {
-      "result": "ShownInWindows"
+      "result": "PullRequestGotoResult"
     },
     "pr.image": {
       "result": "PullRequestImage"
@@ -496,7 +496,7 @@
       "result": "ThreadSummary"
     },
     "thread.goto": {
-      "result": "ShownInWindows"
+      "result": "ThreadGotoResult"
     },
     "thread.interrupt": {
       "result": "ThreadInterrupted"
@@ -1820,6 +1820,11 @@
         },
         {
           "name": "dialog",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "pick",
           "type": "boolean",
           "optional": true
         },
@@ -3510,6 +3515,20 @@
         {
           "name": "etag",
           "type": "string"
+        }
+      ]
+    },
+    "FileGotoResult": {
+      "fields": [
+        {
+          "name": "windows",
+          "type": "number"
+        },
+        {
+          "name": "file",
+          "type": "PickedFile",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -5407,6 +5426,46 @@
         }
       ]
     },
+    "PickedFile": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "worktree",
+          "type": "string"
+        }
+      ]
+    },
+    "PickedPullRequest": {
+      "fields": [
+        {
+          "name": "repo",
+          "type": "string"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        }
+      ]
+    },
+    "PickedThread": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ]
+    },
     "PlacedInProject": {
       "fields": [
         {
@@ -7034,6 +7093,20 @@
           "name": "error",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "PullRequestGotoResult": {
+      "fields": [
+        {
+          "name": "windows",
+          "type": "number"
+        },
+        {
+          "name": "pullRequest",
+          "type": "PickedPullRequest",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -9550,6 +9623,20 @@
         {
           "name": "error",
           "type": "string"
+        }
+      ]
+    },
+    "ThreadGotoResult": {
+      "fields": [
+        {
+          "name": "windows",
+          "type": "number"
+        },
+        {
+          "name": "thread",
+          "type": "PickedThread",
+          "optional": true,
+          "empty": true
         }
       ]
     },

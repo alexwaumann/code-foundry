@@ -550,6 +550,16 @@ describe("the plugin SDK and injected client", () => {
     void view.invoke("pr.merge", { ...target, verdict: "approve" }, { ask: true });
   });
 
+  it("with pick, has the user pick and answers with what they picked", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.goto"], actions: [], theme: {} });
+    const picked = view.invoke("pr.goto", {}, { pick: true });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:invoke", version: 1, id: 1, command: "pr.goto", args: {}, pick: true });
+    deliver("response", { id: 1, result: { ok: true, data: { windows: 0, pullRequest: { repo: "a/b", number: 42, title: "Fix it" } } } });
+    const r = await picked;
+    expect(r.ok && r.data?.pullRequest).toEqual({ repo: "a/b", number: 42, title: "Fix it" });
+  });
+
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], theme: {} });

@@ -24,6 +24,7 @@ import { contextKey, getUiContext } from "@/stores/context";
 import { jumpsToPullRequests } from "@/stores/gotoPullRequest";
 import { useSearchDialogStore } from "@/stores/searchDialog";
 import { requestPaneFocus } from "@/stores/shellView";
+import { useGotoPickStore } from "@/stores/gotoPick";
 import { takePaletteRestore, useUiStore } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 
@@ -423,9 +424,14 @@ export function CommandPalette() {
     const pane = back.closest<HTMLElement>('[data-testid="shell-pane"]')?.dataset.paneId;
     if (pane) requestPaneFocus(pane);
   }, [open]);
-  const title = page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : page === "pullrequests" ? "Go to pull request" : "Command palette";
-  const description =
-    page === "projects"
+  // A pick (stores/gotoPick) says what is picked and for whom, and that nothing opens.
+  const pick = useGotoPickStore((s) => s.pick);
+  const picking = pick !== null && (page === "threads" || page === "pullrequests" || page === "files");
+  const pickTitle = pick ? (pick.caller ? `Pick a ${pick.kind} for ${pick.caller}` : `Pick a ${pick.kind}`) : "";
+  const title = picking ? pickTitle : page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : page === "pullrequests" ? "Go to pull request" : "Command palette";
+  const description = picking
+    ? "The row you pick goes to who asked for it; nothing opens"
+    : page === "projects"
       ? "Pick the project for a new thread"
       : page === "runin"
         ? "Pick the workspace member the thread moves to"

@@ -93,7 +93,7 @@ func TestInvokeSecondStage(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				stdin: strings.NewReader(tt.stdin), interactive: func() bool { return tt.interactive }}
-			res, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, map[string]string{"path": "/wt/d"}, tt.yes, false)
+			res, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, map[string]string{"path": "/wt/d"}, tt.yes, opens{})
 			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
@@ -159,7 +159,7 @@ func TestInvokeBindConfirm(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				stdin: strings.NewReader("y\n"), interactive: func() bool { return tt.interactive }}
-			_, err := cl.invoke(context.Background(), &v1.Command{Name: "x.enable"}, fromCLI, map[string]string{"name": "hello"}, tt.yes, false)
+			_, err := cl.invoke(context.Background(), &v1.Command{Name: "x.enable"}, fromCLI, map[string]string{"name": "hello"}, tt.yes, opens{})
 			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v\nstderr: %s", err, tt.wantErr, stderr.String())
 			}
@@ -213,7 +213,7 @@ func TestThreadsYesLeavesConsent(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				interactive: func() bool { return false }}
-			_, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, nil, true, false)
+			_, err := cl.invoke(context.Background(), &v1.Command{Name: tt.cmd}, fromCLI, nil, true, opens{})
 			if !ended(err, tt.wantErr) || (ran == 1) != (tt.wantErr == nil) {
 				t.Fatalf("err = %v, ran %d, want %v\nstderr: %s", err, ran, tt.wantErr, stderr.String())
 			}

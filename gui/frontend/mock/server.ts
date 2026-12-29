@@ -675,7 +675,7 @@ function routes(base: ConnectRouter): void {
       pageArgsWithoutPage(req);
       if (req.context?.origin === CallOrigin.PAGE) throw pageOrigin();
       try {
-        const out = await world.invoke(req.name, req.context, req.args, askAnswer(req.name, req.ask, req.confirmed || req.yes) || req.confirmed || (req.yes && "yes"), true, ctx.signal);
+        const out = await world.invoke(req.name, req.context, req.args, askAnswer(req.name, req.ask, req.confirmed || req.yes, req.pick) || req.confirmed || (req.yes && "yes"), true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
         throw rpcError(err, req.name);

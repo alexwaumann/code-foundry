@@ -7,6 +7,7 @@ import type { WorktreeDetailView } from "@/api/worktreeDetail";
 import { handleKeyDown, inPalette, presentCommand } from "@/keys/bindings";
 import { contextKey, getUiContext } from "@/stores/context";
 import { registerCiteTarget } from "@/stores/cite";
+import { pickForCaller } from "@/stores/gotoPick";
 import { useCommandsStore } from "@/stores/commands";
 import { openFileInPanel } from "@/stores/filePanel";
 import { useRecentFilesStore } from "@/stores/recentFiles";
@@ -466,5 +467,42 @@ describe("picking a file", () => {
   it("the hints say ⌘⏎ for @ in prompt", async () => {
     await openFinder("s-1");
     expect(screen.getByTestId("finder-hints").textContent).toContain("⌘⏎ @ in prompt");
+  });
+});
+
+// A caller's pick of a file (file.goto with pick, stores/gotoPick): the finder over the caller's
+// thread, whose Enter answers with the file's absolute path and opens nothing, recent files and
+// tabs included; ⌘⏎ and Tab do nothing there. A thread this window cannot search says why.
+describe("a caller's pick", () => {
+  const asked = { id: "d1", window: "w1" };
+  const answered = () => daemon.invocations.filter((i) => i.name === "dialog.answered").map((i) => [i.args.answer, i.args.value].filter(Boolean).join(":"));
+
+  it("Enter answers with the file's path and opens nothing", async () => {
+    search.mockResolvedValue([match("repo-cf", CF, "gui/src/lib/tree.ts", [12, 13, 14, 15])]);
+    let why: string | null = "";
+    act(() => {
+      why = pickForCaller("file", { thread: "s-1", caller: "Page \"a.html\"" }, asked);
+    });
+    await settle(10);
+    expect(why).toBeNull();
+    expect(screen.getByTestId("goto-pick").textContent).toBe('Pick a file for Page "a.html"');
+    expect(screen.queryByTestId("finder-mode")).toBeNull();
+    typeQuery("tree");
+    await searched();
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    fireEvent.keyDown(input(), { key: "Tab" });
+    expect(mode()).toBe("files");
+    expect(answered()).toEqual([]);
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await settle(5);
+    expect(answered()).toEqual([`done:${CF}/gui/src/lib/tree.ts`]);
+    expect(useUiStore.getState().palette.open).toBe(false);
+    expect(panelActive("thread:s-1")).toBeNull();
+    expect(useRecentFilesStore.getState().byKey).toEqual({});
+  });
+
+  it("a thread this window cannot search is refused with why", () => {
+    expect(pickForCaller("file", { thread: "s-home" }, asked)).toBe("this window has no checkout of that thread to pick a file from");
+    expect(useUiStore.getState().palette.open).toBe(false);
   });
 });

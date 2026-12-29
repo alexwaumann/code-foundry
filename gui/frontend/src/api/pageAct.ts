@@ -62,9 +62,9 @@ function actView(res: InvokeCommandResponse): PageActView {
  * ("" for none), with the page's own yes. Only the window's credential names a page. `settle` is
  * the session of the page's watches that the reply is to bring the number of (PageWatches.settleSession).
  */
-export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; ask?: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
+export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; ask?: boolean; pick?: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
   const c = await daemon.client(CommandService);
-  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }) }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
+  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), ...(opts.pick && { pick: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }) }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
   return actView(res);
 }
 

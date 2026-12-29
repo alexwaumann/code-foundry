@@ -476,7 +476,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["file.stat"],
   }],
   ["file.goto", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       query: { type: "string", required: false },
       text: { type: "boolean", required: false },
     },
@@ -991,7 +991,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.goto", {
-    kind: "action", watch: false, needs: "", args: {},
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {},
     argsLimit: 8192,
     changes: [],
   }],
@@ -1586,7 +1586,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["thread.list"],
   }],
   ["thread.goto", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       query: { type: "string", required: false },
       text: { type: "boolean", required: false },
       search: { type: "string", required: false },

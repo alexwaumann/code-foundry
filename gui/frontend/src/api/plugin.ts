@@ -505,6 +505,8 @@ export interface FrontendCall {
   yes?: boolean;
   /** The command's dialog in the app asks the user, and the page waits for what they do there. */
   ask?: boolean;
+  /** The command's picker in the app has the user pick, and the page gets what they picked. */
+  pick?: boolean;
   /** For a read that nobody needs yet: the daemon keeps the answer for the next of the same, and this one has no data. */
   prefetch?: boolean;
   /** The layout tab that shows the page: the file that the user showed in a File tab is its view's
@@ -513,7 +515,7 @@ export interface FrontendCall {
 }
 
 /** A plugin page's read, as the window names it: FrontendCall without what only an act has. */
-export type PluginRead = Omit<FrontendCall, "readOnly" | "yes" | "ask">;
+export type PluginRead = Omit<FrontendCall, "readOnly" | "yes" | "ask" | "pick">;
 
 /** What a plugin page's read answered: the value alone, null for none. */
 export interface PluginReadReply { data: unknown; message: string }

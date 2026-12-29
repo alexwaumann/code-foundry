@@ -2,15 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
 import { statusColor } from "@/lib/changes";
-import { changeStatuses, emptyGroups, MAX_WORDS, parseFinderQuery, searchRows, type FinderCheckout, type FinderGroup, type FinderRow, type Run } from "@/lib/fileFinder";
+import { absolutePath, changeStatuses, emptyGroups, MAX_WORDS, parseFinderQuery, searchRows, type FinderCheckout, type FinderGroup, type FinderRow, type Run } from "@/lib/fileFinder";
 import { INCLUDED_CAPPED_NOTE } from "@/lib/textSearch";
 import { useFirstRowSelection } from "@/lib/useFirstRowSelection";
 import { cn } from "@/lib/utils";
 import { openFoundFile, pressFoundFile, tagFoundFile } from "@/stores/fileFinder";
+import { pickRow, useGotoPickStore } from "@/stores/gotoPick";
 import { threadTarget } from "@/shell/host";
 import { useRecentFiles } from "@/stores/recentFiles";
 import { useUiStore } from "@/stores/ui";
 import { FinderModeSwitch } from "./FinderModeSwitch";
+import { PickLead } from "./GotoList";
 import { TextFinder, type TextOptions } from "./TextFinder";
 import { useCheckoutChanges, useFinderCheckouts, useFinderScopeName, useFinderSearch, useOpenFilePaths, type FindFilesFn } from "./useFileFinder";
 import { PreviewCache, type ReadFileFn, type SearchTextFn } from "./useTextSearch";
@@ -92,7 +94,7 @@ function FinderItem({ row, multi, onOpen, onPress }: { row: FinderRow; multi: bo
 const FILES_CAPPED_NOTE = INCLUDED_CAPPED_NOTE.charAt(0).toUpperCase() + INCLUDED_CAPPED_NOTE.slice(1);
 
 /** The Files mode's footer: a line on what the search left out (as the Text mode's status notes), then the keys. */
-function Hints({ note }: { note?: string }) {
+function Hints({ note, picking = false }: { note?: string; picking?: boolean }) {
   return (
     <div className="shrink-0 border-t" data-testid="finder-hints">
       {note && (
@@ -106,15 +108,19 @@ function Hints({ note }: { note?: string }) {
           <Kbd size="sm">↓</Kbd> move
         </span>
         <span className="flex items-center gap-1">
-          <Kbd size="sm">⏎</Kbd> open
+          <Kbd size="sm">⏎</Kbd> {picking ? "pick" : "open"}
         </span>
-        <span className="flex items-center gap-1">
-          <Kbd size="sm">⌘</Kbd>
-          <Kbd size="sm">⏎</Kbd> @ in prompt
-        </span>
-        <span className="flex items-center gap-1">
-          <Kbd size="sm">tab</Kbd> search text
-        </span>
+        {!picking && (
+          <>
+            <span className="flex items-center gap-1">
+              <Kbd size="sm">⌘</Kbd>
+              <Kbd size="sm">⏎</Kbd> @ in prompt
+            </span>
+            <span className="flex items-center gap-1">
+              <Kbd size="sm">tab</Kbd> search text
+            </span>
+          </>
+        )}
         <span className="ml-auto flex items-center gap-1">
           <Kbd size="sm">esc</Kbd> close
         </span>
@@ -210,11 +216,15 @@ function FilesMode({
   const rowKeys = useMemo(() => rows.map((r) => r.key), [rows]);
   const [selected, setSelected] = useFirstRowSelection(rowKeys);
 
+  // A pick (stores/gotoPick): Enter picks the file for whoever asked, by its absolute path, and
+  // opens nothing; neither the @ file nor the Text mode, and no recent file.
+  const pick = useGotoPickStore((s) => s.pick);
   const open = (r: FinderRow) => {
-    openFoundFile(threadId, r, parsed.line);
+    if (pick) pickRow(absolutePath(r.checkout, r.path));
+    else openFoundFile(threadId, r, parsed.line);
   };
   const press = (r: FinderRow) => {
-    pressFoundFile(threadId, r);
+    if (!pick) pressFoundFile(threadId, r);
   };
   const tag = (r: FinderRow) => {
     tagFoundFile(threadId, r, parsed.line);
@@ -237,9 +247,10 @@ function FilesMode({
     pending.current = null;
     const r = rows[0];
     if (r === undefined || found.error !== null) return;
-    if (p.tag) tagFoundFile(threadId, r, parsed.line);
+    if (pick) pickRow(absolutePath(r.checkout, r.path));
+    else if (p.tag) tagFoundFile(threadId, r, parsed.line);
     else openFoundFile(threadId, r, parsed.line);
-  }, [found, rows, parsed.query, parsed.line, threadId]);
+  }, [found, rows, parsed.query, parsed.line, threadId, pick]);
 
   const status = parsed.tooMany
     ? `At most ${String(MAX_WORDS)} words`
@@ -263,7 +274,7 @@ function FilesMode({
         if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
           e.stopPropagation();
-          switchMode();
+          if (!pick) switchMode();
           return;
         }
         if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -277,10 +288,17 @@ function FilesMode({
         e.preventDefault();
         e.stopPropagation();
         const r = rows.find((x) => x.key === selected);
-        if (r) tag(r);
+        if (r && !pick) tag(r);
       }}
     >
-      <CommandInput autoFocus value={input} onValueChange={setInput} placeholder={`Go to file in ${scope}…`} data-testid="finder-input" trailing={<FinderModeSwitch mode="files" onSwitch={switchMode} />} />
+      <CommandInput
+        autoFocus
+        value={input}
+        onValueChange={setInput}
+        placeholder={`Go to file in ${scope}…`}
+        data-testid="finder-input"
+        {...(pick ? { leading: <PickLead kind="file" caller={pick.caller} /> } : { trailing: <FinderModeSwitch mode="files" onSwitch={switchMode} /> })}
+      />
       <CommandList>
         {found.error && searching && !parsed.tooMany && (
           <p className="px-3 pt-2 text-caption text-cf-error-text" role="alert" data-testid="finder-error">
@@ -300,7 +318,7 @@ function FilesMode({
           </CommandGroup>
         ))}
       </CommandList>
-      <Hints note={searching && !parsed.tooMany && found.includedCapped ? FILES_CAPPED_NOTE : undefined} />
+      <Hints note={searching && !parsed.tooMany && found.includedCapped ? FILES_CAPPED_NOTE : undefined} picking={pick !== null} />
     </Command>
   );
 }

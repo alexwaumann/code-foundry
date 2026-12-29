@@ -40,6 +40,9 @@ type ViewDeps struct {
 	FileEdits FileEditChecker
 	// Diffs backs diff.open's check (api.Project.CompareWorktree).
 	Diffs WorktreeComparer
+	// Checkouts has a thread's checkouts, where file.goto's picker takes the file that the user
+	// picked. Nil: that pick fails with Unimplemented.
+	Checkouts CheckoutsBackend
 	// Projects finds a thread's project's GitHub repository for pr.open
 	// (internal/api's Project).
 	Projects ProjectLister

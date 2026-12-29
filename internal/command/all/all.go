@@ -237,7 +237,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
 		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow, Unsaved: d.Unsaved}),
 		command.RegisterView(r, command.ViewDeps{
-			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
+			Emitter: d.Emitter, Thread: d.Thread, Checkouts: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
 			Projects: d.Project, PullRequests: d.PullRequests, Browser: browser(d.GitOps.Backend), GitHub: d.GitOps.GitHubCheck, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
 			PageInBrowser: d.PageInBrowser,

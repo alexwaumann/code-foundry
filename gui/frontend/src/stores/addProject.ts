@@ -4,7 +4,7 @@ import { inspectFolder, registerProject, type AddedProjectView, type FolderInfoV
 import { errorMessage } from "@/api/stream";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { invokeConfirmed, refreshCommands } from "./commands";
-import { requestChoice, requestConfirm } from "./confirm";
+import { requestChoice, requestConfirm, registerOwnDialog } from "./confirm";
 import { deleteProject, type CreatedProject } from "./publish";
 import { useProjectsStore } from "./projects";
 import { showWorkspacePage } from "./projectsPage";
@@ -43,6 +43,8 @@ export type AddedInDialog = { project: string } | { workspace: string };
 export type NewProjectBusy = "create" | "publish" | null;
 
 export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false, asked: null }));
+// A page's guarded question waits while it is open, as for the app's other dialogs.
+registerOwnDialog(useAddProjectStore, (s) => s.open);
 
 export interface OpenAddProjectOptions {
   /** Do not move the window to what gets added (see AddProjectState.stay). */

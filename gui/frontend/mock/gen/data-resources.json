@@ -344,6 +344,7 @@
         "items.confirm",
         "items.asks",
         "items.dialog",
+        "items.pick",
         "items.internal",
         "items.description",
         "items.args",

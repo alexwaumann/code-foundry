@@ -44,6 +44,8 @@ import { NO_WINDOW, type Among, type Where } from "../sidebarOrders";
 import type { AreaCommands } from "./area";
 import { gitHubRefusal, gitOpResult, openBranchPullRequest, openUrlOp } from "./projectGitOps";
 import * as B from "./lifecycleBackend";
+// The pickers of thread.goto, pr.goto and file.goto register themselves.
+import "./pickers";
 
 type Ctx = UiContext | undefined;
 type Args = Record<string, string>;

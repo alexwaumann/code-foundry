@@ -249,19 +249,24 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 
 func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[string]string, o invokeOptions) (Result, error) {
 	name := c.Name
-	if o.ask {
+	// pick first: it says what is wrong with pick and ask together.
+	if o.pick {
+		if err := mayPick(c, uctx, o); err != nil {
+			return Result{}, err
+		}
+	} else if o.ask {
 		if err := mayAsk(c, uctx, o); err != nil {
 			return Result{}, err
 		}
 	}
-	args, eff, err := r.prepare(ctx, c, uctx, raw, !o.ask)
+	args, eff, err := r.prepare(ctx, c, uctx, raw, !o.ask && !o.pick)
 	if err != nil {
 		return Result{}, err
 	}
 	if c.watches && args.Bool(watchArg.Name) {
 		return Result{}, InvalidArg(watchArg.Name, "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own")
 	}
-	if o.ask {
+	if o.ask || o.pick {
 		// The dialog asks for what the call leaves out, and the user's answer there is theirs.
 		return r.openDialog(ctx, c, eff, args)
 	}

@@ -15,7 +15,7 @@ import (
 // added is the answer of the Add Project dialog (AppDialog.Resolve): "project:<id>" for the
 // project that the user added there, "workspace:<id>" for a workspace made from a folder of
 // repositories.
-func (d AddProjectDialog) added(ctx context.Context, value string) (Result, error) {
+func (d AddProjectDialog) added(ctx context.Context, _ map[string]string, value string) (Result, error) {
 	kind, id, _ := strings.Cut(value, ":")
 	switch {
 	case id == "":

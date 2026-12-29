@@ -1,0 +1,143 @@
+/**
+ * A pick in the palette's go-to pages (Go to Thread, Go to Pull Request, Go to File): Enter or a
+ * click picks the row for whoever asked, and opens nothing. The window starts one for itself, such
+ * as the palette's Merge with its own sections (pickPullRequest), and for a caller's pick
+ * (thread.goto, pr.goto and file.goto with pick; internal/command's pickers), which hears the
+ * row's name in dialog.answered. A pick leaves no trace in the user's own use of the page: no
+ * recent file, no history, no query kept for the next open.
+ */
+import { create } from "zustand";
+import type { KnownPr } from "@/lib/knownPrs";
+import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
+import { canFindIn } from "./fileFinder";
+import { useUiStore } from "./ui";
+
+export type PickKind = "thread" | "pull request" | "file";
+
+/** Go to Pull Request's sections in a pick: their titles in order, and the one a pull request is in ("" for none). */
+export interface PullRequestSections {
+  titles: readonly string[];
+  of: (k: KnownPr) => string;
+}
+
+export interface GotoPick {
+  kind: PickKind;
+  /** Who picks, as the page's chip names them ("Pick a thread for …"); "" for the user's own pick. */
+  caller: string;
+  /** The row picked: a thread's id, a pull request as owner/name#number, a file's absolute path. */
+  pick: (value: string) => void;
+  /** The palette closed with no pick. */
+  cancel: () => void;
+  /** Go to Pull Request only: its sections, and why a pull request is dimmed ("" when it is not). */
+  sections?: PullRequestSections;
+  reason?: (k: KnownPr) => string;
+}
+
+export const useGotoPickStore = create<{ pick: GotoPick | null }>()(() => ({ pick: null }));
+
+/** The pick that the open go-to page makes, null for an ordinary one: for what code outside React reads. */
+export const gotoPick = (): GotoPick | null => useGotoPickStore.getState().pick;
+
+/** The pick taken off the page, so that it ends once. */
+function take(): GotoPick | null {
+  const p = useGotoPickStore.getState().pick;
+  if (p) useGotoPickStore.setState({ pick: null });
+  return p;
+}
+
+// The palette that closes, or turns to another page, without a pick ends the pick as cancelled.
+useUiStore.subscribe((s, prev) => {
+  if (!prev.palette.open || (s.palette.open && s.palette.page === prev.palette.page)) return;
+  take()?.cancel();
+});
+
+/** Opens a go-to page on `p`: `open` opens the page. A pick still waiting is cancelled first. */
+function startPick(p: GotoPick, open: () => void): void {
+  take()?.cancel();
+  open();
+  useGotoPickStore.setState({ pick: p });
+}
+
+/** Enter or a click on a row of a picking page: the row goes to the pick, and the palette closes. */
+export function pickRow(value: string): void {
+  const p = take();
+  if (!p) return;
+  p.pick(value);
+  useUiStore.getState().closePalette(true);
+}
+
+/**
+ * The window's own pick of a pull request in Go to Pull Request, with sections and reasons, such
+ * as the palette's Merge: `onPick` gets the one picked, which the window then acts on itself.
+ */
+export function pickPullRequest(o: { caller?: string; sections?: PullRequestSections; reason?: (k: KnownPr) => string; onPick: (pr: { slug: string; number: number }) => void; onCancel?: () => void }): void {
+  startPick(
+    {
+      kind: "pull request",
+      caller: o.caller ?? "",
+      pick: (value) => {
+        const at = value.lastIndexOf("#");
+        o.onPick({ slug: value.slice(0, at), number: Number(value.slice(at + 1)) });
+      },
+      cancel: () => o.onCancel?.(),
+      ...(o.sections && { sections: o.sections }),
+      ...(o.reason && { reason: o.reason }),
+    },
+    () => {
+      useUiStore.getState().openPullRequestsPalette();
+    },
+  );
+}
+
+/** Whether the user has the palette open, for anything: a caller's pick does not take it over. */
+export const paletteOpen = (): boolean => useUiStore.getState().palette.open;
+
+/**
+ * A caller's pick (thread.goto, pr.goto or file.goto with pick): the page in pick mode, whose row
+ * answers the caller and whose close declines. The caller that goes closes it. Gives why the
+ * window cannot show it, else null.
+ */
+export function pickForCaller(kind: PickKind, params: Readonly<Record<string, string>>, asked: AskedDialog | null): string | null {
+  if (!asked) return "a pick is for a caller that waits for it";
+  let open: () => void;
+  switch (kind) {
+    case "thread":
+      open = () => {
+        useUiStore.getState().openThreadsPalette(params.query ?? "");
+      };
+      break;
+    case "pull request":
+      open = () => {
+        useUiStore.getState().openPullRequestsPalette();
+      };
+      break;
+    case "file": {
+      const thread = params.thread ?? "";
+      if (!canFindIn(thread)) return "this window has no checkout of that thread to pick a file from";
+      open = () => {
+        useUiStore.getState().openFilesPalette(thread, "files", params.query ?? "");
+      };
+      break;
+    }
+  }
+  const p: GotoPick = {
+    kind,
+    caller: params.caller ?? "",
+    pick: (value) => {
+      stop();
+      answerAsked(asked, "done", value);
+    },
+    cancel: () => {
+      stop();
+      answerAsked(asked, "declined");
+    },
+  };
+  const stop = onAskedClose(asked, () => {
+    // The caller went: the page closes, and nobody is told of a cancel.
+    if (useGotoPickStore.getState().pick !== p) return;
+    useGotoPickStore.setState({ pick: null });
+    useUiStore.getState().closePalette(true);
+  });
+  startPick(p, open);
+  return null;
+}

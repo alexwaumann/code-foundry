@@ -360,6 +360,14 @@ export interface InvokeOptions extends CallOptions {
    * action needs is the call's to give. Not with `yes`.
    */
   ask?: boolean;
+  /**
+   * Has the user pick in the app's own list, as Go to Thread shows it, and answers with what they
+   * picked: `thread.goto` a thread, `pr.goto` a pull request, `file.goto` a file. Nothing opens,
+   * and the page learns only the row that the user picked, never the list. `declined` when they
+   * close it. Only a command whose `pick` command.list says, and only from a click or key. Not
+   * with `yes` or `ask`.
+   */
+  pick?: boolean;
 }
 
 /** The items of a list that draws only some of them, for the app's find (onFind). */

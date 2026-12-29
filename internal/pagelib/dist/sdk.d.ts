@@ -755,6 +755,14 @@ declare module "@cf/view" {
        * action needs is the call's to give. Not with `yes`.
        */
       ask?: boolean;
+      /**
+       * Has the user pick in the app's own list, as Go to Thread shows it, and answers with what they
+       * picked: `thread.goto` a thread, `pr.goto` a pull request, `file.goto` a file. Nothing opens,
+       * and the page learns only the row that the user picked, never the list. `declined` when they
+       * close it. Only a command whose `pick` command.list says, and only from a click or key. Not
+       * with `yes` or `ask`.
+       */
+      pick?: boolean;
   }
   /** The items of a list that draws only some of them, for the app's find (onFind). */
   export interface FindItems {
@@ -2656,7 +2664,7 @@ declare module "@cf/view" {
           },
           FileEdited | null
       ];
-      /** Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. Changes no watch: the result does not wait. */
+      /** Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. With pick, from a page or a view, it opens nothing: the user picks a file by name in the checkouts of its thread, and it answers with that file. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
       "file.goto": [
           {
               /** What the finder starts with */
@@ -2664,7 +2672,7 @@ declare module "@cf/view" {
               /** Search the text of the files, not their names */
               text?: boolean;
           },
-          ShownInWindows | null
+          FileGotoResult | null
       ];
       /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. The result waits for the page's watches of artifact.list, layout.get. */
       "file.open": [
@@ -3137,8 +3145,8 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. Changes no watch: the result does not wait. */
-      "pr.goto": [Record<string, never>, ShownInWindows | null];
+      /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. With pick it opens nothing: the user picks one in the app, and it answers with that pull request. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
+      "pr.goto": [Record<string, never>, PullRequestGotoResult | null];
       /** Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, project.list. */
       "pr.merge": [
           {
@@ -3719,7 +3727,7 @@ declare module "@cf/view" {
           },
           ThreadSummary | null
       ];
-      /** Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. Changes no watch: the result does not wait. */
+      /** Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. With pick it opens nothing: the user picks a thread by name in the app, and it answers with that thread. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
       "thread.goto": [
           {
               /** What to start with in the search field */
@@ -3729,7 +3737,7 @@ declare module "@cf/view" {
               /** With text: an agent search to open on (q-…; search.list lists them) */
               search?: string;
           },
-          ShownInWindows | null
+          ThreadGotoResult | null
       ];
       /** Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read. */
       "thread.interrupt": [
@@ -4558,6 +4566,8 @@ declare module "@cf/view" {
       asks?: boolean;
       /** It has a dialog in the app, which a call with ask opens with what the call gives filled in, and whose answer is the call's. */
       dialog?: boolean;
+      /** It has a picker in the app, which a call with pick opens, and whose answer is what the user picked. */
+      pick?: boolean;
       /** Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command. */
       internal?: CommandOwner;
       /** With command. */
@@ -5252,14 +5262,22 @@ declare module "@cf/view" {
       /** Stands for this text: give it to the next file.edit, file.discard or file.write of the file. */
       etag: string;
   }
-  /**
-   * ShownInWindows is the result of an action that shows the user something over what the app's window
-   * shows, such as a switcher or the help, or that changes only how the window draws it: whether a
-   * window was there to show it.
-   */
-  export interface ShownInWindows {
-      /** How many of the app's windows showed it. 0: none was open, and nothing was shown. */
+  /** FileGotoResult is file.goto's result. */
+  export interface FileGotoResult {
+      /** How many of the app's windows showed the finder. 0: none was open, and nothing was shown; also with pick. */
       windows: number;
+      /** With pick: the file that the user picked. */
+      file?: PickedFile;
+  }
+  /**
+   * PickedFile is the file that the user picked, in one of the checkouts of the thread of the page
+   * or the view that asked.
+   */
+  export interface PickedFile {
+      /** The file's absolute path. */
+      path: string;
+      /** The checkout it is in, by its absolute path. */
+      worktree: string;
   }
   /** IgnoredFiles is file.ignored's result. */
   export interface IgnoredFiles {
@@ -5646,6 +5664,15 @@ declare module "@cf/view" {
   }
   /** HelpOpenPage is the --page of help.open. */
   export type HelpOpenPage = "guide" | "shortcuts";
+  /**
+   * ShownInWindows is the result of an action that shows the user something over what the app's window
+   * shows, such as a switcher or the help, or that changes only how the window draws it: whether a
+   * window was there to show it.
+   */
+  export interface ShownInWindows {
+      /** How many of the app's windows showed it. 0: none was open, and nothing was shown. */
+      windows: number;
+  }
   /**
    * Layout is layout.get's result: the spaces at a revision and the pane area the daemon lays them
    * out in.
@@ -6777,6 +6804,22 @@ declare module "@cf/view" {
       head?: string;
       /** Whether that is the head now, or nothing says that it is not. */
       current: boolean;
+  }
+  /** PullRequestGotoResult is pr.goto's result. */
+  export interface PullRequestGotoResult {
+      /** How many of the app's windows showed the switcher. 0: none was open, and nothing was shown; also with pick. */
+      windows: number;
+      /** With pick: the pull request that the user picked. */
+      pullRequest?: PickedPullRequest;
+  }
+  /** PickedPullRequest is the pull request that the user picked. */
+  export interface PickedPullRequest {
+      /** Its repository, owner/name, as GitHub spells it. */
+      repo: string;
+      /** Its number. */
+      number: number;
+      /** Its title, as the app last read it; empty when the app has not read it yet. */
+      title: string;
   }
   /** PullRequestImage is pr.image's result. */
   export interface PullRequestImage {
@@ -8390,6 +8433,20 @@ declare module "@cf/view" {
   export type Model = "claude-opus-5-5[1m]" | "claude-sonnet-5-5[1m]" | "claude-haiku-5-5[1m]";
   /** Effort is the --effort of pr.task and thread.edit and thread.new. */
   export type Effort = "low" | "medium" | "high" | "xhigh";
+  /** ThreadGotoResult is thread.goto's result. */
+  export interface ThreadGotoResult {
+      /** How many of the app's windows showed the switcher. 0: none was open, and nothing was shown; also with pick. */
+      windows: number;
+      /** With pick: the thread that the user picked. */
+      thread?: PickedThread;
+  }
+  /** PickedThread is the thread that the user picked. */
+  export interface PickedThread {
+      /** The thread's id. */
+      id: string;
+      /** Its name now. */
+      name: string;
+  }
   /** ThreadInterrupted is thread.interrupt's result. */
   export interface ThreadInterrupted {
       /** turn: Claude's turn was interrupted. setup: the thread's setup was canceled, and what it made removed. */

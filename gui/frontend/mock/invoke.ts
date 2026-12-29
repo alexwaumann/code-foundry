@@ -53,9 +53,10 @@ export function normalizePullRequestRef(v: string): string {
 /**
  * What a call says to its command's question before anybody asks it (command.invokeOptions):
  * true, the user agreed (Confirmed); "yes", a page's or a plugin's own yes up front (Yes); "ask",
- * the command's dialog in the app asks the user (Ask, appDialogs.ts), which a Run never sees.
+ * the command's dialog in the app asks the user (Ask, appDialogs.ts), which a Run never sees; "pick",
+ * the user picks in the command's picker (Pick).
  */
-export type Answer = boolean | "yes" | "ask";
+export type Answer = boolean | "yes" | "ask" | "pick";
 
 /**
  * The context a command's `when` and `run` see: the caller's with the explicit

@@ -12,7 +12,7 @@ import { ArtifactResources } from "./artifactResources";
 /** A read, a watch or an action, as the bridge heard it. */
 export type ResourceCall = { id: CallId; name: string; args: object } & (
   | { kind: "read" | "watch"; select?: unknown }
-  | { kind: "invoke"; yes?: true; ask?: true }
+  | { kind: "invoke"; yes?: true; ask?: true; pick?: true }
 );
 
 /** The calls of one document in a frame. */
