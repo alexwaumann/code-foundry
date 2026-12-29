@@ -7,6 +7,7 @@ import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { decodeThreadListKeys, deriveContext, encodeThreadListKey, getListOptions, getListThreads, getUiContext } from "./context";
 import { resetLayout } from "./layout";
 import { useProjectsStore } from "./projects";
+import { pullRequestKey, usePullRequestsStore } from "./pullRequests";
 import { useTerminalsStore } from "./terminals";
 import { useThreadsStore } from "./threads";
 import { HOME, PROJECTS_INDEX, projectPage, useUiStore, workspacePage } from "./ui";
@@ -97,6 +98,46 @@ describe("the terminal the user is on, in the command context", () => {
     expect(getUiContext()).toMatchObject(want);
     // An explicit selection's context has no terminal.
     expect(getUiContext(sel).activeTerminalId).toBe("");
+  });
+});
+
+describe("the pull request in front, in the command context", () => {
+  const SLUG = "acme/app";
+  const link = (number: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: null });
+  /** s1 linked to numbers; those in `ended` the window knows as merged. */
+  const threadWith = (numbers: number[], ended: number[] = []) => {
+    useThreadsStore.setState({ byId: { s1: { id: "s1", worktreePath: "", linkedPullRequests: numbers.map(link) } as unknown as ThreadView }, order: ["s1"] });
+    usePullRequestsStore.setState({ byKey: Object.fromEntries(ended.map((n) => [pullRequestKey(SLUG, n), { repoSlug: SLUG, number: n, state: "merged" }])) as never, names: {}, projectOnly: {} });
+  };
+  /** One pane: s1's tab and `kind`'s tab of #142, `active` shown and focused. */
+  const seed = (active: string, kind: string) =>
+    seedLayout(layoutOf([space(pane("p-1", [tab("t-th", "thread", "s1"), tab("t-pr", kind, "", { params: { slug: "Acme/App", number: "142" } })], active), "p-1")]));
+
+  beforeEach(() => {
+    useProjectsStore.setState({ byId: {}, order: [] });
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    threadWith([]);
+  });
+  afterEach(() => {
+    resetLayout();
+  });
+
+  it.each([
+    ["the focused tab of a pull request: it, in lower case", "t-pr", "pullrequest", [7], `${SLUG}#142`],
+    ["the focused tab of a pull request's diff: it", "t-pr", "prdiff", [7], `${SLUG}#142`],
+    ["the thread's tab, with one open linked pull request: it", "t-th", "pullrequest", [7], `${SLUG}#7`],
+    ["the thread's tab, with two: none, so that the user picks", "t-th", "pullrequest", [7, 8], ""],
+    ["the thread's tab, with none: none", "t-th", "pullrequest", [], ""],
+  ])("%s", async (_name, active, kind, links, want) => {
+    threadWith(links);
+    await seed(active, kind);
+    expect(getUiContext().activePullRequest ?? "").toBe(want);
+  });
+
+  it("a merged one does not count: the thread's other one is in front", async () => {
+    threadWith([7, 8], [7]);
+    await seed("t-th", "pullrequest");
+    expect(getUiContext().activePullRequest).toBe(`${SLUG}#8`);
   });
 });
 

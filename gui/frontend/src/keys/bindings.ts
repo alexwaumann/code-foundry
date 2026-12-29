@@ -25,6 +25,7 @@ import { presentThreadFind } from "@/stores/threadFind";
 import { presentSearch } from "@/stores/threadSearch";
 import { presentGotoThread } from "@/stores/gotoThread";
 import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
+import { presentMerge } from "@/stores/mergeDialog";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
 import { presentSnooze } from "@/stores/snoozeDialog";
@@ -239,7 +240,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -605,6 +606,9 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // Window-local: the palette's Go to Pull Request page (stores/gotoPullRequest.ts), from any
   // view. The CLI's reaches every window through ShowView.
   "pr.goto": () => presentGotoPullRequest(),
+  // The app's merge dialog for the pull request in front of the user, which the palette's row
+  // names ("Merge #142 …"); with none, the palette asks for the arguments.
+  "pr.merge": () => presentMerge(),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

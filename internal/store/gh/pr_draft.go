@@ -311,12 +311,17 @@ func autoMergeRefused(k fullKey, pr *PullRequest, pe *PartialError) error {
 	}
 	for _, e := range pe.Errors {
 		if strings.Contains(strings.ToLower(e.Message), "clean status") {
-			return fmt.Errorf("%w: pull request #%d can be merged now, so GitHub will not wait to auto-merge it (%s); merge it instead",
-				ErrFailedPrecondition, k.number, e.Message)
+			return cleanStatusError{fmt.Errorf("%w: pull request #%d can be merged now, so GitHub will not wait to auto-merge it (%s); merge it instead",
+				ErrFailedPrecondition, k.number, e.Message)}
 		}
 	}
 	return err
 }
+
+// cleanStatusError is a refusal that is ErrMergeableNow too, with the words of the one it wraps.
+type cleanStatusError struct{ error }
+
+func (e cleanStatusError) Unwrap() []error { return []error{e.error, ErrMergeableNow} }
 
 type draftDetail struct {
 	Draft            bool

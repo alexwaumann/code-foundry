@@ -4744,6 +4744,10 @@
         {
           "name": "branchDeleted",
           "type": "boolean"
+        },
+        {
+          "name": "autoMerge",
+          "type": "boolean"
         }
       ]
     },

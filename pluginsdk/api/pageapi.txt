@@ -1532,6 +1532,7 @@ MergeMethod has "squash"
 MergeMethod has "rebase"
 func (MergeMethod) Values() []string
 type MergeOutcome struct
+MergeOutcome.AutoMerge bool `json:"autoMerge"`
 MergeOutcome.BranchDeleted bool `json:"branchDeleted"`
 MergeOutcome.Merged bool `json:"merged"`
 type MergeStatus string

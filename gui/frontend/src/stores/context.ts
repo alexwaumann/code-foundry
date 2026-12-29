@@ -11,6 +11,7 @@ import { isNoProject } from "@/lib/threadRow";
 import { PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { quickTerminalOf } from "@/shell/quickTerminal";
 import { useLayoutStore } from "./layout";
+import { pullRequestAt, pullRequestKey, usePullRequestsStore } from "./pullRequests";
 import { useTerminalsStore } from "./terminals";
 import { keyboardElement, useUiStore, type Selection } from "./ui";
 
@@ -122,26 +123,48 @@ export function getUiContext(sel?: Selection): UiContextView {
   return withPullRequest(withTerminal(deriveContext(useUiStore.getState().selection, useProjectsStore.getState(), useThreadsStore.getState())));
 }
 
-/** The pull request tab's kind (surfaces/pullrequestTarget.ts PULL_REQUEST_KIND). */
-const PULL_REQUEST_TAB = "pullrequest";
+/** The kinds of tab that show one pull request: its own (surfaces/pullrequestTarget.ts) and its diff's (surfaces/prDiffTarget.ts). */
+const PULL_REQUEST_TABS: ReadonlySet<string> = new Set(["pullrequest", "prdiff"]);
 
 /**
- * The pull request the user is on: the current space's focused tab when it shows one, as
- * owner/name#123; "" for none. A plugin command's pr arg defaults to it.
+ * The pull request the user is on: the current space's focused tab when it shows one or its
+ * diff, as owner/name#123; "" for none.
  */
 export function activePullRequest(): string {
   const s = useLayoutStore.getState();
   const pane = s.panes[s.spaces[s.currentSpaceId]?.focus ?? ""];
   const tab = pane ? s.tabs[pane.active] : undefined;
-  if (tab?.kind !== PULL_REQUEST_TAB) return "";
+  if (tab === undefined || !PULL_REQUEST_TABS.has(tab.kind)) return "";
   const slug = tab.params.slug ?? "";
   const number = Number(tab.params.number);
   return slug.includes("/") && Number.isInteger(number) && number > 0 ? `${slug.toLowerCase()}#${String(number)}` : "";
 }
 
-/** The window's context with the pull request tab the user is on (activePullRequest), when there is one. */
+/**
+ * A thread's one open linked pull request, as owner/name#123: "" when it has none or several.
+ * One that the window has not read counts as open: the dialog that acts on it says what it is,
+ * and with another one beside it the user picks.
+ */
+export function threadPullRequest(threadId: string): string {
+  const links = useThreadsStore.getState().byId[threadId]?.linkedPullRequests ?? [];
+  const prs = usePullRequestsStore.getState();
+  const open = new Set<string>();
+  for (const l of links) {
+    const key = pullRequestKey(l.slug, l.number);
+    const state = pullRequestAt(prs, key)?.state;
+    if (state !== "merged" && state !== "closed") open.add(key);
+  }
+  return open.size === 1 ? ([...open][0] ?? "") : "";
+}
+
+/**
+ * The window's context with the pull request in front of the user, when there is one: the
+ * focused tab's (activePullRequest), else the thread's one open pull request
+ * (threadPullRequest). The palette's Merge #142 acts on it, and a plugin command's pr arg
+ * defaults to it.
+ */
 function withPullRequest(ctx: UiContextView): UiContextView {
-  const pr = activePullRequest();
+  const pr = activePullRequest() || (ctx.activeThreadId ? threadPullRequest(ctx.activeThreadId) : "");
   return pr ? { ...ctx, activePullRequest: pr } : ctx;
 }
 

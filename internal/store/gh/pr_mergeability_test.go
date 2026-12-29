@@ -36,6 +36,25 @@ func TestMergeability(t *testing.T) {
 		{name: "behind", d: ready(func(d *FullPullRequest) { d.PullRequest.MergeStateStatus = "BEHIND" }), blocker: BlockerBehind, reason: "Behind main: this repository merges only up-to-date branches"},
 		{name: "behind a base not known", d: ready(func(d *FullPullRequest) { d.PullRequest.MergeStateStatus, d.PullRequest.BaseRef = "BEHIND", "" }), blocker: BlockerBehind, reason: "Behind the base branch: this repository merges only up-to-date branches"},
 		{name: "blocked", d: ready(func(d *FullPullRequest) { d.PullRequest.MergeStateStatus = "BLOCKED" }), blocker: BlockerBlocked, reason: "Blocked: required checks or reviews are missing"},
+		{name: "blocked while checks run", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.Checks.State = "BLOCKED", RollupPending
+		}), blocker: BlockerBlocked, reason: "Checks are still running; GitHub does not allow merging yet"},
+		{name: "blocked while a status is expected", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.Checks.State = "BLOCKED", RollupExpected
+		}), blocker: BlockerBlocked, reason: "Checks are still running; GitHub does not allow merging yet"},
+		{name: "blocked with failing checks", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.Checks.State = "BLOCKED", RollupError
+		}), blocker: BlockerBlocked, reason: "Checks are failing; GitHub does not allow merging yet"},
+		{name: "blocked on a review", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.ReviewDecision = "BLOCKED", ReviewRequired
+		}), blocker: BlockerBlocked, reason: "A review is required; GitHub does not allow merging yet"},
+		{name: "blocked by both", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.Checks.State, d.PullRequest.ReviewDecision = "BLOCKED", RollupFailure, ReviewChangesRequested
+		}), blocker: BlockerBlocked, reason: "Checks are failing and changes were requested; GitHub does not allow merging yet"},
+		// Passing checks and an approval say nothing of what blocks it.
+		{name: "blocked with passing checks", d: ready(func(d *FullPullRequest) {
+			d.PullRequest.MergeStateStatus, d.PullRequest.Checks.State, d.PullRequest.ReviewDecision = "BLOCKED", RollupSuccess, ReviewApproved
+		}), blocker: BlockerBlocked, reason: "Blocked: required checks or reviews are missing"},
 		// What GitHub has not said refuses nothing.
 		{name: "access not read yet", d: ready(func(d *FullPullRequest) { d.ViewerPermission = "" }), unknown: true, reason: "Your access to the repository is not known yet: GitHub decides when asked"},
 		{name: "access not read yet, but conflicting", d: ready(func(d *FullPullRequest) { d.ViewerPermission, d.PullRequest.Mergeable = "", MergeableConflicting }), blocker: BlockerConflicts, reason: "Resolve conflicts first"},

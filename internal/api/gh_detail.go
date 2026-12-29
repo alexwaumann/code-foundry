@@ -85,6 +85,12 @@ func (h *Gh) MergePullRequest(ctx context.Context, p command.MergePullRequestPar
 	}, nil
 }
 
+// PullRequestTitle is the title of a pull request the store knows, never asking GitHub.
+func (h *Gh) PullRequestTitle(repoSlug string, number int) string {
+	p, _ := h.store.KnownPullRequest(repoSlug, number)
+	return p.Title
+}
+
 var mergeMethods = map[v1.PullRequestMergeMethod]gh.MergeMethod{
 	v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_MERGE:  gh.MergeCommit,
 	v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_SQUASH: gh.MergeSquash,

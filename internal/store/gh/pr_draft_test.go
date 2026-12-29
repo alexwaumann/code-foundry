@@ -204,6 +204,10 @@ func TestSetPullRequestAutoMerge(t *testing.T) {
 			}
 			drain(events)
 			got, err := s.SetPullRequestAutoMerge(ctx, "o/r", tt.number, tt.req)
+			// Only GitHub's clean status is ErrMergeableNow: pr.merge's auto merges then.
+			if clean := strings.Contains(tt.errHas, "clean status"); errors.Is(err, ErrMergeableNow) != clean {
+				t.Errorf("err = %v; ErrMergeableNow %v, want %v", err, !clean, clean)
+			}
 			if tt.err != nil {
 				if !errors.Is(err, tt.err) || !strings.Contains(err.Error(), tt.errHas) {
 					t.Errorf("err = %v, want %v containing %q", err, tt.err, tt.errHas)

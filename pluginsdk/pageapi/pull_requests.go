@@ -188,6 +188,9 @@ type PullRequestImage struct {
 type MergeOutcome struct {
 	Merged        bool `json:"merged"`
 	BranchDeleted bool `json:"branchDeleted"`
+	// AutoMerge: GitHub's auto-merge was turned on instead, from the app's merge dialog's
+	// Merge when ready; it merges once the pull request's requirements pass.
+	AutoMerge bool `json:"autoMerge"`
 }
 
 // ReviewOutcome is pr.review's result: the commit that was reviewed.

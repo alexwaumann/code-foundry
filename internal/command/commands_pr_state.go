@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -74,14 +73,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			_, ok := mergeMethods[a.String("method")]
 			return ok && !turnedOff(a, "on") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
 		},
-		DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
-			words, ok := mergeMethodWords[a.String("method")]
-			if !ok || checkPullRequestArgs(a) != nil {
-				return ""
-			}
-			return fmt.Sprintf("Turn on auto-merge for #%d in %s? GitHub merges it with %s once its required checks and reviews pass.",
-				a.Int("number"), a.String("repo"), words)
-		},
+		DynamicConfirm: func(_ context.Context, _ Context, a Args) string { return autoMergeConfirm(a) },
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err

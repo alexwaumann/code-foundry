@@ -170,7 +170,7 @@ func TestFrontendConfirmation(t *testing.T) {
 	stale.Version++
 	call(stale, false, "pr.merge", merge, denied)
 	done := call(yes, false, "pr.merge", merge, nil)
-	if done.Asked || done.Confirmation != nil || done.Message == "" || string(done.JSON) != `{"merged":true,"branchDeleted":true}` {
+	if done.Asked || done.Confirmation != nil || done.Message == "" || string(done.JSON) != `{"merged":true,"branchDeleted":true,"autoMerge":false}` {
 		t.Fatal(done)
 	}
 	call(yes, false, "pr.merge", merge, denied)
@@ -219,7 +219,7 @@ func TestPageLifecycleResults(t *testing.T) {
 	const target = `{"repo":"owner/repo","number":7}`
 	const merge = `{"repo":"owner/repo","number":7,"method":"merge","head":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd"}`
 	for _, tc := range []struct{ name, args, want string }{
-		{"pr.merge", merge, `{"merged":false,"branchDeleted":false}`},
+		{"pr.merge", merge, `{"merged":false,"branchDeleted":false,"autoMerge":false}`},
 		{"pr.revert", target, `{"number":99}`},
 	} {
 		ask := call(req, false, tc.name, tc.args, nil)

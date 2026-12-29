@@ -223,6 +223,8 @@ function mergeabilityWord(d: DetailInit) {
     mergeable: p?.mergeable ? Mergeable[p.mergeable].toLowerCase() : "",
     mergeState: p?.mergeStateStatus ? MergeStateStatus[p.mergeStateStatus].toLowerCase() : "",
     baseRef: p?.baseRef ?? "",
+    checks: p?.checks?.state ? CheckRollupState[p.checks.state].toLowerCase() : "",
+    review: p?.reviewDecision ? ReviewDecision[p.reviewDecision].toLowerCase() : "",
   });
 }
 
@@ -796,6 +798,12 @@ export class PrDetailWorld {
       this.details.set(k, d);
     }
     return d;
+  }
+
+  /** KnownPullRequest's title (pr_watch.go): what a detail or a list already has, never a read. */
+  knownTitle(slug: string, number: number): string {
+    const k = key(slug.trim().toLowerCase(), number);
+    return ((this.details.get(k)?.pullRequest as PrInit | undefined)?.title ?? this.h.findPr(slug, number)?.title ?? "").trim();
   }
 
   /** The pull request of a detail that was read, also one that no list has. */

@@ -6829,6 +6829,7 @@ declare module "@cf/view" {
   export interface MergeOutcome {
       merged: boolean;
       branchDeleted: boolean;
+      autoMerge: boolean;
   }
   /** PullRequestTarget names a pull request. */
   export interface PullRequestTarget {

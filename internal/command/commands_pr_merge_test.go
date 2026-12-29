@@ -3,6 +3,9 @@ package command_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +14,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 const (
@@ -96,6 +101,117 @@ func TestPullRequestMerge(t *testing.T) {
 				t.Fatal(err)
 			case res.Message != tt.wantMsg:
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
+			}
+		})
+	}
+}
+
+// pr.merge's auto is the window's merge dialog's Merge when ready: GitHub's auto-merge, and a
+// merge at once when GitHub says it can be merged now.
+func TestPullRequestMergeAuto(t *testing.T) {
+	const shown = "e2e0142e2e0142e2e0142e2e0142e2e0142e2e01"
+	window := command.Context{Window: true, ActiveView: "thread"}
+	args := map[string]string{"repo": "o/r", "number": "142", "method": "squash", "head": shown, "auto": "true"}
+	autoReq := command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142, Enabled: true, Method: methodSquash, ExpectedHeadSHA: shown}
+	mergeReq := command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}
+	tests := []struct {
+		name     string
+		ctx      command.Context
+		args     map[string]string
+		backend  func(*commandtest.Gh)
+		wantReqs []any
+		wantMsg  string
+		wantJSON pageapi.MergeOutcome
+		wantErr  error
+		wantCode connect.Code
+	}{
+		{name: "turns auto-merge on", ctx: window, args: args, wantReqs: []any{autoReq},
+			wantMsg: "Auto-merge on for #142", wantJSON: pageapi.MergeOutcome{AutoMerge: true}},
+		{name: "GitHub would merge it now: merged", ctx: window, args: args,
+			backend: func(g *commandtest.Gh) {
+				g.AutoMergeErr = connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("pull request #142 can be merged now: %w", gh.ErrMergeableNow))
+			},
+			wantReqs: []any{autoReq, mergeReq}, wantMsg: "Merged #142 (5e1f00d)", wantJSON: pageapi.MergeOutcome{Merged: true}},
+		{name: "another refusal passes through", ctx: window, args: args,
+			backend: func(g *commandtest.Gh) {
+				g.AutoMergeErr = connect.NewError(connect.CodeFailedPrecondition, errors.New("cannot use auto-merge: the repository does not allow it"))
+			},
+			wantReqs: []any{autoReq}, wantCode: connect.CodeFailedPrecondition},
+		{name: "no branch to delete", ctx: window, args: func() map[string]string {
+			a := maps.Clone(args)
+			a["delete-branch"] = "true"
+			return a
+		}(), wantErr: command.ErrInvalidArgs},
+		// The public way is pr.auto-merge: nobody but the window has auto.
+		{name: "only the window", ctx: command.Context{}, args: args, wantErr: command.ErrInvalidArgs},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, be := newPullRequestRegistry(t)
+			if tt.backend != nil {
+				tt.backend(be)
+			}
+			res, err := reg.Invoke(context.Background(), tt.ctx, "pr.merge", tt.args, command.Confirmed(true))
+			if reqs := be.Requests(); len(reqs) != len(tt.wantReqs) || !slices.EqualFunc(reqs, tt.wantReqs, commandtest.Equal) {
+				t.Errorf("requests = %v, want %v", reqs, tt.wantReqs)
+			}
+			switch {
+			case tt.wantErr != nil:
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("err = %v, want %v", err, tt.wantErr)
+				}
+			case tt.wantCode != 0:
+				if connect.CodeOf(err) != tt.wantCode {
+					t.Errorf("err = %v, want code %v", err, tt.wantCode)
+				}
+			case err != nil:
+				t.Fatal(err)
+			default:
+				if res.Message != tt.wantMsg {
+					t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
+				}
+				if got, ok := res.JSON.(*pageapi.MergeOutcome); !ok || *got != tt.wantJSON {
+					t.Errorf("json = %#v, want %+v", res.JSON, tt.wantJSON)
+				}
+			}
+		})
+	}
+}
+
+// The palette's row for the pull request in front of the user names it, with its title when
+// the daemon knows it; with none in front there is no row.
+func TestPullRequestMergeInFront(t *testing.T) {
+	reg, be := newPullRequestRegistry(t)
+	be.Titles = map[string]string{"o/r#142": "Fix the race in the session store when two windows " + strings.Repeat("write ", 5)}
+	call := func(ctx command.Context) (command.Call, bool) {
+		for _, l := range reg.List(ctx, true) {
+			for _, c := range l.Calls {
+				if c.Call == "pr.merge" {
+					return c, true
+				}
+			}
+		}
+		return command.Call{}, false
+	}
+	tests := []struct {
+		name      string
+		ctx       command.Context
+		title     string
+		available bool
+	}{
+		{name: "nothing in front", ctx: command.Context{Window: true}, title: "Merge Pull Request"},
+		{name: "a pull request with a known title", ctx: command.Context{Window: true, ActivePullRequest: "o/r#142"},
+			title: "Merge #142 “Fix the race in the session store when two windows write wr…”", available: true},
+		{name: "a title not known yet", ctx: command.Context{Window: true, ActivePullRequest: "o/r#7"}, title: "Merge #7", available: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, ok := call(tt.ctx)
+			if !ok {
+				t.Fatal("pr.merge is not listed")
+			}
+			if c.Title != tt.title || c.Available != tt.available || c.NoPalette {
+				t.Errorf("got %q available %v noPalette %v, want %q available %v", c.Title, c.Available, c.NoPalette, tt.title, tt.available)
 			}
 		})
 	}
