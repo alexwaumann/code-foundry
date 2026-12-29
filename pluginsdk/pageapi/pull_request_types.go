@@ -311,7 +311,7 @@ type PullRequestDetail struct {
 
 	FetchedAt  time.Time `json:"fetchedAt,omitzero"`
 	Refreshing bool      `json:"refreshing" doc:"GitHub is being asked again, and this is the copy from before."`
-	Error      string    `json:"error,omitempty" doc:"Why this is the copy from before: the last fetch failed."`
+	Error      string    `json:"error,omitempty" doc:"Why this is the copy from before: the last fetch failed, or the one that this fresh read asked for."`
 }
 
 // PullRequestAtCommit is what was read of one commit of a pull request, all of it of that

@@ -428,6 +428,19 @@ test("a pull request's diff opens beside its tab, a second open shows that one, 
   expect(await box(viewerShown.locator("header"))).toEqual(header);
 });
 
+// The app answers a refresh that could not ask GitHub with the copy it has and why: the diff stays.
+test("a pull request's diff whose Refresh fails says so and keeps the files", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await builtIn(page);
+  await diffButton(await openPrPageBeside(page, PR, 760)).click();
+  const viewer = await pageIn(page, PR_PANE);
+  await expect(viewer.getByRole("listbox", { name: "Changed files" })).toBeVisible();
+  await mockPost("gh/pr-fail?command=pr.get");
+  await viewer.getByRole("button", { name: "Refresh" }).click();
+  await expect(viewer.locator(".notice")).toHaveText("Could not refresh: github graphql: 502 Bad Gateway");
+  await expect(viewer.getByRole("listbox", { name: "Changed files" })).toBeVisible();
+});
+
 test("Review's button has the keyboard again when the app's dialog that it opened closes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await builtIn(page);

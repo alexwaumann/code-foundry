@@ -243,6 +243,26 @@ test("the fetch landing behind a stale copy leaves the page where it was scrolle
   expect(await scrollTop()).toBe(before);
 });
 
+// The app's copy is current when asking GitHub again fails: the answer to the refresh says why,
+// and the page keeps the copy, says that the refresh failed and marks the copy until one lands.
+test("a refresh that fails says so and keeps the pull request as its last known version", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  const refresh = frame.getByRole("menuitem", { name: /^Refresh/ });
+  await mockPost("gh/pr-fail?command=pr.get");
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  await refresh.click();
+  await expect(frame.locator(".notice.error")).toHaveText("Could not refresh: github graphql: 502 Bad Gateway");
+  await expect(frame.locator(".alert.warning")).toHaveText("Last known version. github graphql: 502 Bad Gateway");
+  await expect(refresh).toContainText("last fetch failed");
+  await expect(frame.locator(".review-header h1")).toContainText("resize race");
+
+  // Refresh keeps the menu open: again, and this one lands.
+  await refresh.click();
+  await expect(frame.locator(".notice.success")).toHaveText("Refreshed");
+  await expect(frame.locator(".alert.warning")).toHaveCount(0);
+  await expect(refresh).not.toContainText("failed");
+});
+
 test("Explain this PR starts a thread and selects it; the pull request's tab stays where it was", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145);
   await frame.getByRole("button", { name: "Pull request actions" }).click();

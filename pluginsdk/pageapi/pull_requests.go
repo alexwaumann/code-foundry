@@ -73,7 +73,7 @@ type PRGetArgs struct {
 	Repo   string `json:"repo,omitempty" doc:"owner/name"`
 	Number *int32 `json:"number,omitempty" min:"1"`
 	Thread Thread `json:"thread,omitempty" doc:"Without repo and number: the thread whose pull request it is, that of its branch or else the newest one it linked. With them: the thread that asks, which work answers for. The thread of a plugin's tab, or the one that asks at the command line, if left out."`
-	Fresh  bool   `json:"fresh,omitempty" doc:"Ask GitHub again now. A watch gets what the polls bring."`
+	Fresh  bool   `json:"fresh,omitempty" doc:"Ask GitHub again now. When that fails the answer is the app's copy with error saying why, and a copy that is still current stays without it for others. A watch gets what the polls bring."`
 }
 
 // PRReviewersArgs are pr.reviewers's.

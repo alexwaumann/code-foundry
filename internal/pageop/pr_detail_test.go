@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -102,5 +104,59 @@ func TestPullRequestDetailChecksMayAppear(t *testing.T) {
 	detail, _ = detailAndSummary(t, onePullRequest{detail: stored, now: now})
 	if got := detail.Commit.Checks.MayAppearUntil; !got.IsZero() {
 		t.Errorf("of the commit before: %v", got)
+	}
+}
+
+// refreshFails is GitHub as the store is when it has a current copy of the pull request and
+// asking GitHub again fails: the refresh answers with that copy and why, and the copy stays
+// current for every other read.
+type refreshFails struct {
+	pageop.GitHub
+	fetchedAt time.Time
+	failed    bool // the next refresh fails
+}
+
+func (g *refreshFails) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
+	d := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "o/r", Number: 7}, FetchedAt: timestamppb.New(g.fetchedAt)}
+	if q.Msg.GetRefresh() && g.failed {
+		d.FetchFailed, d.LastError = true, "github graphql: 502 Bad Gateway"
+	}
+	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: d}), nil
+}
+
+func (g *refreshFails) GetPullRequest(context.Context, string, int) (*command.GetPullRequestResult, error) {
+	return &command.GetPullRequestResult{PullRequest: &v1.PullRequest{RepoSlug: "o/r", Number: 7}, FetchedAt: g.fetchedAt}, nil
+}
+
+// A fresh read whose refresh failed has the copy and why, whatever part of it is read: the one
+// who asked hears that it failed. The copy is still current, so a read that is not fresh, and so
+// a watch, has it without the error.
+func TestPullRequestRefreshThatFailed(t *testing.T) {
+	at := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
+	github := &refreshFails{fetchedAt: at, failed: true}
+	stored := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "o/r", Number: 7}, FetchedAt: timestamppb.New(at)}
+	d := deps()
+	d.Gh, d.PullRequests = github, onePullRequest{detail: stored, now: proto.CloneOf(stored.PullRequest)}
+	m := manager(t, d)
+	read := func(target string, fields ...string) pageapi.PullRequestDetail {
+		t.Helper()
+		return value[pageapi.PullRequestDetail](t, m.ReadArtifactResource(t.Context(), "pr.get", target, fields...))
+	}
+	const fresh, kept = `{"repo":"o/r","number":7,"fresh":true}`, `{"repo":"o/r","number":7}`
+	for _, fields := range [][]string{nil, {"fetchedAt", "error"}, {"pullRequest", "error"}, {"work", "error"}} {
+		got := read(fresh, fields...)
+		if got.Error != "github graphql: 502 Bad Gateway" {
+			t.Errorf("fresh %q: error %q", fields, got.Error)
+		}
+		if (fields == nil || fields[0] == "fetchedAt") && !got.FetchedAt.Equal(at) {
+			t.Errorf("fresh %q: fetched at %v, want the copy's %v", fields, got.FetchedAt, at)
+		}
+		if got := read(kept, fields...); got.Error != "" {
+			t.Errorf("after it %q: error %q", fields, got.Error)
+		}
+	}
+	github.failed = false
+	if got := read(fresh, "fetchedAt", "error"); got.Error != "" {
+		t.Errorf("a refresh that landed: error %q", got.Error)
 	}
 }
