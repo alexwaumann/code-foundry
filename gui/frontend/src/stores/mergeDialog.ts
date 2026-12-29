@@ -7,7 +7,9 @@
  *
  * A refusal stays until the next try or until the pull request changes (mergeFacts): a refresh
  * that brings the same pull request leaves it. Closed while its merge runs, the dialog lets it
- * run, and a refusal that nothing shows then is toasted.
+ * run, and a refusal that nothing shows then is toasted. A merge belongs to its pull request, not
+ * to one opening: the dialog opened again for it meanwhile shows it running, sends no second one,
+ * and takes its outcome.
  */
 import { create } from "zustand";
 import type { MergeMethodView } from "@/api/gh";
@@ -37,13 +39,13 @@ interface MergeDialogState {
   open: MergeDialogOpen | null;
   /** It shows. */
   shown: boolean;
-  /** What the open dialog is running: a merge, or turning auto-merge on (Merge when ready). */
-  running: "merge" | "auto" | null;
+  /** What runs for each pull request (pullRequestKey): a merge, or turning auto-merge on (Merge when ready). */
+  running: Readonly<Record<string, "merge" | "auto">>;
   /** The last refusal, and the facts of the pull request it was about (mergeFacts). */
   refusal: { message: string; facts: string } | null;
 }
 
-export const useMergeDialogStore = create<MergeDialogState>()(() => ({ open: null, shown: false, running: null, refusal: null }));
+export const useMergeDialogStore = create<MergeDialogState>()(() => ({ open: null, shown: false, running: {}, refusal: null }));
 
 registerOwnDialog(useMergeDialogStore, (s) => s.shown);
 
@@ -53,7 +55,24 @@ let seq = 0;
 export function openMergeDialog(pr: PrRef, opts: { head?: string; method?: MergeMethodView } = {}): void {
   seq += 1;
   const head = opts.head ?? pullRequestDetail(pullRequestKey(pr.slug, pr.number))?.pullRequest.headSha ?? "";
-  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, seq }, shown: true, running: null, refusal: null });
+  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, seq }, shown: true, refusal: null });
+}
+
+/** What runs for pr: a merge, turning auto-merge on, or nothing. */
+export function mergeRunning(s: Pick<MergeDialogState, "running">, pr: PrRef): "merge" | "auto" | null {
+  return s.running[pullRequestKey(pr.slug, pr.number)] ?? null;
+}
+
+/** Whether the dialog shows pr now. */
+function showing(s: MergeDialogState, key: string): boolean {
+  return s.shown && s.open !== null && pullRequestKey(s.open.pr.slug, s.open.pr.number) === key;
+}
+
+function setRunning(key: string, what: "merge" | "auto" | null): void {
+  useMergeDialogStore.setState((s) => {
+    const { [key]: _was, ...rest } = s.running;
+    return { running: what === null ? rest : { ...rest, [key]: what } };
+  });
 }
 
 /** Closes the dialog. A merge it started runs on. */
@@ -84,13 +103,17 @@ export function presentMerge(): boolean {
  * Merge when ready. The dialog
  * asked, so the daemon does not ask again. On success it closes and the daemon's message is
  * toasted ("Merged #N (sha)", the branch's deletion under it); a refusal stays in the dialog,
- * about the pull request as it was (`facts`). A second press while one runs sends nothing.
+ * about the pull request as it was (`facts`). A second press while one runs for that pull request
+ * sends nothing, also from the dialog opened again for it.
  */
 export async function confirmMerge(method: MergeMethodView, deleteBranch: boolean, auto: boolean, head: string, facts: string): Promise<void> {
   const s = useMergeDialogStore.getState();
   const open = s.open;
-  if (!open || !s.shown || s.running !== null) return;
-  useMergeDialogStore.setState({ running: auto ? "auto" : "merge", refusal: null });
+  if (!open || !s.shown) return;
+  const key = pullRequestKey(open.pr.slug, open.pr.number);
+  if (s.running[key]) return;
+  setRunning(key, auto ? "auto" : "merge");
+  useMergeDialogStore.setState({ refusal: null });
   const failed: { message: string | null } = { message: null };
   const res = await runCommandForResult("pr.merge", mergeArgs(open.pr, method, deleteBranch, head, auto), {
     quiet: true,
@@ -100,22 +123,20 @@ export async function confirmMerge(method: MergeMethodView, deleteBranch: boolea
     },
     expected: () => true,
   });
-  const now = useMergeDialogStore.getState();
-  // Opened again since, the dialog is another's: what it runs is its own.
-  const ours = now.open?.seq === open.seq;
-  const still = ours && now.shown;
+  setRunning(key, null);
+  // The dialog that shows this pull request now, the one that ran it or opened again for it,
+  // takes the outcome; another pull request's is left alone.
+  const here = showing(useMergeDialogStore.getState(), key);
   if (res) {
     const message = res.message || `Merged #${String(open.pr.number)}`;
     const [title = message, ...rest] = message.split("; ");
     notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
-    if (still) useMergeDialogStore.setState({ shown: false, running: null, refusal: null });
-    else if (ours) useMergeDialogStore.setState({ running: null });
+    if (here) useMergeDialogStore.setState({ shown: false, refusal: null });
     return;
   }
-  if (still) {
-    useMergeDialogStore.setState({ running: null, refusal: failed.message === null ? null : { message: failed.message, facts } });
+  if (here) {
+    useMergeDialogStore.setState({ refusal: failed.message === null ? null : { message: failed.message, facts } });
     return;
   }
-  if (ours) useMergeDialogStore.setState({ running: null });
   if (failed.message !== null) notify({ level: "error", title: `Could not merge #${String(open.pr.number)}`, description: failed.message });
 }

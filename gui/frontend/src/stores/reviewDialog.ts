@@ -6,9 +6,11 @@
  * Registered with registerOwnDialog, so that a page's guarded question waits for it.
  *
  * The draft outlives the dialog: Cancel, Escape, Open diff and a refusal keep the text for the
- * next open; only a posted review clears it. A refusal stays until the next try or until the
- * pull request changes (reviewFacts). Closed while its review is sent, the dialog lets it run,
- * and a refusal that nothing shows then is toasted.
+ * next open; only a posted review clears it, and only while the draft is still what was sent. A
+ * refusal stays until the next try or until the pull request changes (reviewFacts). Closed while
+ * its review is sent, the dialog lets it run, and a refusal that nothing shows then is toasted. A
+ * review belongs to its pull request, not to one opening: the dialog opened again for it
+ * meanwhile shows it sending, sends no second one, and takes its outcome.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
@@ -41,15 +43,15 @@ interface ReviewDialogState {
   open: ReviewDialogOpen | null;
   /** It shows. */
   shown: boolean;
-  /** The verdict being sent. */
-  running: Verdict | null;
+  /** The verdict being sent for each pull request (pullRequestKey). */
+  running: Readonly<Record<string, Verdict>>;
   /** The last refusal, and the facts of the pull request it was about (reviewFacts). */
   refusal: { message: string; facts: string } | null;
   /** Unsent reviews by pullRequestKey. */
   drafts: Readonly<Record<string, ReviewDraft>>;
 }
 
-export const useReviewDialogStore = create<ReviewDialogState>()(() => ({ open: null, shown: false, running: null, refusal: null, drafts: {} }));
+export const useReviewDialogStore = create<ReviewDialogState>()(() => ({ open: null, shown: false, running: {}, refusal: null, drafts: {} }));
 
 registerOwnDialog(useReviewDialogStore, (s) => s.shown);
 
@@ -74,7 +76,24 @@ export function openReviewDialog(pr: PrRef, opts: { head?: string; verdict?: Ver
   useReviewDialogStore.setState((s) => {
     const was = s.drafts[key] ?? EMPTY;
     const verdict = opts.verdict ?? (was.text.trim() !== "" ? was.verdict : null);
-    return { open: { pr, head, seq }, shown: true, running: null, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text: was.text } } };
+    return { open: { pr, head, seq }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text: was.text } } };
+  });
+}
+
+/** The verdict being sent for ref, or null. */
+export function reviewRunning(s: Pick<ReviewDialogState, "running">, ref: PrRef): Verdict | null {
+  return s.running[pullRequestKey(ref.slug, ref.number)] ?? null;
+}
+
+/** Whether the dialog shows the pull request `key` now. */
+function showing(s: ReviewDialogState, key: string): boolean {
+  return s.shown && s.open !== null && pullRequestKey(s.open.pr.slug, s.open.pr.number) === key;
+}
+
+function setRunning(key: string, what: Verdict | null): void {
+  useReviewDialogStore.setState((s) => {
+    const { [key]: _was, ...rest } = s.running;
+    return { running: what === null ? rest : { ...rest, [key]: what } };
   });
 }
 
@@ -88,13 +107,14 @@ export function setReviewDraft(ref: PrRef, draft: Partial<ReviewDraft>): void {
   useReviewDialogStore.setState((s) => ({ drafts: { ...s.drafts, [key]: { ...EMPTY, ...s.drafts[key], ...draft } } }));
 }
 
-/** Forgets ref's draft (its review was posted). */
-function clearReviewDraft(ref: PrRef): void {
+/** Forgets ref's draft, its review posted, unless the user wrote on since `sent`; whether it did. */
+function clearReviewDraft(ref: PrRef, sent: string): boolean {
   const key = pullRequestKey(ref.slug, ref.number);
-  useReviewDialogStore.setState((s) => {
-    const { [key]: _gone, ...rest } = s.drafts;
-    return { drafts: rest };
-  });
+  const s = useReviewDialogStore.getState();
+  if ((s.drafts[key]?.text ?? "") !== sent) return false;
+  const { [key]: _gone, ...rest } = s.drafts;
+  useReviewDialogStore.setState({ drafts: rest });
+  return true;
 }
 
 /**
@@ -113,13 +133,17 @@ export function presentReview(): boolean {
  * The dialog's confirm: pr.review with the verdict and text, of `head` (the commit the reviewer
  * was shown). The dialog asked, so the daemon does not ask again. On success it closes, the
  * draft goes and the daemon's message is toasted; a refusal stays in the dialog, about the pull
- * request as it was (`facts`). A second press while one runs sends nothing.
+ * request as it was (`facts`). A second press while one runs for that pull request sends
+ * nothing, also from the dialog opened again for it.
  */
 export async function confirmReview(verdict: Verdict, text: string, head: string, facts: string): Promise<void> {
   const s = useReviewDialogStore.getState();
   const open = s.open;
-  if (!open || !s.shown || s.running !== null) return;
-  useReviewDialogStore.setState({ running: verdict, refusal: null });
+  if (!open || !s.shown) return;
+  const key = pullRequestKey(open.pr.slug, open.pr.number);
+  if (s.running[key]) return;
+  setRunning(key, verdict);
+  useReviewDialogStore.setState({ refusal: null });
   const failed: { message: string | null } = { message: null };
   const args: Record<string, string> = { repo: open.pr.slug, number: String(open.pr.number), verdict, head };
   if (text.trim() !== "") args.body = text;
@@ -131,21 +155,20 @@ export async function confirmReview(verdict: Verdict, text: string, head: string
     },
     expected: () => true,
   });
-  const now = useReviewDialogStore.getState();
-  // Opened again since, the dialog is another's: what it runs is its own.
-  const ours = now.open?.seq === open.seq;
-  const still = ours && now.shown;
+  setRunning(key, null);
+  // The dialog that shows this pull request now, the one that sent it or opened again for it,
+  // takes the outcome; another pull request's is left alone.
+  const here = showing(useReviewDialogStore.getState(), key);
   if (res) {
-    clearReviewDraft(open.pr);
+    const cleared = clearReviewDraft(open.pr, text);
     notify({ level: "success", title: res.message || `Reviewed #${String(open.pr.number)}` });
-    if (still) useReviewDialogStore.setState({ shown: false, running: null, refusal: null });
-    else if (ours) useReviewDialogStore.setState({ running: null });
+    // Opened again and written on while it was sent, the dialog stays with what is new.
+    if (here && cleared) useReviewDialogStore.setState({ shown: false, refusal: null });
     return;
   }
-  if (still) {
-    useReviewDialogStore.setState({ running: null, refusal: failed.message === null ? null : { message: failed.message, facts } });
+  if (here) {
+    useReviewDialogStore.setState({ refusal: failed.message === null ? null : { message: failed.message, facts } });
     return;
   }
-  if (ours) useReviewDialogStore.setState({ running: null });
   if (failed.message !== null) notify({ level: "error", title: `Could not review #${String(open.pr.number)}`, description: failed.message });
 }

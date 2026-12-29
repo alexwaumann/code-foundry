@@ -16,7 +16,7 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommand, runCommandForResult } from "@/stores/commands";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
-import { closeReviewDialog, confirmReview, reviewDraft, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
+import { closeReviewDialog, confirmReview, reviewDraft, reviewRunning, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
 import { PrDialogHeading } from "./PrDialogHeading";
 
 /** The badge per verdict: its icon in the verdict's tone (Comment the review's eye, quiet). */
@@ -65,7 +65,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
   const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
   const viewer = useViewerLogin();
   const draft = useReviewDialogStore((s) => reviewDraft(s, prRef));
-  const running = useReviewDialogStore((s) => s.running);
+  const running = useReviewDialogStore((s) => reviewRunning(s, prRef));
   const refusal = useReviewDialogStore((s) => s.refusal);
   // The head it opened at: the caller's, else the first that it reads. The review is of it.
   const [first, setFirst] = useState(open.head);
@@ -75,7 +75,13 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
 
   const pr = detail?.pullRequest;
   const disabled = pr ? disabledVerdicts(pr.author, viewer) : [];
-  const verdict = initialVerdict(draft.verdict, detail ? yourReview(detail.reviewers, viewer) : null, disabled);
+  // With none picked, the verdict it starts on is fixed at its first read of the pull request and
+  // the viewer, so that a refresh (a cached copy, then the user's newer review) does not change
+  // what a press sends; after that only the user changes it. One that turns out not to be
+  // allowed (their own pull request) goes to Comment, which waits for text.
+  const [fixed, setFixed] = useState<Verdict | null>(null);
+  if (fixed === null && detail && viewer !== "") setFixed(initialVerdict(null, yourReview(detail.reviewers, viewer), disabled));
+  const verdict = initialVerdict(draft.verdict ?? fixed, null, disabled);
   const { text } = draft;
   const spec = VERDICT_SPECS[verdict];
   const state = reviewDialogState(prRef.number, detail, loadError, moved);

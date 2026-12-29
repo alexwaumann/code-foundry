@@ -12,7 +12,7 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommandForResult } from "@/stores/commands";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
-import { closeMergeDialog, confirmMerge, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
+import { closeMergeDialog, confirmMerge, mergeRunning, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
 import { openPullRequestInPanel } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { PrDialogHeading } from "./PrDialogHeading";
@@ -243,7 +243,7 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
   const detail = usePullRequestDetail(key);
   const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
-  const running = useMergeDialogStore((s) => s.running);
+  const running = useMergeDialogStore((s) => mergeRunning(s, ref));
   const refusal = useMergeDialogStore((s) => s.refusal);
   const picked = useMergeMethodDefault(ref.slug);
   const [deleteBranch, setDeleteBranch] = useState(true);

@@ -91,7 +91,7 @@ beforeEach(() => {
   opened.length = 0;
   pullRequestDetailResource.store.setState({ entries: {} });
   useMergeDefaultsStore.setState({ bySlug: {} });
-  useMergeDialogStore.setState({ open: null, shown: false, running: null, refusal: null });
+  useMergeDialogStore.setState({ open: null, shown: false, running: {}, refusal: null });
 });
 
 afterEach(() => {
@@ -198,6 +198,26 @@ describe("the merge dialog", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     expect(document.activeElement).toBe(byTestId("opener"));
     expect(merges()).toEqual([]);
+  });
+});
+
+describe("a merge that still runs", () => {
+  it("#142: closed and opened again: it shows as running, sends no second one, and its outcome closes the dialog", async () => {
+    await open(142);
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(cancel());
+    await settle();
+    await open(142);
+    expect(confirm().textContent).toBe("Squashing and merging…");
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(confirm());
+    release();
+    await settle();
+    expect(merges()).toHaveLength(1);
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    expect(notified()).toEqual([["success", expect.stringMatching(/^Merged #142/), expect.anything()]]);
   });
 });
 
