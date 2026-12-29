@@ -17,8 +17,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// diff.open: what a thread shows in a Diff tab, or a pull request's diff. Its check is the tab's own read
-// (ProjectService.CompareWorktree), so a call that would show nothing fails instead. The
+// diff.open: what a thread shows in a Diff tab, or a pull request's diff. Its check is the comparison
+// the tab reads (api.Project.CompareWorktree), so a call that would show nothing fails instead. The
 // checkout's own tab is the user's: a call that names a side, narrows the list, says something or
 // hides a control gets a tab of its own (the "thread" param).
 
@@ -465,7 +465,7 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 		params["own"] = "1"
 	}
 	if commit {
-		// The tab's commit mode (gui/frontend/src/components/diff/commits.ts): both sides as
+		// The tab's commit mode (plugins/bundled/diff-viewer/src/sides.ts, toCommit): both sides as
 		// the commits they resolved to, so that the tab shows that commit after a branch moves.
 		baseParam, headParam = "ref:"+m.GetBase().GetSha(), "ref:"+m.GetHead().GetSha()
 		params["commit"] = m.GetHead().GetSha()

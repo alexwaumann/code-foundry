@@ -245,7 +245,5 @@ export const ghService: AreaService<typeof GhService> = (world) => {
     getDashboard: () => gh.getDashboard(),
     getPullRequestDetail: (req) => d().delayed(() => prDetailCall(() => ({ detail: d().get(req.repoSlug, req.number, req.refresh) }))),
     listReviewerCandidates: (req) => prDetailCall(() => d().listCandidates(req.repoSlug, req.number, req.query)),
-    getPullRequestDiff: (req) => gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
-    getPullRequestFile: (req) => gh.prDiffs.file(req.repoSlug, req.ref, req.path),
   };
 };

@@ -1,8 +1,8 @@
 /**
- * Mock GhService pull request diff and files (GetPullRequestDiff, GetPullRequestFile)
- * for the PR panel's Code tab. Every pull request has the same three-file diff (git
- * diff -M of real files): a modified TypeScript file with four hunks, a renamed note with
- * one changed line, and an added binary. GetPullRequestFile serves those files at the
+ * A pull request's diff and files as the GitHub store reads them (api.Gh's GetPullRequestDiff
+ * and GetPullRequestFile, names alone), for diff.get and diff.file. Every pull request has the
+ * same three-file diff (git diff -M of real files): a modified TypeScript file with four hunks, a
+ * renamed note with one changed line, and an added binary. GetPullRequestFile serves those files at the
  * head of a diff it served (the new side) and at any other commit (the old side), so expanding
  * unchanged lines works. #140's diff is refused as too large (FAILED_PRECONDITION with
  * GitHub's message), like the daemon relays it. Both count in /__mock/gh/calls

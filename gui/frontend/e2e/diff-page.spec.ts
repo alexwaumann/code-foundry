@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { mockPost, placeInPane, resetMock, SHOWN_PAGE, threadPrompt } from "./fixtures";
+import { mockPost, resetMock, SHOWN_PAGE, threadPrompt } from "./fixtures";
 import { nativePages } from "./page-port";
 import { layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 import { diffButton, openPrPageBeside, pageIn } from "./prPages";
@@ -7,8 +7,8 @@ import { PR_PANE } from "./shell-pages";
 import { diffTab, seedBeside, setPaneSize, stripTabs } from "./shell-surfaces";
 
 /**
- * e2e/diff-viewer.spec.ts and e2e/pr-diff-tab.spec.ts, the originals of the Diff tabs, against
- * their built-in, the Diff Viewer (plugins/bundled/diff-viewer), in the app's panes. What only a real pane shows: the list beside or above with the pane's own
+ * The Diff tabs as their built-in, the Diff Viewer (plugins/bundled/diff-viewer), draws them in the
+ * app's panes. What only a real pane shows: the list beside or above with the pane's own
  * width, a long list and the commits scrolling inside themselves, the controls in reach at every
  * height, and a pull request's diff tab beside its tab.
  *
@@ -56,9 +56,8 @@ async function openDiff(page: Page, width: number): Promise<void> {
 const setPanelWidth = (page: Page, width: number) => setPaneSize(page, "p-2", width);
 
 /**
- * The heights of the page that the original's were sized to. A pane keeps 400 px (PANE_MINIMUM), and
- * the page has the tab's body and its own bar of sides in it, where the original's measure was under
- * that bar: so the shortest page there is is 328 px, the original's 250 px and the bar.
+ * The heights of the page to check. A pane keeps 400 px (PANE_MINIMUM), and the page has the tab's
+ * body and its own bar of sides in it: so the shortest page there is is 328 px.
  */
 const LEAST = 328;
 const HEIGHTS = [600, 500, 432, 400, 360, LEAST];
@@ -109,45 +108,6 @@ test("⇧⌘D in a thread shows its diff with the keyboard in the page", async (
   // The diff's tab is new: its page took the keyboard though its document was mounted again as the tab settled.
   await expect.poll(() => viewer(page).locator("body").evaluate(() => document.hasFocus())).toBe(true);
   await expect(prompt).not.toBeFocused();
-});
-
-/** Picks an item of a tab's menu. */
-async function fromTabMenu(page: Page, tab: Locator, item: string): Promise<void> {
-  await tab.click({ button: "right" });
-  await page.getByTestId("shell-tab-menu").getByRole("menuitem", { name: item }).click();
-}
-
-/** A view that has the whole tab: nothing of the other is left in the flow above or below it. */
-const wholeTab = { above: 0, below: 0 };
-
-// While the user tries the built-in, the original is one switch away (PluginSurface.test.tsx has
-// the switch): what the browser shows is that the page gives way to it in the whole pane, and comes back.
-test("the tab menu switches to the original and back to the built-in", async ({ page }) => {
-  await openDiff(page, 760);
-  const pane = paneOf(page, "p-2");
-  const tab = pane.locator('[data-testid="shell-tab"][data-kind="diff"]');
-  await fromTabMenu(page, tab, "Switch to Original");
-  await expect(pane.getByTestId("diff-surface")).toBeVisible();
-  await expect.poll(() => placeInPane(pane.getByTestId("diff-surface"))).toEqual(wholeTab);
-  // No page is in view: the thread beside is none.
-  await expect(frame(page)).toHaveCount(0);
-  await fromTabMenu(page, tab, "Switch to Built-in");
-  await expect(pane.getByTestId("diff-surface")).toHaveCount(0);
-  await expect(list(page)).toBeVisible();
-  await expect.poll(() => placeInPane(pane.getByTestId("plugin-surface"))).toEqual(wholeTab);
-});
-
-test("a commit's diff switched to the original shows that commit in the whole pane", async ({ page }) => {
-  await mockPost("compare/commits?count=5");
-  await openDiff(page, 760);
-  await commitsToggle(page).click();
-  await commitList(page).getByText("Older commit 0002").click();
-  await expect(commitBand(page)).toBeVisible();
-  const pane = paneOf(page, "p-2");
-  await fromTabMenu(page, pane.locator('[data-testid="shell-tab"][data-kind="diff"]'), "Switch to Original");
-  await expect(pane.getByTestId("diff-surface").getByRole("button", { name: "All changes" })).toBeVisible();
-  await expect.poll(() => placeInPane(pane.getByTestId("diff-surface"))).toEqual(wholeTab);
-  await expect(frame(page)).toHaveCount(0);
 });
 
 test("the list follows its pane's own width, not the window's, and keeps the file on screen", async ({ page }) => {
@@ -247,8 +207,7 @@ test("Commits sit at the foot of the list, and a long list scrolls inside itself
   expect(await commitList(page).getByRole("option").count()).toBeLessThan(120);
   await atFoot();
   expect((await box(rows(page))).height).toBeGreaterThanOrEqual(90);
-  // The daemon lists 500 commits of a comparison (CompareCommitsMax), and the original's too: the mock
-  // gives the original all of them.
+  // The daemon lists 500 commits of a comparison at a time (CompareCommitsMax).
   await commitRows(page).evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await expect(commitList(page).getByText("Older commit 0499")).toBeVisible();
   await expect(viewer(page).getByText("First 500 of 800 commits")).toBeVisible();
@@ -403,7 +362,6 @@ test("a pull request's diff opens beside its tab, a second open shows that one, 
   await diffButton(await openPrPageBeside(page, PR, 760)).click();
   await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
   const pane = paneOf(page, PR_PANE);
-  await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
   // The Pull Requests page beside is a page too: the viewer is the one in this pane.
   const files = async () => (await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" });
   await expect(await files()).toBeVisible();
@@ -455,21 +413,19 @@ test("Review's button has the keyboard again when the app's dialog that it opene
   await expect.poll(() => review.evaluate(() => document.hasFocus())).toBe(true);
 });
 
-test("a pull request's diff switched to the original takes the whole pane, and switches back", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await builtIn(page);
-  await diffButton(await openPrPageBeside(page, PR, 760)).click();
-  await expect.poll(prPaneTabs).toEqual({ kinds: ["pullrequest", "prdiff"], active: "prdiff" });
-  const pane = paneOf(page, PR_PANE);
-  const tab = pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]');
-  await expect((await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" })).toBeVisible();
-  await fromTabMenu(page, tab, "Switch to Original");
-  await expect(pane.getByTestId("pr-diff")).toBeVisible();
-  await expect.poll(() => placeInPane(pane.getByTestId("pr-diff"))).toEqual(wholeTab);
-  await fromTabMenu(page, tab, "Switch to Built-in");
-  await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
-  await expect((await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" })).toBeVisible();
-  // The pull request's tab behind it keeps its own surface in this pane, hidden.
-  await expect.poll(() => placeInPane(pane.getByTestId("plugin-surface").filter({ visible: true }))).toEqual(wholeTab);
-});
-
+// The original is gone: the built-in's tab menu has nothing to switch to.
+for (const kind of ["diff", "prdiff"] as const) {
+  test(`the tab menu has no original to switch to: ${kind}`, async ({ page }) => {
+    if (kind === "diff") await openDiff(page, 760);
+    else {
+      await builtIn(page);
+      await diffButton(await openPrPageBeside(page, PR, 760)).click();
+      await expect((await pageIn(page, PR_PANE)).getByRole("listbox", { name: "Changed files" })).toBeVisible();
+    }
+    await paneOf(page, kind === "diff" ? "p-2" : PR_PANE).locator(`[data-testid="shell-tab"][data-kind="${kind}"]`).click({ button: "right" });
+    const menu = page.getByTestId("shell-tab-menu");
+    await expect(menu.getByRole("menuitem", { name: "Close others" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /^Switch to / })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  });
+}

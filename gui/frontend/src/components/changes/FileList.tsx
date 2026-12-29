@@ -54,7 +54,7 @@ function FileLine({ row }: { row: FileRow }) {
 
 const rowKey = (r: FileRow): string => r.key;
 
-/** What the list reads of a comparison: its counts and what it could not list. A pull request's diff gives the same (components/diff/prDiff.ts). */
+/** What the list reads of a comparison: its counts and what it could not list. */
 export type ListedView = Pick<CompareView, "totalFiles" | "totalAdded" | "totalDeleted" | "truncated" | "skippedNames"> & { files: readonly unknown[]; refusedFiles?: number };
 const renderRow = (r: FileRow) => <FileLine row={r} />;
 

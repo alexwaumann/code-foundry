@@ -5779,14 +5779,12 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"%PULL_REQUEST_REVIEW_EVENT_UNSPECIFIED\x10\x00\x12%\n" +
 	"!PULL_REQUEST_REVIEW_EVENT_APPROVE\x10\x01\x12-\n" +
 	")PULL_REQUEST_REVIEW_EVENT_REQUEST_CHANGES\x10\x02\x12%\n" +
-	"!PULL_REQUEST_REVIEW_EVENT_COMMENT\x10\x032\x8a\x05\n" +
+	"!PULL_REQUEST_REVIEW_EVENT_COMMENT\x10\x032\xac\x03\n" +
 	"\tGhService\x12R\n" +
 	"\tGetViewer\x12 .codefoundry.v1.GetViewerRequest\x1a!.codefoundry.v1.GetViewerResponse\"\x00\x12[\n" +
 	"\fGetDashboard\x12#.codefoundry.v1.GetDashboardRequest\x1a$.codefoundry.v1.GetDashboardResponse\"\x00\x12s\n" +
 	"\x14GetPullRequestDetail\x12+.codefoundry.v1.GetPullRequestDetailRequest\x1a,.codefoundry.v1.GetPullRequestDetailResponse\"\x00\x12y\n" +
-	"\x16ListReviewerCandidates\x12-.codefoundry.v1.ListReviewerCandidatesRequest\x1a..codefoundry.v1.ListReviewerCandidatesResponse\"\x00\x12m\n" +
-	"\x12GetPullRequestDiff\x12).codefoundry.v1.GetPullRequestDiffRequest\x1a*.codefoundry.v1.GetPullRequestDiffResponse\"\x00\x12m\n" +
-	"\x12GetPullRequestFile\x12).codefoundry.v1.GetPullRequestFileRequest\x1a*.codefoundry.v1.GetPullRequestFileResponse\"\x00B\xbf\x01\n" +
+	"\x16ListReviewerCandidates\x12-.codefoundry.v1.ListReviewerCandidatesRequest\x1a..codefoundry.v1.ListReviewerCandidatesResponse\"\x00B\xbf\x01\n" +
 	"\x12com.codefoundry.v1B\aGhProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -5872,118 +5870,114 @@ var file_codefoundry_v1_gh_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),             // 65: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_gh_proto_depIdxs = []int32{
-	5,   // 0: codefoundry.v1.CheckRollup.state:type_name -> codefoundry.v1.CheckRollupState
-	1,   // 1: codefoundry.v1.PullRequest.review_decision:type_name -> codefoundry.v1.ReviewDecision
-	2,   // 2: codefoundry.v1.PullRequest.mergeable:type_name -> codefoundry.v1.Mergeable
-	3,   // 3: codefoundry.v1.PullRequest.merge_state_status:type_name -> codefoundry.v1.MergeStateStatus
-	65,  // 4: codefoundry.v1.PullRequest.updated_at:type_name -> google.protobuf.Timestamp
-	19,  // 5: codefoundry.v1.PullRequest.checks:type_name -> codefoundry.v1.CheckRollup
-	0,   // 6: codefoundry.v1.PullRequest.state:type_name -> codefoundry.v1.PullRequestState
-	65,  // 7: codefoundry.v1.PullRequest.created_at:type_name -> google.protobuf.Timestamp
-	65,  // 8: codefoundry.v1.PullRequest.merged_at:type_name -> google.protobuf.Timestamp
-	22,  // 9: codefoundry.v1.PullRequest.latest_reviews:type_name -> codefoundry.v1.PullRequestReview
-	8,   // 10: codefoundry.v1.PullRequest.status:type_name -> codefoundry.v1.PullRequestStatus
-	21,  // 11: codefoundry.v1.PullRequest.needs:type_name -> codefoundry.v1.PullRequestNeed
-	9,   // 12: codefoundry.v1.PullRequestNeed.kind:type_name -> codefoundry.v1.PullRequestNeedKind
-	10,  // 13: codefoundry.v1.PullRequestNeed.reason:type_name -> codefoundry.v1.ReviewReason
-	4,   // 14: codefoundry.v1.PullRequestReview.state:type_name -> codefoundry.v1.PullRequestReviewState
-	65,  // 15: codefoundry.v1.PullRequestReview.submitted_at:type_name -> google.protobuf.Timestamp
-	6,   // 16: codefoundry.v1.CheckRun.status:type_name -> codefoundry.v1.CheckStatus
-	7,   // 17: codefoundry.v1.CheckRun.conclusion:type_name -> codefoundry.v1.CheckConclusion
-	65,  // 18: codefoundry.v1.CheckRun.started_at:type_name -> google.protobuf.Timestamp
-	65,  // 19: codefoundry.v1.CheckRun.completed_at:type_name -> google.protobuf.Timestamp
-	18,  // 20: codefoundry.v1.GetViewerResponse.viewer:type_name -> codefoundry.v1.GhViewer
-	65,  // 21: codefoundry.v1.GetViewerResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 22: codefoundry.v1.GhEvent.viewer_updated:type_name -> codefoundry.v1.GhEvent.ViewerUpdated
-	60,  // 23: codefoundry.v1.GhEvent.dashboard_updated:type_name -> codefoundry.v1.GhEvent.DashboardUpdated
-	61,  // 24: codefoundry.v1.GhEvent.repo_activity_updated:type_name -> codefoundry.v1.GhEvent.RepoActivityUpdated
-	62,  // 25: codefoundry.v1.GhEvent.branch_pull_requests_updated:type_name -> codefoundry.v1.GhEvent.BranchPullRequestsUpdated
-	64,  // 26: codefoundry.v1.GhEvent.polled:type_name -> codefoundry.v1.GhEvent.Polled
-	59,  // 27: codefoundry.v1.GhEvent.pull_request_detail_updated:type_name -> codefoundry.v1.GhEvent.PullRequestDetailUpdated
-	58,  // 28: codefoundry.v1.GhEvent.pull_request_changed:type_name -> codefoundry.v1.GhEvent.PullRequestChanged
-	11,  // 29: codefoundry.v1.PullRequestChange.kind:type_name -> codefoundry.v1.PullRequestChangeKind
-	0,   // 30: codefoundry.v1.PullRequestChange.old_state:type_name -> codefoundry.v1.PullRequestState
-	0,   // 31: codefoundry.v1.PullRequestChange.new_state:type_name -> codefoundry.v1.PullRequestState
-	19,  // 32: codefoundry.v1.PullRequestChange.old_checks:type_name -> codefoundry.v1.CheckRollup
-	19,  // 33: codefoundry.v1.PullRequestChange.new_checks:type_name -> codefoundry.v1.CheckRollup
-	1,   // 34: codefoundry.v1.PullRequestChange.old_review_decision:type_name -> codefoundry.v1.ReviewDecision
-	1,   // 35: codefoundry.v1.PullRequestChange.new_review_decision:type_name -> codefoundry.v1.ReviewDecision
-	28,  // 36: codefoundry.v1.ActivityStats.months:type_name -> codefoundry.v1.MonthActivity
-	65,  // 37: codefoundry.v1.ActivityStats.fetched_at:type_name -> google.protobuf.Timestamp
-	18,  // 38: codefoundry.v1.GetDashboardResponse.viewer:type_name -> codefoundry.v1.GhViewer
-	20,  // 39: codefoundry.v1.GetDashboardResponse.authored:type_name -> codefoundry.v1.PullRequest
-	20,  // 40: codefoundry.v1.GetDashboardResponse.review_requested:type_name -> codefoundry.v1.PullRequest
-	20,  // 41: codefoundry.v1.GetDashboardResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
-	29,  // 42: codefoundry.v1.GetDashboardResponse.stats:type_name -> codefoundry.v1.ActivityStats
-	65,  // 43: codefoundry.v1.GetDashboardResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	20,  // 44: codefoundry.v1.GetDashboardResponse.reviewed:type_name -> codefoundry.v1.PullRequest
-	32,  // 45: codefoundry.v1.GetDashboardResponse.project_open:type_name -> codefoundry.v1.ProjectPullRequests
-	32,  // 46: codefoundry.v1.GetDashboardResponse.project_merged:type_name -> codefoundry.v1.ProjectPullRequests
-	65,  // 47: codefoundry.v1.GetDashboardResponse.projects_fetched_at:type_name -> google.protobuf.Timestamp
-	20,  // 48: codefoundry.v1.ProjectPullRequests.pull_requests:type_name -> codefoundry.v1.PullRequest
-	65,  // 49: codefoundry.v1.DefaultBranchStatus.committed_at:type_name -> google.protobuf.Timestamp
-	19,  // 50: codefoundry.v1.DefaultBranchStatus.rollup:type_name -> codefoundry.v1.CheckRollup
-	23,  // 51: codefoundry.v1.DefaultBranchStatus.failing:type_name -> codefoundry.v1.CheckRun
-	65,  // 52: codefoundry.v1.DefaultBranchStatus.fetched_at:type_name -> google.protobuf.Timestamp
-	29,  // 53: codefoundry.v1.GetRepoActivityResponse.stats:type_name -> codefoundry.v1.ActivityStats
-	34,  // 54: codefoundry.v1.GetRepoActivityResponse.default_branch:type_name -> codefoundry.v1.DefaultBranchStatus
-	20,  // 55: codefoundry.v1.GetRepoActivityResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
-	20,  // 56: codefoundry.v1.GetBranchPullRequestsResponse.pull_requests:type_name -> codefoundry.v1.PullRequest
-	65,  // 57: codefoundry.v1.GetBranchPullRequestsResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	38,  // 58: codefoundry.v1.GetBranchesPullRequestsRequest.branches:type_name -> codefoundry.v1.BranchPullRequestsQuery
-	20,  // 59: codefoundry.v1.BranchPullRequestsEntry.pull_requests:type_name -> codefoundry.v1.PullRequest
-	65,  // 60: codefoundry.v1.BranchPullRequestsEntry.fetched_at:type_name -> google.protobuf.Timestamp
-	40,  // 61: codefoundry.v1.GetBranchesPullRequestsResponse.entries:type_name -> codefoundry.v1.BranchPullRequestsEntry
-	44,  // 62: codefoundry.v1.GetPullRequestDetailResponse.detail:type_name -> codefoundry.v1.PullRequestDetail
-	20,  // 63: codefoundry.v1.PullRequestDetail.pull_request:type_name -> codefoundry.v1.PullRequest
-	46,  // 64: codefoundry.v1.PullRequestDetail.labels:type_name -> codefoundry.v1.PullRequestLabel
-	47,  // 65: codefoundry.v1.PullRequestDetail.reviewers:type_name -> codefoundry.v1.PullRequestReviewer
-	48,  // 66: codefoundry.v1.PullRequestDetail.commits:type_name -> codefoundry.v1.PullRequestCommit
-	49,  // 67: codefoundry.v1.PullRequestDetail.comments:type_name -> codefoundry.v1.PullRequestComment
-	50,  // 68: codefoundry.v1.PullRequestDetail.review_threads:type_name -> codefoundry.v1.PullRequestReviewThread
-	23,  // 69: codefoundry.v1.PullRequestDetail.checks:type_name -> codefoundry.v1.CheckRun
-	65,  // 70: codefoundry.v1.PullRequestDetail.closed_at:type_name -> google.protobuf.Timestamp
-	65,  // 71: codefoundry.v1.PullRequestDetail.fetched_at:type_name -> google.protobuf.Timestamp
-	16,  // 72: codefoundry.v1.PullRequestDetail.merge_methods_allowed:type_name -> codefoundry.v1.PullRequestMergeMethod
-	16,  // 73: codefoundry.v1.PullRequestDetail.auto_merge_method:type_name -> codefoundry.v1.PullRequestMergeMethod
-	45,  // 74: codefoundry.v1.PullRequestDetail.mergeability:type_name -> codefoundry.v1.PullRequestMergeability
-	14,  // 75: codefoundry.v1.PullRequestMergeability.blocker:type_name -> codefoundry.v1.MergeBlocker
-	4,   // 76: codefoundry.v1.PullRequestReviewer.state:type_name -> codefoundry.v1.PullRequestReviewState
-	65,  // 77: codefoundry.v1.PullRequestReviewer.submitted_at:type_name -> google.protobuf.Timestamp
-	65,  // 78: codefoundry.v1.PullRequestCommit.committed_at:type_name -> google.protobuf.Timestamp
-	13,  // 79: codefoundry.v1.PullRequestComment.kind:type_name -> codefoundry.v1.PullRequestCommentKind
-	65,  // 80: codefoundry.v1.PullRequestComment.created_at:type_name -> google.protobuf.Timestamp
-	4,   // 81: codefoundry.v1.PullRequestComment.review_state:type_name -> codefoundry.v1.PullRequestReviewState
-	12,  // 82: codefoundry.v1.PullRequestReviewThread.side:type_name -> codefoundry.v1.DiffSide
-	49,  // 83: codefoundry.v1.PullRequestReviewThread.comments:type_name -> codefoundry.v1.PullRequestComment
-	53,  // 84: codefoundry.v1.ListReviewerCandidatesResponse.candidates:type_name -> codefoundry.v1.ReviewerCandidate
-	15,  // 85: codefoundry.v1.ReviewerCandidate.kind:type_name -> codefoundry.v1.ReviewerKind
-	65,  // 86: codefoundry.v1.GetPullRequestDiffResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	20,  // 87: codefoundry.v1.GhEvent.PullRequestChanged.pull_request:type_name -> codefoundry.v1.PullRequest
-	27,  // 88: codefoundry.v1.GhEvent.PullRequestChanged.changes:type_name -> codefoundry.v1.PullRequestChange
-	65,  // 89: codefoundry.v1.GhEvent.DashboardUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	65,  // 90: codefoundry.v1.GhEvent.RepoActivityUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	65,  // 91: codefoundry.v1.GhEvent.BranchPullRequestsUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	65,  // 92: codefoundry.v1.GhEvent.ViewerUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	65,  // 93: codefoundry.v1.GhEvent.Polled.fetched_at:type_name -> google.protobuf.Timestamp
-	65,  // 94: codefoundry.v1.GhEvent.Polled.projects_fetched_at:type_name -> google.protobuf.Timestamp
-	24,  // 95: codefoundry.v1.GhService.GetViewer:input_type -> codefoundry.v1.GetViewerRequest
-	30,  // 96: codefoundry.v1.GhService.GetDashboard:input_type -> codefoundry.v1.GetDashboardRequest
-	42,  // 97: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
-	51,  // 98: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
-	54,  // 99: codefoundry.v1.GhService.GetPullRequestDiff:input_type -> codefoundry.v1.GetPullRequestDiffRequest
-	56,  // 100: codefoundry.v1.GhService.GetPullRequestFile:input_type -> codefoundry.v1.GetPullRequestFileRequest
-	25,  // 101: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
-	31,  // 102: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
-	43,  // 103: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
-	52,  // 104: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
-	55,  // 105: codefoundry.v1.GhService.GetPullRequestDiff:output_type -> codefoundry.v1.GetPullRequestDiffResponse
-	57,  // 106: codefoundry.v1.GhService.GetPullRequestFile:output_type -> codefoundry.v1.GetPullRequestFileResponse
-	101, // [101:107] is the sub-list for method output_type
-	95,  // [95:101] is the sub-list for method input_type
-	95,  // [95:95] is the sub-list for extension type_name
-	95,  // [95:95] is the sub-list for extension extendee
-	0,   // [0:95] is the sub-list for field type_name
+	5,  // 0: codefoundry.v1.CheckRollup.state:type_name -> codefoundry.v1.CheckRollupState
+	1,  // 1: codefoundry.v1.PullRequest.review_decision:type_name -> codefoundry.v1.ReviewDecision
+	2,  // 2: codefoundry.v1.PullRequest.mergeable:type_name -> codefoundry.v1.Mergeable
+	3,  // 3: codefoundry.v1.PullRequest.merge_state_status:type_name -> codefoundry.v1.MergeStateStatus
+	65, // 4: codefoundry.v1.PullRequest.updated_at:type_name -> google.protobuf.Timestamp
+	19, // 5: codefoundry.v1.PullRequest.checks:type_name -> codefoundry.v1.CheckRollup
+	0,  // 6: codefoundry.v1.PullRequest.state:type_name -> codefoundry.v1.PullRequestState
+	65, // 7: codefoundry.v1.PullRequest.created_at:type_name -> google.protobuf.Timestamp
+	65, // 8: codefoundry.v1.PullRequest.merged_at:type_name -> google.protobuf.Timestamp
+	22, // 9: codefoundry.v1.PullRequest.latest_reviews:type_name -> codefoundry.v1.PullRequestReview
+	8,  // 10: codefoundry.v1.PullRequest.status:type_name -> codefoundry.v1.PullRequestStatus
+	21, // 11: codefoundry.v1.PullRequest.needs:type_name -> codefoundry.v1.PullRequestNeed
+	9,  // 12: codefoundry.v1.PullRequestNeed.kind:type_name -> codefoundry.v1.PullRequestNeedKind
+	10, // 13: codefoundry.v1.PullRequestNeed.reason:type_name -> codefoundry.v1.ReviewReason
+	4,  // 14: codefoundry.v1.PullRequestReview.state:type_name -> codefoundry.v1.PullRequestReviewState
+	65, // 15: codefoundry.v1.PullRequestReview.submitted_at:type_name -> google.protobuf.Timestamp
+	6,  // 16: codefoundry.v1.CheckRun.status:type_name -> codefoundry.v1.CheckStatus
+	7,  // 17: codefoundry.v1.CheckRun.conclusion:type_name -> codefoundry.v1.CheckConclusion
+	65, // 18: codefoundry.v1.CheckRun.started_at:type_name -> google.protobuf.Timestamp
+	65, // 19: codefoundry.v1.CheckRun.completed_at:type_name -> google.protobuf.Timestamp
+	18, // 20: codefoundry.v1.GetViewerResponse.viewer:type_name -> codefoundry.v1.GhViewer
+	65, // 21: codefoundry.v1.GetViewerResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	63, // 22: codefoundry.v1.GhEvent.viewer_updated:type_name -> codefoundry.v1.GhEvent.ViewerUpdated
+	60, // 23: codefoundry.v1.GhEvent.dashboard_updated:type_name -> codefoundry.v1.GhEvent.DashboardUpdated
+	61, // 24: codefoundry.v1.GhEvent.repo_activity_updated:type_name -> codefoundry.v1.GhEvent.RepoActivityUpdated
+	62, // 25: codefoundry.v1.GhEvent.branch_pull_requests_updated:type_name -> codefoundry.v1.GhEvent.BranchPullRequestsUpdated
+	64, // 26: codefoundry.v1.GhEvent.polled:type_name -> codefoundry.v1.GhEvent.Polled
+	59, // 27: codefoundry.v1.GhEvent.pull_request_detail_updated:type_name -> codefoundry.v1.GhEvent.PullRequestDetailUpdated
+	58, // 28: codefoundry.v1.GhEvent.pull_request_changed:type_name -> codefoundry.v1.GhEvent.PullRequestChanged
+	11, // 29: codefoundry.v1.PullRequestChange.kind:type_name -> codefoundry.v1.PullRequestChangeKind
+	0,  // 30: codefoundry.v1.PullRequestChange.old_state:type_name -> codefoundry.v1.PullRequestState
+	0,  // 31: codefoundry.v1.PullRequestChange.new_state:type_name -> codefoundry.v1.PullRequestState
+	19, // 32: codefoundry.v1.PullRequestChange.old_checks:type_name -> codefoundry.v1.CheckRollup
+	19, // 33: codefoundry.v1.PullRequestChange.new_checks:type_name -> codefoundry.v1.CheckRollup
+	1,  // 34: codefoundry.v1.PullRequestChange.old_review_decision:type_name -> codefoundry.v1.ReviewDecision
+	1,  // 35: codefoundry.v1.PullRequestChange.new_review_decision:type_name -> codefoundry.v1.ReviewDecision
+	28, // 36: codefoundry.v1.ActivityStats.months:type_name -> codefoundry.v1.MonthActivity
+	65, // 37: codefoundry.v1.ActivityStats.fetched_at:type_name -> google.protobuf.Timestamp
+	18, // 38: codefoundry.v1.GetDashboardResponse.viewer:type_name -> codefoundry.v1.GhViewer
+	20, // 39: codefoundry.v1.GetDashboardResponse.authored:type_name -> codefoundry.v1.PullRequest
+	20, // 40: codefoundry.v1.GetDashboardResponse.review_requested:type_name -> codefoundry.v1.PullRequest
+	20, // 41: codefoundry.v1.GetDashboardResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
+	29, // 42: codefoundry.v1.GetDashboardResponse.stats:type_name -> codefoundry.v1.ActivityStats
+	65, // 43: codefoundry.v1.GetDashboardResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	20, // 44: codefoundry.v1.GetDashboardResponse.reviewed:type_name -> codefoundry.v1.PullRequest
+	32, // 45: codefoundry.v1.GetDashboardResponse.project_open:type_name -> codefoundry.v1.ProjectPullRequests
+	32, // 46: codefoundry.v1.GetDashboardResponse.project_merged:type_name -> codefoundry.v1.ProjectPullRequests
+	65, // 47: codefoundry.v1.GetDashboardResponse.projects_fetched_at:type_name -> google.protobuf.Timestamp
+	20, // 48: codefoundry.v1.ProjectPullRequests.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65, // 49: codefoundry.v1.DefaultBranchStatus.committed_at:type_name -> google.protobuf.Timestamp
+	19, // 50: codefoundry.v1.DefaultBranchStatus.rollup:type_name -> codefoundry.v1.CheckRollup
+	23, // 51: codefoundry.v1.DefaultBranchStatus.failing:type_name -> codefoundry.v1.CheckRun
+	65, // 52: codefoundry.v1.DefaultBranchStatus.fetched_at:type_name -> google.protobuf.Timestamp
+	29, // 53: codefoundry.v1.GetRepoActivityResponse.stats:type_name -> codefoundry.v1.ActivityStats
+	34, // 54: codefoundry.v1.GetRepoActivityResponse.default_branch:type_name -> codefoundry.v1.DefaultBranchStatus
+	20, // 55: codefoundry.v1.GetRepoActivityResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
+	20, // 56: codefoundry.v1.GetBranchPullRequestsResponse.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65, // 57: codefoundry.v1.GetBranchPullRequestsResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	38, // 58: codefoundry.v1.GetBranchesPullRequestsRequest.branches:type_name -> codefoundry.v1.BranchPullRequestsQuery
+	20, // 59: codefoundry.v1.BranchPullRequestsEntry.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65, // 60: codefoundry.v1.BranchPullRequestsEntry.fetched_at:type_name -> google.protobuf.Timestamp
+	40, // 61: codefoundry.v1.GetBranchesPullRequestsResponse.entries:type_name -> codefoundry.v1.BranchPullRequestsEntry
+	44, // 62: codefoundry.v1.GetPullRequestDetailResponse.detail:type_name -> codefoundry.v1.PullRequestDetail
+	20, // 63: codefoundry.v1.PullRequestDetail.pull_request:type_name -> codefoundry.v1.PullRequest
+	46, // 64: codefoundry.v1.PullRequestDetail.labels:type_name -> codefoundry.v1.PullRequestLabel
+	47, // 65: codefoundry.v1.PullRequestDetail.reviewers:type_name -> codefoundry.v1.PullRequestReviewer
+	48, // 66: codefoundry.v1.PullRequestDetail.commits:type_name -> codefoundry.v1.PullRequestCommit
+	49, // 67: codefoundry.v1.PullRequestDetail.comments:type_name -> codefoundry.v1.PullRequestComment
+	50, // 68: codefoundry.v1.PullRequestDetail.review_threads:type_name -> codefoundry.v1.PullRequestReviewThread
+	23, // 69: codefoundry.v1.PullRequestDetail.checks:type_name -> codefoundry.v1.CheckRun
+	65, // 70: codefoundry.v1.PullRequestDetail.closed_at:type_name -> google.protobuf.Timestamp
+	65, // 71: codefoundry.v1.PullRequestDetail.fetched_at:type_name -> google.protobuf.Timestamp
+	16, // 72: codefoundry.v1.PullRequestDetail.merge_methods_allowed:type_name -> codefoundry.v1.PullRequestMergeMethod
+	16, // 73: codefoundry.v1.PullRequestDetail.auto_merge_method:type_name -> codefoundry.v1.PullRequestMergeMethod
+	45, // 74: codefoundry.v1.PullRequestDetail.mergeability:type_name -> codefoundry.v1.PullRequestMergeability
+	14, // 75: codefoundry.v1.PullRequestMergeability.blocker:type_name -> codefoundry.v1.MergeBlocker
+	4,  // 76: codefoundry.v1.PullRequestReviewer.state:type_name -> codefoundry.v1.PullRequestReviewState
+	65, // 77: codefoundry.v1.PullRequestReviewer.submitted_at:type_name -> google.protobuf.Timestamp
+	65, // 78: codefoundry.v1.PullRequestCommit.committed_at:type_name -> google.protobuf.Timestamp
+	13, // 79: codefoundry.v1.PullRequestComment.kind:type_name -> codefoundry.v1.PullRequestCommentKind
+	65, // 80: codefoundry.v1.PullRequestComment.created_at:type_name -> google.protobuf.Timestamp
+	4,  // 81: codefoundry.v1.PullRequestComment.review_state:type_name -> codefoundry.v1.PullRequestReviewState
+	12, // 82: codefoundry.v1.PullRequestReviewThread.side:type_name -> codefoundry.v1.DiffSide
+	49, // 83: codefoundry.v1.PullRequestReviewThread.comments:type_name -> codefoundry.v1.PullRequestComment
+	53, // 84: codefoundry.v1.ListReviewerCandidatesResponse.candidates:type_name -> codefoundry.v1.ReviewerCandidate
+	15, // 85: codefoundry.v1.ReviewerCandidate.kind:type_name -> codefoundry.v1.ReviewerKind
+	65, // 86: codefoundry.v1.GetPullRequestDiffResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	20, // 87: codefoundry.v1.GhEvent.PullRequestChanged.pull_request:type_name -> codefoundry.v1.PullRequest
+	27, // 88: codefoundry.v1.GhEvent.PullRequestChanged.changes:type_name -> codefoundry.v1.PullRequestChange
+	65, // 89: codefoundry.v1.GhEvent.DashboardUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65, // 90: codefoundry.v1.GhEvent.RepoActivityUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65, // 91: codefoundry.v1.GhEvent.BranchPullRequestsUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65, // 92: codefoundry.v1.GhEvent.ViewerUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65, // 93: codefoundry.v1.GhEvent.Polled.fetched_at:type_name -> google.protobuf.Timestamp
+	65, // 94: codefoundry.v1.GhEvent.Polled.projects_fetched_at:type_name -> google.protobuf.Timestamp
+	24, // 95: codefoundry.v1.GhService.GetViewer:input_type -> codefoundry.v1.GetViewerRequest
+	30, // 96: codefoundry.v1.GhService.GetDashboard:input_type -> codefoundry.v1.GetDashboardRequest
+	42, // 97: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
+	51, // 98: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
+	25, // 99: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
+	31, // 100: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
+	43, // 101: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
+	52, // 102: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
+	99, // [99:103] is the sub-list for method output_type
+	95, // [95:99] is the sub-list for method input_type
+	95, // [95:95] is the sub-list for extension type_name
+	95, // [95:95] is the sub-list for extension extendee
+	0,  // [0:95] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_gh_proto_init() }

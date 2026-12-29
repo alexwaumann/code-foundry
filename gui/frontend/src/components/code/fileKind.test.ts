@@ -1,6 +1,5 @@
-import { parseDiffFromFile } from "@pierre/diffs";
 import { describe, expect, it } from "vitest";
-import { firstChangeLine, formatSize, lineCount, linesLabel } from "./fileKind";
+import { formatSize, lineCount, linesLabel } from "./fileKind";
 
 describe("sizes, lines, notices", () => {
   it("formatSize", () => {
@@ -19,19 +18,5 @@ describe("sizes, lines, notices", () => {
 
   it("lineCount", () => {
     expect([lineCount(""), lineCount("a"), lineCount("a\n"), lineCount("a\nb"), lineCount("a\nb\n"), lineCount("\n\n")]).toEqual([0, 1, 1, 2, 2, 2]);
-  });
-});
-
-describe("firstChangeLine", () => {
-  const old = Array.from({ length: 30 }, (_, i) => `line ${String(i + 1)}`).join("\n") + "\n";
-
-  it("is the first added line of the new side", () => {
-    const neu = old.replace("line 20\n", "line 20 changed\nextra\n");
-    expect(firstChangeLine(parseDiffFromFile({ name: "a.ts", contents: old }, { name: "a.ts", contents: neu }))).toBe(20);
-  });
-
-  it("an added file starts at 1; no hunks: null", () => {
-    expect(firstChangeLine(parseDiffFromFile(null, { name: "a.ts", contents: "x\n" }))).toBe(1);
-    expect(firstChangeLine(parseDiffFromFile({ name: "a.ts", contents: old }, { name: "a.ts", contents: old }))).toBeNull();
   });
 });

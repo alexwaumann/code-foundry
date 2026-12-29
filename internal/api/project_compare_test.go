@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -30,7 +29,7 @@ func TestCompareWorktreeMaps(t *testing.T) {
 		Base:    project.ResolvedSource{Kind: project.SourceMergeBase, Label: "origin/main", SHA: "aaa"},
 		Head:    project.ResolvedSource{Kind: project.SourceWorkingTree, Label: "Working tree"},
 		BaseRef: "origin/main", MergeBase: "aaa", SkippedNames: 6, UnmatchedPaths: []string{"gone.go"},
-	}, project.CompareSides{Old: project.FileVersion{Present: true, Submodule: true, Contents: []byte("x")}, Status: "D"})
+	}, project.CompareSides{})
 
 	res, err := c.CompareWorktree(ctx, connect.NewRequest(&v1.CompareWorktreeRequest{ProjectId: id, Path: "/code/proj"}))
 	if err != nil {
@@ -53,12 +52,13 @@ func TestCompareWorktreeMaps(t *testing.T) {
 	if h := m.GetHead(); h.GetKind() != v1.DiffSourceKind_DIFF_SOURCE_KIND_WORKING_TREE || h.GetLabel() != "Working tree" {
 		t.Errorf("head = %v", h)
 	}
-	side, err := c.GetWorktreeCompareFile(ctx, connect.NewRequest(&v1.GetWorktreeCompareFileRequest{ProjectId: id, Path: "/code/proj", File: "b", OldPath: "a"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if o := side.Msg.GetOld(); !o.GetPresent() || !o.GetSubmodule() || string(o.GetContents()) != "x" || side.Msg.GetStatus() != "D" {
-		t.Errorf("sides = %v", side.Msg)
+}
+
+// A file's two sides map as they are (Ember's versions keep them).
+func TestCompareSidesMaps(t *testing.T) {
+	side := compareSidesToProto(project.CompareSides{Old: project.FileVersion{Present: true, Submodule: true, Contents: []byte("x")}, Status: "D"})
+	if o := side.GetOld(); !o.GetPresent() || !o.GetSubmodule() || string(o.GetContents()) != "x" || side.GetStatus() != "D" {
+		t.Errorf("sides = %v", side)
 	}
 }
 
@@ -119,10 +119,6 @@ func TestCompareRefusalCodes(t *testing.T) {
 			if _, err := c.CompareWorktree(ctx, connect.NewRequest(tt.req)); connect.CodeOf(err) != tt.want {
 				t.Errorf("CompareWorktree err = %v, want %v", err, tt.want)
 			}
-			file := &v1.GetWorktreeCompareFileRequest{ProjectId: tt.req.GetProjectId(), Path: tt.req.GetPath(), Base: tt.req.GetBase(), File: "a"}
-			if _, err := c.GetWorktreeCompareFile(ctx, connect.NewRequest(file)); connect.CodeOf(err) != tt.want {
-				t.Errorf("GetWorktreeCompareFile err = %v, want %v", err, tt.want)
-			}
 		})
 	}
 }
@@ -162,61 +158,5 @@ func TestReadErrorHidesGit(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// The commits of a comparison map as they are, and an unset side is the list's default.
-func TestListCompareCommitsMaps(t *testing.T) {
-	fake, _, c := newProjectServer(t)
-	ctx := context.Background()
-	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
-		t.Fatal(err)
-	}
-	id := projecttest.ID("/code/proj")
-	at := time.Unix(1000, 0)
-	fake.SetCompareCommits(project.CompareLog{Total: 7, Commits: []project.CompareCommit{{SHA: "s", ShortSHA: "sh", Parents: []string{"p", "q"}, Subject: "sub", AuthoredAt: at}, {SHA: "t", Shallow: true}}})
-	res, err := c.ListCompareCommits(ctx, connect.NewRequest(&v1.ListCompareCommitsRequest{ProjectId: id, Path: "/code/proj",
-		Base: &v1.DiffSource{Kind: v1.DiffSourceKind_DIFF_SOURCE_KIND_REF, Ref: "main"}}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := res.Msg.GetCommits()[0]
-	if res.Msg.GetTotal() != 7 || m.GetSha() != "s" || m.GetShortSha() != "sh" || m.GetParent() != "p" || m.GetSubject() != "sub" || m.GetShallow() || !m.GetAuthoredAt().AsTime().Equal(at) {
-		t.Errorf("response = %v", res.Msg)
-	}
-	// A date that could not be read is no date, not the year 1.
-	if u := res.Msg.GetCommits()[1]; u.GetAuthoredAt() != nil || !u.GetShallow() {
-		t.Errorf("commit = %v", u)
-	}
-	want := fmt.Sprintf("CompareCommits %s /code/proj %d:main %d:", id, project.SourceRef, project.SourceWorkingTree)
-	if !slices.Contains(fake.Calls, want) {
-		t.Errorf("calls = %q, want %q", fake.Calls, want)
-	}
-	if _, err := c.ListCompareCommits(ctx, connect.NewRequest(&v1.ListCompareCommitsRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("no project: %v", err)
-	}
-}
-
-// One commit's message maps as it is, and a refusal keeps its code.
-func TestGetCompareCommitMaps(t *testing.T) {
-	fake, _, c := newProjectServer(t)
-	ctx := context.Background()
-	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
-		t.Fatal(err)
-	}
-	id := projecttest.ID("/code/proj")
-	fake.SetCompareCommitBody(project.CompareCommitMessage{Body: "why", Error: "gone"})
-	res, err := c.GetCompareCommit(ctx, connect.NewRequest(&v1.GetCompareCommitRequest{ProjectId: id, Path: "/code/proj", Sha: "abc"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Msg.GetBody() != "why" || res.Msg.GetError() != "gone" {
-		t.Errorf("response = %v", res.Msg)
-	}
-	if want := fmt.Sprintf("CompareCommitBody %s /code/proj abc", id); !slices.Contains(fake.Calls, want) {
-		t.Errorf("calls = %q, want %q", fake.Calls, want)
-	}
-	if _, err := c.GetCompareCommit(ctx, connect.NewRequest(&v1.GetCompareCommitRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("no project: %v", err)
 	}
 }

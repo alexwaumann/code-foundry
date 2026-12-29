@@ -28,27 +28,21 @@ var inParts = []string{"rpc Filesystem.SearchText"}
 
 // covered is what public resources give, all of it, by the resources that do.
 var covered = map[string][]string{
-	"rpc Gh.GetDashboard":                {"pr.list"},
-	"rpc Gh.GetPullRequestDetail":        {"pr.get"},
-	"rpc Gh.GetPullRequestDiff":          {"diff.get"}, // the patch between two commits is always the same
-	"rpc Gh.GetPullRequestFile":          {"diff.file", "pr.image"},
-	"rpc Gh.GetViewer":                   {"pr.list"},
-	"rpc Gh.ListReviewerCandidates":      {"pr.reviewers"},
-	"rpc Filesystem.ReadFile":            {"file.read", "file.stat"},
-	"rpc Project.CompareWorktree":        {"diff.get"},
-	"rpc Project.GetCompareCommit":       {"git.log"},
-	"rpc Project.GetWorktreeCompareFile": {"diff.file"},
-	"rpc Project.ListCompareCommits":     {"git.log"},
-	"rpc Dictation.Watch":                {"dictation.status"},
-	"rpc Ember.GetVersionFile":           {"ember.task.version.file"},
-	"rpc Ember.WatchBoard":               {"ember.task.list", "ember.request.list", "ember.followup.list", "ember.status"},
-	"rpc Filesystem.SearchText":          {"file.search"},
-	"rpc Thread.ReadAttachment":          {"file.read"},
-	"rpc Thread.WatchThread":             {"thread.read", "thread.agents", "mcp.list", "thread.subscriptions"},
-	"rpc Terminal.Attach":                {"terminal.text", "terminal.list"}, // the escape codes are for an emulator: these say what they show
-	"rpc Plugin.FollowLogs":              {"plugin.logs"},
-	"verb plugin.list":                   {"plugin.list"},
-	"verb plugin.logs":                   {"plugin.logs"},
+	"rpc Gh.GetDashboard":           {"pr.list"},
+	"rpc Gh.GetPullRequestDetail":   {"pr.get"},
+	"rpc Gh.GetViewer":              {"pr.list"},
+	"rpc Gh.ListReviewerCandidates": {"pr.reviewers"},
+	"rpc Filesystem.ReadFile":       {"file.read", "file.stat"},
+	"rpc Dictation.Watch":           {"dictation.status"},
+	"rpc Ember.GetVersionFile":      {"ember.task.version.file"},
+	"rpc Ember.WatchBoard":          {"ember.task.list", "ember.request.list", "ember.followup.list", "ember.status"},
+	"rpc Filesystem.SearchText":     {"file.search"},
+	"rpc Thread.ReadAttachment":     {"file.read"},
+	"rpc Thread.WatchThread":        {"thread.read", "thread.agents", "mcp.list", "thread.subscriptions"},
+	"rpc Terminal.Attach":           {"terminal.text", "terminal.list"}, // the escape codes are for an emulator: these say what they show
+	"rpc Plugin.FollowLogs":         {"plugin.logs"},
+	"verb plugin.list":              {"plugin.list"},
+	"verb plugin.logs":              {"plugin.logs"},
 
 	"topic action.Event":                 {"action.list", "action.runs"},
 	"topic artifact.Changed":             {"artifact.list"},

@@ -47,5 +47,4 @@ test("the title menu: a pick gives the keyboard back to the thread's prompt", as
 
 // The pane's + menu with a thread's surfaces: src/components/shell/linkedTabs.test.tsx. The card's
 // Changes row opening the Diff tab:
-// ThreadInfoCard.test.tsx ("the git group"); its totals and a file opening its Diff tab:
-// src/components/diff/DiffView.test.tsx.
+// ThreadInfoCard.test.tsx ("the git group"); the Diff tab itself: bundled-diff-viewer.spec.ts.

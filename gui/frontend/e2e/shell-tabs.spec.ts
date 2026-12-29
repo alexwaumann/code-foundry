@@ -70,9 +70,9 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
 });
 
 test("the palette hands the keyboard back to the pane it was opened from", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1")])]), "p-1");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [usage])]), "p-1");
   await openShellApp(page);
-  await page.locator('[data-nav-key="f:README.md"]').click();
+  await paneOf(page, "p-2").getByRole("tab").click();
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");
   await expect.poll(() => keyboardPane(page)).toBe("p-2");
 

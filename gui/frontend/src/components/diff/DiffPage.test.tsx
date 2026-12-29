@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import type { ProjectView } from "@/api/project";
-import { useMenus } from "@/components/plugin/tabMenu";
 import { useBackgroundPanes } from "@/shell/pageCache";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
@@ -19,19 +18,19 @@ import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
-vi.mock("@/api/compare", async (orig) => ({ ...(await orig<typeof import("@/api/compare")>()), compareWorktree: () => new Promise(() => {}), listCompareCommits: () => new Promise(() => {}) }));
-vi.mock("./PrDiffView", () => ({ PrDiffView: () => <div data-testid="pr-diff" /> }));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { tabPlace, useTabPlace } = await import("@/shell/host");
 
-/** The Diff tab and a pull request's drawn by a plugin: what its page is told, and what it may set (DiffView, PrDiffTab). */
+/** The Diff tab and a pull request's, drawn by the diff view's page: what the page is told, and what it may set (DiffView, PrDiffTab). */
 
 const W = "/src/web.wt/feat";
 const KEY = "thread:s-1";
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: W, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: true, ...o });
 const surface = (id: string, provides: string, scope: string) => ({ id, title: "Changes", kind: `plugin.reader.${id}`, provides, scope, when: "", icon: "", showCommand: "" });
 const reader = { name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false, surfaces: [surface("diff", "diff", "worktree")] } as unknown as PluginView;
+/** The app's own Diff Viewer, the view's built-in (builtin.go). */
+const viewer = { name: "diff-viewer", displayName: "Diff Viewer", enabled: true, state: "running", needsConsent: false, builtIn: true, surfaces: [{ ...surface("diff", "diff", "worktree"), kind: "plugin.diff-viewer.diff", builtInFor: "diff" }] } as unknown as PluginView;
 
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
@@ -88,7 +87,7 @@ beforeEach(() => {
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
   vi.mocked(reportPageErrors).mockReset().mockResolvedValue();
-  usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins: [reader] }));
+  usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins: [reader, viewer] }));
   const status = { upstream: "", ahead: 0, behind: 0, staged: 0, modified: 0, untracked: 0, dirty: false, refreshedAtMs: 1, baseRef: "origin/main" };
   const project: ProjectView = { id: "web", path: "/src/web", name: "web", defaultBranch: "main", githubSlug: "o/web", remotes: ["origin"], git: true, worktrees: [{ projectId: "web", path: W, branch: "feat/sidebar", head: "abc", detached: false, isMain: false, status }] };
   useProjectsStore.setState({ byId: { web: project }, order: ["web"] });
@@ -105,17 +104,21 @@ afterEach(async () => {
 const I = `reader/diff/worktree:1:${W}`;
 
 describe("a Diff tab", () => {
-  it("is the app's own, with nothing asked of a plugin, until one is chosen", async () => {
+  it("is the built-in's page until a plugin is chosen", async () => {
     choose({});
     await show(diffTab(target()));
-    expect(screen.getByTestId("diff-surface")).toBeTruthy();
-    expect(surfaces.streams).toHaveLength(0);
+    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ plugin: "diff-viewer", surface: "diff", target: `worktree:${W}` }]);
   });
 
-  it("is the app's own for what no page could compare", async () => {
-    useProjectsStore.setState((s) => ({ byId: { web: { ...(s.byId.web as ProjectView), worktrees: [] } } }));
+  const web = (o: Partial<ProjectView>) => { useProjectsStore.setState((s) => ({ byId: { web: { ...(s.byId.web as ProjectView), ...o } } })); };
+  it.each([
+    ["a project that went", () => { useProjectsStore.setState({ byId: {}, order: [] }); }, "diff-no-project"],
+    ["no git", () => { web({ git: false }); }, "diff-nogit"],
+    ["a worktree that went", () => { web({ worktrees: [] }); }, "diff-missing"],
+  ])("says itself that there is nothing to compare, and asks no page: %s", async (_name, set, testId) => {
+    set();
     await show(diffTab(target()));
-    expect(screen.getByTestId("diff-missing")).toBeTruthy();
+    expect(screen.getByTestId(testId)).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
   });
 
@@ -123,7 +126,6 @@ describe("a Diff tab", () => {
     await show(diffTab(target({ file: "a.ts", seq: 5 })));
     expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ plugin: "reader", surface: "diff", target: `worktree:${W}`, context: { activeThreadId: "s-1", activeProjectId: "" } }]);
     await live(I);
-    expect(screen.queryByTestId("diff-surface")).toBeNull();
     expect(locations()).toEqual([{ base: { kind: "merge-base" }, head: { kind: "working-tree" }, path: "a.ts", seq: 5 }]);
     // Another call of a thread, as the daemon puts it in the tab.
     const { setTabParams } = await import("@/shell/host");
@@ -150,7 +152,7 @@ describe("a Diff tab", () => {
     expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
-  it("hands the commit that it is at to the app's own view with the way back, and takes it from there", async () => {
+  it("keeps the commit that the page is at with the way back, and tells the page of one that the tab is put at", async () => {
     const sha = "c".repeat(40), parent = "b".repeat(40);
     const commit = { sha, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, path: "b.ts", oldPath: "a.ts" } };
     const own = { project: "web", worktree: W, own: "1" };
@@ -161,20 +163,14 @@ describe("a Diff tab", () => {
     await settle();
     expect(tabNow()?.params).toEqual(there);
     expect(locations().at(-1)).toEqual({ base: { kind: "ref", ref: parent }, head: { kind: "ref", ref: sha }, commit, seq: 0 });
-    act(() => { useMenus.getState().get("t-0")?.fallback?.run(); });
-    fireEvent.click(screen.getByRole("button", { name: "All changes" }));
-    await settle();
-    expect(tabNow()?.params).toEqual({ ...own, path: "b.ts", oldPath: "a.ts" });
-    // The other way: the app's view went to a commit, and the page knows the way back.
-    const { setTabParams } = await import("@/shell/host");
-    act(() => { setTabParams("current", "t-0", () => there); });
-    act(() => { useMenus.getState().get("t-0")?.fallback?.run(); });
-    await settle();
-    await live(I);
-    expect(locations().at(-1)).toMatchObject({ commit });
     setLocation(I, { ...commit.back, commit: null });
     await settle();
     expect(tabNow()?.params).toEqual({ ...own, path: "b.ts", oldPath: "a.ts" });
+    // The other way: the tab is put at a commit (diff.open --commit), and the page hears the way back.
+    const { setTabParams } = await import("@/shell/host");
+    act(() => { setTabParams("current", "t-0", () => there); });
+    await settle();
+    expect(locations().at(-1)).toMatchObject({ commit });
     expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
@@ -274,23 +270,14 @@ describe("a Diff tab", () => {
     expect(locations().at(-1)).toEqual({ base: { kind: "merge-base" }, head: { kind: "working-tree" }, seq: 0 });
     expect(screen.getByTestId("diff-model-title")).toBeTruthy();
     expect(mounts()).toHaveLength(1);
-    // The app's own view has the band itself.
-    act(() => { useMenus.getState().get("t-0")?.fallback?.run(); });
-    expect(screen.getAllByTestId("diff-model-band")).toHaveLength(1);
-    expect(screen.getByTestId("diff-surface").contains(screen.getByTestId("diff-model-band"))).toBe(true);
   });
 
-  it("is the app's own when the plugin or its page fails", async () => {
+  it("has the built-in in the plugin's place when the plugin fails, with the band once", async () => {
     await show(diffTab(target({ thread: "s-1", note: "Why" })));
     expect(screen.getAllByTestId("diff-model-band")).toHaveLength(1);
     act(() => { push([state(I, "failed")]); });
     await settle();
-    expect(screen.getByTestId("diff-surface")).toBeTruthy();
-    expect(screen.getAllByTestId("diff-model-band")).toHaveLength(1);
-    await live(I);
-    expect(screen.queryByTestId("diff-surface")).toBeNull();
-    say(I, { type: "cf:view:failed", kind: "error", message: "Error: no", where: "" });
-    expect(screen.getByTestId("diff-surface")).toBeTruthy();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["reader", "diff-viewer"]);
     expect(screen.getAllByTestId("diff-model-band")).toHaveLength(1);
   });
 });
@@ -303,7 +290,6 @@ describe("a pull request's diff tab", () => {
     await show(tab);
     expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "diff", target: "pr:o/web#7", context: { activeThreadId: "s-1" } }]);
     await live(P);
-    expect(screen.queryByTestId("pr-diff")).toBeNull();
     expect(locations()).toEqual([{ path: "a.ts", seq: 3 }]);
     setLocation(P, { path: "b.ts" });
     setLocation(P, { base: { kind: "index" } });
@@ -314,10 +300,9 @@ describe("a pull request's diff tab", () => {
     expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "setLocation: base is not for the page to set" }]);
   });
 
-  it("is the app's own without a plugin", async () => {
+  it("is the built-in's page without a plugin", async () => {
     choose({ "plugins.diff_view": "" });
     await show(prDiffTab({ slug: "o/web", number: 7 }));
-    expect(screen.getByTestId("pr-diff")).toBeTruthy();
-    expect(surfaces.streams).toHaveLength(0);
+    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ plugin: "diff-viewer", surface: "diff", target: "pr:o/web#7" }]);
   });
 });

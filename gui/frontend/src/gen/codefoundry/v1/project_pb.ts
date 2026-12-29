@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/project.proto.
  */
 export const file_codefoundry_v1_project: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2RlZm91bmRyeS92MS9wcm9qZWN0LnByb3RvEg5jb2RlZm91bmRyeS52MSKZAgoHUHJvamVjdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJEgwKBG5hbWUYAyABKAkSFgoOZGVmYXVsdF9icmFuY2gYBCABKAkSEwoLZ2l0aHViX3NsdWcYBSABKAkSKwoJd29ya3RyZWVzGAYgAygLMhguY29kZWZvdW5kcnkudjEuV29ya3RyZWUSMQoNcmVnaXN0ZXJlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYCCABKAkSDwoHcmVtb3RlcxgJIAMoCRILCgNnaXQYCiABKAgSEwoLb3JpZ2luX3BhdGgYCyABKAkSFwoPaW5jbHVkZV9pZ25vcmVkGAwgAygJIucBCghXb3JrdHJlZRISCgpwcm9qZWN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDgoGYnJhbmNoGAMgASgJEgwKBGhlYWQYBCABKAkSDwoHaXNfbWFpbhgFIAEoCBIpCgZzdGF0dXMYBiABKAsyGS5jb2RlZm91bmRyeS52MS5HaXRTdGF0dXMSEAoIZGV0YWNoZWQYByABKAgSFAoMbWVyZ2VkX2NsZWFuGAggASgIEg8KB21hbmFnZWQYCSABKAgSDgoGbGFuZGVkGAogASgIEhYKDmNsZWFudXBfcmVhc29uGAsgASgJIu4CCglHaXRTdGF0dXMSEAoIdXBzdHJlYW0YASABKAkSDQoFYWhlYWQYAiABKAUSDgoGYmVoaW5kGAMgASgFEg4KBnN0YWdlZBgEIAEoBRIQCghtb2RpZmllZBgFIAEoBRIRCgl1bnRyYWNrZWQYBiABKAUSDQoFZGlydHkYByABKAgSMAoMcmVmcmVzaGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpjb25mbGljdGVkGAkgASgFEhAKCGJhc2VfcmVmGAogASgJEhIKCmJhc2VfYWhlYWQYCyABKAUSEwoLYmFzZV9iZWhpbmQYDCABKAUSDQoFZXJyb3IYDSABKAkSEQoJb3BlcmF0aW9uGA4gASgJEhYKDm9wZXJhdGlvbl9zdGVwGA8gASgFEhcKD29wZXJhdGlvbl90b3RhbBgQIAEoBRIYChBvcGVyYXRpb25fYnJhbmNoGBEgASgJIiYKFlJlZ2lzdGVyUHJvamVjdFJlcXVlc3QSDAoEcGF0aBgBIAEoCSJDChdSZWdpc3RlclByb2plY3RSZXNwb25zZRIoCgdwcm9qZWN0GAEgASgLMhcuY29kZWZvdW5kcnkudjEuUHJvamVjdCIkChRJbnNwZWN0Rm9sZGVyUmVxdWVzdBIMCgRwYXRoGAEgASgJImYKFUluc3BlY3RGb2xkZXJSZXNwb25zZRIMCgRwYXRoGAEgASgJEg8KB2lzX3JlcG8YAiABKAgSLgoLY2hpbGRfcmVwb3MYAyADKAsyGS5jb2RlZm91bmRyeS52MS5DaGlsZFJlcG8iJwoJQ2hpbGRSZXBvEgwKBHBhdGgYASABKAkSDAoEbmFtZRgCIAEoCSJWChdDbGVhbnVwV29ya3RyZWVzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEgwKBHBhdGgYAiABKAkSDwoHZHJ5X3J1bhgDIAEoCEoECAQQBVIFZm9yY2UidQoYQ2xlYW51cFdvcmt0cmVlc1Jlc3BvbnNlEhIKCnByb2plY3RfaWQYASABKAkSMAoHcmVtb3ZlZBgEIAMoCzIfLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZWRXb3JrdHJlZUoECAIQA0oECAMQBFIHc2tpcHBlZCKLAQoPUmVtb3ZlZFdvcmt0cmVlEioKCHdvcmt0cmVlGAEgASgLMhguY29kZWZvdW5kcnkudjEuV29ya3RyZWUSDgoGcmVhc29uGAIgASgJEikKBGtpbmQYBCABKA4yGy5jb2RlZm91bmRyeS52MS5DbGVhbnVwS2luZEoECAMQBFILdW5jb21taXR0ZWQiPgoPVW5jb21taXR0ZWRXb3JrEisKCXdvcmt0cmVlcxgBIAMoCzIYLmNvZGVmb3VuZHJ5LnYxLldvcmt0cmVlIpsDCgxQcm9qZWN0RXZlbnQSMgoPcHJvamVjdF91cGRhdGVkGAEgASgLMhcuY29kZWZvdW5kcnkudjEuUHJvamVjdEgAEhwKEnByb2plY3RfcmVtb3ZlZF9pZBgCIAEoCUgAEjQKEHdvcmt0cmVlX3VwZGF0ZWQYAyABKAsyGC5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZUgAEjcKEHdvcmt0cmVlX3JlbW92ZWQYBCABKAsyGy5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZVJlZkgAEjMKCHNuYXBzaG90GAUgASgLMh8uY29kZWZvdW5kcnkudjEuUHJvamVjdFNuYXBzaG90SAASRAoXd29ya3RyZWVfZGV0YWlsX3VwZGF0ZWQYBiABKAsyIS5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZURldGFpbFJlZkgAEkYKFndvcmt0cmVlX2ZpbGVzX2NoYW5nZWQYByABKAsyJC5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZUZpbGVzQ2hhbmdlZEgAQgcKBWV2ZW50IncKFFdvcmt0cmVlRmlsZXNDaGFuZ2VkEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIqCgVmaWxlcxgDIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLkNoYW5nZWRGaWxlEhEKCXRydW5jYXRlZBgEIAEoCCI/CgtDaGFuZ2VkRmlsZRIMCgRwYXRoGAEgASgJEiIKAm9wGAIgASgOMhYuY29kZWZvdW5kcnkudjEuRmlsZU9wImYKEVdvcmt0cmVlRGV0YWlsUmVmEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIvCgtjb21wdXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiZgoLRmlsZVZlcnNpb24SDwoHcHJlc2VudBgBIAEoCBIQCghjb250ZW50cxgCIAEoDBIRCgl0cnVuY2F0ZWQYAyABKAgSDgoGYmluYXJ5GAQgASgIEhEKCXN1Ym1vZHVsZRgFIAEoCCJHCgpEaWZmU291cmNlEiwKBGtpbmQYASABKA4yHi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlS2luZBILCgNyZWYYAiABKAkiXgoSUmVzb2x2ZWREaWZmU291cmNlEiwKBGtpbmQYASABKA4yHi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlS2luZBINCgVsYWJlbBgCIAEoCRILCgNzaGEYAyABKAkinQEKFkNvbXBhcmVXb3JrdHJlZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEigKBGJhc2UYAyABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEigKBGhlYWQYBCABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEg0KBXBhdGhzGAUgAygJIqYBCgtDb21wYXJlRmlsZRIMCgRwYXRoGAEgASgJEhAKCG9sZF9wYXRoGAIgASgJEg4KBnN0YXR1cxgDIAEoCRINCgVhZGRlZBgEIAEoBRIPCgdkZWxldGVkGAUgASgFEg4KBmJpbmFyeRgGIAEoCBIRCglzdWJtb2R1bGUYByABKAgSEQoJYmFzZV9tb2RlGAggASgJEhEKCWhlYWRfbW9kZRgJIAEoCSLiAgoXQ29tcGFyZVdvcmt0cmVlUmVzcG9uc2USKgoFZmlsZXMYASADKAsyGy5jb2RlZm91bmRyeS52MS5Db21wYXJlRmlsZRIRCgl0cnVuY2F0ZWQYAiABKAgSEwoLdG90YWxfZmlsZXMYAyABKAUSEwoLdG90YWxfYWRkZWQYBCABKAUSFQoNdG90YWxfZGVsZXRlZBgFIAEoBRIwCgRiYXNlGAYgASgLMiIuY29kZWZvdW5kcnkudjEuUmVzb2x2ZWREaWZmU291cmNlEjAKBGhlYWQYByABKAsyIi5jb2RlZm91bmRyeS52MS5SZXNvbHZlZERpZmZTb3VyY2USEAoIYmFzZV9yZWYYCCABKAkSEgoKbWVyZ2VfYmFzZRgJIAEoCRINCgVlcnJvchgKIAEoCRIVCg1za2lwcGVkX25hbWVzGAsgASgFEhcKD3VubWF0Y2hlZF9wYXRocxgMIAMoCSK1AQodR2V0V29ya3RyZWVDb21wYXJlRmlsZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEigKBGJhc2UYAyABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEigKBGhlYWQYBCABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEgwKBGZpbGUYBSABKAkSEAoIb2xkX3BhdGgYBiABKAkikwEKHkdldFdvcmt0cmVlQ29tcGFyZUZpbGVSZXNwb25zZRIoCgNvbGQYASABKAsyGy5jb2RlZm91bmRyeS52MS5GaWxlVmVyc2lvbhIoCgNuZXcYAiABKAsyGy5jb2RlZm91bmRyeS52MS5GaWxlVmVyc2lvbhIOCgZzdGF0dXMYAyABKAkSDQoFZXJyb3IYBCABKAkikQEKGUxpc3RDb21wYXJlQ29tbWl0c1JlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEigKBGJhc2UYAyABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEigKBGhlYWQYBCABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlIpIBCg1Db21wYXJlQ29tbWl0EgsKA3NoYRgBIAEoCRIRCglzaG9ydF9zaGEYAiABKAkSDgoGcGFyZW50GAMgASgJEg8KB3N1YmplY3QYBCABKAkSLwoLYXV0aG9yZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NoYWxsb3cYBiABKAgiagoaTGlzdENvbXBhcmVDb21taXRzUmVzcG9uc2USLgoHY29tbWl0cxgBIAMoCzIdLmNvZGVmb3VuZHJ5LnYxLkNvbXBhcmVDb21taXQSDQoFdG90YWwYAiABKAUSDQoFZXJyb3IYAyABKAkiSAoXR2V0Q29tcGFyZUNvbW1pdFJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEgsKA3NoYRgDIAEoCSI3ChhHZXRDb21wYXJlQ29tbWl0UmVzcG9uc2USDAoEYm9keRgBIAEoCRINCgVlcnJvchgCIAEoCSKGAgoOV29ya3RyZWVEZXRhaWwSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhAKCGJhc2VfcmVmGAMgASgJEhIKCm1lcmdlX2Jhc2UYBCABKAkSDAoEaGVhZBgFIAEoCRIpCgVmaWxlcxgGIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkZpbGVDaGFuZ2USFwoPZmlsZXNfdHJ1bmNhdGVkGAcgASgIEi8KC2NvbXB1dGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVlcnJvchgLIAEoCUoECAgQCUoECAkQClIDbG9nUglsb2dfdG90YWwijwEKCkZpbGVDaGFuZ2USDAoEcGF0aBgBIAEoCRIQCghvbGRfcGF0aBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDQoFYWRkZWQYBCABKAUSDwoHZGVsZXRlZBgFIAEoBRIOCgZiaW5hcnkYBiABKAgSEwoLdW5jb21taXR0ZWQYByABKAhKBAgIEAlSBmlzX2RpciI8Cg9Qcm9qZWN0U25hcHNob3QSKQoIcHJvamVjdHMYASADKAsyFy5jb2RlZm91bmRyeS52MS5Qcm9qZWN0Ii8KC1dvcmt0cmVlUmVmEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCSLgAQoQR2l0SHViUmVwb3NpdG9yeRINCgVvd25lchgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjgKCnZpc2liaWxpdHkYBCABKA4yJC5jb2RlZm91bmRyeS52MS5SZXBvc2l0b3J5VmlzaWJpbGl0eRITCgtpc19hcmNoaXZlZBgFIAEoCBILCgN1cmwYBiABKAkSDwoHaXNfZm9yaxgHIAEoCBISCgpjbG9uZV9wYXRoGAggASgJEhkKEWNsb25lX3BhdGhfZXhpc3RzGAkgASgIIiQKE1NlYXJjaEdpdEh1YlJlcXVlc3QSDQoFcXVlcnkYASABKAkiXQoUU2VhcmNoR2l0SHViUmVzcG9uc2USNgoMcmVwb3NpdG9yaWVzGAEgAygLMiAuY29kZWZvdW5kcnkudjEuR2l0SHViUmVwb3NpdG9yeRINCgV0b3RhbBgCIAEoBSIyChNMb29rdXBHaXRIdWJSZXF1ZXN0Eg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkiTAoUTG9va3VwR2l0SHViUmVzcG9uc2USNAoKcmVwb3NpdG9yeRgBIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLkdpdEh1YlJlcG9zaXRvcnkiMgoTQ2xvbmVQcm9qZWN0UmVxdWVzdBINCgVvd25lchgBIAEoCRIMCgRuYW1lGAIgASgJInsKEUNsb25lUHJvamVjdEV2ZW50EjEKCHByb2dyZXNzGAEgASgLMh0uY29kZWZvdW5kcnkudjEuQ2xvbmVQcm9ncmVzc0gAEioKB3Byb2plY3QYAiABKAsyFy5jb2RlZm91bmRyeS52MS5Qcm9qZWN0SABCBwoFZXZlbnQiMAoNQ2xvbmVQcm9ncmVzcxIMCgRsaW5lGAEgASgJEhEKCXRyYW5zaWVudBgCIAEoCCIvChhMaXN0UHVibGlzaE93bmVyc1JlcXVlc3QSEwoLYWxsb3dfc3RhbGUYASABKAgiiAEKGUxpc3RQdWJsaXNoT3duZXJzUmVzcG9uc2USLAoGb3duZXJzGAEgAygLMhwuY29kZWZvdW5kcnkudjEuUHVibGlzaE93bmVyEg0KBXN0YWxlGAIgASgIEi4KCmZldGNoZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpMBCgxQdWJsaXNoT3duZXISDQoFbG9naW4YASABKAkSLgoEa2luZBgCIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hPd25lcktpbmQSNQoHYWxsb3dlZBgDIAMoDjIkLmNvZGVmb3VuZHJ5LnYxLlJlcG9zaXRvcnlWaXNpYmlsaXR5Eg0KBWtub3duGAQgASgIKoEBCgtDbGVhbnVwS2luZBIcChhDTEVBTlVQX0tJTkRfVU5TUEVDSUZJRUQQABIXChNDTEVBTlVQX0tJTkRfTUVSR0VEEAESHgoaQ0xFQU5VUF9LSU5EX1NRVUFTSF9NRVJHRUQQAhIbChdDTEVBTlVQX0tJTkRfTk9fQ09NTUlUUxADKnYKBkZpbGVPcBIXChNGSUxFX09QX1VOU1BFQ0lGSUVEEAASEwoPRklMRV9PUF9DUkVBVEVEEAESFAoQRklMRV9PUF9NT0RJRklFRBACEhMKD0ZJTEVfT1BfUkVNT1ZFRBADEhMKD0ZJTEVfT1BfUkVOQU1FRBAEKq0BCg5EaWZmU291cmNlS2luZBIgChxESUZGX1NPVVJDRV9LSU5EX1VOU1BFQ0lGSUVEEAASHwobRElGRl9TT1VSQ0VfS0lORF9NRVJHRV9CQVNFEAESIQodRElGRl9TT1VSQ0VfS0lORF9XT1JLSU5HX1RSRUUQAhIbChdESUZGX1NPVVJDRV9LSU5EX1NUQUdFRBADEhgKFERJRkZfU09VUkNFX0tJTkRfUkVGEAQqpgEKFFJlcG9zaXRvcnlWaXNpYmlsaXR5EiUKIVJFUE9TSVRPUllfVklTSUJJTElUWV9VTlNQRUNJRklFRBAAEiAKHFJFUE9TSVRPUllfVklTSUJJTElUWV9QVUJMSUMQARIhCh1SRVBPU0lUT1JZX1ZJU0lCSUxJVFlfUFJJVkFURRACEiIKHlJFUE9TSVRPUllfVklTSUJJTElUWV9JTlRFUk5BTBADKngKEFB1Ymxpc2hPd25lcktpbmQSIgoeUFVCTElTSF9PV05FUl9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXUFVCTElTSF9PV05FUl9LSU5EX1VTRVIQARIjCh9QVUJMSVNIX09XTkVSX0tJTkRfT1JHQU5JWkFUSU9OEAIyngQKDlByb2plY3RTZXJ2aWNlEmQKD0NvbXBhcmVXb3JrdHJlZRImLmNvZGVmb3VuZHJ5LnYxLkNvbXBhcmVXb3JrdHJlZVJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5Db21wYXJlV29ya3RyZWVSZXNwb25zZSIAEnkKFkdldFdvcmt0cmVlQ29tcGFyZUZpbGUSLS5jb2RlZm91bmRyeS52MS5HZXRXb3JrdHJlZUNvbXBhcmVGaWxlUmVxdWVzdBouLmNvZGVmb3VuZHJ5LnYxLkdldFdvcmt0cmVlQ29tcGFyZUZpbGVSZXNwb25zZSIAEm0KEkxpc3RDb21wYXJlQ29tbWl0cxIpLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21wYXJlQ29tbWl0c1JlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5MaXN0Q29tcGFyZUNvbW1pdHNSZXNwb25zZSIAEmcKEEdldENvbXBhcmVDb21taXQSJy5jb2RlZm91bmRyeS52MS5HZXRDb21wYXJlQ29tbWl0UmVxdWVzdBooLmNvZGVmb3VuZHJ5LnYxLkdldENvbXBhcmVDb21taXRSZXNwb25zZSIAElMKBUNsb25lEiMuY29kZWZvdW5kcnkudjEuQ2xvbmVQcm9qZWN0UmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkNsb25lUHJvamVjdEV2ZW50IgAwAULEAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgxQcm9qZWN0UHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chxjb2RlZm91bmRyeS92MS9wcm9qZWN0LnByb3RvEg5jb2RlZm91bmRyeS52MSKZAgoHUHJvamVjdBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJEgwKBG5hbWUYAyABKAkSFgoOZGVmYXVsdF9icmFuY2gYBCABKAkSEwoLZ2l0aHViX3NsdWcYBSABKAkSKwoJd29ya3RyZWVzGAYgAygLMhguY29kZWZvdW5kcnkudjEuV29ya3RyZWUSMQoNcmVnaXN0ZXJlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYCCABKAkSDwoHcmVtb3RlcxgJIAMoCRILCgNnaXQYCiABKAgSEwoLb3JpZ2luX3BhdGgYCyABKAkSFwoPaW5jbHVkZV9pZ25vcmVkGAwgAygJIucBCghXb3JrdHJlZRISCgpwcm9qZWN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDgoGYnJhbmNoGAMgASgJEgwKBGhlYWQYBCABKAkSDwoHaXNfbWFpbhgFIAEoCBIpCgZzdGF0dXMYBiABKAsyGS5jb2RlZm91bmRyeS52MS5HaXRTdGF0dXMSEAoIZGV0YWNoZWQYByABKAgSFAoMbWVyZ2VkX2NsZWFuGAggASgIEg8KB21hbmFnZWQYCSABKAgSDgoGbGFuZGVkGAogASgIEhYKDmNsZWFudXBfcmVhc29uGAsgASgJIu4CCglHaXRTdGF0dXMSEAoIdXBzdHJlYW0YASABKAkSDQoFYWhlYWQYAiABKAUSDgoGYmVoaW5kGAMgASgFEg4KBnN0YWdlZBgEIAEoBRIQCghtb2RpZmllZBgFIAEoBRIRCgl1bnRyYWNrZWQYBiABKAUSDQoFZGlydHkYByABKAgSMAoMcmVmcmVzaGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpjb25mbGljdGVkGAkgASgFEhAKCGJhc2VfcmVmGAogASgJEhIKCmJhc2VfYWhlYWQYCyABKAUSEwoLYmFzZV9iZWhpbmQYDCABKAUSDQoFZXJyb3IYDSABKAkSEQoJb3BlcmF0aW9uGA4gASgJEhYKDm9wZXJhdGlvbl9zdGVwGA8gASgFEhcKD29wZXJhdGlvbl90b3RhbBgQIAEoBRIYChBvcGVyYXRpb25fYnJhbmNoGBEgASgJIiYKFlJlZ2lzdGVyUHJvamVjdFJlcXVlc3QSDAoEcGF0aBgBIAEoCSJDChdSZWdpc3RlclByb2plY3RSZXNwb25zZRIoCgdwcm9qZWN0GAEgASgLMhcuY29kZWZvdW5kcnkudjEuUHJvamVjdCIkChRJbnNwZWN0Rm9sZGVyUmVxdWVzdBIMCgRwYXRoGAEgASgJImYKFUluc3BlY3RGb2xkZXJSZXNwb25zZRIMCgRwYXRoGAEgASgJEg8KB2lzX3JlcG8YAiABKAgSLgoLY2hpbGRfcmVwb3MYAyADKAsyGS5jb2RlZm91bmRyeS52MS5DaGlsZFJlcG8iJwoJQ2hpbGRSZXBvEgwKBHBhdGgYASABKAkSDAoEbmFtZRgCIAEoCSJWChdDbGVhbnVwV29ya3RyZWVzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEgwKBHBhdGgYAiABKAkSDwoHZHJ5X3J1bhgDIAEoCEoECAQQBVIFZm9yY2UidQoYQ2xlYW51cFdvcmt0cmVlc1Jlc3BvbnNlEhIKCnByb2plY3RfaWQYASABKAkSMAoHcmVtb3ZlZBgEIAMoCzIfLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZWRXb3JrdHJlZUoECAIQA0oECAMQBFIHc2tpcHBlZCKLAQoPUmVtb3ZlZFdvcmt0cmVlEioKCHdvcmt0cmVlGAEgASgLMhguY29kZWZvdW5kcnkudjEuV29ya3RyZWUSDgoGcmVhc29uGAIgASgJEikKBGtpbmQYBCABKA4yGy5jb2RlZm91bmRyeS52MS5DbGVhbnVwS2luZEoECAMQBFILdW5jb21taXR0ZWQiPgoPVW5jb21taXR0ZWRXb3JrEisKCXdvcmt0cmVlcxgBIAMoCzIYLmNvZGVmb3VuZHJ5LnYxLldvcmt0cmVlIpsDCgxQcm9qZWN0RXZlbnQSMgoPcHJvamVjdF91cGRhdGVkGAEgASgLMhcuY29kZWZvdW5kcnkudjEuUHJvamVjdEgAEhwKEnByb2plY3RfcmVtb3ZlZF9pZBgCIAEoCUgAEjQKEHdvcmt0cmVlX3VwZGF0ZWQYAyABKAsyGC5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZUgAEjcKEHdvcmt0cmVlX3JlbW92ZWQYBCABKAsyGy5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZVJlZkgAEjMKCHNuYXBzaG90GAUgASgLMh8uY29kZWZvdW5kcnkudjEuUHJvamVjdFNuYXBzaG90SAASRAoXd29ya3RyZWVfZGV0YWlsX3VwZGF0ZWQYBiABKAsyIS5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZURldGFpbFJlZkgAEkYKFndvcmt0cmVlX2ZpbGVzX2NoYW5nZWQYByABKAsyJC5jb2RlZm91bmRyeS52MS5Xb3JrdHJlZUZpbGVzQ2hhbmdlZEgAQgcKBWV2ZW50IncKFFdvcmt0cmVlRmlsZXNDaGFuZ2VkEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIqCgVmaWxlcxgDIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLkNoYW5nZWRGaWxlEhEKCXRydW5jYXRlZBgEIAEoCCI/CgtDaGFuZ2VkRmlsZRIMCgRwYXRoGAEgASgJEiIKAm9wGAIgASgOMhYuY29kZWZvdW5kcnkudjEuRmlsZU9wImYKEVdvcmt0cmVlRGV0YWlsUmVmEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIvCgtjb21wdXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiZgoLRmlsZVZlcnNpb24SDwoHcHJlc2VudBgBIAEoCBIQCghjb250ZW50cxgCIAEoDBIRCgl0cnVuY2F0ZWQYAyABKAgSDgoGYmluYXJ5GAQgASgIEhEKCXN1Ym1vZHVsZRgFIAEoCCJHCgpEaWZmU291cmNlEiwKBGtpbmQYASABKA4yHi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlS2luZBILCgNyZWYYAiABKAkiXgoSUmVzb2x2ZWREaWZmU291cmNlEiwKBGtpbmQYASABKA4yHi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlS2luZBINCgVsYWJlbBgCIAEoCRILCgNzaGEYAyABKAkinQEKFkNvbXBhcmVXb3JrdHJlZVJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEigKBGJhc2UYAyABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEigKBGhlYWQYBCABKAsyGi5jb2RlZm91bmRyeS52MS5EaWZmU291cmNlEg0KBXBhdGhzGAUgAygJIqYBCgtDb21wYXJlRmlsZRIMCgRwYXRoGAEgASgJEhAKCG9sZF9wYXRoGAIgASgJEg4KBnN0YXR1cxgDIAEoCRINCgVhZGRlZBgEIAEoBRIPCgdkZWxldGVkGAUgASgFEg4KBmJpbmFyeRgGIAEoCBIRCglzdWJtb2R1bGUYByABKAgSEQoJYmFzZV9tb2RlGAggASgJEhEKCWhlYWRfbW9kZRgJIAEoCSLiAgoXQ29tcGFyZVdvcmt0cmVlUmVzcG9uc2USKgoFZmlsZXMYASADKAsyGy5jb2RlZm91bmRyeS52MS5Db21wYXJlRmlsZRIRCgl0cnVuY2F0ZWQYAiABKAgSEwoLdG90YWxfZmlsZXMYAyABKAUSEwoLdG90YWxfYWRkZWQYBCABKAUSFQoNdG90YWxfZGVsZXRlZBgFIAEoBRIwCgRiYXNlGAYgASgLMiIuY29kZWZvdW5kcnkudjEuUmVzb2x2ZWREaWZmU291cmNlEjAKBGhlYWQYByABKAsyIi5jb2RlZm91bmRyeS52MS5SZXNvbHZlZERpZmZTb3VyY2USEAoIYmFzZV9yZWYYCCABKAkSEgoKbWVyZ2VfYmFzZRgJIAEoCRINCgVlcnJvchgKIAEoCRIVCg1za2lwcGVkX25hbWVzGAsgASgFEhcKD3VubWF0Y2hlZF9wYXRocxgMIAMoCSKTAQoeR2V0V29ya3RyZWVDb21wYXJlRmlsZVJlc3BvbnNlEigKA29sZBgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkZpbGVWZXJzaW9uEigKA25ldxgCIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLkZpbGVWZXJzaW9uEg4KBnN0YXR1cxgDIAEoCRINCgVlcnJvchgEIAEoCSKGAgoOV29ya3RyZWVEZXRhaWwSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhAKCGJhc2VfcmVmGAMgASgJEhIKCm1lcmdlX2Jhc2UYBCABKAkSDAoEaGVhZBgFIAEoCRIpCgVmaWxlcxgGIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkZpbGVDaGFuZ2USFwoPZmlsZXNfdHJ1bmNhdGVkGAcgASgIEi8KC2NvbXB1dGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVlcnJvchgLIAEoCUoECAgQCUoECAkQClIDbG9nUglsb2dfdG90YWwijwEKCkZpbGVDaGFuZ2USDAoEcGF0aBgBIAEoCRIQCghvbGRfcGF0aBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDQoFYWRkZWQYBCABKAUSDwoHZGVsZXRlZBgFIAEoBRIOCgZiaW5hcnkYBiABKAgSEwoLdW5jb21taXR0ZWQYByABKAhKBAgIEAlSBmlzX2RpciI8Cg9Qcm9qZWN0U25hcHNob3QSKQoIcHJvamVjdHMYASADKAsyFy5jb2RlZm91bmRyeS52MS5Qcm9qZWN0Ii8KC1dvcmt0cmVlUmVmEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCSLgAQoQR2l0SHViUmVwb3NpdG9yeRINCgVvd25lchgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjgKCnZpc2liaWxpdHkYBCABKA4yJC5jb2RlZm91bmRyeS52MS5SZXBvc2l0b3J5VmlzaWJpbGl0eRITCgtpc19hcmNoaXZlZBgFIAEoCBILCgN1cmwYBiABKAkSDwoHaXNfZm9yaxgHIAEoCBISCgpjbG9uZV9wYXRoGAggASgJEhkKEWNsb25lX3BhdGhfZXhpc3RzGAkgASgIIiQKE1NlYXJjaEdpdEh1YlJlcXVlc3QSDQoFcXVlcnkYASABKAkiXQoUU2VhcmNoR2l0SHViUmVzcG9uc2USNgoMcmVwb3NpdG9yaWVzGAEgAygLMiAuY29kZWZvdW5kcnkudjEuR2l0SHViUmVwb3NpdG9yeRINCgV0b3RhbBgCIAEoBSIyChNMb29rdXBHaXRIdWJSZXF1ZXN0Eg0KBW93bmVyGAEgASgJEgwKBG5hbWUYAiABKAkiTAoUTG9va3VwR2l0SHViUmVzcG9uc2USNAoKcmVwb3NpdG9yeRgBIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLkdpdEh1YlJlcG9zaXRvcnkiMgoTQ2xvbmVQcm9qZWN0UmVxdWVzdBINCgVvd25lchgBIAEoCRIMCgRuYW1lGAIgASgJInsKEUNsb25lUHJvamVjdEV2ZW50EjEKCHByb2dyZXNzGAEgASgLMh0uY29kZWZvdW5kcnkudjEuQ2xvbmVQcm9ncmVzc0gAEioKB3Byb2plY3QYAiABKAsyFy5jb2RlZm91bmRyeS52MS5Qcm9qZWN0SABCBwoFZXZlbnQiMAoNQ2xvbmVQcm9ncmVzcxIMCgRsaW5lGAEgASgJEhEKCXRyYW5zaWVudBgCIAEoCCIvChhMaXN0UHVibGlzaE93bmVyc1JlcXVlc3QSEwoLYWxsb3dfc3RhbGUYASABKAgiiAEKGUxpc3RQdWJsaXNoT3duZXJzUmVzcG9uc2USLAoGb3duZXJzGAEgAygLMhwuY29kZWZvdW5kcnkudjEuUHVibGlzaE93bmVyEg0KBXN0YWxlGAIgASgIEi4KCmZldGNoZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpMBCgxQdWJsaXNoT3duZXISDQoFbG9naW4YASABKAkSLgoEa2luZBgCIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hPd25lcktpbmQSNQoHYWxsb3dlZBgDIAMoDjIkLmNvZGVmb3VuZHJ5LnYxLlJlcG9zaXRvcnlWaXNpYmlsaXR5Eg0KBWtub3duGAQgASgIKoEBCgtDbGVhbnVwS2luZBIcChhDTEVBTlVQX0tJTkRfVU5TUEVDSUZJRUQQABIXChNDTEVBTlVQX0tJTkRfTUVSR0VEEAESHgoaQ0xFQU5VUF9LSU5EX1NRVUFTSF9NRVJHRUQQAhIbChdDTEVBTlVQX0tJTkRfTk9fQ09NTUlUUxADKnYKBkZpbGVPcBIXChNGSUxFX09QX1VOU1BFQ0lGSUVEEAASEwoPRklMRV9PUF9DUkVBVEVEEAESFAoQRklMRV9PUF9NT0RJRklFRBACEhMKD0ZJTEVfT1BfUkVNT1ZFRBADEhMKD0ZJTEVfT1BfUkVOQU1FRBAEKq0BCg5EaWZmU291cmNlS2luZBIgChxESUZGX1NPVVJDRV9LSU5EX1VOU1BFQ0lGSUVEEAASHwobRElGRl9TT1VSQ0VfS0lORF9NRVJHRV9CQVNFEAESIQodRElGRl9TT1VSQ0VfS0lORF9XT1JLSU5HX1RSRUUQAhIbChdESUZGX1NPVVJDRV9LSU5EX1NUQUdFRBADEhgKFERJRkZfU09VUkNFX0tJTkRfUkVGEAQqpgEKFFJlcG9zaXRvcnlWaXNpYmlsaXR5EiUKIVJFUE9TSVRPUllfVklTSUJJTElUWV9VTlNQRUNJRklFRBAAEiAKHFJFUE9TSVRPUllfVklTSUJJTElUWV9QVUJMSUMQARIhCh1SRVBPU0lUT1JZX1ZJU0lCSUxJVFlfUFJJVkFURRACEiIKHlJFUE9TSVRPUllfVklTSUJJTElUWV9JTlRFUk5BTBADKngKEFB1Ymxpc2hPd25lcktpbmQSIgoeUFVCTElTSF9PV05FUl9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXUFVCTElTSF9PV05FUl9LSU5EX1VTRVIQARIjCh9QVUJMSVNIX09XTkVSX0tJTkRfT1JHQU5JWkFUSU9OEAIyZQoOUHJvamVjdFNlcnZpY2USUwoFQ2xvbmUSIy5jb2RlZm91bmRyeS52MS5DbG9uZVByb2plY3RSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuQ2xvbmVQcm9qZWN0RXZlbnQiADABQsQBChJjb20uY29kZWZvdW5kcnkudjFCDFByb2plY3RQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.Project
@@ -851,6 +851,9 @@ export const ResolvedDiffSourceSchema: GenMessage<ResolvedDiffSource> = /*@__PUR
   messageDesc(file_codefoundry_v1_project, 18);
 
 /**
+ * What differs between two sources of one checkout, as the diff commands ask it of
+ * api.Project.CompareWorktree (internal/command).
+ *
  * @generated from message codefoundry.v1.CompareWorktreeRequest
  */
 export type CompareWorktreeRequest = Message<"codefoundry.v1.CompareWorktreeRequest"> & {
@@ -1056,53 +1059,9 @@ export const CompareWorktreeResponseSchema: GenMessage<CompareWorktreeResponse> 
   messageDesc(file_codefoundry_v1_project, 21);
 
 /**
- * @generated from message codefoundry.v1.GetWorktreeCompareFileRequest
- */
-export type GetWorktreeCompareFileRequest = Message<"codefoundry.v1.GetWorktreeCompareFileRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * @generated from field: codefoundry.v1.DiffSource base = 3;
-   */
-  base?: DiffSource | undefined;
-
-  /**
-   * @generated from field: codefoundry.v1.DiffSource head = 4;
-   */
-  head?: DiffSource | undefined;
-
-  /**
-   * Checkout-relative path (forward slashes) on the head side.
-   *
-   * @generated from field: string file = 5;
-   */
-  file: string;
-
-  /**
-   * Checkout-relative path on the base side, for a rename or copy (CompareFile.old_path).
-   * Empty: file.
-   *
-   * @generated from field: string old_path = 6;
-   */
-  oldPath: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GetWorktreeCompareFileRequest.
- * Use `create(GetWorktreeCompareFileRequestSchema)` to create a new message.
- */
-export const GetWorktreeCompareFileRequestSchema: GenMessage<GetWorktreeCompareFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 22);
-
-/**
+ * Both sides of one file of a comparison: what an Ember version keeps of a file
+ * (GetEmberVersionFileResponse).
+ *
  * @generated from message codefoundry.v1.GetWorktreeCompareFileResponse
  */
 export type GetWorktreeCompareFileResponse = Message<"codefoundry.v1.GetWorktreeCompareFileResponse"> & {
@@ -1118,7 +1077,7 @@ export type GetWorktreeCompareFileResponse = Message<"codefoundry.v1.GetWorktree
 
   /**
    * One letter, from the two sides: A (only new), D (only old), M (both, contents
-   * differ; or either side truncated), R (both, old_path differs from file, contents
+   * differ; or either side truncated), R (both, the old side at another path, contents
    * equal or not), "" (both equal, or neither present).
    *
    * @generated from field: string status = 3;
@@ -1138,178 +1097,7 @@ export type GetWorktreeCompareFileResponse = Message<"codefoundry.v1.GetWorktree
  * Use `create(GetWorktreeCompareFileResponseSchema)` to create a new message.
  */
 export const GetWorktreeCompareFileResponseSchema: GenMessage<GetWorktreeCompareFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 23);
-
-/**
- * @generated from message codefoundry.v1.ListCompareCommitsRequest
- */
-export type ListCompareCommitsRequest = Message<"codefoundry.v1.ListCompareCommitsRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * @generated from field: codefoundry.v1.DiffSource base = 3;
-   */
-  base?: DiffSource | undefined;
-
-  /**
-   * @generated from field: codefoundry.v1.DiffSource head = 4;
-   */
-  head?: DiffSource | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.ListCompareCommitsRequest.
- * Use `create(ListCompareCommitsRequestSchema)` to create a new message.
- */
-export const ListCompareCommitsRequestSchema: GenMessage<ListCompareCommitsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 24);
-
-/**
- * One commit of a comparison.
- *
- * @generated from message codefoundry.v1.CompareCommit
- */
-export type CompareCommit = Message<"codefoundry.v1.CompareCommit"> & {
-  /**
-   * @generated from field: string sha = 1;
-   */
-  sha: string;
-
-  /**
-   * @generated from field: string short_sha = 2;
-   */
-  shortSha: string;
-
-  /**
-   * The first parent, which a merge compares against; empty for a root commit.
-   *
-   * @generated from field: string parent = 3;
-   */
-  parent: string;
-
-  /**
-   * At most 1 KiB, and empty for a commit with no message.
-   *
-   * @generated from field: string subject = 4;
-   */
-  subject: string;
-
-  /**
-   * Unset when the commit's date cannot be read.
-   *
-   * @generated from field: google.protobuf.Timestamp authored_at = 5;
-   */
-  authoredAt?: Timestamp | undefined;
-
-  /**
-   * No parent because this clone is shallow: git cannot tell that from a root commit, and
-   * `parent` is empty all the same.
-   *
-   * @generated from field: bool shallow = 6;
-   */
-  shallow: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.CompareCommit.
- * Use `create(CompareCommitSchema)` to create a new message.
- */
-export const CompareCommitSchema: GenMessage<CompareCommit> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 25);
-
-/**
- * @generated from message codefoundry.v1.ListCompareCommitsResponse
- */
-export type ListCompareCommitsResponse = Message<"codefoundry.v1.ListCompareCommitsResponse"> & {
-  /**
-   * Newest first, at most 500; `total` counts them all.
-   *
-   * @generated from field: repeated codefoundry.v1.CompareCommit commits = 1;
-   */
-  commits: CompareCommit[];
-
-  /**
-   * @generated from field: int32 total = 2;
-   */
-  total: number;
-
-  /**
-   * As CompareWorktreeResponse.error. The list is then empty.
-   *
-   * @generated from field: string error = 3;
-   */
-  error: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ListCompareCommitsResponse.
- * Use `create(ListCompareCommitsResponseSchema)` to create a new message.
- */
-export const ListCompareCommitsResponseSchema: GenMessage<ListCompareCommitsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 26);
-
-/**
- * @generated from message codefoundry.v1.GetCompareCommitRequest
- */
-export type GetCompareCommitRequest = Message<"codefoundry.v1.GetCompareCommitRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * A full sha, as ListCompareCommits gives it.
-   *
-   * @generated from field: string sha = 3;
-   */
-  sha: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GetCompareCommitRequest.
- * Use `create(GetCompareCommitRequestSchema)` to create a new message.
- */
-export const GetCompareCommitRequestSchema: GenMessage<GetCompareCommitRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 27);
-
-/**
- * @generated from message codefoundry.v1.GetCompareCommitResponse
- */
-export type GetCompareCommitResponse = Message<"codefoundry.v1.GetCompareCommitResponse"> & {
-  /**
-   * The message under the subject, at most 8 KiB.
-   *
-   * @generated from field: string body = 1;
-   */
-  body: string;
-
-  /**
-   * Non-empty when the commit is not in this checkout, as CompareWorktreeResponse.error.
-   *
-   * @generated from field: string error = 2;
-   */
-  error: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GetCompareCommitResponse.
- * Use `create(GetCompareCommitResponseSchema)` to create a new message.
- */
-export const GetCompareCommitResponseSchema: GenMessage<GetCompareCommitResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 28);
+  messageDesc(file_codefoundry_v1_project, 22);
 
 /**
  * A worktree compared with its base, as the internal command worktree.detail gives it.
@@ -1381,7 +1169,7 @@ export type WorktreeDetail = Message<"codefoundry.v1.WorktreeDetail"> & {
  * Use `create(WorktreeDetailSchema)` to create a new message.
  */
 export const WorktreeDetailSchema: GenMessage<WorktreeDetail> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 29);
+  messageDesc(file_codefoundry_v1_project, 23);
 
 /**
  * @generated from message codefoundry.v1.FileChange
@@ -1439,7 +1227,7 @@ export type FileChange = Message<"codefoundry.v1.FileChange"> & {
  * Use `create(FileChangeSchema)` to create a new message.
  */
 export const FileChangeSchema: GenMessage<FileChange> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 30);
+  messageDesc(file_codefoundry_v1_project, 24);
 
 /**
  * @generated from message codefoundry.v1.ProjectSnapshot
@@ -1456,7 +1244,7 @@ export type ProjectSnapshot = Message<"codefoundry.v1.ProjectSnapshot"> & {
  * Use `create(ProjectSnapshotSchema)` to create a new message.
  */
 export const ProjectSnapshotSchema: GenMessage<ProjectSnapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 31);
+  messageDesc(file_codefoundry_v1_project, 25);
 
 /**
  * @generated from message codefoundry.v1.WorktreeRef
@@ -1478,7 +1266,7 @@ export type WorktreeRef = Message<"codefoundry.v1.WorktreeRef"> & {
  * Use `create(WorktreeRefSchema)` to create a new message.
  */
 export const WorktreeRefSchema: GenMessage<WorktreeRef> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 32);
+  messageDesc(file_codefoundry_v1_project, 26);
 
 /**
  * A github.com repository as the Add Project dialog shows it.
@@ -1544,7 +1332,7 @@ export type GitHubRepository = Message<"codefoundry.v1.GitHubRepository"> & {
  * Use `create(GitHubRepositorySchema)` to create a new message.
  */
 export const GitHubRepositorySchema: GenMessage<GitHubRepository> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 33);
+  messageDesc(file_codefoundry_v1_project, 27);
 
 /**
  * SearchGitHubRequest is repo.search's (api.Project.SearchGitHub), which no RPC serves:
@@ -1564,7 +1352,7 @@ export type SearchGitHubRequest = Message<"codefoundry.v1.SearchGitHubRequest"> 
  * Use `create(SearchGitHubRequestSchema)` to create a new message.
  */
 export const SearchGitHubRequestSchema: GenMessage<SearchGitHubRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 34);
+  messageDesc(file_codefoundry_v1_project, 28);
 
 /**
  * @generated from message codefoundry.v1.SearchGitHubResponse
@@ -1588,7 +1376,7 @@ export type SearchGitHubResponse = Message<"codefoundry.v1.SearchGitHubResponse"
  * Use `create(SearchGitHubResponseSchema)` to create a new message.
  */
 export const SearchGitHubResponseSchema: GenMessage<SearchGitHubResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 35);
+  messageDesc(file_codefoundry_v1_project, 29);
 
 /**
  * LookupGitHubRequest is repo.get's (api.Project.LookupGitHub), which no RPC serves.
@@ -1613,7 +1401,7 @@ export type LookupGitHubRequest = Message<"codefoundry.v1.LookupGitHubRequest"> 
  * Use `create(LookupGitHubRequestSchema)` to create a new message.
  */
 export const LookupGitHubRequestSchema: GenMessage<LookupGitHubRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 36);
+  messageDesc(file_codefoundry_v1_project, 30);
 
 /**
  * @generated from message codefoundry.v1.LookupGitHubResponse
@@ -1630,7 +1418,7 @@ export type LookupGitHubResponse = Message<"codefoundry.v1.LookupGitHubResponse"
  * Use `create(LookupGitHubResponseSchema)` to create a new message.
  */
 export const LookupGitHubResponseSchema: GenMessage<LookupGitHubResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 37);
+  messageDesc(file_codefoundry_v1_project, 31);
 
 /**
  * @generated from message codefoundry.v1.CloneProjectRequest
@@ -1652,7 +1440,7 @@ export type CloneProjectRequest = Message<"codefoundry.v1.CloneProjectRequest"> 
  * Use `create(CloneProjectRequestSchema)` to create a new message.
  */
 export const CloneProjectRequestSchema: GenMessage<CloneProjectRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 38);
+  messageDesc(file_codefoundry_v1_project, 32);
 
 /**
  * One event of a Clone stream: output lines while it runs, then the registered project.
@@ -1685,7 +1473,7 @@ export type CloneProjectEvent = Message<"codefoundry.v1.CloneProjectEvent"> & {
  * Use `create(CloneProjectEventSchema)` to create a new message.
  */
 export const CloneProjectEventSchema: GenMessage<CloneProjectEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 39);
+  messageDesc(file_codefoundry_v1_project, 33);
 
 /**
  * One line the clone wrote.
@@ -1711,7 +1499,7 @@ export type CloneProgress = Message<"codefoundry.v1.CloneProgress"> & {
  * Use `create(CloneProgressSchema)` to create a new message.
  */
 export const CloneProgressSchema: GenMessage<CloneProgress> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 40);
+  messageDesc(file_codefoundry_v1_project, 34);
 
 /**
  * ListPublishOwnersRequest is project.publish-owners' (api.Project.ListPublishOwners),
@@ -1736,7 +1524,7 @@ export type ListPublishOwnersRequest = Message<"codefoundry.v1.ListPublishOwners
  * Use `create(ListPublishOwnersRequestSchema)` to create a new message.
  */
 export const ListPublishOwnersRequestSchema: GenMessage<ListPublishOwnersRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 41);
+  messageDesc(file_codefoundry_v1_project, 35);
 
 /**
  * @generated from message codefoundry.v1.ListPublishOwnersResponse
@@ -1769,7 +1557,7 @@ export type ListPublishOwnersResponse = Message<"codefoundry.v1.ListPublishOwner
  * Use `create(ListPublishOwnersResponseSchema)` to create a new message.
  */
 export const ListPublishOwnersResponseSchema: GenMessage<ListPublishOwnersResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 42);
+  messageDesc(file_codefoundry_v1_project, 36);
 
 /**
  * An account the viewer can create repositories in.
@@ -1810,7 +1598,7 @@ export type PublishOwner = Message<"codefoundry.v1.PublishOwner"> & {
  * Use `create(PublishOwnerSchema)` to create a new message.
  */
 export const PublishOwnerSchema: GenMessage<PublishOwner> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_project, 43);
+  messageDesc(file_codefoundry_v1_project, 37);
 
 /**
  * Why a cleanup could remove a worktree, for a short label ("merged", "squash-merged",
@@ -2010,71 +1798,15 @@ export const PublishOwnerKindSchema: GenEnum<PublishOwnerKind> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_project, 4);
 
 /**
- * ProjectService serves what a name cannot carry for projects: the comparisons a diff view
- * reads, and a clone's progress. The window reads and changes projects by name
- * (Command.Invoke): project.add, project.inspect, git.branch.list, repo.search, repo.get,
- * project.publish-owners, worktree.cleanup and its preview worktree.cleanable.
+ * ProjectService serves what a name cannot carry for projects: a clone's progress. The window
+ * reads and changes projects by name (Command.Invoke): project.add, project.inspect,
+ * git.branch.list, repo.search, repo.get, project.publish-owners, worktree.cleanup and its
+ * preview worktree.cleanable. A page reads a checkout's comparisons as diff.get, diff.file and
+ * git.log (pluginsdk/pageapi).
  *
  * @generated from service codefoundry.v1.ProjectService
  */
 export const ProjectService: GenService<{
-  /**
-   * CompareWorktree lists what differs between two sources of one checkout: the merge
-   * base, the working tree, the index or any commit a ref names, either way round. Only
-   * the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
-   * when it is looked at, so a large comparison stays cheap. Computed on every call.
-   *
-   * A ref and a path come from the caller, the model included, so neither reaches git as
-   * given. A ref is checked (DiffSource.ref) and resolved to a sha behind
-   * --end-of-options; git then only ever sees the sha. Paths are matched here, not by
-   * git. InvalidArgument for a ref that cannot be one, or a path that leaves the checkout
-   * or enters .git; NotFound for an unknown worktree, or one of another project;
-   * FailedPrecondition for a project without git. A ref that names no commit (deleted
-   * since, say) is not a failure: error says so and the list is empty.
-   *
-   * @generated from rpc codefoundry.v1.ProjectService.CompareWorktree
-   */
-  compareWorktree: {
-    methodKind: "unary";
-    input: typeof CompareWorktreeRequestSchema;
-    output: typeof CompareWorktreeResponseSchema;
-  },
-  /**
-   * GetWorktreeCompareFile returns both sides of one file of a comparison: what
-   * CompareWorktree counted, each side at most 1 MiB, read now. Takes the same sources
-   * and gives the same refusals. A path that is not on a side is simply absent there.
-   *
-   * @generated from rpc codefoundry.v1.ProjectService.GetWorktreeCompareFile
-   */
-  getWorktreeCompareFile: {
-    methodKind: "unary";
-    input: typeof GetWorktreeCompareFileRequestSchema;
-    output: typeof GetWorktreeCompareFileResponseSchema;
-  },
-  /**
-   * ListCompareCommits lists the commits a comparison's head has and its base does not,
-   * newest first: the branch being compared. The working tree and the index count as HEAD.
-   * Takes the same sources and refusals as CompareWorktree.
-   *
-   * @generated from rpc codefoundry.v1.ProjectService.ListCompareCommits
-   */
-  listCompareCommits: {
-    methodKind: "unary";
-    input: typeof ListCompareCommitsRequestSchema;
-    output: typeof ListCompareCommitsResponseSchema;
-  },
-  /**
-   * GetCompareCommit returns one commit's message under the subject, at most 8 KiB, for the
-   * one commit on screen: a message can be any size, so the list above carries none.
-   * InvalidArgument for anything but a full sha.
-   *
-   * @generated from rpc codefoundry.v1.ProjectService.GetCompareCommit
-   */
-  getCompareCommit: {
-    methodKind: "unary";
-    input: typeof GetCompareCommitRequestSchema;
-    output: typeof GetCompareCommitResponseSchema;
-  },
   /**
    * Clone runs `gh repo clone <owner>/<name> <config home>/projects/<owner>/<name> --
    * --progress` (the user's gh login and protocol apply), streams its output as

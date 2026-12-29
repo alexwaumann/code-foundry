@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 85 commands are marked internal | 69, the list in PLUGIN-ACTIONS |
 | Internal arguments | 28, of 20 names | about 13 |
-| RPCs | 53 | 45: the pull request and diff views' own (`Gh.*` and the compare RPCs of `Project`) go with their originals, but a file's contents and a patch keep theirs |
+| RPCs | 47 | Fewer: the `Gh.*` reads that the window still makes itself (`GetViewer`, `GetDashboard`, `GetPullRequestDetail`, `ListReviewerCandidates`) go when it makes them by name. The diff view's went with its original; a file's contents keep theirs |
 
 ## The rule: one way in
 
@@ -88,7 +88,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    on `Command.Invoke` with its `PageRef` (#1586, 57 to 56); a page's acts on `Command.Invoke` with the gesture, and the
    user's answer to what one asks (#1591), which `cf.run` (#1596), `cf.invoke` (#1603, 56 to 54) and `cfView.invoke` (#1608,
    54 to 53) make.
-5. **With each built-in view:** its own RPCs go when the original does.
+5. **With each built-in view:** its own RPCs go when the original does. The diff view's six went with it: the compare
+   RPCs of `Project` and `Gh.GetPullRequestDiff` and `GetPullRequestFile`, whose reads pages make as `diff.get`,
+   `diff.file` and `git.log` (53 to 47).
 
 ## The page bridge
 

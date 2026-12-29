@@ -22,8 +22,8 @@ it("has a built-in's bundled package from the start: on, running, asking nothing
 });
 
 it("has no bundled package of a view whose built-in is off (/__mock/built-ins?off=)", () => {
-  builtInsOff(["diff"]);
-  expect(new World().plugins.pluginMsg("diff-viewer")).toBeUndefined();
+  builtInsOff(["file"]);
+  expect(new World().plugins.pluginMsg("file-viewer")).toBeUndefined();
 });
 
 it("serves the built-in's page from its folder in plugins/bundled", async () => {
@@ -61,8 +61,9 @@ it("refuses a kind it does not know, on or off, and changes nothing", () => {
   expect(() => { builtInsOn(["project"]); }).toThrow("no coming built-in for project");
   // The app's own built-ins are already on.
   expect(() => { builtInsOn(["prs"]); }).toThrow("no coming built-in for prs");
-  expect(() => { builtInsOff(["diff", "prz"]); }).toThrow("no original for prz");
-  // The pull request views' originals are gone: there is nothing to draw instead of their built-in.
+  expect(() => { builtInsOff(["file", "prz"]); }).toThrow("no original for prz");
+  // The pull request and diff views' originals are gone: there is nothing to draw instead of their built-in.
   expect(() => { builtInsOff(["pr"]); }).toThrow("no original for pr");
+  expect(() => { builtInsOff(["diff"]); }).toThrow("no original for diff");
   expect(mockBuiltIns).toEqual(before);
 });

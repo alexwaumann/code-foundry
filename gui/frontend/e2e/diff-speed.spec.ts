@@ -1,25 +1,24 @@
 import { writeFileSync } from "node:fs";
 import { expect, test, type Frame, type Page } from "@playwright/test";
-import { CF, mockPost, mockUrl, originalDiffViews, resetMock, SHOWN_PAGE } from "./fixtures";
+import { CF, mockPost, mockUrl, resetMock, SHOWN_PAGE } from "./fixtures";
 import { nativePages } from "./page-port";
 import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell";
 import { PRS_TAB, SLUG } from "./shell-pages";
 import { diffTab } from "./shell-surfaces";
 
 /**
- * How fast the Diff tabs are drawn by their original and by the Diff Viewer, their built-in: a
- * first open, a return to the tab, a file of 5,000 changed lines and a comparison of
- * 500 files, for a checkout, and the first open and the return for a pull request. Opt-in, with
- * MEASURE=<file.csv>: it takes minutes, and its numbers are for a pull request's body, not a pass.
+ * How fast the Diff Viewer, the Diff tabs' page, draws them: a first open, a return to the tab, a
+ * file of 5,000 changed lines and a comparison of 500 files, for a checkout, and the first open
+ * and the return for a pull request. Opt-in, with MEASURE=<file.csv>: it takes minutes, and its
+ * numbers are for a pull request's body, not a pass.
  *
- * The same production build, the same mock daemon and the same WebKit for both, so that what
- * differs is the view: the mock answers in no time, so a number here is the frontend's alone. A
- * page runs in an iframe where the window has a WKWebView (page-port.ts).
+ * The mock answers in no time, so a number here is the frontend's alone. A page runs in an iframe
+ * where the window has a WKWebView (page-port.ts).
  *
  * A page's first open costs here what it does not in the window: its 40-odd module and CSS files
  * come through Playwright's routes, about 500 ms, where the window hands them over from memory in
- * about 40. So compare a page with itself between two runs here, and take the window
- * (`make gui-drive`) for how it stands against the original.
+ * about 40. So compare a run here with one of the same build of main, and take the window
+ * (`make gui-drive`) for what a user waits.
  *
  * Each case: WARM runs left out, then RUNS. Times are wall-clock milliseconds from the action in
  * the window to the first animation frame in which the document that draws the view shows it.
@@ -33,8 +32,7 @@ test.skip(!OUT, "MEASURE=<file.csv>");
 test.describe.configure({ mode: "serial" });
 test.setTimeout(20 * 60_000);
 
-type Provider = "original" | "page";
-const rows: string[] = ["case,provider,unit,samples"];
+const rows: string[] = ["case,unit,samples"];
 
 /**
  * In every document, before its own scripts: `__when(name)` resolves with Date.now() at the first
@@ -47,9 +45,9 @@ const RECORDER = () => {
       const row = host.shadowRoot?.querySelector("[data-line]");
       return !!row && row.getBoundingClientRect().height > 0 && innerWidth > 0;
     }),
-    // A row of the list of changed files: the original's, or the page's.
+    // A row of the page's list of changed files.
     list: () => {
-      const row = document.querySelector('[data-testid="diff-file-rows"] [data-nav-key], [role="listbox"][aria-label="Changed files"] [role="option"]');
+      const row = document.querySelector('[role="listbox"][aria-label="Changed files"] [role="option"]');
       return !!row && row.getBoundingClientRect().height > 0 && innerWidth > 0;
     },
   };
@@ -71,9 +69,9 @@ async function pageFrame(page: Page): Promise<Frame> {
   return frame;
 }
 
-/** When `name` first holds in the document that draws the view, in Date.now() terms. */
-async function when(page: Page, provider: Provider, name: "code" | "list"): Promise<number> {
-  const doc = provider === "page" ? await pageFrame(page) : page.mainFrame();
+/** When `name` first holds in the page, in Date.now() terms. */
+async function when(page: Page, name: "code" | "list"): Promise<number> {
+  const doc = await pageFrame(page);
   await doc.waitForFunction(() => "__when" in window);
   return doc.evaluate((n) => (window as unknown as { __when: (name: string) => Promise<number> }).__when(n), name);
 }
@@ -87,17 +85,15 @@ const quantile = (xs: number[], q: number) => {
   return s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)] ?? NaN;
 };
 
-function record(name: string, provider: Provider, samples: number[]) {
-  rows.push(`${name},${provider},ms,${samples.join(" ")}`);
-  console.log(`${name.padEnd(28)} ${provider.padEnd(9)} median ${quantile(samples, 0.5).toFixed(0).padStart(5)}  p95 ${quantile(samples, 0.95).toFixed(0).padStart(5)} ms`);
+function record(name: string, samples: number[]) {
+  rows.push(`${name},ms,${samples.join(" ")}`);
+  console.log(`${name.padEnd(28)} median ${quantile(samples, 0.5).toFixed(0).padStart(5)}  p95 ${quantile(samples, 0.95).toFixed(0).padStart(5)} ms`);
 }
 
-async function setUp(page: Page, provider: Provider) {
+async function setUp(page: Page) {
   await resetMock();
   await page.addInitScript(RECORDER);
-  // The page is the Diff tabs' built-in; the original is one switch away while the user tries it.
-  if (provider === "page") await nativePages(page);
-  else await originalDiffViews();
+  await nativePages(page);
 }
 
 /** The window again, with the thread alone and the layout the mock was seeded with. */
@@ -108,22 +104,22 @@ async function freshWindow(page: Page) {
 }
 
 /** `samples` of: a fresh window, then diff.open of `args` until `name` shows. */
-async function opens(page: Page, provider: Provider, args: Record<string, unknown>, name: "code" | "list"): Promise<number[]> {
+async function opens(page: Page, args: Record<string, unknown>, name: "code" | "list"): Promise<number[]> {
   const out: number[] = [];
   for (let i = 0; i < WARM + RUNS; i++) {
     await freshWindow(page);
     const at = await act(page, command("diff.open", args));
-    const shown = await when(page, provider, name);
+    const shown = await when(page, name);
     if (i >= WARM) out.push(shown - at);
   }
   return out;
 }
 
 /** A pane with the Diff tab and the Pull Requests page: from the page to the tab, until its code shows. */
-async function returns(page: Page, provider: Provider, tab: Record<string, unknown>, kind: string): Promise<number[]> {
+async function returns(page: Page, tab: Record<string, unknown>, kind: string): Promise<number[]> {
   await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [tab, PRS_TAB], String(tab.id))], [0.5, 0.5]), "p-2");
   await openShellApp(page);
-  await when(page, provider, "code");
+  await when(page, "code");
   const click = (k: string) => act(page, `document.querySelector('[data-testid="shell-tab"][data-kind="${k}"] [role="tab"]').click()`);
   const out: number[] = [];
   for (let i = 0; i < WARM + RUNS; i++) {
@@ -132,7 +128,7 @@ async function returns(page: Page, provider: Provider, tab: Record<string, unkno
     // Long enough for the window to settle and the page to be put away.
     await page.waitForTimeout(400);
     const at = await click(kind);
-    const shown = await when(page, provider, "code");
+    const shown = await when(page, "code");
     if (i >= WARM) out.push(shown - at);
   }
   return out;
@@ -141,27 +137,25 @@ async function returns(page: Page, provider: Provider, tab: Record<string, unkno
 const LONG = `${CF}/generated/long.ts`;
 const longText = Array.from({ length: 5000 }, (_, i) => `export const line${String(i + 1)} = ${String(i + 1)}; // a line of a file of five thousand`).join("\n");
 
-for (const provider of ["original", "page"] as const) {
-  test(`checkout: ${provider}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await setUp(page, provider);
-    record("first open", provider, await opens(page, provider, { path: `${CF}/README.md` }, "code"));
-    record("return to the tab", provider, await returns(page, provider, { ...diffTab("s-1"), id: "t-diff" }, "diff"));
-    // As a body: the text is too long for the address.
-    expect((await fetch(`${mockUrl}/__mock/fs/write?path=${encodeURIComponent(LONG)}`, { method: "POST", body: longText })).ok).toBe(true);
-    record("5,000 changed lines", provider, await opens(page, provider, { path: LONG }, "code"));
-    await mockPost("compare/files?count=500");
-    record("500 files: the list", provider, await opens(page, provider, {}, "list"));
-  });
+test("checkout", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setUp(page);
+  record("first open", await opens(page, { path: `${CF}/README.md` }, "code"));
+  record("return to the tab", await returns(page, { ...diffTab("s-1"), id: "t-diff" }, "diff"));
+  // As a body: the text is too long for the address.
+  expect((await fetch(`${mockUrl}/__mock/fs/write?path=${encodeURIComponent(LONG)}`, { method: "POST", body: longText })).ok).toBe(true);
+  record("5,000 changed lines", await opens(page, { path: LONG }, "code"));
+  await mockPost("compare/files?count=500");
+  record("500 files: the list", await opens(page, {}, "list"));
+});
 
-  test(`pull request: ${provider}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await setUp(page, provider);
-    // #142: the mock's #145 has no head commit for a page's read.
-    record("pr: first open", provider, await opens(page, provider, { repo: SLUG, number: 142 }, "code"));
-    record("pr: return to the tab", provider, await returns(page, provider, { id: "t-prd", kind: "prdiff", title: "Diff #142", params: { slug: SLUG, number: "142" } }, "prdiff"));
-  });
-}
+test("pull request", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setUp(page);
+  // #142: the mock's #145 has no head commit for a page's read.
+  record("pr: first open", await opens(page, { repo: SLUG, number: 142 }, "code"));
+  record("pr: return to the tab", await returns(page, { id: "t-prd", kind: "prdiff", title: "Diff #142", params: { slug: SLUG, number: "142" } }, "prdiff"));
+});
 
 test.afterAll(() => {
   if (OUT && rows.length > 1) writeFileSync(OUT, `${rows.join("\n")}\n`);

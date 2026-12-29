@@ -10,7 +10,6 @@ import { SaveWorkspaceDialog } from "@/components/thread/SaveWorkspaceDialog";
 import { SnoozeDialog } from "@/components/snooze/SnoozeDialog";
 import { SnoozeEventPicker } from "@/components/snooze/SnoozeEventPicker";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
-import { ReviewDialog } from "@/components/pr/ReviewDialog";
 import { ConsentDialog } from "@/components/plugin/ConsentDialog";
 import { HelpOverlay } from "@/components/help/HelpOverlay";
 import { EmberAir, startEmberResetSync } from "@/ember";
@@ -147,7 +146,6 @@ export function App() {
         <CommandPalette />
         <HelpOverlay />
         <ConfirmDialog />
-        <ReviewDialog />
         <RemoveWorktreeDialog />
         <CleanupWorktreesDialog />
         <ConsentDialog />

@@ -76,6 +76,14 @@ func (noGitHub) GetBranchPullRequests(context.Context, *connect.Request[v1.GetBr
 	return nil, connect.NewError(connect.CodeUnimplemented, errNone)
 }
 
+func (noGitHub) GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errNone)
+}
+
+func (noGitHub) GetPullRequestFile(context.Context, *connect.Request[v1.GetPullRequestFileRequest]) (*connect.Response[v1.GetPullRequestFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errNone)
+}
+
 func (noGitHub) GetPullRequest(context.Context, string, int) (*command.GetPullRequestResult, error) {
 	return nil, errors.New("no pull request")
 }

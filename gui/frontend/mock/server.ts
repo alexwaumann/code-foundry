@@ -204,14 +204,14 @@
  *                                                 file= follow it; reset restores IGNORED)
  *   POST /__mock/ignored/cap?files=2             (a search lists at most this many included ignored files per
  *                                                 project and says it cut them, as fsx.MaxIncludedFiles; reset: 20,000)
- *   FilesystemService.ReadFile, WriteFile, PreviewFile (+ GET /preview/<grant>/<path>), ProjectService.GetWorktreeCompareFile: mock/files.ts (code-foundry's README.md,
+ *   FilesystemService.ReadFile, WriteFile, PreviewFile (+ GET /preview/<grant>/<path>), a checkout's comparisons: mock/files.ts (code-foundry's README.md,
  *        src/app.ts, docs/preview.html, docs/logo.png, docs/; every detail's changed files)
  *   POST /__mock/compare/files?count=500[&first=10]  (that many more files in every comparison, and that many sorting above them all; reset: none)
  *   POST /__mock/compare/commits?count=800[&subject=N]   (that many more commits on every comparison's list, older than the rest;
  *        subject: N more characters on the newest commit's subject; reset: none)
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
- *   POST /__mock/built-ins?off=file,diff           (no built-in for those views, so their originals draw: mock/pluginStore.ts; reset puts them back)
+ *   POST /__mock/built-ins?off=file                (no built-in for that view, so its original draws: mock/pluginStore.ts; reset puts it back)
  *   POST /__mock/built-ins?on=projects             (a built-in not yet the app's draws that view, as the switch will; reset takes it away)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
@@ -262,7 +262,7 @@
  *        a poll saw a push: the lists have it at once, the copy keeps its commit; ms=-1: never)
  *   POST /__mock/gh/dashboard-cold            (GetDashboard as a daemon before its first poll, until
  *        /__mock/gh/dashboard-warm, which answers with the lists and publishes polled)
- *   The pull request Code tab's diff and files: mock/prDiff.ts (one
+ *   A pull request's diff and files, as diff.get and diff.file read them: mock/prDiff.ts (one
  *        three-file diff for every pull request, #140's refused as too large; counts
  *        "GetPullRequestDiff", "GetPullRequestDiff refresh", "GetPullRequestFile <path>")
  *   POST /__mock/gh/pr-diff-long?number=145   (that pull request's diff ends with a 1,200-line added

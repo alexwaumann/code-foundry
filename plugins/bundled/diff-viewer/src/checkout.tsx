@@ -32,7 +32,7 @@ function notesOf({ skippedNames, refusedFiles }: CheckoutComparison): string[] {
 /** Two sides of a checkout, one file at a time. */
 export function Checkout({ model, given }: { model: ViewContext & Required<Pick<ViewContext, "projectId" | "worktreePath">>; given: Partial<DiffLocation> | null | undefined }) {
   const { projectId, worktreePath: worktree } = model;
-  const { location, go } = useLocation(given);
+  const { location, go, first } = useLocation(given);
   const { base, head, paths, hide = [], commit: visit } = location;
   const beside = useWidthOver(BESIDE);
   const height = useHeight();
@@ -58,7 +58,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const file = found ?? other.data?.items.find((one) => one.path === path);
   const pick = useCallback((to: DiffFile) => go(at(to)), [go]);
   // The first file shown is the tab's from here on, or the next one to sort above it takes over.
-  useEffect(() => { if (!location.path && found) go(at(found)); }, [location.path, found, go]);
+  useEffect(() => { if (!location.path && found) first(at(found)); }, [location.path, found, first]);
 
   const checkout = useResource("worktree.list", { project: projectId, worktree }, { select: ["items.head", "items.branch", "items.status.base"] });
   const row = checkout.data?.items[0];

@@ -38,7 +38,7 @@ type ViewDeps struct {
 	Files FileReader
 	// FileEdits backs file.open --edit's check (Filesystem.CheckEdit).
 	FileEdits FileEditChecker
-	// Diffs backs diff.open's check (ProjectService.CompareWorktree).
+	// Diffs backs diff.open's check (api.Project.CompareWorktree).
 	Diffs WorktreeComparer
 	// Projects finds a thread's project's GitHub repository for pr.open
 	// (internal/api's Project).
@@ -88,6 +88,13 @@ type noFileEdits struct{}
 
 func (noFileEdits) CheckEdit(context.Context, string, string) (string, error) {
 	return "", connect.NewError(connect.CodeUnimplemented, errors.New("no file checks here"))
+}
+
+// noDiffs is Diffs when nothing backs it.
+type noDiffs struct{}
+
+func (noDiffs) CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no comparisons here"))
 }
 
 // noProjects is Projects when nothing backs it.
@@ -171,7 +178,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.FileEdits = noFileEdits{}
 	}
 	if d.Diffs == nil {
-		d.Diffs = codefoundryv1connect.UnimplementedProjectServiceHandler{}
+		d.Diffs = noDiffs{}
 	}
 	if d.Projects == nil {
 		d.Projects = noProjects{}

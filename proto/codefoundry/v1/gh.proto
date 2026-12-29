@@ -40,21 +40,6 @@ service GhService {
   // repository's assignable users GitHub matches against it. Requested first, then by
   // login; the pull request's author is left out. Fetched on every call (not cached).
   rpc ListReviewerCandidates(ListReviewerCandidatesRequest) returns (ListReviewerCandidatesResponse) {}
-  // GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-  // (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
-  // with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
-  // cross-repository pull request works the same). Cached in memory per pull request: a call
-  // whose cached diff is of the pull request's cached head and base is served without a
-  // request; refresh fetches the pull request, then the diff of the commits it has now. At
-  // most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
-  // REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
-  // (FAILED_PRECONDITION with its message).
-  rpc GetPullRequestDiff(GetPullRequestDiffRequest) returns (GetPullRequestDiffResponse) {}
-  // GetPullRequestFile returns one file at a commit (REST contents/{path}?ref= with
-  // Accept: application/vnd.github.raw+json), at most 1 MiB. A missing path (or a
-  // directory) is not_found, not an error. Cached in memory by (repository, commit,
-  // path); a commit's file never changes.
-  rpc GetPullRequestFile(GetPullRequestFileRequest) returns (GetPullRequestFileResponse) {}
 }
 
 // GitHub's pull request state.
@@ -901,7 +886,7 @@ enum PullRequestReviewEvent {
   PULL_REQUEST_REVIEW_EVENT_COMMENT = 3;
 }
 
-// ---- Pull request diff and files (GetPullRequestDiff, GetPullRequestFile) ---------
+// ---- Pull request diff and files (api.Gh, for diff.get, diff.file and pr.image) ----
 
 message GetPullRequestDiffRequest {
   string repo_slug = 1;

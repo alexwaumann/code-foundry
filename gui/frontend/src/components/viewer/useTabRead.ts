@@ -39,8 +39,8 @@ export interface TabReadCacheEntry<T> {
 }
 
 /**
- * Bounded LRU cache shared across mounts of a tab read (Diff file switches, tab switches,
- * SourcePicker refs). Invalidated entries remain readable for immediate stale-while-revalidate
+ * Bounded LRU cache shared across mounts of a tab read (file switches, tab switches).
+ * Invalidated entries remain readable for immediate stale-while-revalidate
  * rendering and trigger a background fetch on next mount/visit.
  */
 export interface TabReadCache<T> {
@@ -191,8 +191,7 @@ export function useTabRead<T>(key: string, read: (signal: AbortSignal) => Promis
     setState((s) => ({ ...s, key: k, data, error: null }));
   }, []);
   // An external cache.invalidate() marks the cache stale for future mounts/switches without
-  // flipping a mounted hook into loading:true while no fetch is in flight (which would starve
-  // useThrottled's busy guard).
+  // flipping a mounted hook into loading:true while no fetch is in flight.
   const same = state.key === key;
   const settled = same && state.force === force;
   return {
@@ -217,39 +216,6 @@ export function useDebounced(f: () => void, ms = REFRESH_DEBOUNCE_MS): () => voi
     clearTimeout(timer.current);
     timer.current = setTimeout(f, ms);
   }, [f, ms]);
-}
-
-/**
- * `f` at most once per `ms` under a stream of calls, for a read that must not fall behind: the
- * first call starts the wait and later ones join it, where a debounce would start over and a
- * stream with gaps under `ms` would never let it run. While `busy` (a read not answered yet) the
- * wait goes on: running `f` would abort that read, and if every read is slower than `ms` none
- * would ever answer. The returned function is stable; the pending call is dropped on unmount.
- */
-export function useThrottled(f: () => void, ms = REFRESH_DEBOUNCE_MS, busy = false): () => void {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const now = useRef({ f, ms, busy });
-  useEffect(() => {
-    now.current = { f, ms, busy };
-  });
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-  return useCallback(() => {
-    if (timer.current !== undefined) return;
-    const tick = () => {
-      if (now.current.busy) {
-        timer.current = setTimeout(tick, now.current.ms);
-        return;
-      }
-      timer.current = undefined;
-      now.current.f();
-    };
-    timer.current = setTimeout(tick, now.current.ms);
-  }, []);
 }
 
 /** Calls `onVisible` when the window becomes visible again (the app comes back from the background). */

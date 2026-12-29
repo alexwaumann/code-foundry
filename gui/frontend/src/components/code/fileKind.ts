@@ -1,9 +1,8 @@
 /**
- * What the File and Diff tabs show about a file besides its contents: its language's name,
- * its icon, its size and line count, and where a diff's first change is. Which preview kind
- * a file is: previews/registry.ts. Pure.
+ * What the app shows about a file besides its contents: its language's name, its icon, its size
+ * and line count. Which preview kind a file is: previews/registry.ts. Pure.
  */
-import { getFiletypeFromFileName, type FileDiffMetadata } from "@pierre/diffs";
+import { getFiletypeFromFileName } from "@pierre/diffs";
 import { FileArchive, FileCode, FileImage, FileJson, FileTerminal, FileText, File as FileIcon, type LucideIcon } from "lucide-react";
 import { extOf } from "@/lib/filePath";
 
@@ -89,16 +88,6 @@ export function linesLabel(n: number, read: { truncated: boolean; truncatedStart
   if (read.truncatedStart === true) return `last ${count}`;
   if (read.truncated) return `first ${count}`;
   return count;
-}
-
-/** The new side's 1-based line of the first change (an added line, else where lines were removed); null without hunks. */
-export function firstChangeLine(diff: Pick<FileDiffMetadata, "hunks">): number | null {
-  for (const h of diff.hunks) {
-    for (const c of h.hunkContent) {
-      if (c.type === "change") return c.additionLineIndex + 1;
-    }
-  }
-  return null;
 }
 
 /** A PDF's header meta: "3 pages · 4.2 MB · PDF"; "4.2 MB · PDF" until pdf.js has counted its pages. */

@@ -29,7 +29,7 @@ function notesOf({ skippedNames, refusedFiles }) {
 /** Two sides of a checkout, one file at a time. */
 export function Checkout({ model, given }) {
     const { projectId, worktreePath: worktree } = model;
-    const { location, go } = useLocation(given);
+    const { location, go, first } = useLocation(given);
     const { base, head, paths, hide = [], commit: visit } = location;
     const beside = useWidthOver(BESIDE);
     const height = useHeight();
@@ -55,7 +55,7 @@ export function Checkout({ model, given }) {
     const pick = useCallback((to) => go(at(to)), [go]);
     // The first file shown is the tab's from here on, or the next one to sort above it takes over.
     useEffect(() => { if (!location.path && found)
-        go(at(found)); }, [location.path, found, go]);
+        first(at(found)); }, [location.path, found, first]);
     const checkout = useResource("worktree.list", { project: projectId, worktree }, { select: ["items.head", "items.branch", "items.status.base"] });
     const row = checkout.data?.items[0];
     const branch = row?.status?.base;

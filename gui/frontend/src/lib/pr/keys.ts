@@ -5,8 +5,8 @@ export const COPY_LINK_CHORD = "cmd+shift+c";
 
 /**
  * The panel composers' keys. Escape cancels. `submit: "enter"` (the ask composer): Enter
- * (or cmd+Enter) sends and Shift+Enter is a newline. `submit: "cmd-enter"` (the review
- * composer, whose text is often several lines): only cmd+Enter sends and Enter is a
+ * (or cmd+Enter) sends and Shift+Enter is a newline. `submit: "cmd-enter"` (a window's
+ * prompt, whose text is often several lines): only cmd+Enter sends and Enter is a
  * newline. Keys while an input method is composing belong to the IME. WebKit fires
  * compositionend before the Enter that confirms a candidate, so that keydown has
  * isComposing false; its keyCode is still 229 (pass the native event's keyCode).

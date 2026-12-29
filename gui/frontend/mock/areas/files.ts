@@ -1,7 +1,6 @@
 /**
- * Files, previews, media, pages and the page bridge: FilesystemService, PageService,
- * ProjectService's compare RPCs, and the file and page verbs, as the daemon serves them
- * (internal/api filesystem*.go, page*.go, project_compare.go; internal/command
+ * Files, previews, media, pages and the page bridge: FilesystemService, PageService, and the
+ * file and page verbs, as the daemon serves them (internal/api filesystem*.go, page*.go; internal/command
  * commands_file_write.go, commands_page*.go, commands_view_file_*.go,
  * commands_view_projects.go).
  *
@@ -14,7 +13,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
-import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { resolvedPage } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
@@ -655,11 +653,3 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
     return world.pages.credential({ ...resolvedPage(page.value), key: req.key, revision: req.revision, remove: req.remove });
   },
 });
-
-export const projectService: AreaService<typeof ProjectService> = (world) => ({
-  compareWorktree: (req) => disk(world).compare(req.projectId, req.path, req.base, req.head, req.paths),
-  getWorktreeCompareFile: (req) => disk(world).compareFile(req.projectId, req.path, req.base, req.head, req.file, req.oldPath),
-  listCompareCommits: (req) => disk(world).compareCommits(req.projectId, req.path, req.base, req.head),
-  getCompareCommit: (req) => disk(world).compareCommitBody(req.projectId, req.path, req.sha),
-});
-

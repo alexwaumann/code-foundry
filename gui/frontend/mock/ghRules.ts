@@ -71,7 +71,7 @@ export function prNotFound(number: number): PrDetailError {
 export const REVIEWER_LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})(?:\[bot\])?$/;
 export const TEAM_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
-/** path.Clean, for the repository-relative paths GetPullRequestFile takes. */
+/** path.Clean, for the repository-relative paths a pull request's file is read at (mock/prDiff.ts). */
 export function cleanPath(p: string): string {
   if (p === "") return ".";
   const rooted = p.startsWith("/");

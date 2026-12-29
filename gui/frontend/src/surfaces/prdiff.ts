@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { FileDiff } from "lucide-react";
 import { PrDiffTab } from "@/components/diff/PrDiffTab";
-import { PrDiffReviewButton } from "@/components/pr/ReviewButton";
 import { PR_DIFF_KIND, PR_DIFF_TITLE, prDiffOfTab } from "./prDiffTarget";
 import { pluginMenuTargetOf } from "./pullrequestTarget";
 import type { SurfaceSpec } from "./types";
@@ -24,8 +23,7 @@ export const prDiffSurface: SurfaceSpec = {
   },
   render: (tab) => {
     const target = prDiffOfTab(tab);
-    // The bar's Review: the pull request's own button, opening the same review dialog.
-    return target ? createElement(PrDiffTab, { tabId: tab.id, target, review: createElement(PrDiffReviewButton, { prRef: { slug: target.slug, number: target.number } }) }) : null;
+    return target ? createElement(PrDiffTab, { tabId: tab.id, target }) : null;
   },
   openDefault: () => null,
 };

@@ -4,36 +4,12 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// ProjectService serves what a name cannot carry for projects: the comparisons a diff view
-// reads, and a clone's progress. The window reads and changes projects by name
-// (Command.Invoke): project.add, project.inspect, git.branch.list, repo.search, repo.get,
-// project.publish-owners, worktree.cleanup and its preview worktree.cleanable.
+// ProjectService serves what a name cannot carry for projects: a clone's progress. The window
+// reads and changes projects by name (Command.Invoke): project.add, project.inspect,
+// git.branch.list, repo.search, repo.get, project.publish-owners, worktree.cleanup and its
+// preview worktree.cleanable. A page reads a checkout's comparisons as diff.get, diff.file and
+// git.log (pluginsdk/pageapi).
 service ProjectService {
-  // CompareWorktree lists what differs between two sources of one checkout: the merge
-  // base, the working tree, the index or any commit a ref names, either way round. Only
-  // the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
-  // when it is looked at, so a large comparison stays cheap. Computed on every call.
-  //
-  // A ref and a path come from the caller, the model included, so neither reaches git as
-  // given. A ref is checked (DiffSource.ref) and resolved to a sha behind
-  // --end-of-options; git then only ever sees the sha. Paths are matched here, not by
-  // git. InvalidArgument for a ref that cannot be one, or a path that leaves the checkout
-  // or enters .git; NotFound for an unknown worktree, or one of another project;
-  // FailedPrecondition for a project without git. A ref that names no commit (deleted
-  // since, say) is not a failure: error says so and the list is empty.
-  rpc CompareWorktree(CompareWorktreeRequest) returns (CompareWorktreeResponse) {}
-  // GetWorktreeCompareFile returns both sides of one file of a comparison: what
-  // CompareWorktree counted, each side at most 1 MiB, read now. Takes the same sources
-  // and gives the same refusals. A path that is not on a side is simply absent there.
-  rpc GetWorktreeCompareFile(GetWorktreeCompareFileRequest) returns (GetWorktreeCompareFileResponse) {}
-  // ListCompareCommits lists the commits a comparison's head has and its base does not,
-  // newest first: the branch being compared. The working tree and the index count as HEAD.
-  // Takes the same sources and refusals as CompareWorktree.
-  rpc ListCompareCommits(ListCompareCommitsRequest) returns (ListCompareCommitsResponse) {}
-  // GetCompareCommit returns one commit's message under the subject, at most 8 KiB, for the
-  // one commit on screen: a message can be any size, so the list above carries none.
-  // InvalidArgument for anything but a full sha.
-  rpc GetCompareCommit(GetCompareCommitRequest) returns (GetCompareCommitResponse) {}
   // Clone runs `gh repo clone <owner>/<name> <config home>/projects/<owner>/<name> --
   // --progress` (the user's gh login and protocol apply), streams its output as
   // progress events, registers the clone and ends with a project event. AlreadyExists when
@@ -362,6 +338,8 @@ message ResolvedDiffSource {
   string sha = 3;
 }
 
+// What differs between two sources of one checkout, as the diff commands ask it of
+// api.Project.CompareWorktree (internal/command).
 message CompareWorktreeRequest {
   string project_id = 1;
   // The worktree, as worktree.detail takes it. A thread with several checkouts is
@@ -422,71 +400,17 @@ message CompareWorktreeResponse {
   repeated string unmatched_paths = 12;
 }
 
-message GetWorktreeCompareFileRequest {
-  string project_id = 1;
-  string path = 2;
-  DiffSource base = 3;
-  DiffSource head = 4;
-  // Checkout-relative path (forward slashes) on the head side.
-  string file = 5;
-  // Checkout-relative path on the base side, for a rename or copy (CompareFile.old_path).
-  // Empty: file.
-  string old_path = 6;
-}
-
+// Both sides of one file of a comparison: what an Ember version keeps of a file
+// (GetEmberVersionFileResponse).
 message GetWorktreeCompareFileResponse {
   FileVersion old = 1;
   FileVersion new = 2;
   // One letter, from the two sides: A (only new), D (only old), M (both, contents
-  // differ; or either side truncated), R (both, old_path differs from file, contents
+  // differ; or either side truncated), R (both, the old side at another path, contents
   // equal or not), "" (both equal, or neither present).
   string status = 3;
   // As CompareWorktreeResponse.error.
   string error = 4;
-}
-
-message ListCompareCommitsRequest {
-  string project_id = 1;
-  string path = 2;
-  DiffSource base = 3;
-  DiffSource head = 4;
-}
-
-// One commit of a comparison.
-message CompareCommit {
-  string sha = 1;
-  string short_sha = 2;
-  // The first parent, which a merge compares against; empty for a root commit.
-  string parent = 3;
-  // At most 1 KiB, and empty for a commit with no message.
-  string subject = 4;
-  // Unset when the commit's date cannot be read.
-  google.protobuf.Timestamp authored_at = 5;
-  // No parent because this clone is shallow: git cannot tell that from a root commit, and
-  // `parent` is empty all the same.
-  bool shallow = 6;
-}
-
-message ListCompareCommitsResponse {
-  // Newest first, at most 500; `total` counts them all.
-  repeated CompareCommit commits = 1;
-  int32 total = 2;
-  // As CompareWorktreeResponse.error. The list is then empty.
-  string error = 3;
-}
-
-message GetCompareCommitRequest {
-  string project_id = 1;
-  string path = 2;
-  // A full sha, as ListCompareCommits gives it.
-  string sha = 3;
-}
-
-message GetCompareCommitResponse {
-  // The message under the subject, at most 8 KiB.
-  string body = 1;
-  // Non-empty when the commit is not in this checkout, as CompareWorktreeResponse.error.
-  string error = 2;
 }
 
 // A worktree compared with its base, as the internal command worktree.detail gives it.

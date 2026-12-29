@@ -147,8 +147,8 @@ type Deps struct {
 	// FileExports writes page.export's file (Filesystem.ExportFile). Nil makes it fail with
 	// Unimplemented.
 	FileExports command.FileExporter
-	// FileDiffs reads what differs in a checkout as the Diff tab does
-	// (ProjectService.CompareWorktree), for diff.open. Nil makes it fail with
+	// FileDiffs reads what differs in a checkout as the diff view does
+	// (api.Project.CompareWorktree), for diff.open. Nil makes it fail with
 	// Unimplemented.
 	FileDiffs command.WorktreeComparer
 	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
