@@ -183,7 +183,37 @@ void cfTrimPageMenu(NSMenu *menu) {
     if (last.isSeparatorItem) [menu removeItem:last];
 }
 
+// While a video in a page's full screen is paused, WebKit hands its frame to macOS' image analysis
+// for Live Text (WebFullScreenManager's text recognition for the main video, 250 ms after the
+// pause) and puts VisionKit's overlay, VKCImageAnalysisOverlayView, over the whole web view. Where
+// the frame has no text, that overlay still takes the clicks on macOS 27.2, so the player's own
+// controls over the video get none: Play, Exit full screen, the scrubber, the volume. Nothing turns
+// the analysis off: the page client answers yes on the Mac
+// (PageClientImpl::isTextRecognitionInFullscreenVideoEnabled), the TextRecognitionInVideosEnabled
+// preference is not read on that way, and the video it takes is any page's largest. So while the
+// page is in full screen, what lands on that overlay goes to the page itself: clicks, the cursor
+// and the wheel. Lost with it: selecting the text of a paused frame, its data detectors, and
+// VisionKit's Live Text button. This can go once a paused video's controls in full screen take a
+// click without it. The class is looked up by its name: a macOS without it changes nothing here.
+Class cfImageAnalysisOverlay(void) { return NSClassFromString(@"VKCImageAnalysisOverlayView"); }
+
+// The view that takes what lands on hit in page: page itself when hit lies in an overlay of class
+// overlay that lies in page, and page is in full screen; hit otherwise.
+NSView *cfPageHit(NSView *page, NSView *hit, BOOL fullscreen, Class overlay) {
+    if (!fullscreen || !overlay) return hit;
+    BOOL over = NO;
+    for (NSView *view = hit; view; view = view.superview) {
+        if (view == page) return over ? page : hit;
+        over = over || [view isKindOfClass:overlay];
+    }
+    return hit;
+}
+
 @implementation CFPageView
+- (NSView *)hitTest:(NSPoint)point {
+    return cfPageHit(self, [super hitTest:point], self.fullscreenState != WKFullscreenStateNotInFullscreen, cfImageAnalysisOverlay());
+}
+
 // The keyboard went from the page to something else in the window: the page hears that it lost it to
 // the app (pageHost.js), and its popovers close, as one in the app does then (components/ui/popover.tsx).
 // The user going to another app takes the window's key status and leaves the page first responder, so
