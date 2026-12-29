@@ -37,8 +37,9 @@ type AppDialog struct {
 	Threads bool
 	// Resolve is the answer for what the window says the dialog made (dialog.answered --value),
 	// for a dialog that does more than one run of its command (project.add's adds and clones).
-	// Nil: the dialog ends with a run of its command, which is the answer.
-	Resolve func(ctx context.Context, value string) (Result, error)
+	// Nil: the dialog ends with a run of its command, which is the answer. params are those that
+	// opened the dialog, the daemon's own: the value is the window's.
+	Resolve func(ctx context.Context, params map[string]string, value string) (Result, error)
 	// Guarded: what the user picks there is a thread that the page that asks could not name
 	// itself, so the page has to be the one that asked, the same, at the user's answer
 	// (DialogCaller.Still). When that page goes (DialogCaller.Gone) or the wait ends, its caller
@@ -48,6 +49,10 @@ type AppDialog struct {
 	Guarded bool
 	// Typed: the dialog that these params open has a field that the user types into.
 	Typed func(params map[string]string) bool
+	// Pick: the dialog is the command's picker, which `pick` opens in place of `ask`: the user
+	// picks one thing there, which opens nothing, and the window names it (dialog.answered done),
+	// which Resolve turns into the answer from the daemon's own records.
+	Pick bool
 }
 
 // DialogCaller is the page that a call with ask comes from, as the window's page act puts it in
@@ -153,6 +158,10 @@ var (
 // answers with what the user did there.
 func Ask() InvokeOption { return func(o *invokeOptions) { o.ask = true } }
 
+// Pick has the user pick in the command's picker (AppDialog.Pick), and answers with what they
+// picked, opening nothing.
+func Pick() InvokeOption { return func(o *invokeOptions) { o.pick = true } }
+
 // SetDialogs gives `ask` the windows that show the dialogs.
 func (r *Registry) SetDialogs(d AppDialogs) {
 	r.mu.Lock()
@@ -172,6 +181,8 @@ func mayAsk(c Command, uctx Context, o invokeOptions) error {
 	switch {
 	case c.Dialog == nil:
 		return InvalidArg("ask", "%s has no dialog in the app: give its arguments", c.Name)
+	case c.Dialog.Pick:
+		return InvalidArg("ask", "%s has the user pick, which pick asks for: pass pick", c.Name)
 	case o.yes != "" || o.confirmed:
 		return InvalidArg("ask", "ask opens the dialog, where the user answers: leave out yes")
 	case uctx.FromWindow(), uctx.ByUser():
@@ -190,6 +201,33 @@ func mayAsk(c Command, uctx Context, o invokeOptions) error {
 			"ask opens %s, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits. A plugin's backend gives the arguments", c.Dialog.Name))
 	}
 	return Failed(pageapi.Errorf(pageapi.Unavailable, "ask opens %s, which only the app, the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name))
+}
+
+// mayPick refuses a call with pick that the command or the caller does not take, before anything
+// is read for it. Only who waits for the user's pick may ask for one: not the window, which opens
+// the picker itself, and not a thread, which reads the lists.
+func mayPick(c Command, uctx Context, o invokeOptions) error {
+	switch {
+	case c.Dialog == nil || !c.Dialog.Pick:
+		return InvalidArg("pick", "%s has no picker in the app: thread.goto, file.goto and pr.goto have one", c.Name)
+	case o.ask:
+		return InvalidArg("pick", "pick answers with what the user picks, and ask opens a dialog: pass one")
+	case o.yes != "" || o.confirmed:
+		return InvalidArg("pick", "pick has the user pick: leave out yes")
+	case uctx.FromWindow():
+		return InvalidArg("pick", "the window opens %s itself: leave out pick", c.Dialog.Name)
+	case uctx.ByUser():
+		return nil
+	case uctx.Agent:
+		return Failed(pageapi.Errorf(pageapi.Unavailable, "a thread does not have the user pick in %s: read the list it would show, or ask the user", c.Dialog.Name))
+	case uctx.Origin == OriginPage || uctx.Origin == OriginPlugin:
+		if uctx.AfterClick {
+			return nil
+		}
+		return Failed(pageapi.Errorf(pageapi.Gesture,
+			"pick opens %s, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits", c.Dialog.Name))
+	}
+	return Failed(pageapi.Errorf(pageapi.Unavailable, "pick opens %s, which only the user's own terminal, a plugin's view and a trusted page do", c.Dialog.Name))
 }
 
 // openDialog is a call with ask: the window and a thread open the dialog and go on, anybody else
@@ -266,6 +304,10 @@ func couldNotShow(dlg *AppDialog, why string) error {
 
 // busyError is the window's answer that the user has dlg open already, which it leaves as it is.
 func busyError(dlg *AppDialog) error {
+	if dlg.Pick {
+		// A picker is busy while the user has the palette open for anything of theirs.
+		return Failed(pageapi.Errorf(pageapi.TooMany, "the user has the palette open, which the app leaves as it is: pick again once they are done with it"))
+	}
 	return Failed(pageapi.Errorf(pageapi.TooMany, "the user has %s open already, which the app leaves as it is: ask again once they are done with it", dlg.Name))
 }
 
@@ -356,7 +398,7 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	case ans.Value.Result != nil:
 		return *ans.Value.Result, nil
 	case dlg.Resolve != nil && ans.Value.Value != "":
-		return dlg.Resolve(ctx, ans.Value.Value)
+		return dlg.Resolve(ctx, params, ans.Value.Value)
 	}
 	return Result{}, couldNotShow(dlg, "")
 }
@@ -379,6 +421,9 @@ func (dlg *AppDialog) typed(params map[string]string) bool {
 // pageGone is the refusal of an answer to a Guarded dialog whose page went or changed, or that
 // the daemon no longer waits for: the same words for each, since the window cannot tell them apart.
 func pageGone(dlg *AppDialog, why error) error {
+	if dlg.Pick {
+		return Failed(pageapi.Errorf(pageapi.Unavailable, "the page that asked for %s has gone or changed before the user picked, so it was told nothing: %w", dlg.Name, why))
+	}
 	return Failed(pageapi.Errorf(pageapi.Unavailable, "the page that asked for %s has gone or changed before the user answered, so nothing ran: %w", dlg.Name, why))
 }
 
@@ -484,18 +529,8 @@ func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool,
 // the dialog was up closes it, and nothing runs.
 func (r *Registry) runFromDialog(ctx context.Context, c Command, eff Context, args Args, id, window string) (Result, error) {
 	waits := r.appDialogs().Waits
-	if g, ok := r.guards.Load(id); ok {
-		g := g.(guard)
-		if err := g.still(); err != nil {
-			err = pageGone(c.Dialog, err)
-			// Answered ends the dialog for its caller. One with a field stays on the window with
-			// the error, which keeps what the user typed; one without closes.
-			_ = waits.Answered(id, window, windowdialog.Answer[DialogAnswer]{Value: DialogAnswer{Refused: err}})
-			if !g.typed {
-				r.appDialogs().Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window}))
-			}
-			return Result{}, err
-		}
+	if err := r.stillThere(c.Dialog, id, window); err != nil {
+		return Result{}, err
 	}
 	_ = waits.Started(id, window, true)
 	res, err := c.Run(ctx, eff, args)
@@ -510,6 +545,27 @@ func (r *Registry) runFromDialog(ctx context.Context, c Command, eff Context, ar
 	// A caller that went no longer hears it: what the dialog did is done all the same.
 	_ = waits.Answered(id, window, windowdialog.Answer[DialogAnswer]{Value: DialogAnswer{Result: &answered}})
 	return res, nil
+}
+
+// stillThere checks the page that waits for the Guarded dialog id at the user's answer: a run of
+// its command, or what the user made or picked there. One that went or changed ends the dialog
+// with the refusal, which its caller hears too. One with a field stays on the window with the
+// error, which keeps what the user typed; one without closes.
+func (r *Registry) stillThere(dlg *AppDialog, id, window string) error {
+	g, ok := r.guards.Load(id)
+	if !ok {
+		return nil
+	}
+	err := g.(guard).still()
+	if err == nil {
+		return nil
+	}
+	err = pageGone(dlg, err)
+	_ = r.appDialogs().Waits.Answered(id, window, windowdialog.Answer[DialogAnswer]{Value: DialogAnswer{Refused: err}})
+	if !g.(guard).typed {
+		r.appDialogs().Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window}))
+	}
+	return err
 }
 
 // RegisterDialogAnswers registers dialog.answered, the window's answer to a dialog that ask opened.
@@ -571,6 +627,9 @@ func (r *Registry) dialogAnswered() Command {
 				}
 				if strings.TrimSpace(a.String("value")) == "" {
 					return Result{}, InvalidArg("value", "done names what the dialog made")
+				}
+				if err := r.stillThere(c.Dialog, id, window); err != nil {
+					return Result{}, err
 				}
 				ans.Value.Value = a.String("value")
 			}

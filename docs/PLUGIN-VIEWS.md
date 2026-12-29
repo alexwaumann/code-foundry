@@ -292,8 +292,15 @@ that work goes on and the call is `running`. Past its wait such a dialog is not 
 
 A new thread has the composer for this (`composer.open`), which waits for nobody.
 
-**`pick` gives the caller what the user picked (settled, not built).** `thread.goto`, `file.goto` and `pr.goto` open what is
-picked. With `pick` they open nothing, and answer with it, or `declined`.
+**`pick` gives the caller what the user picked.** `thread.goto`, `file.goto` and `pr.goto` open what is picked. With `pick`
+they open nothing: the window shows the same page, with a chip that names what is picked and for whom ("Pick a thread for
+Page "a.html""), and Enter picks. The call answers with the thread, the pull request or the file as the daemon has them, or
+`declined` when the user closes the page. The caller learns only what the user picked, never the list. The same callers
+may pick as may ask, a thread not: it reads the list itself. A user who has the palette open, for anything, keeps it, and
+the caller hears `too-many`. The pick is Guarded: when the page goes or changes, or nobody picks in time, the picker closes
+and the caller is told nothing of a pick. It leaves no trace in the user's own use of the page: no recent file, no query
+kept. The window's own pick (stores/gotoPick.ts `pickPullRequest`) opens Go to Pull Request with sections and dimmed rows
+that say why, for the palette's Merge and Review.
 
 **Picking a pull request in the palette (settled).** To merge or review, the user has to be sure which pull request it is.
 
@@ -515,7 +522,7 @@ their originals are gone. The Projects pages still draw their original unless th
 | 1 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437). Every area on its 1.0.0 names: window (#1443), pull requests (#1448), Ember, search and memory (#1450), app (#1456, #1457), artifacts and plugins (#1461), projects (#1463), files (#1465, #1469), threads (#1455, #1470, #1471). Each read a command of its own (#1475), and `command.list` in place of `plugin.menu`, `data.*` and `daemon.capabilities` (#1481) | – |
 | 1 | Requests | Command lines and actions (#1444). Terminal reads and output files (#1447). Plugin and skill installs, and Code Foundry's own folder (#1451). Private files, and a socket call taken for the process that makes it (#1460). What speaks for the user, the settings that name a program, and permission modes (#1476). Updates, setup scripts, and whose yes counts (#1478). The threads that a sandboxed thread starts (#1479). A call whose question cannot be worked out is refused (#1484). Cards that show all that a yes carries out, and a question put again when its answer would lose newer unsaved text (#1489) | – |
 | 1 | Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser (#1446). The move of the pages (#1453). Ember's artifacts kept to Ember and the user (#1490). The tag in the composer (#1492). Files beside a page in an earlier version (#1493) | The UI |
-| 1 | Dialogs | Which there are and what they do (section 7). `ask`, for twelve actions (#1701, #1703, #1708), which the built-in views use. The app's merge dialog, with Merge when ready, and its review dialog, from the palette for the pull request in front and with `ask` | `ask` on the rest, and `pick`. These do not wait for the prototype |
+| 1 | Dialogs | Which there are and what they do (section 7). `ask`, for twelve actions (#1701, #1703, #1708), which the built-in views use. The app's merge dialog, with Merge when ready, and its review dialog, from the palette for the pull request in front and with `ask`. `pick` on the three switchers | `ask` on the rest, and the palette's pick of a pull request to merge or review. These do not wait for the prototype |
 | 2 | The daemon decides | What a pull request needs from the user (#1501), whether it can merge (#1504) and which thread gets a task (#1510). `diff.get` and `diff.file` for a pull request too (#1499). The daemon holds unsaved text (#1516) and answers a thread's request to edit a file (#1556). Quotes and files staged for any thread (#1503). What each thread needs the user for (#1496), and `thread.next` (#1494). Online or not (#1488, #1498) | The gaps of section 9 that wait for 1.0.0 or later |
 | 2 | Actions from a view | Every public action from a plugin's view: projects, worktrees, Git and actions (#1506), pull requests (#1511), threads (#1514), the window (#1519), data (#1522), plugins, terminals, pages and the app (#1536). A page waits as long as an action takes (#1529), and a view hands in its text without a click (#1535). A page's acts, of either kind, on `Command.Invoke`, with one way of asking the user (#1591, #1596, #1603, #1608), and their reply says how far the page's watches must be (#1604). An HTML page opens a plugin's view (#1600) | – |
 | 3 | Built-ins | A built-in view stays on and stands in for a plugin that is off, failed or removed (#1544). A test holds the built-ins to public names (#1538). A built-in is its view, with no show command of its own (#1571), takes once what the window kept for the original (#1573), and keeps a shown file's grant (#1564) | An entry in the map for each view, after its trial |

@@ -63,13 +63,17 @@ const maxConfirmStages = 3
 // pointer to --yes (exit 3). --yes never answers a second-stage confirmation (one with
 // args, e.g. deleting uncommitted work): the command's declined result stands when it
 // has one, else it fails pointing at the flag (--force) to pass on purpose.
-func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, vals map[string]string, yes, ask bool) (*v1.InvokeCommandResponse, error) {
+// opens is what a call opens in the app for the user to answer: the command's dialog (--ask) or
+// its picker (--pick).
+type opens struct{ ask, pick bool }
+
+func (cl *cli) invoke(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, vals map[string]string, yes bool, in opens) (*v1.InvokeCommandResponse, error) {
 	c, err := cl.daemon(ctx)
 	if err != nil {
 		return nil, err
 	}
 	name := cmd.GetName()
-	req := &v1.InvokeCommandRequest{Name: name, Context: uctx, Args: vals, Confirmed: yes, Ask: ask}
+	req := &v1.InvokeCommandRequest{Name: name, Context: uctx, Args: vals, Confirmed: yes, Ask: in.ask, Pick: in.pick}
 	var stdin *bufio.Reader
 	for stage := 0; ; stage++ {
 		res, err := c.Command.Invoke(ctx, connect.NewRequest(req))

@@ -601,7 +601,10 @@ type Command struct {
 	AnswersForUser bool `protobuf:"varint,16,opt,name=answers_for_user,json=answersForUser,proto3" json:"answers_for_user,omitempty"`
 	// It has a dialog in the app, which a call with ask opens (InvokeCommandRequest.ask). The
 	// command's own call from a key or the palette of the window opens it.
-	Dialog        bool `protobuf:"varint,17,opt,name=dialog,proto3" json:"dialog,omitempty"`
+	Dialog bool `protobuf:"varint,17,opt,name=dialog,proto3" json:"dialog,omitempty"`
+	// It has a picker in the app, where a call with pick has the user pick one thing
+	// (InvokeCommandRequest.pick): the answer names it, and nothing opens.
+	Pick          bool `protobuf:"varint,18,opt,name=pick,proto3" json:"pick,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -755,6 +758,13 @@ func (x *Command) GetDialog() bool {
 	return false
 }
 
+func (x *Command) GetPick() bool {
+	if x != nil {
+		return x.Pick
+	}
+	return false
+}
+
 type ListCommandsRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Context            *UiContext             `protobuf:"bytes,1,opt,name=context,proto3" json:"context,omitempty"`
@@ -893,7 +903,10 @@ type InvokeCommandRequest struct {
 	// Open the command's dialog in the app (Command.dialog) with what args give filled in, and
 	// answer with what the user did there: the action's own result, or a declined failure when they
 	// closed it. The window and a thread go on at once; anybody else waits. Not with confirmed or yes.
-	Ask           bool `protobuf:"varint,12,opt,name=ask,proto3" json:"ask,omitempty"`
+	Ask bool `protobuf:"varint,12,opt,name=ask,proto3" json:"ask,omitempty"`
+	// Have the user pick one thing in the command's picker (Command.pick), and answer with it, or
+	// with a declined failure when they close it. Nothing opens. Not with ask, confirmed or yes.
+	Pick          bool `protobuf:"varint,13,opt,name=pick,proto3" json:"pick,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1008,6 +1021,13 @@ func (x *InvokeCommandRequest) GetSettle() string {
 func (x *InvokeCommandRequest) GetAsk() bool {
 	if x != nil {
 		return x.Ask
+	}
+	return false
+}
+
+func (x *InvokeCommandRequest) GetPick() bool {
+	if x != nil {
+		return x.Pick
 	}
 	return false
 }
@@ -1569,7 +1589,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03ask\x18\t \x03(\tR\x03ask\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb4\x04\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1589,12 +1609,13 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03ask\x18\x0e \x03(\tR\x03ask\x12\x14\n" +
 	"\x05watch\x18\x0f \x01(\bR\x05watch\x12(\n" +
 	"\x10answers_for_user\x18\x10 \x01(\bR\x0eanswersForUser\x12\x16\n" +
-	"\x06dialog\x18\x11 \x01(\bR\x06dialog\"{\n" +
+	"\x06dialog\x18\x11 \x01(\bR\x06dialog\x12\x12\n" +
+	"\x04pick\x18\x12 \x01(\bR\x04pick\"{\n" +
 	"\x13ListCommandsRequest\x123\n" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xe6\x03\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xfa\x03\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1608,7 +1629,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06answer\x18\n" +
 	" \x01(\v2\x1a.codefoundry.v1.PageAnswerR\x06answer\x12\x16\n" +
 	"\x06settle\x18\v \x01(\tR\x06settle\x12\x10\n" +
-	"\x03ask\x18\f \x01(\bR\x03ask\x1a7\n" +
+	"\x03ask\x18\f \x01(\bR\x03ask\x12\x12\n" +
+	"\x04pick\x18\r \x01(\bR\x04pick\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +

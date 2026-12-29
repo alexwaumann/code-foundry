@@ -7,7 +7,7 @@
  *   cf.read(name, args?, opts?)      a read of the app; opts {signal, select}
  *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops
  *                                    it; opts {select}
- *   cf.invoke(name, args?, opts?)    an action or a navigation; opts {signal, yes, ask}
+ *   cf.invoke(name, args?, opts?)    an action or a navigation; opts {signal, yes, ask, pick}
  *   cf.fetch(url, init?)             an HTTP request that the app makes: no CORS; init {method,
  *                                    headers, body, timeout, signal}
  *   cf.run(verb, flags?, opts?)      a plugin's own command (plugin.<name>.<command>), from a click;
@@ -324,6 +324,7 @@
     var msg = { type: "cf:invoke", id: "", name: name, args: call.args };
     if (options.yes === true) msg.yes = true;
     if (options.ask === true) msg.ask = true;
+    if (options.pick === true) msg.pick = true;
     return atApp(msg, {
       label: name, timeout: calls.invokeMs(name), signal: options.signal, acts: true,
       refusal: function () { return !gesture && known(readyMsg.actions, name) ? needsGesture(name) : null; },

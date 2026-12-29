@@ -113,6 +113,8 @@ type invokeOptions struct {
 	allowed bool
 	// ask: the call opens the command's dialog in the app (Ask).
 	ask bool
+	// pick: the call has the user pick in the command's picker, and answers with what they picked (Pick).
+	pick bool
 }
 
 // Confirmed marks the call as confirmed by the user, so commands with Confirm run.

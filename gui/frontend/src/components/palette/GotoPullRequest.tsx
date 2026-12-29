@@ -4,9 +4,10 @@ import { useNow } from "@/lib/clock";
 import { gotoPullRequests, prRowStatus, rankShape, repoLabels, type GotoPrHit } from "@/lib/gotoPullRequest";
 import { knownTitle, type KnownPr } from "@/lib/knownPrs";
 import { openGotoPullRequest, usePrStatusViewer } from "@/stores/gotoPullRequest";
+import { pickRow, useGotoPickStore, type PullRequestSections } from "@/stores/gotoPick";
 import { useKnownPullRequests, useReadUntitled } from "@/stores/knownPrs";
 import { useUiStore } from "@/stores/ui";
-import { GotoList, GotoRow, MatchedText } from "./GotoList";
+import { GotoList, GotoRow, MatchedText, PickLead } from "./GotoList";
 
 /**
  * One pull request: its state icon in its state's colour, `#N` muted, the title with the
@@ -14,7 +15,7 @@ import { GotoList, GotoRow, MatchedText } from "./GotoList";
  * the Pull Requests page's words (lib/gotoPullRequest prRowStatus). One nothing has read yet
  * shows its number and repository only.
  */
-const PrItem = memo(function PrItem({ k, match, repo, status }: { k: KnownPr; match: readonly [number, number] | null; repo: string; status: string | null }) {
+const PrItem = memo(function PrItem({ k, match, repo, status, reason = "" }: { k: KnownPr; match: readonly [number, number] | null; repo: string; status: string | null; reason?: string }) {
   const title = knownTitle(k);
   return (
     <GotoRow
@@ -28,9 +29,20 @@ const PrItem = memo(function PrItem({ k, match, repo, status }: { k: KnownPr; ma
         </>
       }
       meta={status === null ? repo : `${repo} · ${status}`}
+      dimmed={reason || false}
     />
   );
 });
+
+/** hits in the order of their sections' titles, each section as ranked; those in none last. */
+function inSections(hits: readonly GotoPrHit[], sections: PullRequestSections | undefined): readonly GotoPrHit[] {
+  if (!sections) return hits;
+  const at = (h: GotoPrHit) => {
+    const i = sections.titles.indexOf(sections.of(h.known));
+    return i < 0 ? sections.titles.length : i;
+  };
+  return hits.map((h, i) => ({ h, i, s: at(h) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.h);
+}
 
 /** Reads the detail of the rows on screen that have no title yet (stores/knownPrs useReadUntitled), within its caps. */
 function ReadUntitled({ rows }: { rows: readonly KnownPr[] }) {
@@ -64,7 +76,10 @@ export function GotoPullRequest() {
   const shape = rankShape(list);
   // oxlint-disable-next-line react/exhaustive-deps -- shape is the trigger: the list as it is then is ranked.
   const ranked = useMemo(() => list, [shape]);
-  const hits = useMemo(() => gotoPullRequests(ranked, query), [ranked, query]);
+  // A pick's sections (stores/gotoPick): its rows in their sections' order, each as ranked.
+  const pick = useGotoPickStore((s) => s.pick);
+  const sections = pick?.sections;
+  const hits = useMemo(() => inSections(gotoPullRequests(ranked, query), sections), [ranked, query, sections]);
   const live = useMemo(() => new Map(list.map((k) => [k.key, k])), [list]);
   const repos = useMemo(() => repoLabels(ranked.map((k) => k.slug)), [ranked]);
   const viewer = usePrStatusViewer();
@@ -86,10 +101,11 @@ export function GotoPullRequest() {
       keyOf={(h) => h.known.key}
       renderItem={(h) => {
         const k = live.get(h.known.key) ?? h.known;
-        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, now)} />;
+        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, now)} reason={pick?.reason?.(k) ?? ""} />;
       }}
       onOpen={(h) => {
-        openGotoPullRequest(h.known.slug, h.known.number);
+        if (pick) pickRow(`${h.known.slug}#${String(h.known.number)}`);
+        else openGotoPullRequest(h.known.slug, h.known.number);
       }}
       query={query}
       onQueryChange={setQuery}
@@ -97,6 +113,8 @@ export function GotoPullRequest() {
       label="Go to a pull request"
       empty={empty}
       {...(fromCommands ? { lead: LEAD, back } : {})}
+      {...(pick && { lead: <PickLead kind="pull request" caller={pick.caller} />, enter: "pick" })}
+      {...(sections && { groupOf: (h: GotoPrHit) => sections.of(h.known) })}
       onScreen={(shown) => <ReadUntitled rows={shown.map((h) => live.get(h.known.key) ?? h.known)} />}
     />
   );

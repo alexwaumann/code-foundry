@@ -52,7 +52,7 @@ import { Hub } from "./hub";
 import { MockClients } from "./clients";
 import { SidebarOrders } from "./sidebarOrders";
 import { MockWindowDialogs, type SaveDialogAnswer } from "./windowDialogs";
-import { mayAsk, openDialog, runFromDialog, type DialogAnswer } from "./appDialogs";
+import { mayAsk, mayPick, openDialog, runFromDialog, type DialogAnswer } from "./appDialogs";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -6694,6 +6694,7 @@ export class World {
       confirmed: answer === true,
       ...(answer === "yes" && { yes: true }),
       ...(answer === "ask" && { ask: true }),
+      ...(answer === "pick" && { pick: true }),
       at: new Date().toISOString(),
     });
     if (!entry) {
@@ -6705,10 +6706,12 @@ export class World {
     const decl = declaredCommand(name) ?? entry.declared;
     const window = !fromRpc || fromWindow(ctx);
     // Ask: the dialog asks the user, so nothing is confirmed and what is left out is no error.
-    const ask = answer === "ask";
+    const ask = answer === "ask" || answer === "pick";
     if (ask) {
+      const asking: CallContext = { ...(ctx ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "", fromUser: !fromRpc || fromUser(ctx, ctx?.activeThreadId ?? ""), ...(afterClick(ctx) && { afterClick: true }) };
+      if (answer === "pick") mayPick(name, asking);
+      else mayAsk(name, asking, false);
       answer = false;
-      mayAsk(name, { ...(ctx ?? create(UiContextSchema)), callerThreadId: ctx?.activeThreadId ?? "", fromUser: !fromRpc || fromUser(ctx, ctx?.activeThreadId ?? ""), ...(afterClick(ctx) && { afterClick: true }) }, false);
     }
     const refusal = internalRefusal(name, decl);
     if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal);

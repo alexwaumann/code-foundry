@@ -182,8 +182,8 @@
     const wrong = common.wrongOptions(options);
     return wrong ? Promise.resolve(wrong) : run();
   }
-  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
-  function call(type, command, args, signal, { yes, ask, select } = {}) {
+  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, pick?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  function call(type, command, args, signal, { yes, ask, pick, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     if (signal?.aborted) return Promise.resolve(common.cancelled());
@@ -298,7 +298,7 @@
         // What the page does may change what came with the mount: a read changes nothing.
         if (!read && (primed.size || priming.size || primedReads.size)) forgetPrimed();
         try {
-          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(ask && { ask }), ...(select !== undefined && { select }) });
+          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(ask && { ask }), ...(pick && { pick }), ...(select !== undefined && { select }) });
         } catch {
           finish(failure("invalid", "these arguments cannot be sent"));
         }
@@ -960,10 +960,10 @@
     invoke(name, given, options) {
       const { args, failure: wrong } = common.checked(name, given, options, common.invokeArgs(name));
       if (wrong) return Promise.resolve(refused(name, wrong));
-      if (options?.ask !== true) return call("invoke", name, args, options?.signal, { yes: options?.yes === true });
-      // With ask the app's dialog has the keyboard while the call waits, and gives it back as for dialogs.open.
+      if (options?.ask !== true && options?.pick !== true) return call("invoke", name, args, options?.signal, { yes: options?.yes === true });
+      // With ask or pick the app's dialog or picker has the keyboard while the call waits, and gives it back as for dialogs.open.
       const opener = pressedOn;
-      return call("invoke", name, args, options.signal, { yes: options.yes === true, ask: true }).then((result) => {
+      return call("invoke", name, args, options.signal, { yes: options.yes === true, ask: options.ask === true, pick: options.pick === true }).then((result) => {
         giveBack(opener);
         return result;
       });

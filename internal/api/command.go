@@ -119,7 +119,7 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 	var res *v1.InvokeCommandResponse
 	switch {
 	case q.GetAnswer() != nil:
-		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetGesture() {
+		if q.GetName() != "" || len(q.GetArgs()) > 0 || q.GetArgsJson() != "" || len(q.GetSelect()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetGesture() {
 			return nil, errPageAnswer
 		}
 		res, err = h.pageReads.answerPage(ctx, doc, mounted, q.GetAnswer(), q.GetSettle())
@@ -131,9 +131,9 @@ func (h *Command) invokePage(ctx context.Context, q *v1.InvokeCommandRequest) (*
 		if thread != "" && mounted != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a plugin's page acts in its own context, which names its thread"))
 		}
-		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, plugin.Upfront{Yes: q.GetYes(), Ask: q.GetAsk()}, q.GetSettle())
+		res, err = h.pageReads.actPage(ctx, doc, mounted, q.GetPage().GetHtml().GetViewId(), q.GetName(), q.GetArgsJson(), thread, plugin.Upfront{Yes: q.GetYes(), Ask: q.GetAsk(), Pick: q.GetPick()}, q.GetSettle())
 	default:
-		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetSettle() != "" {
+		if len(q.GetArgs()) > 0 || q.GetContext() != nil || q.GetConfirmed() || q.GetYes() || q.GetAsk() || q.GetPick() || q.GetSettle() != "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a page's read takes its arguments in args_json and its context from its page, settles nothing and opens no dialog"))
 		}
 		var data string
@@ -339,6 +339,9 @@ func answers(uctx command.Context, req *v1.InvokeCommandRequest) []command.Invok
 	if req.GetAsk() {
 		opts = append(opts, command.Ask())
 	}
+	if req.GetPick() {
+		opts = append(opts, command.Pick())
+	}
 	return opts
 }
 
@@ -451,7 +454,8 @@ func commandToProto(c command.Listed) *v1.Command {
 		NoIndex:              c.NoIndex,
 		Internal:             c.Internal != command.Public,
 		AnswersForUser:       c.AnswersForUser,
-		Dialog:               c.Dialog != nil,
+		Dialog:               c.Dialog != nil && !c.Dialog.Pick,
+		Pick:                 c.Dialog != nil && c.Dialog.Pick,
 		Rows:                 rows,
 		Ask:                  ask,
 		Watch:                c.Watches(),

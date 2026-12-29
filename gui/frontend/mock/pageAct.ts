@@ -114,14 +114,14 @@ export function pageActs(world: World) {
     },
     /** A plugin's page's act, as the caller that the plugin store says it is: in its mount's context. A refusal is
      * a rejection, as the RPC's is. */
-    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; settle?: string }, signal: AbortSignal): Promise<Response> {
+    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; pick?: boolean; settle?: string }, signal: AbortSignal): Promise<Response> {
       if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin, req.ask ?? false);
       // The window's page act comes after the page's click (pageGesture).
       // The app's dialog that an ask opens goes with the mount, which is checked again at the answer.
       const dialogCaller = { name: plugin, still: caller.check };
-      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes));
+      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes, req.pick ?? false));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
       return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
@@ -148,11 +148,11 @@ export function pageActs(world: World) {
       if (command) {
         const given = pageCommandArgs(req.name, req.argsJson);
         args = given;
-        run = pluginCommand(world, req.name, given, thread, upfront(req.name, req.ask, req.yes));
+        run = pluginCommand(world, req.name, given, thread, upfront(req.name, req.ask, req.yes, req.pick));
       } else {
         const checked = checkedArgs(req.name, req.argsJson, undefined, undefined, req.ask);
         args = checked;
-        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true, dialogCaller }, upfront(req.name, req.ask, req.yes));
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true, dialogCaller }, upfront(req.name, req.ask, req.yes, req.pick));
       }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());

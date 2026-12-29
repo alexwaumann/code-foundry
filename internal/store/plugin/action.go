@@ -417,6 +417,8 @@ type actionCaller struct {
 	yes bool
 	// ask: the page opens the command's dialog in the app (command.Ask).
 	ask bool
+	// pick: the page has the user pick in the command's picker (command.Pick).
+	pick bool
 	// reask: a yes that no longer covers what the command would ask now is a new question, and
 	// not the command's refusal. Only the page acts of CommandService.Invoke ask again; the
 	// window's older ways of a page's act take the refusal.

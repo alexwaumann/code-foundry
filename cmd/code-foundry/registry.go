@@ -364,6 +364,10 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	if cmd.GetDialog() {
 		fs.BoolVar(ask, "ask", false, "open its dialog in the app, with what you give filled in, and wait for the user there")
 	}
+	pick := new(bool)
+	if cmd.GetPick() {
+		fs.BoolVar(pick, "pick", false, "have the user pick one in the app, and print what they picked; nothing opens")
+	}
 	cf := cl.addContextFlags(fs)
 	words, err := cl.parseWithPositionals(fs, rest)
 	if errors.Is(err, errHelp) {
@@ -461,7 +465,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		return present(ctx, cl, c, uctx, vals, cl.asJSON)
 	}
 	start := time.Now()
-	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes, *ask)
+	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes, opens{ask: *ask, pick: *pick})
 	if errors.Is(err, errConnLost) {
 		res, err = cl.rewait(ctx, cmd, uctx, vals, start, err)
 	}

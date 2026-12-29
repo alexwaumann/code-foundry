@@ -1265,6 +1265,7 @@
         "items.confirm",
         "items.asks",
         "items.dialog",
+        "items.pick",
         "items.internal",
         "items.description",
         "items.args",
@@ -3957,7 +3958,8 @@
       "title": "Go to File…",
       "kind": "action",
       "category": "View",
-      "description": "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with --text, by what is in it, at the line.",
+      "pick": true,
+      "description": "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with --text, by what is in it, at the line. With --pick, from a page or a view, it opens nothing: the user picks a file by name in the checkouts of its thread, and it answers with that file.",
       "args": [
         {
           "name": "query",
@@ -3974,7 +3976,10 @@
         }
       ],
       "result": [
-        "windows"
+        "windows",
+        "file",
+        "file.path",
+        "file.worktree"
       ]
     },
     {
@@ -8191,10 +8196,15 @@
       "title": "Go to Pull Request",
       "kind": "action",
       "category": "View",
-      "description": "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",
+      "pick": true,
+      "description": "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. With --pick it opens nothing: the user picks one in the app, and it answers with that pull request.",
       "args": [],
       "result": [
-        "windows"
+        "windows",
+        "pullRequest",
+        "pullRequest.repo",
+        "pullRequest.number",
+        "pullRequest.title"
       ]
     },
     {
@@ -12984,7 +12994,8 @@
       "title": "Go to Thread",
       "kind": "action",
       "category": "View",
-      "description": "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
+      "pick": true,
+      "description": "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. With --pick it opens nothing: the user picks a thread by name in the app, and it answers with that thread.",
       "args": [
         {
           "name": "query",
@@ -13007,7 +13018,10 @@
         }
       ],
       "result": [
-        "windows"
+        "windows",
+        "thread",
+        "thread.id",
+        "thread.name"
       ]
     },
     {

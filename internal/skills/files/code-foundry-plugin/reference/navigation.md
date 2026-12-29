@@ -326,12 +326,30 @@ side.onclick = () => cfView.invoke("tab.move", { tab: tabId, beside: space.focus
 | "pane.focus", "pane.move", "pane.resize", "pane.collapse", "pane.close" | Focus a pane or its neighbour, move it, give it a share of its split, fold it to a rail, close it with its tabs. | The change |
 | "tab.focus", "tab.move", "tab.rename", "tab.close", "tab.reopen" | The same for one tab; "tab.reopen" brings back what the user closed last in a space. | The change |
 | "pane.fullscreen", "help.open" | One pane over the whole pane area; the guide or the keyboard shortcuts. | `{ windows }` |
-| "thread.goto", "pr.goto", "file.goto" | Open the app's own switcher; "thread.goto" and "file.goto" start it with a `query`. The user picks. | `{ windows }` |
+| "thread.goto", "pr.goto", "file.goto" | Open the app's own switcher; "thread.goto" and "file.goto" start it with a `query`. The user picks. With the option pick, nothing opens and the call answers with what the user picked (below). | `{ windows }`; with pick `{ thread }`, `{ pullRequest }` or `{ file }` |
 | "thread.next" | Go to the next thread of the sidebar, or with `among` the next waiting on the user or the last to finish. | `{ thread, popup, revision }` |
 | "settings.open", "theme.open" | The settings over every window, on a `page` or at a `setting`; the Themes page, or one `theme` in its editor (a curated one is copied first). | `{ windows }`; the theme opened |
 | "mcp.open" | A thread's MCP servers in a tab of their own: `thread`, and `focus` as for the other tabs. | Where the tab is |
 | "ember.open", "page.open" | Ember's chat in a tab, with `task` its Board beside it; an HTML page in a tab (`path`, `title`), or in the user's browser with `browser`. `focus` as for the other tabs. | `{ existing, focused }` |
 | "app.open" | The app's window, or brings it to the front. Only just after a click in the page. | null |
+
+### Let the user pick
+
+To have the user choose a thread, a pull request or a file of the page's thread, let them pick
+in the app's own switcher rather than drawing a list of your own:
+
+```js
+choose.onclick = async () => {
+  const r = await cfView.invoke("pr.goto", {}, { pick: true })
+  if (r.ok) show(r.data.pullRequest) // { repo, number, title }
+}
+```
+
+"thread.goto" answers `{ thread: { id, name } }` and "file.goto" `{ file: { path, worktree } }`,
+a file in the checkouts of the page's thread. Only a click or a key starts it. The page learns
+what the user picked and nothing of the list. `declined` means the user closed the switcher, and
+`too-many` that they had the palette open already: leave both be. `timeout` and `unavailable`
+mean that nothing was picked.
 
 The change is `{ revision, changed, spaceId, paneId, tabId, ... }`: `changed` is false when it
 was so already, and "layout.get" has the change from `revision` on. `{ windows }` counts the

@@ -199,7 +199,7 @@ export class ArtifactResources {
     // An invoke runs only after the user's press: the tab it opens with the focus takes the keyboard.
     const opened = invoke && opensTab(command) ? { opened: keyboardToOpened } : {};
     void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, ...(msg.ask === true && { ask: true }), threadId: this.asks.thread ?? "", before: () => pageActFirst(command, query.argsJson, this.asks.thread ?? ""), ...settle, ...opened }, signal,
+      ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, ...(msg.ask === true && { ask: true }), ...(msg.pick === true && { pick: true }), threadId: this.asks.thread ?? "", before: () => pageActFirst(command, query.argsJson, this.asks.thread ?? ""), ...settle, ...opened }, signal,
         (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
       : needsOpenPage(command)
         ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))

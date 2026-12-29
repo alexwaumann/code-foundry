@@ -226,3 +226,33 @@ it("the merge and review dialogs: what the call gives is filled in, the window's
   expect(await failure(ask("pr.review", click, { number: "139" }))).toMatchObject({ kind: "invalid" });
   stop();
 });
+
+// `pick` (dialog_pick_test.go): thread.goto, pr.goto and file.goto have the user pick in the
+// switcher, which opens nothing; the answer is the world's own record of what was picked.
+it("a pick answers with the record of what the user picked, and only the user and a click pick", async () => {
+  const { world, invoke, asked, answer, shown, stop } = fixture();
+  const pick = (name: string, ctx: UiContext, args: Record<string, string> = {}) => (async () => world.invoke(name, ctx, args, "pick", true))();
+  const t = [...world.threads.values()][0];
+  if (!t) throw new Error("no thread");
+  const call = pick("thread.goto", click);
+  const params = await asked("thread.goto");
+  expect(params).toEqual({ pick: "true", id: expect.any(String) as string, window: "w1" });
+  await answer(params, "done", t.id);
+  expect(json(await call)).toEqual({ windows: 0, thread: { id: t.id, name: t.name } });
+
+  const bad = pick("pr.goto", cli);
+  await answer(await asked("pr.goto"), "done", "acme-shop");
+  expect(await failure(bad)).toMatchObject({ kind: "invalid", message: expect.stringContaining("owner/name#number") as string });
+
+  shown.length = 0;
+  expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "unavailable", why: "gesture" });
+  expect(await failure(pick("thread.goto", windowAt))).toMatchObject({ kind: "invalid", message: expect.stringContaining("leave out pick") as string });
+  expect(await failure(pick("thread.goto", cli, { text: "true" }))).toMatchObject({ kind: "invalid", message: expect.stringContaining("picks by name") as string });
+  expect(await failure(pick("file.goto", cli))).toMatchObject({ kind: "unavailable", message: expect.stringContaining("no thread's checkouts") as string });
+  expect(await failure(pick("pr.open", cli))).toMatchObject({ kind: "invalid", message: expect.stringContaining("has no picker") as string });
+  expect(await failure((async () => world.invoke("pr.goto", cli, {}, "ask", true))())).toMatchObject({ kind: "invalid", message: expect.stringContaining("pass pick") as string });
+  expect(shown).toEqual([]);
+  // Without pick the switchers open as before, and say in how many windows.
+  expect(json(await invoke("pr.goto", click))).toEqual({ windows: 1 });
+  stop();
+});

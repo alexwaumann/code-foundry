@@ -52,7 +52,8 @@ func (r *Registry) Catalog(q CatalogQuery) ([]pageapi.Command, error) {
 		}
 		e := pageapi.Command{
 			Name: c.Name, Title: l.Title, Kind: "action", Category: c.Category, Watch: c.watches,
-			Confirm: c.Confirm != "", Asks: c.Asks != nil, Dialog: c.Dialog != nil, Internal: owners[c.Internal],
+			Confirm: c.Confirm != "", Asks: c.Asks != nil, Internal: owners[c.Internal],
+			Dialog: c.Dialog != nil && !c.Dialog.Pick, Pick: c.Dialog != nil && c.Dialog.Pick,
 		}
 		if c.ReadOnly {
 			e.Kind = "read"

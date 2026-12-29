@@ -868,7 +868,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
           // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
           : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal))
-          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }) }, controller.signal, asks?.signal, acts?.agreed, settle, opened);
+          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }), ...(!readOnly && msg.pick === true && { pick: true }) }, controller.signal, asks?.signal, acts?.agreed, settle, opened);
         void promise
           .then(async result => {
             if (call.navigates) preloadAnswered(command, result.ok);

@@ -1,6 +1,15 @@
 package command
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+
+	"connectrpc.com/connect"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
 
 // ViewThreadGoto is the ShowView name of thread.goto: the palette's Go to Thread page, an
 // action on per-window GUI state like ViewFileFind. Every window opens it over whatever it
@@ -21,12 +30,14 @@ const ViewSearch = "thread.goto.text"
 // thread.search.
 func (d ViewDeps) threadGotoCommand() Command {
 	return Command{
-		Name:  "thread.goto",
-		Page:  &PageAction{AfterClick: true},
-		JSON:  emitJSON,
-		Title: "Go to Thread",
+		Name:   "thread.goto",
+		Page:   &PageAction{AfterClick: true},
+		JSON:   reflect.TypeFor[pageapi.ThreadGotoResult](),
+		Dialog: d.threadPicker(),
+		Title:  "Go to Thread",
 		Description: "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), " +
-			"or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
+			"or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. " +
+			"With --pick it opens nothing: the user picks a thread by name in the app, and it answers with that thread.",
 		Category: "View",
 		Rows: []Row{{Args: map[string]string{"text": "true"}, Title: "Search Threads", Keybindings: []string{"cmd+shift+f"},
 			Description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match."}},
@@ -53,7 +64,54 @@ func (d ViewDeps) threadGotoCommand() Command {
 			if len(params) == 0 {
 				params = nil
 			}
-			return EmitTo(d.Emitter, showViewIntent(view, params)).CLIResult(uctx), nil
+			out := EmitTo(d.Emitter, showViewIntent(view, params)).CLIResult(uctx)
+			out.JSON = pageapi.ThreadGotoResult{Windows: out.JSON.(pageapi.ShownInWindows).Windows}
+			return out, nil
 		},
 	}
+}
+
+// threadPicker is thread.goto's picker: Go to Thread, where Enter picks the thread for the
+// caller (pick) and opens nothing. The window names the thread by its id, and the answer is the
+// thread as the daemon has it.
+func (d ViewDeps) threadPicker() *AppDialog {
+	dlg := &AppDialog{View: ViewThreadGoto, Name: "the Go to Thread picker", Guarded: true, Pick: true}
+	dlg.Params = func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+		if err := pickByName(a, dlg); err != nil {
+			return nil, err
+		}
+		return pickParams(a), nil
+	}
+	dlg.Resolve = func(ctx context.Context, _ map[string]string, id string) (Result, error) {
+		if d.Thread == nil {
+			return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("threads are not configured"))
+		}
+		t, err := d.Thread.Get(ctx, id, false)
+		if err != nil {
+			return Result{}, fmt.Errorf("the thread that the user picked, %s: %w", id, err)
+		}
+		picked := pageapi.PickedThread{ID: t.GetId(), Name: t.GetName()}
+		return Result{Message: "the user picked thread " + threadLabel(t), JSON: pageapi.ThreadGotoResult{Thread: &picked}}, nil
+	}
+	return dlg
+}
+
+// pickByName refuses, with pick, what the switcher has the user find by what is in it (text,
+// search): a pick takes the thing by its name.
+func pickByName(a Args, dlg *AppDialog) error {
+	for _, name := range []string{"text", "search"} {
+		if a.Given(name) {
+			return InvalidArg(name, "%s picks by name: leave out %s", dlg.Name, name)
+		}
+	}
+	return nil
+}
+
+// pickParams is a picker's params: the query it starts with, when the call gives one.
+func pickParams(a Args) map[string]string {
+	params := map[string]string{"pick": "true"}
+	if q := a.String("query"); q != "" {
+		params["query"] = q
+	}
+	return params
 }

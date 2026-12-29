@@ -26,8 +26,10 @@ export interface MockAppDialog {
   threads?: boolean;
   /** What the call gives as the dialog takes it; undefined: each argument given, as it came. */
   params?: (world: World, call: CallContext, values: Record<string, string>) => Record<string, string> | Promise<Record<string, string>>;
-  /** The answer for what dialog.answered --value names; undefined: the dialog ends with a run of its command. */
-  resolve?: (world: World, value: string) => Promise<InvokeOut>;
+  /** The answer for what dialog.answered --value names, with the params that opened it; undefined: the dialog ends with a run of its command. */
+  resolve?: (world: World, value: string, params: Record<string, string>) => Promise<InvokeOut>;
+  /** The command's picker, which pick opens in place of ask: the user's pick is the answer, and nothing opens (AppDialog.Pick). */
+  pick?: boolean;
   /**
    * Guarded: the page that asks is checked again at the user's answer, and the dialog ends when it
    * goes or the wait does; one with a field (typed) stays on the window, its answer refused.
@@ -41,7 +43,9 @@ const guards = new Map<string, { still: () => void; typed: boolean }>();
 
 /** pageGone: the refusal of an answer to a Guarded dialog whose page went or changed, or that nobody waits for. */
 const pageGone = (d: MockAppDialog, why: string) =>
-  failed("unavailable", `the page that asked for ${d.name} has gone or changed before the user answered, so nothing ran: ${why}`);
+  d.pick
+    ? failed("unavailable", `the page that asked for ${d.name} has gone or changed before the user picked, so it was told nothing: ${why}`)
+    : failed("unavailable", `the page that asked for ${d.name} has gone or changed before the user answered, so nothing ran: ${why}`);
 
 /**
  * How a dialog ended: the result of the run of its command, the value of dialog.answered done, or
@@ -75,6 +79,7 @@ const failed = (why: "unavailable" | "declined" | "too-many" | "timeout" | "runn
 export function mayAsk(name: string, call: CallContext, yes: boolean): void {
   const d = dialogs.get(name);
   if (!d) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  if (d.pick) throw new CommandError("invalid", `${name} has the user pick, which pick asks for: pass pick`);
   if (yes) throw new CommandError("invalid", "ask opens the dialog, where the user answers: leave out yes");
   if (fromWindow(call) || byUser(call)) return;
   if (call.origin === CallOrigin.PAGE || call.origin === CallOrigin.PLUGIN) {
@@ -89,29 +94,56 @@ export function mayAsk(name: string, call: CallContext, yes: boolean): void {
 }
 
 /**
- * The answer of a call that passes ask (InvokeCommandRequest.ask): "ask", or false without it.
- * With a yes too it is refused, after a command without a dialog (mayAsk's order).
+ * The answer of a call that passes ask (InvokeCommandRequest.ask) or pick (.pick): "ask", "pick",
+ * or false without either. With a yes too it is refused, after a command without a dialog or
+ * picker; pick is checked first, and says what is wrong with the two together (registry.go).
  */
-export function askAnswer(name: string, ask: boolean, yes: boolean): "ask" | false {
+export function askAnswer(name: string, ask: boolean, yes: boolean, pick = false): "ask" | "pick" | false {
+  const d = dialogs.get(name);
+  if (pick) {
+    if (!d?.pick) throw new CommandError("invalid", `${name} has no picker in the app: thread.goto, file.goto and pr.goto have one`);
+    if (ask) throw new CommandError("invalid", "pick answers with what the user picks, and ask opens a dialog: pass one");
+    if (yes) throw new CommandError("invalid", "pick has the user pick: leave out yes");
+    return "pick";
+  }
   if (!ask) return false;
-  if (!dialogs.has(name)) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  if (!d) throw new CommandError("invalid", `${name} has no dialog in the app: give its arguments`);
+  if (d.pick) throw new CommandError("invalid", `${name} has the user pick, which pick asks for: pass pick`);
   if (yes) throw new CommandError("invalid", "ask opens the dialog, where the user answers: leave out yes");
   return "ask";
 }
 
 /**
- * What a page's act says up front (plugin.Upfront): its own yes (true), ask, or neither. Ask with a
- * yes is refused as for any caller.
+ * What a page's act says up front (plugin.Upfront): its own yes (true), ask, pick, or neither. Ask
+ * or pick with a yes is refused as for any caller.
  */
-export type Upfront = boolean | "ask";
+export type Upfront = boolean | "ask" | "pick";
 
-export function upfront(name: string, ask: boolean, yes: boolean): Upfront {
-  return askAnswer(name, ask, yes) || yes;
+export function upfront(name: string, ask: boolean, yes: boolean, pick = false): Upfront {
+  return askAnswer(name, ask, yes, pick) || yes;
 }
 
 /** The invoke answer of a page's act: the user's yes to its question, else what it said up front. */
-export function upfrontAnswer(yes: boolean, said: Upfront): boolean | "yes" | "ask" {
-  return yes || (said === "ask" ? "ask" : said && "yes");
+export function upfrontAnswer(yes: boolean, said: Upfront): boolean | "yes" | "ask" | "pick" {
+  return yes || (said === "ask" || said === "pick" ? said : said && "yes");
+}
+
+/**
+ * mayPick: who may have the user pick, after askAnswer's checks of the command: the user's own
+ * terminal, and a page or plugin's view after a click; not the window, which opens the picker
+ * itself, nor a thread, which reads the lists.
+ */
+export function mayPick(name: string, call: CallContext): void {
+  const d = dialogs.get(name);
+  if (!d?.pick) throw new CommandError("invalid", `${name} has no picker in the app: thread.goto, file.goto and pr.goto have one`);
+  if (fromWindow(call)) throw new CommandError("invalid", `the window opens ${d.name} itself: leave out pick`);
+  if (byUser(call)) return;
+  if (askingThread(call)) throw failed("unavailable", `a thread does not have the user pick in ${d.name}: read the list it would show, or ask the user`);
+  if (call.origin === CallOrigin.PAGE || call.origin === CallOrigin.PLUGIN) {
+    if (call.afterClick) return;
+    throw failed("gesture", `pick opens ${d.name}, which a page or a plugin's view does only from the user's click or key press: start it in the handler, before slow awaits`);
+  }
+  throw failed("unavailable", `pick opens ${d.name}, which only the user's own terminal, a plugin's view and a trusted page do`);
 }
 
 const isPublic = (arg: string) => arg !== "dialog" && arg !== "window";
@@ -135,7 +167,10 @@ export async function openDialog(world: World, name: string, call: CallContext, 
 /** couldNotShow: the window's answer that it could not show the dialog, for the reason it gives. */
 const couldNotShow = (d: MockAppDialog, why = "") => failed("unavailable", `the app's window could not show ${d.name}${why ? `: ${why}` : ""}`);
 
-const busyError = (d: MockAppDialog) => failed("too-many", `the user has ${d.name} open already, which the app leaves as it is: ask again once they are done with it`);
+const busyError = (d: MockAppDialog) =>
+  d.pick
+    ? failed("too-many", "the user has the palette open, which the app leaves as it is: pick again once they are done with it")
+    : failed("too-many", `the user has ${d.name} open already, which the app leaves as it is: ask again once they are done with it`);
 
 /** ackDialog: a thread's ask, which waits only for the window to say that it showed the dialog. */
 async function ackDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
@@ -224,7 +259,7 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
   if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
   if ("busy" in ans) throw busyError(d);
   if ("result" in ans) return ans.result;
-  if (d.resolve && "value" in ans) return d.resolve(world, ans.value);
+  if (d.resolve && "value" in ans) return d.resolve(world, ans.value, params);
   throw couldNotShow(d);
 }
 
@@ -243,17 +278,7 @@ export function runFromDialog(world: World, name: string, values: Record<string,
   if (!open && d.guarded) throw pageGone(d, "nothing waits for the answer");
   if (!open) return undefined;
   if (open.of !== name || open.window !== window) throw new CommandError("invalid", `no dialog of ${name} is open in that window`);
-  const guard = guards.get(id);
-  if (guard) {
-    try {
-      guard.still();
-    } catch (err) {
-      const refused = pageGone(d, err instanceof Error ? err.message : String(err));
-      world.appDialogs.answered(id, window, { refused });
-      if (!guard.typed) world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id, window } } } });
-      throw refused;
-    }
-  }
+  stillThere(world, d, id, window);
   world.appDialogs.started(id, window, true);
   return run().then(
     (out) => {
@@ -266,6 +291,24 @@ export function runFromDialog(world: World, name: string, values: Record<string,
       throw err;
     },
   );
+}
+
+/**
+ * stillThere (dialog.go): the page that waits for the Guarded dialog id is checked at the user's
+ * answer, a run of its command or what they made or picked there. One that went or changed ends
+ * the dialog with the refusal; one without a field closes.
+ */
+function stillThere(world: World, d: MockAppDialog, id: string, window: string): void {
+  const guard = guards.get(id);
+  if (!guard) return;
+  try {
+    guard.still();
+  } catch (err) {
+    const refused = pageGone(d, err instanceof Error ? err.message : String(err));
+    world.appDialogs.answered(id, window, { refused });
+    if (!guard.typed) world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id, window } } } });
+    throw refused;
+  }
 }
 
 /** dialog.answered: the window's answer to a dialog that a call with ask had it show, other than a run of its command. */
@@ -295,8 +338,10 @@ export function dialogAnswered(world: World): CommandEntry {
           return Promise.resolve({ message: "", resultJson: "" });
       }
       const of = open.of;
-      if (!dialogs.get(of)?.resolve) throw new CommandError("invalid", `the dialog of ${of} answers with its own run of ${of}`);
+      const d = dialogs.get(of);
+      if (!d?.resolve) throw new CommandError("invalid", `the dialog of ${of} answers with its own run of ${of}`);
       if (!(a.value ?? "").trim()) throw new CommandError("invalid", "done names what the dialog made");
+      stillThere(world, d, id, window);
       world.appDialogs.answered(id, window, { value: a.value ?? "" });
       return Promise.resolve({ message: "", resultJson: "" });
     },

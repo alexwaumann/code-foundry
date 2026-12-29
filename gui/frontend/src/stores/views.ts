@@ -18,6 +18,7 @@ import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
+import { paletteOpen, pickForCaller } from "./gotoPick";
 import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -168,6 +169,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       void answerSaveDialog(params);
       return true;
     case "file.goto":
+      if (params?.pick === "true") {
+        // file.goto with pick: the finder over the caller's thread, whose Enter answers the caller.
+        openAsked(params, paletteOpen, (asked) => pickForCaller("file", params, asked));
+        return true;
+      }
       // file.goto: the palette's file finder over the selected thread (nothing on a page), with --text in its Text mode.
       return presentFileFinder(params?.text === "true" ? "text" : "files", params?.query);
     case "thread.find":
@@ -195,9 +201,19 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // shows, on the agent search in `id` when it names one, else on `query`.
       return presentSearch(params?.id, params?.query);
     case "thread.goto":
+      if (params?.pick === "true") {
+        // thread.goto with pick: Go to Thread, whose Enter answers the caller. The user's palette,
+        // open for anything, is busy: a pick never takes it over.
+        openAsked(params, paletteOpen, (asked) => pickForCaller("thread", params, asked));
+        return true;
+      }
       // thread.goto: the palette's Go to Thread page, whatever the window shows.
       return presentGotoThread(params?.query);
     case "pr.goto":
+      if (params?.pick === "true") {
+        openAsked(params, paletteOpen, (asked) => pickForCaller("pull request", params, asked));
+        return true;
+      }
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
     case "project.add": {

@@ -5,9 +5,10 @@ import { useThreadPlace } from "@/components/thread/useThreadPlace";
 import { isSnoozed } from "@/lib/snooze";
 import { gotoMatch, gotoThreads, type GotoThreadHit } from "@/lib/gotoThread";
 import { gotoCandidatesNow, openGotoThread } from "@/stores/gotoThread";
+import { pickRow, useGotoPickStore } from "@/stores/gotoPick";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
-import { GotoList, GotoRow, MatchedText } from "./GotoList";
+import { GotoList, GotoRow, MatchedText, PickLead } from "./GotoList";
 
 /** What re-ranks the page, as one string: each thread's id, name, archived and snoozed. */
 function listedKey(s: ThreadsData): string {
@@ -62,6 +63,8 @@ export function GotoThread() {
   // oxlint-disable-next-line react/exhaustive-deps -- listed is the trigger: the getter reads the stores.
   const candidates = useMemo(() => gotoCandidatesNow(), [listed]);
   const hits = useMemo(() => gotoThreads(candidates, query), [candidates, query]);
+  // Enter picks the thread for whoever asked (stores/gotoPick), and opens nothing.
+  const pick = useGotoPickStore((s) => s.pick);
   return (
     <GotoList<GotoThreadHit>
       page="threads"
@@ -69,13 +72,15 @@ export function GotoThread() {
       keyOf={(h) => h.candidate.id}
       renderItem={(h) => <ThreadItem id={h.candidate.id} snoozed={h.candidate.snoozed} query={query} />}
       onOpen={(h) => {
-        openGotoThread(h.candidate.id);
+        if (pick) pickRow(h.candidate.id);
+        else openGotoThread(h.candidate.id);
       }}
       query={query}
       onQueryChange={setQuery}
       placeholder="Go to a thread…"
       label="Go to a thread"
       empty={query.trim() === "" ? "No threads yet." : "No threads match."}
+      {...(pick && { lead: <PickLead kind="thread" caller={pick.caller} />, enter: "pick" })}
     />
   );
 }

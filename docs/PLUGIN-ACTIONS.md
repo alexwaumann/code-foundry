@@ -52,8 +52,9 @@ when they differ, or **new** when nothing does it today.
   section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
   `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
   `thread.pr.link`, `pr.task`, `pr.merge` and `pr.review`.
-- `pick`, on `thread.goto`, `file.goto` and `pr.goto`, answers with what the user picked, or `declined`, and opens nothing
-  (settled, not built).
+- `pick`, on an action that the app has a picker for (`pick` in `command.list`: `thread.goto`, `file.goto` and `pr.goto`),
+  answers with what the user picked there, or `declined`, and opens nothing: `{thread: {id, name}}`,
+  `{pullRequest: {repo, number, title}}`, `{file: {path, worktree}}`. A file is picked in the checkouts of the page's thread.
 - Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
   `select`, and `watch` where it can be followed: they go by what its `json` reads.
 
