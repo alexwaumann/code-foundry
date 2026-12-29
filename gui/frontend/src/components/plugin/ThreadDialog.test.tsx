@@ -1,15 +1,14 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CONFIRM_ARM_MS } from "@/components/confirm/useArmed";
-import { useThreadPrompt, type ThreadRequest } from "./useThreadPrompt";
-import type { ThreadOutcome } from "./pageAction";
+import type { PrThreadIntent } from "@/stores/prThreadDialog";
 
 const services = vi.hoisted(() => {
   const fresh = { kind: "new", threadId: null, clones: "" };
   // A fix goes to a new thread, listed after the other thread that links the pull request.
   const tasks: { default: object; targets: object[] } = { default: fresh, targets: [{ kind: "other", threadId: "old", name: "Fix resize race" }, fresh] };
   return {
-    start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
+    start: vi.fn(), link: vi.fn(), task: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
     review: { state: "current", thread: { id: "old", name: "Current review" },
       default: { kind: "open", threadId: "old", name: "Current review" },
       targets: [{ kind: "open", threadId: "old", name: "Current review" }, fresh] },
@@ -21,7 +20,8 @@ const services = vi.hoisted(() => {
 vi.mock("@/stores/prThreads", () => ({ startPrThread: services.start }));
 vi.mock("@/stores/prPanel", () => ({ linkPullRequestToThread: services.link }));
 vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
-vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
+vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" }, viewerCanUpdate: true }), useViewerLogin: () => "aria" }));
 vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
 vi.mock("@/lib/pr/useTaskRouting", () => ({
@@ -35,96 +35,114 @@ vi.mock("@/lib/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: 
 vi.mock("@/lib/pr/useSpaceThreads", () => ({
   useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
 }));
-vi.mock("@/stores/threads", () => ({
-  useThreadsStore: (select: (s: unknown) => unknown) => select({ byId: { old: { name: "Linked" }, new: { name: "Another" } } }),
-}));
-const { default: ThreadDialog } = await import("./ThreadDialog");
+vi.mock("@/stores/threads", async (orig) => {
+  const state = { ...(await orig<typeof import("@/stores/threads")>()).useThreadsStore.getState(), byId: { old: { name: "Linked" }, new: { name: "Another" } } };
+  return { ...(await orig<typeof import("@/stores/threads")>()), useThreadsStore: Object.assign((select: (s: unknown) => unknown) => select(state), { getState: () => state, subscribe: () => () => {} }) };
+});
+const { PrThreadDialog } = await import("./ThreadDialog");
+const { closeAsked } = await import("@/stores/askedDialog");
+const { openPrThreadDialog, usePrThreadDialogStore } = await import("@/stores/prThreadDialog");
+const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 
 const pr = { slug: "org/repo", number: 2 };
 const ask = { caller: "Preview", pr, operation: "ask" } as const;
+const asked = { id: "d1", window: "w1" };
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  resetDaemon();
 });
 afterEach(() => {
   cleanup();
+  act(() => { usePrThreadDialogStore.setState({ intent: null, thread: null, asked: null }); });
   vi.useRealTimers();
 });
 
-function mount(intent: ThreadRequest["intent"], recheck = vi.fn(async () => {}), thread?: string) {
-  const { result } = renderHook(useThreadPrompt);
-  const controller = new AbortController();
-  let answer!: Promise<ThreadOutcome>;
-  act(() => { answer = result.current.prompt(intent, controller.signal, recheck); });
-  const request = result.current.request;
-  if (!request) throw new Error("Missing thread request");
-  const ui = render(<ThreadDialog {...request} thread={thread} />);
+/** The dialog as a page's ask opens it, for the page's thread. */
+function mount(intent: PrThreadIntent, thread: string | null = null) {
+  act(() => { openPrThreadDialog(intent, thread, asked); });
+  render(<PrThreadDialog />);
   const arm = () => { act(() => { vi.advanceTimersByTime(CONFIRM_ARM_MS + 10); }); };
   function submit(label: string) {
     fireEvent.click(screen.getByRole("button", { name: label }));
   }
-  return { answer, request, recheck, result, controller, arm, submit, ui };
+  return { arm, submit };
 }
 
-it("only sends the user's own question once, after the guard and live grant check", async () => {
-  services.start.mockResolvedValue("private thread");
-  const { arm, submit, answer, recheck } = mount(ask);
+/** The run that answers the ask, in the context of the page's thread. */
+const answering = (thread = ""): unknown => expect.objectContaining({ asked, ctx: expect.objectContaining({ activeThreadId: thread }) as unknown });
+const isOpen = () => usePrThreadDialogStore.getState().intent !== null;
+const declines = () => invocationsOf("dialog.answered").filter(a => a.args.answer === "declined").length;
+
+it("sends the user's own question once, as the ask's answer, and closes", async () => {
+  services.start.mockResolvedValue("new-thread");
+  const { arm, submit } = mount(ask, "s-page");
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
   submit("Ask in new thread");
   arm();
-  submit("Ask in new thread");
-  expect(recheck).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "  Is this tested? " } });
   await act(async () => {
     submit("Ask in new thread");
-    submit("Ask in new thread");
-    expect(await answer).toBe("done");
+    await Promise.resolve();
   });
-  expect(recheck).toHaveBeenCalledOnce();
-  expect(services.start).toHaveBeenCalledExactlyOnceWith("ask", pr, "Is this tested?");
+  expect(services.start).toHaveBeenCalledExactlyOnceWith("ask", pr, "Is this tested?", answering("s-page"));
+  expect(isOpen()).toBe(false);
+  expect(declines()).toBe(0);
 });
 
-it("requires a destination and invalidates a link when the tab closes during approval", async () => {
-  const { request, arm, submit, answer, ui } = mount({ ...ask, operation: "link" });
+// A refusal, such as the daemon's when the page that asked went, leaves the question and says why,
+// so that the user can copy it.
+it("keeps the question after a refused start, with why", async () => {
+  services.start.mockImplementationOnce((_kind: string, _pr: unknown, _text: string, run: { onError?: (m: string) => void }) => {
+    run.onError?.("the page that asked has gone or changed before the user answered, so nothing ran");
+    return Promise.resolve(null);
+  }).mockResolvedValueOnce("new-thread");
+  const { arm, submit } = mount(ask);
+  arm();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this change?" } });
+  await act(async () => { submit("Ask in new thread"); await Promise.resolve(); });
+  expect(screen.getByRole("alert").textContent).toContain("the page that asked has gone or changed");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Why this change?");
+  expect(isOpen()).toBe(true);
+});
+
+it("requires a destination, and keeps the dialog open to try again when the run fails", async () => {
+  services.link.mockResolvedValueOnce(false);
+  const { arm, submit } = mount({ ...ask, operation: "link" });
   expect(screen.getByRole<HTMLInputElement>("radio", { name: /Linked/ }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Link thread" }).disabled).toBe(true);
   fireEvent.click(screen.getByRole("radio", { name: "Another" }));
   arm();
-  submit("Link thread");
-  services.ids = ["old"];
-  ui.rerender(<ThreadDialog {...request} />);
-  await act(async () => { expect(await answer).toBe("failed"); });
-  services.ids = ["old", "new"];
-  expect(services.link).not.toHaveBeenCalled();
+  await act(async () => { submit("Link thread"); await Promise.resolve(); });
+  expect(services.link).toHaveBeenCalledOnce();
+  expect(isOpen()).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Link thread" }).disabled).toBe(false);
 });
 
-it("links only the chosen tab and keeps agent commands out of a manual link", async () => {
+it("links only the chosen thread, as the ask's answer, and keeps agent commands out of a manual link", async () => {
   services.link.mockResolvedValue(true);
-  const { arm, answer, submit } = mount({ ...ask, operation: "link" });
+  const { arm, submit } = mount({ ...ask, operation: "link" });
   fireEvent.click(screen.getByRole("radio", { name: "Another" }));
   arm();
-  await act(async () => {
-    submit("Link thread");
-    expect(await answer).toBe("done");
-  });
-  expect(services.link).toHaveBeenCalledExactlyOnceWith("new", pr);
+  await act(async () => { submit("Link thread"); await Promise.resolve(); });
+  expect(services.link).toHaveBeenCalledExactlyOnceWith("new", pr, answering());
   expect(services.task).not.toHaveBeenCalled();
   expect(services.start).not.toHaveBeenCalled();
+  expect(isOpen()).toBe(false);
 });
 
-it("opens a review on the current head without sending a second task", async () => {
-  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review" });
+// The daemon answers with the review thread that this head has (opened), and sends nothing.
+it("opens a review on the current head by the task with no place named", async () => {
+  services.task.mockResolvedValue("old");
+  const { arm, submit } = mount({ ...ask, operation: "task", kind: "review" });
   arm();
-  await act(async () => {
-    submit("Open thread");
-    expect(await answer).toBe("done");
-  });
-  expect(services.open).toHaveBeenCalledExactlyOnceWith("old");
-  expect(services.task).not.toHaveBeenCalled();
+  await act(async () => { submit("Open thread"); await Promise.resolve(); });
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review", null, answering());
 });
 
-it("asks where a task goes for the page's own thread, and for none from a page of none", () => {
+it("asks where a task goes for the caller's thread, and for none from a page of none", () => {
   services.asked.length = 0;
-  mount({ ...ask, operation: "task", kind: "review" }, undefined, "s-page");
+  mount({ ...ask, operation: "task", kind: "review" }, "s-page");
   expect(new Set(services.asked)).toEqual(new Set(["s-page"]));
   cleanup();
   services.asked.length = 0;
@@ -134,29 +152,28 @@ it("asks where a task goes for the page's own thread, and for none from a page o
 
 it("opens a task with the place chosen that pr.get's work names, where the page's button says it goes", async () => {
   services.task.mockResolvedValue("new-id");
-  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "checks" });
+  const { arm, submit } = mount({ ...ask, operation: "task", kind: "checks" }, "s-page");
   // Listed second, chosen: the daemon sends it to a new thread when nobody picks.
   expect(screen.getAllByRole("radio").map(r => r.closest("label")?.textContent)).toEqual(["In Fix resize race", "In a new thread"]);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "In a new thread" }).checked).toBe(true);
   arm();
-  await act(async () => {
-    submit("Start thread");
-    expect(await answer).toBe("done");
-  });
-  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "checks", { kind: "new", threadId: null, clones: "" });
+  await act(async () => { submit("Start thread"); await Promise.resolve(); });
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "checks", { kind: "new", threadId: null, clones: "" }, answering("s-page"));
 });
 
-it("chooses the place once the daemon answers for the page's thread, and not again", () => {
+it("chooses the place once the daemon answers for the caller's thread, and not again", () => {
   services.answered = false;
-  const { request, ui } = mount({ ...ask, operation: "task", kind: "checks" }, undefined, "s-page");
+  const ui = render(<></>);
+  act(() => { openPrThreadDialog({ ...ask, operation: "task", kind: "checks" }, "s-page", asked); });
+  ui.rerender(<PrThreadDialog />);
   expect(screen.queryByRole("radio")).toBeNull();
   services.answered = true;
-  ui.rerender(<ThreadDialog {...request} thread="s-page" />);
+  ui.rerender(<PrThreadDialog />);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "In a new thread" }).checked).toBe(true);
   // The place went (the daemon now sends to the other thread): nothing is chosen, not the new place.
   const tasks = services.tasks;
   services.tasks = { default: { kind: "other", threadId: "old", name: "Fix resize race" }, targets: [{ kind: "other", threadId: "old", name: "Fix resize race" }] };
-  ui.rerender(<ThreadDialog {...request} thread="s-page" />);
+  ui.rerender(<PrThreadDialog />);
   services.tasks = tasks;
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "In Fix resize race" }).checked).toBe(false);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send task" }).disabled).toBe(true);
@@ -164,69 +181,24 @@ it("chooses the place once the daemon answers for the page's thread, and not aga
 
 it("sends a new review only after explicitly choosing it", async () => {
   services.task.mockResolvedValue("new-id");
-  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review" });
+  const { arm, submit } = mount({ ...ask, operation: "task", kind: "review" });
   fireEvent.click(screen.getByRole("radio", { name: "New thread" }));
   arm();
-  await act(async () => {
-    submit("Start thread");
-    expect(await answer).toBe("done");
-  });
-  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review", services.review.targets[1]);
-  expect(services.open).not.toHaveBeenCalled();
+  await act(async () => { submit("Start thread"); await Promise.resolve(); });
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review", services.review.targets[1], answering());
 });
 
-it("does not dispatch a second chooser, a cancelled action or a detached approval", async () => {
-  const { result, request, controller, answer, recheck } = mount(ask);
-  expect(await result.current.prompt(ask, controller.signal, recheck)).toBe("cancelled");
-  const run = vi.fn(() => Promise.resolve(true));
-  act(() => {
-    request.accept(run);
-    controller.abort();
-  });
-  expect(await answer).toBe("cancelled");
-  expect(result.current.request).toBeNull();
-  expect(run).not.toHaveBeenCalled();
-});
-
-// The daemon's question has the only clock (runPageAct), and ends the chooser through its signal.
-it("keeps no time of its own, and ends with its signal without sending or leaving the slot occupied", async () => {
-  const { result, answer, recheck, controller } = mount(ask);
-  act(() => { vi.advanceTimersByTime(3 * 60_000); });
-  expect(result.current.request).not.toBeNull();
-  act(() => { controller.abort(); });
-  expect(await answer).toBe("cancelled");
-  expect(result.current.request).toBeNull();
-  expect(recheck).not.toHaveBeenCalled();
-});
-
-it("gives a pick's yes and what it runs their own time", async () => {
-  services.start.mockResolvedValue("new-thread");
-  let agreed!: () => void;
-  const recheck = vi.fn(() => new Promise<void>(resolve => { agreed = resolve; }));
-  const { arm, submit, answer } = mount(ask, recheck);
-  arm();
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this change?" } });
-  act(() => { submit("Ask in new thread"); });
-  expect(recheck).toHaveBeenCalledOnce();
-  act(() => { vi.advanceTimersByTime(3 * 60_000); });
-  await act(async () => {
-    agreed();
-    expect(await answer).toBe("done");
-  });
-  expect(services.start).toHaveBeenCalledOnce();
-});
-
-it("keeps the question after a failed dispatch and rechecks before retry", async () => {
-  services.start.mockResolvedValueOnce(null).mockResolvedValueOnce("new-thread");
-  const { arm, submit, answer, recheck } = mount(ask);
-  arm();
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this change?" } });
-  await act(async () => { submit("Ask in new thread"); await Promise.resolve(); });
-  expect(screen.getByRole("alert").textContent).toContain("Try again");
-  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Why this change?");
-  await act(async () => {
-    submit("Ask in new thread");
-    expect(await answer).toBe("done");
-  });
-  expect(recheck).toHaveBeenCalledTimes(2);
+// The user's Cancel is the ask's declined; the daemon's dialog.close, for a caller that went, is not.
+it("declines on Cancel, and closes quietly when the caller went", async () => {
+  mount({ ...ask, operation: "link" });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await act(async () => { await vi.runAllTimersAsync(); });
+  expect(isOpen()).toBe(false);
+  expect(declines()).toBe(1);
+  cleanup();
+  mount({ ...ask, operation: "link" });
+  act(() => { closeAsked({ id: asked.id, window: asked.window }); });
+  await act(async () => { await vi.runAllTimersAsync(); });
+  expect(isOpen()).toBe(false);
+  expect(declines()).toBe(1);
 });

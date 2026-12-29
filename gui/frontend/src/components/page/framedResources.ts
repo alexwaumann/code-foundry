@@ -5,7 +5,7 @@
  * ends nothing here: the frame loads the page again.
  */
 import { frameNonce, type CallId, type ResourceValue } from "@/lib/bridge";
-import type { QuestionGate, ThreadPrompt } from "@/components/plugin/pageAction";
+import type { QuestionGate } from "@/components/plugin/pageAction";
 import type { SettledReply } from "@/api/pageAct";
 import { ArtifactResources } from "./artifactResources";
 
@@ -32,7 +32,7 @@ const starts = { read: "cf:view:read", invoke: "cf:view:invoke" } as const;
 const ends = { read: "cf:view:cancelRead", watch: "cf:view:unwatchResource", invoke: "cf:view:cancelInvoke" } as const;
 
 /** `answer` hears together what came together. `lost` hears that the page at `path` (PageAccess.path) is not trusted any more. Its actions run in `thread`, the one it belongs to ("" for none). */
-export function framedResources(path: string, thread: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate?: QuestionGate, prompt?: ThreadPrompt): FramedResources {
+export function framedResources(path: string, thread: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate?: QuestionGate): FramedResources {
   let last = 0, presses = 0;
   const calls = new Map<number, { id: CallId; kind: ResourceCall["kind"] }>();
   const numbers = new Map<CallId, number>();
@@ -51,7 +51,7 @@ export function framedResources(path: string, thread: string, answer: (values: R
       });
       if (values.length) answer(values);
     },
-  }, lost, { thread, ...(gate && { gate }), ...(prompt && { prompt }) });
+  }, lost, { thread, ...(gate && { gate }) });
   const forget = (id: CallId) => {
     calls.delete(numbers.get(id) ?? 0);
     numbers.delete(id);

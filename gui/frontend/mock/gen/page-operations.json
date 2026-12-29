@@ -321,6 +321,9 @@
     "pr.reviewers": {
       "result": "ReviewerCandidates"
     },
+    "pr.task": {
+      "result": "PullRequestTaskResult"
+    },
     "project.add": {
       "result": "ProjectAdded"
     },
@@ -521,6 +524,9 @@
     },
     "thread.placement": {
       "result": "PlacementReport"
+    },
+    "thread.pr.link": {
+      "result": "PullRequestLinked"
     },
     "thread.project.add": {
       "result": "ThreadSummary"
@@ -7085,6 +7091,27 @@
         }
       ]
     },
+    "PullRequestLinked": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "ThreadSummary"
+        },
+        {
+          "name": "linked",
+          "type": "boolean"
+        },
+        {
+          "name": "removed",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "pullRequest",
+          "type": "LinkedPullRequest"
+        }
+      ]
+    },
     "PullRequestList": {
       "fields": [
         {
@@ -7312,6 +7339,68 @@
         "checks-running",
         "ready",
         "open"
+      ]
+    },
+    "PullRequestTaskResult": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "viaThreadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sent",
+          "type": "boolean"
+        },
+        {
+          "name": "ordinal",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdWorktree",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "cloned",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "reviewHeadSha",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reviewLinkError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reviewedSince",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "opened",
+          "type": "boolean",
+          "optional": true
+        }
       ]
     },
     "PullRequestThreadLink": {

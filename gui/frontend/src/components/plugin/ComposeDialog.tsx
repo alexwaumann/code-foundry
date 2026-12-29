@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 export interface ComposeRequest {
   caller: string;
   cancel: () => void;
-  insert: (text: string, retry: () => void) => void;
+  /** `retry` hears that it failed, and why when it is known, which the dialog says above the text it keeps. */
+  insert: (text: string, retry: (why?: string) => void) => void;
   questionFor?: string;
 }
 
@@ -17,7 +18,8 @@ export interface ComposeRequest {
 export default function ComposeDialog({ caller, cancel, insert, questionFor }: ComposeRequest) {
   const [text, change] = useState("");
   const [busy, lock] = useState(false);
-  const [failed, retry] = useState(false);
+  // Why the last insert failed: "" when it is not known, null when it did not fail.
+  const [failed, retry] = useState<string | null>(null);
   const armed = useArmed(true);
   const disabled = !armed || !text.trim() || busy;
   function close() {
@@ -31,10 +33,10 @@ export default function ComposeDialog({ caller, cancel, insert, questionFor }: C
     }}>
       <DialogTitle>{questionFor ? "Ask a question" : "Dictate text"}</DialogTitle>
       <DialogDescription className="mt-2 mb-3 break-words">
-        {questionFor ? <>Start a new thread about <strong>{questionFor}</strong> · Requested by <bdi>{caller}</bdi></> :
+        {questionFor ? <>Start a new thread about <strong>{questionFor}</strong>{caller && <> · Requested by <bdi>{caller}</bdi></>}</> :
           <>Only the text you insert will be shared with <bdi>{caller}</bdi>.</>}
       </DialogDescription>
-      {failed && <p role="alert" className="mb-2 text-body">Couldn’t start the thread. Your question is still here. Try again.</p>}
+      {failed !== null && <p role="alert" className="mb-2 select-text text-body break-words">{failed ? `Couldn’t start the thread: ${failed}. Your question is still here.` : "Couldn’t start the thread. Your question is still here. Try again."}</p>}
       <PanelComposer ariaLabel={questionFor ? "Question" : "Text to insert"} label={questionFor ? "Question" : "Text to insert"}
         text={text} onTextChange={change} placeholder={questionFor ? "What would you like to know?" : "Start the microphone or type…"}
         hint={questionFor ? "Enter to ask · Shift+Enter for a new line" : "⌘Enter to insert"} submitKey={questionFor ? "enter" : "cmd-enter"}
@@ -43,8 +45,8 @@ export default function ComposeDialog({ caller, cancel, insert, questionFor }: C
         onSubmit={() => {
           if (!disabled) {
             lock(true);
-            retry(false);
-            insert(text, () => { lock(false); retry(true); });
+            retry(null);
+            insert(text, (why) => { lock(false); retry(why ?? ""); });
           }
           // The owner closes only after the grant check and dispatch.
           return Promise.resolve(false);

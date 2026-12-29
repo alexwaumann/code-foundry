@@ -86,7 +86,20 @@ export type CallContext = UiContext & {
    * dialogs. Only the plugin store sets it, for that act alone; nothing on the wire has it.
    */
   afterClick?: boolean;
+  /**
+   * command.DialogCaller: the page that a call with ask comes from, as the page act says it: its
+   * name for the dialog, and `still`, which throws when it is no longer the page that asked.
+   */
+  dialogCaller?: DialogCaller;
 };
+
+/** command.DialogCaller (the mock's): who asks, and the check of a Guarded dialog at the answer. */
+export interface DialogCaller { name: string; still?: () => void }
+
+/** The DialogCaller of a call's context, if a page put one there. */
+export function dialogCaller(ctx: UiContext | undefined): DialogCaller | undefined {
+  return (ctx as Partial<CallContext> | undefined)?.dialogCaller;
+}
 
 /** The abort signal of a call's request, when it came over CommandService.Invoke. */
 export function callSignal(ctx: UiContext | undefined): AbortSignal | undefined {

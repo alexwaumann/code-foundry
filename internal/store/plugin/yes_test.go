@@ -51,7 +51,7 @@ func TestAPagesYes(t *testing.T) {
 	}
 }
 
-// Which thread a page's work goes to, and the question on the way somewhere, are the user's.
+// The question on the way somewhere is the user's.
 func TestAPagesYesLeavesNavigationAsked(t *testing.T) {
 	var found int
 	e, _ := wayEnv(t, &found)
@@ -60,9 +60,6 @@ func TestAPagesYesLeavesNavigationAsked(t *testing.T) {
 	click.Interactive, click.Yes = true, true
 	if r := call(click, false, toTab.Name, `{"to":"far"}`, nil); !r.Asked || r.Confirmation == nil || r.Confirmation.Message != "Go far?" {
 		t.Errorf("on the way out: %+v", r)
-	}
-	if r := call(click, false, toThread.Name, `{"to":"near"}`, nil); !r.Asked || r.Confirmation == nil || r.Confirmation.Thread == nil {
-		t.Errorf("which thread: %+v", r)
 	}
 }
 

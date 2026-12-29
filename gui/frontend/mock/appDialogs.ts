@@ -28,14 +28,27 @@ export interface MockAppDialog {
   params?: (world: World, call: CallContext, values: Record<string, string>) => Record<string, string> | Promise<Record<string, string>>;
   /** The answer for what dialog.answered --value names; undefined: the dialog ends with a run of its command. */
   resolve?: (world: World, value: string) => Promise<InvokeOut>;
+  /**
+   * Guarded: the page that asks is checked again at the user's answer, and the dialog ends when it
+   * goes or the wait does; one with a field (typed) stays on the window, its answer refused.
+   */
+  guarded?: boolean;
+  typed?: (params: Record<string, string>) => boolean;
 }
+
+/** The pages that wait for a Guarded dialog, by its id: their check at the answer. */
+const guards = new Map<string, { still: () => void; typed: boolean }>();
+
+/** pageGone: the refusal of an answer to a Guarded dialog whose page went or changed, or that nobody waits for. */
+const pageGone = (d: MockAppDialog, why: string) =>
+  failed("unavailable", `the page that asked for ${d.name} has gone or changed before the user answered, so nothing ran: ${why}`);
 
 /**
  * How a dialog ended: the result of the run of its command, the value of dialog.answered done, or
  * the user's no; or the window shows it already (busy), or opened it for a thread (shown).
  */
 /** declined with why: the window could not show the dialog, which is no act of the user's (couldNotShow). */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string } | { busy: true } | { shown: true };
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string } | { busy: true } | { shown: true } | { refused: Error };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -154,11 +167,20 @@ async function ackDialog(world: World, name: string, d: MockAppDialog, call: Cal
 async function waitDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
   let shown = "", shownIn = "";
   let ans: DialogAnswer;
+  const caller = call.dialogCaller;
+  if (d.guarded && caller?.name) params = { ...params, caller: caller.name };
+  // A Guarded dialog ends with its wait: one with a field stays on the window, its answer refused.
+  const end = () => {
+    if (shown && world.appDialogs.close(shown) && !(d.guarded && d.typed?.(params))) {
+      world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id: shown, window: shownIn } } } });
+    }
+  };
   try {
     ans = await world.appDialogs.ask(
       (id, window) => {
         shown = id;
         shownIn = window;
+        if (d.guarded && caller?.still) guards.set(id, { still: caller.still, typed: d.typed?.(params) ?? false });
         world.emit({ intent: { case: "showView", value: { name: d.view, params: { ...params, id, window } } } });
       },
       call.signal,
@@ -166,6 +188,7 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
     );
   } catch (err) {
     if (!(err instanceof WindowDialogEnded)) throw err;
+    if (d.guarded && err.why !== "cancelled") end();
     switch (err.why) {
       case "no-window":
         throw failed("unavailable", `no app window is open to show ${d.name}: open the app (app.open), or give the arguments`);
@@ -178,12 +201,16 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
       case "running":
         throw failed("running", `what the user started in ${d.name} goes on past 10m0s: ${d.shows} shows it once it is done`);
       case "cancelled": {
-        // The user's own terminal that gives up closes what it opened, unless the user started its work there.
-        if (byUser(call) && shown && world.appDialogs.close(shown)) world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id: shown, window: shownIn } } } });
+        // The user's own terminal that gives up closes what it opened, unless the user started its
+        // work there; so does the page of a Guarded dialog that goes.
+        if (byUser(call) || d.guarded) end();
         throw new ConnectError("context canceled", Code.Canceled);
       }
     }
+  } finally {
+    guards.delete(shown);
   }
+  if ("refused" in ans) throw ans.refused;
   if ("declined" in ans && ans.why) throw couldNotShow(d, ans.why);
   if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
   if ("busy" in ans) throw busyError(d);
@@ -203,8 +230,21 @@ export function runFromDialog(world: World, name: string, values: Record<string,
   if (!d || d.resolve || (values.dialog === undefined && values.window === undefined)) return undefined;
   const id = values.dialog ?? "", window = values.window ?? "";
   const open = world.appDialogs.of(id);
+  // A Guarded dialog's page may have gone, and it has no typed text to save: refused.
+  if (!open && d.guarded) throw pageGone(d, "nothing waits for the answer");
   if (!open) return undefined;
   if (open.of !== name || open.window !== window) throw new CommandError("invalid", `no dialog of ${name} is open in that window`);
+  const guard = guards.get(id);
+  if (guard) {
+    try {
+      guard.still();
+    } catch (err) {
+      const refused = pageGone(d, err instanceof Error ? err.message : String(err));
+      world.appDialogs.answered(id, window, { refused });
+      if (!guard.typed) world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id, window } } } });
+      throw refused;
+    }
+  }
   world.appDialogs.started(id, window, true);
   return run().then(
     (out) => {

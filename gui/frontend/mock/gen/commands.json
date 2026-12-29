@@ -5520,11 +5520,6 @@
           "description": "The question, for ask"
         },
         {
-          "name": "pick",
-          "type": "ARG_TYPE_BOOL",
-          "description": "The user picks the thread in the app's window: what a page's pr.task does"
-        },
-        {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
           "description": "Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters)",
@@ -5571,6 +5566,18 @@
           "name": "clone",
           "type": "ARG_TYPE_BOOL",
           "description": "Clone the repository when no project is a clone of it (default); false, for review only: start the thread with no project then"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
       "noPalette": true,
@@ -5608,7 +5615,8 @@
           "available": true,
           "noPalette": true
         }
-      ]
+      ],
+      "dialog": true
     },
     {
       "name": "pr.reviewers",
@@ -8050,7 +8058,7 @@
     {
       "name": "thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
       "category": "Thread",
       "args": [
         {
@@ -8070,7 +8078,7 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters)",
+          "description": "The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters); a page names the one that the user picked in it, by its whole id",
           "id": true,
           "contextBound": true
         },
@@ -8081,12 +8089,20 @@
           "defaultValue": "true"
         },
         {
-          "name": "pick",
-          "type": "ARG_TYPE_BOOL",
-          "description": "The user picks the thread (a page or a PR tab only)"
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "dialog": true
     },
     {
       "name": "thread.commands.builtin",

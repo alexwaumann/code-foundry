@@ -7,12 +7,14 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // pr.task: give an agent something to do about a pull request. It reads the pull request and
@@ -72,38 +74,8 @@ var prTasks = map[string]prTask{
 // PRTaskKinds are pr.task's kind values.
 var PRTaskKinds = []string{"ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"}
 
-// PRTaskResult is pr.task's result JSON.
-type PRTaskResult struct {
-	// ThreadID is the thread the task went to: the --thread one (or the thread its link
-	// to the pull request came through, ViaThreadID), or the new one.
-	ThreadID string `json:"threadId"`
-	// ViaThreadID is the --thread thread when the task was forwarded from it to the
-	// thread that owns its link to the pull request (ThreadID).
-	ViaThreadID string `json:"viaThreadId,omitempty"`
-	// Sent: the task went into an existing thread as a message; false when a thread was
-	// started for it.
-	Sent bool `json:"sent"`
-	// Ordinal is the sent message's item ordinal (thread wait --after takes it); 0 when
-	// a thread was started.
-	Ordinal int64 `json:"ordinal,omitempty"`
-	// ProjectID and WorktreePath are where a new thread runs (empty when Sent).
-	ProjectID    string `json:"projectId,omitempty"`
-	WorktreePath string `json:"worktreePath,omitempty"`
-	// CreatedWorktree: a worktree was created on the head branch for the new thread.
-	CreatedWorktree bool `json:"createdWorktree,omitempty"`
-	// Cloned: no project was a clone of the repository, so it was cloned first.
-	Cloned bool `json:"cloned,omitempty"`
-	// ReviewHeadSHA is, for review, the head commit the thread was linked as a
-	// review of; "" when the link failed (ReviewLinkError says why) or for another kind.
-	ReviewHeadSHA   string `json:"reviewHeadSha,omitempty"`
-	ReviewLinkError string `json:"reviewLinkError,omitempty"`
-	// ReviewedSince is, for a review sent into a thread that reviewed an earlier
-	// head, that head: the prompt was a re-review of ReviewedSince..ReviewHeadSHA.
-	ReviewedSince string `json:"reviewedSince,omitempty"`
-	// Opened: a review that nobody sent anywhere (no --thread, no --new) found ThreadID
-	// already handed this head, so nothing was sent (Sent is false) and nothing started.
-	Opened bool `json:"opened,omitempty"`
-}
+// PRTaskResult is pr.task's result JSON, a page's too.
+type PRTaskResult = pageapi.PullRequestTaskResult
 
 // prTaskCommand is pr.task, registered with the other pull request thread commands.
 func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effort ArgSpec) Command {
@@ -111,7 +83,6 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 		{Name: "kind", Type: Enum, Enum: PRTaskKinds, Required: true, Positional: true,
 			Description: "ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base)"},
 		{Name: "text", Type: String, Description: "The question, for ask"},
-		{Name: "pick", Type: Bool, Description: "The user picks the thread in the app's window: what a page's pr.task does"},
 		{Name: "thread", Type: String, ID: ThreadID,
 			Description: "Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. " +
 				"When its link to the pull request came from a thread it created, the task goes to that thread instead, " +
@@ -122,15 +93,17 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 				"to the review thread for a review, else to a new thread"},
 		worktree, model, effort, createdFocusArg, prTaskCloneArg,
 	}
-	// A page gives only the pull request and the kind: the user picks the thread (pick), and
-	// what is said to it and how it runs are between the user and the app.
+	// A page gives only the pull request and the kind, with ask: the user picks the thread in the
+	// app's dialog, and what is said to it and how it runs are between the user and the app.
 	for i, a := range args {
-		if !slices.Contains([]string{"repo", "number", "kind", "pick"}, a.Name) {
+		if !slices.Contains([]string{"repo", "number", "kind"}, a.Name) {
 			args[i].CLIOnly = true
 		}
 	}
 	return Command{
 		Name:      "pr.task",
+		Page:      &PageAction{Changes: []string{"mcp.list", "pr.get", "thread.list", "thread.read"}},
+		Dialog:    prTaskDialog(),
 		JSON:      reflect.TypeFor[PRTaskResult](),
 		NoPalette: true,
 		Title:     "Hand Pull Request Task to Thread",
@@ -150,6 +123,10 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			{Args: map[string]string{"kind": "findings"}, Title: "Fix Pull Request Findings", NoPalette: true, NoKeybinding: true},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			if uctx.Origin == OriginPage || uctx.Origin == OriginPlugin {
+				// The thread is the user's to pick: a page that asked has the window run it.
+				return Result{}, Failed(pageapi.Errorf(pageapi.Invalid, "from a page, pr.task opens the app's dialog, where the user picks the thread: pass { ask: true }"))
+			}
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
 			}
@@ -157,9 +134,6 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			task, ok := prTasks[kind]
 			if !ok {
 				return Result{}, InvalidArg("kind", "kind must be one of %s", strings.Join(PRTaskKinds, ", "))
-			}
-			if a.Bool("pick") {
-				return Result{}, InvalidArg("pick", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or new, or neither for where pr.get's work says")
 			}
 			if a.Given("text") && kind != "ask" {
 				return Result{}, InvalidArg("text", "text is the question of ask")
@@ -195,6 +169,35 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			return d.startPRTask(ctx, uctx, a, s, n, task, detail)
 		},
 	}
+}
+
+// ViewPRTask is the window's dialog of pr.task, which asks where the task goes, or for ask
+// the question.
+const ViewPRTask = "pr.task"
+
+// prTaskDialog is pr.task's dialog. Its params are the pull request, the kind, and the thread of
+// the caller's context, for which the dialog offers the place that pr.get's work names.
+func prTaskDialog() *AppDialog {
+	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's task", Shows: "thread.list", Guarded: true,
+		Typed: func(p map[string]string) bool { return p["kind"] == "ask" }}
+	dlg.Params = func(_ context.Context, uctx Context, a Args) (map[string]string, error) {
+		if err := notInDialog(a, dlg, append([]string{"thread", "text"}, prTaskNewThreadArgs...)...); err != nil {
+			return nil, err
+		}
+		if a.String("kind") == "" {
+			return nil, InvalidArg("kind", "name the kind of task, which the dialog is for")
+		}
+		slug, n, err := prTarget(a)
+		if err != nil {
+			return nil, err
+		}
+		p := map[string]string{"repo": slug, "number": strconv.Itoa(n), "kind": a.String("kind")}
+		if uctx.ActiveThreadID != "" {
+			p["thread"] = uctx.ActiveThreadID
+		}
+		return p, nil
+	}
+	return dlg
 }
 
 // prTaskNewThreadArgs are pr.task's args that only a new thread uses: given, the task starts one.
@@ -303,7 +306,7 @@ func (d PullRequestThreadDeps) sendPRTaskTo(ctx context.Context, uctx Context, t
 // next as thread.send's.
 func (d PullRequestThreadDeps) sentPRTask(ctx context.Context, uctx Context, th, via *v1.Thread, ordinal int64) Result {
 	msg := "Sent to " + threadLabel(th)
-	out := PRTaskResult{ThreadID: th.GetId(), Sent: true, Ordinal: ordinal}
+	out := PRTaskResult{ThreadID: th.GetId(), Sent: true, Ordinal: int(ordinal)}
 	if via != nil {
 		msg += " for " + threadLabel(via)
 		out.ViaThreadID = via.GetId()

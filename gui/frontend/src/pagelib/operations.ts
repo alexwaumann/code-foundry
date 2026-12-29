@@ -1371,15 +1371,15 @@ export interface CommandTypes {
     /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.get. The review is of that commit, and refused when the pull request has new ones. */
     head: string;
   }, ReviewOutcome | null];
-  /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of pr.get, thread.list, mcp.list, thread.read. */
+  /** Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A call may take up to 10 minutes and 15 s. The result waits for the page's watches of mcp.list, pr.get, thread.list, thread.read. */
   "pr.task": [{
-    /** owner/name */
+    /** GitHub repository, "owner/name" */
     repo: string;
+    /** Pull request number */
     number: number;
-    kind: PullRequestTaskKind;
-    /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
-    pick?: boolean;
-  }, null];
+    /** ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base) */
+    kind: PRTaskKind;
+  }, PullRequestTaskResult | null];
   /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With ask it opens the Add Project dialog in the app, on the tab that from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
   "project.add": [{
     /** Project folder to add without the dialog (a git repository or any folder under home) */
@@ -1891,16 +1891,15 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, null];
-  /** Links the pull request to a thread: the one that the user picked in the page, at once, or else one that they pick in the app's dialog. The result waits for the page's watches of pr.get, thread.list. */
+  /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, thread.list. */
   "thread.pr.link": [{
-    /** owner/name */
+    /** GitHub repository, "owner/name" */
     repo: string;
+    /** Pull request number */
     number: number;
-    /** The thread, by its whole id, that the user picked in the page, such as from a menu of threads: it is linked at once, after their press. One that has the pull request already is a success that changes nothing. */
+    /** The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters); a page names the one that the user picked in it, by its whole id */
     thread?: string;
-    /** The user picks the thread in the app's dialog, as without thread: only true. Not with thread. */
-    pick?: boolean;
-  }, null];
+  }, PullRequestLinked | null];
   /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. A call may take up to 6 minutes. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
   "thread.project.add": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
@@ -5100,11 +5099,36 @@ export interface ReviewerCandidate {
   requested: boolean;
 }
 
-/**
- * PullRequestTaskKind is something to do about a pull request: answer a question about it,
- * explain it, review it, fix what a review found, or one of what it needs.
- */
-export type PullRequestTaskKind = "ask" | "explain" | "review" | "findings" | "checks" | "changes" | "conversations" | "conflicts" | "behind";
+/** PRTaskKind is the --kind of pr.task. */
+export type PRTaskKind = "ask" | "explain" | "review" | "findings" | "checks" | "changes" | "conversations" | "conflicts" | "behind";
+
+/** PullRequestTaskResult is pr.task's result: where the task went. */
+export interface PullRequestTaskResult {
+  /** The thread that the task went to, or that started for it. */
+  threadId: string;
+  /** The thread named, when the task went on from it to the thread that its link to the pull request came through (threadId). */
+  viaThreadId?: string;
+  /** The task went into a thread that was there, as a message. false: a thread started for it. */
+  sent: boolean;
+  /** The sent message's item ordinal, for thread.wait's after. Left out when a thread started. */
+  ordinal?: number;
+  /** Where a new thread runs. Left out when sent. */
+  projectId?: string;
+  /** The checkout that a new thread runs in. Left out when sent. */
+  worktreePath?: string;
+  /** A worktree was made on the head branch for the new thread. */
+  createdWorktree?: boolean;
+  /** No project was a clone of the repository, so it was cloned first. */
+  cloned?: boolean;
+  /** For a review, the head commit that the thread was linked as a review of. Left out when the link failed (reviewLinkError) or for another kind. */
+  reviewHeadSha?: string;
+  /** Why the thread could not be linked as the review. */
+  reviewLinkError?: string;
+  /** For a review sent into a thread that reviewed an earlier head, that head: the task was a re-review of what changed since. */
+  reviewedSince?: string;
+  /** A review that threadId was handed already for this head: nothing was sent and nothing started. */
+  opened?: boolean;
+}
 
 /** ProjectAddFrom is the --from of project.add. */
 export type ProjectAddFrom = "folder" | "github" | "new";
@@ -6724,10 +6748,10 @@ export interface TranscriptTheme {
   previousGone?: boolean;
 }
 
-/** Model is the --model of thread.edit and thread.new. */
+/** Model is the --model of pr.task and thread.edit and thread.new. */
 export type Model = "claude-opus-5-5[1m]" | "claude-sonnet-5-5[1m]" | "claude-haiku-5-5[1m]";
 
-/** Effort is the --effort of thread.edit and thread.new. */
+/** Effort is the --effort of pr.task and thread.edit and thread.new. */
 export type Effort = "low" | "medium" | "high" | "xhigh";
 
 /** ThreadInterrupted is thread.interrupt's result. */
@@ -6899,6 +6923,17 @@ export interface PlacedInProject {
 
 /** PlacementOutcome is where a new thread would work. */
 export type PlacementOutcome = "new" | "share" | "folder" | "refused";
+
+/** PullRequestLinked is thread.pr.link's result. */
+export interface PullRequestLinked {
+  thread: ThreadSummary;
+  /** The link is new. false: the thread had it already, or it was taken off. */
+  linked: boolean;
+  /** With linked=false: the thread had the link, and no longer has it. It stays off either way. */
+  removed?: boolean;
+  /** The link as the thread has it; taken off, the pull request. */
+  pullRequest: LinkedPullRequest;
+}
 
 /**
  * TranscriptPage is thread.read's result. It is read both ways, so it has before and

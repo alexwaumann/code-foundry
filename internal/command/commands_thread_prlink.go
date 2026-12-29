@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strconv"
+	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // LinkThreadPullRequestParams is what Thread.LinkPullRequest takes.
@@ -45,33 +48,43 @@ type PullRequestLinkBackend interface {
 
 // threadPRLink is thread.pr.link: a pull request linked to a thread by hand, like the
 // ones Claude and the daemon link, or with --linked=false taken off it for good. A page
-// names the thread that the user picked in it (thread, linked after their press), or has
-// them pick one in the window's ThreadDialog (pick).
+// names the thread that the user picked in it, after their click, or with ask has them pick
+// one in the app's Link to thread dialog.
 func threadPRLink(b ThreadBackend) Command {
+	dlg := &AppDialog{View: ViewThreadPRLink, Name: "the Link to thread dialog", Shows: "thread.list", Guarded: true}
+	dlg.Params = func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+		if err := notInDialog(a, dlg, "thread", "linked"); err != nil {
+			return nil, err
+		}
+		slug, n, err := prTarget(a)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"repo": slug, "number": strconv.Itoa(n)}, nil
+	}
 	return Command{
 		Name:        "thread.pr.link",
-		JSON:        reflect.TypeFor[PullRequestLinked](),
+		Page:        &PageAction{Changes: []string{"pr.get", "thread.list"}},
+		JSON:        reflect.TypeFor[pageapi.PullRequestLinked](),
 		NoPalette:   true,
 		Title:       "Link Pull Request to Thread",
-		Description: "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back.",
+		Description: "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
 		Category:    "Thread",
+		Dialog:      dlg,
 		Args: []ArgSpec{
 			{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`},
 			{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"},
-			{Name: "thread", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "The thread (default: the one this runs in, or the selected one)" + IDHelp},
+			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread (default: the one this runs in, or the selected one)" + IDHelp + "; a page names the one that the user picked in it, by its whole id"},
 			{Name: "linked", Type: Bool, Default: "true", CLIOnly: true, Description: "false takes it off"},
-			{Name: "pick", Type: Bool, Description: "The user picks the thread (a page or a PR tab only)"},
 		},
-		When: hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			if a.Bool("pick") {
-				return Result{}, InvalidArg("pick", "the user picks the thread in the app, from a page or a pull request's tab: name it with --thread here")
-			}
-			slug, err := repoArg(a)
-			if err != nil {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			if err := pageNamesThread(uctx, a, "thread.pr.link"); err != nil {
 				return Result{}, err
 			}
-			n, err := prNumber(a)
+			if a.String("thread") == "" {
+				return Result{}, InvalidArg("thread", "name the thread to link it to")
+			}
+			slug, n, err := prTarget(a)
 			if err != nil {
 				return Result{}, err
 			}
@@ -93,9 +106,43 @@ func threadPRLink(b ThreadBackend) Command {
 			default:
 				msg = fmt.Sprintf("thread %s already has %s#%d linked", threadLabel(s), l.GetSlug(), l.GetNumber())
 			}
-			return Result{Message: msg, JSON: PullRequestLinked{
+			return Result{Message: msg, JSON: pageapi.PullRequestLinked{
 				Thread: publicrecord.Thread(s), Linked: res.Linked, Removed: res.Removed, PullRequest: publicrecord.LinkedPullRequest(l),
 			}}, nil
 		},
 	}
+}
+
+// ViewThreadPRLink is the window's Link to thread dialog, which thread.pr.link with ask opens.
+const ViewThreadPRLink = "thread.pr.link"
+
+// prTarget is the pull request that repo and number name.
+func prTarget(a Args) (slug string, n int, err error) {
+	if slug, err = repoArg(a); err != nil {
+		return "", 0, err
+	}
+	if n, err = prNumber(a); err != nil {
+		return "", 0, err
+	}
+	return slug, n, nil
+}
+
+// pageNamesThread holds a page's call without ask to the thread that the user picked in it: one
+// that it names, by its whole id, from a click. A command takes the end of an id for the whole,
+// which could be another thread; and the thread of the page's context is not one the user picked.
+// What a page learnt of a thread before, as a result of an earlier ask, gives it no more.
+func pageNamesThread(uctx Context, a Args, name string) error {
+	if uctx.Origin != OriginPage && uctx.Origin != OriginPlugin {
+		return nil
+	}
+	if !uctx.AfterClick {
+		return Failed(pageapi.Errorf(pageapi.Gesture, "%s from a page takes the user's click: a plugin's backend does not call it", name))
+	}
+	if !a.Given("thread") {
+		return InvalidArg("thread", "from a page, pass { ask: true } for the app's dialog, or the thread that the user picked in the page")
+	}
+	if id := a.String("thread"); len(id) < 3 || !strings.HasPrefix(id, "s-") || strings.ContainsAny(id, " ,\t\r\n") {
+		return InvalidArg("thread", "expected a thread's whole id")
+	}
+	return nil
 }

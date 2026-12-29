@@ -213,6 +213,7 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 	}
 	if by.ask {
 		opts = append(opts, command.Ask())
+		ctx = command.NamedDialogCaller(ctx, by.name)
 	}
 	// Only the act that the user's click started may open the app's dialogs.
 	uctx := by.context

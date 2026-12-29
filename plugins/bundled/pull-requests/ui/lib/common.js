@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
 import { copyText, useView, view } from "@cf/view";
-import { ended } from "./feedback.js";
+import { askEnded, ended } from "./feedback.js";
 import { age } from "./model.js";
 import { remember } from "./remembered.js";
 /** What the pages remember of a repository, in every pull request of it, as useSharedPreference
@@ -40,7 +40,7 @@ export function useActions() {
         const id = setTimeout(() => setNotice(undefined), 3000);
         return () => clearTimeout(id);
     }, [notice]);
-    async function run(name, invoke, success = "") {
+    async function run(name, invoke, success = "", quiet = ended) {
         if (lock.current)
             return false;
         lock.current = true;
@@ -49,7 +49,7 @@ export function useActions() {
         try {
             const result = await invoke();
             if (!result.ok) {
-                if (!ended(result)) {
+                if (!quiet(result)) {
                     setNotice({ error: true, message: result.error });
                 }
             }
@@ -71,8 +71,14 @@ export function useActions() {
         return false;
     }
     const message = notice && (_jsxs("div", { role: notice.error ? "alert" : "status", className: "notice text-body-sm " + (notice.error ? "error" : "success"), children: [notice.error ? _jsx(CircleAlert, {}) : _jsx(Check, {}), notice.message, _jsx("button", { className: "icon", "aria-label": "Dismiss", onClick: () => setNotice(undefined), children: _jsx(X, {}) })] }));
+    /**
+     * A call with ask, which waits for the app's dialog: as run, and also quiet when the wait ends
+     * with the dialog still the user's (timeout) or with the work they started there going on
+     * (running). The dialog, and then this page's watches, show what becomes of it.
+     */
+    const runAsked = (name, invoke) => run(name, invoke, "", askEnded);
     return {
-        run, busy, message, fail: (message) => setNotice({ error: true, message }),
+        run, runAsked, busy, message, fail: (message) => setNotice({ error: true, message }),
         note: (message) => setNotice({ error: false, message }), clear: () => setNotice(undefined),
     };
 }

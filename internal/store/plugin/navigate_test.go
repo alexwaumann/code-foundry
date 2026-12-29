@@ -2,7 +2,6 @@ package plugin_test
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"strings"
 	"testing"
@@ -25,7 +24,6 @@ var (
 	toTab    = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.tab", pageapi.AnyPage)
 	toTabSay = pageapi.NewNavigation[goArgs, pageapi.None]("test.silent", pageapi.AnyPage)
 	intoTab  = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.into", pageapi.AnyPage)
-	toThread = pageapi.NewNavigation[goArgs, pageapi.None]("test.work", pageapi.AnyPage)
 )
 
 // way asks first when it leads to "far", and counts how often it was looked for.
@@ -65,14 +63,11 @@ func wayEnv(t *testing.T, found *int) (*env, *layouttest.Fake) {
 	return newEnv(t, func(o *plugin.Options) {
 		o.Tabs = tabsOver{store}
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
-		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, intoTab.Operation, toThread.Operation}
+		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, intoTab.Operation}
 		o.Providers = []plugin.Provider{
 			plugin.ToTab(toTab, tab), plugin.ToTab(toTabSay, tab),
 			plugin.IntoTab(intoTab, way[*layout.Tab]{found, func(to string) *layout.Tab {
 				return &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": "p-1", "worktree": "/w", "head": to, "oldPath": ""}}
-			}}),
-			plugin.ToThread(toThread, way[plugin.ThreadWork]{found, func(to string) plugin.ThreadWork {
-				return plugin.ThreadWork{Repo: to, Number: 1, Operation: "task", Task: "ask"}
 			}}),
 		}
 	}), store
@@ -171,11 +166,10 @@ func TestNavigationToItsOwnTab(t *testing.T) {
 	}
 }
 
-// What the window ends is told to the window alone, after the user's yes if there is a
-// question. Without a window nothing is even looked up.
+// A navigation that asks goes on after the user's yes, once.
 func TestNavigationInTheWindow(t *testing.T) {
 	var found int
-	e, store := wayEnv(t, &found)
+	e, _ := wayEnv(t, &found)
 	page, _, _, call := e.frontendCalls()
 	click := page
 	click.Interactive = true
@@ -190,7 +184,7 @@ func TestNavigationInTheWindow(t *testing.T) {
 	const far = `{"to":"far"}`
 	r := call(click, false, toTab.Name, far, nil)
 	q := r.Confirmation
-	if !r.Asked || q == nil || q.Message != "Go far?" || q.Caller != "demo" || q.Thread != nil || r.JSON != nil {
+	if !r.Asked || q == nil || q.Message != "Go far?" || q.Caller != "demo" || r.JSON != nil {
 		t.Fatalf("%+v %+v", r, q)
 	}
 	call(click, false, toTab.Name, far, denied) // it already asks
@@ -198,34 +192,6 @@ func TestNavigationInTheWindow(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	answer(toTab.Name, far, q.ID, true, denied)
-
-	// The thread that the user picks is the answer, and nobody else learns which.
-	const near = `{"to":"near"}`
-	r = call(click, false, toThread.Name, near, nil)
-	q = r.Confirmation
-	if !r.Asked || q == nil || q.Thread == nil || *q.Thread != (plugin.ThreadWork{Repo: "near", Number: 1, Operation: "task", Task: "ask"}) || q.Caller != "demo" || q.Message != "" {
-		t.Fatalf("%+v %+v", r, q)
-	}
-	if r = answer(toThread.Name, near, q.ID, true, nil); r.Asked || r.JSON != nil || r.Message != "" {
-		t.Errorf("%+v", r)
-	}
-	q = call(click, false, toThread.Name, near, nil).Confirmation
-	if r = answer(toThread.Name, near, q.ID, false, nil); r.Message != "Action declined" {
-		t.Errorf("%+v", r)
-	}
-
-	was, before := found, store.Snapshot().Rev
-	{
-		name, req := toThread.Name, page
-		req.Command, req.ArgsJSON = name, near
-		_, err := e.m.CallFrontend(t.Context(), req)
-		if !errors.Is(err, denied) || plugin.PageErrorText(err) != name+" goes on in the app's window, so it takes a click in the page there" {
-			t.Errorf("%s without a window: %v", name, err)
-		}
-	}
-	if found != was || store.Snapshot().Rev != before {
-		t.Errorf("looked up %d times more, layout %d to %d", found-was, before, store.Snapshot().Rev)
-	}
 }
 
 // A navigation into a tab changes what it names of the open one, and nothing else.

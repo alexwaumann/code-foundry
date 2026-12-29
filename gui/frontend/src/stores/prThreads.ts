@@ -12,7 +12,9 @@ import { notify, notifyProgress, dismissNotice, type NoticeId } from "@/lib/noti
 import { create } from "zustand";
 import { parseThreadResult } from "@/api/gh";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
+import { askedArgs } from "./askedDialog";
 import { runCommandForResult } from "./commands";
+import { askedOptions, type AskedRun } from "./prThreadDialog";
 import { pullRequestKey } from "./gh";
 import { useUiStore } from "./ui";
 
@@ -127,15 +129,15 @@ export function unlessSelected(id: string, show: () => void, graceMs = focusGrac
  * when the new thread did not become the selected one (unlessSelected): the daemon's
  * FocusThread normally selects it, and the thread on screen is the result.
  */
-export async function startPrThread(kind: PrThreadKind, ref: PrRef, question = ""): Promise<string | null> {
-  const args = prThreadArgs(kind, ref, question);
+export async function startPrThread(kind: PrThreadKind, ref: PrRef, question = "", run?: AskedRun): Promise<string | null> {
+  const args = { ...prThreadArgs(kind, ref, question), ...askedArgs(run?.asked ?? null) };
   if (kind === "ask" && !args.text) return null;
   const busy = startingKey(ref, kind);
   if (usePrThreadsStore.getState().starting[busy]) return null;
   usePrThreadsStore.setState((s) => ({ starting: { ...s.starting, [busy]: true } }));
   const preparing = kind === "fix" ? preparingToast(ref) : undefined;
   try {
-    const res = await runCommandForResult("pr.task", args, { quiet: true });
+    const res = await runCommandForResult("pr.task", args, { quiet: true, ...askedOptions(run) });
     if (!res) return null;
     const id = parseThreadResult(res.resultJson) ?? "";
     if (res.message) {

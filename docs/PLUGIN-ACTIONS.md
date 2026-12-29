@@ -50,7 +50,7 @@ when they differ, or **new** when nothing does it today.
 - `ask`, on an action that the app has a dialog for (`dialog` in `command.list`), opens that dialog with what the call gives
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
   section 7). Built for `project.add`, `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`,
-  `thread.move` and `space.remove`; `pick` on `thread.pr.link` and `pr.task` becomes this too.
+  `thread.move`, `space.remove`, `thread.pr.link` and `pr.task`.
 - `pick`, on `thread.goto`, `file.goto` and `pr.goto`, answers with what the user picked, or `declined`, and opens nothing
   (settled, not built).
 - Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
@@ -99,7 +99,7 @@ What the app is for.
 | `thread.project.add` | **project**, thread | Add a project to a thread (in worktree mode a worktree on its branch). |  |
 | `thread.project.remove` | **project**, thread | Remove a project (not the cwd's) from a thread; its checkout stays. |  |
 | `thread.space.move` | **space**, thread (several) | Move a thread to another space with its linked tabs in its space. |  |
-| `thread.pr.link` | thread, pick, *pr*, linked | Link a pull request to a thread: the one named, or with `pick` one that the user picks in the app's dialog. A page names only a thread that the user picked in it. `linked=false` takes it off, and it stays off; a page cannot. | `pr.thread.link` |
+| `thread.pr.link` | thread, *pr*, linked | Link a pull request to a thread: the one named, or with `ask` one that the user picks in the app's dialog. A page names only a thread that the user picked in it, or asks. `linked=false` takes it off, and it stays off; a page cannot. | `pr.thread.link` |
 | `thread.artifact.link` | thread, **artifact**, linked | Link an artifact to a thread by hand, the same way. It links itself when the thread attaches, edits or opens it, or the user tags it. | **new** |
 | `thread.visual.add` | **html**, title, thread | Add a visual to a reply. | `view.visual` |
 | `thread.archive` | thread (several), archived, descendants-of, include-root | Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. |  |
@@ -304,7 +304,7 @@ Pull requests.
 | `pr.open` | *pr* or worktree, browser, thread, pane, focus | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show`, and `pr.open` (now `browser`) |
 | `pr.dashboard.open` | pane, focus | Open the pull requests dashboard. | `view.pullrequests` |
 | `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
-| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
+| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A page always asks (`ask`), and the user picks the thread in the app's dialog. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
 | `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
 | `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. It refuses what `pr.get` says blocks the merge; what GitHub has not said yet, GitHub decides. |  |
 | `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |

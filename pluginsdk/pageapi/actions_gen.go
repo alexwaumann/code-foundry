@@ -100,6 +100,8 @@ var (
 	PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage, changes("layout.get"), "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.")
 	// PRGoto is pr.goto.
 	PRGoto = action[PRGotoArgs, *ShownInWindows]("pr.goto", AnyPage, changes(), "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.")
+	// PRTask is pr.task.
+	PRTask = action[PRTaskArgs, *PullRequestTaskResult]("pr.task", AnyPage, changes("mcp.list", "pr.get", "thread.list", "thread.read"), "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).", takes(615*time.Second))
 	// ProjectAdd is project.add.
 	ProjectAdd = action[ProjectAddArgs, *ProjectAdded]("project.add", AnyPage, changes("pr.get", "pr.list", "project.list", "worktree.list"), "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With ask it opens the Add Project dialog in the app, on the tab that from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.", takes(16*time.Minute))
 	// ProjectDelete is project.delete.
@@ -200,6 +202,8 @@ var (
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes("layout.get"), "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above.")
 	// ThreadPassUp is thread.pass-up.
 	ThreadPassUp = action[ThreadPassUpArgs, *PassedUp]("thread.pass-up", AnyPage, changes("thread.list", "thread.read"), "Pass a worker's question or permission prompt up to the user without answering it: its pending request (its question tool's prompt or its permission prompt), else its thread ask you have not answered. The user sees it as yours; their answer goes straight to the worker, and you are woken with it. The app passes a permission prompt up itself when you end a turn you were told of it in without answering. A worker's question is yours to answer. Answer it when you know the answer or can infer what the user wants. Pass it up (thread pass-up) only for a product decision you are genuinely unsure of; then keep working. A permission prompt: approve or deny it yourself; if your answer is refused, or the call is not yours to make, pass it up.")
+	// ThreadPRLink is thread.pr.link.
+	ThreadPRLink = action[ThreadPRLinkArgs, *PullRequestLinked]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.", takes(615*time.Second))
 	// ThreadProjectAdd is thread.project.add.
 	ThreadProjectAdd = action[ThreadProjectAddArgs, *ThreadSummary]("thread.project.add", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.", takes(6*time.Minute))
 	// ThreadProjectRemove is thread.project.remove.
@@ -570,6 +574,20 @@ type PRDashboardOpenArgs struct {
 type PRGotoArgs struct {
 }
 
+// PRTaskKind is the --kind of pr.task.
+type PRTaskKind string
+
+func (PRTaskKind) Values() []string {
+	return []string{"ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"}
+}
+
+// PRTaskArgs are the arguments of pr.task.
+type PRTaskArgs struct {
+	Repo   string     `json:"repo" doc:"GitHub repository, \"owner/name\""`
+	Number int        `json:"number" doc:"Pull request number"`
+	Kind   PRTaskKind `json:"kind" doc:"ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base)"`
+}
+
 // ProjectAddFrom is the --from of project.add.
 type ProjectAddFrom string
 
@@ -838,14 +856,14 @@ type ThreadCompactArgs struct {
 	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
 }
 
-// Model is the --model of thread.edit and thread.new.
+// Model is the --model of pr.task and thread.edit and thread.new.
 type Model string
 
 func (Model) Values() []string {
 	return []string{"claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"}
 }
 
-// Effort is the --effort of thread.edit and thread.new.
+// Effort is the --effort of pr.task and thread.edit and thread.new.
 type Effort string
 
 func (Effort) Values() []string { return []string{"low", "medium", "high", "xhigh"} }
@@ -957,6 +975,13 @@ type ThreadOpenArgs struct {
 type ThreadPassUpArgs struct {
 	Thread  string `json:"thread" doc:"The worker whose request goes up (or a unique suffix of 4+ characters)"`
 	Request string `json:"request,omitempty" doc:"Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask)"`
+}
+
+// ThreadPRLinkArgs are the arguments of thread.pr.link.
+type ThreadPRLinkArgs struct {
+	Repo   string `json:"repo" doc:"GitHub repository, \"owner/name\""`
+	Number int    `json:"number" doc:"Pull request number"`
+	Thread string `json:"thread,omitempty" doc:"The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters); a page names the one that the user picked in it, by its whole id"`
 }
 
 // ThreadProjectAddArgs are the arguments of thread.project.add.

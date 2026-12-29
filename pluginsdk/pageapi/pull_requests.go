@@ -38,10 +38,6 @@ var (
 
 	// PROpen is pr.open.
 	PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage, changes(), "Opens the pull request in a tab.")
-	// PRTask is pr.task.
-	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("pr.get", "thread.list", "mcp.list", "thread.read"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
-	// ThreadPRLink is thread.pr.link.
-	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Links the pull request to a thread: the one that the user picked in the page, at once, or else one that they pick in the app's dialog.")
 )
 
 // PullRequestTarget names a pull request.
@@ -146,18 +142,28 @@ type PRCheckboxArgs struct {
 	Checked bool   `json:"checked"`
 }
 
-// PRTaskArgs are pr.task's. From a page the user picks the thread, or a new one.
-type PRTaskArgs struct {
-	PullRequestTarget
-	Kind PullRequestTaskKind `json:"kind"`
-	Pick *bool               `json:"pick,omitempty" doc:"The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out."`
+// PullRequestLinked is thread.pr.link's result.
+type PullRequestLinked struct {
+	Thread      ThreadSummary     `json:"thread"`
+	Linked      bool              `json:"linked" doc:"The link is new. false: the thread had it already, or it was taken off."`
+	Removed     bool              `json:"removed,omitempty" doc:"With linked=false: the thread had the link, and no longer has it. It stays off either way."`
+	PullRequest LinkedPullRequest `json:"pullRequest" doc:"The link as the thread has it; taken off, the pull request."`
 }
 
-// ThreadPRLinkArgs are thread.pr.link's. From a page the user picks the thread.
-type ThreadPRLinkArgs struct {
-	PullRequestTarget
-	Thread string `json:"thread,omitempty" doc:"The thread, by its whole id, that the user picked in the page, such as from a menu of threads: it is linked at once, after their press. One that has the pull request already is a success that changes nothing."`
-	Pick   *bool  `json:"pick,omitempty" doc:"The user picks the thread in the app's dialog, as without thread: only true. Not with thread."`
+// PullRequestTaskResult is pr.task's result: where the task went.
+type PullRequestTaskResult struct {
+	ThreadID        string `json:"threadId" doc:"The thread that the task went to, or that started for it."`
+	ViaThreadID     string `json:"viaThreadId,omitempty" doc:"The thread named, when the task went on from it to the thread that its link to the pull request came through (threadId)."`
+	Sent            bool   `json:"sent" doc:"The task went into a thread that was there, as a message. false: a thread started for it."`
+	Ordinal         int    `json:"ordinal,omitempty" doc:"The sent message's item ordinal, for thread.wait's after. Left out when a thread started."`
+	ProjectID       string `json:"projectId,omitempty" doc:"Where a new thread runs. Left out when sent."`
+	WorktreePath    string `json:"worktreePath,omitempty" doc:"The checkout that a new thread runs in. Left out when sent."`
+	CreatedWorktree bool   `json:"createdWorktree,omitempty" doc:"A worktree was made on the head branch for the new thread."`
+	Cloned          bool   `json:"cloned,omitempty" doc:"No project was a clone of the repository, so it was cloned first."`
+	ReviewHeadSHA   string `json:"reviewHeadSha,omitempty" doc:"For a review, the head commit that the thread was linked as a review of. Left out when the link failed (reviewLinkError) or for another kind."`
+	ReviewLinkError string `json:"reviewLinkError,omitempty" doc:"Why the thread could not be linked as the review."`
+	ReviewedSince   string `json:"reviewedSince,omitempty" doc:"For a review sent into a thread that reviewed an earlier head, that head: the task was a re-review of what changed since."`
+	Opened          bool   `json:"opened,omitempty" doc:"A review that threadId was handed already for this head: nothing was sent and nothing started."`
 }
 
 // MergeMethod is how to merge.
@@ -169,14 +175,6 @@ func (MergeMethod) Values() []string { return []string{"merge", "squash", "rebas
 type ReviewVerdict string
 
 func (ReviewVerdict) Values() []string { return []string{"approve", "comment", "request-changes"} }
-
-// PullRequestTaskKind is something to do about a pull request: answer a question about it,
-// explain it, review it, fix what a review found, or one of what it needs.
-type PullRequestTaskKind string
-
-func (PullRequestTaskKind) Values() []string {
-	return []string{"ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"}
-}
 
 // PullRequestImage is pr.image's result.
 type PullRequestImage struct {

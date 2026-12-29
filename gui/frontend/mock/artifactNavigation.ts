@@ -8,8 +8,7 @@ export interface Destination {
   data?: { existing: boolean; focused: boolean };
   /** The tab that took the user's focus, and the layout's revision with it there: the window's alone. */
   opened?: { tab: string; rev: number };
-  question?: { title: string; message: string; label: string; tone: string }
-    | { thread: { repo: string; number: number; operation: string; task: string } };
+  question?: { title: string; message: string; label: string; tone: string };
 }
 
 /** The arguments of an action or a navigation, which are plain values. */
@@ -23,8 +22,6 @@ function openTab(world: World, kind: string, title: string, params: Record<strin
 }
 
 const target = ({ repo, number }: Args) => ({ slug: String(repo), number: String(number) });
-const toThread = (operation: string) => (_world: World, a: Args): Destination =>
-  ({ question: { thread: { repo: String(a.repo), number: Number(a.number), operation, task: String(a.kind ?? "") } } });
 
 // file.open declares no result: the page hears that the file has opened, and no more.
 function openFile(world: World, a: Args, own: string): Destination {
@@ -48,6 +45,4 @@ export const navigations: Readonly<Record<string, (world: World, args: Args, own
   "file.open": openFile,
   "diff.open": showDiff,
   "pr.open": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
-  "thread.pr.link": toThread("link"),
-  "pr.task": toThread("task"),
 };

@@ -1820,6 +1820,9 @@
     },
     "pr.task": {
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "kind": {
           "required": true
         },
@@ -1831,6 +1834,9 @@
         },
         "thread": {
           "id": "thread"
+        },
+        "window": {
+          "internal": "window"
         }
       },
       "rows": {
@@ -2817,10 +2823,10 @@
       }
     },
     "thread.pr.link": {
-      "computed": [
-        "when"
-      ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "number": {
           "required": true
         },
@@ -2829,8 +2835,10 @@
         },
         "thread": {
           "context": "thread",
-          "required": true,
           "id": "thread"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },

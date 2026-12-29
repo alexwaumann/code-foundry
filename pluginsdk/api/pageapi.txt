@@ -1757,9 +1757,20 @@ type PRReviewersArgs struct
 PRReviewersArgs embeds PullRequestTarget
 PRReviewersArgs.Query string `json:"query,omitempty"`
 type PRTaskArgs struct
-PRTaskArgs embeds PullRequestTarget
-PRTaskArgs.Kind PullRequestTaskKind `json:"kind"`
-PRTaskArgs.Pick *bool `json:"pick,omitempty"`
+PRTaskArgs.Kind PRTaskKind `json:"kind"`
+PRTaskArgs.Number int `json:"number"`
+PRTaskArgs.Repo string `json:"repo"`
+type PRTaskKind string
+PRTaskKind has "ask"
+PRTaskKind has "explain"
+PRTaskKind has "review"
+PRTaskKind has "findings"
+PRTaskKind has "checks"
+PRTaskKind has "changes"
+PRTaskKind has "conversations"
+PRTaskKind has "conflicts"
+PRTaskKind has "behind"
+func (PRTaskKind) Values() []string
 type PageExportArgs struct
 PageExportArgs.Path string `json:"path"`
 PageExportArgs.To string `json:"to"`
@@ -2340,6 +2351,11 @@ PullRequestLabel.Name string `json:"name"`
 type PullRequestLabels struct
 PullRequestLabels.Items []PullRequestLabel `json:"items"`
 PullRequestLabels.More bool `json:"more"`
+type PullRequestLinked struct
+PullRequestLinked.Linked bool `json:"linked"`
+PullRequestLinked.PullRequest LinkedPullRequest `json:"pullRequest"`
+PullRequestLinked.Removed bool `json:"removed,omitempty"`
+PullRequestLinked.Thread ThreadSummary `json:"thread"`
 type PullRequestList struct
 PullRequestList.Account *Account `json:"account,omitempty"`
 PullRequestList.Authenticated bool `json:"authenticated"`
@@ -2409,17 +2425,19 @@ func (PullRequestStatus) Values() []string
 type PullRequestTarget struct
 PullRequestTarget.Number int32 `json:"number" min:"1"`
 PullRequestTarget.Repo string `json:"repo"`
-type PullRequestTaskKind string
-PullRequestTaskKind has "ask"
-PullRequestTaskKind has "explain"
-PullRequestTaskKind has "review"
-PullRequestTaskKind has "findings"
-PullRequestTaskKind has "checks"
-PullRequestTaskKind has "changes"
-PullRequestTaskKind has "conversations"
-PullRequestTaskKind has "conflicts"
-PullRequestTaskKind has "behind"
-func (PullRequestTaskKind) Values() []string
+type PullRequestTaskResult struct
+PullRequestTaskResult.Cloned bool `json:"cloned,omitempty"`
+PullRequestTaskResult.CreatedWorktree bool `json:"createdWorktree,omitempty"`
+PullRequestTaskResult.Opened bool `json:"opened,omitempty"`
+PullRequestTaskResult.Ordinal int `json:"ordinal,omitempty"`
+PullRequestTaskResult.ProjectID string `json:"projectId,omitempty"`
+PullRequestTaskResult.ReviewHeadSHA string `json:"reviewHeadSha,omitempty"`
+PullRequestTaskResult.ReviewLinkError string `json:"reviewLinkError,omitempty"`
+PullRequestTaskResult.ReviewedSince string `json:"reviewedSince,omitempty"`
+PullRequestTaskResult.Sent bool `json:"sent"`
+PullRequestTaskResult.ThreadID string `json:"threadId"`
+PullRequestTaskResult.ViaThreadID string `json:"viaThreadId,omitempty"`
+PullRequestTaskResult.WorktreePath string `json:"worktreePath,omitempty"`
 type PullRequestThreadLink struct
 PullRequestThreadLink.Error string `json:"error,omitempty"`
 PullRequestThreadLink.Linked bool `json:"linked"`
@@ -3386,8 +3404,8 @@ ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
 ThreadOpenArgs.Item string `json:"item,omitempty"`
 ThreadOpenArgs.Thread string `json:"thread"`
 type ThreadPRLinkArgs struct
-ThreadPRLinkArgs embeds PullRequestTarget
-ThreadPRLinkArgs.Pick *bool `json:"pick,omitempty"`
+ThreadPRLinkArgs.Number int `json:"number"`
+ThreadPRLinkArgs.Repo string `json:"repo"`
 ThreadPRLinkArgs.Thread string `json:"thread,omitempty"`
 type ThreadPassUpArgs struct
 ThreadPassUpArgs.Request string `json:"request,omitempty"`
@@ -4267,7 +4285,7 @@ var PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", Any
 var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
-var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
+var PRTask = action[PRTaskArgs, *PullRequestTaskResult]("pr.task", AnyPage)
 var PageExport = action[PageExportArgs, *PageExported]("page.export", AnyPage)
 var PageOpen = navigation[PageOpenArgs, NavigationResult]("page.open", AnyPage)
 var PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage)
@@ -4355,7 +4373,7 @@ var ThreadMoveOp = action[ThreadMoveArgs, *ThreadSummary]("thread.move", AnyPage
 var ThreadNew = action[ThreadNewArgs, *ThreadCreated]("thread.new", AnyPage)
 var ThreadNext = action[ThreadNextArgs, *NextThread]("thread.next", AnyPage)
 var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
-var ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage)
+var ThreadPRLink = action[ThreadPRLinkArgs, *PullRequestLinked]("thread.pr.link", AnyPage)
 var ThreadPassUp = action[ThreadPassUpArgs, *PassedUp]("thread.pass-up", AnyPage)
 var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)

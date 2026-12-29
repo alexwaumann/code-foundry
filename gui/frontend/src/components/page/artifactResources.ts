@@ -21,7 +21,7 @@ import { fileName } from "@/lib/filePath";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { tellEnd } from "@/stores/leftAction";
 import { pageActFirst } from "@/stores/unheldGuards";
-import { endAction, opensTab, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
+import { endAction, opensTab, type QuestionGate } from "@/components/plugin/pageAction";
 import { PageGesture } from "@/components/plugin/pageGesture";
 import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
 import type { PageHandle } from "./NativePage";
@@ -79,7 +79,7 @@ export class ArtifactResources {
   private readonly watches: PageWatches;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { prompt?: ThreadPrompt; gate?: QuestionGate; thread?: string } = {}) {
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { gate?: QuestionGate; thread?: string } = {}) {
     this.watches = new PageWatches(this.feeds, {
       open: (session, start, signal) => watchArtifactResources(identity, session, start, signal),
       tell: values => { port.post({ type: "cf:view:resource", values }, "*"); },

@@ -6,7 +6,6 @@ import { useCommandsStore } from "@/stores/commands";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
 import type { PageHandle } from "./NativePage";
 import { ArtifactResources } from "./artifactResources";
-import type { ThreadPrompt } from "@/components/plugin/pageAction";
 
 // CommandService.Invoke: a page's act names the page with the gesture, and the window's answer names the page and the question.
 interface Call { name?: string; argsJson?: string; gesture?: boolean; yes?: boolean; page?: unknown; context?: { activeThreadId: string }; answer?: { requestId: string; allow: boolean } }
@@ -20,14 +19,13 @@ const request = { type: "cf:view:invoke", command, args, id: 1, version: 1 };
 const question = { id: "secret", caller: "HTML artifact", title: "Revert", message: "Revert #7?", label: "Revert", tone: "" };
 const asks = (more: object = {}) => ({ asked: { ...question, expiresAt: timestampFromMs(Date.now() + 120_000), ...more } });
 const done = (more: object = {}) => ({ message: "", resultJson: "", exitCode: 0, ...more });
-const thread = { repo: args.repo, number: args.number, operation: "task", task: "ask" };
 const calls = () => rpc.invoke.mock.calls.map(([c]) => c as Call);
 const acts = () => calls().filter((c) => c.gesture);
 const answers = () => calls().flatMap((c) => c.answer ? [c.answer] : []);
 
-function open(askThread?: ThreadPrompt) {
+function open() {
   const post = vi.fn(), press = vi.fn(() => 1);
-  const session = new ArtifactResources(doc, { post, press } as unknown as PageHandle, vi.fn(), askThread && { prompt: askThread });
+  const session = new ArtifactResources(doc, { post, press } as unknown as PageHandle, vi.fn());
   return { session, post, press };
 }
 
@@ -187,69 +185,6 @@ it("hands the page's yes to the daemon, and asks what the daemon asks all the sa
   session.receive({ ...request, id: 2, yes: "true" });
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: question.message }); });
   expect(acts().at(-1)).toMatchObject({ yes: false });
-});
-
-it("keeps PR thread decisions in the host and waits for the daemon", async () => {
-  const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => { await check(); return "done"; });
-  const { session, post } = open(ask);
-  prompt({ thread, caller: "private" }, done());
-  session.receive({ ...request, command: "pr.task" });
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(ask.mock.calls[0]?.[0]).toEqual({ operation: "ask", caller: "private", pr: { slug: args.repo, number: 7 } });
-  expect(answers()).toEqual([{ requestId: "secret", allow: true }]);
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: null } });
-  expect(JSON.stringify(post.mock.calls)).not.toMatch(/secret|private/);
-});
-
-it("sends one yes for a pick tried again after the app's part failed", async () => {
-  // The first run fails and the user picks again: the second pick runs only the app's part.
-  const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => {
-    await Promise.all([check(), check()]);
-    await check();
-    return "done";
-  });
-  const { session, post } = open(ask);
-  prompt({ thread, caller: "private" }, done({ resultJson: '{"number":8}' }));
-  session.receive({ ...request, command: "pr.task" });
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(answers()).toEqual([{ requestId: "secret", allow: true }]);
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: { number: 8 } } });
-});
-
-it("sends the yes again for a pick tried again after the yes itself failed", async () => {
-  const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => {
-    await check().catch(() => undefined);
-    await check();
-    return "done";
-  });
-  const { session, post } = open(ask);
-  let first = true;
-  rpc.invoke.mockImplementation((c: Call) => {
-    if (c.gesture) return Promise.resolve(asks({ thread, caller: "private" }));
-    if (first) {
-      first = false;
-      return Promise.reject(new ConnectError("the daemon went away", Code.Unavailable));
-    }
-    return Promise.resolve(done());
-  });
-  session.receive({ ...request, command: "pr.task" });
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(answers()).toEqual([{ requestId: "secret", allow: true }, { requestId: "secret", allow: true }]);
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: null } });
-});
-
-it("withdraws the host chooser when the page goes before the decision", async () => {
-  const ask = vi.fn<ThreadPrompt>((_intent, signal) => new Promise(resolve => {
-    signal.addEventListener("abort", () => { resolve("cancelled"); });
-  }));
-  const { session, post } = open(ask);
-  prompt({ thread, caller: "private" }, done());
-  session.receive({ ...request, command: "thread.pr.link" });
-  await vi.waitFor(() => { expect(ask).toHaveBeenCalledOnce(); });
-  session.setHidden(true, true);
-  await vi.waitFor(() => { expect(ask.mock.calls[0]?.[1].aborted).toBe(true); });
-  await vi.waitFor(() => { expect(answers()).toEqual([{ requestId: "secret", allow: false }]); });
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: false, code: "cancelled" } });
 });
 
 it.each([

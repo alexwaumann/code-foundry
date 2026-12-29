@@ -19,7 +19,7 @@
 // `make gen` writes its operation and the line with plugin.ByCommand (actions_gen.go here and in
 // pluginsdk/pageapi). One whose arguments differ for a page, for a reason, is declared by hand,
 // with that line in a file here; any other action is a plugin.Actor. A navigation is a plugin.Navigator, provided by where it leads:
-// plugin.ToTab, InWindow or ToThread. If an operation uses something no provider has yet, add
+// plugin.ToTab or InWindow. If an operation uses something no provider has yet, add
 // that to Deps and to the daemon's pageProviders, whose test fails until it is there.
 package pageop
 

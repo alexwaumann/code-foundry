@@ -112,15 +112,6 @@ func TestAPageActTellsHowItEnded(t *testing.T) {
 	art = e.trust(t, art.Path, true)
 	ref = artifactRef(art)
 
-	// A navigation says where it leads to the window alone, and asks which thread is to have it
-	// even with the page's yes.
-	q := p.asked(p.act(ref, "pr.task", `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`, "", true))
-	if w := q.GetThread(); w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "task" || w.GetTask() != "ask" {
-		t.Fatalf("wrong work %v", q)
-	}
-	if res, err := p.answer(ref, q.GetId(), true); err != nil || res.GetAsked() != nil || res.GetResultJson() != "" {
-		t.Fatalf("yes: %v %v", res, err)
-	}
 	// The page hears the NavigationResult alone; the window, which hands it on, has the tab that
 	// took the focus, which it moves the keyboard into (an open tab, in front already).
 	if res, err := p.act(ref, "pr.open", `{"repo":"Org/Repo","number":7}`, "", false); err != nil || res.GetResultJson() != `{"existing":true,"focused":true}` ||

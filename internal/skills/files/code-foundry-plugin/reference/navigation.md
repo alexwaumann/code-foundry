@@ -244,14 +244,14 @@ which fails for a private repository.
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone
-view. A click opens a Code Foundry dialog.
+view. A click opens the app's dialog for them, where the user picks the thread:
 
 ```js
-ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask" })
-explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" })
-fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" })
-link.onclick = () => cfView.invoke("thread.pr.link", pr)
-review.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "review" })
+ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask" }, { ask: true })
+explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" }, { ask: true })
+fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" }, { ask: true })
+link.onclick = () => cfView.invoke("thread.pr.link", pr, { ask: true })
+review.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "review" }, { ask: true })
 ```
 
 "ask", "explain" and "findings" start a thread of their own. Offer the others only for a
@@ -259,8 +259,15 @@ matching issue on an open PR: "checks", "changes" (requested changes), "conversa
 "conflicts", "behind" or "review" (a read-only review). Code Foundry checks availability,
 asks the user for the destination and shows what the agent will do.
 The user writes questions directly in the dialog. Pass no question,
-model or prompt, and no thread to `pr.task`. Success returns null data. Respect a declined
-or cancelled action and never retry it automatically.
+model or prompt, and no thread to `pr.task`: from a page it always takes `ask`. The call
+waits for the user and answers with the task's result, or `declined` when they close the
+dialog. Respect a declined action and never retry it automatically. `timeout` means the
+dialog is still the user's, and `running` that the work they started there goes on: say
+nothing of either, as the page's watches show what comes of it.
+
+The app checks the page again at the user's answer. When its trust, document or thread has
+changed by then, or the page has gone, nothing runs and the call is `unavailable`. A dialog
+with a question in it stays, so that the user keeps what they typed.
 
 A link gives a thread no work, so the user may also pick its thread in the page, such as
 from a menu of the threads open in the space (`layout.get`, then `thread.list` with their
@@ -273,7 +280,7 @@ row.onclick = () => cfView.invoke("thread.pr.link", { ...pr, thread: id })
 It links at once, with no dialog, and answers once `thread.list` and `pr.get` show the link,
 so a row can show it working until then. A thread that has the PR already is a success that
 changes nothing; one that is not there is refused, as at the command line. Give `thread` or
-`pick: true`, not both. A page cannot take a link off.
+`ask`, not both. A page cannot take a link off.
 
 To say on the button where a task would go, read `pr.get` with `select: "work"`. Its
 `work.fix.goes` (the tasks that push) and `work.review.goes` name a `threadId`, or none for
@@ -352,8 +359,8 @@ app's dialog says what is about to happen. Pass a signal too as `{ yes: true, si
 
 - It answers what the CLI's `--yes` answers. `head` and the like are checked as before.
 - The click is needed all the same. Yes is no way to act in the background.
-- The other questions stay: which thread gets the work (`pr.task`, `thread.pr.link` without `thread`), a link that
-  leads off GitHub, and a second question about uncommitted work.
+- The other questions stay: a link that leads off GitHub, and a second question about
+  uncommitted work. Which thread gets the work is the app's dialog's (`ask`).
 
 ## A shell of the page's own
 

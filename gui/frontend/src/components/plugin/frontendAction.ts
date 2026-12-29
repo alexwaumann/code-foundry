@@ -6,7 +6,7 @@ import { pluginPageRef } from "@/api/pageRef";
 import type { PageResult } from "@/pagelib/result";
 import { useLayoutStore } from "@/stores/layout";
 import { pageActFirst } from "@/stores/unheldGuards";
-import { endAction, type ThreadPrompt } from "./pageAction";
+import { endAction } from "./pageAction";
 
 /** The page of a call as the window names it to the daemon. */
 const pageOf = ({ instance, binding, version, tabId }: Pick<FrontendCall, "instance" | "binding" | "version" | "tabId">) =>
@@ -14,7 +14,7 @@ const pageOf = ({ instance, binding, version, tabId }: Pick<FrontendCall, "insta
 
 /** A plugin page's call: a read, or its act after a click or key (runPageAct), which asks what
  * the daemon asks and again when what a yes was about has changed. `settle` and `opened` as runPageAct's. */
-export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt, asks?: AbortSignal, agreed?: () => void, settle?: PageAct["settle"], opened?: PageAct["opened"]): Promise<PageResult<unknown>> {
+export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, asks?: AbortSignal, agreed?: () => void, settle?: PageAct["settle"], opened?: PageAct["opened"]): Promise<PageResult<unknown>> {
   if (req.readOnly) {
     const { data, message } = await readPluginPage(req, signal);
     return { ok: true, data, ...(message && { message }) };
@@ -25,7 +25,7 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
   // daemon runs it for.
   const before = () => pageActFirst(req.command, req.argsJson, useLayoutStore.getState().tabs[req.tabId ?? ""]?.thread ?? "");
   return runPageAct(pageOf(req), { command: req.command, argsJson: req.argsJson, yes: req.yes ?? false, ask: req.ask ?? false, threadId: "", timeoutMs: pageCallMs(req.command, callMs), before, ...(settle && { settle }), ...(opened && { opened }) }, signal,
-    (reply, life, answer) => endAction(req.command, reply, life, answer, { prompt, shown: asks, agreed }));
+    (reply, life, answer) => endAction(req.command, reply, life, answer, { shown: asks, agreed }));
 }
 
 // A PR provider follows a successful revert in the same repository. The

@@ -11,14 +11,24 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import ComposeDialog from "./ComposeDialog";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
-import { openThread } from "@/stores/openThread";
 import { linkPullRequestToThread } from "@/stores/prPanel";
 import { runPrTask } from "@/stores/prTasks";
+import { askedRun, closePrThreadDialog, finishPrThreadDialog, usePrThreadDialogStore, type AskedRun, type PrThreadIntent } from "@/stores/prThreadDialog";
 import { startPrThread } from "@/stores/prThreads";
 import { useResource } from "@/stores/resource";
 import { useThreadsStore } from "@/stores/threads";
 import type { PullRequestDetailView } from "@/api/gh";
-import type { ThreadRequest } from "./useThreadPrompt";
+
+/**
+ * The dialog's request: what it asks, and how it ends. `accept` runs a choice, which answers the
+ * caller and closes the dialog once it succeeds; one that fails leaves it open, and `retry` hears
+ * why, so that the user can try again, or copy what they typed.
+ */
+interface ThreadRequest {
+  intent: PrThreadIntent;
+  cancel: () => void;
+  accept: (run: (r: AskedRun) => Promise<boolean>, retry: (why?: string) => void) => void;
+}
 
 interface Choice {
   id: string;
@@ -26,7 +36,7 @@ interface Choice {
   hint?: string;
   disabled?: boolean;
   submit: string;
-  run: () => Promise<boolean>;
+  run: (r: AskedRun) => Promise<boolean>;
 }
 
 /** The choice that is chosen and how the user picks another, when the caller keeps them (TaskRequest). */
@@ -54,11 +64,11 @@ function Prompt({ request, heading, description, choices, warn, pick }: {
   function confirm() {
     if (!armed || busy || !choice || choice.disabled) return;
     setBusy(true);
-    request.accept(async () => {
+    request.accept(async (r) => {
       const live = current.current;
       if (!live || live.id !== choice.id || live.disabled) return false;
-      return choice.run();
-    });
+      return choice.run(r);
+    }, () => { setBusy(false); });
   }
   return <Dialog open onOpenChange={open => { if (!open) request.cancel(); }}>
     <DialogContent className="cf-guarded max-h-[80vh] max-w-md overflow-auto p-5" data-tone={warn ? undefined : "success"}
@@ -69,7 +79,7 @@ function Prompt({ request, heading, description, choices, warn, pick }: {
       }}>
       <DialogTitle>{heading}</DialogTitle>
       <DialogDescription className="mt-2 break-words">
-        <strong>{pr.slug} #{pr.number}</strong> · Requested by <bdi>{caller}</bdi>
+        <strong>{pr.slug} #{pr.number}</strong>{caller && <> · Requested by <bdi>{caller}</bdi></>}
       </DialogDescription>
       <p className="text-body mt-3">{description}</p>
       {choices.some(c => c.label) && <fieldset disabled={busy} className="mt-3 max-h-56 overflow-auto">
@@ -98,7 +108,7 @@ function Link({ request }: { request: ThreadRequest }) {
   const linked = useThreadsStore(useShallow(s => ids.map(id => links(s.byId, id, pr))));
   const choices = ids.map((id, i) => ({
     id, label: threads[i]?.name || id, hint: linked[i] ? "Already linked" : "", disabled: linked[i] || !threads[i],
-    submit: "Link thread", run: () => linkPullRequestToThread(id, pr),
+    submit: "Link thread", run: (r: AskedRun) => linkPullRequestToThread(id, pr, r),
   }));
   return <Prompt request={request} heading="Link to thread" choices={choices}
     description={ids.length ? "Choose a thread in this space. The link is permanent." : "Open a thread in this space first."} />;
@@ -120,13 +130,9 @@ function Task({ request, detail, kind, routing, pick }: { request: ThreadRequest
   const choices = menu.items.map(({ target, text, hint }) => ({
     id: taskChoice(detail.pullRequest.headSha, target), label: target.kind === "open" ? "Open " + target.name : text,
     hint, submit: target.kind === "open" ? "Open thread" : target.kind === "new" ? "Start thread" : "Send task",
-    run: async () => {
-      if (target.kind === "open") {
-        openThread(target.threadId);
-        return true;
-      }
-      return await runPrTask(pr, kind, target) !== null;
-    },
+    // Open runs the review with no place named: the daemon answers with the review thread that
+    // this head has (opened), which the window opens, and sends nothing.
+    run: async (r: AskedRun) => await runPrTask(pr, kind, target.kind === "open" ? null : target, r) !== null,
   }));
   const description = pushes(kind) ? "This asks the agent to change code, run tests and push to the PR branch." +
     (kind === "conversations" ? " It also asks the agent to reply on GitHub and resolve addressed conversations." : "") :
@@ -164,8 +170,8 @@ const starts = {
   fix: ["Fix findings", "Start a new thread to edit code for review findings and failed checks. This may create a worktree on the PR branch."],
 } as const;
 
-/** `thread` is the page's own thread, null for a page of none: a task goes there when it links the pull request. */
-export default function ThreadDialog({ thread = null, ...request }: ThreadRequest & { thread?: string | null }) {
+/** The dialog that a call of thread.pr.link or pr.task with ask opens (stores/prThreadDialog.ts). */
+function ThreadDialog({ request, thread }: { request: ThreadRequest; thread: string | null }) {
   const { intent } = request;
   if (intent.operation === "link") return <Link request={request} />;
   if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} thread={thread} />;
@@ -173,9 +179,30 @@ export default function ThreadDialog({ thread = null, ...request }: ThreadReques
   const [title, description] = starts[operation];
   if (operation === "ask") return <ComposeDialog caller={intent.caller} questionFor={pr.slug + " #" + String(pr.number)}
     cancel={request.cancel} insert={(text, retry) => {
-      request.accept(async () => await startPrThread("ask", pr, text.trim()) !== null, retry);
+      request.accept(async (r) => await startPrThread("ask", pr, text.trim(), r) !== null, retry);
     }} />;
   return <Prompt request={request} heading={title} description={description} warn={operation === "fix"}
     choices={[{ id: operation, label: "", submit: "Start thread",
-      run: async () => await startPrThread(operation, pr, "") !== null }]} />;
+      run: async (r: AskedRun) => await startPrThread(operation, pr, "", r) !== null }]} />;
+}
+
+/** The app's one such dialog, mounted once (App.tsx). */
+export function PrThreadDialog() {
+  const intent = usePrThreadDialogStore(s => s.intent);
+  const thread = usePrThreadDialogStore(s => s.thread);
+  const asked = usePrThreadDialogStore(s => s.asked);
+  const seq = usePrThreadDialogStore(s => s.seq);
+  if (!intent) return null;
+  const request: ThreadRequest = {
+    intent,
+    cancel: closePrThreadDialog,
+    accept: (run, retry) => {
+      let why: string | undefined;
+      void run(askedRun(message => { why = message; })).catch(() => false).then(ok => {
+        if (ok) finishPrThreadDialog(asked);
+        else retry(why);
+      });
+    },
+  };
+  return <ThreadDialog key={seq} request={request} thread={thread} />;
 }

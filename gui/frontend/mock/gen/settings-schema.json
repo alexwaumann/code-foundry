@@ -2363,7 +2363,7 @@
     {
       "key": "keybindings.thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.pr.link",

@@ -38,9 +38,6 @@ type Action struct {
 	// User: the user does it, in the app or with the CLI: only the user may, or a page would be
 	// asked first (a command that runs something, internal/command/asks.go).
 	User bool
-	// Page: a page does it, though it is a navigation and no action: one that acts at once with
-	// these arguments, as thread.pr.link does with the thread that the user picked in the page.
-	Page bool
 	// As: the Claude of that thread runs it ("$lead"), or the one of the agent search
 	// ("search"), with its own credential.
 	As string
@@ -931,22 +928,24 @@ var PullRequests = []Action{
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
 		Changes: "pr.get thread.list"},
-	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2, "linked": false},
+	// linked=false is the CLI's.
+	{Name: "thread.pr.link", User: true, Args: Args{"thread": "$thread", "repo": "o/web", "number": 2, "linked": false},
 		Changes: "pr.get thread.list"},
 	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
 		Changes: "pr.get thread.list"},
 	// A page links the thread that the user picked in it at once. One that has the pull request
 	// already, which changes nothing, is TestAPageLinksThePickedThread's.
-	{Name: "thread.pr.link", Page: true, Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
+	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
 		Before:  steps{with("thread.pr.link", Args{"thread": "$thread", "repo": "o/web", "number": 2, "linked": false}, nil)},
 		Changes: "pr.get thread.list", Shows: []string{`thread.list {"thread":["$thread"]} has o/web/pull/2`}},
-	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "changes", "thread": "$thread"}, Until: []string{finished},
+	// A page's pr.task opens the app's dialog (ask), whose run is the window's: the user's here.
+	{Name: "pr.task", User: true, Args: Args{"repo": "o/web", "number": 2, "kind": "changes", "thread": "$thread"}, Until: []string{finished},
 		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
-	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "ask", "text": "Why?"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
+	{Name: "pr.task", User: true, Args: Args{"repo": "o/web", "number": 2, "kind": "ask", "text": "Why?"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "pr.get thread.list"},
-	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "explain"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
+	{Name: "pr.task", User: true, Args: Args{"repo": "o/web", "number": 2, "kind": "explain"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "pr.get thread.list"},
-	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 90, "kind": "findings"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
+	{Name: "pr.task", User: true, Args: Args{"repo": "o/web", "number": 90, "kind": "findings"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": []string{"$thread"}, "snoozed": false}, Before: steps{
 		with("thread.snooze", Args{"thread": "$thread", "repo": "o/web", "number": 90, "until": "closed"}, nil), with("pr.close", Args{"repo": "o/web", "number": 90}, nil), wait(`thread.list {"thread":["$thread"]} has snooze ended`),

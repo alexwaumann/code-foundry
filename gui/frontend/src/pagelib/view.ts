@@ -348,7 +348,7 @@ export interface InvokeOptions extends CallOptions {
    * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
    * user who asked for no question. Leave it out otherwise, and the app's dialog asks. It is
    * still an action: it needs the click. What else there is to ask is asked: a second question,
-   * about uncommitted work, or which thread gets the work.
+   * about uncommitted work.
    */
   yes?: boolean;
   /**

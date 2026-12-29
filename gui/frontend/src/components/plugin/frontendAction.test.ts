@@ -8,7 +8,6 @@ import { isUnheld, markUnheld } from "@/stores/pageUnheld";
 import { asks, did } from "@/test/pageActFake";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { followRevert, runFrontendCall } from "./frontendAction";
-import type { ThreadPrompt } from "./pageAction";
 
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), readPluginPage: vi.fn() }));
 vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: vi.fn(), answerPage: vi.fn() }));
@@ -135,9 +134,6 @@ it("tells the page that its question ended at the daemon's time, and does not an
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
-const work = { repo: "org/repo", number: 2, operation: "task", task: "review" };
-const forThread = (thread = work) => asks({ id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread });
-
 it("keeps the question for the daemon's whole time, and keeps none of its own", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   act.mockResolvedValue(asks(question, 120_000));
@@ -176,30 +172,6 @@ it("leaves a yes that is running when the daemon goes to its own answer", async 
   await expect(action).rejects.toThrow("Load failed");
 });
 
-it("leaves a chooser's yes that is running when the daemon goes to its own answer", async () => {
-  act.mockResolvedValue(forThread());
-  let ran!: () => void;
-  answer.mockReset().mockImplementation(() => new Promise(resolve => { ran = () => { resolve(did()); }; }));
-  const result = runFrontendCall(req, new AbortController().signal, async (_intent, signal, agree) => {
-    const yes = agree();
-    await vi.waitFor(() => { expect(answer).toHaveBeenCalled(); });
-    useHealthStore.setState({ status: "error" });
-    ran();
-    await yes;
-    return signal.aborted ? "cancelled" : "done";
-  });
-  expect(await result).toEqual({ ok: true, data: null });
-});
-
-it("closes a chooser when the daemon goes before the user picked", async () => {
-  act.mockResolvedValue(forThread());
-  const result = runFrontendCall(req, new AbortController().signal, (_intent, signal) => new Promise(resolve => {
-    signal.addEventListener("abort", () => { resolve("cancelled"); }, { once: true });
-    useHealthStore.setState({ status: "error" });
-  }));
-  expect(await result).toEqual({ ok: false, code: "unavailable", error: "Code Foundry restarted before the user answered; nothing ran" });
-});
-
 it("surfaces a failure after the yes without replaying", async () => {
   answer.mockReset().mockRejectedValue(new Error("head changed"));
   const action = runFrontendCall(req, new AbortController().signal);
@@ -215,33 +187,6 @@ it("reads with no question and no act", async () => {
   expect(await runFrontendCall({ ...req, readOnly: true }, new AbortController().signal)).toEqual({ ok: true, data: { n: 1 } });
   expect(act).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();
-});
-
-it("lets the user pick the thread, tells the daemon before anything runs and the page nothing", async () => {
-  act.mockResolvedValue(forThread());
-  answer.mockReset().mockResolvedValue(did());
-  const result = await runFrontendCall(req, new AbortController().signal, async (intent, _signal, agree) => {
-    expect(intent).toEqual({ operation: "task", kind: "review", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
-    await agree();
-    return "done";
-  });
-  expect(answers()).toEqual([["once", true]]);
-  expect(result).toEqual({ ok: true, data: null });
-});
-
-it.each([["declined", "declined"], ["cancelled", "cancelled"], ["failed", "unavailable"]] as const)("releases a chooser that ended as %s", async (outcome, code) => {
-  act.mockResolvedValue(forThread());
-  expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, code });
-  expect(answers()).toEqual([["once", false]]);
-});
-
-it("opens no chooser for work it does not know", async () => {
-  const prompt = vi.fn<ThreadPrompt>();
-  for (const thread of [{ ...work, task: "other" }, { ...work, operation: "send" }, { ...work, repo: "" }, { ...work, number: 0 }]) {
-    act.mockResolvedValue(forThread(thread));
-    await expect(runFrontendCall(req, new AbortController().signal, prompt)).rejects.toThrow("Invalid thread action");
-  }
-  expect(prompt).not.toHaveBeenCalled();
 });
 
 it("tells a command that ended with an exit code as a failure, with what it printed", async () => {
@@ -275,7 +220,7 @@ it("only follows the returned revert for the pinned PR, with a fresh pr.open che
 it("names the page's watches, and hands on the number that the act's reply brought for them", async () => {
   act.mockResolvedValue({ asked: null, message: "Merged", resultJson: "", exitCode: 0, settled: 7 });
   const got = vi.fn();
-  expect(await runFrontendCall(req, new AbortController().signal, undefined, undefined, undefined, { session: "w-1", got })).toEqual(told);
+  expect(await runFrontendCall(req, new AbortController().signal, undefined, undefined, { session: "w-1", got })).toEqual(told);
   expect(act).toHaveBeenCalledExactlyOnceWith(page, "pr.merge", "{}", expect.objectContaining({ settle: "w-1" }));
   expect(got).toHaveBeenCalledExactlyOnceWith({ session: "w-1", number: 7 });
 });

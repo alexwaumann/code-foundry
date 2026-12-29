@@ -28,7 +28,8 @@ import { verb } from "../command";
 import { CommandError } from "../errors";
 import { isCommitSha, prDetailCall } from "../ghRules";
 import type { InvokeOut } from "../gitops";
-import { callerThread } from "../invoke";
+import { afterClick, callerThread, givenArg } from "../invoke";
+import { appDialog } from "../appDialogs";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { prGet, prList } from "../prGet";
 import { linkedPullRequestMsg } from "../world";
@@ -247,11 +248,11 @@ export const commands: AreaCommands = (world) => {
     verb("pr.get", { run: (ctx, a) => prGet(world, a, ctx) }),
     verb("pr.list", { run: (_ctx, a) => prList(world, a) }),
     verb("thread.pr.link", {
-      when: (ctx) => (ctx?.activeThreadId ?? "") !== "",
-      run: (_ctx, a) => {
-        if (a.pick === "true") throw new CommandError("invalid", "the user picks the thread in the app, from a page or a pull request's tab: name it with --thread here");
-        const [repo, n] = checkPullRequestArgs(a);
+      run: (ctx, a) => {
+        pageNamesThread(ctx, a, "thread.pr.link");
         const id = a.thread ?? "";
+        if (!id) throw new CommandError("invalid", `argument "thread": name the thread to link it to`);
+        const [repo, n] = checkPullRequestArgs(a);
         const ref = `${repo.trim()}#${String(n)}`;
         if (a.linked === "false") {
           const r = world.unlinkPullRequestByHand(id, ref);
@@ -274,6 +275,30 @@ export const commands: AreaCommands = (world) => {
     }),
   ];
 };
+
+/**
+ * pageNamesThread (commands_thread_prlink.go): a page's call without ask names the thread that the
+ * user picked in it, by its whole id, after a click. The thread of the page's context is no pick.
+ */
+export function pageNamesThread(ctx: UiContext | undefined, a: Record<string, string>, name: string): void {
+  if (ctx?.origin !== CallOrigin.PAGE && ctx?.origin !== CallOrigin.PLUGIN) return;
+  if (!afterClick(ctx)) throw new CommandError("unavailable", `${name} from a page takes the user's click: a plugin's backend does not call it`, true, { why: "gesture" });
+  if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's dialog, or the thread that the user picked in the page`);
+  const id = a.thread ?? "";
+  if (id.length < 3 || !/^s-[^,\s]+$/.test(id)) throw new CommandError("invalid", `argument "thread": expected a thread's whole id`);
+}
+
+/** thread.pr.link's Link to thread dialog, which a call with ask opens (Guarded: a page asks). */
+appDialog("thread.pr.link", {
+  view: "thread.pr.link", name: "the Link to thread dialog", shows: "thread.list", guarded: true,
+  params: (_w, c, a) => {
+    for (const name of ["thread", "linked"]) {
+      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the Link to thread dialog does not ask for ${name}: give it without ask`);
+    }
+    const [repo, n] = checkPullRequestArgs(a);
+    return { repo: repo.trim(), number: String(n) };
+  },
+});
 
 /** GhService (internal/api gh.go, gh_activity.go): every RPC over mock/github.ts's GhWorld. */
 export const ghService: AreaService<typeof GhService> = (world) => {

@@ -39,6 +39,53 @@ type AppDialog struct {
 	// for a dialog that does more than one run of its command (project.add's adds and clones).
 	// Nil: the dialog ends with a run of its command, which is the answer.
 	Resolve func(ctx context.Context, value string) (Result, error)
+	// Guarded: what the user picks there is a thread that the page that asks could not name
+	// itself, so the page has to be the one that asked, the same, at the user's answer
+	// (DialogCaller.Still). When that page goes (DialogCaller.Gone) or the wait ends, its caller
+	// hears it and the window's place is free for the next ask. A dialog with a field (Typed)
+	// stays then, so that the user keeps what they typed, and its answer is refused; one without
+	// closes. Either way an answer that comes after is refused, a restart's too.
+	Guarded bool
+	// Typed: the dialog that these params open has a field that the user types into.
+	Typed func(params map[string]string) bool
+}
+
+// DialogCaller is the page that a call with ask comes from, as the window's page act puts it in
+// the call's context (WithDialogCaller): who it is, and for a Guarded dialog whether it is
+// still there and the same.
+type DialogCaller struct {
+	// Name is who asks, as the dialog says it: a plugin's name, or a page's.
+	Name string
+	// Gone ends when the page is no longer there to hear the answer.
+	Gone <-chan struct{}
+	// Still checks again, as the user answers, that the page is the one that asked: its trust,
+	// its document or mounted version and its thread. It reads them then.
+	Still func() error
+}
+
+// guard is what checks the page of a Guarded dialog that is open, by the dialog's id.
+type guard struct {
+	still func() error
+	typed bool
+}
+
+type dialogCallerKey struct{}
+
+// WithDialogCaller is ctx for a call whose dialog the page c asks for.
+func WithDialogCaller(ctx context.Context, c DialogCaller) context.Context {
+	return context.WithValue(ctx, dialogCallerKey{}, c)
+}
+
+// NamedDialogCaller is ctx with name as who asks, keeping what WithDialogCaller put there.
+func NamedDialogCaller(ctx context.Context, name string) context.Context {
+	c := dialogCallerOf(ctx)
+	c.Name = name
+	return WithDialogCaller(ctx, c)
+}
+
+func dialogCallerOf(ctx context.Context) DialogCaller {
+	c, _ := ctx.Value(dialogCallerKey{}).(DialogCaller)
+	return c
 }
 
 // AppDialogs are what `ask` needs of the daemon (Registry.SetDialogs). The zero value shows no
@@ -65,6 +112,8 @@ type DialogAnswer struct {
 	Value  string
 	Busy   bool
 	Shown  bool
+	// Refused: the user answered a Guarded dialog after its page went or changed, so nothing ran.
+	Refused error
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -223,19 +272,58 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	if d.Waits == nil || d.Emitter == nil {
 		return Result{}, dialogError(dlg, windowdialog.ErrNoWindow)
 	}
+	caller := dialogCallerOf(ctx)
+	if dlg.Guarded {
+		if caller.Name != "" {
+			params["caller"] = caller.Name
+		}
+		// The page that goes ends the wait, and its dialog closes below.
+		var stop context.CancelFunc
+		ctx, stop = context.WithCancel(ctx)
+		defer stop()
+		if caller.Gone != nil {
+			go func() {
+				select {
+				case <-caller.Gone:
+					stop()
+				case <-ctx.Done():
+				}
+			}()
+		}
+	}
 	var shown, in string
 	ans, err := d.Waits.AskFor(ctx, c.Name, func(id, window string) {
 		shown, in = id, window
 		params["id"], params["window"] = id, window
+		if dlg.Guarded && caller.Still != nil {
+			r.guards.Store(id, guard{still: caller.Still, typed: dlg.typed(params)})
+		}
 		d.Emitter.Emit(showViewIntent(dlg.View, params))
 	})
-	if ctx.Err() != nil && shown != "" {
-		// The user's own terminal that gives up closes what it opened, unless the user started its
-		// work there. A page's dialog stays: the user is at it, and finishes it for the app.
-		if uctx.ByUser() && d.Waits.Close(shown) {
+	if shown != "" {
+		defer r.guards.Delete(shown)
+	}
+	closeShown := func() {
+		// A Guarded dialog with a field stays on the window, which no longer waits for it.
+		if d.Waits.Close(shown) && !(dlg.Guarded && dlg.typed(params)) {
 			d.Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": shown, "window": in}))
 		}
+	}
+	if ctx.Err() != nil && shown != "" {
+		// The user's own terminal that gives up closes what it opened, unless the user started its
+		// work there. A page's dialog stays: the user is at it, and finishes it for the app. A
+		// Guarded one ends, since nobody may answer it for a page that went.
+		if uctx.ByUser() || dlg.Guarded {
+			closeShown()
+		}
+		if dlg.Guarded && caller.Gone != nil && chanClosed(caller.Gone) {
+			return Result{}, pageGone(dlg, errors.New("it went"))
+		}
 		return Result{}, err
+	}
+	if err != nil && shown != "" && dlg.Guarded {
+		// Past its wait too: an answer then would run with no page left to check it against.
+		closeShown()
 	}
 	switch {
 	case err != nil:
@@ -246,12 +334,34 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s", dlg.Name))
 	case ans.Value.Busy:
 		return Result{}, busyError(dlg)
+	case ans.Value.Refused != nil:
+		return Result{}, ans.Value.Refused
 	case ans.Value.Result != nil:
 		return *ans.Value.Result, nil
 	case dlg.Resolve != nil && ans.Value.Value != "":
 		return dlg.Resolve(ctx, ans.Value.Value)
 	}
 	return Result{}, couldNotShow(dlg, "")
+}
+
+// typed reports whether the dialog that params open has a field.
+func (dlg *AppDialog) typed(params map[string]string) bool {
+	return dlg.Typed != nil && dlg.Typed(params)
+}
+
+// pageGone is the refusal of an answer to a Guarded dialog whose page went or changed, or that
+// the daemon no longer waits for: the same words for each, since the window cannot tell them apart.
+func pageGone(dlg *AppDialog, why error) error {
+	return Failed(pageapi.Errorf(pageapi.Unavailable, "the page that asked for %s has gone or changed before the user answered, so nothing ran: %w", dlg.Name, why))
+}
+
+func chanClosed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
 }
 
 // dialogError is err of the dialogs in the words of dlg.
@@ -317,7 +427,8 @@ func givenParams(args Args, params map[string]string, names ...string) map[strin
 // those arguments (ForWindow). An id that is open for another command or in another window is
 // refused. An id that the daemon does not know, because it restarted, pruned the window's dialogs
 // on a reconnect or let a dialog left past its time go, is an ordinary run: nobody waits for it,
-// and refusing it would lose what the user typed, since every retry would fail the same way.
+// and refusing it would lose what the user typed, since every retry would fail the same way. A
+// Guarded dialog's is refused all the same: its page may have gone, and it has no typed text.
 func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool, err error) {
 	if c.Dialog == nil || c.Dialog.Resolve != nil || !args.Given(dialogArg.Name) && !args.Given(windowArg.Name) {
 		return "", "", false, nil
@@ -328,6 +439,9 @@ func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool,
 		return "", "", false, nil
 	}
 	of, in, open := waits.Of(id)
+	if !open && c.Dialog.Guarded {
+		return "", "", false, pageGone(c.Dialog, errors.New("nothing waits for the answer"))
+	}
 	if !open {
 		return "", "", false, nil
 	}
@@ -338,9 +452,24 @@ func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool,
 }
 
 // runFromDialog runs c for its dialog, which then answers its caller with the result. A run that
-// fails leaves the dialog open, with the error in place, and the caller waiting.
+// fails leaves the dialog open, with the error in place, and the caller waiting. A Guarded
+// dialog's page is checked first, as it is for its own actions: one that went or changed while
+// the dialog was up closes it, and nothing runs.
 func (r *Registry) runFromDialog(ctx context.Context, c Command, eff Context, args Args, id, window string) (Result, error) {
 	waits := r.appDialogs().Waits
+	if g, ok := r.guards.Load(id); ok {
+		g := g.(guard)
+		if err := g.still(); err != nil {
+			err = pageGone(c.Dialog, err)
+			// Answered ends the dialog for its caller. One with a field stays on the window with
+			// the error, which keeps what the user typed; one without closes.
+			_ = waits.Answered(id, window, windowdialog.Answer[DialogAnswer]{Value: DialogAnswer{Refused: err}})
+			if !g.typed {
+				r.appDialogs().Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window}))
+			}
+			return Result{}, err
+		}
+	}
 	_ = waits.Started(id, window, true)
 	res, err := c.Run(ctx, eff, args)
 	if err == nil {

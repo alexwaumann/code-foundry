@@ -14,7 +14,7 @@ import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
 import { DATA, daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
-import { afterClick, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
+import { afterClick, dialogCaller, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
@@ -6733,7 +6733,7 @@ export class World {
     // A yes up front does not count for consent, nor from a caller that does not say who it is.
     if (answer === "yes" && (decl?.consent || isUnnamed)) answer = false;
     const confirmed = answer !== false;
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal, ...(viewFile(ctx) && { viewFile: viewFile(ctx) }), ...(afterClick(ctx) && { afterClick: true }) };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal, ...(viewFile(ctx) && { viewFile: viewFile(ctx) }), ...(afterClick(ctx) && { afterClick: true }), ...(dialogCaller(ctx) && { dialogCaller: dialogCaller(ctx) }) };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.

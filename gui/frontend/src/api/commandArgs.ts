@@ -170,7 +170,7 @@ export interface CommandArgNames {
   "pr.revert": "number" | "repo";
   "pr.review": "body" | "head" | "number" | "repo" | "verdict";
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
-  "pr.task": "clone" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "pick" | "repo" | "text" | "thread" | "worktree";
+  "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "repo" | "text" | "thread" | "window" | "worktree";
   "project.add": "from" | "path" | "repo";
   "project.delete": "project" | "reason";
   "project.edit": "include-ignored" | "project";
@@ -257,7 +257,7 @@ export interface CommandArgNames {
   "thread.pass-up": "request" | "thread";
   "thread.pin": "pinned" | "thread";
   "thread.placement": "branch" | "checkout" | "projects" | "select";
-  "thread.pr.link": "linked" | "number" | "pick" | "repo" | "thread";
+  "thread.pr.link": "dialog" | "linked" | "number" | "repo" | "thread" | "window";
   "thread.project.add": "project" | "thread";
   "thread.project.remove": "project" | "thread";
   "thread.read": "after" | "agent" | "before" | "full" | "item" | "kinds" | "limit" | "select" | "thread" | "watch";
