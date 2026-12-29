@@ -3419,7 +3419,7 @@ declare module "@cf/view" {
           },
           LayoutChange | null
       ];
-      /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. The result waits for the page's watches of layout.get, thread.list. */
+      /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of layout.get, thread.list. */
       "space.remove": [
           {
               /** The space (an id, a unique id suffix, or its name; default: the current one; from inside a thread, required) */
@@ -3739,7 +3739,7 @@ declare module "@cf/view" {
           },
           TranscriptItem | null
       ];
-      /** Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running). The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+      /** Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running). A call may take up to 10 minutes and 15 s. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
       "thread.move": [
           {
               /** Project or workspace; for a thread with a project, one of its projects (id or name) */
@@ -3984,7 +3984,7 @@ declare module "@cf/view" {
           },
           ThreadSummary | null
       ];
-      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list. */
+      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of layout.get, thread.list. */
       "thread.snooze": [
           {
               /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */

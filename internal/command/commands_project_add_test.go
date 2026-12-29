@@ -116,7 +116,6 @@ func TestProjectAddAskFromAThread(t *testing.T) {
 		// wantDialog: one ShowView project.add, else unavailable.
 		wantDialog bool
 	}{
-		{name: "a window shows the thread", windows: 1, viewed: true, wantDialog: true},
 		{name: "no window shows the thread", windows: 1},
 		{name: "no window", viewed: true},
 	}

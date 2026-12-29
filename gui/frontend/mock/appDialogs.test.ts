@@ -122,3 +122,65 @@ it("who may ask, and without ask nothing opens", async () => {
   expect(await failure(ask("project.add", click))).toMatchObject({ kind: "unavailable", why: "unavailable", message: expect.stringContaining("no app window is open") as string });
   stop();
 });
+
+// A thread's ask waits only for the window to say that it showed the dialog (shown), or that the
+// user has it open already (busy), which the app leaves as it is; a caller that waits hears busy
+// as too-many (dialog_test.go TestAThreadsAskIsAcknowledged, TestAskWhileTheUserHasTheDialogOpen).
+it("a thread's ask is acknowledged, and a dialog the user has open is left as it is", async () => {
+  const { world, ask, asked, answer, shown, stop } = fixture();
+  const id = [...world.threads.keys()][0] ?? "";
+  const watching = new AbortController();
+  // A window shows the thread: its WatchThread stream is open.
+  void (async () => {
+    const events = world.logs.watch(id, watching.signal);
+    while (!(await events.next()).done) {
+      // Nothing to read here.
+    }
+  })().catch(() => undefined);
+  await vi.waitFor(() => {
+    expect(world.logs.viewed(id)).toBe(true);
+  });
+  const thread = create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: id });
+  let call = ask("project.add", thread, { from: "github" });
+  let params = await asked("project.add");
+  expect(params).toMatchObject({ tab: "github", ack: "true", window: "w1" });
+  await answer(params, "shown");
+  expect(json(await call)).toBeNull();
+  expect((await call as { message: string }).message).toBe("opened the Add Project dialog in the app; project.list shows what the user does there");
+  shown.length = 0;
+  call = ask("project.add", thread);
+  params = await asked("project.add");
+  await answer(params, "busy");
+  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "too-many", message: expect.stringContaining("the user has the Add Project dialog open already") as string });
+  shown.length = 0;
+  const waits = ask("workspace.new", click);
+  params = await asked("workspace.new");
+  await answer(params, "busy");
+  expect(await failure(waits)).toMatchObject({ why: "too-many" });
+  watching.abort();
+  stop();
+});
+
+// thread.snooze, thread.move and space.remove with ask: their dialogs, on what the call gives, and
+// the window's own run of each answers the caller.
+it("the Snooze dialog, the move picker and the Remove Space dialog", async () => {
+  const { world, ask, asked, invoke, shown, stop } = fixture();
+  const id = [...world.threads.keys()][0] ?? "";
+  const snooze = ask("thread.snooze", click, { thread: id, at: "1h" });
+  const params = await asked("thread.snooze");
+  expect(params.thread).toBe(id);
+  expect(Number(params.at) - Date.now()).toBeGreaterThan(59 * 60_000);
+  await invoke("thread.snooze", windowAt, { thread: id, at: new Date(Number(params.at)).toISOString(), dialog: params.id ?? "", window: "w1" });
+  expect(json(await snooze)).toMatchObject({ done: [id] });
+  expect(await failure(ask("thread.snooze", click, { thread: id, save: "true" }))).toMatchObject({ kind: "invalid" });
+  shown.length = 0;
+  void ask("thread.move", click, { thread: id, project: "web" }).catch(() => undefined);
+  expect(await asked("thread.move")).toMatchObject({ thread: id, project: "web" });
+  stop();
+  const second = fixture();
+  if (second.world.layout.state().spaces.length < 2) second.world.layout.apply({ op: "new_space", name: "Two", switch: false });
+  const last = second.world.layout.state().spaces.at(-1)?.id ?? "";
+  void second.ask("space.remove", click, { space: last, archive: "true" }).catch(() => undefined);
+  expect(await second.asked("space.remove")).toMatchObject({ space: last, archive: "true" });
+  second.stop();
+});

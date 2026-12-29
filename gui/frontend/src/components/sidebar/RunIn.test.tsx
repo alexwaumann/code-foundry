@@ -13,7 +13,8 @@ const { RunInPicker } = await import("@/components/palette/RunInPicker");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
-const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
+const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
+const { openRunInPicker, useMovePickerStore } = await import("@/stores/movePicker");
 const { addThreads, addWorkspace, addWorktrees, CF, GP, seedWorld, thread, worktree } = await import("@/test/projectsWorld");
 
 /**
@@ -41,7 +42,7 @@ beforeEach(() => {
       thread("s-one", { name: "solo", linkedPullRequests: [] }),
     );
   });
-  useCommandsStore.setState({ commands: [cmd("thread.pin"), cmd("thread.archive"), cmd("thread.snooze"), { ...cmd("thread.move"), call: "thread.move --pick", given: { pick: "true" } }] });
+  useCommandsStore.setState({ commands: [cmd("thread.pin"), cmd("thread.archive"), cmd("thread.snooze"), cmd("thread.move")] });
   daemon.commands = [...useCommandsStore.getState().commands];
   useUiStore.setState({ selection: { kind: "thread", id: "s-drv" } });
 });
@@ -107,5 +108,46 @@ describe("Run in", () => {
     });
     expect(screen.getByTestId("row-project").textContent).toBe("code-foundry");
     expect(screen.getByTestId("row-branch").textContent).toBe("cf/login");
+  });
+});
+
+// thread.move with ask for a thread with somewhere else to run: the palette's Run In page, filtered
+// on the project the call gave. Its pick answers the caller; the palette closing without one is
+// the user's no.
+describe("Run In for a caller's ask", () => {
+  const asked = { id: "d1", window: "w1" };
+  beforeEach(() => {
+    useMovePickerStore.setState({ open: null, sending: {}, query: "", asked: null, askedThread: "", runIn: false });
+  });
+  async function openAsked(): Promise<void> {
+    expect(openRunInPicker("s-drv", { query: "code", asked })).toBe(true);
+    await vi.waitFor(() => {
+      expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "runin", threadId: "s-drv" });
+    });
+  }
+
+  it("filters on the project given, and its pick is the answer", async () => {
+    await openAsked();
+    render(<RunInPicker threadId="s-drv" close={() => {
+          useUiStore.getState().closePalette();
+        }} />);
+    const picker = screen.getByTestId("runin-picker");
+    expect(within(picker).getByRole<HTMLInputElement>("combobox").value).toBe("code");
+    fireEvent.click(picker.querySelector('[data-member="repo-cf"]') as HTMLElement);
+    await vi.waitFor(() => {
+      expect(lastInvocation("thread.move")?.args).toEqual({ project: "repo-cf", dialog: "d1", window: "w1" });
+    });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("the palette closing without a pick is the user's no", async () => {
+    await openAsked();
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+    await vi.waitFor(() => {
+      expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
+    expect(invocationsOf("thread.move")).toHaveLength(0);
   });
 });

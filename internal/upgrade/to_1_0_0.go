@@ -281,7 +281,7 @@ var keysWork = map[string]string{
 	"thread.needs.next":      "thread.next waiting",
 	"thread.previous":        "thread.next --back",
 	"thread.regenerate-name": "thread.rename --auto",
-	"thread.run-in":          "thread.move --pick",
+	"thread.run-in":          "thread.move",
 	"thread.set-effort":      "thread.edit --effort medium",
 	"thread.set-mode":        "thread.edit --permission auto",
 	"thread.set-model":       "thread.edit --model claude-opus-5-5[1m]",

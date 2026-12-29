@@ -73,7 +73,7 @@ beforeEach(() => {
   resetDaemon();
   useProjectsStore.setState({ byId: { web: project("web"), api: project("api"), notes: project("notes", { git: false }) }, order: ["web", "api", "notes"], loaded: true });
   useWorkspacesStore.setState({ byId: { "w-1": workspace }, order: ["w-1"], loaded: true });
-  useMovePickerStore.setState({ open: null, sending: {} });
+  useMovePickerStore.setState({ open: null, sending: {}, query: "", asked: null, askedThread: "", runIn: false });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
   setWorkIn("new");
   setThread();
@@ -384,7 +384,7 @@ describe("the picker across its header mounting", () => {
   });
 });
 
-describe("openMovePicker (the menus' Move to project…, thread.move --pick)", () => {
+describe("openMovePicker (the menus' Move to project…, thread.move)", () => {
   it("selects the thread, then opens its picker; false for a thread that cannot move", async () => {
     useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
     expect(openMovePicker("s-1")).toBe(true);
@@ -394,5 +394,53 @@ describe("openMovePicker (the menus' Move to project…, thread.move --pick)", (
     });
     setThread({ archivedAtMs: 1 });
     expect(openMovePicker("s-1")).toBe(false);
+  });
+});
+
+// thread.move with ask (stores/movePicker): the picker starts filtered on the project the call
+// gave, its Move answers the caller, and closing it without one is the user's no. A refused move
+// opens it again for the caller.
+describe("the picker for a caller's ask", () => {
+  const asked = { id: "d1", window: "w1" };
+  async function openAsked(): Promise<HTMLElement> {
+    render(<ThreadCrumb id="s-1" />);
+    act(() => {
+      openMovePicker("s-1", { query: "we", asked });
+    });
+    await waitFor(() => {
+      expect(useMovePickerStore.getState().open).toBe("s-1");
+    });
+    return picker();
+  }
+
+  it("filters on the project given, and its Move is the answer", async () => {
+    const p = await openAsked();
+    expect(within(p).getByTestId<HTMLInputElement>("move-filter").value).toBe("we");
+    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", project: "web", "new-worktree": "true", dialog: "d1", window: "w1" }]);
+    await waitFor(() => {
+      expect(useMovePickerStore.getState().sending).toEqual({});
+    });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("Escape is the user's no", async () => {
+    const p = await openAsked();
+    fireEvent.keyDown(within(p).getByTestId("move-filter"), { key: "Escape" });
+    await waitFor(() => {
+      expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    });
+  });
+
+  it("a refused move opens the picker again for the caller", async () => {
+    daemon.handlers.set("thread.move", () => {
+      throw refuse("thread s-1 is already moving");
+    });
+    await openAsked();
+    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    await waitFor(() => {
+      expect(useMovePickerStore.getState()).toMatchObject({ open: "s-1", asked, askedThread: "s-1" });
+    });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
   });
 });

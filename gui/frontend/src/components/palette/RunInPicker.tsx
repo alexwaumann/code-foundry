@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Layers } from "lucide-react";
 import { ProjectIcon } from "@/components/icons/ProjectKindIcon";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -6,6 +7,8 @@ import { tildify } from "@/lib/path";
 import { WORKSPACE_FOLDER, WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { worktreeBranch } from "@/lib/threadRow";
 import { runThreadIn } from "@/stores/threadActions";
+import { askedArgs } from "@/stores/askedDialog";
+import { takeMoveAsk, useMovePickerStore } from "@/stores/movePicker";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -48,13 +51,16 @@ export function RunInPicker({ threadId, close }: { threadId: string; close: () =
   const wsName = useWorkspacesStore((s) => (workspaceId ? (s.byId[workspaceId]?.name ?? workspaceId) : ""));
   const { projectIds, paths } = useThreadCheckouts(threadId);
   const sorted = [...projectIds].sort();
+  // A call of thread.move with ask hears the move picked here (stores/movePicker), and starts the filter.
+  const [search, setSearch] = useState(() => useMovePickerStore.getState().query);
   const pick = (target: string) => {
+    const asked = takeMoveAsk(threadId);
     close();
-    void runThreadIn(threadId, target);
+    void runThreadIn(threadId, target, {}, askedArgs(asked));
   };
   return (
     <Command loop data-testid="runin-picker">
-      <CommandInput autoFocus placeholder={`Run ${name} in…`} />
+      <CommandInput autoFocus placeholder={`Run ${name} in…`} value={search} onValueChange={setSearch} />
       <CommandList>
         <CommandEmpty>{sorted.length > 1 || workspaceId ? "No matching checkouts." : "This thread has nowhere else to run."}</CommandEmpty>
         {workspaceId && (

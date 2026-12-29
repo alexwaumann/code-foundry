@@ -82,7 +82,7 @@ describe("with the native host", () => {
   });
 });
 
-describe("ShowView thread.move (thread.move --pick from the CLI)", () => {
+describe("ShowView thread.move (thread.move with ask from the window)", () => {
   it.each<[string, string | null, number]>([
     ["opens the picker in the last focused window", WINDOW_ID, 1],
     ["leaves it to the window focused since", "another", 0],
@@ -91,6 +91,6 @@ describe("ShowView thread.move (thread.move --pick from the CLI)", () => {
     if (last !== null) localStorage.setItem(KEY, last);
     expect(showView("thread.move", { thread: "s-1" })).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
-    expect(open.mock.calls).toEqual(calls ? [["s-1"]] : []);
+    expect(open.mock.calls).toEqual(calls ? [["s-1", { query: undefined, asked: null }]] : []);
   });
 });

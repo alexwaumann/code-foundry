@@ -3319,9 +3319,22 @@
           "name": "archive",
           "type": "ARG_TYPE_BOOL",
           "description": "Archive its threads instead of moving them"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "requiresConfirmation": true
+      "requiresConfirmation": true,
+      "dialog": true
     },
     {
       "name": "space.rename",
@@ -8322,7 +8335,7 @@
     },
     {
       "name": "thread.move",
-      "title": "Move Thread to Project…",
+      "title": "Move Thread to a Project or Workspace…",
       "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "category": "Thread",
       "args": [
@@ -8338,11 +8351,6 @@
           "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "pick",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Open the window's picker for the thread instead: where it works, then Move"
         },
         {
           "name": "workspace",
@@ -8368,20 +8376,21 @@
           "name": "branch",
           "type": "ARG_TYPE_STRING",
           "description": "As thread new's"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "noPalette": true,
-      "rows": [
-        {
-          "call": "thread.move --pick",
-          "args": {
-            "pick": "true"
-          },
-          "title": "Move Thread to a Project or Workspace…",
-          "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
-          "category": "Thread"
-        }
-      ]
+      "dialog": true
     },
     {
       "name": "thread.new",
@@ -9178,6 +9187,18 @@
           "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
           "id": true,
           "internal": true
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
       "rows": [
@@ -9204,7 +9225,8 @@
           "category": "Thread",
           "available": true
         }
-      ]
+      ],
+      "dialog": true
     },
     {
       "name": "thread.shell.stop",
@@ -10660,7 +10682,7 @@
     {
       "name": "dialog.answered",
       "title": "Answer the App's Dialog",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done).",
+      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "category": "Window",
       "args": [
         {
@@ -10684,7 +10706,9 @@
             "done",
             "declined",
             "started",
-            "stopped"
+            "stopped",
+            "busy",
+            "shown"
           ]
         },
         {

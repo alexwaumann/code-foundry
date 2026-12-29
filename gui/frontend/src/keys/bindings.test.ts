@@ -17,7 +17,7 @@ import { resetNeeds, useNeedsStore } from "@/stores/needs";
 import { setShellMode } from "@/stores/shellView";
 import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, startCommandNamed } from "./bindings";
 import { openRunInPicker } from "@/stores/movePicker";
-import { MOVE_PICK, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
+import { NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { withNeeds } from "@/test/needs";
 
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
@@ -893,7 +893,7 @@ describe("handleKeyDown precedence", () => {
   });
 });
 
-describe("Run in… presentation (thread.move --pick)", () => {
+describe("Run in… presentation (thread.move)", () => {
   beforeEach(() => {
     useUiStore.setState({ palette: { open: false, query: "", commandName: null, page: "commands", returnTo: "content" } });
   });
@@ -1002,7 +1002,7 @@ describe("inPalette", () => {
     expect(inPalette(cmd({ name: "git.push", available: false }))).toBe(false);
   });
 
-  it("thread.move --pick for a thread the move picker takes (not archived or moving)", () => {
+  it("thread.move for a thread the move picker takes (not archived or moving)", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     const home = { projectId: "", worktreePath: "/Users/me" };
     for (const [over, want] of [
@@ -1011,7 +1011,7 @@ describe("inPalette", () => {
       [{ pendingMove: { projectId: "web", workspaceId: "", worktreePath: "", branch: "" } }, false],
     ] as const) {
       useThreadsStore.setState({ byId: { s1: thread("s1", { ...home, ...over }) }, order: ["s1"] });
-      expect(inPalette(cmd({ name: "thread.move", call: MOVE_PICK }))).toBe(want);
+      expect(inPalette(cmd({ name: "thread.move", call: "thread.move" }))).toBe(want);
     }
   });
 

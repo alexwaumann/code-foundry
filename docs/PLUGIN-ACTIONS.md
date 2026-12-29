@@ -49,8 +49,8 @@ when they differ, or **new** when nothing does it today.
 - A side of a diff is `working`, `staged`, `merge-base`, `empty`, or anything Git understands.
 - `ask`, on an action that the app has a dialog for (`dialog` in `command.list`), opens that dialog with what the call gives
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
-  section 7). Built for `project.add`, `workspace.new`, `project.publish`, `action.add` and `action.edit`; `pick` on
-  `thread.move`, `thread.pr.link` and `pr.task` becomes this too.
+  section 7). Built for `project.add`, `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`,
+  `thread.move` and `space.remove`; `pick` on `thread.pr.link` and `pr.task` becomes this too.
 - `pick`, on `thread.goto`, `file.goto` and `pr.goto`, answers with what the user picked, or `declined`, and opens nothing
   (settled, not built).
 - Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
@@ -95,7 +95,7 @@ What the app is for.
 | `thread.rename` | name or auto, thread | Name a thread. With `auto`, by what it is about. | `thread.regenerate-name` |
 | `thread.edit` ⚿ | thread, model, effort, permission, budget, add-label, remove-label, workspace | Change one or more of a thread's settings. | `thread.set-model`, `thread.set-effort`, `thread.set-mode`, `thread.budget`, `thread.label`, `thread.workspace` |
 | `thread.pin` | thread, pinned | Pin a thread to the top of the thread list, or unpin it. |  |
-| `thread.move` | thread, pick, project, workspace, *checkout* | Change where a thread works. | `thread.move.open`, `thread.run-in` |
+| `thread.move` | thread, project, workspace, *checkout* | Change where a thread works. | `thread.move.open`, `thread.run-in` |
 | `thread.project.add` | **project**, thread | Add a project to a thread (in worktree mode a worktree on its branch). |  |
 | `thread.project.remove` | **project**, thread | Remove a project (not the cwd's) from a thread; its checkout stays. |  |
 | `thread.space.move` | **space**, thread (several) | Move a thread to another space with its linked tabs in its space. |  |

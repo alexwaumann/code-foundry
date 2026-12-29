@@ -25,6 +25,7 @@ import {
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { newThreadAsk } from "../asksThread";
 import { verb, type CommandEntry } from "../command";
+import { appDialog } from "../appDialogs";
 import { panes as layoutPanes } from "../layout";
 import { CommandError, wrapError } from "../errors";
 import type { InvokeOut } from "../gitops";
@@ -93,6 +94,17 @@ function askingThread(c: Ctx): string {
   return view(c) !== "" ? "" : callerThread(c);
 }
 
+/** snoozeDialogParams (commands_thread_snooze.go): what a call with ask gives the Snooze dialog, which asks for a date and a time. */
+function snoozeDialogParams(c: Ctx, a: Args): Record<string, string> {
+  const ids = targetThreads(c, a);
+  for (const name of ["snoozed", "save", "repo", "number", "until", "plugin", "arg"]) {
+    if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the Snooze dialog asks for a date and a time: give ${name} without ask`);
+  }
+  const params: Record<string, string> = { thread: ids.join(",") };
+  if (givenArg(c, "at")) params.at = String(parseSnoozeUntil(a.at ?? "", new Date()).getTime());
+  return params;
+}
+
 /** targetThreads: the threads a call names, at least one; a page names one. */
 function targetThreads(c: Ctx, a: Args): string[] {
   const ids = splitList(a.thread);
@@ -117,14 +129,6 @@ function startedBy(w: World, above: string, id: string): boolean {
 
 /** setupEnded: a setup that failed or was canceled, which thread.restart runs again. */
 const setupEnded = (t: MockThread) => t.setup?.phase === ThreadSetupPhase.FAILED || t.setup?.phase === ThreadSetupPhase.CANCELLED;
-
-/** runElsewhere (commands_thread_runin.go): a thread with more than one checkout to run in, or any thread on the CLI. */
-function runElsewhere(w: World, c: UiContext | undefined): boolean {
-  if (!c?.activeThreadId) return false;
-  if (view(c) === "") return true;
-  const t = w.threads.get(c.activeThreadId);
-  return t !== undefined && w.projectIdsOf(t).length + (t.workspaceId ? 1 : 0) > 1;
-}
 
 /** notSelf: from a thread's CLI, a thread the caller left to the context is refused. */
 function notSelf(c: Ctx, a: Args, doing: string): CommandError | undefined {
@@ -849,6 +853,14 @@ function runGet(w: World, id: string, c: UiContext | undefined, read: unknown): 
 const out = (r: InvokeResult): Promise<InvokeOut> => Promise.resolve(r);
 
 export const commands: AreaCommands = (w) => {
+  appDialog("thread.snooze", { view: "thread.snooze", name: "the Snooze dialog", shows: "thread.list", params: (_w, c, a) => snoozeDialogParams(c, a) });
+  appDialog("thread.move", {
+    view: "thread.move", name: "the move picker", shows: "thread.list",
+    params: (_w, c, a) => {
+      if (!(a.thread ?? "")) throw B.argError("name the thread whose picker opens");
+      return { thread: a.thread ?? "", ...(givenArg(c, "project") && { project: a.project ?? "" }) };
+    },
+  });
   const entries: CommandEntry[] = [
     verb("thread.new", {
       when: (c) => Boolean(c?.activeProjectId || c?.activeWorktreePath) || view(c) === "" || view(c) === "compose",
@@ -1008,21 +1020,14 @@ export const commands: AreaCommands = (w) => {
       },
     }),
     // thread.move (commands_thread_move.go): a thread without a project into a project or
-    // workspace; one with a project to another of its checkouts; with pick, the window's picker.
+    // workspace; one with a project to another of its checkouts; with ask, the window's picker.
     verb("thread.move", {
       when: hasThread,
-      rows: { "thread.move --pick": {
-        when: (c) => (hasThread(c) && !c?.activeProjectId && !c?.activeWorkspaceId) || runElsewhere(w, c),
-        title: "",
-      } },
+      dynamicTitle: (c) => (c?.activeProjectId || c?.activeWorkspaceId ? "Run Thread In…" : ""),
       run: async (c, a) => {
         const id = a.thread ?? "";
         const t = w.threads.get(id);
         if (!t) throw B.notFound(`no thread ${id}`);
-        if (bool(a, "pick")) {
-          const r = await w.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { thread: id } } } }).cliResult(c);
-          return { ...r, resultJson: json(msg(w, t)) };
-        }
         if (t.projectId || t.workspaceId) {
           if (!a.project && !a.worktree) throw B.argError("name the checkout: a project or a checkout path");
           const s = msg(w, B.runIn(w, id, a.project ?? "", a.worktree ?? ""));

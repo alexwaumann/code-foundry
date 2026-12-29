@@ -78,6 +78,10 @@ func TestRenamedCallsExist(t *testing.T) {
 		if arg != "" {
 			call += " <value>"
 		}
+		// --ask opens the command's dialog: an option of the call (command.Ask), not an argument.
+		if c.Dialog != nil {
+			call = strings.Replace(call, " --ask", "", 1)
+		}
 		var err error
 		if !slices.ContainsFunc(fillers(c), func(v string) bool {
 			_, err = command.ParseCall(c.Args, placeholder.ReplaceAllLiteralString(call, v))

@@ -80,13 +80,15 @@ function ProjectItem({ id, onPick }: { id: string; onPick: (t: MoveTarget) => vo
 function TargetList({ onPick }: { onPick: (t: MoveTarget) => void }) {
   const { workspaces, projects } = useProjectRows();
   const inputRef = useRef<HTMLInputElement>(null);
+  // A call of thread.move with ask may give the project, which the filter starts with.
+  const [search, setSearch] = useState(() => useMovePickerStore.getState().query);
   // On opening and back from step 2: the filter has the keyboard.
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
   return (
     <Command loop label="Move to" className="rounded-lg" data-testid="move-targets">
-      <CommandInput ref={inputRef} placeholder={MOVE_FILTER} data-testid="move-filter" />
+      <CommandInput ref={inputRef} placeholder={MOVE_FILTER} value={search} onValueChange={setSearch} data-testid="move-filter" />
       <CommandList className="max-h-80 p-1">
         <CommandEmpty>No project or workspace matches.</CommandEmpty>
         {workspaces.length > 0 && (

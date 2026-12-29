@@ -19,8 +19,6 @@ export const SNOOZE_DEFAULT = "thread.snooze --snoozed";
 export const UNSNOOZE = "thread.snooze --snoozed=false";
 /** Stop Waiting: everything that would wake the thread, and its background shells. */
 export const STOP_WAITING = "thread.unsubscribe --all --shells";
-/** Move Thread to a Project or Workspace…, or Run Thread In… for a thread with a project. */
-export const MOVE_PICK = "thread.move --pick";
 /** New thread on this branch: like the active thread. */
 export const NEW_LIKE = "thread.new --like active";
 /** Regenerate Thread Name. */

@@ -279,6 +279,24 @@ func (l layout) spaceRemove() Command {
 			return err == nil && (rm.tabs > 0 || len(rm.threads) > 0)
 		},
 		ConfirmLabel: "Remove",
+		// With ask: the window's Remove Space dialog, as its own Remove… opens it, on what the
+		// call gives. The dialog is the question, so its own run answers the confirmation yes.
+		Dialog: &AppDialog{
+			View: ViewSpaceRemove, Name: "the Remove Space dialog", Shows: "layout.get",
+			Params: func(ctx context.Context, uctx Context, a Args) (map[string]string, error) {
+				rm, err := l.removal(ctx, uctx, a)
+				if err != nil {
+					return nil, err
+				}
+				params := map[string]string{"space": rm.space.ID}
+				if a.Bool("archive") {
+					params["archive"] = "true"
+				} else if a.Given("to") {
+					params["to"] = rm.to.ID
+				}
+				return params, nil
+			},
+		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			rm, err := l.removal(ctx, uctx, a)
 			if err != nil {
@@ -310,3 +328,8 @@ func (l layout) spaceRemove() Command {
 		},
 	}
 }
+
+// ViewSpaceRemove is the ShowView of space.remove with ask: the Remove Space dialog for the space
+// ("space", its id), on the space its threads move to ("to") or with archive ("archive") when the
+// call gives one.
+const ViewSpaceRemove = "space.remove"

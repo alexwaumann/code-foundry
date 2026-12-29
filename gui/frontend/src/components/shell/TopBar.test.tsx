@@ -431,6 +431,30 @@ describe("the remove space dialog", () => {
     field.remove();
   });
 
+  // space.remove with ask (stores/removeSpaceDialog): the dialog starts on what the call gave, its
+  // own space.remove answers the caller, and closing it is the user's no.
+  it("for a caller's ask: starts on what the call gave, and its Remove is the answer", async () => {
+    render(<RemoveSpaceDialog />);
+    act(() => {
+      openRemoveSpaceDialog("sp-b", { to: "sp-c", asked: { id: "d1", window: "w1" } });
+    });
+    let dialog = await screen.findByTestId("remove-space-dialog");
+    expect(within(dialog).getByTestId("remove-space-target").textContent).toBe("Reviews");
+    fireEvent.click(within(dialog).getByTestId("remove-space-submit"));
+    await settle();
+    expect(runs).toEqual([{ name: "space.remove", args: { space: "sp-b", to: "sp-c", dialog: "d1", window: "w1" } }]);
+    expect(screen.queryByTestId("remove-space-dialog")).toBeNull();
+    runs.length = 0;
+    act(() => {
+      openRemoveSpaceDialog("sp-b", { archive: true, asked: { id: "d2", window: "w1" } });
+    });
+    dialog = await screen.findByTestId("remove-space-dialog");
+    expect(within(dialog).getByTestId<HTMLButtonElement>("remove-space-archive").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await settle();
+    expect(runs).toEqual([{ name: "dialog.answered", args: { dialog: "d2", window: "w1", answer: "declined" } }]);
+  });
+
   it("asks nothing about threads for a space without any", async () => {
     const dialog = await openFor("sp-c");
     expect(within(dialog).getByTestId("remove-space-summary").textContent).toBe("It holds no threads.");

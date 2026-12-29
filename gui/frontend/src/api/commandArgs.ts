@@ -208,7 +208,7 @@ export interface CommandArgNames {
   "space.focus": "focus" | "index" | "space";
   "space.move": "index" | "space";
   "space.new": "focus" | "name";
-  "space.remove": "archive" | "space" | "to";
+  "space.remove": "archive" | "dialog" | "space" | "to" | "window";
   "space.rename": "name" | "space";
   "tab.close": "next" | "others" | "tab" | "thread";
   "tab.focus": "focus" | "pane" | "step" | "tab";
@@ -250,7 +250,7 @@ export interface CommandArgNames {
   "thread.list": "all" | "archived" | "created-by" | "descendants-of" | "labels" | "limit" | "needs" | "pinned" | "plugin" | "project" | "removed" | "report" | "resident" | "select" | "sidebar" | "snoozed" | "state" | "status" | "thread" | "watch" | "workspace";
   "thread.message.cancel": "message" | "thread";
   "thread.message.resend": "message" | "thread";
-  "thread.move": "base" | "branch" | "new-worktree" | "pick" | "project" | "thread" | "workspace" | "worktree";
+  "thread.move": "base" | "branch" | "dialog" | "new-worktree" | "project" | "thread" | "window" | "workspace" | "worktree";
   "thread.new": "attachments" | "background-setup" | "base" | "base-from-origin" | "branch" | "brief" | "budget" | "compose" | "composer-prompt" | "created-by" | "draft-json" | "effort" | "focus" | "key" | "labels" | "like" | "model" | "name" | "new-branch" | "new-worktree" | "no-project" | "notify" | "notify-group" | "notify-repeat" | "permission" | "project" | "projects" | "prompt" | "reason" | "workspace" | "worktree";
   "thread.next": "among" | "back" | "dismissed" | "focus" | "window";
   "thread.open": "agent" | "beside" | "edge" | "focus" | "from" | "index" | "item" | "outer" | "pane" | "preview" | "size" | "thread";
@@ -271,7 +271,7 @@ export interface CommandArgNames {
   "thread.send": "attachments" | "composer-text" | "for" | "notify" | "reply" | "text" | "thread" | "wait";
   "thread.setup.discard": "thread";
   "thread.shell.stop": "task" | "thread";
-  "thread.snooze": "arg" | "at" | "next" | "number" | "plugin" | "repo" | "save" | "snoozed" | "thread" | "until";
+  "thread.snooze": "arg" | "at" | "dialog" | "next" | "number" | "plugin" | "repo" | "save" | "snoozed" | "thread" | "until" | "window";
   "thread.snooze-options": "thread";
   "thread.space.move": "space" | "thread";
   "thread.subscribe": "arg" | "at" | "every" | "note" | "number" | "plugin" | "repeat" | "repo" | "run" | "target" | "thread" | "until";

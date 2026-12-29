@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { isSnoozed } from "@/lib/snooze";
-import { unsnoozeThread } from "./threadActions";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
+import { runCommandForResult } from "./commands";
+import { THREAD_COMMANDS, threadContext, unsnoozeThread } from "./threadActions";
 import { useThreadsStore } from "./threads";
 
 /**
@@ -16,35 +18,74 @@ interface SnoozeDialogState {
   ids: readonly string[];
   /** Incremented on every open, so the dialog's body starts fresh. */
   seq: number;
+  /** The time the call that opened it gave (thread.snooze --at with ask), which it starts on. */
+  untilMs: number | null;
+  /** The caller's ask that waits for the dialog (stores/askedDialog). */
+  asked: AskedDialog | null;
 }
 
-export const useSnoozeDialogStore = create<SnoozeDialogState>()(() => ({ open: false, threadId: "", ids: [], seq: 0 }));
+export const useSnoozeDialogStore = create<SnoozeDialogState>()(() => ({ open: false, threadId: "", ids: [], seq: 0, untilMs: null, asked: null }));
+
+/** What a call of thread.snooze with ask gave the dialog. */
+export interface SnoozeAsk {
+  untilMs?: number;
+  asked?: AskedDialog | null;
+}
 
 /**
  * Opens the dialog for a thread. Deferred, so the menu that picked "Pick a date and time…"
  * finishes closing (and handing focus back) before the dialog takes it.
  */
-export function openSnoozeDialog(threadId: string): void {
-  queueMicrotask(() => {
-    useSnoozeDialogStore.setState((s) => ({ open: true, threadId, ids: [], seq: s.seq + 1 }));
-  });
+export function openSnoozeDialog(threadId: string, ask: SnoozeAsk = {}): void {
+  openFor(threadId, [], ask);
 }
 
 /** Opens the dialog for several threads (the sidebar's bulk menu), deferred as openSnoozeDialog. */
-export function openSnoozeDialogFor(ids: readonly string[]): void {
+export function openSnoozeDialogFor(ids: readonly string[], ask: SnoozeAsk = {}): void {
   const first = ids[0];
-  if (first === undefined) return;
-  if (ids.length === 1) {
-    openSnoozeDialog(first);
+  if (first === undefined) {
+    answerAsked(ask.asked ?? null, "declined");
     return;
   }
+  openFor(first, ids.length === 1 ? [] : [...ids], ask);
+}
+
+function openFor(threadId: string, ids: readonly string[], { untilMs, asked = null }: SnoozeAsk): void {
   queueMicrotask(() => {
-    useSnoozeDialogStore.setState((s) => ({ open: true, threadId: first, ids: [...ids], seq: s.seq + 1 }));
+    // An ask it was open for is answered: the user opened it for something else.
+    declineSnoozeAsk();
+    useSnoozeDialogStore.setState((s) => ({ open: true, threadId, ids, seq: s.seq + 1, untilMs: untilMs ?? null, asked }));
+    onAskedClose(asked, () => {
+      if (useSnoozeDialogStore.getState().asked === asked) useSnoozeDialogStore.setState({ open: false, asked: null });
+    });
   });
 }
 
+/** Closes the dialog: the user's Cancel, Escape or a click outside, which a caller's ask hears as declined. */
 export function closeSnoozeDialog(): void {
+  declineSnoozeAsk();
   useSnoozeDialogStore.setState({ open: false });
+}
+
+function declineSnoozeAsk(): void {
+  const { asked } = useSnoozeDialogStore.getState();
+  if (!asked) return;
+  useSnoozeDialogStore.setState({ asked: null });
+  answerAsked(asked, "declined");
+}
+
+/**
+ * The dialog's Snooze or Save for later when a caller's ask opened it: one thread.snooze of its
+ * threads whose result answers the caller. The dialog stays open until it succeeds, so that a
+ * refusal (toasted) leaves the caller waiting on what the user does next. Resolves whether it ran.
+ */
+export async function snoozeForAsk(args: { at: string } | { save: "true" }): Promise<boolean> {
+  const s = useSnoozeDialogStore.getState();
+  const ids = s.ids.length > 0 ? s.ids : [s.threadId];
+  const res = await runCommandForResult(THREAD_COMMANDS.snooze, { ...args, thread: ids.join(","), ...askedArgs(s.asked) }, { ctx: threadContext(s.threadId), inView: true });
+  if (res === null || res.batch?.failed.length) return false;
+  if (useSnoozeDialogStore.getState().asked === s.asked) useSnoozeDialogStore.setState({ open: false, asked: null });
+  return true;
 }
 
 /**

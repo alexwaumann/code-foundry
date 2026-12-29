@@ -31,6 +31,7 @@ import type { InvokeOut } from "../gitops";
 import { navigated } from "../navigated";
 import { goReadValue } from "../goJson";
 import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, givenArg, goQuote } from "../invoke";
+import { appDialog } from "../appDialogs";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
@@ -555,6 +556,14 @@ function removalQuestion(rm: Removal): string {
 function spaceCommands(world: World): CommandEntry[] {
   const L = world.layout;
   const nameOf = (id: string) => findSpace(L.state(), id)?.name ?? "";
+  // space.remove with ask: the window's Remove Space dialog on what the call gives (commands_space.go).
+  appDialog("space.remove", {
+    view: "space.remove", name: "the Remove Space dialog", shows: "layout.get",
+    params: (_w, c, a) => {
+      const rm = removal(world, c, a);
+      return { space: rm.space.id, ...(a.archive === "true" ? { archive: "true" } : givenArg(c, "to") && rm.to ? { to: rm.to.id } : {}) };
+    },
+  });
   return [
     verb("space.new", {
       run: (ctx, a) => {

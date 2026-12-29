@@ -2196,11 +2196,17 @@
         "confirmIf"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "space": {
           "id": "space"
         },
         "to": {
           "id": "space"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -2675,23 +2681,21 @@
       }
     },
     "thread.move": {
-      "noKeybinding": true,
       "computed": [
+        "title",
         "when"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        }
-      },
-      "rows": {
-        "thread.move --pick": {
-          "computed": [
-            "title",
-            "when"
-          ]
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -3020,6 +3024,9 @@
         "when"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "next": {
           "id": "thread",
           "internal": "window"
@@ -3032,6 +3039,9 @@
         },
         "until": {
           "enumMiss": true
+        },
+        "window": {
+          "internal": "window"
         }
       },
       "rows": {

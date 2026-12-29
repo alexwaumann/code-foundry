@@ -138,9 +138,9 @@ export function saveThreadForLater(id: string, source: CommandSource = {}): Prom
   return runCommand(THREAD_COMMANDS.snooze, { save: "true" }, threadContext(id), source);
 }
 
-/** thread.move ("Run in…"): moves a thread with projects to its checkout of projectId. */
-export function runThreadIn(id: string, projectId: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.move, { project: projectId }, threadContext(id), source);
+/** thread.move ("Run in…"): moves a thread with projects to its checkout of projectId. `asked`: the args that make it a caller's answer (stores/askedDialog askedArgs). */
+export function runThreadIn(id: string, projectId: string, source: CommandSource = {}, asked: Record<string, string> = {}): Promise<boolean> {
+  return runCommand(THREAD_COMMANDS.move, { project: projectId, ...asked }, threadContext(id), source);
 }
 
 /** The compose store key of a thread's follow-up draft (lib/threadDraft.ts). */

@@ -29,27 +29,3 @@ func runIn(ctx context.Context, b ThreadBackend, a Args) (Result, error) {
 	}
 	return Result{Message: msg, JSON: publicrecord.Thread(s)}, nil
 }
-
-// runElsewhere is when the window offers to move a thread to another of its checkouts: a thread, and in the GUI (an active
-// view) one with two or more places to run among its projects and its workspace's
-// folder, the rule the GUI's menus apply too (gui/frontend/src/lib/threadRow.ts
-// canRunElsewhere). A thread the backend does not know is not offered.
-func runElsewhere(b ThreadBackend) func(Context) bool {
-	return func(c Context) bool {
-		if !hasThread(c) {
-			return false
-		}
-		if c.ActiveView == "" {
-			return true
-		}
-		t, err := b.Get(context.Background(), c.ActiveThreadID, false)
-		if err != nil {
-			return false
-		}
-		places := len(t.GetProjectIds())
-		if t.GetWorkspaceId() != "" {
-			places++
-		}
-		return places > 1
-	}
-}

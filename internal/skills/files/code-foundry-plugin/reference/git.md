@@ -134,12 +134,14 @@ user's work, or speaks for them, asks first in the app's dialog: `project.remove
 `{ ask: true }` beside the arguments opens the app's own dialog for the action, with what you
 give filled in, and the user fills in the rest: `project.add` (the Add Project dialog, on the tab
 `from` names), `workspace.new` (the New Workspace dialog), `project.publish` (the publish dialog),
-`action.add` and `action.edit` (the action editor). Only from a click or key in your page, and
+`action.add` and `action.edit` (the action editor), `thread.snooze` (a date and a time),
+`thread.move` (where the thread works) and `space.remove`. Only from a click or key in your page, and
 not with `yes`. The call waits for the user, up to 10 minutes, and resolves with what the action
 resolves with: for `project.add` the project, or a `workspace` they made from a folder of
 repositories. Closed, it is `declined`. If the user started the work and it outlasts the call,
 such as a clone, it is `running`, and your watch gets the result once it is done; if they have not
-answered by then, `timeout`, and the dialog stays for them. One dialog at a time (`too-many`).
+answered by then, `timeout`, and the dialog stays for them. One dialog at a time (`too-many`), and
+none over one the user has open already (`too-many` too).
 Without `ask`, nothing opens, and what the action needs is yours to give.
 
 ```js

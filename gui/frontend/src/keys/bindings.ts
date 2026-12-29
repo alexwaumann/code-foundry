@@ -1,5 +1,5 @@
 import { callName, callOf, type CommandView, type UiContextView } from "@/api/command";
-import { MOVE_PICK, NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
+import { NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { statusLine } from "@/lib/statusLine";
@@ -199,7 +199,7 @@ export function isStartable(c: CommandView): boolean {
 /**
  * Whether the palette lists this command: startable here, and not one the daemon marks
  * NoPalette (Command.no_palette: queries, model and CLI verbs, opaque-id prompts, Ember's
- * task board; internal/command/palette_test.go keeps the list). thread.move --pick only for a
+ * task board; internal/command/palette_test.go keeps the list). thread.move only for a
  * thread the move picker takes (lib/move canMove) or with somewhere else to run, thread.new --like only for one with a project or
  * workspace, thread.snooze --snoozed only for one not snoozed and --snoozed=false only for one that is or that the daemon woke, Stop Waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
@@ -209,8 +209,8 @@ export function isStartable(c: CommandView): boolean {
  */
 export function inPalette(c: CommandView): boolean {
   const call = callOf(c);
-  // thread.move --pick: the move picker for a thread without a project (not an archived, resident or moving one: lib/move canMove), else Run In for one with somewhere else to run.
-  if (call === MOVE_PICK && !canMoveThread(getUiContext().activeThreadId) && !canRunElsewhere(activeThread())) return false;
+  // thread.move: the move picker for a thread without a project (not an archived, resident or moving one: lib/move canMove), else Run In for one with somewhere else to run.
+  if (call === "thread.move" && !canMoveThread(getUiContext().activeThreadId) && !canRunElsewhere(activeThread())) return false;
   if (call === NEW_LIKE && !canNewLike(activeThread())) return false;
   // Snooze and Unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first (and Snooze Thread).
   const active = activeThread();
@@ -239,7 +239,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -485,7 +485,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // "Run Thread In…" for a thread with a project: the picker of its other places to run; for one
   // without, the move picker under its crumb ("Move Thread to a Project or Workspace…"). Both
   // invoke thread.move.
-  [MOVE_PICK]: () => openThreadPicker(getUiContext().activeThreadId),
+  "thread.move": () => openThreadPicker(getUiContext().activeThreadId),
   // Snooze: the custom date dialog for the active thread (the menus offer presets), or
   // unsnooze it when it is snoozed (thread.snooze --snoozed=false).
   "thread.snooze": () => presentSnooze(getUiContext().activeThreadId),
