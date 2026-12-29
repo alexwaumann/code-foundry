@@ -139,6 +139,16 @@ static void tellMissing(WKWebView *view, NSString *url);
 @property BOOL fullscreenable;
 // The layout that came while it was in WebKit's full-screen window, for when it is back.
 @property(retain) NSDictionary *laidOut;
+// Where the app placed it last, for when WebKit's quick close leaves it in no window.
+@property NSRect placed;
+// The times it has come back from full screen, and whether the window has asked it to leave since
+// the last (endFullscreen:).
+@property NSUInteger fullscreenExits;
+@property BOOL leaving;
+// What puts it back in the app's window after WebKit's quick close (closeFullscreen:), once it is in
+// no window, until it is back. It holds the page until rehome: or closePage: clears it, so that
+// what is queued never runs on a page that has gone.
+@property(copy) void (^lost)(void);
 - (void)cancelCredential;
 - (void)paintCanvas:(NSString *)surface;
 @end
@@ -281,7 +291,15 @@ NSView *cfPageHit(NSView *page, NSView *hit, BOOL fullscreen, Class overlay) {
     [_exclusions release];
     [_canvas release];
     [_laidOut release];
+    [_lost release];
     [super dealloc];
+}
+
+// The next turn: WebKit's window lets the view go as it is itself released.
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    void (^lost)(void) = self.lost;
+    if (!self.window && lost) dispatch_async(dispatch_get_main_queue(), lost);
 }
 @end
 
@@ -294,6 +312,8 @@ static char fullscreenContext;
 @property BOOL capture;
 @property(copy) NSString *document;
 @property(copy) NSString *directScript;
+// The way out of full screen that the window runs in a page (pagefullscreen.js).
+@property(copy) NSString *fullscreenExit;
 @property(retain) NSMutableDictionary<NSString *, CFPageView *> *pages;
 @property(retain) CFPageView *handoff;
 @property(retain) id monitor;
@@ -313,6 +333,20 @@ static BOOL hasKeyboard(NSView *view) {
 static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
     return NSMakeRect([box[@"x"] doubleValue] * zoom, [box[@"y"] doubleValue] * zoom,
                       [box[@"w"] doubleValue] * zoom, [box[@"h"] doubleValue] * zoom);
+}
+
+// What the shell hears of a page's full screen: on while WebKit's window has it, going in or out,
+// off once it is back. on is a BOOL so that the shell gets true or false (NativePage's windowed
+// waits for true): a comparison boxed as it is would be an int, which reaches script as 1.
+NSDictionary *cfFullscreenPacket(WKFullscreenState state) {
+    BOOL on = state != WKFullscreenStateNotInFullscreen;
+    return @{@"type":@"fullscreen", @"on":@(on)};
+}
+
+// Runs the window's way out of full screen (pagefullscreen.js) in the page's isolated world.
+void cfExitFullscreen(WKWebView *page, NSString *script, void (^done)(void)) {
+    [page callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:pluginWorld()
+            completionHandler:^(id result, NSError *error) { if (done) done(); }];
 }
 
 // Values travel as structured arguments, never concatenated JavaScript.
@@ -344,6 +378,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     [_pages release];
     [_document release];
     [_directScript release];
+    [_fullscreenExit release];
     [super dealloc];
 }
 
@@ -468,6 +503,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (!page) return;
     if (page.fullscreenable) [page removeObserver:self forKeyPath:@"fullscreenState" context:&fullscreenContext];
     page.laidOut = nil;
+    page.lost = nil;
     [page cancelCredential];
     if (hasKeyboard(page)) [self.window makeFirstResponder:self.shell];
     page.navigationDelegate = nil;
@@ -664,22 +700,76 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
     CFPageView *page = object;
     if (self.pages[page.pageID] != page) return;
-    [self tellShell:page packet:@{@"type":@"fullscreen", @"on":@(page.fullscreenState != WKFullscreenStateNotInFullscreen)}];
+    if (page.fullscreenState == WKFullscreenStateNotInFullscreen) {
+        page.fullscreenExits++;
+        page.leaving = NO;
+        // WebKit's own exit has put the view back by now; its quick close may not have (rehome:).
+        [self rehome:page];
+    }
+    [self tellShell:page packet:cfFullscreenPacket(page.fullscreenState)];
     if (page.fullscreenState != WKFullscreenStateNotInFullscreen || !page.laidOut) return;
     NSDictionary *packet = [[page.laidOut retain] autorelease];
     page.laidOut = nil;
     [self layoutPage:page packet:packet];
 }
 
+// The page leaves full screen as Escape takes it out (pagefullscreen.js): WebKit's exit and AppKit's
+// animation, at the end of which WebKit has put the view back here, and only then says that it is
+// out (observeValueForKeyPath:).
+- (void)endFullscreen:(CFPageView *)page {
+    if (page.leaving) return;
+    page.leaving = YES;
+    cfExitFullscreen(page, self.fullscreenExit, nil);
+    [self closeFullscreen:page after:page.fullscreenExits waits:2];
+}
+
+// A page whose script does not answer (a long loop, an alert of its own) runs no exit, and what the
+// app shows would wait behind the video. After a second, two once WebKit is on its way out, WebKit's
+// window is closed at once. Only then, as that leaves the view in no window until
+// observeValueForKeyPath: puts it back.
+- (void)closeFullscreen:(CFPageView *)page after:(NSUInteger)exits waits:(int)waits {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (self.pages[page.pageID] != page || page.fullscreenExits != exits ||
+            page.fullscreenState == WKFullscreenStateNotInFullscreen) return;
+        if (page.fullscreenState == WKFullscreenStateExitingFullscreen && waits > 1) {
+            [self closeFullscreen:page after:exits waits:waits - 1];
+            return;
+        }
+        page.leaving = NO;
+        page.lost = ^{ [self rehome:page]; };
+        [page closeAllMediaPresentationsWithCompletionHandler:nil];
+    });
+}
+
+// WebKit's quick close (closeFullscreen:, a web process that has ended) lets its window go with the
+// view in it, and says that the page is out only once the page's process answers. The view comes
+// back where the app placed it last, as WebKit's own exit puts it back, with what the app laid out
+// meanwhile.
+- (void)rehome:(CFPageView *)page {
+    page.lost = nil;
+    if (self.pages[page.pageID] != page || page.superview == self.superview) return;
+    [self.superview addSubview:page positioned:NSWindowBelow relativeTo:self.shell];
+    page.autoresizingMask = NSViewNotSizable;
+    page.frame = page.placed;
+    NSDictionary *packet = [[page.laidOut retain] autorelease];
+    page.laidOut = nil;
+    if (packet) [self placePage:page packet:packet];
+}
+
 - (void)layoutPage:(CFPageView *)page packet:(NSDictionary *)packet {
     // In WebKit's full-screen window its place here is a stand-in until it comes back, laid out
     // anew then (observeValueForKeyPath:). What hides it, or puts something of the app's over it,
-    // ends full screen, so that the user sees that.
-    if (page.fullscreenState != WKFullscreenStateNotInFullscreen) {
+    // ends full screen, so that the user sees that. Back here before WebKit says so (rehome:), it
+    // is laid out as any page.
+    if (page.fullscreenState != WKFullscreenStateNotInFullscreen && page.superview != self.superview) {
         page.laidOut = packet;
-        if (NSIsEmptyRect(boundsOf(packet, 1)) || [packet[@"blocked"] boolValue]) [page closeAllMediaPresentationsWithCompletionHandler:nil];
+        if (NSIsEmptyRect(boundsOf(packet, 1)) || [packet[@"blocked"] boolValue]) [self endFullscreen:page];
         return;
     }
+    [self placePage:page packet:packet];
+}
+
+- (void)placePage:(CFPageView *)page packet:(NSDictionary *)packet {
     CGFloat zoom = self.shell.pageZoom;
     NSRect box = boundsOf(packet, zoom);
     if (!self.shell.isFlipped) box.origin.y = NSHeight(self.shell.bounds) - NSMaxY(box);
@@ -687,6 +777,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     // to zero can discard its measurements and change the scroll offset.
     if (!NSIsEmptyRect(box)) {
         page.frame = [self.shell convertRect:box toView:self.superview];
+        page.placed = page.frame;
         if (page.pageZoom != zoom) page.pageZoom = zoom;
     }
     BOOL wasBlocked = page.blocked || page.hidden;
@@ -734,13 +825,11 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
             // The tab's name, for a document that was loaded before its tab or kept from another.
             else if ([type isEqual:@"label"] && page.direct && [packet[@"name"] isKindOfClass:NSString.class]) page.accessibilityLabel = packet[@"name"];
-            // The app is to show something: the page leaves full screen as Escape takes it out, through
-            // WebKit's exit and AppKit's animation. The shell hears it back once it is out (above). The
-            // host's own world has the document's exitFullscreen as WebKit made it.
+            // The app is to show something: the page leaves full screen (endFullscreen:), and the shell
+            // hears it back once it is out (observeValueForKeyPath:).
             else if ([type isEqual:@"windowed"]) {
-                if (page.fullscreenState == WKFullscreenStateNotInFullscreen) [self tellShell:page packet:@{@"type":@"fullscreen", @"on":@NO}];
-                else [page callAsyncJavaScript:@"if (document.fullscreenElement) await document.exitFullscreen()" arguments:nil inFrame:nil
-                                inContentWorld:pluginWorld() completionHandler:nil];
+                if (page.fullscreenState == WKFullscreenStateNotInFullscreen) [self tellShell:page packet:cfFullscreenPacket(page.fullscreenState)];
+                else [self endFullscreen:page];
             }
             else if ([type isEqual:@"shell"] && hasKeyboard(page)) {
                 page.entered = NO;
@@ -971,7 +1060,7 @@ void cfClearShotPages(void *window) {
     for (CFPageView *page in router.pages.allValues) [router closePage:page];
 }
 
-int cfInstallPages(void *window, const char *document, const char *direct, bool capture) {
+int cfInstallPages(void *window, const char *document, const char *direct, const char *fullscreenExit, bool capture) {
     NSWindow *win = (__bridge NSWindow *)window;
     CFPageRouter *installed = routerFor(win);
     if (installed) return installed.capture == capture;
@@ -992,6 +1081,7 @@ int cfInstallPages(void *window, const char *document, const char *direct, bool 
         router.pages = [NSMutableDictionary dictionary];
         router.document = [NSString stringWithUTF8String:document];
         router.directScript = [NSString stringWithUTF8String:direct];
+        router.fullscreenExit = [NSString stringWithUTF8String:fullscreenExit];
         [win.contentView addSubview:router positioned:NSWindowAbove relativeTo:shell];
         [shell.configuration.userContentController addScriptMessageHandler:router name:@"pageViews"];
         [shell evaluateJavaScript:@"window.dispatchEvent(new Event('cf-page-available'))" completionHandler:nil];

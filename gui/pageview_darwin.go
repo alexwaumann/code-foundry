@@ -4,7 +4,7 @@ package main
 #cgo LDFLAGS: -framework Cocoa -framework WebKit
 #include <stdlib.h>
 #include <stdbool.h>
-extern int cfInstallPages(void *window, const char *document, const char *direct, bool capture);
+extern int cfInstallPages(void *window, const char *document, const char *direct, const char *fullscreenExit, bool capture);
 */
 import "C"
 
@@ -19,6 +19,9 @@ var pageFrameDocument string
 //go:embed frontend/src/components/plugin/pageHost.js
 var directPluginScript string
 
+//go:embed pagefullscreen.js
+var fullscreenExitScript string
+
 // installPageViews enables interactive pages in the main window.
 func installPageViews(window unsafe.Pointer) bool {
 	return installPageRouter(window, false)
@@ -30,5 +33,7 @@ func installPageRouter(window unsafe.Pointer, capture bool) bool {
 	defer C.free(unsafe.Pointer(doc))
 	direct := C.CString(directPluginScript)
 	defer C.free(unsafe.Pointer(direct))
-	return C.cfInstallPages(window, doc, direct, C.bool(capture)) != 0
+	exit := C.CString(fullscreenExitScript)
+	defer C.free(unsafe.Pointer(exit))
+	return C.cfInstallPages(window, doc, direct, exit, C.bool(capture)) != 0
 }
