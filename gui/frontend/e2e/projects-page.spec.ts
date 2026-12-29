@@ -200,6 +200,9 @@ test("a page's scroll position comes back to it in the tab; another project's pa
   await page.setViewportSize({ width: 1440, height: 420 });
   const frame = await openProjectsPage(page);
   await goToProject(frame, "repo-cf", "code-foundry");
+  // Its headings come before its checkouts' rows, which make the page taller: the bottom is where
+  // it ends once they are in.
+  await expect(pageList(frame).locator('[role="option"]').first()).toBeVisible();
   const scrollY = () => frame.locator("body").evaluate(() => scrollY);
   const top = await frame.locator("body").evaluate(() => {
     scrollTo(0, document.documentElement.scrollHeight);
