@@ -27,6 +27,10 @@ import type { Port } from "./pagePort";
  *   it ends it, as does the shell's `windowed`.
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
+ *
+ * One way it has more: a page's own focus() can take the keyboard from the shell here, as a
+ * browser lets a frame do, where the window lets it only after Tab or `return`. A spec that passes
+ * here shows nothing of that rule, which only the window keeps.
  */
 
 const PREFIX = "/__cf-pages/";
