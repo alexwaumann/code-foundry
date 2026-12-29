@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -69,6 +71,33 @@ type htmlAct struct {
 	up                plugin.Upfront
 	// thread is the one it acts for: named, if it was one of the page's owners and live.
 	thread string
+	// gone end when the page is no longer there: its trust, and the view that its window holds.
+	gone []context.Context
+}
+
+// dialogCaller is the page of act for the app's dialog that its call with ask opens: it goes
+// with its trust or its view, and is the same at the user's answer while it is trusted, the
+// same document, and acts for the same thread, read then.
+func (h *Page) dialogCaller(act htmlAct) command.DialogCaller {
+	return command.DialogCaller{Gone: firstDone(act.gone), Still: func() error {
+		if err := h.store.CheckArtifactUse(act.active, act.doc); err != nil {
+			return err
+		}
+		if h.actingThread(act.active, act.doc, act.named) != act.thread {
+			return errors.New("the thread that it acts for changed")
+		}
+		return nil
+	}}
+}
+
+// firstDone ends with the first of ctxs to end.
+func firstDone(ctxs []context.Context) <-chan struct{} {
+	done := make(chan struct{})
+	var once sync.Once
+	for _, c := range ctxs {
+		context.AfterFunc(c, func() { once.Do(func() { close(done) }) })
+	}
+	return done
 }
 
 func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
@@ -96,14 +125,15 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 		return nil, err
 	}
 	end := func() { finish(); release() }
+	gone := []context.Context{active}
+	if held, ok := h.store.HeldArtifact(doc, view); ok {
+		gone = append(gone, held)
+	}
+	act.gone = gone
 	step, err := h.htmlStep(ctx, act, action)
 	if err != nil {
 		end()
 		return nil, err
-	}
-	gone := []context.Context{active}
-	if held, ok := h.store.HeldArtifact(doc, view); ok {
-		gone = append(gone, held)
 	}
 	// A page in a frame that holds no view (it read no file.stat) has no stream whose end the
 	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the time.
@@ -140,6 +170,7 @@ func (h *Page) htmlAction(act htmlAct) (*plugin.PageAction, error) {
 func (h *Page) htmlStep(ctx context.Context, act htmlAct, action *plugin.PageAction) (pageStep, error) {
 	run, stop := context.WithCancelCause(act.active)
 	defer stop(context.Canceled)
+	run = command.WithDialogCaller(run, h.dialogCaller(act))
 	defer context.AfterFunc(ctx, func() { stop(context.Cause(ctx)) })()
 	began := time.Now()
 	res, err := action.Run(run)
@@ -190,6 +221,12 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 	}
 	call := mounted
 	call.Command, call.ArgsJSON, call.Interactive, call.Yes, call.Ask, call.Reask = name, args, true, up.Yes, up.Ask, true
+	// The app's dialog that a call with ask opens goes with the mount, and checks it again at the
+	// user's answer: the same plugin, enabled, on the same page.
+	ctx = command.WithDialogCaller(ctx, command.DialogCaller{Gone: open.Done(), Still: func() error {
+		_, err := h.plugins.surfaces.MountedPage(mounted)
+		return err
+	}})
 	step, err := h.pluginStep(ctx, call)
 	if err != nil {
 		return nil, err
@@ -273,11 +310,7 @@ func (h *Page) answerPage(ctx context.Context, doc *page.ArtifactDocument, mount
 }
 
 func pageQuestion(q *plugin.FrontendConfirmation, id string, expires time.Time) *v1.PageQuestion {
-	out := &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone, ExpiresAt: timestamppb.New(expires)}
-	if t := q.Thread; t != nil {
-		out.Thread = &v1.ThreadWork{Repo: t.Repo, Number: t.Number, Operation: t.Operation, Task: t.Task}
-	}
-	return out
+	return &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone, ExpiresAt: timestamppb.New(expires)}
 }
 
 // htmlAsker is whose count an HTML page's questions are in: its path, whichever document or tab.

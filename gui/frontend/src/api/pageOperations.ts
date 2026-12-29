@@ -1073,14 +1073,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.task", {
-    kind: "navigation", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
+      number: { type: "number", required: true },
       kind: { type: "string", required: true, values: ["ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"] },
-      pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.get", "thread.list", "mcp.list", "thread.read"],
+    changes: ["mcp.list", "pr.get", "thread.list", "thread.read"],
   }],
   ["project.add", {
     kind: "action", watch: false, takesMs: 960000, needs: "", args: {
@@ -1722,11 +1721,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["thread.pr.link", {
-    kind: "navigation", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
+      number: { type: "number", required: true },
       thread: { type: "string", required: false },
-      pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: ["pr.get", "thread.list"],

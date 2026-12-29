@@ -268,11 +268,18 @@ with `yes` is refused. The window answers by its own run of the action, or with 
 from that window, for the dialog that it shows of that action. A caller in the user's own terminal that goes, as with
 Ctrl-C, closes its dialog unless the user started its work there.
 
+A page's `ask` of `thread.pr.link` or `pr.task` is checked again at the user's answer: when the page's trust, its document or
+mounted version or its thread has changed, or the page has gone, nothing runs and the call is `unavailable`. When the page
+goes first, its call hears `unavailable` at once and the window's place is free for the next call. A dialog without a field
+closes then. `pr.task`'s dialog for `ask` has the question the user typed, so it stays, says that the page has gone or
+changed, and refuses each answer, so that the user can copy the text. An answer after the daemon has forgotten the
+dialog, as after a restart, is refused the same way.
+
 | Action | Its dialog |
 | --- | --- |
 | `project.add`, also for a new project (`from`) | `ask`: answers with what was added |
 | `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
-| `thread.pr.link`, `pr.task` | Opens, with `pick` |
+| `thread.pr.link`, `pr.task` | `ask`: answers with what the action answers. A page's `pr.task` always asks, and a page's `thread.pr.link` asks or names the thread that the user picked in it |
 | `thread.snooze`, `thread.move`, `space.remove` | `ask`: answers with what the action answers. `thread.snooze` asks for a date and a time, so an event, `save` or `snoozed=false` takes none |
 | `pr.merge`, `pr.review` | The app's own, opened from the palette for the pull request in front, with the look they had before the views became plugins. The built-in views draw their own through `cfView` until they can use `ask` |
 | `pr.auto-merge` | None: the merge dialog turns it on, as Merge when ready, and turning it off asks nothing |

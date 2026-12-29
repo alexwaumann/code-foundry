@@ -51,10 +51,8 @@ function actView(res: InvokeCommandResponse): PageActView {
     return { asked: null, message: res.message, resultJson: res.resultJson, exitCode: res.exitCode, ...(res.settled !== undefined && { settled: Number(res.settled) }),
       ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }) };
   }
-  const t = q.thread;
   return { asked: {
     id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone, expiresAtMs: ms(q.expiresAt) ?? Date.now(),
-    ...(t && { thread: { repo: t.repo, number: t.number, operation: t.operation, task: t.task } }),
   } };
 }
 

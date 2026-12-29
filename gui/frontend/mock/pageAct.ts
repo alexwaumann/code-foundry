@@ -119,7 +119,9 @@ export function pageActs(world: World) {
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
       // The window's page act comes after the page's click (pageGesture).
-      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true }, upfront(req.name, req.ask ?? false, req.yes));
+      // The app's dialog that an ask opens goes with the mount, which is checked again at the answer.
+      const dialogCaller = { name: plugin, still: caller.check };
+      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
       return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
@@ -135,6 +137,13 @@ export function pageActs(world: World) {
       const check = () => { if (!authorized(world, doc)) throw new ConnectError("refused", Code.PermissionDenied); };
       check();
       const thread = actingThread(world, doc.path, req.context?.activeThreadId ?? "");
+      const caller = "Page " + JSON.stringify(basename(doc.path));
+      // The app's dialog that an ask opens checks the page again at the answer: its trust, and the
+      // thread that it acts for, read then.
+      const dialogCaller = { name: caller, still: () => {
+        check();
+        if (actingThread(world, doc.path, req.context?.activeThreadId ?? "") !== thread) throw new Error("the thread that it acts for changed");
+      } };
       let args: object, run: Run;
       if (command) {
         const given = pageCommandArgs(req.name, req.argsJson);
@@ -143,7 +152,7 @@ export function pageActs(world: World) {
       } else {
         const checked = checkedArgs(req.name, req.argsJson);
         args = checked;
-        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true }, upfront(req.name, req.ask, req.yes));
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true, dialogCaller }, upfront(req.name, req.ask, req.yes));
       }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());
@@ -156,7 +165,6 @@ export function pageActs(world: World) {
         calls.delete(key);
         if (!calls.size) active.delete(document);
       };
-      const caller = "Page " + JSON.stringify(basename(doc.path));
       return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, name: req.name, run, check, end }, false, req.settle, signal);
     },
 

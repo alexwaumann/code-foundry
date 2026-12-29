@@ -13,7 +13,9 @@ import { create } from "zustand";
 import type { TaskKind } from "@/lib/pr/readiness";
 import { prTaskArgs, type TaskTarget } from "@/lib/pr/taskRouting";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
+import { askedArgs } from "./askedDialog";
 import { runCommandForResult } from "./commands";
+import { askedOptions, type AskedRun } from "./prThreadDialog";
 import { pullRequestKey } from "./gh";
 import { openThread } from "./openThread";
 import { openStartedThread } from "./prThreads";
@@ -100,7 +102,7 @@ const selectedThread = (): string | null => {
  * the thread info card's lineage group). A review the daemon did not send, as the thread has it
  * already (opened), opens that thread and says so.
  */
-export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget | null): Promise<string | null> {
+export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget | null, run?: AskedRun): Promise<string | null> {
   const key = taskKey(ref, kind);
   if (usePrTasksStore.getState().running[key]) return null;
   // The thread the button was pressed in: "for this thread" means it, whatever is
@@ -108,7 +110,7 @@ export async function runPrTask(ref: PrRef, kind: TaskKind, target: TaskTarget |
   const pressedIn = selectedThread();
   usePrTasksStore.setState((s) => ({ running: { ...s.running, [key]: true } }));
   try {
-    const res = await runCommandForResult("pr.task", prTaskArgs(ref, kind, target), { quiet: true });
+    const res = await runCommandForResult("pr.task", { ...prTaskArgs(ref, kind, target), ...askedArgs(run?.asked ?? null) }, { quiet: true, ...askedOptions(run) });
     if (!res) return null;
     const out = parseTaskResult(res.resultJson);
     if (taskWentNowhere(out)) {

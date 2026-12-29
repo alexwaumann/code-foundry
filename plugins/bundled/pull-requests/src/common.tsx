@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
 import { copyText, useView, view, type PageResult, type PullRequest } from "@cf/view";
-import { ended } from "./feedback.js";
+import { askEnded, ended } from "./feedback.js";
 import { age } from "./model.js";
 import { remember, type Kept, type RepositoryValue } from "./remembered.js";
 
@@ -43,7 +43,7 @@ export function useActions() {
     return () => clearTimeout(id);
   }, [notice]);
 
-  async function run<T>(name: string, invoke: () => Promise<PageResult<T>>, success: string | ((message: string, data: T) => void) = "") {
+  async function run<T>(name: string, invoke: () => Promise<PageResult<T>>, success: string | ((message: string, data: T) => void) = "", quiet = ended) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(name);
@@ -51,7 +51,7 @@ export function useActions() {
     try {
       const result = await invoke();
       if (!result.ok) {
-        if (!ended(result)) {
+        if (!quiet(result)) {
           setNotice({ error: true, message: result.error });
         }
       } else {
@@ -73,8 +73,14 @@ export function useActions() {
       <button className="icon" aria-label="Dismiss" onClick={() => setNotice(undefined)}><X /></button>
     </div>
   );
+  /**
+   * A call with ask, which waits for the app's dialog: as run, and also quiet when the wait ends
+   * with the dialog still the user's (timeout) or with the work they started there going on
+   * (running). The dialog, and then this page's watches, show what becomes of it.
+   */
+  const runAsked = <T,>(name: string, invoke: () => Promise<PageResult<T>>) => run(name, invoke, "", askEnded);
   return {
-    run, busy, message, fail: (message: string) => setNotice({ error: true, message }),
+    run, runAsked, busy, message, fail: (message: string) => setNotice({ error: true, message }),
     note: (message: string) => setNotice({ error: false, message }), clear: () => setNotice(undefined),
   };
 }

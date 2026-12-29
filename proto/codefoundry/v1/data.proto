@@ -71,22 +71,12 @@ message PageQuestion {
   // a warning.
   string label = 5;
   string tone = 6;
-  // Set instead of the texts above: the window asks which thread is to have this, does that with
-  // the app's own commands, and then answers yes.
-  ThreadWork thread = 7;
+  // The thread work that a pull request's page once asked here is pr.task's and thread.pr.link's
+  // own dialog, which a call with ask opens.
+  reserved 7;
+  reserved "thread";
   // When the question ends unanswered, as a no: the window takes its dialog down by then.
   google.protobuf.Timestamp expires_at = 8;
-}
-
-// ThreadWork is a pull request for a thread that the user picks, or for a new one.
-message ThreadWork {
-  string repo = 1;
-  int32 number = 2;
-  // link (thread.pr.link) or task (pr.task)
-  string operation = 3;
-  // For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
-  // conversations, conflicts or behind).
-  string task = 4;
 }
 
 message WatchDataRequest {

@@ -10,8 +10,7 @@ import (
 )
 
 // A page links a pull request to the thread that the user picked in it at once, as the CLI does,
-// and is refused what the CLI is refused for the thread. Pick, for the app's dialog, goes without
-// thread.
+// and is refused what the CLI is refused for the thread.
 func TestAPageLinksThePickedThread(t *testing.T) {
 	d := Start(t, nil)
 	w := &world{Daemon: d, t: t, ids: map[string]string{"Root": d.Root}}
@@ -36,8 +35,10 @@ func TestAPageLinksThePickedThread(t *testing.T) {
 			t.Fatalf("the link: %v, linked %t", err, linked("2"))
 		}
 	}
-	if err := link(3, id, map[string]any{"pick": true}); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not both") || linked("3") {
-		t.Errorf("thread with pick: %v", err)
+	// Without it the page asks (ask), which the window's run ends (internal/command's dialog tests).
+	if _, err := p.act(t, "thread.pr.link", map[string]any{"repo": "o/web", "number": 3}); readCode(err) != string(pageapi.Invalid) ||
+		!strings.Contains(err.Error(), "pass { ask: true }") || linked("3") {
+		t.Errorf("no thread: %v", err)
 	}
 
 	// The page is told its code (readCode), the CLI the call's.

@@ -31,7 +31,7 @@ export function Requirements({ target, detail, login, actions, writable, links, 
     // A task's button waits for where the task goes, as the window's does.
     const work = useWork(target);
     const fix = !seeded && work && rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy ?
-        { label: taskButton("checks", work), run: () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) } : undefined;
+        { label: taskButton("checks", work), run: () => void actions.runAsked("checks", () => view.invoke("pr.task", { ...target, kind: "checks" }, { ask: true })) } : undefined;
     return _jsxs("div", { className: "requirements", children: [_jsx(Runs, { detail: detail, links: links, fix: fix, seeded: seeded }), rows.filter(row => row.check !== "rollup").map(row => {
                 const approval = row.check === "approval";
                 const request = row.requested;
@@ -42,6 +42,6 @@ export function Requirements({ target, detail, login, actions, writable, links, 
                     request ? "Your review is requested" : row.text;
                 const note = approval ? "A maintainer has to approve the run before it starts." : request ?
                     (detail.pullRequest.author?.login || "The author") + " asked for your review" : row.detail;
-                return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), !seeded && row.link && grants?.includes("url.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), !seeded && kind && work && grants?.includes("pr.task") && _jsx("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.task", { ...target, kind })), children: taskButton(kind, work) })] }, row.text);
+                return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), !seeded && row.link && grants?.includes("url.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), !seeded && kind && work && grants?.includes("pr.task") && _jsx("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.runAsked(kind, () => view.invoke("pr.task", { ...target, kind }, { ask: true })), children: taskButton(kind, work) })] }, row.text);
             })] });
 }

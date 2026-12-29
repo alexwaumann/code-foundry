@@ -44,7 +44,9 @@ import { originPathOf } from "./areas/projectRules";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
-import { callerThread, given } from "./invoke";
+import { callerThread, given, givenArg } from "./invoke";
+import { appDialog } from "./appDialogs";
+import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
 import { COMMIT_SHA, PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
 import { OWN_KINDS, startOwnPrThread } from "./prThreads";
 import { routeOf } from "./prWork";
@@ -275,9 +277,34 @@ const forkRefusal = (n: number, slug: string): ConnectError =>
 /** The daemon's refusal of a push task without a head branch (pickPRWorktree). */
 const noHeadRefusal = (n: number): ConnectError => new ConnectError(`#${String(n)} has no head branch to check out: pass --worktree`, Code.FailedPrecondition);
 
+/** pr.task's dialog, which a call with ask opens (Guarded: a page asks; ask's question is typed text, which stays). */
+appDialog("pr.task", {
+  view: "pr.task",
+  name: "the dialog of the pull request's task",
+  shows: "thread.list",
+  guarded: true,
+  typed: (p) => p.kind === "ask",
+  params: (_w, c, a) => {
+    for (const name of ["thread", "text", ...NEW_THREAD_ARGS]) {
+      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the dialog of the pull request's task does not ask for ${name}: give it without ask`);
+    }
+    if (!a.kind) throw new CommandError("invalid", `argument "kind": name the kind of task, which the dialog is for`);
+    const n = Number(a.number ?? "0");
+    if (!(n > 0)) throw new CommandError("invalid", "number must be a positive pull request number");
+    if ((a.repo ?? "").trim() === "") throw new CommandError("invalid", "repo is required");
+    const p: Record<string, string> = { repo: (a.repo ?? "").trim(), number: String(n), kind: a.kind };
+    if (c.activeThreadId) p.thread = c.activeThreadId;
+    return p;
+  },
+});
+
 export function prTaskCommand(d: PrTaskDeps): CommandEntry {
   return verb("pr.task", {
     run: async (ctx, args) => {
+      // The thread is the user's to pick: a page that asked has the window run it.
+      if (ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN) {
+        throw new CommandError("invalid", "from a page, pr.task opens the app's dialog, where the user picks the thread: pass { ask: true }", true);
+      }
       if (d.delayMs() > 0) await new Promise((r) => setTimeout(r, d.delayMs()));
       const slug = (args.repo ?? "").trim();
       const n = Number(args.number);
@@ -285,7 +312,6 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       // checkPullRequestArgs: the number first, then the slug (the kind is the registry's enum check).
       if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", "number must be a positive pull request number");
       if (!slug) throw new CommandError("invalid", "repo is required");
-      if (args.pick === "true") throw new CommandError("invalid", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or new, or neither for where pr.get's work says");
       if (given(ctx, "text", args) && asked !== "ask") throw new CommandError("invalid", "text is the question of ask");
       const own = OWN_KINDS.find((k) => k === asked);
       if (own) {

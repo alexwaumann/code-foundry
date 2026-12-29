@@ -1,8 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { LoaderCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePageFind, type PageFindPort } from "@/components/plugin/usePageFind";
-import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { createBridgeHost, type BridgeHost, type PageBridge } from "@/stores/bridgeHost";
 import { watchFrameAttention } from "@/lib/frameAttention";
 import { frameNonce, nonceMatches, NOT_TRUSTED, withNonce } from "@/lib/bridge";
@@ -23,7 +22,6 @@ import { hearAWhile, isWrite } from "./lastWrites";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
 
-const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
 /**
  * The sandbox of an untrusted page (a File tab on an arbitrary HTML file): scripts, forms,
@@ -370,7 +368,6 @@ export function HtmlFrame({
     dismissedRef.current = updateDismissed;
   });
   useEffect(() => () => outdatedRef.current?.(false), []);
-  const { prompt, request: threadDialog } = useThreadPrompt();
   // The page's access as one value an effect can follow (PageBridge may be a fresh object each render).
   const access = JSON.stringify(bridge);
   const frameKey = `${String(load)}:${access}`;
@@ -405,7 +402,7 @@ export function HtmlFrame({
       sight,
       onOutdated: (outdated) => outdatedRef.current?.(outdated),
       updateDismissed: () => dismissedRef.current,
-      resources: (path, thread, answer, lost, gate) => framedResources(path, thread, answer, lost, gate, prompt),
+      resources: (path, thread, answer, lost, gate) => framedResources(path, thread, answer, lost, gate),
       post: (msg) => {
         if (target) send(msg, target);
       },
@@ -426,7 +423,7 @@ export function HtmlFrame({
       attention.stop();
       if (host.current === h) host.current = null;
     };
-  }, [access, target, report, check, send, prompt]);
+  }, [access, target, report, check, send]);
   const resizeRef = useRef(onResize);
   const keyRef = useRef(onKey);
   const scrollKeyRef = useRef(scrollKey);
@@ -662,7 +659,7 @@ export function HtmlFrame({
             sandbox={sandbox}
             name={name}
             testId={testId}
-            blocked={left || !visible || !!threadDialog}
+            blocked={left || !visible}
             onEnter={() => { find.entered(); focusOwnPane(paneRef.current); }}
             onMessage={(message) => { receiveNative.current?.(message); }}
             onLoad={frameLoaded}
@@ -687,7 +684,6 @@ export function HtmlFrame({
             data-shown={visible || undefined}
           />
         )}
-        {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
         {left && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-cf-surface p-4 text-center" role="status" data-testid={`${testId}-left`}>
             <p className="text-body font-medium">This page went to another site</p>

@@ -27,6 +27,7 @@ import { openAddProject, useAddProjectStore, type AddProjectTab } from "./addPro
 import { openNewWorkspaceDialog, useNewWorkspaceDialogStore } from "./workspaceActions";
 import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
 import { closeAsked, openAsked } from "./askedDialog";
+import { openPrThreadDialog, prThreadIntent, usePrThreadDialogStore } from "./prThreadDialog";
 import { givenVisibility, openPublishDialog, usePublishDialogStore } from "./publish";
 import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
@@ -233,6 +234,18 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
         // The daemon names both; a ShowView without them is no ask that the editor can take.
         if (!projectId || (name === "action.edit" && !actionId)) return "the call named no project or action for the editor";
         openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects", given } : { mode: "edit", actionId, projectId, from: "projects", given }, asked);
+        return null;
+      });
+      return true;
+    }
+    case "pr.task":
+    case "thread.pr.link": {
+      // pr.task or thread.pr.link with ask: the dialog that asks which thread the pull request is
+      // for, or for ask the question, for the thread of the caller's context.
+      const intent = prThreadIntent(name, params);
+      openAsked(params, () => usePrThreadDialogStore.getState().intent !== null, (asked) => {
+        if (!intent) return "the call named no pull request or kind for the dialog";
+        openPrThreadDialog(intent, params?.thread || null, asked);
         return null;
       });
       return true;

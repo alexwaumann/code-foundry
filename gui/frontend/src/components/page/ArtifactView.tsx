@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import { artifactActions } from "@/api/artifactActions";
 import { artifactReads } from "@/api/artifactReads";
@@ -6,7 +6,6 @@ import { getArtifactDocument, type ArtifactDocument } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { documentSource } from "@/components/plugin/documentSource";
 import { usePageFind } from "@/components/plugin/usePageFind";
-import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
 import { NEEDS_UPDATE } from "@/lib/outdatedPage";
@@ -23,7 +22,6 @@ import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { FileEmptyState, FileLoading } from "@/components/viewer/states";
 
-const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
 type Props = ArtifactDocument & {
   cacheTabId?: string | undefined;
@@ -42,7 +40,6 @@ const asks = new Set(["cf:view:read", "cf:view:watchResources", "cf:view:invoke"
  * on failure. Every retry creates a separate channel and document. */
 export function ArtifactView({ path, artifactId, documentId, thread = "", cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed, check }: Props) {
   const pane = useShellPane();
-  const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
   const paneId = pane?.paneId ?? null;
   const [retry, setRetry] = useState(0);
@@ -102,10 +99,10 @@ export function ArtifactView({ path, artifactId, documentId, thread = "", cacheT
     };
     const checked = port && check ? checkedPort(port, check, { entry: name, before }) : undefined;
     checked?.attach();
-    session.current = port ? { port, checked, resources: new ArtifactResources(document, checked?.port ?? port, lost, { prompt: askThread, thread }) } : null;
+    session.current = port ? { port, checked, resources: new ArtifactResources(document, checked?.port ?? port, lost, { thread }) } : null;
     setReady(null);
     report([]);
-  }, [path, artifactId, documentId, thread, askThread, report, check, name, before]);
+  }, [path, artifactId, documentId, thread, report, check, name, before]);
   useLayoutEffect(() => {
     session.current?.resources.setHidden(hidden, active);
   }, [hidden, active, ready]);
@@ -176,14 +173,13 @@ export function ArtifactView({ path, artifactId, documentId, thread = "", cacheT
       {find.bar}
       <div className="relative min-h-0 flex-1">
         <NativePage
-          srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!threadDialog}
+          srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready}
           scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
           attach={attach} onMessage={receive} onLoad={() => { check?.loaded(); }} onEnter={() => { find.entered(); focusOwnPane(paneId); }} onFailed={fail}
         />
         {/* The native page has nothing to draw while a remote script holds it up. */}
         {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
       </div>
-      {!hidden && threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
     </div>
   );
 }

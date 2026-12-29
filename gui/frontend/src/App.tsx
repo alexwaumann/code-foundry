@@ -11,6 +11,7 @@ import { SnoozeDialog } from "@/components/snooze/SnoozeDialog";
 import { SnoozeEventPicker } from "@/components/snooze/SnoozeEventPicker";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { ConsentDialog } from "@/components/plugin/ConsentDialog";
+import { PrThreadDialog } from "@/components/plugin/ThreadDialog";
 import { HelpOverlay } from "@/components/help/HelpOverlay";
 import { EmberAir, startEmberResetSync } from "@/ember";
 import { SettingsSheet } from "@/components/settings/SettingsSheet";
@@ -163,6 +164,7 @@ export function App() {
         <RemoveSpaceDialog />
         <MergeDialogHost />
         <ReviewDialogHost />
+        <PrThreadDialog />
         {/* left: the put-away Undo toast's corner (bottom-left); the rest show bottom right. */}
         <Toaster position="bottom-right" offset={{ bottom: 20, right: 20, left: 20 }} />
       </div>

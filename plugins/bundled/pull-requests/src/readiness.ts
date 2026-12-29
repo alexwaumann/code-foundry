@@ -1,7 +1,7 @@
-import type { Check, MergeMethod, PullRequestTaskKind, Work } from "@cf/view";
+import type { Check, MergeMethod, PRTaskKind, Work } from "@cf/view";
 
 /** The kinds of pr.task that a requirement hands to a thread: not those that start one of their own. */
-type RowTask = Exclude<PullRequestTaskKind, "ask" | "explain" | "findings">;
+type RowTask = Exclude<PRTaskKind, "ask" | "explain" | "findings">;
 import type { Detail } from "./data.js";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";

@@ -669,12 +669,6 @@ func results(c contract, r report) {
 			if op.name != v.name || bare(op.result) == bare(v.json) {
 				continue
 			}
-			// An operation where the user may pick the thread in the app (pick) gives the page
-			// nothing: which thread took the work is between the user and the app, and a page that
-			// named one knows it. The command names its thread, so it may say where the work went.
-			if picks := slices.ContainsFunc(op.args, func(m member) bool { return right(m) == "pick" }); picks && bare(op.result) == reflect.TypeFor[pageapi.None]() {
-				continue
-			}
 			r(v.decl, "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
 		}
 	}

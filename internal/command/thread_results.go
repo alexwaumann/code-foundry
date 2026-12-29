@@ -1,18 +1,6 @@
 package command
 
-import (
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-)
-
 // The --json of the thread commands that answer with more than the thread's record.
-
-// PullRequestLinked is thread.pr.link's --json.
-type PullRequestLinked struct {
-	Thread      pageapi.ThreadSummary     `json:"thread"`
-	Linked      bool                      `json:"linked" doc:"The link is new. false: the thread had it already, or it was taken off."`
-	Removed     bool                      `json:"removed,omitempty" doc:"With linked=false: the thread had the link, and no longer has it. It stays off either way."`
-	PullRequest pageapi.LinkedPullRequest `json:"pullRequest" doc:"The link as the thread has it; taken off, the pull request."`
-}
 
 // SetupDiscarded is thread.setup.discard's --json: what the thread was sent, to send again.
 type SetupDiscarded struct {

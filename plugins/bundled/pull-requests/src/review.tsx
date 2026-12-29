@@ -165,7 +165,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const menu = (secondary: ReactNode, close: () => void) => <>
     {!!available.length && <Label>Start a thread</Label>}
     {available.map(([kind, label]) => <Item key={kind} disabled={!!busy || (kind === "findings" && !fresh)}
-      onSelect={() => void run(kind, () => view.invoke("pr.task", { ...prTarget, kind }))}>
+      onSelect={() => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true }))}>
       <Content title={label} />
     </Item>)}
     {!!available.length && <Separator />}

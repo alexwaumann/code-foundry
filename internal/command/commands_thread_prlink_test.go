@@ -11,7 +11,13 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// pageClickIn is a page's act after a click, beside thread ("" for none).
+func pageClickIn(thread string) command.Context {
+	return command.Context{Origin: command.OriginPage, AfterClick: true, ActiveThreadID: thread}
+}
 
 // thread.pr.link: the request (the active thread by default), the message for a new link, for
 // one the thread has, and for one taken off (--linked=false), and refusals passed through.
@@ -27,6 +33,7 @@ func TestThreadPRLink(t *testing.T) {
 		wantMsg  string
 		wantErr  error
 		wantCode connect.Code
+		wantPage pageapi.ErrorCode
 	}{
 		{name: "the active thread", ctx: command.Context{ActiveThreadID: "s-c"}, args: map[string]string{"repo": "o/r", "number": "7"}, current: has,
 			wantReq: command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: "o/r#7"}, wantMsg: "linked o/r#7 to thread fix (s-c)"},
@@ -38,11 +45,17 @@ func TestThreadPRLink(t *testing.T) {
 			wantReq: command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: "o/r#9", Off: true}, wantMsg: "thread fix (s-c) had no o/r#9 linked; it stays off"},
 		{name: "not owner/name", args: map[string]string{"thread": "s-c", "repo": "o/r/x", "number": "1"}, current: has, wantErr: command.ErrInvalidArgs},
 		{name: "number 0", args: map[string]string{"thread": "s-c", "repo": "o/r", "number": "0"}, current: has, wantErr: command.ErrInvalidArgs},
-		{name: "the user picks only in the app", args: map[string]string{"thread": "s-c", "repo": "o/r", "number": "1", "pick": "true"}, current: has,
-			wantErr: command.ErrInvalidArgs},
+		// A page names the thread that the user picked in it, by its whole id, after a click; the
+		// page's own thread is not one they picked. Otherwise it asks (ask).
+		{name: "a page names the thread that the user picked", ctx: pageClickIn("s-other"), args: map[string]string{"thread": "s-c", "repo": "o/r", "number": "7"}, current: has,
+			wantReq: command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: "o/r#7"}, wantMsg: "linked o/r#7 to thread fix (s-c)"},
+		{name: "a page's own thread is no pick", ctx: pageClickIn("s-c"), args: map[string]string{"repo": "o/r", "number": "7"}, current: has, wantErr: command.ErrInvalidArgs},
+		{name: "a page names a whole id", ctx: pageClickIn(""), args: map[string]string{"thread": "c", "repo": "o/r", "number": "7"}, current: has, wantErr: command.ErrInvalidArgs},
+		{name: "a page without a click", ctx: command.Context{Origin: command.OriginPlugin}, args: map[string]string{"thread": "s-c", "repo": "o/r", "number": "7"}, current: has,
+			wantPage: pageapi.Gesture},
 		{name: "a refusal passes through", args: map[string]string{"thread": "s-c", "repo": "o/r", "number": "1"}, current: has, linkErr: connect.NewError(connect.CodeFailedPrecondition, errors.New("archived")),
 			wantCode: connect.CodeFailedPrecondition},
-		{name: "no thread in the GUI", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"repo": "o/r", "number": "1"}, wantErr: command.ErrUnavailable},
+		{name: "no thread in the GUI", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"repo": "o/r", "number": "1"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -53,6 +66,11 @@ func TestThreadPRLink(t *testing.T) {
 			b.LinkErr = tt.linkErr
 			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.pr.link", tt.args)
 			switch {
+			case tt.wantPage != "":
+				if errCode(err) != tt.wantPage {
+					t.Fatalf("err = %v, want %s", err, tt.wantPage)
+				}
+				return
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)

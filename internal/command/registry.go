@@ -39,7 +39,9 @@ type Registry struct {
 	emberThread func() string
 	// dialogs show the app's dialogs that a call with ask opens (dialog.go).
 	dialogs AppDialogs
-	log     *slog.Logger
+	// guards are the checks of the pages that wait for a Guarded dialog, by its id (dialog.go).
+	guards sync.Map
+	log    *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it

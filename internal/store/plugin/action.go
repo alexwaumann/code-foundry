@@ -46,11 +46,9 @@ type Asker[A any] interface {
 }
 
 // Question is what the dialog asks. Label is on the button that says yes. Tone is
-// command.ConfirmToneSuccess, ToneNeutral, or empty for a warning. With Thread the window asks
-// instead which thread is to have it (ToThread).
+// command.ConfirmToneSuccess, ToneNeutral, or empty for a warning.
 type Question struct {
 	Title, Message, Label, Tone string
-	Thread                      *ThreadWork
 }
 
 // ToneNeutral is the tone of a question about something that does no harm.
@@ -415,7 +413,7 @@ type actionCaller struct {
 	// window: the app's window asks, just after a click in the page it shows.
 	window bool
 	// yes: the page or the plugin says yes to a command's question up front (command.Yes).
-	// What else there is to ask stays: an Asker's question, and which thread (ToThread).
+	// What else there is to ask stays: an Asker's question.
 	yes bool
 	// ask: the page opens the command's dialog in the app (command.Ask).
 	ask bool

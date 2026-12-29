@@ -44,6 +44,9 @@ export function reviewAccess(d: Detail, login: string) {
 /** The user said no, or the page took its question back. Neither is an error. */
 export const ended = (r: PageResult<unknown>) => !r.ok && (r.code === "declined" || r.code === "cancelled");
 
+/** A call with ask that ended with its dialog still the user's, or the work they started there going on. */
+export const askEnded = (r: PageResult<unknown>) => ended(r) || (!r.ok && (r.code === "timeout" || r.code === "running"));
+
 export const bodyLimit = 65536;
 export function bodyStatus(text: string, verdict: Verdict) {
   const body = text.trim();

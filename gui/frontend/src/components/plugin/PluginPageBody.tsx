@@ -21,7 +21,6 @@ import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
 import { keyboardToOpened } from "@/shell/keyboardFollowsOpen";
-import { useThreadPrompt } from "./useThreadPrompt";
 import { isPageCallNotRun, readPluginPage, requestPageBackend, type PluginPage } from "@/api/plugin";
 import type { SettledReply } from "@/api/pageAct";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
@@ -59,7 +58,6 @@ import { BuiltInFailure, type Elsewhere } from "./StateNotice";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
-const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
 /** How long a document that another tab left has to come to its new target. One that is still busy
@@ -217,10 +215,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const capture = useContext(PageCaptureContext);
   const active = useActiveTheme();
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
-  const { prompt, request: dialog } = useThreadPrompt();
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   // The thread the page is of: a pull request's task goes there when it links the pull request.
-  const pageThread = usePluginSurfacesStore(s => s.watches[watchKey]?.context?.activeThreadId) || null;
   const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, opened);
   const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
   const canDictate = !!page.preferencesId && !capture && dictation.available;
@@ -770,7 +766,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
         : capture && (credential || !readOnly) ? picture
         : hidden && !readOnly && !handsIn ? offScreen
-        : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
+        : windowPrompt && dictation.request || dictate && windowDialog.request ? failed("unavailable", "another dialog is open")
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
         : !readOnly && !handsIn && !allows() ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
@@ -871,8 +867,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           : backend
           ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson, context: usePluginSurfacesStore.getState().watches[watchKey]?.context }, controller.signal)
           // Before a page reads the file's held text, the window's copy of it goes in again where it is not.
-          : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt))
-          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }) }, controller.signal, prompt, asks?.signal, acts?.agreed, settle, opened);
+          : msg.type === "cf:view:read" && command === UNSAVED ? pageTextFirst(tabId, given).then(() => runFrontendCall({ ...request, command, readOnly }, controller.signal))
+          : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }), ...(!readOnly && msg.ask === true && { ask: true }) }, controller.signal, asks?.signal, acts?.agreed, settle, opened);
         void promise
           .then(async result => {
             if (call.navigates) preloadAnswered(command, result.ok);
@@ -1025,7 +1021,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       />
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
-      {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} thread={pageThread} /></Suspense>}
       {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" data-page-cover="" />
         : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className="h-20" /></div>}
     </div>

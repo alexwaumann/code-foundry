@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"strconv"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Navigator provides one declared navigation (pluginsdk/pageapi), whose arguments are an A. D
-// is where it can lead: a tab of the app (ToTab), or a thread that the user picks (ToThread). As with an Actor, the manager has checked the arguments against the declaration,
+// is where it can lead: a tab of the app (ToTab). As with an Actor, the manager has checked the
+// arguments against the declaration,
 // decides who may go, and does not tell who asks. One that asks the user first is an Asker too.
 type Navigator[A, D any] interface {
 	// Normalize is a Reader's.
@@ -19,20 +19,6 @@ type Navigator[A, D any] interface {
 	// Find is where it leads. The text of an error is for the page, whose user has not been
 	// taken anywhere.
 	Find(context.Context, A) (D, error)
-}
-
-// ThreadWork is a pull request for a thread that the user picks, or for a new one. The window
-// asks which, and does the rest with the commands of the app.
-type ThreadWork struct {
-	Repo   string
-	Number int32
-	// Operation is link (thread.pr.link) or task (pr.task).
-	Operation string
-	// Task is which one of pageapi.PullRequestTaskKind, for a task.
-	Task string
-	// Thread is the one that the user picked in the page, for a link: the command of the
-	// operation's name links it at once, and the window asks nothing.
-	Thread string
 }
 
 // ToTab provides a navigation that opens a tab of the app, or shows it if it is open. Beside a
@@ -106,23 +92,6 @@ func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error)
 		}
 		return &PageAction{key: keyOf(op.Operation, args), step: step}, nil
 	}}
-}
-
-// ToThread provides a navigation that gives a pull request to a thread the user picks. Their
-// pick is the answer to its question: the window goes on once the page is found to be there
-// still. One that they picked in the page already (ThreadWork.Thread) asks nothing: the
-// command does it, as any action's does.
-func ToThread[A any](op pageapi.NavigationOp[A, pageapi.None], n Navigator[A, ThreadWork]) Provider {
-	return navigation(op, n, func(m *Manager, ctx context.Context, by actionCaller, work ThreadWork) (stepResult, error) {
-		if work.Thread != "" {
-			args := map[string]string{"repo": work.Repo, "number": strconv.Itoa(int(work.Number)), "thread": work.Thread}
-			return namedCommandStep(m, namedCommand{op: op.Operation, name: op.Name}, args, false)(ctx, by)
-		}
-		return stepResult{
-			asks: &Question{Thread: &work},
-			yes:  func(context.Context, actionCaller) (stepResult, error) { return stepResult{}, nil },
-		}, nil
-	}).windowOnly()
 }
 
 // navigation provides op with n, and arrive takes the user to what n finds.

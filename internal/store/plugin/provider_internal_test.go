@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -34,8 +35,8 @@ func (halves) Keep(by command.Asker, _ pageapi.None) (func(string) string, error
 
 type nowhere struct{}
 
-func (nowhere) Normalize(*pageapi.None) error                          { return nil }
-func (nowhere) Find(context.Context, pageapi.None) (ThreadWork, error) { return ThreadWork{}, nil }
+func (nowhere) Normalize(*pageapi.None) error                           { return nil }
+func (nowhere) Find(context.Context, pageapi.None) (*layout.Tab, error) { return nil, nil }
 
 // Each declared operation has one provider that can answer it. The table here is the
 // test's own: the daemon's is checked where it is made (TestPageProviders).
@@ -50,7 +51,7 @@ func TestCheckProviders(t *testing.T) {
 	act, number := pageapi.NewAction[pageapi.None, pageapi.None]("test.act", pageapi.AnyPage), pageapi.NewAction[pageapi.None, leaf]("test.number", pageapi.AnyPage)
 	byAct := ByCommand(act, nil, nil)
 	show := pageapi.NewNavigation[pageapi.None, pageapi.None]("test.show", pageapi.AnyPage)
-	byShow := ToThread(show, nowhere{})
+	byShow := ToTab(show, nowhere{})
 	ops, all := []pageapi.Operation{one, two, act.Operation, show.Operation, pageapi.PluginOpen.Operation}, []Provider{byOne, byTwo, byAct, byShow}
 	for _, tc := range []struct {
 		want      string

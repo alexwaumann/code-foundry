@@ -317,7 +317,7 @@ func (w *world) do(t *testing.T, a Action) {
 	acted := ""
 	if a.As != "" {
 		result, err = w.runAs(t, w.filled(t, a.As), a.Name, filled)
-	} else if op, ok := pageapi.Lookup(a.Name); ok && (op.Kind == pageapi.Action || a.Page) && op.Needs == "" && !a.User {
+	} else if op, ok := pageapi.Lookup(a.Name); ok && op.Kind == pageapi.Action && op.Needs == "" && !a.User {
 		result, err = w.page.act(t, a.Name, filled)
 		acted = a.Name
 	} else {

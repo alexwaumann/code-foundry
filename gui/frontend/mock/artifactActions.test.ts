@@ -44,8 +44,7 @@ function fixture() {
   const workspaces = new Map([["w-1", { id: "w-1", name: "Login", rootPath: HOME + "/notes" }], ["w-2", { id: "w-2", name: "Docs", rootPath: "" }]]);
   const managedDirOf = (w: { id: string }) => `${HOME}/.code-foundry/workspaces/${w.id}`;
   const workspaceDirOf = (w: { id: string; rootPath: string }) => w.rootPath || managedDirOf(w);
-  const threads = new Map<string, object>();
-  const world = { pages, events, invoke, layout: { apply }, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings, workspaces, workspaceDirOf, managedDirOf, threads } as unknown as World;
+  const world = { pages, events, invoke, layout: { apply }, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings, workspaces, workspaceDirOf, managedDirOf } as unknown as World;
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
     ({ documentId } = pages.script(path, { trusted: String(trusted) }));
@@ -73,7 +72,7 @@ function fixture() {
   /** file.open from a plugin's view of an HTML file, which the window shows in the tab t-v. */
   const view = (args: object) => acts.actPlugin({ path: "", view: "fv/file", check: () => undefined, file: HOME + "/notes/p.html", tab: "t-v" },
     { instance: "fv/file", binding: "f" }, { name: "file.open", argsJson: JSON.stringify(args), yes: false }, ctx.signal);
-  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open, files, view, threads };
+  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open, files, view };
 }
 
 /** The question of a reply that asks one. */
@@ -115,29 +114,10 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { thread: "s-1", pinned: "false" }, false, true, expect.anything());
 });
 
-it("takes the page's yes for a command's question, not for which thread gets the work", async () => {
+it("takes the page's yes for a command's question", async () => {
   const { run, invoke } = fixture();
   expect(await run("pr.revert", undefined, true)).toEqual(done("private", '{"number":8}'));
   expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7" }, "yes", true, expect.anything());
-  asked(await run("pr.task", { repo: "org/repo", number: 7, kind: "ask" }, true));
-});
-
-// As internal/pageop prLink: the thread that the user picked in the page is linked by the command at
-// once, by its whole id and without pick; without it the window asks which.
-it("links the thread that the user picked in the page at once, and asks which without one", async () => {
-  const { run, invoke, threads } = fixture();
-  threads.set("s-1", {});
-  const at = { repo: "org/repo", number: 7 };
-  for (const args of [{ ...at, thread: "s-1", pick: true }, { ...at, thread: "1a2b" }, { ...at, thread: "s-1,s-2" }, { ...at, pick: false }]) {
-    await expect(run("thread.pr.link", args), JSON.stringify(args)).rejects.toMatchObject({ code: Code.InvalidArgument });
-  }
-  // prLink.Find: one that is not there is not-found, as at the command line.
-  const gone = (await run("thread.pr.link", { ...at, thread: "s-0123456789ab" }).catch((e: unknown) => e)) as ConnectError;
-  expect(gone.findDetails(PageCallFailureSchema)[0]?.code).toBe("not-found");
-  expect(invoke).not.toHaveBeenCalled();
-  expect(await run("thread.pr.link", { ...at, thread: "s-1" })).toEqual(done("private"));
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("thread.pr.link", expect.objectContaining({ origin: CallOrigin.PAGE }), { ...at, number: "7", thread: "s-1" }, false, true, expect.anything());
-  asked(await run("thread.pr.link", at));
 });
 
 it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {
@@ -179,21 +159,6 @@ it("asks for a plugin's page with its act, and takes the window's answer", async
   expect(await answerPlugin(again.id, true)).toEqual(done("private", '{"number":8}'));
   // The window's act comes after the page's click, so the command may open the app's dialogs.
   expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2", afterClick: true }), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
-});
-
-it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {
-  const { run, decide, invoke, approve } = fixture();
-  await expect(run("pr.task", { repo: "org/repo", number: 7, kind: "ask", text: "forged" })).rejects.toMatchObject({ code: Code.InvalidArgument });
-  const { id, ...question } = asked(await run("pr.task", { repo: "org/repo", number: 7, kind: "ask" }));
-  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "task", task: "ask" }, caller: 'Page "dashboard.html"' });
-  if (allowed) {
-    expect(await approve(id)).toEqual(done());
-  } else {
-    decide(false);
-    await expect(approve(id)).rejects.toMatchObject({ code: Code.NotFound });
-  }
-  await expect(approve(id)).rejects.toMatchObject({ code: Code.NotFound });
-  expect(invoke).not.toHaveBeenCalled();
 });
 
 it("opens an unlinked diff once", async () => {

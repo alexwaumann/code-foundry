@@ -6,7 +6,6 @@ import type { PageResult } from "@/pagelib/result";
 /** A question that a page's act asks, for the window and never for the page. */
 export interface PageQuestion {
   id: string; caller: string; title: string; message: string; label: string; tone: string;
-  thread?: { repo: string; number: number; operation: string; task: string };
 }
 
 /** What an act of a page did, the same for a plugin's page and a trusted HTML file. With a question nothing has run yet. */
@@ -42,8 +41,8 @@ function replyOf(view: PageActView): PageReply {
     const { message, resultJson, exitCode } = view;
     return { ok: true, message, data: resultJson ? JSON.parse(resultJson) as unknown : null, exitCode, asked: false };
   }
-  const { id, caller, title, message, label, tone, thread } = view.asked;
-  return { ok: true, message: "", data: null, exitCode: 0, asked: true, question: { id, caller, title, message, label, tone, ...(thread && { thread }) } };
+  const { id, caller, title, message, label, tone } = view.asked;
+  return { ok: true, message: "", data: null, exitCode: 0, asked: true, question: { id, caller, title, message, label, tone } };
 }
 
 /** The page's answer when its question ended unanswered, as the daemon ends it. */

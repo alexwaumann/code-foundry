@@ -54,7 +54,7 @@ export function Requirements({ target, detail, login, actions, writable, links, 
   // A task's button waits for where the task goes, as the window's does.
   const work = useWork(target);
   const fix = !seeded && work && rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy ?
-    { label: taskButton("checks", work), run: () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) } : undefined;
+    { label: taskButton("checks", work), run: () => void actions.runAsked("checks", () => view.invoke("pr.task", { ...target, kind: "checks" }, { ask: true })) } : undefined;
   return <div className="requirements">
     <Runs detail={detail} links={links} fix={fix} seeded={seeded} />
     {rows.filter(row => row.check !== "rollup").map(row => {
@@ -73,7 +73,7 @@ export function Requirements({ target, detail, login, actions, writable, links, 
         {!seeded && row.link && grants?.includes("url.open") && <button className="control" disabled={!!actions.busy}
           onClick={() => links.external(row.link!)}>Approve on GitHub <ExternalLink /></button>}
         {!seeded && kind && work && grants?.includes("pr.task") && <button className="control" disabled={!!actions.busy || !writable}
-          onClick={() => void actions.run(kind, () => view.invoke("pr.task", { ...target, kind }))}>
+          onClick={() => void actions.runAsked(kind, () => view.invoke("pr.task", { ...target, kind }, { ask: true }))}>
           {taskButton(kind, work)}
         </button>}
       </section>;
