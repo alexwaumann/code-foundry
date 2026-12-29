@@ -28,6 +28,7 @@ const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh"
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
+const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 /**
@@ -488,7 +489,42 @@ describe("the palette's Merge #142 (presentMerge)", () => {
     expect(useMergeDialogStore.getState().shown).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "142" } })]), "p-1")]));
     expect(presentMerge()).toBe(true);
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null });
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null, repick: true });
     resetLayout();
+  });
+});
+
+describe("Pick another", () => {
+  it("on a dialog the palette opened: it closes and the palette's pick comes back", async () => {
+    await open(142, { repick: true });
+    fireEvent.click(byTestId("pr-merge-dialog-pick"));
+    await settle();
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    expect(useGotoPickStore.getState().pick).toMatchObject({ kind: "pull request", purpose: "Merge a pull request", openOnly: true });
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "pullrequests" });
+    expect(merges()).toEqual([]);
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+  });
+
+  it("not on a caller's ask, nor on one opened for a pull request it named", async () => {
+    await open(142);
+    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
+    act(() => {
+      closeMergeDialog();
+    });
+    // A caller's ask, which the window shows while no other such dialog does.
+    act(() => {
+      presentAskedMerge({ repo: SLUG, number: "145", id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { number: 145 }, repick: false });
+    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
+    // Even when its opener asked for one: the caller waits for this pull request's answer.
+    act(() => {
+      openMergeDialog({ slug: SLUG, number: 142 }, { repick: true, asked: { id: "d2", window: "w1" } });
+    });
+    expect(useMergeDialogStore.getState().open?.repick).toBe(false);
   });
 });

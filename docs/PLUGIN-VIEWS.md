@@ -304,12 +304,19 @@ that say why, for the palette's Merge and Review.
 
 **Picking a pull request in the palette (settled).** To merge or review, the user has to be sure which pull request it is.
 
-- With a pull request or its diff in front, or in a thread with exactly one open linked pull request, the row names it: "Merge #142"
-  and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another. Review has the same two rows.
-- The list is `pr.goto`'s, in groups. For a merge: this thread's, those ready to merge, and those that are not, dimmed and with the
-  reason. For a review: those that wait for the user's, this thread's, and the other open ones.
-- The dialog shows the number, title, repository and branches, and has "Pick another". One that is not ready says what is missing,
-  and offers to merge when it is ready or to open it. A review names the commit it is for, and opens the diff.
+- With a pull request or its diff in front, or in a thread with exactly one open linked pull request, `pr.merge`'s row names it:
+  "Merge #142" and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another, and is there with
+  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review has the same two rows
+  (`pr.review`, `pr.review.pick`).
+- The pick is `pr.goto`'s list of the open pull requests, its chip saying what it is for ("Merge a pull request"), in groups. A
+  pull request is in the first group that fits, a group with none has no title, and outside a thread there is no thread group.
+  For a merge: "This thread's", "Ready to merge", then "Other open pull requests". For a review: "Waiting for your review", "This
+  thread's", then "Other open pull requests". Those that cannot be merged or reviewed now are dimmed with the reason, and stay
+  pickable: a merge's blocker in the Pull Requests page's words ("Draft", "Conflicts", "Behind base", "CI failing", ...), the
+  user's own for a review ("Yours: comment only"). The reason takes the place of the row's status, which it often repeats.
+- The dialog shows the number, title, repository and branches, and one that the palette opened has "Pick another", which goes
+  back to the pick; a caller's ask has none. One that is not ready says what is missing, and offers to merge when it is ready or
+  to open it. A review names the commit it is for, and opens the diff.
 
 **A plugin's own dialog (a prototype comes first).** `Dialog` of the page library today stays inside the page's own pane. The aim
 is that the same component shows over the whole window, with the plugin's own React content in it and the page's state at hand.

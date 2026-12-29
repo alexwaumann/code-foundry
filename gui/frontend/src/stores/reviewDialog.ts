@@ -44,6 +44,8 @@ export interface ReviewDialogOpen {
   seq: number;
   /** The caller's ask that waits for this opening; null for none, and once it is answered. */
   asked: AskedDialog | null;
+  /** The palette opened it: it has Pick another (stores/prPick.ts). Never for a caller's ask. */
+  repick: boolean;
 }
 
 interface ReviewDialogState {
@@ -82,6 +84,8 @@ export interface ReviewAsk {
   body?: string;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
+  /** The palette opens it: it has Pick another. */
+  repick?: boolean;
 }
 
 /**
@@ -101,7 +105,7 @@ export function openReviewDialog(pr: PrRef, opts: ReviewAsk = {}): void {
     const mine = was.text.trim() !== "";
     const text = mine ? was.text : (opts.body ?? was.text);
     const verdict = (mine ? was.verdict : null) ?? opts.verdict ?? null;
-    return { open: { pr, head, seq, asked }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text } } };
+    return { open: { pr, head, seq, asked, repick: asked === null && opts.repick === true }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text } } };
   });
   // The caller went before the user answered: the dialog closes, the draft stays, and nobody hears it.
   onAskedClose(asked, () => {
@@ -175,12 +179,12 @@ function clearReviewDraft(ref: PrRef, sent: string): boolean {
 /**
  * The palette's Review #142: the review dialog for the pull request in front of the user (the
  * focused tab's, or the thread's one open pull request: stores/context.ts), which the row
- * names. false with none, so that the palette asks for the arguments.
+ * names, with Pick another. false with none, so that the palette asks for the arguments.
  */
 export function presentReview(): boolean {
   const pr = prRefOf(getUiContext().activePullRequest ?? "");
   if (pr === null) return false;
-  openReviewDialog(pr);
+  openReviewDialog(pr, { repick: true });
   return true;
 }
 

@@ -26,6 +26,11 @@ const LOOKS: Record<AuthoredStatusKind, { label: string; tone: StatusTone }> = {
   open: { label: "Open", tone: "neutral" },
 };
 
+/** A status in the page's words, with no count: "CI failing", "Behind base", ... */
+export function statusLabel(kind: AuthoredStatusKind): string {
+  return LOOKS[kind].label;
+}
+
 type Input = Pick<PullRequestView, "status" | "reviewRequests" | "reviewRequestsTotal">;
 
 /**

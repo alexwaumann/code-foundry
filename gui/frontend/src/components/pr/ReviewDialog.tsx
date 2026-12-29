@@ -16,8 +16,9 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommand, runCommandForResult } from "@/stores/commands";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
+import { pickToReview } from "@/stores/prPick";
 import { closeReviewDialog, confirmReview, reviewDraft, reviewRunning, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
-import { PrDialogHeading } from "./PrDialogHeading";
+import { PickAnother, PrDialogHeading } from "./PrDialogHeading";
 
 /** The badge per verdict: its icon in the verdict's tone (Comment the review's eye, quiet). */
 const badge: Record<Verdict, { icon: LucideIcon; className: string }> = {
@@ -48,7 +49,8 @@ const confirmClass: Record<Verdict, string> = {
  * are off and one line says why. The box has the keyboard; cmd+Enter submits, Escape cancels
  * (stopping dictation first). It watches the pull request while it shows and says under the box
  * why it cannot send (merged, closed, pushed to since it opened), and a refusal in place. The
- * text is the store's draft, so nothing is lost by closing it.
+ * text is the store's draft, so nothing is lost by closing it. Opened by the palette, it has Pick
+ * another at the heading's right.
  */
 export function ReviewDialogHost() {
   const open = useReviewDialogStore((s) => s.open);
@@ -190,6 +192,18 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
           number={prRef.number}
           prTitle={pr?.title ?? ""}
           testId="pr-review-dialog"
+          action={
+            open.repick && (
+              <PickAnother
+                onClick={() => {
+                  // The draft stays: Review #N again finds it.
+                  closeReviewDialog(shownRefusal);
+                  pickToReview();
+                }}
+                testId="pr-review-dialog-pick"
+              />
+            )
+          }
         />
         <div className="mt-3 flex flex-col gap-1.5">
           <RadioGroup

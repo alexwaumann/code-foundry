@@ -2006,6 +2006,16 @@
       "section": "pull-request"
     },
     {
+      "key": "keybindings.pr.merge.pick",
+      "title": "Merge Pull Request…",
+      "description": "Pick a pull request to merge, this thread's and those ready to merge first, and open the merge dialog for it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.merge.pick",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
       "key": "keybindings.pr.open --browser",
       "title": "Open Pull Request in Browser",
       "description": "Open the current branch's pull request on GitHub.",
@@ -2042,6 +2052,16 @@
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.review",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.review.pick",
+      "title": "Review Pull Request…",
+      "description": "Pick a pull request to review, those that wait for your review and this thread's first, and open the review dialog for it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.review.pick",
       "page": "keybindings",
       "section": "pull-request"
     },

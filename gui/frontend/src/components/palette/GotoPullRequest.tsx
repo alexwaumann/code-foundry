@@ -3,6 +3,7 @@ import { PrStateIcon } from "@/lib/pr/PrBits";
 import { useNow } from "@/lib/clock";
 import { gotoPullRequests, prRowStatus, rankShape, repoLabels, type GotoPrHit } from "@/lib/gotoPullRequest";
 import { knownTitle, type KnownPr } from "@/lib/knownPrs";
+import { stillOpen } from "@/lib/pr/palettePick";
 import { openGotoPullRequest, usePrStatusViewer } from "@/stores/gotoPullRequest";
 import { pickRow, useGotoPickStore, type PullRequestSections } from "@/stores/gotoPick";
 import { useKnownPullRequests, useReadUntitled } from "@/stores/knownPrs";
@@ -13,7 +14,9 @@ import { GotoList, GotoRow, MatchedText, PickLead } from "./GotoList";
  * One pull request: its state icon in its state's colour, `#N` muted, the title with the
  * query's match emphasized, and on the right, muted, the repository and a short status in
  * the Pull Requests page's words (lib/gotoPullRequest prRowStatus). One nothing has read yet
- * shows its number and repository only.
+ * shows its number and repository only. A pick's reason (why the row is dimmed) takes the
+ * status's place: it is what matters for the pick, often says what the status says, and both
+ * would not fit beside a title.
  */
 const PrItem = memo(function PrItem({ k, match, repo, status, reason = "" }: { k: KnownPr; match: readonly [number, number] | null; repo: string; status: string | null; reason?: string }) {
   const title = knownTitle(k);
@@ -28,7 +31,7 @@ const PrItem = memo(function PrItem({ k, match, repo, status, reason = "" }: { k
           {title !== "" && <MatchedText text={title} match={match} />}
         </>
       }
-      meta={status === null ? repo : `${repo} · ${status}`}
+      meta={status === null || reason !== "" ? repo : `${repo} · ${status}`}
       dimmed={reason || false}
     />
   );
@@ -75,10 +78,12 @@ export function GotoPullRequest() {
   // moves and which would reorder the rows under the keys. Each row reads its read live.
   const shape = rankShape(list);
   // oxlint-disable-next-line react/exhaustive-deps -- shape is the trigger: the list as it is then is ranked.
-  const ranked = useMemo(() => list, [shape]);
+  const all = useMemo(() => list, [shape]);
   // A pick's sections (stores/gotoPick): its rows in their sections' order, each as ranked.
   const pick = useGotoPickStore((s) => s.pick);
   const sections = pick?.sections;
+  const openOnly = pick?.openOnly === true;
+  const ranked = useMemo(() => (openOnly ? all.filter(stillOpen) : all), [all, openOnly]);
   const hits = useMemo(() => inSections(gotoPullRequests(ranked, query), sections), [ranked, query, sections]);
   const live = useMemo(() => new Map(list.map((k) => [k.key, k])), [list]);
   const repos = useMemo(() => repoLabels(ranked.map((k) => k.slug)), [ranked]);
@@ -93,7 +98,8 @@ export function GotoPullRequest() {
     }),
     [],
   );
-  const empty = !loaded && list.length === 0 ? "Loading pull requests…" : query.trim() === "" ? "No pull requests yet." : "No pull requests match.";
+  const empty =
+    !loaded && list.length === 0 ? "Loading pull requests…" : query.trim() !== "" ? (openOnly ? "No open pull requests match." : "No pull requests match.") : openOnly ? "No open pull requests." : "No pull requests yet.";
   return (
     <GotoList<GotoPrHit>
       page="pullrequests"
@@ -101,7 +107,7 @@ export function GotoPullRequest() {
       keyOf={(h) => h.known.key}
       renderItem={(h) => {
         const k = live.get(h.known.key) ?? h.known;
-        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, now)} reason={pick?.reason?.(k) ?? ""} />;
+        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, now)} reason={pick?.reason?.(k, viewer) ?? ""} />;
       }}
       onOpen={(h) => {
         if (pick) pickRow(`${h.known.slug}#${String(h.known.number)}`);
@@ -113,7 +119,7 @@ export function GotoPullRequest() {
       label="Go to a pull request"
       empty={empty}
       {...(fromCommands ? { lead: LEAD, back } : {})}
-      {...(pick && { lead: <PickLead kind="pull request" caller={pick.caller} />, enter: "pick" })}
+      {...(pick && { lead: <PickLead kind="pull request" caller={pick.caller} purpose={pick.purpose} />, enter: "pick" })}
       {...(sections && { groupOf: (h: GotoPrHit) => sections.of(h.known) })}
       onScreen={(shown) => <ReadUntitled rows={shown.map((h) => live.get(h.known.key) ?? h.known)} />}
     />

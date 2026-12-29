@@ -64,11 +64,11 @@ export const GotoRow = memo(function GotoRow({ icon, label, meta, dimmed = false
 
 /**
  * The chip before a picking page's field: what is picked and for whom ("Pick a thread for Page
- * "a.html""), the user's own pick without the "for". It stays while the user types, and a long
- * name is cut short, whole in its tooltip.
+ * "a.html""), the user's own pick without the "for", or what the pick is for (`purpose`: "Merge a
+ * pull request"). It stays while the user types, and a long name is cut short, whole in its tooltip.
  */
-export function PickLead({ kind, caller }: { kind: string; caller: string }) {
-  const text = caller ? `Pick a ${kind} for ${caller}` : `Pick a ${kind}`;
+export function PickLead({ kind, caller, purpose = "" }: { kind: string; caller: string; purpose?: string | undefined }) {
+  const text = purpose || (caller ? `Pick a ${kind} for ${caller}` : `Pick a ${kind}`);
   return (
     <Tip label={text} whenTruncated>
       <span className="max-w-[55%] shrink-0 truncate rounded-sm bg-cf-control-hover px-1.5 py-0.5 text-body-sm whitespace-nowrap text-cf-text" data-testid="goto-pick">

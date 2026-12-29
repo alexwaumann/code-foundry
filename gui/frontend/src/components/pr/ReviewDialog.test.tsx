@@ -20,6 +20,7 @@ const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
+const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
 const { useSettingsStore } = await import("@/stores/settings");
@@ -514,8 +515,40 @@ describe("the palette's Review #139 (presentReview)", () => {
     expect(useReviewDialogStore.getState().shown).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "139" } })]), "p-1")]));
     expect(presentReview()).toBe(true);
-    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
+    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 }, repick: true });
     resetLayout();
+  });
+});
+
+describe("Pick another", () => {
+  it("on a dialog the palette opened: it closes, the draft stays, and the palette's pick comes back", async () => {
+    await open(139, { repick: true });
+    fireEvent.change(input(), { target: { value: "Half a thought" } });
+    fireEvent.click(screen.getByTestId("pr-review-dialog-pick"));
+    await settle();
+    expect(screen.queryByTestId("pr-review-dialog")).toBeNull();
+    expect(useGotoPickStore.getState().pick).toMatchObject({ kind: "pull request", purpose: "Review a pull request", openOnly: true });
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "pullrequests" });
+    expect(useReviewDialogStore.getState().drafts[pullRequestKey(SLUG, 139)]?.text).toBe("Half a thought");
+    expect(invocationsOf("pr.review")).toEqual([]);
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+  });
+
+  it("not on a caller's ask, nor on one opened for a pull request it named", async () => {
+    await open(139);
+    expect(screen.queryByTestId("pr-review-dialog-pick")).toBeNull();
+    act(() => {
+      closeReviewDialog();
+    });
+    // A caller's ask, which the window shows while no other such dialog does.
+    act(() => {
+      presentAskedReview({ repo: SLUG, number: "145", id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { number: 145 }, repick: false });
+    expect(screen.queryByTestId("pr-review-dialog-pick")).toBeNull();
   });
 });
 
