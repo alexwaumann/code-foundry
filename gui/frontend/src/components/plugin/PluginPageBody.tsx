@@ -32,7 +32,7 @@ import { PageErrors } from "@/components/page/PageErrors";
 import { usePagePortAvailable } from "@/components/page/pagePort";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { frameChordOf, frameSaveChord } from "@/keys/frameKeys";
+import { frameChordOf, frameChordRuns, frameSaveChord } from "@/keys/frameKeys";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
@@ -896,14 +896,22 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     if (capture || hidden) return;
     const chord = frameChordOf(data);
     if (chord && port.present()) {
-      if (find.chord(chord)) return;
       // The page's own Save. Its key press in the page lets it write, and nothing more is given:
       // the page can post this message itself.
-      if (memory.saves && frameSaveChord(chord)) {
-        port.post({ type: "cf:view:save", revision: memory.saves }, "*");
-        return;
-      }
-      forwardFrameChord(chord, paneId, lastChord, (key, origin) => { port.runKey(key, origin); }, { vouched: port.vouched() });
+      const saves = memory.saves && frameSaveChord(chord);
+      const run = () => {
+        if (find.chord(chord)) return;
+        if (saves) {
+          port.post({ type: "cf:view:save", revision: memory.saves }, "*");
+          return;
+        }
+        forwardFrameChord(chord, paneId, lastChord, (key, origin) => { port.runKey(key, origin); }, { vouched: port.vouched() });
+      };
+      // With the page in full screen the app's window is out of sight: a chord that runs something
+      // there runs once the page has left it, where the user sees it. Escape and the page's own
+      // keys, its Save among them, leave it as it is.
+      if (find.takes(chord) || (!saves && frameChordRuns(chord, paneId, port.vouched()))) port.windowed(run);
+      else run();
     }
   }
 

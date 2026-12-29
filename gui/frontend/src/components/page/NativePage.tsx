@@ -43,13 +43,26 @@ export type PageHandle = {
   runKey: (init: KeyboardEventInit, origin: PageKeyOrigin) => void;
   /** Gives the page the keyboard that the shell has, where it was in the page. */
   focusPage: () => void;
+  /**
+   * Runs `run` once the page has left full screen, as the message being handled now: what it shows
+   * in the app is then in sight, and the keyboard goes to it as it would without full screen. At
+   * once when the page is not in full screen. A page that has not left it within WINDOWED_MS runs
+   * it all the same.
+   */
+  windowed: (run: () => void) => void;
   evict: () => void;
   document: PageDocument;
   /** The document had another tab before this one. It has drawn what that one showed. */
   taken: boolean;
 };
 
-type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean };
+type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean } | { type: "fullscreen"; on: boolean };
+
+/**
+ * How long a chord waits for its page to leave full screen: WebKit's exit takes AppKit's animation
+ * out of the full-screen space. Past it, the chord runs behind the page, as it did before.
+ */
+export const WINDOWED_MS = 2000;
 type Delivery = { id: string; packet: Packet; present: boolean; press?: number; key?: boolean; chord?: boolean };
 
 function bounds(el: Element) {
@@ -324,6 +337,15 @@ export function NativePage(props: ({
     let present = false, press = 0, keyed = false, vouched = false;
     /** The window said that cmd is held alone in this page, and nothing ended that yet. */
     let holding = false;
+    /** What waits for the page to leave full screen (windowed), and past when it runs all the same. */
+    let waiting: (() => void)[] = [];
+    let waited: ReturnType<typeof setTimeout> | undefined;
+    const release = () => {
+      clearTimeout(waited);
+      const runs = waiting;
+      waiting = [];
+      for (const run of runs) run();
+    };
     const keys = watchKeyboard(el, (wanted) => {
       write({ type: "return" });
       // As a click in it would: ⌘F from the palette goes to this page now.
@@ -366,6 +388,26 @@ export function NativePage(props: ({
         keys.hold();
         write({ type: "return" });
       },
+      windowed: (run) => {
+        if (doc.fullscreen !== true) {
+          run();
+          return;
+        }
+        // It runs as part of this message: with the input the window sampled for it.
+        const at = { present, press, keyed, vouched };
+        waiting.push(() => {
+          const was = { present, press, keyed, vouched };
+          ({ present, press, keyed, vouched } = at);
+          try {
+            run();
+          } finally {
+            ({ present, press, keyed, vouched } = was);
+          }
+        });
+        if (waiting.length > 1) return;
+        write({ type: "windowed" });
+        waited = setTimeout(release, WINDOWED_MS);
+      },
       // A document of a group is left for the next tab as it is, and not its process alone.
       evict: () => { if (packageSession && !group) write({ type: "evict" }); },
       document: doc,
@@ -402,6 +444,11 @@ export function NativePage(props: ({
         case "hold":
           holding = packet.cmd && !current.current.backgrounded;
           cmdInPage(holding);
+          break;
+        // In WebKit's full-screen window, or back from it: what waited for that runs now.
+        case "fullscreen":
+          doc.fullscreen = packet.on;
+          if (!packet.on) release();
           break;
         case "failed":
           failedIn(place.current.paneId, id);
@@ -440,6 +487,9 @@ export function NativePage(props: ({
     else queueMicrotask(() => { if (!gone) given.missed.splice(0).forEach(receive); });
     return () => {
       clearTimeout(timer);
+      // A chord that waited for the page runs with it or not at all.
+      clearTimeout(waited);
+      waiting = [];
       window.removeEventListener("cf-page-view", receive);
       window.removeEventListener("pagehide", close);
       attach(null);

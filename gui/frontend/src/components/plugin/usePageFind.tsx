@@ -11,6 +11,11 @@ import {
 } from "@/stores/pageFind";
 
 const ACTIONS: Readonly<Record<string, PageFindAction>> = { "page.find": "open", "page.find.next": "next", "page.find.previous": "previous" };
+/** What a chord pressed in a page does to its find bar, if anything. */
+function findAction(init: KeyboardEventInit): PageFindAction | undefined {
+  const name = chordFromEvent({ key: init.key ?? "", code: init.code ?? "", metaKey: !!init.metaKey, ctrlKey: !!init.ctrlKey, altKey: !!init.altKey, shiftKey: !!init.shiftKey });
+  return name === null ? undefined : ACTIONS[pageCommand(name)?.name ?? ""];
+}
 /** As in the page (internal/preview/find.js), which is not to be trusted with it. */
 const MAX_MATCHES = 10_000;
 /** How long the last count stands for a query that the page has not answered. */
@@ -47,7 +52,7 @@ export function usePageFind({ id, fills, port, box, paneId, on }: {
   paneId: string | null;
   /** On screen, and not for a picture. */
   on: boolean;
-}): { bar: ReactNode; entered: () => void; hear: (msg: Record<string, unknown>) => boolean; chord: (init: KeyboardEventInit) => boolean } {
+}): { bar: ReactNode; entered: () => void; hear: (msg: Record<string, unknown>) => boolean; takes: (init: KeyboardEventInit) => boolean; chord: (init: KeyboardEventInit) => boolean } {
   const query = usePageFindStore((s) => s.byPage[id]?.query ?? null);
   const commands = useCommandsStore((s) => s.commands);
   const keys = useMemo(() => JSON.stringify(commands.filter((c) => c.name in ACTIONS).flatMap((c) => c.keybindings.flatMap((k) => {
@@ -109,11 +114,12 @@ export function usePageFind({ id, fills, port, box, paneId, on }: {
       }
       return true;
     },
+    /** Whether `chord` would act on the bar (chord), with nothing done. */
+    takes: (init) => findAction(init) !== undefined,
     // Pressed in the page, where the user is: it acts on this page, whichever others are there.
     // Steps leave the keyboard where it is, so holding the key steps on.
     chord: (init) => {
-      const name = chordFromEvent({ key: init.key ?? "", code: init.code ?? "", metaKey: !!init.metaKey, ctrlKey: !!init.ctrlKey, altKey: !!init.altKey, shiftKey: !!init.shiftKey });
-      const action = name === null ? undefined : ACTIONS[pageCommand(name)?.name ?? ""];
+      const action = findAction(init);
       if (!action) return false;
       notePageKeyboard(id);
       focusOwnPane(paneId);

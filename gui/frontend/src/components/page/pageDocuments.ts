@@ -15,6 +15,8 @@ export interface PageDocument {
   fit?: boolean;
   /** What it said while no tab had it. */
   readonly missed: Event[];
+  /** The window said that it has put an element in full screen, and not yet that it left (NativePage's windowed). */
+  fullscreen?: boolean;
 }
 
 /** How long one waits. The next tab asks the daemon for its file and its values first. */

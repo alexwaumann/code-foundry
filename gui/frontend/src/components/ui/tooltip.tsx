@@ -28,9 +28,18 @@ function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimiti
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
+/**
+ * Where a tooltip goes: the body, or the element in full screen, over which nothing else shows (a
+ * page's video player). Not a frame in full screen, which draws its own document only.
+ */
+function tooltipContainer(): Element | undefined {
+  const top = document.fullscreenElement
+  return top && !(top instanceof HTMLIFrameElement) ? top : undefined
+}
+
 function TooltipContent({ className, sideOffset = 6, alignOffset, collisionPadding, children, ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={tooltipContainer()}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}

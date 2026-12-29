@@ -52,5 +52,21 @@ for (const scheme of ["dark", "light"] as const) {
         await shot(page, `plugin-${name}`);
       }
     });
+
+    test("the player in full screen, with a tip on its bar", async ({ page }) => {
+      await mockPost("thread?state=idle");
+      await nativePages(page);
+      await openApp(page);
+      await row(page, "s:s-r1").click();
+      expect(await invokeAs("s-r1", "file.open", { path: `${CF}/docs/media/clip.mp4` })).toMatchObject({ ok: true });
+      const player = viewer(page).locator(".player");
+      await expect(player.locator(".clock").last()).toHaveText("0:03");
+      await player.getByRole("button", { name: "Full screen", exact: true }).click();
+      await expect(player.getByRole("button", { name: "Exit full screen" })).toBeVisible();
+      await player.locator(".stage").hover();
+      await player.getByRole("button", { name: "Exit full screen" }).hover();
+      await expect(viewer(page).locator("[data-slot=tooltip-content]")).toBeVisible();
+      await shot(page, "plugin-fullscreen-tip");
+    });
   });
 }

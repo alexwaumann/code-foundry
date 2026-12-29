@@ -381,7 +381,27 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     __block CFPageRouter *router = self;
     self.monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown|NSEventMaskOtherMouseDown|NSEventMaskKeyDown|NSEventMaskFlagsChanged
         handler:^NSEvent *(NSEvent *event) {
-            if (event.window != router.window) return event;
+            // A page in WebKit's full-screen window has that window to itself: what is pressed there
+            // is pressed in that page, as it would be here. Nothing of the app's shows there, ⌘'s
+            // hold included.
+            if (event.window != router.window) {
+                CFPageView *full = nil;
+                for (CFPageView *page in router.pages.allValues) {
+                    if (page.fullscreenState != WKFullscreenStateNotInFullscreen && page.window == event.window) full = page;
+                }
+                if (!full) return event;
+                [router endHold];
+                router.tabAt = 0;
+                if (event.type == NSEventTypeFlagsChanged) return event;
+                if (event.type == NSEventTypeKeyDown) {
+                    if (full.direct && hasKeyboard(full)) full.lastInput = full.lastKey = event.timestamp;
+                    return event;
+                }
+                for (CFPageView *page in router.pages.allValues) page.entered = page == full;
+                if (full.direct) full.lastInput = event.timestamp;
+                [router tellShell:full packet:@{@"type":@"enter"}];
+                return event;
+            }
             if (event.type == NSEventTypeFlagsChanged) {
                 NSEventModifierFlags mods = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
                                                                    NSEventModifierFlagControl | NSEventModifierFlagOption);
@@ -604,14 +624,18 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     }
 }
 
-// A page back from WebKit's full-screen window takes the layout that came meanwhile.
+// The shell hears when a page goes into WebKit's full-screen window and when it is back, for the
+// app's chords that wait for that (NativePage's windowed). A page back takes the layout that came
+// meanwhile.
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if (context != &fullscreenContext) {
         [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
         return;
     }
     CFPageView *page = object;
-    if (page.fullscreenState != WKFullscreenStateNotInFullscreen || !page.laidOut || self.pages[page.pageID] != page) return;
+    if (self.pages[page.pageID] != page) return;
+    [self tellShell:page packet:@{@"type":@"fullscreen", @"on":@(page.fullscreenState != WKFullscreenStateNotInFullscreen)}];
+    if (page.fullscreenState != WKFullscreenStateNotInFullscreen || !page.laidOut) return;
     NSDictionary *packet = [[page.laidOut retain] autorelease];
     page.laidOut = nil;
     [self layoutPage:page packet:packet];
@@ -680,6 +704,14 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             else if ([type isEqual:@"layout"]) [self layoutPage:page packet:packet];
             // The tab's name, for a document that was loaded before its tab or kept from another.
             else if ([type isEqual:@"label"] && page.direct && [packet[@"name"] isKindOfClass:NSString.class]) page.accessibilityLabel = packet[@"name"];
+            // The app is to show something: the page leaves full screen as Escape takes it out, through
+            // WebKit's exit and AppKit's animation. The shell hears it back once it is out (above). The
+            // host's own world has the document's exitFullscreen as WebKit made it.
+            else if ([type isEqual:@"windowed"]) {
+                if (page.fullscreenState == WKFullscreenStateNotInFullscreen) [self tellShell:page packet:@{@"type":@"fullscreen", @"on":@NO}];
+                else [page callAsyncJavaScript:@"if (document.fullscreenElement) await document.exitFullscreen()" arguments:nil inFrame:nil
+                                inContentWorld:pluginWorld() completionHandler:nil];
+            }
             else if ([type isEqual:@"shell"] && hasKeyboard(page)) {
                 page.entered = NO;
                 page.lastInput = 0;

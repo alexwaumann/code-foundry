@@ -819,6 +819,42 @@ describe("custom plugin pages", () => {
     expect(saves()).toBe(2);
   });
 
+  it("runs the app's chord pressed in a page in full screen once the page has left it, and the page's own Save at once", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    render(<ShellPaneContext.Provider value={{ paneId: "pane", focused: true }}><PluginSurface tab={tab} /></ShellPaneContext.Provider>);
+    await tick();
+    useCommandsStore.setState(({ commands }) => ({ commands: [...commands, { ...command("file.write", "Save File"), keybindings: ["cmd+s"] }] }));
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, commands: [] } };
+    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, pageAt(2, page));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(doc, { type: "cf:view:saves", revision: 3 });
+    // The keys the app replays for the page, as the keymap would hear them.
+    const replayed: string[] = [];
+    const hear = (e: KeyboardEvent) => { replayed.push(e.key); };
+    window.addEventListener("keydown", hear);
+    onTestFinished(() => { window.removeEventListener("keydown", hear); });
+    const fullscreen = (on: boolean) => {
+      act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "fullscreen", on } } })); });
+    };
+    const asked = () => messages.filter((m) => m.id === doc && m.type === "windowed").length;
+    const chord = (key: string) => ({ type: "cf:chord", key, code: `Key${key.toUpperCase()}`, meta: true, ctrl: false, alt: false, shift: false });
+
+    fullscreen(true);
+    receive(doc, chord("s"), true);
+    expect(lastPost()?.data).toEqual({ type: "cf:view:save", revision: 3 });
+    expect(asked()).toBe(0);
+    // cmd+B shows the sidebar, in the window that the page hides until it has left full screen.
+    receive(doc, chord("b"), true);
+    expect(asked()).toBe(1);
+    expect(replayed).toEqual([]);
+    fullscreen(false);
+    expect(replayed).toEqual(["b"]);
+  });
+
   it("marks its tab while the page has text that Code Foundry does not hold, until it says otherwise or goes", async () => {
     enable();
     const tab = await openDemo();
