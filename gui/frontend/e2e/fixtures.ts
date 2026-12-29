@@ -113,15 +113,6 @@ export async function originalFileViews(): Promise<void> {
 }
 
 /**
- * Diff tabs and the pull request and commit diffs as the app's own diff view draws them, for its
- * specs: the app keeps it one switch away in the tab menu while the user tries the built-in Diff
- * Viewer, and the mock without that built-in draws it as before the switch. They go with the original.
- */
-export async function originalDiffViews(): Promise<void> {
-  await mockPost("built-ins?off=diff");
-}
-
-/**
  * Makes a fresh copy the composer's default Work in choice (the default is the project
  * folder itself), for specs that exercise the new-worktree flow: the base picker,
  * thread.new --new-worktree.
@@ -238,30 +229,6 @@ export async function openWorkspacePage(page: Page, workspaceId: string): Promis
   await expect(page.locator(`[data-testid="projects-page"][data-page="workspace"][data-workspace="${workspaceId}"]`)).toBeVisible();
 }
 
-/** Opens a checkout's Diff tab in the shown page's side panel (stores/filePanel.ts openCheckoutDiff, what a checkout menu's Show changes runs). */
-async function openDiffTabFor(page: Page, projectId: string, path: string): Promise<void> {
-  await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((c) => c.openCheckoutDiff("current", ${JSON.stringify(projectId)}, ${JSON.stringify(path)}))`);
-}
-
-/**
- * Shows a worktree's Diff tab: its project's page with the worktree's tab in the page's
- * side panel (a checkout row has no click; its menu's Show changes runs the same, and only
- * with changes), or, with `workspaceId`, the workspace's page with the tab in its panel (a
- * member row opens nothing; a thread row's menu shows a changed member's). The page stays
- * selected: the palette has no worktree context here; tests that need one select a thread in
- * the worktree.
- */
-export async function selectWorktree(page: Page, projectId: string, path: string, workspaceId?: string): Promise<void> {
-  if (workspaceId) {
-    await openWorkspacePage(page, workspaceId);
-    await openDiffTabFor(page, projectId, path);
-  } else {
-    await openProjectPage(page, projectId);
-    await openDiffTabFor(page, projectId, path);
-  }
-  await expect(page.getByTestId("diff-surface")).toHaveAttribute("data-path", path);
-}
-
 /**
  * Opens the selected thread's own Diff tab in its panel, as the thread info card's
  * Changes row does (stores/filePanel.ts openCheckoutDiff), without the card: tests of
@@ -276,7 +243,7 @@ export async function openThreadChanges(page: Page): Promise<void> {
     return th.worktreePath;
   })`);
   expect(path).not.toBe("");
-  await expect(page.getByTestId("diff-surface")).toHaveAttribute("data-path", String(path));
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="diff"][data-active]')).toBeVisible();
 }
 
 export function row(page: Page, key: string) {

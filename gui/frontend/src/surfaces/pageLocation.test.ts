@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { viewCommit } from "@/components/diff/commits";
 import type { DiffSource } from "@/pagelib/operations";
 import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, diffOfTab, diffTab, EMPTY_TREE, type DiffTarget } from "./diffTarget";
 import type { FileTarget } from "./fileTarget";
@@ -116,10 +115,11 @@ describe("what a page sets", () => {
       return movedDiff(now, checked);
     };
     const first = set(t, { base: { kind: "ref", ref: PARENT }, head: { kind: "ref", ref: SHA }, path: null, commit: { sha: SHA, back } });
-    // As the app's own list of commits has it (components/diff/commits.ts).
-    expect(first).toEqual({ ...t, ...viewCommit(t, { sha: SHA, parent: PARENT }) });
+    // The commit against its parent, the file the new list's to pick, and the tab's first view kept.
+    const way = { base: t.base, head: t.head, file: t.file, oldPath: t.oldPath };
+    expect(first).toEqual({ ...t, base: { kind: "ref", ref: PARENT }, head: { kind: "ref", ref: SHA }, file: "", oldPath: "", commit: { sha: SHA, ...way } });
     const next = set(first, { base: { kind: "ref", ref: SHA }, head: { kind: "ref", ref: PARENT }, commit: { sha: PARENT, back } });
-    expect(next).toEqual({ ...first, ...viewCommit(first, { sha: PARENT, parent: SHA }) });
+    expect(next).toEqual({ ...first, base: { kind: "ref", ref: SHA }, head: { kind: "ref", ref: PARENT }, commit: { sha: PARENT, ...way } });
     expect(set(next, { ...back, commit: null })).toEqual(t);
     expect(set(next, back)).toEqual(t);
     // The way back alone, and leaving it with the sides as they are.

@@ -71,7 +71,7 @@ under `src/components` where no other place is given.
 - jsdom costs a file about a third of a second of CPU. A file that touches no DOM starts with
   `// @vitest-environment node`.
 - Every size is 0. Spy on `getBoundingClientRect` (`components/shell/PaneTabStrip.test.tsx`) or mock
-  `@/lib/useWidth` (`diff/DiffView.test.tsx`).
+  `@/lib/useWidth` (`projects/CheckoutsTable.test.tsx`).
 - There is no `scrollIntoView` or `scrollTo`: stub them on `Element.prototype`
   (`compose/ProjectPicker.test.tsx`). `ResizeObserver` is stubbed in `src/test/setup.ts`, pointer
   capture is missing, and nothing ever intersects (`files/FileTab.test.tsx` fakes

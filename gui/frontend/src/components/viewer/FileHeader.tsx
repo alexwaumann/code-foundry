@@ -85,7 +85,7 @@ export function HeaderAction({ icon: Icon, label, onClick, onPress, testId, pres
 }
 
 /** Copy path: copies the absolute path; a check for a moment after (components/copy/CopyButton). */
-export function CopyPathAction({ path }: { path: string }) {
+function CopyPathAction({ path }: { path: string }) {
   return <CopyButton text={path} label="Copy path" testId="file-copy-path" />;
 }
 

@@ -1,6 +1,6 @@
 /**
- * FilesystemService.ReadFile and ProjectService.GetWorktreeCompareFile for the mock daemon
- * (the File and Diff panel tabs). A small fixed disk in the code-foundry main worktree (a
+ * FilesystemService.ReadFile, and the comparisons diff.get, diff.file and git.log read, for the
+ * mock daemon (the File and Diff tabs). A small fixed disk in the code-foundry main worktree (a
  * README, a TypeScript file, HTML pages, images, PDFs and a folder), and every changed file
  * of a worktree detail (mock/github.ts) on both sides: its old side derived from the new one
  * by its status letter. Anything else is not found.
@@ -16,9 +16,8 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
-import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema, type ListCompareCommitsResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
+import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { comparePath as checkedPath } from "../src/lib/repoPath";
@@ -65,7 +64,20 @@ interface WriteInit {
 type PreviewInit = MessageInitShape<typeof PreviewFileResponseSchema>;
 type StreamInit = MessageInitShape<typeof StreamFileResponseSchema>;
 type CompareInit = MessageInitShape<typeof CompareWorktreeResponseSchema>;
-type CompareLogInit = MessageInitShape<typeof ListCompareCommitsResponseSchema>;
+/** A commit of a comparison, as git.log gives one (mock/gitLog.ts). */
+export interface CompareCommit {
+  sha: string;
+  shortSha: string;
+  subject: string;
+  authoredAt: Date;
+  /** The first parent; empty for a root commit. */
+  parent: string;
+}
+/** The commits of a comparison, newest first, or why there are none. */
+interface CompareLog {
+  commits: CompareCommit[];
+  error?: string;
+}
 
 /** A side the Commits list set: a full sha. */
 const isCommit = (s: CompareSide): boolean => s?.kind === DiffSourceKind.REF && s.ref.length === 40;
@@ -1255,24 +1267,23 @@ export class MockFiles {
   }
 
   /** The commits of a comparison, newest first, each the next one's child; the last is a root. None when the base side is no commit before the head. */
-  compareCommits(projectId: string, worktree: string, base: CompareSide, head: CompareSide): CompareLogInit {
+  compareCommits(projectId: string, worktree: string, base: CompareSide, head: CompareSide): CompareLog {
     if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);
     checkSource(base);
     checkSource(head);
     const detail = this.compareDetail(projectId, worktree);
     const missing = [base, head].find(gone);
-    if (missing) return { error: `${missing.ref} does not name a commit in this checkout` };
+    if (missing) return { commits: [], error: `${missing.ref} does not name a commit in this checkout` };
     // The working tree and the index are HEAD's: nothing is committed between them and the head.
-    if (base?.kind === DiffSourceKind.WORKING_TREE || base?.kind === DiffSourceKind.STAGED) return { commits: [], total: 0 };
+    if (base?.kind === DiffSourceKind.WORKING_TREE || base?.kind === DiffSourceKind.STAGED) return { commits: [] };
     void detail;
     const log = this.compareLog();
-    const commits = log.map((e, i) => ({ sha: e.sha, shortSha: e.shortSha, subject: i === 0 ? `${e.subject}${" long".repeat(this.longCommitSubject / 5)}` : e.subject, authoredAt: e.authoredAt, parent: log[i + 1]?.sha ?? "" }));
-    return { commits, total: commits.length };
+    return { commits: log.map((e, i) => ({ sha: e.sha, shortSha: e.shortSha, subject: i === 0 ? `${e.subject}${" long".repeat(this.longCommitSubject / 5)}` : e.subject, authoredAt: e.authoredAt, parent: log[i + 1]?.sha ?? "" })) };
   }
 
   /** The commits the mock has, newest first (the count compare/commits sets). */
   private compareLog() {
-    return Array.from({ length: this.extraCompareCommits }, (_, i) => ({ sha: `e${String(i).padStart(39, "0")}`, shortSha: `e${String(i).padStart(6, "0")}`, subject: `Older commit ${String(i).padStart(4, "0")}`, authoredAt: timestampFromMs(Date.now() - (i + 1) * 3_600_000) }));
+    return Array.from({ length: this.extraCompareCommits }, (_, i) => ({ sha: `e${String(i).padStart(39, "0")}`, shortSha: `e${String(i).padStart(6, "0")}`, subject: `Older commit ${String(i).padStart(4, "0")}`, authoredAt: new Date(Date.now() - (i + 1) * 3_600_000) }));
   }
 
   /** The message under a commit's subject: the newest commit has one. */

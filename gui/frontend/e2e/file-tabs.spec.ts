@@ -1,20 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CF, openApp, openThreadChanges, originalFileViews, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
-import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
+import { activeOfKind, paneWith } from "./shell-surfaces";
 
 /**
- * The File and Diff tabs against the mock daemon's files (mock/files.ts), for what only
- * a browser shows: @pierre/diffs drawing a diff and marking a line (scrolled into view),
- * the HTML sandbox's interactive page, images decoding, pdf.js drawing a PDF's pages.
- * Their headers, states and choices are src/components/files/*.test.tsx's.
+ * The File tabs against the mock daemon's files (mock/files.ts), opened beside a thread's Diff
+ * tab, for what only a browser shows: @pierre/diffs marking a line (scrolled into view), the HTML
+ * sandbox's interactive page, images decoding, pdf.js drawing a PDF's pages. Their headers, states
+ * and choices are src/components/files/*.test.tsx's.
  */
 
 /** The pane of the thread's linked tabs, beside its own. */
 const panel = (page: Page) => paneWith(page, "diff");
-const tabs = (page: Page) => stripTabs(panel(page));
 const activeTab = (page: Page) => panel(page).getByTestId("shell-tab-strip").locator('[role="tab"][aria-selected="true"]');
-const diff = (page: Page) => page.getByTestId("diff-file");
 const file = (page: Page) => page.getByTestId("file-tab");
 
 /** Opens a thread's tab and its own Diff tab, linked to it (the card's Changes row). */
@@ -22,7 +20,6 @@ async function worktreeTab(page: Page, threadId: string): Promise<void> {
   await openThread(page, threadId);
   await openThreadChanges(page);
   await expect(panel(page).locator(`[data-testid="shell-tab"][data-kind="diff"]`)).toHaveCount(1);
-  await expect(page.getByTestId("diff-file-list")).toBeVisible();
 }
 
 /**
@@ -35,8 +32,6 @@ async function openFile(page: Page, path: string, line?: number): Promise<void> 
   await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${target}))`);
 }
 
-const changeRow = (page: Page, path: string) => page.locator(`[data-nav-key="f:${path}"]`);
-
 test.beforeEach(async () => {
   await resetMock();
   await originalFileViews();
@@ -44,28 +39,13 @@ test.beforeEach(async () => {
   await threadsOpenAsTabs();
 });
 
-// The list, the sources, the file states and Open file: src/components/diff/DiffView.test.tsx. Left here: the
-// library drawing the diff (its shadow root).
-test("a row shows its file in the tab, and @pierre/diffs draws its lines", async ({ page }) => {
+// Rendered ↔ Source, the meta, the wrap toggle and the remembered mode: src/components/files/FileTab.test.tsx;
+// the File and Diff entries: src/surfaces/files.test.ts. Left here: a local image decoding, and the library
+// marking the line. The Diff tab is the Diff Viewer's (bundled-diff-viewer.spec.ts).
+test("a markdown image decodes; Source marks the line the tab was opened at", async ({ page }) => {
   await openApp(page);
   await worktreeTab(page, "s-1");
-  await changeRow(page, "README.md").click();
-  await expect(tabs(page)).toHaveCount(1);
-  await expect(activeOfKind(page, "diff")).toHaveCount(1);
-  await expect(diff(page)).toHaveAttribute("data-path", "README.md");
-  // The library renders into its shadow root; CSS locators pierce it.
-  await expect(diff(page).locator('[data-line-type="change-addition"]').first()).toBeVisible();
-});
-
-// Open file to the File tab: DiffView.test.tsx; Rendered ↔ Source, the meta, the wrap toggle and the remembered mode:
-// src/components/files/FileTab.test.tsx; the File and Diff entries: src/surfaces/files.test.ts. Left here: a local image decoding, and the library marking the line.
-test("Open file goes to the File tab: a markdown image decodes; Source marks the first change in the code view", async ({ page }) => {
-  await openApp(page);
-  await worktreeTab(page, "s-1");
-  await changeRow(page, "README.md").click();
-  // The pane shows the row once the layout has the pick, and Open file opens what the pane shows.
-  await expect(diff(page)).toHaveAttribute("data-path", "README.md");
-  await diff(page).getByTestId("diff-open-file").click();
+  await openFile(page, "README.md", 3);
   await expect(activeOfKind(page, "file")).toHaveCount(1);
   await expect(file(page).getByTestId("file-markdown").getByTestId("md-local-image")).toHaveJSProperty("naturalWidth", 2);
   await file(page).getByTestId("file-mode-source").click();

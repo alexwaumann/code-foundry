@@ -11,7 +11,7 @@
  *   vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
  *
  * then `seedPrWorld()` in beforeEach. Nothing here imports a store or a mocked module, so the
- * factories may import it; the stores are reset by the test (resetPrStores in prPanelHarness.tsx).
+ * factories may import it; the stores are reset by the test.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { CommandView } from "@/api/command";

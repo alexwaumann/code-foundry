@@ -52,6 +52,11 @@ func (c projectCalls) ListPublishOwners(ctx context.Context, req *connect.Reques
 	return c.h.ListPublishOwners(ctx, req)
 }
 
+// CompareWorktree is a name alone: no RPC routes to it.
+func (c projectCalls) CompareWorktree(ctx context.Context, req *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
+	return c.h.CompareWorktree(ctx, req)
+}
+
 func newProjectServer(t *testing.T) (*projecttest.Fake, *Project, projectCalls) {
 	t.Helper()
 	b := bus.New()

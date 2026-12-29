@@ -25,21 +25,3 @@ export const prStateText: Record<PrStateTone, string> = {
   red: toneText.failure,
   muted: toneText.neutral,
 };
-
-/** A filled status pill (no border) per status tone: the Pull Requests page's authored status. */
-export const statusPill: Record<"error" | "warning" | "success" | "neutral", string> = {
-  error: "bg-cf-error-surface text-cf-error-text",
-  warning: "bg-cf-warning-surface text-cf-warning-text",
-  success: "bg-cf-success-surface text-cf-success-text",
-  neutral: "bg-cf-surface-sunken text-cf-text-muted",
-};
-
-/** Badge (border + tint) per tone. */
-export const toneBadge: Record<Tone, string> = {
-  success: "border-cf-success/30 bg-cf-success-surface text-cf-success-text",
-  failure: "border-cf-error/30 bg-cf-error-surface text-cf-error-text",
-  pending: "border-cf-warning/30 bg-cf-warning-surface text-cf-warning-text",
-  merged: "border-cf-highlight/30 bg-cf-highlight-surface text-cf-highlight-text",
-  draft: "border-cf-border bg-cf-surface-sunken/60 text-cf-text-muted",
-  neutral: "border-cf-border bg-cf-surface-sunken/60 text-cf-text-muted",
-};

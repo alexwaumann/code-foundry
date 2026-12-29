@@ -90,8 +90,8 @@ func (p diffShow) Find(ctx context.Context, a diffShowArgs) (*layout.Tab, error)
 }
 
 // commitSides are the commit that a.Commit names and its first parent, as SHAs: the empty tree
-// for a root commit. The tab's commit mode has both (gui/frontend/src/components/diff/commits.ts),
-// so that it shows that commit after a branch moves.
+// for a root commit. The tab's commit mode has both (plugins/bundled/diff-viewer/src/sides.ts,
+// toCommit), so that it shows that commit after a branch moves.
 func (p diffShow) commitSides(ctx context.Context, a diffShowArgs) (base, head string, err error) {
 	compare := func(base string) (project.WorktreeCompare, error) {
 		req := project.CompareRequest{ProjectID: a.Project, Path: a.Worktree,

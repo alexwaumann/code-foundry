@@ -87,7 +87,6 @@ test("one document shows every comparison of a checkout, and what it set is ther
   await row(page, "s:s-1").click();
   await run("diff.open", { path: `${CF}/README.md` });
   await expect(viewer(page).locator("#now")).toHaveText("merge-base, working-tree, README.md, opened at it");
-  await expect(page.getByTestId("diff-surface")).toHaveCount(0);
   await expect(viewer(page).locator("#files")).toContainText("modified README.md, untracked");
   await expect(viewer(page).locator("#text")).toContainText("from one window");
   const documents = await pages.documents();
@@ -176,7 +175,6 @@ test("a pull request's Diff button opens the viewer chosen for the Diff tabs", a
   // The Pull Requests page beside is a page too: the viewer is the one in this pane.
   const shown = await pageIn(page, PR_PANE);
   await expect(shown.locator("#of")).toHaveText(/#142$/);
-  await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
   await expect(shown.locator("#files")).toContainText("diff --git a/");
   await shown.locator("#file").click();
   await expect(shown.locator("#now")).toContainText("src/next.ts");

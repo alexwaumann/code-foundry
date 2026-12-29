@@ -3,7 +3,6 @@ import { Code, FileDiff, FileQuestion } from "lucide-react";
 import type { CodeViewDiffItem, CodeViewItem, FileDiffMetadata } from "@pierre/diffs";
 import { CodeView, WorkerPoolContext, type CodeViewReactOptions } from "@pierre/diffs/react";
 import { diffPool } from "@/components/code/diffs";
-import { COLLAPSE_OVER } from "@/components/diff/diffModel";
 import { Button } from "@/components/ui/button";
 import { useCodeTheme } from "@/lib/codeTheme";
 import { SLOT_SCHEME_CSS, SLOT_THEME } from "@/pagelib/code/slotTheme";
@@ -24,6 +23,9 @@ const HEADER_H = 36;
 function emptyDiff(name: string): FileDiffMetadata {
   return { name, type: "change", hunks: [], splitLineCount: 0, unifiedLineCount: 0, isPartial: true, deletionLines: [], additionLines: [] };
 }
+
+/** Files with a diff longer than this start folded (pnpm-lock.yaml, generated code). */
+const COLLAPSE_OVER = 1500;
 
 /** Starts folded: nothing to show but the row (a binary, a mode change), or a diff too long to want open (a lockfile). */
 const foldedAtFirst = (f: PatchFile) => f.note !== null || f.lines > COLLAPSE_OVER;

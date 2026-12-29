@@ -5,9 +5,6 @@ request. It is a standalone page plugin that uses only the public page SDK, as a
 The app supplies Git's answers, the theme, React, icons and the diff view, and the packaged UI
 runs without a build step. It comes with the app and is always on.
 
-While you try it, the app keeps its earlier Diff tabs: right-click a Diff tab and choose
-**Switch to Original** for them, and **Switch to Built-in** to come back.
-
 **A checkout's changes.** Any two of the working tree, what is staged, the merge base, a branch, a
 tag and a commit. The files are beside the diff in a wide tab and above it in a narrow one, with a
 filter once there are many. The commits of the comparison are under them: one that you pick is

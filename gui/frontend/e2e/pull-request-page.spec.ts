@@ -84,8 +84,8 @@ async function copied(page: Page): Promise<string[]> {
   return all.flat();
 }
 
-// The original is gone: the built-in's tab menu has nothing to switch to (the diff and file views
-// keep theirs while the user tries them: diff-page.spec.ts, bundled-file-viewer-edit.spec.ts).
+// The original is gone: the built-in's tab menu has nothing to switch to (the file view keeps its
+// own while the user tries it: bundled-file-viewer-edit.spec.ts).
 test("the tab menu has no original to switch to", async ({ page }) => {
   await openPrPageBeside(page, 145);
   await expect((await pageIn(page, PR_PANE)).locator(".review-header .repo")).toContainText("#145");

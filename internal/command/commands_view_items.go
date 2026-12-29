@@ -45,8 +45,8 @@ type FileReader interface {
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 }
 
-// WorktreeComparer reads what differs in a checkout the way the Diff tab does
-// (ProjectService.CompareWorktree).
+// WorktreeComparer reads what differs in a checkout the way the diff view does
+// (api.Project.CompareWorktree).
 type WorktreeComparer interface {
 	CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error)
 }
@@ -63,10 +63,7 @@ type ProjectLister interface {
 	List(context.Context) ([]*v1.Project, error)
 }
 
-var (
-	_ FileReader       = codefoundryv1connect.FilesystemServiceHandler(nil)
-	_ WorktreeComparer = codefoundryv1connect.ProjectServiceHandler(nil)
-)
+var _ FileReader = codefoundryv1connect.FilesystemServiceHandler(nil)
 
 // itemCommands are file.open and diff.open; pr.open is the third (commands_pr_open.go).
 func (d ViewDeps) itemCommands() []Command {

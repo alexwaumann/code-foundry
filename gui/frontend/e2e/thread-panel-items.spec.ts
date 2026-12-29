@@ -53,5 +53,5 @@ test("a thread's model opens a file, a diff and a pull request in its own panel;
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveAttribute("data-active", "true");
   await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toContainText("#145");
 
-  // The file and diff tabs themselves: e2e/file-tabs.spec.ts and src/components/diff/DiffView.test.tsx.
+  // The file and diff tabs themselves: e2e/file-tabs.spec.ts and bundled-diff-viewer.spec.ts.
 });

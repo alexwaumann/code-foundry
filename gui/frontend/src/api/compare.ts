@@ -1,7 +1,4 @@
-import { create } from "@bufbuild/protobuf";
-import { DiffSourceKind, DiffSourceSchema, ProjectService, type CompareWorktreeResponse, type DiffSource, type FileVersion, type GetWorktreeCompareFileResponse, type ListCompareCommitsResponse, type ResolvedDiffSource } from "@/gen/codefoundry/v1/project_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
-import { ms } from "./timestamp";
+import type { FileVersion, GetWorktreeCompareFileResponse } from "@/gen/codefoundry/v1/project_pb";
 
 /**
  * One side of a comparison: the merge base with the checkout's base ref (what the branch
@@ -38,7 +35,7 @@ export interface CompareFileView {
   mode?: ModeChange;
 }
 
-/** ProjectService.CompareWorktree as the Diff tab shows it. */
+/** A checkout's comparison as diff.get answers it (api/changes.ts), for Ember's review. */
 export interface CompareView {
   /** Sorted by path, at most 10000. */
   files: CompareFileView[];
@@ -68,48 +65,17 @@ export interface CompareSideView {
   /** Larger than 1 MiB: text holds its first MiB. */
   truncated: boolean;
   binary: boolean;
-  /** Complete binary contents, only when requested for a preview. The Diff tab never caches these. */
+  /** Complete binary contents, only when requested for a preview. */
   bytes?: Uint8Array;
   submodule: boolean;
 }
 
-/** ProjectService.GetWorktreeCompareFile as the Diff tab shows it. */
+/** A file's two sides as diff.file answers them (api/changes.ts), or as Ember keeps a version's. */
 export interface CompareFileSidesView {
   old: CompareSideView;
   new: CompareSideView;
   /** A, D, M, R, or "" (the sides are equal, or neither exists). */
   status: string;
-  error: string;
-}
-
-/** One commit of a comparison (ProjectService.ListCompareCommits). */
-export interface CompareCommitView {
-  sha: string;
-  shortSha: string;
-  /** The first parent, which a merge compares against; "" for a root commit. */
-  parent: string;
-  /** At most 1 KiB, and "" for a commit with no message. */
-  subject: string;
-  authoredAtMs: number | null;
-  /** No parent only because this clone stops here: it reads as a root, but is not one. */
-  shallow: boolean;
-}
-
-/** ProjectService.GetCompareCommit: what the list leaves out of the commit on screen. */
-export interface CompareCommitMessageView {
-  /** The message under the subject; "" without one. */
-  body: string;
-  /** Why it could not be read. */
-  error: string;
-}
-
-/** ProjectService.ListCompareCommits as the Diff tab shows it. */
-export interface CompareLogView {
-  /** Newest first, at most 500. */
-  commits: CompareCommitView[];
-  /** All of them, listed or not. */
-  total: number;
-  /** Why a side cannot be compared; the list is then empty. */
   error: string;
 }
 
@@ -121,21 +87,6 @@ export interface CompareTarget {
   head: CompareSource;
 }
 
-const KIND_OUT: Readonly<Record<CompareSource["kind"], DiffSourceKind>> = {
-  "merge-base": DiffSourceKind.MERGE_BASE,
-  working: DiffSourceKind.WORKING_TREE,
-  staged: DiffSourceKind.STAGED,
-  ref: DiffSourceKind.REF,
-};
-
-function toSource(s: CompareSource): DiffSource {
-  return create(DiffSourceSchema, { kind: KIND_OUT[s.kind], ref: s.kind === "ref" ? s.ref : "" });
-}
-
-function toResolved(r: ResolvedDiffSource | undefined, asked: CompareSource): ResolvedSourceView {
-  return { source: asked, label: r?.label ?? "", sha: r?.sha ?? "" };
-}
-
 const utf8 = new TextDecoder("utf-8");
 
 function toSide(v: FileVersion | undefined, includeBinary: boolean): CompareSideView {
@@ -145,54 +96,6 @@ function toSide(v: FileVersion | undefined, includeBinary: boolean): CompareSide
   return side;
 }
 
-export function toCompareView(r: CompareWorktreeResponse, base: CompareSource, head: CompareSource): CompareView {
-  return {
-    files: r.files.map((f) => ({ path: f.path, oldPath: f.oldPath, status: f.status, added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule, ...(f.baseMode && f.headMode && { mode: { from: f.baseMode, to: f.headMode } }) })),
-    truncated: r.truncated,
-    totalFiles: r.totalFiles,
-    totalAdded: r.totalAdded,
-    totalDeleted: r.totalDeleted,
-    base: toResolved(r.base, base),
-    head: toResolved(r.head, head),
-    baseRef: r.baseRef,
-    error: r.error,
-    skippedNames: r.skippedNames,
-    // The Diff tab's RPC leaves no file out for being private.
-    refusedFiles: 0,
-  };
-}
-
 export function toSidesView(r: GetWorktreeCompareFileResponse, includeBinary = false): CompareFileSidesView {
   return { old: toSide(r.old, includeBinary), new: toSide(r.new, includeBinary), status: r.status, error: r.error };
-}
-
-export async function compareWorktree(t: CompareTarget, paths: readonly string[], conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.compareWorktree({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), paths: [...paths] }, { signal });
-  return toCompareView(res, t.base, t.head);
-}
-
-export function toCompareLog(r: ListCompareCommitsResponse): CompareLogView {
-  return {
-    commits: r.commits.map((c) => ({ sha: c.sha, shortSha: c.shortSha, parent: c.parent, subject: c.subject, authoredAtMs: ms(c.authoredAt), shallow: c.shallow })),
-    total: r.total,
-    error: r.error,
-  };
-}
-
-export async function listCompareCommits(t: CompareTarget, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareLogView> {
-  const c = await conn.client(ProjectService);
-  return toCompareLog(await c.listCompareCommits({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head) }, { signal }));
-}
-
-export async function getCompareCommit(t: Pick<CompareTarget, "projectId" | "worktree">, sha: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareCommitMessageView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.getCompareCommit({ projectId: t.projectId, path: t.worktree, sha }, { signal });
-  return { body: res.body, error: res.error };
-}
-
-export async function getCompareFile(t: CompareTarget, file: string, oldPath: string, conn: DaemonConnection = daemon, signal?: AbortSignal, options?: { includeBinary: boolean }): Promise<CompareFileSidesView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.getWorktreeCompareFile({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), file, oldPath }, { signal });
-  return toSidesView(res, options?.includeBinary);
 }

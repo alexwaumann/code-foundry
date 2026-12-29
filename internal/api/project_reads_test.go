@@ -22,7 +22,7 @@ func (r *compareReader) CompareWorktree(_ context.Context, req project.CompareRe
 	return project.WorktreeCompare{Files: []project.CompareChange{{Path: "a.go", Status: "M"}}}, nil
 }
 
-// The comparison RPCs run on a reader alone.
+// The comparison runs on a reader alone.
 func TestCompareNeedsOnlyAReader(t *testing.T) {
 	r := &compareReader{}
 	h := gitReads{git: r}

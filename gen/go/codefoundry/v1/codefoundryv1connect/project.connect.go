@@ -33,49 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ProjectServiceCompareWorktreeProcedure is the fully-qualified name of the ProjectService's
-	// CompareWorktree RPC.
-	ProjectServiceCompareWorktreeProcedure = "/codefoundry.v1.ProjectService/CompareWorktree"
-	// ProjectServiceGetWorktreeCompareFileProcedure is the fully-qualified name of the ProjectService's
-	// GetWorktreeCompareFile RPC.
-	ProjectServiceGetWorktreeCompareFileProcedure = "/codefoundry.v1.ProjectService/GetWorktreeCompareFile"
-	// ProjectServiceListCompareCommitsProcedure is the fully-qualified name of the ProjectService's
-	// ListCompareCommits RPC.
-	ProjectServiceListCompareCommitsProcedure = "/codefoundry.v1.ProjectService/ListCompareCommits"
-	// ProjectServiceGetCompareCommitProcedure is the fully-qualified name of the ProjectService's
-	// GetCompareCommit RPC.
-	ProjectServiceGetCompareCommitProcedure = "/codefoundry.v1.ProjectService/GetCompareCommit"
 	// ProjectServiceCloneProcedure is the fully-qualified name of the ProjectService's Clone RPC.
 	ProjectServiceCloneProcedure = "/codefoundry.v1.ProjectService/Clone"
 )
 
 // ProjectServiceClient is a client for the codefoundry.v1.ProjectService service.
 type ProjectServiceClient interface {
-	// CompareWorktree lists what differs between two sources of one checkout: the merge
-	// base, the working tree, the index or any commit a ref names, either way round. Only
-	// the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
-	// when it is looked at, so a large comparison stays cheap. Computed on every call.
-	//
-	// A ref and a path come from the caller, the model included, so neither reaches git as
-	// given. A ref is checked (DiffSource.ref) and resolved to a sha behind
-	// --end-of-options; git then only ever sees the sha. Paths are matched here, not by
-	// git. InvalidArgument for a ref that cannot be one, or a path that leaves the checkout
-	// or enters .git; NotFound for an unknown worktree, or one of another project;
-	// FailedPrecondition for a project without git. A ref that names no commit (deleted
-	// since, say) is not a failure: error says so and the list is empty.
-	CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error)
-	// GetWorktreeCompareFile returns both sides of one file of a comparison: what
-	// CompareWorktree counted, each side at most 1 MiB, read now. Takes the same sources
-	// and gives the same refusals. A path that is not on a side is simply absent there.
-	GetWorktreeCompareFile(context.Context, *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error)
-	// ListCompareCommits lists the commits a comparison's head has and its base does not,
-	// newest first: the branch being compared. The working tree and the index count as HEAD.
-	// Takes the same sources and refusals as CompareWorktree.
-	ListCompareCommits(context.Context, *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error)
-	// GetCompareCommit returns one commit's message under the subject, at most 8 KiB, for the
-	// one commit on screen: a message can be any size, so the list above carries none.
-	// InvalidArgument for anything but a full sha.
-	GetCompareCommit(context.Context, *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error)
 	// Clone runs `gh repo clone <owner>/<name> <config home>/projects/<owner>/<name> --
 	// --progress` (the user's gh login and protocol apply), streams its output as
 	// progress events, registers the clone and ends with a project event. AlreadyExists when
@@ -96,30 +59,6 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	projectServiceMethods := v1.File_codefoundry_v1_project_proto.Services().ByName("ProjectService").Methods()
 	return &projectServiceClient{
-		compareWorktree: connect.NewClient[v1.CompareWorktreeRequest, v1.CompareWorktreeResponse](
-			httpClient,
-			baseURL+ProjectServiceCompareWorktreeProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("CompareWorktree")),
-			connect.WithClientOptions(opts...),
-		),
-		getWorktreeCompareFile: connect.NewClient[v1.GetWorktreeCompareFileRequest, v1.GetWorktreeCompareFileResponse](
-			httpClient,
-			baseURL+ProjectServiceGetWorktreeCompareFileProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("GetWorktreeCompareFile")),
-			connect.WithClientOptions(opts...),
-		),
-		listCompareCommits: connect.NewClient[v1.ListCompareCommitsRequest, v1.ListCompareCommitsResponse](
-			httpClient,
-			baseURL+ProjectServiceListCompareCommitsProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("ListCompareCommits")),
-			connect.WithClientOptions(opts...),
-		),
-		getCompareCommit: connect.NewClient[v1.GetCompareCommitRequest, v1.GetCompareCommitResponse](
-			httpClient,
-			baseURL+ProjectServiceGetCompareCommitProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("GetCompareCommit")),
-			connect.WithClientOptions(opts...),
-		),
 		clone: connect.NewClient[v1.CloneProjectRequest, v1.CloneProjectEvent](
 			httpClient,
 			baseURL+ProjectServiceCloneProcedure,
@@ -131,31 +70,7 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // projectServiceClient implements ProjectServiceClient.
 type projectServiceClient struct {
-	compareWorktree        *connect.Client[v1.CompareWorktreeRequest, v1.CompareWorktreeResponse]
-	getWorktreeCompareFile *connect.Client[v1.GetWorktreeCompareFileRequest, v1.GetWorktreeCompareFileResponse]
-	listCompareCommits     *connect.Client[v1.ListCompareCommitsRequest, v1.ListCompareCommitsResponse]
-	getCompareCommit       *connect.Client[v1.GetCompareCommitRequest, v1.GetCompareCommitResponse]
-	clone                  *connect.Client[v1.CloneProjectRequest, v1.CloneProjectEvent]
-}
-
-// CompareWorktree calls codefoundry.v1.ProjectService.CompareWorktree.
-func (c *projectServiceClient) CompareWorktree(ctx context.Context, req *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
-	return c.compareWorktree.CallUnary(ctx, req)
-}
-
-// GetWorktreeCompareFile calls codefoundry.v1.ProjectService.GetWorktreeCompareFile.
-func (c *projectServiceClient) GetWorktreeCompareFile(ctx context.Context, req *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error) {
-	return c.getWorktreeCompareFile.CallUnary(ctx, req)
-}
-
-// ListCompareCommits calls codefoundry.v1.ProjectService.ListCompareCommits.
-func (c *projectServiceClient) ListCompareCommits(ctx context.Context, req *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error) {
-	return c.listCompareCommits.CallUnary(ctx, req)
-}
-
-// GetCompareCommit calls codefoundry.v1.ProjectService.GetCompareCommit.
-func (c *projectServiceClient) GetCompareCommit(ctx context.Context, req *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error) {
-	return c.getCompareCommit.CallUnary(ctx, req)
+	clone *connect.Client[v1.CloneProjectRequest, v1.CloneProjectEvent]
 }
 
 // Clone calls codefoundry.v1.ProjectService.Clone.
@@ -165,31 +80,6 @@ func (c *projectServiceClient) Clone(ctx context.Context, req *connect.Request[v
 
 // ProjectServiceHandler is an implementation of the codefoundry.v1.ProjectService service.
 type ProjectServiceHandler interface {
-	// CompareWorktree lists what differs between two sources of one checkout: the merge
-	// base, the working tree, the index or any commit a ref names, either way round. Only
-	// the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
-	// when it is looked at, so a large comparison stays cheap. Computed on every call.
-	//
-	// A ref and a path come from the caller, the model included, so neither reaches git as
-	// given. A ref is checked (DiffSource.ref) and resolved to a sha behind
-	// --end-of-options; git then only ever sees the sha. Paths are matched here, not by
-	// git. InvalidArgument for a ref that cannot be one, or a path that leaves the checkout
-	// or enters .git; NotFound for an unknown worktree, or one of another project;
-	// FailedPrecondition for a project without git. A ref that names no commit (deleted
-	// since, say) is not a failure: error says so and the list is empty.
-	CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error)
-	// GetWorktreeCompareFile returns both sides of one file of a comparison: what
-	// CompareWorktree counted, each side at most 1 MiB, read now. Takes the same sources
-	// and gives the same refusals. A path that is not on a side is simply absent there.
-	GetWorktreeCompareFile(context.Context, *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error)
-	// ListCompareCommits lists the commits a comparison's head has and its base does not,
-	// newest first: the branch being compared. The working tree and the index count as HEAD.
-	// Takes the same sources and refusals as CompareWorktree.
-	ListCompareCommits(context.Context, *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error)
-	// GetCompareCommit returns one commit's message under the subject, at most 8 KiB, for the
-	// one commit on screen: a message can be any size, so the list above carries none.
-	// InvalidArgument for anything but a full sha.
-	GetCompareCommit(context.Context, *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error)
 	// Clone runs `gh repo clone <owner>/<name> <config home>/projects/<owner>/<name> --
 	// --progress` (the user's gh login and protocol apply), streams its output as
 	// progress events, registers the clone and ends with a project event. AlreadyExists when
@@ -206,30 +96,6 @@ type ProjectServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	projectServiceMethods := v1.File_codefoundry_v1_project_proto.Services().ByName("ProjectService").Methods()
-	projectServiceCompareWorktreeHandler := connect.NewUnaryHandler(
-		ProjectServiceCompareWorktreeProcedure,
-		svc.CompareWorktree,
-		connect.WithSchema(projectServiceMethods.ByName("CompareWorktree")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceGetWorktreeCompareFileHandler := connect.NewUnaryHandler(
-		ProjectServiceGetWorktreeCompareFileProcedure,
-		svc.GetWorktreeCompareFile,
-		connect.WithSchema(projectServiceMethods.ByName("GetWorktreeCompareFile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceListCompareCommitsHandler := connect.NewUnaryHandler(
-		ProjectServiceListCompareCommitsProcedure,
-		svc.ListCompareCommits,
-		connect.WithSchema(projectServiceMethods.ByName("ListCompareCommits")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceGetCompareCommitHandler := connect.NewUnaryHandler(
-		ProjectServiceGetCompareCommitProcedure,
-		svc.GetCompareCommit,
-		connect.WithSchema(projectServiceMethods.ByName("GetCompareCommit")),
-		connect.WithHandlerOptions(opts...),
-	)
 	projectServiceCloneHandler := connect.NewServerStreamHandler(
 		ProjectServiceCloneProcedure,
 		svc.Clone,
@@ -238,14 +104,6 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 	)
 	return "/codefoundry.v1.ProjectService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ProjectServiceCompareWorktreeProcedure:
-			projectServiceCompareWorktreeHandler.ServeHTTP(w, r)
-		case ProjectServiceGetWorktreeCompareFileProcedure:
-			projectServiceGetWorktreeCompareFileHandler.ServeHTTP(w, r)
-		case ProjectServiceListCompareCommitsProcedure:
-			projectServiceListCompareCommitsHandler.ServeHTTP(w, r)
-		case ProjectServiceGetCompareCommitProcedure:
-			projectServiceGetCompareCommitHandler.ServeHTTP(w, r)
 		case ProjectServiceCloneProcedure:
 			projectServiceCloneHandler.ServeHTTP(w, r)
 		default:
@@ -256,22 +114,6 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 
 // UnimplementedProjectServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedProjectServiceHandler struct{}
-
-func (UnimplementedProjectServiceHandler) CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.CompareWorktree is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) GetWorktreeCompareFile(context.Context, *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.GetWorktreeCompareFile is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) ListCompareCommits(context.Context, *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.ListCompareCommits is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) GetCompareCommit(context.Context, *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.GetCompareCommit is not implemented"))
-}
 
 func (UnimplementedProjectServiceHandler) Clone(context.Context, *connect.Request[v1.CloneProjectRequest], *connect.ServerStream[v1.CloneProjectEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Clone is not implemented"))

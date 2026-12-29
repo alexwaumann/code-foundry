@@ -1,29 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { CompareFileSidesView, CompareFileView, CompareSideView } from "@/api/compare";
-import { buildFileRows } from "@/lib/changes";
-import { diffTitle, inProject, narrowedTo, pickRow, sameSides, shortRef, sourceLabel } from "./files";
-import { refChoices, REF_CHOICES_MAX } from "./sources";
-
-const file = (path: string, o: Partial<CompareFileView> = {}): CompareFileView => ({ path, oldPath: "", status: "M", added: 1, deleted: 1, binary: false, submodule: false, ...o });
-
-describe("pickRow", () => {
-  const rows = buildFileRows([file("a"), file("b"), file("c")]);
-  it("the tab's file, listed or not; the first only without one; nothing with neither", () => {
-    expect(pickRow(rows, "b")?.path).toBe("b");
-    expect(pickRow(rows, "")?.path).toBe("a");
-    const gone = pickRow(rows, "x/gone.ts");
-    expect(gone).toMatchObject({ path: "x/gone.ts", oldPath: "", dir: "x/", name: "gone.ts", status: "" });
-    expect(rows.includes(gone as never)).toBe(false);
-    expect(pickRow([], "")).toBeNull();
-    expect(pickRow([], "a")?.path).toBe("a");
-  });
-  it("a listed rename brings its own source; the tab's is not asked for", () => {
-    const renamed = buildFileRows([file("src/renamed.ts", { status: "R", oldPath: "src/f3.ts" })]);
-    expect(pickRow(renamed, "src/renamed.ts")?.oldPath).toBe("src/f3.ts");
-    expect(pickRow(rows, "src/renamed.ts")?.oldPath).toBe("");
-  });
-});
+import { diffTitle, inProject, narrowedTo, shortRef, sourceLabel } from "./files";
 
 describe("shortRef", () => {
   it.each([
@@ -75,20 +52,6 @@ describe("diffTitle", () => {
   });
 });
 
-describe("refChoices", () => {
-  const refs = ["main", "origin/main", "feat/Tree", "origin/feat/tree"];
-  it("everything without a query; what holds it, case aside, with one", () => {
-    expect(refChoices(refs, "")).toEqual(refs);
-    expect(refChoices(refs, "TREE")).toEqual(["feat/Tree", "origin/feat/tree"]);
-  });
-  it("leaves out the exact match, which the typed row already offers", () => {
-    expect(refChoices(refs, "main")).toEqual(["origin/main"]);
-  });
-  it("never lists more than it can show", () => {
-    expect(refChoices(Array.from({ length: 5000 }, (_, i) => `b${String(i)}`), "")).toHaveLength(REF_CHOICES_MAX);
-  });
-});
-
 describe("sourceLabel", () => {
   it.each([
     [{ kind: "ref", ref: "v1" } as const, "v1"],
@@ -97,23 +60,5 @@ describe("sourceLabel", () => {
     [{ kind: "merge-base" } as const, "origin/main"],
   ])("%j", (s, want) => {
     expect(sourceLabel(s, "origin/main")).toBe(want);
-  });
-});
-
-describe("sameSides", () => {
-  const side = (o: Partial<CompareSideView> = {}): CompareSideView => ({ present: true, text: "a\n", truncated: false, binary: false, submodule: false, ...o });
-  const sides = (o: Partial<CompareFileSidesView> = {}): CompareFileSidesView => ({ old: side(), new: side({ text: "b\n" }), status: "M", error: "", ...o });
-  it.each<[string, CompareFileSidesView, boolean]>([
-    ["the same answer, another object", sides(), true],
-    ["the new side's text", sides({ new: side({ text: "c\n" }) }), false],
-    ["the old side's text", sides({ old: side({ text: "z\n" }) }), false],
-    ["a side gone", sides({ new: side({ present: false, text: "" }), status: "D" }), false],
-    ["binary", sides({ old: side({ binary: true }) }), false],
-    ["truncated", sides({ new: side({ text: "b\n", truncated: true }) }), false],
-    ["a submodule", sides({ old: side({ submodule: true }) }), false],
-    ["the status", sides({ status: "R" }), false],
-    ["an error", sides({ error: "gone" }), false],
-  ])("%s", (_name, b, same) => {
-    expect(sameSides(sides(), b)).toBe(same);
   });
 });

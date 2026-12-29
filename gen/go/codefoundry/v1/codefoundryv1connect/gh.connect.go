@@ -43,12 +43,6 @@ const (
 	// GhServiceListReviewerCandidatesProcedure is the fully-qualified name of the GhService's
 	// ListReviewerCandidates RPC.
 	GhServiceListReviewerCandidatesProcedure = "/codefoundry.v1.GhService/ListReviewerCandidates"
-	// GhServiceGetPullRequestDiffProcedure is the fully-qualified name of the GhService's
-	// GetPullRequestDiff RPC.
-	GhServiceGetPullRequestDiffProcedure = "/codefoundry.v1.GhService/GetPullRequestDiff"
-	// GhServiceGetPullRequestFileProcedure is the fully-qualified name of the GhService's
-	// GetPullRequestFile RPC.
-	GhServiceGetPullRequestFileProcedure = "/codefoundry.v1.GhService/GetPullRequestFile"
 )
 
 // GhServiceClient is a client for the codefoundry.v1.GhService service.
@@ -78,21 +72,6 @@ type GhServiceClient interface {
 	// repository's assignable users GitHub matches against it. Requested first, then by
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
-	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
-	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
-	// cross-repository pull request works the same). Cached in memory per pull request: a call
-	// whose cached diff is of the pull request's cached head and base is served without a
-	// request; refresh fetches the pull request, then the diff of the commits it has now. At
-	// most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
-	// REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
-	// (FAILED_PRECONDITION with its message).
-	GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error)
-	// GetPullRequestFile returns one file at a commit (REST contents/{path}?ref= with
-	// Accept: application/vnd.github.raw+json), at most 1 MiB. A missing path (or a
-	// directory) is not_found, not an error. Cached in memory by (repository, commit,
-	// path); a commit's file never changes.
-	GetPullRequestFile(context.Context, *connect.Request[v1.GetPullRequestFileRequest]) (*connect.Response[v1.GetPullRequestFileResponse], error)
 }
 
 // NewGhServiceClient constructs a client for the codefoundry.v1.GhService service. By default, it
@@ -130,18 +109,6 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(ghServiceMethods.ByName("ListReviewerCandidates")),
 			connect.WithClientOptions(opts...),
 		),
-		getPullRequestDiff: connect.NewClient[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse](
-			httpClient,
-			baseURL+GhServiceGetPullRequestDiffProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetPullRequestDiff")),
-			connect.WithClientOptions(opts...),
-		),
-		getPullRequestFile: connect.NewClient[v1.GetPullRequestFileRequest, v1.GetPullRequestFileResponse](
-			httpClient,
-			baseURL+GhServiceGetPullRequestFileProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetPullRequestFile")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -151,8 +118,6 @@ type ghServiceClient struct {
 	getDashboard           *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
 	getPullRequestDetail   *connect.Client[v1.GetPullRequestDetailRequest, v1.GetPullRequestDetailResponse]
 	listReviewerCandidates *connect.Client[v1.ListReviewerCandidatesRequest, v1.ListReviewerCandidatesResponse]
-	getPullRequestDiff     *connect.Client[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse]
-	getPullRequestFile     *connect.Client[v1.GetPullRequestFileRequest, v1.GetPullRequestFileResponse]
 }
 
 // GetViewer calls codefoundry.v1.GhService.GetViewer.
@@ -173,16 +138,6 @@ func (c *ghServiceClient) GetPullRequestDetail(ctx context.Context, req *connect
 // ListReviewerCandidates calls codefoundry.v1.GhService.ListReviewerCandidates.
 func (c *ghServiceClient) ListReviewerCandidates(ctx context.Context, req *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error) {
 	return c.listReviewerCandidates.CallUnary(ctx, req)
-}
-
-// GetPullRequestDiff calls codefoundry.v1.GhService.GetPullRequestDiff.
-func (c *ghServiceClient) GetPullRequestDiff(ctx context.Context, req *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
-	return c.getPullRequestDiff.CallUnary(ctx, req)
-}
-
-// GetPullRequestFile calls codefoundry.v1.GhService.GetPullRequestFile.
-func (c *ghServiceClient) GetPullRequestFile(ctx context.Context, req *connect.Request[v1.GetPullRequestFileRequest]) (*connect.Response[v1.GetPullRequestFileResponse], error) {
-	return c.getPullRequestFile.CallUnary(ctx, req)
 }
 
 // GhServiceHandler is an implementation of the codefoundry.v1.GhService service.
@@ -212,21 +167,6 @@ type GhServiceHandler interface {
 	// repository's assignable users GitHub matches against it. Requested first, then by
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
-	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
-	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
-	// cross-repository pull request works the same). Cached in memory per pull request: a call
-	// whose cached diff is of the pull request's cached head and base is served without a
-	// request; refresh fetches the pull request, then the diff of the commits it has now. At
-	// most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
-	// REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
-	// (FAILED_PRECONDITION with its message).
-	GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error)
-	// GetPullRequestFile returns one file at a commit (REST contents/{path}?ref= with
-	// Accept: application/vnd.github.raw+json), at most 1 MiB. A missing path (or a
-	// directory) is not_found, not an error. Cached in memory by (repository, commit,
-	// path); a commit's file never changes.
-	GetPullRequestFile(context.Context, *connect.Request[v1.GetPullRequestFileRequest]) (*connect.Response[v1.GetPullRequestFileResponse], error)
 }
 
 // NewGhServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -260,18 +200,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(ghServiceMethods.ByName("ListReviewerCandidates")),
 		connect.WithHandlerOptions(opts...),
 	)
-	ghServiceGetPullRequestDiffHandler := connect.NewUnaryHandler(
-		GhServiceGetPullRequestDiffProcedure,
-		svc.GetPullRequestDiff,
-		connect.WithSchema(ghServiceMethods.ByName("GetPullRequestDiff")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceGetPullRequestFileHandler := connect.NewUnaryHandler(
-		GhServiceGetPullRequestFileProcedure,
-		svc.GetPullRequestFile,
-		connect.WithSchema(ghServiceMethods.ByName("GetPullRequestFile")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.GhService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GhServiceGetViewerProcedure:
@@ -282,10 +210,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 			ghServiceGetPullRequestDetailHandler.ServeHTTP(w, r)
 		case GhServiceListReviewerCandidatesProcedure:
 			ghServiceListReviewerCandidatesHandler.ServeHTTP(w, r)
-		case GhServiceGetPullRequestDiffProcedure:
-			ghServiceGetPullRequestDiffHandler.ServeHTTP(w, r)
-		case GhServiceGetPullRequestFileProcedure:
-			ghServiceGetPullRequestFileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -309,12 +233,4 @@ func (UnimplementedGhServiceHandler) GetPullRequestDetail(context.Context, *conn
 
 func (UnimplementedGhServiceHandler) ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.ListReviewerCandidates is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetPullRequestDiff is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetPullRequestFile(context.Context, *connect.Request[v1.GetPullRequestFileRequest]) (*connect.Response[v1.GetPullRequestFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetPullRequestFile is not implemented"))
 }

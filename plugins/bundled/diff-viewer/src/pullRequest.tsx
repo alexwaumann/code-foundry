@@ -27,7 +27,7 @@ function toList(e: Event) {
 
 /** What a pull request changes, one file at a time, from GitHub's patch. */
 export function PullRequest({ target, threadId, given }: { target: PullRequestTarget; threadId: string | undefined; given: PullRequestDiffLocation | null | undefined }) {
-  const { location, go } = useLocation(given);
+  const { location, go, first } = useLocation(given);
   const beside = useWidthOver(BESIDE);
   const look = useLook();
   const { act, problem, setProblem } = useAct();
@@ -44,7 +44,8 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const path = location.path ?? files?.[0]?.path;
   const file = files?.find((one) => one.path === path);
   const pick = useCallback((to: DiffFile) => { setMenu(false); go({ path: to.path }); }, [go]);
-  useEffect(() => { if (!location.path && file) go({ path: file.path }); }, [location.path, file, go]);
+  // The first file shown is the tab's from here on, as a checkout's is.
+  useEffect(() => { if (!location.path && file) first({ path: file.path }); }, [location.path, file, first]);
 
   const onGitHub = () => void act(view.invoke("url.open", { url: `${pr?.url ?? `https://github.com/${target.repo}/pull/${target.number}`}/files` }));
   // The diff is asked for again once the pull request was: a refresh that failed keeps what is shown.

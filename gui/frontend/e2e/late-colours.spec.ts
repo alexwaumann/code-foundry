@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { CF, mockPost, mockUrl, openApp, originalDiffViews, originalFileViews, resetMock } from "./fixtures";
+import { CF, mockPost, mockUrl, openApp, originalFileViews, resetMock } from "./fixtures";
 import { holdColours, watch } from "./frames";
 import { openShellApp } from "./shell";
-import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
  * The text of a large diff and a large file shows before its colours. When these come, nothing
  * but colour may change, whatever the reader is doing: looked at frame by frame, with real
- * keys and a real mouse. Plugin pages' Code is plugin-code-colours.spec.ts's.
+ * keys and a real mouse. Plugin pages' Code is plugin-code-colours.spec.ts's, the Diff tab's
+ * page plugin-diff-colours.spec.ts's.
  */
 const FILE = "src/app.ts";
 const NAME = `${CF}/${FILE}`;
@@ -22,25 +22,10 @@ async function seed(before: string, working: string, path = NAME): Promise<void>
   expect(res.ok).toBe(true);
 }
 
-const diff = (page: Page) => page.getByTestId("diff-code");
 const row = (within: Locator, line: number) => within.locator(`[data-content] [data-line="${String(line)}"]`).last();
 const coloured = (within: Locator) => expect(within.locator("[data-content] [data-line] span[style*=color]").first()).toBeAttached();
 const plain = (within: Locator) => expect(within.locator("[data-content] [data-line] span[style*=color]")).toHaveCount(0);
 const selected = (page: Page) => page.evaluate(() => String(getSelection()));
-
-/** The original Diff tab's code; the page's late colours are plugin-diff-colours.spec.ts's. */
-async function openDiff(page: Page, style: "unified" | "split"): Promise<Locator> {
-  await originalDiffViews();
-  await seed(textOf(old), textOf(now));
-  await page.addInitScript((diffStyle) => { localStorage.setItem("code-foundry.codeView", JSON.stringify({ state: { diffStyle, wrap: false }, version: 1 })); }, style);
-  await seedBeside("s-1", [diffTab("s-1")]);
-  await openShellApp(page);
-  await setPaneSize(page, "p-2", 760);
-  await page.locator(`[data-nav-key="f:${FILE}"]`).click();
-  await expect(page.getByTestId("diff-file")).toHaveAttribute("data-path", FILE);
-  await expect(row(diff(page), 3)).toBeVisible();
-  return diff(page);
-}
 
 async function openFile(page: Page): Promise<Locator> {
   await openShellApp(page);
@@ -76,72 +61,31 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-for (const view of ["unified diff", "split diff", "file"] as const) {
-  test(`nothing but colour changes: ${view}`, async ({ page }) => {
-    const release = await holdColours(page);
-    if (view === "file") await seed(textOf(old), textOf(now));
-    const code = view === "file" ? await openFile(page) : await openDiff(page, view === "split diff" ? "split" : "unified");
-    if (view !== "file") {
-      await expect(row(code, 10)).toHaveCount(0);
-      await code.locator("[data-expand-button]").first().click();
-      await expect(row(code, 10)).toBeVisible();
-    }
-    await scrollTo(page, code);
-    const { from, to } = await ends(code);
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 5 });
-    await page.mouse.up();
-    const text = await selected(page);
-    expect(text.split("\n").length).toBeGreaterThan(3);
-    await plain(code);
-    // All one colour and upright, the two pictures must be the same.
-    await code.evaluate((el) => {
-      const sheet = el.querySelector("diffs-container")?.shadowRoot?.appendChild(document.createElement("style"));
-      if (sheet) sheet.textContent = "[data-content] * { color: white !important; font-style: normal !important; }";
-    });
-    const before = await code.screenshot();
-    const watched = watch(code);
-    await release();
-    const seen = await watched;
-    expect(seen).toEqual({ plainAtFirst: true, changes: [] });
-    expect(await selected(page)).toBe(text);
-    expect((await code.screenshot()).equals(before)).toBe(true);
-  });
-}
-
-test("a selection being made goes on from where it began", async ({ page }) => {
+test("nothing but colour changes", async ({ page }) => {
   const release = await holdColours(page);
-  const code = await openDiff(page, "unified");
+  await seed(textOf(old), textOf(now));
+  const code = await openFile(page);
   await scrollTo(page, code);
   const { from, to } = await ends(code);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 5 });
-  const half = await selected(page);
-  await plain(code);
-  await release();
-  await coloured(code);
-  expect(await selected(page)).toBe(half);
-  await page.mouse.move(to.x, to.y - 40, { steps: 5 });
   await page.mouse.up();
-  const whole = await selected(page);
-  expect(whole.endsWith(half)).toBe(true);
-  expect(whole.length).toBeGreaterThan(half.length);
-});
-
-test("typing in the composer loses no key", async ({ page }) => {
-  const release = await holdColours(page);
-  const code = await openDiff(page, "unified");
-  const composer = page.getByTestId("thread-composer").locator('[contenteditable="true"]');
-  await composer.click();
-  await page.keyboard.type("half of it ");
+  const text = await selected(page);
+  expect(text.split("\n").length).toBeGreaterThan(3);
   await plain(code);
+  // All one colour and upright, the two pictures must be the same.
+  await code.evaluate((el) => {
+    const sheet = el.querySelector("diffs-container")?.shadowRoot?.appendChild(document.createElement("style"));
+    if (sheet) sheet.textContent = "[data-content] * { color: white !important; font-style: normal !important; }";
+  });
+  const before = await code.screenshot();
+  const watched = watch(code);
   await release();
-  await page.keyboard.type("and the rest, while the colours come", { delay: 15 });
-  await coloured(code);
-  await page.keyboard.type(".");
-  await expect(composer).toHaveText("half of it and the rest, while the colours come.");
+  const seen = await watched;
+  expect(seen).toEqual({ plainAtFirst: true, changes: [] });
+  expect(await selected(page)).toBe(text);
+  expect((await code.screenshot()).equals(before)).toBe(true);
 });
 
 test("lines picked for a comment, and the comment, stay", async ({ page }) => {

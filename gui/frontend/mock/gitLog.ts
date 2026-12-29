@@ -4,9 +4,9 @@
  * pickers have (MockFiles.compareCommits, World.refsOf).
  */
 import { create } from "@bufbuild/protobuf";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { CompareWorktreeResponseSchema, ListCompareCommitsResponseSchema, type CompareCommit } from "../src/gen/codefoundry/v1/project_pb";
+import { CompareWorktreeResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { CheckoutCommit, GitHistory, ProjectRefs, ReadTypes } from "../src/pagelib/operations";
+import type { CompareCommit } from "./files";
 import { asked, checkout, cursor, digest, resolved, source } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -16,10 +16,10 @@ const PAGE_COMMITS = 500;
 const PAGE_REFS = 2000;
 
 const commit = (c: CompareCommit): CheckoutCommit => {
-  const at = c.authoredAt && timestampDate(c.authoredAt).toISOString();
+  const at = c.authoredAt.toISOString();
   return {
-    sha: c.sha, subject: c.subject, author: { name: "Ada Park", email: "ada@example.com" }, ...(at && { authoredAt: at, committedAt: at }),
-    shortSha: c.shortSha, parents: c.parent ? [c.parent] : [], shallow: c.shallow,
+    sha: c.sha, subject: c.subject, author: { name: "Ada Park", email: "ada@example.com" }, authoredAt: at, committedAt: at,
+    shortSha: c.shortSha, parents: c.parent ? [c.parent] : [], shallow: false,
   };
 };
 
@@ -49,7 +49,7 @@ export function gitLog(world: World, given: ReadTypes["git.log"][0]): GitHistory
     const at = source({ kind: "ref", ref: "HEAD" });
     const onHead = (kind: string) => kind === "working-tree" || kind === "index";
     const sides = create(CompareWorktreeResponseSchema, files.compare(a.project, a.worktree, onHead(base.kind) ? at : from, onHead(head.kind) ? at : to));
-    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.project, a.worktree, from, to));
+    const log = files.compareCommits(a.project, a.worktree, from, to);
     if (log.error) throw pageReadFailed(log.error, "not-found");
     const ends = { base: resolved(base, sides.base?.sha, sides.baseRef), head: resolved(head, sides.head?.sha, sides.baseRef) };
     const commits = head.kind === "empty" ? [] : log.commits;
@@ -65,7 +65,7 @@ function oneCommit(world: World, a: { project: string; worktree: string }, sha: 
   const files = checkout(world, a);
   return asked(() => {
     const { body, error } = files.compareCommitBody(a.project, a.worktree, sha);
-    const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.project, a.worktree, undefined, undefined));
+    const log = files.compareCommits(a.project, a.worktree, undefined, undefined);
     const found = log.commits.find((c) => c.sha === sha);
     if (error || !found) throw pageReadFailed(error || "this commit is not in this checkout", "not-found");
     const item = { ...commit(found), ...(body.trim() && { body: body.trim() }) };
