@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -59,6 +60,10 @@ func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 			nextThreadArg,
 		},
 		When: hasThreadOrCLI,
+		Dialog: &AppDialog{
+			View: ViewThreadSnooze, Name: "the Snooze dialog", Shows: "thread.list",
+			Params: snoozeDialogParams,
+		},
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			now := time.Now()
 			ids, err := targetThreads(c, a)
@@ -139,6 +144,34 @@ var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed",
 // snoozeRequest is the request thread.snooze's args ask for: at parsed for now in the local
 // zone, or save, or an event (a pull request or plugin). At most one may be given; none is at's
 // default, the user's default snooze, which may be save.
+// ViewThreadSnooze is the ShowView of thread.snooze with ask: the Snooze dialog (a date and a
+// time, or save for later) for the threads ("thread", comma-separated), on the time that at gives
+// ("at", in Unix ms) when the call gives one.
+const ViewThreadSnooze = "thread.snooze"
+
+// snoozeDialogParams is what a call with ask gives the Snooze dialog, which asks for a date and a
+// time: a call that already says something else (an event, save, unsnooze) has nothing to ask.
+func snoozeDialogParams(_ context.Context, c Context, a Args) (map[string]string, error) {
+	ids, err := targetThreads(c, a)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range []string{"snoozed", "save", "repo", "number", "until", "plugin", "arg"} {
+		if a.Given(name) {
+			return nil, InvalidArg(name, "the Snooze dialog asks for a date and a time: give %s without ask", name)
+		}
+	}
+	params := map[string]string{"thread": strings.Join(ids, ",")}
+	if a.Given("at") {
+		t, err := parseSnoozeUntil(a.String("at"), time.Now(), time.Local)
+		if err != nil {
+			return nil, InvalidArg("at", "%v", err)
+		}
+		params["at"] = strconv.FormatInt(t.UnixMilli(), 10)
+	}
+	return params, nil
+}
+
 func snoozeRequest(a Args, now time.Time) (SnoozeThreadParams, error) {
 	req := SnoozeThreadParams{ID: a.String("thread")}
 	save, hasAt := a.Bool("save"), a.Given("at")

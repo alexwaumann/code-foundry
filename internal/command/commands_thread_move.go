@@ -17,31 +17,37 @@ import (
 // new-worktree (a new branch, or branch for an existing one, from base), new-worktree=false
 // (the project's folder), worktree (an existing checkout); none of them leaves it to
 // threads.default_worktree. No base-from-origin (the setting applies; the guide has no room).
-// With pick the window opens the picker that fits the thread (the palette's
-// Move Thread… and Run Thread In…).
+// With ask the window opens the picker that fits the thread (the palette's Move Thread… and Run
+// Thread In…), and the caller gets the move that the user makes there.
 func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 	return Command{
 		Name:  "thread.move",
 		Page:  &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:  threadRecord,
-		Title: "Move Thread to Project…",
+		Title: "Move Thread to a Project or Workspace…",
+		// The palette's row, which the window opens its picker for (keys/bindings.ts), offered only
+		// where the window has one for the thread.
+		DynamicTitle: func(c Context) string {
+			if c.ActiveProjectID != "" || c.ActiveWorkspaceID != "" {
+				return "Run Thread In…"
+			}
+			return ""
+		},
 		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. " +
 			"A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
-		Category:     "Thread",
-		NoPalette:    true,
-		NoKeybinding: true,
-		Rows: []Row{{Args: map[string]string{"pick": "true"}, Title: "Move Thread to a Project or Workspace…",
-			DynamicTitle: func(c Context) string {
-				if c.ActiveProjectID != "" || c.ActiveWorkspaceID != "" {
-					return "Run Thread In…"
+		Category: "Thread",
+		Dialog: &AppDialog{
+			View: ViewThreadMove, Name: "the move picker", Shows: "thread.list",
+			Params: func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+				if a.String("thread") == "" {
+					return nil, InvalidArg("thread", "name the thread whose picker opens")
 				}
-				return ""
+				return givenParams(a, map[string]string{}, "thread", "project"), nil
 			},
-			When: func(c Context) bool { return canOpenMove(c) || runElsewhere(b)(c) }}},
+		},
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Positional: true, Description: "Project or workspace; for a thread with a project, one of its projects (id or name)"},
 			threadArg(),
-			notForPages(ArgSpec{Name: "pick", Type: Bool, Description: "Open the window's picker for the thread instead: where it works, then Move"}),
 			{Name: "workspace", Type: String, Description: "Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"},
 			{Name: "worktree", Type: Path, Description: "An existing checkout to run in; for a thread with a project, one of its checkout paths"},
 			{Name: "new-worktree", Type: Bool, Description: "New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree)"},
@@ -54,11 +60,6 @@ func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 			s, err := b.Get(ctx, id, false)
 			if err != nil {
 				return Result{}, err
-			}
-			if a.Bool("pick") {
-				res := EmitTo(e, showViewIntent(ViewThreadMove, map[string]string{"thread": id})).CLIResult(uctx)
-				res.JSON = publicrecord.Thread(s)
-				return res, nil
 			}
 			if s.GetProjectId() != "" || s.GetWorkspaceId() != "" {
 				return runIn(ctx, b, a)

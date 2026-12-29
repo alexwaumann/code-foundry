@@ -8,6 +8,8 @@ vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof impor
 const snoozeThreads = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 const saveThreadsForLater = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 vi.mock("@/stores/bulkThreadActions", () => ({ snoozeThreads, saveThreadsForLater }));
+vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
 
 const { SnoozeDialog } = await import("./SnoozeDialog");
 const { useThreadsStore } = await import("@/stores/threads");
@@ -19,7 +21,8 @@ const NOW = new Date(2026, 9, 14, 13, 12).getTime();
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout", "queueMicrotask"] });
   useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Bump wails to v3.1" } as ThreadView }, order: ["s-1"] });
-  useSnoozeDialogStore.setState({ open: false, threadId: "", ids: [], seq: 0 });
+  useSnoozeDialogStore.setState({ open: false, threadId: "", ids: [], seq: 0, untilMs: null, asked: null });
+  resetDaemon();
 });
 
 afterEach(() => {
@@ -144,5 +147,61 @@ describe("SnoozeDialog", () => {
     });
     expect(screen.queryByTestId("snooze-dialog-save")).toBeNull();
     expect(screen.queryByTestId("snooze-dialog-saved")).toBeNull();
+  });
+});
+
+// thread.snooze with ask (stores/snoozeDialog): the dialog starts on the time the call gave, and
+// its own thread.snooze answers the caller; it stays open until that runs, and closing it is
+// the user's no.
+describe("SnoozeDialog for a caller's ask", () => {
+  const asked = { id: "d1", window: "w1" };
+  function openAsked(untilMs?: number): void {
+    // The window's context for the thread's run (stores/context) reads where it works.
+    useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Bump wails to v3.1", worktreePath: "/w", projectId: "", projectIds: [], workspaceId: "" } as unknown as ThreadView }, order: ["s-1"] });
+    render(<SnoozeDialog />);
+    act(() => {
+      openSnoozeDialogFor(["s-1"], { ...(untilMs !== undefined && { untilMs }), asked });
+      vi.runAllTicks();
+    });
+  }
+
+  it("starts on the time given, and its Snooze is the caller's answer", async () => {
+    openAsked(new Date(2026, 9, 20, 7, 45).getTime());
+    expect(day("2026-10-20")?.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId<HTMLInputElement>("snooze-time").value).toBe("07:45");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-submit"));
+      await Promise.resolve();
+    });
+    expect(invocationsOf("thread.snooze").map((i) => i.args)).toEqual([{ at: new Date(2026, 9, 20, 7, 45).toISOString(), thread: "s-1", dialog: "d1", window: "w1" }]);
+    expect(snoozeThread).not.toHaveBeenCalled();
+    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: false, asked: null });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("a refused snooze leaves it open for the caller; Save for later is an answer too", async () => {
+    daemon.handlers.set("thread.snooze", () => {
+      throw refuse("no thread s-1");
+    });
+    openAsked();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-submit"));
+      await Promise.resolve();
+    });
+    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: true, asked });
+    daemon.handlers.delete("thread.snooze");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("snooze-dialog-save"));
+      await Promise.resolve();
+    });
+    expect(invocationsOf("thread.snooze").at(-1)?.args).toEqual({ save: "true", thread: "s-1", dialog: "d1", window: "w1" });
+    expect(useSnoozeDialogStore.getState()).toMatchObject({ open: false, asked: null });
+  });
+
+  it("Cancel is the user's no", () => {
+    openAsked();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+    expect(invocationsOf("thread.snooze")).toHaveLength(0);
   });
 });

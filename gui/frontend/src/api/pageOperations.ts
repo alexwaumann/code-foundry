@@ -1339,7 +1339,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get"],
   }],
   ["space.remove", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       space: { type: "string", required: false },
       to: { type: "string", required: false },
       archive: { type: "boolean", required: false },
@@ -1635,7 +1635,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["thread.read"],
   }],
   ["thread.move", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       project: { type: "string", required: false },
       thread: { type: "string", required: false, thread: true },
       workspace: { type: "string", required: false },
@@ -1850,7 +1850,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["thread.list"],
   }],
   ["thread.snooze", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       thread: { type: "strings", required: true },
       snoozed: { type: "boolean", required: false },
       at: { type: "string", required: false },

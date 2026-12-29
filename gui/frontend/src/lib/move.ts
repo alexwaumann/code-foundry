@@ -13,7 +13,7 @@ import { setupUnfinished } from "./threadSetup";
  * isNoProject) that thread.move would take: not archived, not resident (Ember), not
  * moving already, its transcript not deleted (the daemon refuses: nothing to resume), its
  * setup finished (the daemon refuses: it has not started).
- * The crumb, the menus and the palette's thread.move --pick share it.
+ * The crumb, the menus and the palette's thread.move share it.
  */
 export function canMove(
   t: (Pick<ThreadView, "projectId" | "workspaceId" | "worktreePath" | "archivedAtMs" | "resident" | "pendingMove" | "transcriptMissing"> & Partial<Pick<ThreadView, "setup">>) | undefined,

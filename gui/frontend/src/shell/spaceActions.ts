@@ -9,6 +9,7 @@ import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
+import { askedArgs, type AskedDialog } from "@/stores/askedDialog";
 import { inOrder, useLayoutStore } from "@/stores/layout";
 import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
@@ -98,12 +99,13 @@ export function moveSpace(id: string, index: number): Promise<LayoutCommandResul
  * are archived. The dialog was the question, so the daemon's own confirmation is answered yes.
  * Resolves whether it was removed.
  */
-export async function removeSpace(id: string, choice: RemoveChoice): Promise<boolean> {
+export async function removeSpace(id: string, choice: RemoveChoice, asked: AskedDialog | null = null): Promise<boolean> {
   // Unsaved files it would end are asked about first: its threads' when it archives them, and
   // either way the File tabs it closes (unlinked, or "Closes with thread" off).
   if (!(await guardRemoveSpace(id, choice.kind === "archive"))) return false;
   try {
-    const res = await invokeConfirmed("space.remove", removeSpaceArgs(id, choice), getUiContext(), undefined, { ask: () => Promise.resolve(true) });
+    // With a caller's ask, this run is its answer (stores/askedDialog).
+    const res = await invokeConfirmed("space.remove", { ...removeSpaceArgs(id, choice), ...askedArgs(asked) }, getUiContext(), undefined, { ask: () => Promise.resolve(true) });
     return res !== null;
   } catch (err) {
     notify({ level: "error", title: "Remove Space failed", description: errorMessage(err) });

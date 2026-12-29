@@ -2382,12 +2382,12 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.move --pick",
+      "key": "keybindings.thread.move",
       "title": "Move Thread to a Project or Workspace…",
       "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.move --pick",
+      "placeholder": "thread.move",
       "page": "keybindings",
       "section": "thread"
     },

@@ -75,6 +75,7 @@ type dialogEnv struct {
 	windows    *frontWindows
 	shown      chan shownView
 	workspaces *createWorkspaces
+	emitter    command.Emitter
 }
 
 // createWorkspaces makes the workspace that workspace.new asks for, unless refuse.
@@ -100,6 +101,7 @@ func newDialogEnv(t *testing.T, wait time.Duration, do func(env dialogEnv, view 
 	if do != nil {
 		window.do = func(view string, params map[string]string) { do(env, view, params) }
 	}
+	env.emitter = window
 	env.reg.SetDialogs(command.AppDialogs{Emitter: window, Waits: env.dialogs})
 	dialog := command.AddProjectDialog{
 		Projects:   &commandtest.Project{Projects: []*v1.Project{{Id: "r7", Name: "shop", Path: "/Users/me/shop", Git: true}}},
@@ -317,10 +319,6 @@ func TestWhoMayAsk(t *testing.T) {
 		t.Fatalf("the window: %+v, %v, %v: want the dialog opened for it, which nobody waits for", res, err, shown)
 	}
 	thread := command.Context{}.ByAgent("s1")
-	res, err = env.reg.Invoke(t.Context(), thread, "project.add", nil, command.Ask())
-	if shown := <-env.shown; err != nil || shown.params["id"] != "" || !strings.Contains(res.Message, "project.list shows") {
-		t.Fatalf("a thread's project.add: %+v, %v, %v: want it opened without waiting", res, err, shown)
-	}
 	refused := []struct {
 		name string
 		ctx  command.Context
@@ -446,4 +444,65 @@ func TestADialogWhoseWaitIsGoneStillSaves(t *testing.T) {
 			t.Errorf("an answer that nothing waits for: err = %v", err)
 		}
 	})
+}
+
+// A thread's ask waits only for the window to say that it showed the dialog, or that the user has
+// it open already, which it leaves as it is. A window that does not say is unavailable, and the
+// dialog is not closed: the user may be at it by now, and its save runs as an ordinary run.
+func TestAThreadsAskIsAcknowledged(t *testing.T) {
+	thread := command.Context{}.ByAgent("s1")
+	for _, tt := range []struct {
+		name, answer string
+		want         func(t *testing.T, res command.Result, err error)
+	}{
+		{name: "shown", answer: "shown", want: func(t *testing.T, res command.Result, err error) {
+			if err != nil || !strings.Contains(res.Message, "opened the Add Project dialog in the app") {
+				t.Fatalf("%+v, %v: want it opened", res, err)
+			}
+		}},
+		{name: "open already", answer: "busy", want: func(t *testing.T, _ command.Result, err error) {
+			if errCode(err) != pageapi.TooMany || !strings.Contains(err.Error(), "the user has the Add Project dialog open already") {
+				t.Fatalf("err = %v, want too-many", err)
+			}
+		}},
+		{name: "no answer", want: func(t *testing.T, _ command.Result, err error) {
+			if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "may still open there") {
+				t.Fatalf("err = %v, want unavailable", err)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newDialogEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) {
+				if tt.answer != "" && p["ack"] == "true" {
+					_ = env.answer(p, tt.answer, "")
+				}
+			})
+			env.reg.SetDialogs(command.AppDialogs{Emitter: env.emitter, Waits: env.dialogs, AckWait: 50 * time.Millisecond})
+			res, err := env.reg.Invoke(t.Context(), thread, "project.add", map[string]string{"from": "github"}, command.Ask())
+			tt.want(t, res, err)
+			shown := <-env.shown
+			if shown.params["ack"] != "true" || shown.params["tab"] != "github" {
+				t.Fatalf("ShowView = %v, want the dialog on its tab, to acknowledge", shown)
+			}
+			select {
+			case v := <-env.shown:
+				t.Fatalf("ShowView %v after the ask: the dialog stays as it is", v)
+			default:
+			}
+			// Nothing waits for it now: the next ask finds the window free, and what the dialog
+			// says or saves later answers nobody.
+			if _, _, open := env.dialogs.Of(shown.params["id"]); open {
+				t.Fatal("the daemon still waits for the dialog")
+			}
+		})
+	}
+}
+
+// A caller that waits hears too-many when the window shows that dialog already, for the user.
+func TestAskWhileTheUserHasTheDialogOpen(t *testing.T) {
+	env := newDialogEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "busy", "") })
+	_, err := env.reg.Invoke(t.Context(), pageClick, "workspace.new", nil, command.Ask())
+	if errCode(err) != pageapi.TooMany {
+		t.Fatalf("err = %v, want too-many", err)
+	}
 }

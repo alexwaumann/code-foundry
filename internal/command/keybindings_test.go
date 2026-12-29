@@ -33,7 +33,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"settings.get", "settings.reset", "settings.set",
 		"skill.list", "skill.search",
 		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.report", "theme.restore", "theme.save",
-		"thread.agents", "thread.ask", "thread.pass-up", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.search", "thread.read", "thread.report", "thread.respond", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait", "thread.edit", "thread.move", "thread.visual.add",
+		"thread.agents", "thread.ask", "thread.pass-up", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.search", "thread.read", "thread.report", "thread.respond", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
 		"thread.new --like active", "thread.snooze --snoozed=false", "thread.unsubscribe --all --shells",
 		"usage.get", "diff.open", "file.open", "url.open", "view.find",
 		"workspace.edit", "workspace.list", "worktree.list", "file.apps",

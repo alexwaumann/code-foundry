@@ -381,37 +381,3 @@ func TestThreadOpenFocusUnknown(t *testing.T) {
 		}
 	}
 }
-
-// The palette's Run Thread In… (thread.move --pick) is offered in the window only for a thread
-// with somewhere else to run, the rule of the GUI's menus (threadRow.ts canRunElsewhere); one
-// without a project is offered its Move. The CLI is offered it for any thread, and the daemon
-// says why one cannot move.
-func TestMoveRowAvailability(t *testing.T) {
-	inView := command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}
-	withProject := inView
-	withProject.ActiveProjectID = "web"
-	inFolder := inView
-	inFolder.ActiveWorkspaceID = "w-1"
-	tests := []struct {
-		name    string
-		ctx     command.Context
-		current *v1.Thread
-		want    bool
-	}{
-		{"two projects", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"api", "web"}}, true},
-		{"a project and a workspace", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}, WorkspaceId: "w-1"}, true},
-		{"one project, no workspace", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, false},
-		{"a workspace without projects, in its folder", inFolder, &v1.Thread{WorkspaceId: "w-1"}, false},
-		{"no project: its Move", inView, &v1.Thread{}, true},
-		{"the CLI", command.Context{ActiveThreadID: "s5"}, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, true},
-		{"no thread", command.Context{Window: true, ActiveView: "pullrequests"}, nil, false},
-	}
-	for _, tt := range tests {
-		reg, b, _ := newLifecycleRegistry(t)
-		b.Current = tt.current
-		c, _ := reg.Get("thread.move")
-		if got := c.Rows[0].When(tt.ctx); got != tt.want {
-			t.Errorf("%s: offered = %v, want %v", tt.name, got, tt.want)
-		}
-	}
-}

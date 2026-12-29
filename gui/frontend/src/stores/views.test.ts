@@ -69,8 +69,9 @@ describe("showView", () => {
   it("\"project.add\" opens the Add Project dialog on Local folder, to stay where the window is", async () => {
     useAddProjectStore.setState({ open: false, tab: "github", stay: false });
     expect(showView("project.add")).toBe(true);
-    await Promise.resolve();
-    expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", stay: true });
+    await vi.waitFor(() => {
+      expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "local", stay: true });
+    });
   });
 
   it("\"project.add\" from a page's click opens on the tab asked, only in the window named, which answers the page", async () => {
@@ -94,6 +95,7 @@ describe("showView", () => {
     await vi.waitFor(() => {
       expect(useActionDialogStore.getState().editor).toEqual({ mode: "new", projectId: "r1", from: "projects", given: { name: "Lint", icon: "lint", onWorktreeCreate: true } });
     });
+    useActionDialogStore.setState({ editor: null });
     expect(showView("action.edit", { action: "a-1", project: "r1" })).toBe(true);
     await vi.waitFor(() => {
       expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects", given: {} });

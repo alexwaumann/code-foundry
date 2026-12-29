@@ -1,10 +1,12 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -48,13 +50,20 @@ type AppDialogs struct {
 	Viewed func(threadID string) bool
 	// Waits are the dialogs that a caller waits for, one per window.
 	Waits *windowdialog.Dialogs[DialogAnswer]
+	// AckWait is how long a thread's ask waits for the window to say that it showed the dialog.
+	// Zero: threadAckWait.
+	AckWait time.Duration
 }
 
 // DialogAnswer is how a dialog ended, in its window's answer: the result of the run of its
-// command, or the value that its Resolve takes.
+// command, or the value that its Resolve takes. Busy: the window shows that dialog already, for
+// the user, and leaves it as it is. Shown: the window opened it for a thread, which does not wait
+// for the user (dialogAck).
 type DialogAnswer struct {
 	Result *Result
 	Value  string
+	Busy   bool
+	Shown  bool
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -67,6 +76,14 @@ var DialogWords = windowdialog.Words{
 	Running:  "what the user started in the dialog was still running",
 	NotAsked: "no dialog of the app waits for that answer",
 }
+
+// dialogAck is the ShowView param of a thread's ask: the window answers at once that it showed the
+// dialog (shown) or that it shows it already (busy), and nobody waits for the user there.
+const dialogAck = "ack"
+
+// threadAckWait is how long a thread's ask waits for the window to say that it showed the dialog:
+// the window answers as the ShowView arrives, so this is only for a window that cannot.
+const threadAckWait = 10 * time.Second
 
 // ViewDialogClose is the ShowView that closes the dialog "id" in the "window": its caller went
 // before the user started anything there.
@@ -142,11 +159,51 @@ func (r *Registry) openDialog(ctx context.Context, c Command, uctx Context, args
 			return Result{}, Failed(pageapi.Errorf(pageapi.Unavailable,
 				"no app window shows this thread to open %s in: give its arguments, or tell the user what to do in the app", dlg.Name))
 		}
-		res := EmitTo(d.Emitter, showViewIntent(dlg.View, params)).CLIResult(uctx)
-		res.Message = "opened " + dlg.Name + " in the app; " + dlg.Shows + " shows what the user does there"
-		return res, nil
+		return r.ackDialog(ctx, c, params)
 	}
 	return r.waitDialog(ctx, c, uctx, params)
+}
+
+// ackDialog is a thread's ask: the window in front shows c's dialog and says so at once, and the
+// user's answer there goes to nobody. A dialog that the user has open already stays as it is.
+func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]string) (Result, error) {
+	d, dlg := r.appDialogs(), c.Dialog
+	if d.Waits == nil {
+		return Result{}, dialogError(dlg, windowdialog.ErrNoWindow)
+	}
+	wait := cmp.Or(d.AckWait, threadAckWait)
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	var shown string
+	params[dialogAck] = "true"
+	ans, err := d.Waits.AskFor(ctx, c.Name, func(id, window string) {
+		shown = id
+		params["id"], params["window"] = id, window
+		d.Emitter.Emit(showViewIntent(dlg.View, params))
+	})
+	switch {
+	case ctx.Err() != nil:
+		// The daemon forgets the id, and closes nothing: a slow window may show the dialog by
+		// now, with the user typing in it. Its late answer is refused quietly, and its save is an
+		// ordinary run (fromDialog).
+		if shown != "" {
+			d.Waits.Close(shown)
+		}
+		return Result{}, Failed(pageapi.Errorf(pageapi.Unavailable,
+			"the app did not answer within %v whether it showed %s: it may still open there", wait, dlg.Name))
+	case err != nil:
+		return Result{}, dialogError(dlg, err)
+	case ans.Value.Busy:
+		return Result{}, busyError(dlg)
+	case ans.Value.Shown:
+		return Result{Message: "opened " + dlg.Name + " in the app; " + dlg.Shows + " shows what the user does there"}, nil
+	}
+	return Result{}, Failed(fmt.Errorf("the app's window could not show %s", dlg.Name))
+}
+
+// busyError is the window's answer that the user has dlg open already, which it leaves as it is.
+func busyError(dlg *AppDialog) error {
+	return Failed(pageapi.Errorf(pageapi.TooMany, "the user has %s open already, which the app leaves as it is: ask again once they are done with it", dlg.Name))
 }
 
 // waitDialog has the window in front show c's dialog and waits for the user there.
@@ -174,6 +231,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		return Result{}, dialogError(dlg, err)
 	case ans.Cancelled:
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s", dlg.Name))
+	case ans.Value.Busy:
+		return Result{}, busyError(dlg)
 	case ans.Value.Result != nil:
 		return *ans.Value.Result, nil
 	case dlg.Resolve != nil && ans.Value.Value != "":
@@ -287,13 +346,14 @@ func (r *Registry) dialogAnswered() Command {
 		NoKeybinding: true,
 		Title:        "Answer the App's Dialog",
 		Description: "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), " +
-			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done).",
+			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
+			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
 		Category: "Window",
 		JSON:     NoJSON,
 		Args: []ArgSpec{
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
-			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "started", "stopped"}, Required: true, Description: "What became of the dialog"},
+			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
 			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
@@ -312,6 +372,10 @@ func (r *Registry) dialogAnswered() Command {
 				return Result{}, waits.Started(id, window, a.String("answer") == "started")
 			case "declined":
 				ans.Cancelled = true
+			case "busy":
+				ans.Value.Busy = true
+			case "shown":
+				ans.Value.Shown = true
 			default:
 				c, ok := r.Get(of)
 				if !ok || c.Dialog == nil || c.Dialog.Resolve == nil {

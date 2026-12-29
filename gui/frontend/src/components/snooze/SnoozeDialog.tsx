@@ -9,10 +9,16 @@ import { cn } from "@/lib/utils";
 import { saveThreadForLater, snoozeThread } from "@/stores/threadActions";
 import { saveThreadsForLater, snoozeThreads } from "@/stores/bulkThreadActions";
 import { useThreadsStore } from "@/stores/threads";
-import { closeSnoozeDialog, useSnoozeDialogStore } from "@/stores/snoozeDialog";
+import { closeSnoozeDialog, snoozeForAsk, useSnoozeDialogStore } from "@/stores/snoozeDialog";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
 const DEFAULT_TIME = `${String(SNOOZE_HOUR).padStart(2, "0")}:00`;
+
+/** The time input's value (HH:MM) of an instant, on the wall clock. */
+function clockOf(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 /**
  * The month calendar: prev / next month (not before this month), Sunday-first weeks with
@@ -115,8 +121,11 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
  */
 function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[] }) {
   const now = useNow(30_000);
-  const [day, setDay] = useState<Day>(() => addDays(dayOf(Date.now()), 1));
-  const [time, setTime] = useState(DEFAULT_TIME);
+  // A caller's ask may give the time it starts on (stores/snoozeDialog).
+  const given = useSnoozeDialogStore((s) => s.untilMs);
+  const asked = useSnoozeDialogStore((s) => s.asked !== null);
+  const [day, setDay] = useState<Day>(() => (given === null ? addDays(dayOf(Date.now()), 1) : dayOf(given)));
+  const [time, setTime] = useState(() => (given === null ? DEFAULT_TIME : clockOf(given)));
   const many = ids.length > 1;
   // A thread snoozed until an event has savedAtMs too, but is not saved for later.
   const saved = useThreadsStore((s) => (many ? ids : [threadId]).some((id) => (s.byId[id]?.savedAtMs ?? null) !== null && !s.byId[id]?.snoozeEvent));
@@ -125,6 +134,11 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
   const ready = untilMs !== null && untilMs > now;
   const submit = () => {
     if (!ready) return;
+    // A caller's ask hears the result: the dialog stays until it runs.
+    if (asked) {
+      void snoozeForAsk({ at: new Date(untilMs).toISOString() });
+      return;
+    }
     closeSnoozeDialog();
     void (many ? snoozeThreads(ids, untilMs) : snoozeThread(threadId, untilMs));
   };
@@ -170,6 +184,10 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
             className="mr-auto"
             data-testid="snooze-dialog-save"
             onClick={() => {
+              if (asked) {
+                void snoozeForAsk({ save: "true" });
+                return;
+              }
               closeSnoozeDialog();
               void (many ? saveThreadsForLater(ids) : saveThreadForLater(threadId));
             }}

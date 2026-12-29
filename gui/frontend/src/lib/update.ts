@@ -57,10 +57,10 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip that has dialog.answered and a dialog's own run (its dialog and window arguments),
-// which the window sends for a dialog that a call with ask opened (stores/askedDialog.ts): an older
-// daemon refuses both.
-export const OLDEST_DAEMON = "v0.30.0-tip.626";
+// The first tip whose dialog.answered takes busy and shown, which the window sends for a dialog that
+// a call with ask opened (stores/askedDialog.ts): an older daemon refuses them, and its caller waits
+// out its ten minutes for a dialog that the user already has open.
+export const OLDEST_DAEMON = "v0.30.0-tip.627";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("./projectsPage", () => ({ showWorkspacePage: vi.fn(), showProjectOnProjectsPage: vi.fn(() => true) }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
@@ -9,6 +10,7 @@ const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daem
 const { finishAddProject, openAddProject, selectAddedProject, useAddProjectStore } = await import("./addProject");
 const { showProjectOnProjectsPage } = await import("./projectsPage");
 const { useProjectsStore } = await import("./projects");
+const { openAsked } = await import("./askedDialog");
 
 beforeEach(() => {
   resetDaemon();
@@ -36,4 +38,27 @@ it("a refused answer to an Add Project ask is silent, and the project is shown",
   expect(notify).not.toHaveBeenCalled();
   expect(useAddProjectStore.getState()).toMatchObject({ open: false, asked: null });
   expect(showProjectOnProjectsPage).toHaveBeenCalledWith("web");
+});
+
+// An ask for a dialog that the window shows already leaves it as it is, with whatever the user put
+// in it, and tells the caller that it is busy; a thread's ask (ack) is told at once that it
+// opened, and nothing waits for it there.
+it.each([
+  ["a caller that waits", {}, false, [], { id: "d1", window: "w1" }],
+  ["the dialog open already", {}, true, ["busy"], undefined],
+  ["a thread's ask", { ack: "true" }, false, ["shown"], null],
+  ["a thread's ask, the dialog open already", { ack: "true" }, true, ["busy"], undefined],
+] as const)("%s", (_what, extra, open, answers, opened) => {
+  const open_ = vi.fn();
+  openAsked({ id: "d1", window: "w1", ...extra }, () => open, open_);
+  expect(invocationsOf("dialog.answered").map((i) => i.args.answer)).toEqual(answers);
+  if (opened === undefined) expect(open_).not.toHaveBeenCalled();
+  else expect(open_).toHaveBeenCalledWith(opened);
+});
+
+it("another window's ask is not this window's", () => {
+  const open = vi.fn();
+  openAsked({ id: "d1", window: "w2" }, () => false, open);
+  expect(open).not.toHaveBeenCalled();
+  expect(invocationsOf("dialog.answered")).toHaveLength(0);
 });

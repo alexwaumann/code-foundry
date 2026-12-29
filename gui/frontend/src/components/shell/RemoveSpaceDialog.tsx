@@ -7,7 +7,7 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
 import { useLayoutStore } from "@/stores/layout";
-import { closeRemoveSpaceDialog, useRemoveSpaceDialogStore } from "@/stores/removeSpaceDialog";
+import { closeRemoveSpaceDialog, finishRemoveSpaceDialog, useRemoveSpaceDialogStore } from "@/stores/removeSpaceDialog";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
 
 /** The user's own threads that are not archived (space.remove moves or archives these), joined for a narrow selector. */
@@ -21,15 +21,18 @@ function ownThreads(s: ThreadsData): string {
 const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
 
 /** The question's body: what closes, and what happens to the threads. */
-function Body({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
+function Body({ spaceId }: { spaceId: string }) {
   const order = useLayoutStore((s) => s.spaceOrder);
   const spaces = useLayoutStore((s) => s.spaces);
   const tabs = useLayoutStore((s) => Object.values(s.panes).reduce((n, p) => (p.spaceId === spaceId ? n + p.tabIds.length : n), 0));
   const own = useThreadsStore(ownThreads);
   const threads = useLayoutStore((s) => threadsOfSpace(own ? own.split("\n") : [], spaceId, s).length);
   const others = order.filter((id) => id !== spaceId);
-  const [kind, setKind] = useState<RemoveChoice["kind"]>("move");
-  const [to, setTo] = useState(() => defaultRemoveTarget(order, spaceId));
+  // A caller's ask may say where the threads go, or to archive them (stores/removeSpaceDialog).
+  const given = useRemoveSpaceDialogStore((s) => s.given);
+  const asked = useRemoveSpaceDialogStore((s) => s.asked);
+  const [kind, setKind] = useState<RemoveChoice["kind"]>(given.archive ? "archive" : "move");
+  const [to, setTo] = useState(() => (given.to && order.includes(given.to) && given.to !== spaceId ? given.to : defaultRemoveTarget(order, spaceId)));
   const [busy, setBusy] = useState(false);
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
   const ready = !busy && (threads === 0 || kind === "archive" || others.includes(to));
@@ -41,9 +44,9 @@ function Body({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
         if (!ready) return;
         setBusy(true);
         // With no thread in it, the threads have nowhere to go: the default target is passed and moves nothing.
-        void removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice).then((ok) => {
+        void removeSpace(spaceId, threads === 0 ? { kind: "move", to: to || (others[0] ?? "") } : choice, asked).then((ok) => {
           setBusy(false);
-          if (ok) onDone();
+          if (ok) finishRemoveSpaceDialog(asked);
         });
       }}
     >
@@ -127,7 +130,7 @@ export function RemoveSpaceDialog() {
       <DialogContent className="max-w-sm p-5" data-testid="remove-space-dialog" data-space-id={spaceId} onOpenAutoFocus={remember} onCloseAutoFocus={onCloseAutoFocus}>
         <DialogTitle className="truncate">Remove space “{name}”?</DialogTitle>
         <DialogDescription className="sr-only">Its tabs and panes close; its threads move to another space or are archived.</DialogDescription>
-        {spaceId && <Body key={seq} spaceId={spaceId} onDone={closeRemoveSpaceDialog} />}
+        {spaceId && <Body key={seq} spaceId={spaceId} />}
       </DialogContent>
     </Dialog>
   );
