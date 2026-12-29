@@ -1747,6 +1747,9 @@
         }
       }
     },
+    "pr.merge.pick": {
+      "internal": "window"
+    },
     "pr.open": {
       "noKeybinding": true,
       "args": {
@@ -1818,6 +1821,9 @@
           "internal": "window"
         }
       }
+    },
+    "pr.review.pick": {
+      "internal": "window"
     },
     "pr.reviewers": {
       "noKeybinding": true,

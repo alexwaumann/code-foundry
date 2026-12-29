@@ -16,7 +16,8 @@ import (
 
 // pickEnv is thread.goto, pr.goto and file.goto over one window in front, which does do with
 // each picker that a caller waits for. Thread s1 is "fix login" with a checkout at /w/shop and a
-// workspace folder at /w/store; the daemon knows acme/shop#12 as "Retry the upload".
+// workspace folder at /w/store; the daemon knows acme/shop#12 as Acme/Shop's "Retry the upload",
+// and cannot read any other pull request.
 func newPickEnv(t *testing.T, wait time.Duration, do func(env dialogEnv, view string, params map[string]string)) dialogEnv {
 	t.Helper()
 	env := dialogEnv{reg: newRegistry(), windows: &frontWindows{open: []string{"w1"}}, shown: make(chan shownView, 8)}
@@ -35,9 +36,10 @@ func newPickEnv(t *testing.T, wait time.Duration, do func(env dialogEnv, view st
 		},
 		GetErrs: map[string]error{"s-gone": errors.New("no thread s-gone")},
 	}
-	prs := &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{RepoSlug: "acme/shop", Number: 12, Title: "Retry the upload"}}}
+	// GitHub is out of reach: what the daemon has no record of cannot be read.
+	records := &commandtest.PullRequestRecords{PRs: map[string]*v1.PullRequest{"acme/shop#12": {RepoSlug: "Acme/Shop", Number: 12, Title: "Retry the upload"}}, Err: errors.New("github: connection refused")}
 	if err := errors.Join(
-		command.RegisterView(env.reg, command.ViewDeps{Emitter: window, Thread: threads, PullRequests: prs, Checkouts: threads}),
+		command.RegisterView(env.reg, command.ViewDeps{Emitter: window, Thread: threads, PullRequestRecords: records, Checkouts: threads}),
 		command.RegisterDialogAnswers(env.reg),
 	); err != nil {
 		t.Fatal(err)
@@ -58,7 +60,9 @@ func TestPickAnswersWithWhatTheUserPicked(t *testing.T) {
 		want             any
 	}{
 		{"thread.goto", command.ViewThreadGoto, "s1", pageapi.ThreadGotoResult{Thread: &pageapi.PickedThread{ID: "s1", Name: "fix login"}}},
-		{"pr.goto", command.ViewPullRequestGoto, "acme/shop#12", pageapi.PullRequestGotoResult{PullRequest: &pageapi.PickedPullRequest{Repo: "acme/shop", Number: 12, Title: "Retry the upload"}}},
+		{"pr.goto", command.ViewPullRequestGoto, "acme/shop#12", pageapi.PullRequestGotoResult{PullRequest: &pageapi.PickedPullRequest{Repo: "Acme/Shop", Number: 12, Title: "Retry the upload"}}},
+		// The user did pick: a pull request that the daemon cannot read is answered without its title.
+		{"pr.goto", command.ViewPullRequestGoto, "acme/shop#13", pageapi.PullRequestGotoResult{PullRequest: &pageapi.PickedPullRequest{Repo: "acme/shop", Number: 13}}},
 		{"file.goto", command.ViewFileGoto, "/w/shop/src/app.go", pageapi.FileGotoResult{File: &pageapi.PickedFile{Path: "/w/shop/src/app.go", Worktree: "/w/shop"}}},
 		{"file.goto", command.ViewFileGoto, "/w/store/notes.md", pageapi.FileGotoResult{File: &pageapi.PickedFile{Path: "/w/store/notes.md", Worktree: "/w/store"}}},
 	}
@@ -109,6 +113,7 @@ func TestPickRefusesWhatTheDaemonDoesNotHave(t *testing.T) {
 	tests := []struct{ cmd, value, want string }{
 		{"thread.goto", "s-gone", "no thread s-gone"},
 		{"pr.goto", "acme-shop", "owner/name#number"},
+		{"pr.goto", "acme shop#12", "owner/name#number"},
 		{"file.goto", "src/app.go", "absolute path"},
 		{"file.goto", "/etc/hosts", "is in none of the thread's checkouts"},
 		{"file.goto", "/w/shopping/a.go", "is in none of the thread's checkouts"},

@@ -28,6 +28,7 @@ const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh"
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
+const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
 
 /**
@@ -258,6 +259,25 @@ describe("a caller's ask (pr.merge with ask)", () => {
     await settle();
     expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #142 changed on GitHub/) as string }]);
   });
+
+  it("opened again for a later caller while the first one's merge runs: the later caller hears that an earlier try merged it, not declined", async () => {
+    await asked({});
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(cancel());
+    await settle();
+    act(() => {
+      presentAskedMerge({ repo: SLUG, number: "142", id: "d2", window: "w1" });
+    });
+    await settle();
+    release();
+    await settle();
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    // The first caller hears the merge itself, from the daemon: its run carried d1.
+    expect(merges()).toEqual([[expect.objectContaining({ dialog: "d1", window: "w1" }), true]]);
+    expect(answers()).toEqual([{ dialog: "d2", window: "w1", answer: "declined", value: "#142 was merged by an earlier try" }]);
+  });
 });
 
 describe("a merge that still runs", () => {
@@ -469,7 +489,42 @@ describe("the palette's Merge #142 (presentMerge)", () => {
     expect(useMergeDialogStore.getState().shown).toBe(false);
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "142" } })]), "p-1")]));
     expect(presentMerge()).toBe(true);
-    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null });
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 142 }, method: null, repick: true });
     resetLayout();
+  });
+});
+
+describe("Pick another", () => {
+  it("on a dialog the palette opened: it closes and the palette's pick comes back", async () => {
+    await open(142, { repick: true });
+    fireEvent.click(byTestId("pr-merge-dialog-pick"));
+    await settle();
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    expect(useGotoPickStore.getState().pick).toMatchObject({ kind: "pull request", purpose: "Merge a pull request", openOnly: true });
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "pullrequests" });
+    expect(merges()).toEqual([]);
+    act(() => {
+      useUiStore.getState().closePalette();
+    });
+  });
+
+  it("not on a caller's ask, nor on one opened for a pull request it named", async () => {
+    await open(142);
+    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
+    act(() => {
+      closeMergeDialog();
+    });
+    // A caller's ask, which the window shows while no other such dialog does.
+    act(() => {
+      presentAskedMerge({ repo: SLUG, number: "145", id: "d1", window: "w1" });
+    });
+    await settle();
+    expect(useMergeDialogStore.getState().open).toMatchObject({ pr: { number: 145 }, repick: false });
+    expect(queryTestId("pr-merge-dialog-pick")).toBeNull();
+    // Even when its opener asked for one: the caller waits for this pull request's answer.
+    act(() => {
+      openMergeDialog({ slug: SLUG, number: 142 }, { repick: true, asked: { id: "d2", window: "w1" } });
+    });
+    expect(useMergeDialogStore.getState().open?.repick).toBe(false);
   });
 });

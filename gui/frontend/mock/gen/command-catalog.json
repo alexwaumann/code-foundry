@@ -8476,6 +8476,16 @@
       ]
     },
     {
+      "name": "pr.merge.pick",
+      "title": "Merge Pull Request…",
+      "kind": "action",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "Pick a pull request to merge, this thread's and those ready to merge first, and open the merge dialog for it.",
+      "args": [],
+      "result": []
+    },
+    {
       "name": "pr.open",
       "title": "Open Pull Request",
       "kind": "action",
@@ -8669,6 +8679,16 @@
       "result": [
         "commitSha"
       ]
+    },
+    {
+      "name": "pr.review.pick",
+      "title": "Review Pull Request…",
+      "kind": "action",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "Pick a pull request to review, those that wait for your review and this thread's first, and open the review dialog for it.",
+      "args": [],
+      "result": []
     },
     {
       "name": "pr.reviewers",

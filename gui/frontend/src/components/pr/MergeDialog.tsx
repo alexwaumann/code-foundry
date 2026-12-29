@@ -14,8 +14,9 @@ import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from 
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { closeMergeDialog, confirmMerge, mergeRunning, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
 import { openPullRequestInPanel } from "@/stores/prPanel";
+import { pickToMerge } from "@/stores/prPick";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { PrDialogHeading } from "./PrDialogHeading";
+import { PickAnother, PrDialogHeading } from "./PrDialogHeading";
 
 /** The merge dialog's confirm: the merge button's success fill (SplitButton's tone). */
 const successButton = "bg-cf-success text-cf-success-foreground hover:bg-cf-success/90";
@@ -43,7 +44,7 @@ const short = (sha: string): string => sha.slice(0, 7);
  * offers instead, or what is worth knowing: said under the rows, and the confirm is off or
  * becomes Merge when ready. `moved` says the head moved since it opened. A refusal is said in
  * place. The confirm has the keyboard, and takes no press until `armed`: Enter merges, Escape
- * cancels.
+ * cancels. Opened by the palette, it has Pick another (`onPickAnother`) at the heading's right.
  */
 export function MergeDialog({
   prRef,
@@ -65,6 +66,7 @@ export function MergeDialog({
   confirmRef,
   onOpenPullRequest,
   onRetry,
+  onPickAnother,
   onOpenAutoFocus,
   onCloseAutoFocus,
   onConfirm,
@@ -90,6 +92,8 @@ export function MergeDialog({
   confirmRef?: React.Ref<HTMLButtonElement>;
   onOpenPullRequest: () => void;
   onRetry: () => void;
+  /** The palette opened it: Pick another goes back to its pick. */
+  onPickAnother?: (() => void) | undefined;
   onOpenAutoFocus?: (e: Event) => void;
   /** Where the keyboard goes as it closes: it has no trigger, so Radix would leave it on <body>. */
   onCloseAutoFocus?: (e: Event) => void;
@@ -114,6 +118,7 @@ export function MergeDialog({
           number={prRef.number}
           prTitle={pr?.title ?? ""}
           testId="pr-merge-dialog"
+          action={onPickAnother && <PickAnother onClick={onPickAnother} testId="pr-merge-dialog-pick" />}
         />
         {detail && pr && (
           <div className="mt-3 divide-y divide-cf-border rounded-lg border border-cf-border" data-testid="pr-merge-dialog-summary">
@@ -320,6 +325,14 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
         closeMergeDialog(shownRefusal);
         openPullRequestInPanel(ref);
       }}
+      onPickAnother={
+        open.repick
+          ? () => {
+              closeMergeDialog(shownRefusal);
+              pickToMerge();
+            }
+          : undefined
+      }
       onRetry={() => {
         if (detail === null) pullRequestDetailResource.invalidate(key);
         else void runCommandForResult("pr.get", { repo: ref.slug, number: String(ref.number), fresh: "true", select: "pullRequest.number" }, { quiet: true, expected: () => true });

@@ -243,6 +243,11 @@ it("a pick answers with the record of what the user picked, and only the user an
   const bad = pick("pr.goto", cli);
   await answer(await asked("pr.goto"), "done", "acme-shop");
   expect(await failure(bad)).toMatchObject({ kind: "invalid", message: expect.stringContaining("owner/name#number") as string });
+  // The user did pick: one that the world has no record of is answered without its title.
+  shown.length = 0;
+  const unread = pick("pr.goto", cli);
+  await answer(await asked("pr.goto"), "done", "acme/shop#13");
+  expect(json(await unread)).toEqual({ windows: 0, pullRequest: { repo: "acme/shop", number: 13, title: "" } });
 
   shown.length = 0;
   expect(await failure(pick("thread.goto", page))).toMatchObject({ kind: "unavailable", why: "gesture" });

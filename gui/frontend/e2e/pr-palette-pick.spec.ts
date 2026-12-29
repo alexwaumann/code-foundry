@@ -1,0 +1,75 @@
+import { expect, test, type Page } from "@playwright/test";
+import { invocations, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { openPrPageBeside } from "./prPages";
+
+/**
+ * The palette's Merge Pull Request… and Review Pull Request… (pr.merge.pick, pr.review.pick),
+ * only what needs the whole app: the daemon offers them with or without a pull request in front,
+ * after the row of the one in front; the pick opens in place of the palette that ran the command,
+ * its pick opens the dialog, and the dialog's Pick another brings the pick back with the keyboard
+ * in it. The groups, the reasons and the dialogs' Pick another are vitest
+ * (components/palette/PrPick.test.tsx, lib/pr/palettePick.test.ts, components/pr/*Dialog.test.tsx);
+ * the commands are Go's (internal/command/commands_view_pr_pick_test.go).
+ */
+
+const palette = (page: Page) => page.getByTestId("palette");
+const field = (page: Page) => page.getByTestId("goto-input");
+const verbRows = (page: Page, verb: string) => palette(page).locator(`[data-command="${verb}"], [data-command="${verb}.pick"]`);
+
+test.beforeEach(async () => {
+  await resetMock();
+});
+
+/** cmd+k and `typed`: the command list as the daemon gives it for what is in front. */
+async function commands(page: Page, typed: string): Promise<void> {
+  await page.keyboard.press("Meta+k");
+  await expect(palette(page)).toHaveAttribute("data-mode", "commands");
+  await page.keyboard.type(typed);
+}
+
+test("Merge Pull Request… with none in front: its pick, Enter on a dimmed row opens the dialog, and Pick another comes back to the pick", async ({ page }) => {
+  await openApp(page);
+  await commands(page, "merge");
+  await expect(verbRows(page, "pr.merge")).toHaveText([/^Merge Pull Request…/]);
+  await verbRows(page, "pr.merge").click();
+  await expect(palette(page)).toHaveAttribute("data-mode", "pullrequests");
+  await expect(page.getByTestId("goto-pick")).toHaveText("Merge a pull request");
+  await expect(page.getByTestId("goto-group").first()).toHaveText("Ready to merge");
+  await expect(field(page)).toBeFocused();
+  // #145 is a draft: dimmed, and picked all the same.
+  await page.keyboard.type("145");
+  const draft = page.getByTestId("goto-row").first();
+  await expect(draft).toHaveAttribute("data-key", "alexwaumann/code-foundry#145");
+  await expect(draft.locator("[data-dimmed]")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(palette(page)).toHaveCount(0);
+  const dialog = page.getByTestId("pr-merge-dialog");
+  await expect(page.getByTestId("pr-merge-dialog-repo")).toContainText("#145");
+  await expect(page.getByTestId("pr-merge-dialog-reason")).toHaveText(/draft/i);
+  await page.getByTestId("pr-merge-dialog-pick").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId("goto-pick")).toHaveText("Merge a pull request");
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(palette(page)).toHaveCount(0);
+  expect((await invocations()).filter((i) => i.name === "pr.merge")).toEqual([]);
+});
+
+test("with #142 in front, its row first and the pick after it; Review Pull Request… picks one waiting for the user's review", async ({ page }) => {
+  await threadsOpenAsTabs();
+  await openPrPageBeside(page, 142);
+  await commands(page, "merge");
+  await expect(verbRows(page, "pr.merge")).toHaveText([/^Merge #142 “.+”/, /^Merge Pull Request…/]);
+  await page.keyboard.press("Escape");
+  await expect(palette(page)).toHaveCount(0);
+  await commands(page, "review");
+  await expect(verbRows(page, "pr.review")).toHaveText([/^Review #142 “.+”/, /^Review Pull Request…/]);
+  await verbRows(page, "pr.review").nth(1).click();
+  await expect(page.getByTestId("goto-pick")).toHaveText("Review a pull request");
+  await expect(page.getByTestId("goto-group").first()).toHaveText("Waiting for your review");
+  const first = await page.getByTestId("goto-row").first().getAttribute("data-key");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pr-review-dialog")).toBeVisible();
+  await expect(page.getByTestId("pr-review-dialog-repo")).toContainText(`#${String(first?.split("#")[1])}`);
+  await expect(page.getByTestId("pr-review-dialog-pick")).toBeVisible();
+});

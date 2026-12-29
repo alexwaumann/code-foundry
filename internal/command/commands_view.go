@@ -48,6 +48,9 @@ type ViewDeps struct {
 	Projects ProjectLister
 	// PullRequests backs pr.open's check (internal/api's Gh).
 	PullRequests PullRequestChecksBackend
+	// PullRequestRecords has the repository and title of the pull request that pr.goto's picker
+	// answers with (internal/api's Gh). Nil: it answers with an empty title.
+	PullRequestRecords PullRequestRecords
 	// Browser opens a pull request on GitHub for pr.open --browser (internal/api's GitOps). Nil:
 	// that refuses.
 	Browser PullRequestBrowser
@@ -268,7 +271,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
 	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
-	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
+	return r.RegisterAll(append(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...), d.prPickCommands()...)...)
 }
 
 // SettingsSchemaReader is the settings schema: settings.open --page takes the pages it lists.

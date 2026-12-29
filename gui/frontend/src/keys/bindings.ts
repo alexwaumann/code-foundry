@@ -26,6 +26,7 @@ import { presentSearch } from "@/stores/threadSearch";
 import { presentGotoThread } from "@/stores/gotoThread";
 import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
 import { presentMerge } from "@/stores/mergeDialog";
+import { pickToMerge, pickToReview, presentPick } from "@/stores/prPick";
 import { presentReview } from "@/stores/reviewDialog";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
@@ -611,6 +612,10 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // palette's rows name ("Merge #142 …", "Review #142 …"); with none, the palette asks for the arguments.
   "pr.merge": () => presentMerge(),
   "pr.review": () => presentReview(),
+  // Window-local: Merge Pull Request… and Review Pull Request…, the palette's pick of any open
+  // pull request (stores/prPick.ts), then its dialog. Offered always, after the row in front.
+  "pr.merge.pick": () => presentPick(pickToMerge),
+  "pr.review.pick": () => presentPick(pickToReview),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

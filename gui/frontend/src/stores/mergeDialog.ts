@@ -13,13 +13,14 @@
  * that brings the same pull request leaves it. Closed while its merge runs, the dialog lets it
  * run, and a refusal that nothing shows then is toasted. A merge belongs to its pull request, not
  * to one opening: the dialog opened again for it meanwhile shows it running, sends no second one,
- * and takes its outcome.
+ * and takes its outcome; a later caller's ask there hears that an earlier try merged it
+ * (unavailable), since the user closed nothing.
  */
 import { create } from "zustand";
 import type { MergeMethodView } from "@/api/gh";
 import { mergeArgs } from "@/lib/pr/merge";
 import { notify } from "@/lib/notify";
-import { answerAsked, askedArgs, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
 import { prRefOf, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { registerOwnDialog } from "./confirm";
@@ -41,6 +42,8 @@ export interface MergeDialogOpen {
   seq: number;
   /** The caller's ask that waits for this opening; null for none, and once it is answered. */
   asked: AskedDialog | null;
+  /** The palette opened it: it has Pick another (stores/prPick.ts). Never for a caller's ask. */
+  repick: boolean;
 }
 
 interface MergeDialogState {
@@ -73,6 +76,8 @@ export interface MergeAsk {
   deleteBranch?: boolean;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
+  /** The palette opens it: it has Pick another. */
+  repick?: boolean;
 }
 
 /** Opens the merge dialog for pr, with what the caller gives (MergeAsk). An opening that it replaces answers its caller. */
@@ -81,7 +86,7 @@ export function openMergeDialog(pr: PrRef, opts: MergeAsk = {}): void {
   seq += 1;
   const head = opts.head ?? pullRequestDetail(pullRequestKey(pr.slug, pr.number))?.pullRequest.headSha ?? "";
   const asked = opts.asked ?? null;
-  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, deleteBranch: opts.deleteBranch ?? true, seq, asked }, shown: true, refusal: null });
+  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, deleteBranch: opts.deleteBranch ?? true, seq, asked, repick: asked === null && opts.repick === true }, shown: true, refusal: null });
   // The caller went before the user answered: the dialog closes, and nobody hears it.
   onAskedClose(asked, () => {
     const s = useMergeDialogStore.getState();
@@ -103,6 +108,14 @@ function settleAsk(refused: string | null): void {
   const open = s.open;
   if (!open?.asked || s.running[pullRequestKey(open.pr.slug, open.pr.number)]?.seq === open.seq) return;
   answerAsked(open.asked, refused === null ? "declined" : "refused", refused ?? undefined);
+  useMergeDialogStore.setState({ open: { ...open, asked: null } });
+}
+
+/** Answers the ask of the opening there, whose work an earlier try did: why, as unavailable (couldNotShow). */
+function overtaken(why: string): void {
+  const open = useMergeDialogStore.getState().open;
+  if (!open?.asked) return;
+  couldNotShow(open.asked, why);
   useMergeDialogStore.setState({ open: { ...open, asked: null } });
 }
 
@@ -136,12 +149,12 @@ export function setMergeDialogMethod(method: MergeMethodView): void {
 /**
  * The palette's Merge #142: the merge dialog for the pull request in front of the user (the
  * focused tab's, or the thread's one open pull request: stores/context.ts), which the row
- * names. false with none, so that the palette asks for the arguments.
+ * names, with Pick another. false with none, so that the palette asks for the arguments.
  */
 export function presentMerge(): boolean {
   const pr = prRefOf(getUiContext().activePullRequest ?? "");
   if (pr === null) return false;
-  openMergeDialog(pr);
+  openMergeDialog(pr, { repick: true });
   return true;
 }
 
@@ -202,6 +215,9 @@ export async function confirmMerge(method: MergeMethodView, deleteBranch: boolea
     notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
     // The daemon answered the caller with this run.
     if (mine && now.open && asked) useMergeDialogStore.setState({ open: { ...now.open, asked: null } });
+    // Opened again for a later caller, which watched this run: the user closed nothing, and it
+    // hears that an earlier try did the work (unavailable), not a no.
+    if (here && !mine) overtaken(auto ? `auto-merge of #${String(open.pr.number)} was turned on by an earlier try` : `#${String(open.pr.number)} was merged by an earlier try`);
     if (here) closeMergeDialog();
     return;
   }

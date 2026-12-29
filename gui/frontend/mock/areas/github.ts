@@ -139,6 +139,10 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: "", resultJson: toJsonString(GetBranchesPullRequestsResponseSchema, create(GetBranchesPullRequestsResponseSchema, res)) });
       },
     }),
+    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge or review.
+    ...["pr.merge.pick", "pr.review.pick"].map((name) =>
+      verb(name, { run: (ctx) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx) }),
+    ),
     verb("pr.merge", {
       // pullRequestInFront and inFrontTitle (commands_pr_merge.go): the palette row merges the pull request in front.
       callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",

@@ -165,10 +165,12 @@ export interface CommandArgNames {
   "pr.image": "number" | "repo" | "select" | "url";
   "pr.list": "branch" | "fresh" | "limit" | "query" | "relation" | "repo" | "select" | "state" | "watch";
   "pr.merge": "auto" | "delete-branch" | "dialog" | "head" | "method" | "number" | "repo" | "window";
+  "pr.merge.pick": never;
   "pr.open": "browser" | "focus" | "number" | "pane" | "repo" | "thread" | "worktree";
   "pr.request-review": "kind" | "login" | "number" | "repo" | "requested";
   "pr.revert": "number" | "repo";
   "pr.review": "body" | "dialog" | "head" | "number" | "repo" | "verdict" | "window";
+  "pr.review.pick": never;
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
   "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "repo" | "text" | "thread" | "window" | "worktree";
   "project.add": "from" | "path" | "repo";

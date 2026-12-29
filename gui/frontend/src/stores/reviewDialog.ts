@@ -14,11 +14,12 @@
  * refusal stays until the next try or until the pull request changes (reviewFacts). Closed while
  * its review is sent, the dialog lets it run, and a refusal that nothing shows then is toasted. A
  * review belongs to its pull request, not to one opening: the dialog opened again for it
- * meanwhile shows it sending, sends no second one, and takes its outcome.
+ * meanwhile shows it sending, sends no second one, and takes its outcome; a later caller's ask
+ * there hears that an earlier try sent it (unavailable), since the user closed nothing.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
-import { answerAsked, askedArgs, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, couldNotShow, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
 import { VERDICTS, type Verdict } from "@/lib/pr/review";
 import { prRefOf, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
@@ -43,6 +44,8 @@ export interface ReviewDialogOpen {
   seq: number;
   /** The caller's ask that waits for this opening; null for none, and once it is answered. */
   asked: AskedDialog | null;
+  /** The palette opened it: it has Pick another (stores/prPick.ts). Never for a caller's ask. */
+  repick: boolean;
 }
 
 interface ReviewDialogState {
@@ -81,6 +84,8 @@ export interface ReviewAsk {
   body?: string;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
+  /** The palette opens it: it has Pick another. */
+  repick?: boolean;
 }
 
 /**
@@ -100,7 +105,7 @@ export function openReviewDialog(pr: PrRef, opts: ReviewAsk = {}): void {
     const mine = was.text.trim() !== "";
     const text = mine ? was.text : (opts.body ?? was.text);
     const verdict = (mine ? was.verdict : null) ?? opts.verdict ?? null;
-    return { open: { pr, head, seq, asked }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text } } };
+    return { open: { pr, head, seq, asked, repick: asked === null && opts.repick === true }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text } } };
   });
   // The caller went before the user answered: the dialog closes, the draft stays, and nobody hears it.
   onAskedClose(asked, () => {
@@ -123,6 +128,14 @@ function settleAsk(refused: string | null): void {
   const open = s.open;
   if (!open?.asked || s.running[pullRequestKey(open.pr.slug, open.pr.number)]?.seq === open.seq) return;
   answerAsked(open.asked, refused === null ? "declined" : "refused", refused ?? undefined);
+  useReviewDialogStore.setState({ open: { ...open, asked: null } });
+}
+
+/** Answers the ask of the opening there, whose work an earlier try did: why, as unavailable (couldNotShow). */
+function overtaken(why: string): void {
+  const open = useReviewDialogStore.getState().open;
+  if (!open?.asked) return;
+  couldNotShow(open.asked, why);
   useReviewDialogStore.setState({ open: { ...open, asked: null } });
 }
 
@@ -166,12 +179,12 @@ function clearReviewDraft(ref: PrRef, sent: string): boolean {
 /**
  * The palette's Review #142: the review dialog for the pull request in front of the user (the
  * focused tab's, or the thread's one open pull request: stores/context.ts), which the row
- * names. false with none, so that the palette asks for the arguments.
+ * names, with Pick another. false with none, so that the palette asks for the arguments.
  */
 export function presentReview(): boolean {
   const pr = prRefOf(getUiContext().activePullRequest ?? "");
   if (pr === null) return false;
-  openReviewDialog(pr);
+  openReviewDialog(pr, { repick: true });
   return true;
 }
 
@@ -229,7 +242,10 @@ export async function confirmReview(verdict: Verdict, text: string, head: string
     notify({ level: "success", title: res.message || `Reviewed #${String(open.pr.number)}` });
     // The daemon answered the caller with this run.
     if (mine && now.open && asked) useReviewDialogStore.setState({ open: { ...now.open, asked: null } });
-    // Opened again and written on while it was sent, the dialog stays with what is new.
+    // Opened again and written on while it was sent, the dialog stays with what is new. Opened
+    // again for a later caller and not written on, the user closed nothing: it hears that an
+    // earlier try sent the review (unavailable), not a no.
+    if (here && cleared && !mine) overtaken(`#${String(open.pr.number)} was reviewed by an earlier try`);
     if (here && cleared) closeReviewDialog();
     return;
   }

@@ -28,9 +28,13 @@ export interface GotoPick {
   pick: (value: string) => void;
   /** The palette closed with no pick. */
   cancel: () => void;
-  /** Go to Pull Request only: its sections, and why a pull request is dimmed ("" when it is not). */
+  /** What the chip says the pick is for ("Merge a pull request"), in place of "Pick a …". */
+  purpose?: string;
+  /** Go to Pull Request only: its sections, and why a pull request is dimmed ("" when it is not), for the viewer (their login, "" unknown). */
   sections?: PullRequestSections;
-  reason?: (k: KnownPr) => string;
+  reason?: (k: KnownPr, viewer: string) => string;
+  /** Go to Pull Request only: no merged or closed pull request (lib/pr/palettePick stillOpen). */
+  openOnly?: boolean;
 }
 
 export const useGotoPickStore = create<{ pick: GotoPick | null }>()(() => ({ pick: null }));
@@ -66,11 +70,18 @@ export function pickRow(value: string): void {
   useUiStore.getState().closePalette(true);
 }
 
+/** What the window's own pick of a pull request gives Go to Pull Request (GotoPick's), and what it does with the pick. */
+export interface PullRequestPick extends Pick<GotoPick, "purpose" | "sections" | "reason" | "openOnly"> {
+  caller?: string;
+  onPick: (pr: { slug: string; number: number }) => void;
+  onCancel?: () => void;
+}
+
 /**
  * The window's own pick of a pull request in Go to Pull Request, with sections and reasons, such
  * as the palette's Merge: `onPick` gets the one picked, which the window then acts on itself.
  */
-export function pickPullRequest(o: { caller?: string; sections?: PullRequestSections; reason?: (k: KnownPr) => string; onPick: (pr: { slug: string; number: number }) => void; onCancel?: () => void }): void {
+export function pickPullRequest(o: PullRequestPick): void {
   startPick(
     {
       kind: "pull request",
@@ -80,8 +91,10 @@ export function pickPullRequest(o: { caller?: string; sections?: PullRequestSect
         o.onPick({ slug: value.slice(0, at), number: Number(value.slice(at + 1)) });
       },
       cancel: () => o.onCancel?.(),
+      ...(o.purpose && { purpose: o.purpose }),
       ...(o.sections && { sections: o.sections }),
       ...(o.reason && { reason: o.reason }),
+      ...(o.openOnly && { openOnly: true }),
     },
     () => {
       useUiStore.getState().openPullRequestsPalette();

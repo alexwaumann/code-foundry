@@ -36,6 +36,7 @@ import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openRemoveSpaceDialog, useRemoveSpaceDialogStore } from "./removeSpaceDialog";
 import { presentAskedMerge } from "./mergeDialog";
 import { presentAskedReview } from "./reviewDialog";
+import { pickToMerge, pickToReview, presentPick } from "./prPick";
 import { isActingWindow } from "./windowFocus";
 import { previewTheme, resetThemePicker, setPickerQuery, setPickerSlot, useThemePickerStore, whenTheme, type ThemeSlot } from "./themePicker";
 import { afterLeavingEditor, editorBack, editorDirty, leaveEditor, startEditing, stopEditing, syncFromDisk, useThemeEditorStore } from "./themeEditor";
@@ -296,6 +297,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // pr.review with ask: the app's review dialog for the pull request the call names.
       presentAskedReview(params);
       return true;
+    case "pr.merge.pick":
+      // The window's own, which its presenter shows without a round trip.
+      return presentPick(pickToMerge);
+    case "pr.review.pick":
+      return presentPick(pickToReview);
     case "space.remove": {
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
       const spaceId = params?.space ?? "";
