@@ -254,11 +254,12 @@ calls the same action with the answers. No view needs another plugin's.
 **`ask` opens the app's dialog for an action (settled; built for the rows below that say `ask`).** It is written like `yes`, on
 every action that has a dialog (`dialog` in `command.list`), and there is no second way: without it nothing opens, and what is
 left out is the error it always was. What else the call gives is filled in, and what is left out is not an error, since the
-dialog asks for it. The call waits, and answers with what the action answers, or `declined` when the user closed the dialog.
+dialog asks for it; an argument that the dialog has no field for is refused. The call waits, and answers with what the action answers, or `declined` when the user closed the dialog.
 If the work that the user started there outlasts the call, the call ends as `running` and names the read that shows the
 end; if the user has not answered by then, as `timeout`, and the dialog stays for them. A second call while one is up is
 `too-many`, and so is a call while the user has that dialog open already, which the app leaves as it is: what the user put
-in it is never lost to a caller. With no window open it is `unavailable`. It takes the place of the calls that opened a dialog when an
+in it is never lost to a caller. With no window open it is `unavailable`, and so is a dialog that the window could not
+show, with its reason (the window declines with a `value`): `declined` is only ever the user's. It takes the place of the calls that opened a dialog when an
 argument was missing, and of `pick` on `thread.move`, `thread.pr.link` and `pr.task`. The window, the user's own terminal,
 a plugin's view and a trusted page can use it; a page only from a click or key, so that no dialog comes over what the
 user does. A thread opens only `project.add` and `project.publish`, in a window that shows it, and does not wait: the window

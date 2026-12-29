@@ -73,7 +73,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				"name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). " +
 				"With --ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, " +
 				"and the call answers with the workspace once it is saved.",
-			Dialog:   &AppDialog{View: ViewWorkspaceNew, Name: "the New Workspace dialog", Shows: "workspace.list"},
+			Dialog:   newWorkspaceDialog(),
 			Category: "Workspace",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Description: "Workspace name (with only root: default the folder's name)"},
@@ -314,4 +314,16 @@ func describeWorkspace(w pageapi.WorkspaceSummary, name func(string) string) str
 		}
 	}
 	return s + ", folder " + w.ManagedDir
+}
+
+// newWorkspaceDialog is workspace.new's dialog, which asks for the name and the projects.
+func newWorkspaceDialog() *AppDialog {
+	dlg := &AppDialog{View: ViewWorkspaceNew, Name: "the New Workspace dialog", Shows: "workspace.list"}
+	dlg.Params = func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+		if err := notInDialog(a, dlg, "root", "primary"); err != nil {
+			return nil, err
+		}
+		return givenParams(a, map[string]string{}, "name", "projects"), nil
+	}
+	return dlg
 }

@@ -1013,6 +1013,7 @@ export class MockActions {
       name: "the action editor",
       shows: "action.list",
       params: (_w, call, values) => {
+        if (values.position !== undefined && (call.given?.has("position") ?? true)) throw new CommandError("invalid", 'argument "position": the action editor does not ask for position: give it without ask');
         const a = this.find(call, values);
         return given(values, call, { action: a.id, project: a.projectId });
       },

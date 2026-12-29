@@ -5,6 +5,7 @@
  */
 import { create } from "zustand";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
+import { useLayoutStore } from "./layout";
 
 interface RemoveSpaceDialogState {
   /** The space asked about; "" when the dialog is closed. */
@@ -25,8 +26,12 @@ export interface RemoveSpaceGiven {
 
 export const useRemoveSpaceDialogStore = create<RemoveSpaceDialogState>()(() => ({ spaceId: "", seq: 0, given: {}, asked: null }));
 
-/** Opens the dialog for a space, after the menu that asked has closed and handed back the focus. */
-export function openRemoveSpaceDialog(spaceId: string, { asked = null, ...given }: RemoveSpaceGiven & { asked?: AskedDialog | null } = {}): void {
+/**
+ * Opens the dialog for a space, after the menu that asked has closed and handed back the focus.
+ * False for a space that the window's layout does not have.
+ */
+export function openRemoveSpaceDialog(spaceId: string, { asked = null, ...given }: RemoveSpaceGiven & { asked?: AskedDialog | null } = {}): boolean {
+  if (!useLayoutStore.getState().spaces[spaceId]) return false;
   queueMicrotask(() => {
     // An ask it was open for is answered: the user opened it for something else.
     declineRemoveSpaceAsk();
@@ -35,6 +40,7 @@ export function openRemoveSpaceDialog(spaceId: string, { asked = null, ...given 
       if (useRemoveSpaceDialogStore.getState().asked === asked) useRemoveSpaceDialogStore.setState({ spaceId: "", asked: null });
     });
   });
+  return true;
 }
 
 /** Closes the dialog: Cancel, Escape or a click outside, which a caller's ask hears as declined. */

@@ -1639,7 +1639,7 @@
       "kind": "action",
       "category": "Window",
       "internal": "window",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "args": [
         {
           "name": "dialog",
@@ -1672,7 +1672,7 @@
         {
           "name": "value",
           "type": "string",
-          "description": "With done: what the dialog made, as its command takes it",
+          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog",
           "values": []
         }
       ],

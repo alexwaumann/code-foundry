@@ -8,6 +8,8 @@ import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
 
 // This window's events stream, which a ShowView may name.
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
+vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
 
@@ -99,6 +101,23 @@ describe("showView", () => {
     expect(showView("action.edit", { action: "a-1", project: "r1" })).toBe(true);
     await vi.waitFor(() => {
       expect(useActionDialogStore.getState().editor).toEqual({ mode: "edit", actionId: "a-1", projectId: "r1", from: "projects", given: {} });
+    });
+  });
+
+  // A dialog that the window cannot show for a caller's ask says why, which the daemon tells the
+  // caller as unavailable: declined alone would say that the user closed it.
+  it.each([
+    ["thread.move", { thread: "s-nowhere" }, "the window does not list that thread yet"],
+    ["thread.snooze", { thread: "" }, "the call named no thread to snooze"],
+    ["space.remove", { space: "sp-nowhere" }, "the window does not have that space yet"],
+    ["project.publish", { project: "r-nowhere" }, "the window does not list that project yet"],
+    ["action.edit", { project: "r1" }, "the call named no project or action for the editor"],
+  ] as const)("%s that cannot show answers why", async (name, params, why) => {
+    resetDaemon();
+    useActionDialogStore.setState({ editor: null });
+    expect(showView(name, { ...params, id: "d1", window: "w1" })).toBe(true);
+    await vi.waitFor(() => {
+      expect(invocationsOf("dialog.answered").map((i) => i.args)).toEqual([{ dialog: "d1", window: "w1", answer: "declined", value: why }]);
     });
   });
 });

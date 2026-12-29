@@ -269,6 +269,9 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				"the action once it is saved.",
 			Dialog: &AppDialog{View: ViewActionEdit, Name: "the action editor", Shows: "action.list",
 				Params: func(ctx context.Context, c Context, a Args) (map[string]string, error) {
+					if a.Given("position") {
+						return nil, InvalidArg("position", "the action editor does not ask for position: give it without ask")
+					}
 					act, err := findAction(ctx, d, c, a)
 					if err != nil {
 						return nil, err

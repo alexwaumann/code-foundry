@@ -153,10 +153,22 @@ it("a thread's ask is acknowledged, and a dialog the user has open is left as it
   await answer(params, "busy");
   expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "too-many", message: expect.stringContaining("the user has the Add Project dialog open already") as string });
   shown.length = 0;
-  const waits = ask("workspace.new", click);
+  shown.length = 0;
+  let waits = ask("workspace.new", click);
   params = await asked("workspace.new");
   await answer(params, "busy");
   expect(await failure(waits)).toMatchObject({ why: "too-many" });
+  // A window that could not show it declines with why: unavailable, and not the user's no.
+  shown.length = 0;
+  call = ask("project.add", thread);
+  params = await asked("project.add");
+  await answer(params, "declined", "no room");
+  expect(await failure(call)).toMatchObject({ why: "unavailable", message: "the app's window could not show the Add Project dialog: no room" });
+  shown.length = 0;
+  waits = ask("workspace.new", click);
+  params = await asked("workspace.new");
+  await answer(params, "declined", "no room");
+  expect(await failure(waits)).toMatchObject({ why: "unavailable", message: "the app's window could not show the New Workspace dialog: no room" });
   watching.abort();
   stop();
 });
@@ -173,9 +185,16 @@ it("the Snooze dialog, the move picker and the Remove Space dialog", async () =>
   await invoke("thread.snooze", windowAt, { thread: id, at: new Date(Number(params.at)).toISOString(), dialog: params.id ?? "", window: "w1" });
   expect(json(await snooze)).toMatchObject({ done: [id] });
   expect(await failure(ask("thread.snooze", click, { thread: id, save: "true" }))).toMatchObject({ kind: "invalid" });
+  // The move picker opens only for a thread that the window offers one, and asks only where to.
+  const [movable = "", nowhere = ""] = [...world.threads.values()].filter((t) => t.archivedAt === null && !t.resident && t.id !== id).map((t) => t.id);
+  const plain = { workspaceId: "", projectIds: [], setup: null, pendingMove: null, transcriptMissing: false };
+  Object.assign(world.threads.get(movable) ?? {}, plain, { projectId: "" });
+  Object.assign(world.threads.get(nowhere) ?? {}, plain, { projectId: [...world.projects.keys()][0] ?? "" });
   shown.length = 0;
-  void ask("thread.move", click, { thread: id, project: "web" }).catch(() => undefined);
-  expect(await asked("thread.move")).toMatchObject({ thread: id, project: "web" });
+  void ask("thread.move", click, { thread: movable, project: "web" }).catch(() => undefined);
+  expect(await asked("thread.move")).toMatchObject({ thread: movable, project: "web" });
+  expect(await failure(ask("thread.move", click, { thread: movable, workspace: "w" }))).toMatchObject({ kind: "invalid" });
+  expect((await failure(ask("thread.move", click, { thread: nowhere }))).message).toContain("has nowhere else to run, so the app shows no move picker for it");
   stop();
   const second = fixture();
   if (second.world.layout.state().spaces.length < 2) second.world.layout.apply({ op: "new_space", name: "Two", switch: false });

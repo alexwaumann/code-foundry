@@ -42,22 +42,25 @@ it("a refused answer to an Add Project ask is silent, and the project is shown",
 
 // An ask for a dialog that the window shows already leaves it as it is, with whatever the user put
 // in it, and tells the caller that it is busy; a thread's ask (ack) is told at once that it
-// opened, and nothing waits for it there.
+// opened, and nothing waits for it there. A dialog that cannot open says why, which is no decline
+// of the user's: declined with a value.
 it.each([
-  ["a caller that waits", {}, false, [], { id: "d1", window: "w1" }],
-  ["the dialog open already", {}, true, ["busy"], undefined],
-  ["a thread's ask", { ack: "true" }, false, ["shown"], null],
-  ["a thread's ask, the dialog open already", { ack: "true" }, true, ["busy"], undefined],
-] as const)("%s", (_what, extra, open, answers, opened) => {
-  const open_ = vi.fn();
+  ["a caller that waits", {}, false, null, [], { id: "d1", window: "w1" }],
+  ["the dialog open already", {}, true, null, ["busy"], undefined],
+  ["a thread's ask", { ack: "true" }, false, null, ["shown"], null],
+  ["a thread's ask, the dialog open already", { ack: "true" }, true, null, ["busy"], undefined],
+  ["a caller that waits, the dialog cannot open", {}, false, "no such space", ["declined:no such space"], { id: "d1", window: "w1" }],
+  ["a thread's ask, the dialog cannot open", { ack: "true" }, false, "no such space", ["declined:no such space"], null],
+] as const)("%s", (_what, extra, open, why, answers, opened) => {
+  const open_ = vi.fn(() => why);
   openAsked({ id: "d1", window: "w1", ...extra }, () => open, open_);
-  expect(invocationsOf("dialog.answered").map((i) => i.args.answer)).toEqual(answers);
+  expect(invocationsOf("dialog.answered").map((i) => [i.args.answer, i.args.value].filter(Boolean).join(":"))).toEqual(answers);
   if (opened === undefined) expect(open_).not.toHaveBeenCalled();
   else expect(open_).toHaveBeenCalledWith(opened);
 });
 
 it("another window's ask is not this window's", () => {
-  const open = vi.fn();
+  const open = vi.fn(() => null);
   openAsked({ id: "d1", window: "w2" }, () => false, open);
   expect(open).not.toHaveBeenCalled();
   expect(invocationsOf("dialog.answered")).toHaveLength(0);

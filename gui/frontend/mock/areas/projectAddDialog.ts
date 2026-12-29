@@ -23,7 +23,11 @@ export function addProjectDialog(projectOut: ProjectOut): void {
     name: "the Add Project dialog",
     shows: "project.list",
     threads: true,
-    params: (_world, _call, values): Record<string, string> => {
+    params: (_world, call, values): Record<string, string> => {
+      // The dialog asks for the folder or the repository: a call that has one needs no ask.
+      for (const n of ["path", "repo"]) {
+        if (values[n] !== undefined && (call.given?.has(n) ?? true)) throw new CommandError("invalid", `argument "${n}": a call with ${n} adds it without the Add Project dialog: leave out ask`);
+      }
       const tab = ADD_PROJECT_TABS[values.from ?? ""] ?? "";
       return tab ? { tab } : {};
     },
