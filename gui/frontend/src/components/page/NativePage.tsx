@@ -76,6 +76,8 @@ function bounds(el: Element) {
 const layers = '[role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
 const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], ' + layers;
 const floating = '[data-page-input="cover"], [data-sonner-toast]';
+/** How long a hidden document waits before it lays its pages out, in place of an animation frame. */
+export const HIDDEN_LAYOUT_MS = 100;
 
 /**
  * The keyboard of a page is in another web view, which the shell's `activeElement` does not show: it
@@ -167,10 +169,14 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   const expanded = !!el.closest("[data-page-dialog]");
   const paneId = !expanded && pane && stand.paneId ? stand.paneId : "";
   let last = "";
-  let scheduled = 0;
+  let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let covers: Element[] = [];
   const layout = () => {
-    scheduled = 0;
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = 0;
+    timer = undefined;
     const next = Array.from(document.querySelectorAll(floating));
     for (const cover of covers) if (!next.includes(cover)) resize.unobserve(cover);
     for (const cover of next) if (!covers.includes(cover)) resize.observe(cover);
@@ -207,9 +213,24 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
     if (paneId && drawn) drawnIn(paneId, stand.id);
     if (!packet.blocked) settle();
   };
+  // A hidden document gets no animation frames, and a page in full screen hides the app's window
+  // (pageview_darwin.m). What covers the page meanwhile without a chord of the user's, a dialog a
+  // thread opens or a menu of the menu bar, still reaches the window, which then ends full screen.
   const schedule = () => {
-    if (!scheduled) scheduled = requestAnimationFrame(layout);
+    if (frame || timer !== undefined) return;
+    if (document.hidden) timer = setTimeout(layout, HIDDEN_LAYOUT_MS);
+    else frame = requestAnimationFrame(layout);
   };
+  // A frame asked for before the document was hidden would wait until it is shown again.
+  const onVisibility = () => {
+    if (!frame && timer === undefined) return;
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = 0;
+    timer = undefined;
+    schedule();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
   const resize = new ResizeObserver(schedule);
   resize.observe(el);
   // Coalesce streams of mutations (including text being written to a
@@ -226,7 +247,9 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   return {
     schedule,
     stop: () => {
-      cancelAnimationFrame(scheduled);
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
       unstand();
       changes.disconnect();
       resize.disconnect();

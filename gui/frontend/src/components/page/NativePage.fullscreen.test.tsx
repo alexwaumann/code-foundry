@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NativePage, WINDOWED_MS, type PageHandle } from "./NativePage";
+import { HIDDEN_LAYOUT_MS, NativePage, WINDOWED_MS, type PageHandle } from "./NativePage";
 
 /**
  * A page that has put an element in full screen hides the app's window: WebKit has moved it into a
@@ -109,5 +109,64 @@ describe("what a page's message shows in the app, with the page in full screen",
     page.fullscreen(false);
     act(() => { vi.advanceTimersByTime(WINDOWED_MS); });
     expect(ran).toEqual([]);
+  });
+});
+
+describe("what covers a page in full screen without a chord of the user's", () => {
+  /** The app's window behind the page's full screen: its document is hidden and gets no animation frames. */
+  function hide(hidden: boolean) {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  }
+  const frames: FrameRequestCallback[] = [];
+  beforeEach(() => {
+    frames.length = 0;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", (n: number) => { frames[n - 1] = () => {}; });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(document, "hidden");
+    for (const box of document.querySelectorAll("[data-page-input]")) box.remove();
+  });
+  const blockedLayouts = () => messages.filter((m) => m.type === "layout" && m.blocked === true).length;
+  /** A dialog that a thread or the menu bar opened: no key went through the page for it. */
+  const dialog = async () => {
+    const box = document.body.appendChild(document.createElement("div"));
+    box.setAttribute("data-page-input", "block");
+    await act(async () => { await Promise.resolve(); });
+  };
+
+  it("reaches the window on a timer, which then ends the full screen as for any cover", async () => {
+    const page = mount(() => {});
+    page.fullscreen(true);
+    hide(true);
+    await dialog();
+    expect(blockedLayouts()).toBe(0);
+    act(() => { vi.advanceTimersByTime(HIDDEN_LAYOUT_MS); });
+    expect(blockedLayouts()).toBe(1);
+    expect(frames).toHaveLength(0);
+  });
+
+  it("does not wait for a frame asked for just before the window was hidden", async () => {
+    const page = mount(() => {});
+    page.fullscreen(true);
+    await dialog();
+    expect(frames).toHaveLength(1);
+    hide(true);
+    act(() => { vi.advanceTimersByTime(HIDDEN_LAYOUT_MS); });
+    expect(blockedLayouts()).toBe(1);
+  });
+
+  it("goes back to frames once the window is shown again", async () => {
+    const page = mount(() => {});
+    page.fullscreen(true);
+    hide(true);
+    hide(false);
+    await dialog();
+    act(() => { vi.advanceTimersByTime(HIDDEN_LAYOUT_MS); });
+    expect(blockedLayouts()).toBe(0);
+    act(() => { frames.at(-1)?.(0); });
+    expect(blockedLayouts()).toBe(1);
   });
 });
