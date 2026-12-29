@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import { notify, type Notice, type NoticeLevel } from "@/lib/notify";
 import { invalidateOnTransportError, isTransportError } from "@/api/endpoint";
-import { actOnSurface, isFileNotShown, watchSurface, type PluginPage, type PluginStateView, type SurfacePhaseView, type SurfaceRefView, type SurfaceUpdateView, type ToastLevel } from "@/api/plugin";
+import { actOnSurface, isFileNeverShown, isFileNotShown, watchSurface, type PluginPage, type PluginStateView, type SurfacePhaseView, type SurfaceRefView, type SurfaceUpdateView, type ToastLevel } from "@/api/plugin";
 import type { UiContextView } from "@/api/command";
 import { failed, pageFailure } from "@/api/pageFailure";
 import type { PageResult } from "@/pagelib/result";
@@ -30,6 +30,8 @@ export interface SurfaceEntry {
   error: string | null;
   /** The daemon refused it because the user has not shown the File tab's file to it (FileNotShown): the tab offers Show. */
   notShown: boolean;
+  /** The daemon refused it a file that pages may never read (FileNeverShown): the tab says so, with nothing to retry. */
+  neverShown: boolean;
   /** The stream broke off under a live page, and no page has come since, or one came while the
    * plugin's next run was still opening (`rejoined`) and that run is not live yet. The page stays on
    * screen until the daemon says that the plugin is not there to go on with it. */
@@ -65,7 +67,7 @@ export function watchKeyOf(panelKey: string, tabId: string): string {
 }
 
 export function emptyEntry(ref: Pick<SurfaceRefView, "plugin" | "surface">): SurfaceEntry {
-  return { plugin: ref.plugin, surface: ref.surface, instance: "", phase: "connecting", message: "", pluginState: "unknown", version: 0, page: null, error: null, notShown: false, away: false, rejoined: false, opened: { version: 0, preferencesId: undefined } };
+  return { plugin: ref.plugin, surface: ref.surface, instance: "", phase: "connecting", message: "", pluginState: "unknown", version: 0, page: null, error: null, notShown: false, neverShown: false, away: false, rejoined: false, opened: { version: 0, preferencesId: undefined } };
 }
 
 /**
@@ -108,15 +110,15 @@ function withPage(e: SurfaceEntry, { instance, version, page }: Extract<SurfaceU
   return {
     // A view that comes while its new run is still opening keeps the document on screen until the
     // run is live: without that the document went for a moment and came back without its watches.
-    ...e, instance: instance || e.instance, version, error: null, notShown: false, away: e.away && e.phase !== "live", rejoined: e.away && e.phase !== "live",
+    ...e, instance: instance || e.instance, version, error: null, notShown: false, neverShown: false, away: e.away && e.phase !== "live", rejoined: e.away && e.phase !== "live",
     page: kept && page?.bundle ? { ...page, bundle: { ...page.bundle, assets: kept.assets, packageSession: kept.packageSession, backgroundOwner: kept.backgroundOwner } } : page,
     opened: { version: kept ? e.opened.version : version, preferencesId: was && (sameRun || kept) ? e.opened.preferencesId : page?.preferencesId },
   };
 }
 
 /** An entry whose stream broke off or was refused (`message`), and whether that was for a file not shown. Pure. */
-function withoutStream(e: SurfaceEntry, message: string, refused: boolean, notShown = false): SurfaceEntry {
-  return { ...e, error: message, notShown, away: !refused && (e.away || (e.phase === "live" && e.error === null && e.page !== null)), rejoined: false };
+function withoutStream(e: SurfaceEntry, message: string, refused: boolean, notShown = false, neverShown = false): SurfaceEntry {
+  return { ...e, error: message, notShown, neverShown, away: !refused && (e.away || (e.phase === "live" && e.error === null && e.page !== null)), rejoined: false };
 }
 
 /** What a surface is on its way through when its plugin starts with the daemon. */
@@ -131,7 +133,7 @@ export function applySurfaceUpdate(e: SurfaceEntry, u: SurfaceUpdateView): Surfa
       // The target is another instance now, as a file is when its project is removed: what the
       // old one drew is not a page of it.
       const moved = e.instance !== "" && u.instance !== "" && u.instance !== e.instance;
-      return { ...e, ...(moved && { version: 0, page: null }), instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null, notShown: false, away: e.away && !moved && starting(u) && !(e.rejoined && u.phase === "live"), rejoined: e.rejoined && !moved && starting(u) && u.phase !== "live" };
+      return { ...e, ...(moved && { version: 0, page: null }), instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null, notShown: false, neverShown: false, away: e.away && !moved && starting(u) && !(e.rejoined && u.phase === "live"), rejoined: e.rejoined && !moved && starting(u) && u.phase !== "live" };
     }
     case "view":
       return withPage(e, u);
@@ -185,7 +187,7 @@ export function startSurfaceWatch(watchKey: string, ref: SurfaceRefView): () => 
     },
     onError: (err) => {
       invalidateOnTransportError(err);
-      setEntry(watchKey, (e) => withoutStream(e, errorMessage(err), !isTransportError(err) && !isAbort(err), isFileNotShown(err)));
+      setEntry(watchKey, (e) => withoutStream(e, errorMessage(err), !isTransportError(err) && !isAbort(err), isFileNotShown(err), isFileNeverShown(err)));
     },
   });
   return () => {

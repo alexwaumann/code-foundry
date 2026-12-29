@@ -185,10 +185,10 @@ func TestAShownFileIsItsTabsAlone(t *testing.T) {
 	}{
 		{"not shown", e.secret, "t-1", plugin.ErrNotShown},
 		{"opened for no tab", e.secret, "", plugin.ErrNotShown},
-		{"never shown", e.never, "t-1", plugin.ErrFailedPrecondition},
+		{"never shown", e.never, "t-1", plugin.ErrNeverShown},
 	} {
 		_, _, err := e.m.WatchSurface(t.Context(), fileRef(c.path, c.tab))
-		if !errors.Is(err, c.want) || c.want != plugin.ErrNotShown && errors.Is(err, plugin.ErrNotShown) {
+		if !errors.Is(err, c.want) || !errors.Is(err, plugin.ErrFailedPrecondition) || c.want != plugin.ErrNotShown && errors.Is(err, plugin.ErrNotShown) || c.want != plugin.ErrNeverShown && errors.Is(err, plugin.ErrNeverShown) {
 			t.Errorf("%s: %v, want %v", c.name, err, c.want)
 		}
 	}

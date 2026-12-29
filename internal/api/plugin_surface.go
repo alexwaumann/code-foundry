@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/capability"
@@ -49,13 +50,23 @@ func windowTab(ctx context.Context, tab string) string {
 }
 
 // notShown is ce with the FileNotShown detail when err refuses a view of a File tab whose file
-// the user has not shown there: the window then draws its Show button.
+// the user has not shown there, and the window then draws its Show button; with the
+// FileNeverShown detail when the user may not show it, and the window says that it does not.
 func notShown(err error, ce error) error {
 	var out *connect.Error
-	if !errors.Is(err, plugin.ErrNotShown) || !errors.As(ce, &out) {
+	if !errors.As(ce, &out) {
 		return ce
 	}
-	if d, derr := connect.NewErrorDetail(&v1.FileNotShown{}); derr == nil {
+	var detail proto.Message
+	switch {
+	case errors.Is(err, plugin.ErrNotShown):
+		detail = &v1.FileNotShown{}
+	case errors.Is(err, plugin.ErrNeverShown):
+		detail = &v1.FileNeverShown{}
+	default:
+		return ce
+	}
+	if d, derr := connect.NewErrorDetail(detail); derr == nil {
 		out.AddDetail(d)
 	}
 	return out

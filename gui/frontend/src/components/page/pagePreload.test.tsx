@@ -31,7 +31,7 @@ function entry(surface: string, session = "pkg-1", over: Partial<SurfaceEntry> =
     page: { key: "ui/index.html", title: "Queue", html, actions: [], details: {}, preferencesId: "bind-secret",
       model: { secret: "the queue's model" },
       bundle: { entry: "ui/index.html", assets: { "lib/app.js": { mime: "text/javascript", data: "" } }, packageSession: session } },
-    error: null, notShown: false, away: false, opened: { version: 3, preferencesId: "bind-secret" }, ...over,
+    error: null, notShown: false, neverShown: false, away: false, opened: { version: 3, preferencesId: "bind-secret" }, ...over,
   } as SurfaceEntry;
 }
 

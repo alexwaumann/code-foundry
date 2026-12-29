@@ -5,6 +5,7 @@ import { isHtmlFile } from "@/components/code/fileKind";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { Opening } from "@/components/plugin/PluginSurface";
 import { Button } from "@/components/ui/button";
+import { openInEditor } from "@/components/viewer/fileActions";
 import { FileEmptyState } from "@/components/viewer/states";
 import { fileName, resolvePath } from "@/lib/filePath";
 import type { LocationChange, ViewLocation } from "@/pagelib/view";
@@ -74,7 +75,7 @@ function PageView({ tabId, target, held }: { tabId: string; target: FileTarget; 
     [panelKey, fileTabId, asked],
   );
   if (path === undefined) return hidden ? null : <Opening late />;
-  return <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location} keep={keep} notShownView={<NotShown tabId={tabId} path={path} />} />;
+  return <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location} keep={keep} notShownView={<NotShown tabId={tabId} path={path} />} neverShownView={<NeverShown path={path} />} />;
 }
 
 /** In place of the plugin's page of a file that pages may not read, until the user shows it the file in this tab. */
@@ -87,6 +88,20 @@ function NotShown({ tabId, path }: { tabId: string; path: string }) {
   return (
     <FileEmptyState icon={EyeOff} heading={fileName(path)} detail={<span className="break-normal">It may hold keys or tokens, so plugins see it only when you show it.</span>} testId="file-not-shown">
       <Button size="sm" disabled={asking} onClick={show}>Show</Button>
+    </FileEmptyState>
+  );
+}
+
+/**
+ * In place of the plugin's page of a file that pages may never read: it opens in the editor. It
+ * names neither what kept it from the page nor whether the file is there, which the tab does not
+ * show either, and has no Retry, which could not change that.
+ */
+function NeverShown({ path }: { path: string }) {
+  const open = () => { openInEditor({ project: "", dir: path.slice(0, path.lastIndexOf("/")) || "/", file: path }); };
+  return (
+    <FileEmptyState icon={EyeOff} heading={fileName(path)} detail={<span className="break-normal">Code Foundry does not show this file.</span>} testId="file-never-shown">
+      <Button size="sm" onClick={open}>Open in Editor</Button>
     </FileEmptyState>
   );
 }

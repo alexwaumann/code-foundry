@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { FileNotShownSchema } from "@/gen/codefoundry/v1/plugin_pb";
+import { FileNeverShownSchema, FileNotShownSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
@@ -23,6 +23,8 @@ import { pressPagePath, resetPressedPath } from "./pagePath";
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
 vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
+const openInEditor = vi.hoisted(() => vi.fn());
+vi.mock("@/components/viewer/fileActions", async (orig) => ({ ...(await orig<typeof import("@/components/viewer/fileActions")>()), openInEditor }));
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 vi.mock("./HtmlFile", () => ({
@@ -359,12 +361,26 @@ describe("the plugin's page", () => {
     expect(posts()).toHaveLength(sent);
   });
 
-  it("opens no page for a file that pages may not read", async () => {
-    surfaces.refusal = new ConnectError("pages may not read this file", Code.FailedPrecondition);
+  it("says that it does not show a file that pages may never read, which opens in the editor and has nothing to retry", async () => {
+    surfaces.refusal = new ConnectError("pages may not read this file", Code.FailedPrecondition, undefined, [{ desc: FileNeverShownSchema, value: {} }]);
+    openInEditor.mockReset();
     render(view({ ...file, path: ".env" }));
     await tick();
-    expect(screen.queryByTestId("file-not-shown")).toBeNull();
     expect(mounts()).toHaveLength(0);
+    expect(screen.queryByTestId("file-not-shown")).toBeNull();
+    // Neither the rule nor whether the file is there: the name, which the tab shows too, and no more.
+    expect(screen.getByTestId("file-never-shown").textContent).toBe(".envCode Foundry does not show this file.Open in Editor");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Editor" }));
+    expect(openInEditor).toHaveBeenCalledWith({ project: "", dir: "/w", file: "/w/.env" });
+  });
+
+  it("keeps Retry for a file whose page failed for another reason", async () => {
+    surfaces.refusal = new ConnectError("the daemon could not read its settings", Code.Internal);
+    render(view(file));
+    await tick();
+    expect(screen.queryByTestId("file-never-shown")).toBeNull();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 
   it("offers Show for a file that the user may show it, and opens the page in this tab once shown", async () => {

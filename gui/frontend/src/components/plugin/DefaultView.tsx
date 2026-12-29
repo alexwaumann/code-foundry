@@ -31,6 +31,9 @@ interface ViewProps {
   /** In place of the plugin's page while the daemon refuses it the tab's file, which the user has
    * not shown it (PluginSurfaceBody). Without it the app's own view shows then. */
   notShownView?: ReactNode;
+  /** In place of the plugin's page while the daemon refuses it the tab's file, which pages may never
+   * read (PluginSurfaceBody). Without it the app's own view shows then. */
+  neverShownView?: ReactNode;
   /** The app's own view, for a view that has no built-in, and until the plugins are known. */
   children?: ReactNode;
 }
@@ -64,7 +67,7 @@ function BuiltInBody({ view, panel, threadId, ...props }: ViewProps & { view: Pr
   return <ProvidedBody key={watchKey} view={view} panel={panel} watchKey={watchKey} threadId={threadId} {...props} builtIn={builtIn} />;
 }
 
-function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, location, keep, above, notShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
+function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, location, keep, above, notShownView, neverShownView, children, originalIsBuiltIn, builtIn }: ViewProps & { view: ProvidedView; panel: SurfaceManifest; watchKey: string; threadId: string; originalIsBuiltIn?: boolean; builtIn?: BuiltInPage }) {
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
   // The daemon reads a gallery's images from its tab when the watch opens: other images, another
@@ -80,6 +83,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, images, 
       originalIsBuiltIn={originalIsBuiltIn}
       builtIn={builtIn}
       notShownView={notShownView}
+      neverShownView={neverShownView}
       above={above}
       tabId={tabId}
       plugin={plugin}

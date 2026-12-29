@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { FileNotShownSchema, type SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { FileNeverShownSchema, FileNotShownSchema, type SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { fileMatcher } from "../src/api/fileGlobs";
 import { viewRoles } from "../src/api/viewRoles";
@@ -71,6 +71,8 @@ export interface TabView { tab: string; kind: string }
 
 /** plugin.ErrNotShown: the window draws Show in its place (the FileNotShown detail). */
 const notShown = () => new ConnectError("failed precondition: this file is shown to a plugin's view only when the user asks for it in its tab", Code.FailedPrecondition, undefined, [{ desc: FileNotShownSchema, value: {} }]);
+/** plugin.ErrNeverShown: the window says that it does not show the file (the FileNeverShown detail). */
+const neverShown = () => new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition, undefined, [{ desc: FileNeverShownSchema, value: {} }]);
 interface Placed { scope: string; context: PageContext }
 
 /** targetScopes (target.go): the scopes that take a target, by name. */
@@ -92,7 +94,7 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
     // openFile (file_grants.go): one that pages may not read opens in the tab where the user showed it.
     if (pageRefused(path)) {
       const grants = deps.fileGrants?.();
-      if (!grants?.showable(path)) throw new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition);
+      if (!grants?.showable(path)) throw neverShown();
       if (!shownIn?.tab || !grants.grant(shownIn.tab, shownIn.kind, path)) throw notShown();
     }
     const at = deps.checkout(path);
