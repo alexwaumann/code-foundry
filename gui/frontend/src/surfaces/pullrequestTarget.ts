@@ -31,6 +31,12 @@ export function pluginMenuTargetOf(ref: PrRef): PluginMenuTarget {
   return { kind: "pr", ref: `${ref.slug.toLowerCase()}#${String(ref.number)}` };
 }
 
+/** owner/name#123 (the context's activePullRequest) as a PrRef; null for anything else. */
+export function prRefOf(v: string): PrRef | null {
+  const i = v.lastIndexOf("#");
+  return i > 0 ? prRefOfTab({ params: { slug: v.slice(0, i), number: v.slice(i + 1) } }) : null;
+}
+
 /** The pull request a tab names, or null when its params are not one. */
 export function prRefOfTab(tab: Pick<Tab, "params">): PrRef | null {
   const slug = tab.params.slug ?? "";

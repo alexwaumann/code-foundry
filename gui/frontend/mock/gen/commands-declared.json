@@ -1789,6 +1789,9 @@
       }
     },
     "pr.review": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "head": {
           "required": true

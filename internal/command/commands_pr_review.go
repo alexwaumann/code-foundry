@@ -29,11 +29,15 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 			Name: "pr.review",
 			// Approves a pull request, or asks for changes, in the user's name.
 			AnswersForUser: true,
-			NoPalette:      true,
-			Title:          "Review Pull Request",
-			Description:    "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
-			Category:       "Pull Request",
-			JSON:           reflect.TypeFor[*pageapi.ReviewOutcome](),
+			// The palette's row reviews the pull request in front of the user ("Review #142
+			// “title”"): the window opens its review dialog for it, which runs this as the one
+			// question. With none in front, the row is not offered.
+			DynamicTitle: inFrontTitle(b, "Review"),
+			CallWhen:     pullRequestInFront,
+			Title:        "Review Pull Request",
+			Description:  "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
+			Category:     "Pull Request",
+			JSON:         reflect.TypeFor[*pageapi.ReviewOutcome](),
 			Args: []ArgSpec{slug, number,
 				{Name: "verdict", Type: Enum, Enum: []string{"approve", "request-changes", "comment"}, Required: true,
 					Description: "The review: approve, request-changes, or comment"},

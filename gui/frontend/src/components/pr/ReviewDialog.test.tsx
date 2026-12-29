@@ -1,0 +1,431 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PullRequestDetailView } from "@/api/gh";
+import type { Notice, NoticeId } from "@/lib/notify";
+
+const notify = vi.hoisted(() => vi.fn<(n: Notice) => NoticeId>());
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
+vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
+vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
+
+const { ReviewDialogHost } = await import("./ReviewDialog");
+const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+const { PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
+const { closeReviewDialog, openReviewDialog, presentReview, useReviewDialogStore } = await import("@/stores/reviewDialog");
+const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
+const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
+const { resetLayout } = await import("@/stores/layout");
+const { useThreadsStore } = await import("@/stores/threads");
+const { useUiStore } = await import("@/stores/ui");
+const { layoutOf, pane, seedLayout, space, tab } = await import("@/test/shellLayout");
+const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
+const { useSettingsStore } = await import("@/stores/settings");
+const { resetDictationForTests, useDictationStore } = await import("@/stores/dictation");
+
+/**
+ * The app's review dialog (stores/reviewDialog.ts), as the palette's Review #139 opens it, over
+ * the mock's pull requests (src/test/prWorld.ts): #139 is a teammate's and asks for the
+ * viewer's review, #142 is the viewer's own, #138 is merged. What it says of each is
+ * lib/pr/review.test.ts's; this checks what it shows, sends and does with the answer.
+ * e2e/review-dialog.spec.ts keeps the palette's row, Open diff and a real cmd+Enter.
+ */
+
+let world = seedPrWorld();
+
+const byTestId = (id: string) => screen.getByTestId(id);
+const queryTestId = (id: string) => screen.queryByTestId(id);
+const dialog = () => queryTestId("pr-review-dialog");
+const input = () => screen.getByTestId<HTMLTextAreaElement>("pr-review-dialog-input");
+const confirm = () => screen.getByTestId<HTMLButtonElement>("pr-review-dialog-confirm");
+const segment = (v: string) => byTestId(`pr-review-dialog-${v}`);
+const reviews = () => invocationsOf("pr.review").map((i) => [i.args, i.confirmed]);
+const notified = () => notify.mock.calls.map(([n]) => [n.level, n.title, n.description]);
+const pushed = "b".repeat(40);
+const HEAD_139 = "a139".padEnd(40, "0");
+
+/** Lets the daemon's answers and the detail's reads land. */
+async function settle(n = 3): Promise<void> {
+  for (let i = 0; i < n; i++) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+}
+
+/** The dialog for #number, read. */
+async function open(number: number, opts: Parameters<typeof openReviewDialog>[1] = {}): Promise<void> {
+  if (!document.querySelector("[data-review-host]")) render(<div data-review-host><ReviewDialogHost /></div>);
+  act(() => {
+    openReviewDialog({ slug: SLUG, number }, opts);
+  });
+  await settle();
+}
+
+const pushTo = (head: string) => (d: PullRequestDetailView) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: head } });
+
+/** A push or a merge GitHub reports while the dialog is open: the daemon's watch brings it. */
+async function change(number: number, f: (d: PullRequestDetailView) => PullRequestDetailView): Promise<void> {
+  world.update(number, f);
+  act(() => {
+    pullRequestDetailResource.invalidate(pullRequestKey(SLUG, number));
+  });
+  await settle();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  resetDaemon();
+  world = seedPrWorld();
+  daemon.commands = PR_COMMANDS;
+  notify.mockClear();
+  pullRequestDetailResource.store.setState({ entries: {} });
+  // The world's lists leave #139's head out; GitHub always has one, and the review is of it.
+  world.update(139, pushTo(HEAD_139));
+  useReviewDialogStore.setState({ open: null, shown: false, running: null, refusal: null, drafts: {} });
+});
+
+afterEach(() => {
+  act(() => {
+    closeReviewDialog();
+  });
+  cleanup();
+  useConfirmStore.setState({ pending: null });
+  vi.useRealTimers();
+});
+
+describe("the review dialog", () => {
+  it("#139, a teammate's: Review over owner/repo #N and its title, Comment | Approve | Request changes all on, Approve picked; the box has the keyboard", async () => {
+    await open(139);
+    expect(byTestId("pr-review-dialog-title").textContent).toBe("Review");
+    expect(byTestId("pr-review-dialog-repo").textContent).toBe(`${SLUG} #139`);
+    expect(byTestId("pr-review-dialog-pr-title").textContent).toBe("feat(thread): JSONL transcript discovery");
+    const radios = within(screen.getByRole("radiogroup", { name: "Verdict" })).getAllByRole("radio");
+    expect(radios.map((r) => [r.textContent, r.getAttribute("aria-checked"), r.hasAttribute("disabled")])).toEqual([
+      ["Comment", "false", false],
+      ["Approve", "true", false],
+      ["Request changes", "false", false],
+    ]);
+    expect(queryTestId("pr-review-dialog-own")).toBeNull();
+    expect(byTestId("pr-review-dialog-commit").textContent).toBe("Of commit a139000 on jsonl");
+    // Nothing to say of one that can be reviewed.
+    expect(queryTestId("pr-review-dialog-reason")).toBeNull();
+    expect(confirm().getAttribute("aria-label")).toBe("Approve #139");
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("#142, the viewer's own: Approve and Request changes are off, one line says why, and Comment is picked", async () => {
+    await open(142);
+    expect(segment("approve").hasAttribute("disabled")).toBe(true);
+    expect(segment("request-changes").hasAttribute("disabled")).toBe(true);
+    expect(segment("comment").getAttribute("aria-checked")).toBe("true");
+    expect(byTestId("pr-review-dialog-own").textContent).toBe("You can’t approve or request changes on your own pull request.");
+  });
+
+  it("switching the verdict keeps the text and changes the confirm", async () => {
+    await open(139);
+    fireEvent.change(input(), { target: { value: "Rename the flag." } });
+    fireEvent.click(segment("request-changes"));
+    expect(dialog()?.dataset.verdict).toBe("request-changes");
+    expect(input().value).toBe("Rename the flag.");
+    expect(confirm().textContent).toBe("Request changes");
+  });
+
+  it("Request changes and Comment wait for text (blank counts as none), by button and by cmd+Enter; Approve does not", async () => {
+    await open(139, { verdict: "request-changes" });
+    expect(confirm().disabled).toBe(true);
+    expect(byTestId("pr-review-dialog-hint").textContent).toBe("Say what should change");
+    fireEvent.change(input(), { target: { value: "   " } });
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await settle();
+    expect(reviews()).toEqual([]);
+    expect(confirm().disabled).toBe(true);
+    fireEvent.click(segment("comment"));
+    expect(byTestId("pr-review-dialog-hint").textContent).toBe("Write a comment");
+    fireEvent.click(segment("approve"));
+    expect(confirm().disabled).toBe(false);
+    expect(byTestId("pr-review-dialog-hint").textContent).toBe("⌘⏎ submit · esc cancel");
+  });
+
+  it("cmd+Enter (not Enter) sends pr.review, asked, of the commit it opened on; it closes, says what GitHub did and forgets the draft", async () => {
+    await open(139, { verdict: "request-changes" });
+    fireEvent.change(input(), { target: { value: "Rename it" } });
+    expect(fireEvent.keyDown(input(), { key: "Enter" })).toBe(true); // a newline
+    await settle();
+    expect(reviews()).toEqual([]);
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await settle();
+    expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "request-changes", head: HEAD_139, body: "Rename it" }, true]]);
+    expect(dialog()).toBeNull();
+    expect(notified()).toEqual([["success", "Requested changes on #139", undefined]]);
+    expect(useReviewDialogStore.getState().drafts).toEqual({});
+  });
+
+  it("Approve with no text sends no body; while it runs the confirm says so and a second press sends nothing", async () => {
+    await open(139);
+    const release = world.hold("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    expect(confirm().textContent).toBe("Approving…");
+    expect(confirm().disabled).toBe(true);
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    release();
+    await settle();
+    expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "approve", head: HEAD_139 }, true]]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("Escape and Cancel close it without sending, keeping the verdict and text for the next open", async () => {
+    await open(139);
+    fireEvent.click(segment("comment"));
+    fireEvent.change(input(), { target: { value: "Half a thought" } });
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(dialog()).toBeNull();
+    await open(139);
+    expect(input().value).toBe("Half a thought");
+    expect(segment("comment").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    expect(dialog()).toBeNull();
+    expect(reviews()).toEqual([]);
+  });
+
+  it("Open diff closes it, keeps the draft and opens the pull request's diff", async () => {
+    await open(139);
+    fireEvent.change(input(), { target: { value: "Looks right so far" } });
+    fireEvent.click(byTestId("pr-review-dialog-diff"));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(invocationsOf("diff.open").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139" }]);
+    await open(139);
+    expect(input().value).toBe("Looks right so far");
+  });
+
+  it("a guarded question waits while it is open, and shows once it closes", async () => {
+    await open(139);
+    let answered: boolean | null = null;
+    void requestConfirm({ title: "Run it?", message: "", confirmLabel: "Run", guarded: true }).then((v) => {
+      answered = v;
+    });
+    expect(useConfirmStore.getState().pending).toBeNull();
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    expect(useConfirmStore.getState().pending?.title).toBe("Run it?");
+    act(() => {
+      useConfirmStore.getState().pending?.resolve(false);
+    });
+    await settle();
+    expect(answered).toBe(false);
+  });
+});
+
+describe("what it cannot send", () => {
+  it("a push while it is open: a line says so, the confirm is off and the text stays; opened again, it reviews the new head", async () => {
+    await open(139, { verdict: "comment" });
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    await change(139, pushTo(pushed));
+    expect(byTestId("pr-review-dialog-reason").textContent).toBe(`New commits since this opened (a139000 → bbbbbbb): look at them, then open the review again`);
+    // The review would still be of the commit it opened on.
+    expect(byTestId("pr-review-dialog-commit").textContent).toBe("Of commit a139000 on jsonl");
+    expect(confirm().disabled).toBe(true);
+    expect(byTestId("pr-review-dialog-hint").textContent).toBe("");
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await settle();
+    expect(reviews()).toEqual([]);
+    expect(input().value).toBe("Nice");
+
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await open(139);
+    expect(queryTestId("pr-review-dialog-reason")).toBeNull();
+    expect(input().value).toBe("Nice");
+    fireEvent.click(confirm());
+    await settle();
+    expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "comment", head: pushed, body: "Nice" }, true]]);
+  });
+
+  it("a caller's head that is not the pull request's now is said at once", async () => {
+    await open(139, { head: "c".repeat(40) });
+    expect(byTestId("pr-review-dialog-reason").textContent).toBe(`New commits since this opened (ccccccc → a139000): look at them, then open the review again`);
+    expect(confirm().disabled).toBe(true);
+  });
+
+  it("#138, merged: a line says so and nothing can be sent", async () => {
+    await open(138);
+    expect(byTestId("pr-review-dialog-reason").textContent).toBe("It is merged already");
+    expect(confirm().disabled).toBe(true);
+  });
+
+  it("closed meanwhile: a line says so and nothing can be sent", async () => {
+    await open(139);
+    expect(confirm().disabled).toBe(false);
+    await change(139, (d) => ({ ...d, pullRequest: { ...d.pullRequest, state: "closed" } }));
+    expect(byTestId("pr-review-dialog-reason").textContent).toBe("It is closed: reopen it to review it");
+    expect(confirm().disabled).toBe(true);
+  });
+
+  it("a read that fails: says why, and Try again reads it again", async () => {
+    world.readErrors.set(pullRequestKey(SLUG, 139), new Error("github graphql: 502 Bad Gateway"));
+    await open(139);
+    expect(byTestId("pr-review-dialog-reason").textContent).toMatch(/^Could not load #139: .*502 Bad Gateway/);
+    expect(confirm().disabled).toBe(true);
+    world.readErrors.clear();
+    fireEvent.click(byTestId("pr-review-dialog-retry"));
+    await settle();
+    expect(queryTestId("pr-review-dialog-reason")).toBeNull();
+    expect(confirm().disabled).toBe(false);
+  });
+});
+
+describe("a refusal", () => {
+  it("said in place; the dialog and its text stay, and the next try clears it", async () => {
+    await open(139, { verdict: "comment" });
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    world.failNext.add("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    expect(byTestId("pr-review-dialog-error").textContent).toMatch(/^pull request #139: GitHub did not confirm the review/);
+    expect(byTestId("pr-review-dialog-error").getAttribute("role")).toBe("alert");
+    expect(input().value).toBe("Nice");
+    expect(confirm().disabled).toBe(false);
+    expect(notified()).toEqual([]);
+
+    // The keepalive's read: the same pull request.
+    await change(139, (d) => ({ ...d, fetchedAtMs: Date.now() }));
+    expect(queryTestId("pr-review-dialog-error")).not.toBeNull();
+
+    // The daemon gives the same text the first answer for a while; other text is another review.
+    fireEvent.change(input(), { target: { value: "Nice, thank you" } });
+    fireEvent.click(confirm());
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(reviews()).toHaveLength(2);
+  });
+
+  it("goes when the pull request changes", async () => {
+    await open(139);
+    world.failNext.add("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    expect(queryTestId("pr-review-dialog-error")).not.toBeNull();
+    await change(139, pushTo(pushed));
+    expect(queryTestId("pr-review-dialog-error")).toBeNull();
+  });
+
+  it("closed while its review is sent, the review runs on and its refusal is toasted; the draft stays", async () => {
+    await open(139, { verdict: "comment" });
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    world.failNext.add("pr.review");
+    const release = world.hold("pr.review");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await settle();
+    expect(dialog()).toBeNull();
+    release();
+    await settle();
+    expect(notified()).toEqual([["error", "Could not review #139", expect.stringMatching(/^pull request #139: GitHub did not confirm the review/)]]);
+    expect(useReviewDialogStore.getState().shown).toBe(false);
+    expect(useReviewDialogStore.getState().drafts[pullRequestKey(SLUG, 139)]).toEqual({ verdict: "comment", text: "Nice" });
+  });
+});
+
+describe("the draft", () => {
+  it("a verdict picked with no text is not kept: the next open starts on the dialog's own", async () => {
+    await open(139);
+    fireEvent.click(segment("request-changes"));
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await open(139);
+    expect(segment("approve").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("a caller's verdict wins over the draft's, and the text stays", async () => {
+    await open(139, { verdict: "comment" });
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    fireEvent.click(byTestId("pr-review-dialog-cancel"));
+    await open(139, { verdict: "approve" });
+    expect(segment("approve").getAttribute("aria-checked")).toBe("true");
+    expect(input().value).toBe("Nice");
+  });
+});
+
+describe("the palette's Review #139 (presentReview)", () => {
+  it("opens the dialog for the pull request in front (stores/context.ts); with none, the palette asks for the arguments", async () => {
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    useThreadsStore.setState({ byId: {}, order: [] });
+    expect(presentReview()).toBe(false);
+    expect(useReviewDialogStore.getState().shown).toBe(false);
+    await seedLayout(layoutOf([space(pane("p-1", [tab("t-pr", "pullrequest", "", { params: { slug: SLUG, number: "139" } })]), "p-1")]));
+    expect(presentReview()).toBe(true);
+    expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: SLUG, number: 139 } });
+    resetLayout();
+  });
+});
+
+describe("the review dialog's mic", () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true", "dictation.learn_corrections": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+  });
+
+  afterEach(() => {
+    resetDictationForTests();
+    fakeDictation.reset();
+    useSettingsStore.setState({ snapshot: null });
+  });
+
+  /** The dialog for #139 with real timers, once its pull request is read. */
+  async function show(): Promise<void> {
+    render(<ReviewDialogHost />);
+    act(() => {
+      openReviewDialog({ slug: SLUG, number: 139 }, { verdict: "comment" });
+    });
+    await vi.waitFor(() => {
+      expect(queryTestId("pr-review-dialog-pr-title")?.textContent).toBe("feat(thread): JSONL transcript discovery");
+    });
+  }
+
+  it("a phrase lands in its text after a space; Escape stops dictating before it cancels", async () => {
+    const snap = dictationSnap();
+    fakeDictation.publish(snap);
+    await show();
+    await vi.waitFor(() => {
+      expect(useDictationStore.getState().snapshot).toBe(snap);
+    });
+    const box = byTestId("pr-review-dialog");
+    fireEvent.change(input(), { target: { value: "Read it." } });
+    fireEvent.click(within(box).getByTestId("dictation-mic"));
+    await within(box).findByTestId("dictation-pill");
+    act(() => {
+      fakeDictation.phrase("Looks good to me.");
+    });
+    await vi.waitFor(() => {
+      expect(input().value).toBe("Read it. Looks good to me.");
+    });
+    fireEvent.keyDown(input(), { key: "Escape" });
+    await within(box).findByTestId("dictation-mic");
+    expect(fakeDictation.calls.at(-1)).toMatch(/^stop dict-\d+ false$/);
+    // Still open: the first Escape only stopped dictating.
+    expect(dialog()).not.toBeNull();
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(dialog()).toBeNull();
+  });
+
+  it("submitting hands over what the user corrected in the dictated text", async () => {
+    fakeDictation.publish(dictationSnap());
+    await show();
+    fireEvent.click(await screen.findByTestId("dictation-mic"));
+    await screen.findByTestId("dictation-pill");
+    act(() => {
+      fakeDictation.phrase("Ask Kovalchik.");
+    });
+    await vi.waitFor(() => {
+      expect(input().value).toBe("Ask Kovalchik.");
+    });
+    typeOver(input(), "Kovalchik", "Kowalczyk");
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await vi.waitFor(() => {
+      expect(fakeDictation.corrections).toEqual([{ written: "Ask Kovalchik.", edited: "Ask Kowalczyk." }]);
+    });
+    await vi.waitFor(() => {
+      expect(reviews()).toEqual([[{ repo: SLUG, number: "139", verdict: "comment", head: HEAD_139, body: "Ask Kowalczyk." }, true]]);
+    });
+  });
+});

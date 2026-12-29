@@ -177,6 +177,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.review", {
+      // pullRequestInFront and inFrontTitle (commands_pr_review.go): the palette row reviews the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: (ctx) => inFrontTitle(ctx, "Review", (slug, n) => d.knownTitle(slug, n)),
       run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const v = reviewVerdicts[a.verdict ?? ""];
