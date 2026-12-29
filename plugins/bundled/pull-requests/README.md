@@ -26,11 +26,12 @@ A text, repository or action filter counts only the rows you can inspect.
 The **⋯** menu at the top right contains **Refresh**, **Comment**, thread
 actions, links, and branch copy. **Plugins** lists the actions other
 plugins offer for the pull request, as the app's own menu does. Refresh fetches the latest details for
-the open PR. Use **Review** next to the merge status for a formal review.
-You can also tick tasks in the description. The Comment verdict inside Review submits a
-formal review. Preview Markdown, submit with ⌘Enter, or press Escape to
-keep your draft in this tab. Closing the tab discards both drafts.
-Review, Comment and merge options open across the window. If an account
+the open PR. Use **Review** next to the merge status for a formal review:
+it opens the app's review dialog, the one the palette's Review opens, for
+the commit this tab shows. That dialog keeps your unsent review for each
+pull request. You can also tick tasks in the description. **Comment**
+writes a comment: preview Markdown, submit with ⌘Enter, or press Escape to
+keep your draft in this tab. Closing the tab discards it. If an account
 or commit changes, check the context before resuming a draft. Use the
 microphone to dictate at the caret in a composer. A failed start keeps the question
 available for retry while the dialog remains open.
@@ -39,15 +40,15 @@ Use **+** under **Reviewers** to search by name, request a team
 by entering `org/team`, withdraw a pending request or ask again. The
 picker keeps the eight most recent reviewers per repository. When what it
 remembers grows past what a plugin may keep, the reviewers of the
-repositories used longest ago go first; merge methods stay longest.
+repositories used longest ago go first.
 
 Overview lists check results and merge requirements. Expand **All checks**
 for individual runs. Use **⋯** to convert to draft or close. Depending on your access and the current state,
 you can mark ready, reopen, merge, set or cancel auto-merge, or create
-a revert PR. Choosing a method makes it this plugin's default for the repository.
-**Delete remote branch** starts checked when eligible.
-Uncheck it to keep the branch. **Merge** in that dialog merges: it is the
-confirmation, so Code Foundry asks nothing more. The tab follows a successful revert to its pull request.
+a revert PR. **Merge…** and **Merge when ready…** open the app's merge
+dialog, the one the palette's Merge opens, for the commit this tab shows:
+it asks how to merge and whether the branch goes, and merges now or once
+GitHub's requirements pass, as the pull request allows by then. The tab follows a successful revert to its pull request.
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**

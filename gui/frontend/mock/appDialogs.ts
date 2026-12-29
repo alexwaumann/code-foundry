@@ -47,8 +47,12 @@ const pageGone = (d: MockAppDialog, why: string) =>
  * How a dialog ended: the result of the run of its command, the value of dialog.answered done, or
  * the user's no; or the window shows it already (busy), or opened it for a thread (shown).
  */
-/** declined with why: the window could not show the dialog, which is no act of the user's (couldNotShow). */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string } | { busy: true } | { shown: true } | { refused: Error };
+/**
+ * declined with why: the window could not show the dialog, which is no act of the user's
+ * (couldNotShow); with lastRefusal: the user closed it after its last run was refused, as it
+ * says. refused: the user answered a guarded dialog after its page went or changed.
+ */
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string; lastRefusal?: string } | { busy: true } | { shown: true } | { refused: Error };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -211,6 +215,8 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
     guards.delete(shown);
   }
   if ("refused" in ans) throw ans.refused;
+  // The caller hears what the user saw last: still the user's no, with its reason.
+  if ("declined" in ans && ans.lastRefusal) throw failed("declined", `the user closed ${d.name} after its last try was refused: ${ans.lastRefusal}`);
   if ("declined" in ans && ans.why) throw couldNotShow(d, ans.why);
   if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
   if ("busy" in ans) throw busyError(d);
@@ -273,6 +279,10 @@ export function dialogAnswered(world: World): CommandEntry {
           return Promise.resolve({ message: "", resultJson: "" });
         case "declined":
           world.appDialogs.answered(id, window, { declined: true, ...(a.value?.trim() && { why: a.value.trim() }) });
+          return Promise.resolve({ message: "", resultJson: "" });
+        case "refused":
+          if (!a.value?.trim()) throw new CommandError("invalid", "refused names the refusal the user saw");
+          world.appDialogs.answered(id, window, { declined: true, lastRefusal: a.value.trim() });
           return Promise.resolve({ message: "", resultJson: "" });
         case "busy":
           world.appDialogs.answered(id, window, { busy: true });

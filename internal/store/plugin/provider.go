@@ -256,6 +256,9 @@ type pageCall struct {
 	// for the reads that take it (grantedReads); nil for none. A read under it is read for that
 	// page alone.
 	grant fsx.Grant
+	// ask: an action that opens its command's dialog in the app (actionCaller.ask), which asks
+	// the user for what the call leaves out, as the command takes it (command.Ask).
+	ask bool
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -413,7 +416,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	for _, f := range declared {
 		value, ok := fields[f.Name]
 		if !ok {
-			if !f.Optional {
+			if !f.Optional && !call.ask {
 				return args, fmt.Errorf("%w: %s needs %q", ErrInvalidArgument, op.Name, f.Name)
 			}
 			continue

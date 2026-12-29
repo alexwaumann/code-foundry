@@ -38,6 +38,8 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 			Description:  "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
 			Category:     "Pull Request",
 			JSON:         reflect.TypeFor[*pageapi.ReviewOutcome](),
+			// With ask, the review dialog asks the user (prReviewDialog).
+			Dialog: prReviewDialog,
 			Args: []ArgSpec{slug, number,
 				{Name: "verdict", Type: Enum, Enum: []string{"approve", "request-changes", "comment"}, Required: true,
 					Description: "The review: approve, request-changes, or comment"},

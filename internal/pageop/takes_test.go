@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -147,10 +148,10 @@ var takes = map[string]struct {
 	"pr.close":           {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.comment":         {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.draft":           {2 * gh.DefaultCallTimeout, "a change on GitHub"},
-	"pr.merge":           {2 * gh.DefaultCallTimeout, "a change on GitHub"},
+	"pr.merge":           {pageapi.UserWait, "with ask, the user's answer in the merge dialog; else a change on GitHub"},
 	"pr.request-review":  {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.revert":          {2 * gh.DefaultCallTimeout, "a change on GitHub"},
-	"pr.review":          {2 * gh.DefaultCallTimeout, "a change on GitHub"},
+	"pr.review":          {pageapi.UserWait, "with ask, the user's answer in the review dialog; else a change on GitHub"},
 	"pr.dashboard.open":  {0, "a tab"},
 	"pr.goto":            {0, "a switcher in the window"},
 	"pr.open":            {0, "a tab"},
@@ -234,6 +235,26 @@ func TestEveryActionSaysHowLongItTakes(t *testing.T) {
 	for name := range takes {
 		if !seen[name] {
 			t.Errorf("takes has %s, which is no action or navigation: take it out", name)
+		}
+	}
+}
+
+// A command with a dialog in the app (command.Command.Dialog) waits with ask for the user's
+// answer there, up to pageapi.UserWait: a page's call of it is given that long, so that the
+// page is not told that it ended while the user is still at the dialog.
+func TestAskWaitsForTheUser(t *testing.T) {
+	reg := command.NewRegistry()
+	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range reg.Declared() {
+		op, ok := pageapi.Lookup(c.Name)
+		if c.Dialog == nil || !ok {
+			continue
+		}
+		if op.Takes() < pageapi.UserWait {
+			t.Errorf("%s takes %v, and with ask it waits up to %v for the user's answer in %s: declare at least that as its Page.Takes (or with takes in pluginsdk/pageapi), and say so in takes",
+				c.Name, op.Takes(), pageapi.UserWait, c.Dialog.Name)
 		}
 	}
 }

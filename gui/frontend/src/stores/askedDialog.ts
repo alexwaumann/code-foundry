@@ -3,7 +3,8 @@
  * the dialog and the one window that shows it in a ShowView's params (id, window). That window's
  * dialog ends the wait: its own run of the command with `dialog` and `window` answers with the
  * action's result, and dialog.answered says what else became of it (done, declined, started,
- * stopped), or that the window shows that dialog already (busy) or opened it for a thread (shown).
+ * stopped), that the user closed it after the refusal that it showed (refused, with it), or that
+ * the window shows that dialog already (busy) or opened it for a thread (shown).
  * A window that could not show the dialog declines with its reason (couldNotShow), which the
  * caller hears as unavailable and not as the user's act. A ShowView without an id is a dialog that
  * nobody waits for.
@@ -59,7 +60,7 @@ export function askedArgs(asked: AskedDialog | null): Record<string, string> {
  * dialog.answered for the dialog a caller waits for. An answer after the caller stopped waiting
  * changes nothing, and the daemon refuses it quietly.
  */
-export function answerAsked(asked: AskedDialog | null, answer: "done" | "declined" | "started" | "stopped" | "busy" | "shown", value?: string): void {
+export function answerAsked(asked: AskedDialog | null, answer: "done" | "declined" | "refused" | "started" | "stopped" | "busy" | "shown", value?: string): void {
   if (!asked) return;
   void runCommandForResult("dialog.answered", { dialog: asked.id, window: asked.window, answer, ...(value && { value }) }, { quiet: true, expected: () => true });
 }

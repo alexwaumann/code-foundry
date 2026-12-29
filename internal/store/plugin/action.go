@@ -468,6 +468,7 @@ func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (
 		return nil, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, op.Name)
 	}
 	log := m.log.With("operation", op.Name)
+	call.ask = by.ask
 	if err := guard(log, func() (err error) {
 		a, err = p.act(m, call)
 		return err

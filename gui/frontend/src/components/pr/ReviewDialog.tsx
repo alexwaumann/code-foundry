@@ -16,7 +16,7 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommand, runCommandForResult } from "@/stores/commands";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
-import { closeReviewDialog, confirmReview, reviewDraft, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
+import { closeReviewDialog, confirmReview, reviewDraft, reviewRunning, setReviewDraft, useReviewDialogStore, type ReviewDialogOpen } from "@/stores/reviewDialog";
 import { PrDialogHeading } from "./PrDialogHeading";
 
 /** The badge per verdict: its icon in the verdict's tone (Comment the review's eye, quiet). */
@@ -65,7 +65,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
   const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
   const viewer = useViewerLogin();
   const draft = useReviewDialogStore((s) => reviewDraft(s, prRef));
-  const running = useReviewDialogStore((s) => s.running);
+  const running = useReviewDialogStore((s) => reviewRunning(s, prRef));
   const refusal = useReviewDialogStore((s) => s.refusal);
   // The head it opened at: the caller's, else the first that it reads. The review is of it.
   const [first, setFirst] = useState(open.head);
@@ -75,11 +75,19 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
 
   const pr = detail?.pullRequest;
   const disabled = pr ? disabledVerdicts(pr.author, viewer) : [];
-  const verdict = initialVerdict(draft.verdict, detail ? yourReview(detail.reviewers, viewer) : null, disabled);
+  // With none picked, the verdict it starts on is fixed at its first read of the pull request and
+  // the viewer, so that a refresh (a cached copy, then the user's newer review) does not change
+  // what a press sends; after that only the user changes it. One that turns out not to be
+  // allowed (their own pull request) goes to Comment, which waits for text.
+  const [fixed, setFixed] = useState<Verdict | null>(null);
+  if (fixed === null && detail && viewer !== "") setFixed(initialVerdict(null, yourReview(detail.reviewers, viewer), disabled));
+  const verdict = initialVerdict(draft.verdict ?? fixed, null, disabled);
   const { text } = draft;
   const spec = VERDICT_SPECS[verdict];
   const state = reviewDialogState(prRef.number, detail, loadError, moved);
   const facts = reviewFacts(detail);
+  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
+  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
   const ready = state.sendable && running === null && canSubmit(verdict, text);
   const field = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -148,7 +156,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
     <Dialog
       open={shown}
       onOpenChange={(next) => {
-        if (!next) closeReviewDialog();
+        if (!next) closeReviewDialog(shownRefusal);
       }}
     >
       <DialogContent
@@ -219,7 +227,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
               className="ml-auto shrink-0"
               onClick={() => {
                 // The diff beside the pull request; the draft waits for the next open.
-                closeReviewDialog();
+                closeReviewDialog(shownRefusal);
                 void runCommand("diff.open", { repo: prRef.slug, number: String(prRef.number) });
               }}
               data-testid="pr-review-dialog-diff"
@@ -247,9 +255,9 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
             {state.line}
           </p>
         )}
-        {refusal && refusal.facts === facts && (
+        {shownRefusal !== null && (
           <p className="mt-3 text-caption text-cf-error-text" role="alert" data-testid="pr-review-dialog-error">
-            {refusal.message}
+            {shownRefusal}
           </p>
         )}
         <div className="mt-4 flex min-w-0 items-center gap-2">
@@ -273,7 +281,14 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
                 Try again
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={closeReviewDialog} data-testid="pr-review-dialog-cancel">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                closeReviewDialog(shownRefusal);
+              }}
+              data-testid="pr-review-dialog-cancel"
+            >
               Cancel
             </Button>
             <Button

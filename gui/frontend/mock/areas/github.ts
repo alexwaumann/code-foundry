@@ -24,12 +24,12 @@ import { WorktreeDetailSchema } from "../../src/gen/codefoundry/v1/project_pb";
 import { GetBranchesPullRequestsResponseSchema } from "../../src/gen/codefoundry/v1/gh_pb";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { appDialog } from "../appDialogs";
 import { verb } from "../command";
 import { CommandError } from "../errors";
 import { isCommitSha, prDetailCall } from "../ghRules";
 import type { InvokeOut } from "../gitops";
 import { afterClick, callerThread, givenArg } from "../invoke";
-import { appDialog } from "../appDialogs";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { prGet, prList } from "../prGet";
 import { linkedPullRequestMsg } from "../world";
@@ -91,6 +91,25 @@ function inFrontTitle(ctx: UiContext | undefined, verbWord: string, titleOf: (sl
   }
   return title;
 }
+
+/**
+ * prDialogParams (commands_pr_dialogs.go): what pr.merge or pr.review with ask gives its dialog:
+ * the pull request, the head the caller was shown, and the fields of its own the call fills in.
+ */
+function prDialogParams(ctx: UiContext | undefined, a: Args, fields: readonly string[]): Record<string, string> {
+  const [repo, n] = checkPullRequestArgs(a);
+  if (a.head && !isCommitSha(a.head)) throw new CommandError("invalid", "head must be a full commit SHA");
+  const params: Record<string, string> = { repo, number: String(n) };
+  for (const name of ["head", ...fields]) {
+    if (!givenArg(ctx, name)) continue;
+    params[name] = name === "delete-branch" ? String(a[name] === "true") : (a[name] ?? "");
+  }
+  return params;
+}
+
+/** prMergeDialog and prReviewDialog: the app's merge and review dialogs, which end with the window's run. */
+appDialog("pr.merge", { view: "pr.merge", name: "the merge dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["method", "delete-branch"]) });
+appDialog("pr.review", { view: "pr.review", name: "the review dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["verdict", "body"]) });
 
 const wait = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 

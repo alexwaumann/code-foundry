@@ -18,7 +18,8 @@ const declared = JSON.parse(readFileSync(new URL("./gen/page-operations.json", i
 export const keepsValue = (code: string) => declared.keepsValue.includes(code);
 
 /** The manager's check of a page's arguments (internal/store/plugin provider.go decodeArgs). `thread` is the caller's own, if it is in one. */
-export function declaredArgs(name: string, json: string, thread = ""): Record<string, unknown> {
+/** ask: an action that opens its command's dialog, which asks for what the call leaves out (plugin decodeArgs). */
+export function declaredArgs(name: string, json: string, thread = "", ask = false): Record<string, unknown> {
   const { args = {}, argsLimit = sharedArgs } = pageOperations.get(name) ?? {};
   if (Buffer.byteLength(json) > argsLimit) throw pageReadRefused(`expected an argument object of at most ${String(argsLimit >> 10)} KiB`);
   let data: unknown;
@@ -34,7 +35,7 @@ export function declaredArgs(name: string, json: string, thread = ""): Record<st
   onlyDeclared(name, given, args);
   for (const [key, arg] of Object.entries(args)) {
     if (given[key] !== undefined) checkArg(name, key, given[key], arg);
-    else if (arg.required) throw pageReadRefused(`${name} needs ${goQuote(key)}`);
+    else if (arg.required && !ask) throw pageReadRefused(`${name} needs ${goQuote(key)}`);
     if (!arg.thread || given[key]) continue;
     if (!thread) throw pageReadRefused(`${name} needs a thread`);
     given[key] = thread;

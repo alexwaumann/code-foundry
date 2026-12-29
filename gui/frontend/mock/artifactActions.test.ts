@@ -8,6 +8,7 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
+import { appDialog } from "./appDialogs";
 import { isOwnTab, ownRuns } from "./artifactActions";
 import { pageActs } from "./pageAct";
 import { launches } from "./artifactApps";
@@ -72,7 +73,10 @@ function fixture() {
   /** file.open from a plugin's view of an HTML file, which the window shows in the tab t-v. */
   const view = (args: object) => acts.actPlugin({ path: "", view: "fv/file", check: () => undefined, file: HOME + "/notes/p.html", tab: "t-v" },
     { instance: "fv/file", binding: "f" }, { name: "file.open", argsJson: JSON.stringify(args), yes: false }, ctx.signal);
-  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open, files, view };
+  /** A plugin's page's act, with ask or without. */
+  const actAs = (name: string, args: object, ask: boolean) => acts.actPlugin({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
+    board, { name, argsJson: JSON.stringify(args), yes: false, ask }, ctx.signal);
+  return { run, invoke, decide, approve, events, apply, submit, plugin, answerPlugin, open, files, view, actAs };
 }
 
 /** The question of a reply that asks one. */
@@ -118,6 +122,25 @@ it("takes the page's yes for a command's question", async () => {
   const { run, invoke } = fixture();
   expect(await run("pr.revert", undefined, true)).toEqual(done("private", '{"number":8}'));
   expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7" }, "yes", true, expect.anything());
+});
+
+// As internal/store/plugin decodeArgs: with ask, the command's dialog asks for what the call leaves out.
+it("leaves to the app's dialog what a call with ask leaves out, and refuses it without ask", async () => {
+  const { invoke, actAs } = fixture();
+  // The dialogs that the github area gives the two (mock/areas/github.ts), which this world leaves out.
+  appDialog("pr.merge", { view: "pr.merge", name: "the merge dialog", shows: "pr.get" });
+  appDialog("pr.review", { view: "pr.review", name: "the review dialog", shows: "pr.get" });
+  const head = "a".repeat(40), target = { repo: "org/repo", number: 7, head };
+  await expect(actAs("pr.merge", target, false)).rejects.toThrow('pr.merge needs "method"');
+  await expect(actAs("pr.review", target, false)).rejects.toThrow('pr.review needs "verdict"');
+  await expect(actAs("pr.review", { ...target, verdict: "comment" }, true)).rejects.toThrow("a body is required");
+  expect(invoke).not.toHaveBeenCalled();
+  await actAs("pr.merge", target, true);
+  await actAs("pr.review", target, true);
+  expect(invoke.mock.calls.map(([name, , args, answer]) => [name, args, answer])).toEqual([
+    ["pr.merge", { repo: "org/repo", number: "7", head }, "ask"],
+    ["pr.review", { repo: "org/repo", number: "7", head }, "ask"],
+  ]);
 });
 
 it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {

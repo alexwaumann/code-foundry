@@ -34,14 +34,17 @@ export interface Served {
 /** A video or audio file: what the page is told it is, and the address it plays from. */
 export interface Media { media: "video" | "audio"; url: string; size: number }
 
+/** A command the page invoked, and "ask" when it asked for the command's dialog in the app. */
+type Invoked = [command: string, args: unknown] | [command: string, args: unknown, ask: "ask"];
+
 interface HostWindow {
-  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; statsHeld: (() => void)[] | null; unsaved: Record<string, string>; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null, media?: Media) => void) | undefined; draft: unknown; state: unknown; copied: string | null; offScreen: boolean; held: string[]; release: (() => void) | undefined; statsHeld: (() => void)[] | null; unsaved: Record<string, string>; invoked: Invoked[]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; find?: ((query: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined, statsHeld: null as (() => void)[] | null, unsaved: {} as Record<string, string> };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null, media?: Media) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as Invoked[], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, find: undefined as ((query: string) => void) | undefined, copied: null as string | null, offScreen: false, held: [] as string[], release: undefined as (() => void) | undefined, statsHeld: null as (() => void)[] | null, unsaved: {} as Record<string, string> };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -121,12 +124,12 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string; paths?: string[] }; watches?: { id: number; command: string; args?: { path: string; base?: string; paths?: string[] } }[] }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; ask?: boolean; args?: { path: string; base?: string; paths?: string[] }; watches?: { id: number; command: string; args?: { path: string; base?: string; paths?: string[] } }[] }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
       if (data.type === "cf:view:invoke") {
-        self.invoked.push([command, args]);
+        self.invoked.push(data.ask ? [command, args, "ask"] : [command, args]);
         const refused = served?.answers[command];
         const answer = () => { port.postMessage({ type: "cf:view:response", id, result: typeof refused === "string" ? { ok: false, error: refused, code: "not-found" } : { ...ok, data: command === "composer.stage" ? { shown: !self.offScreen, threadId: "s-1" } : null } }); };
         // A command that `holdInvokes` named answers once the test lets it.
@@ -265,7 +268,7 @@ export async function releaseInvoke(page: Page): Promise<void> {
 }
 
 /** What the page asked the app to do, in order. All of it succeeds, but for what `serve` refuses, and none of it happens. */
-export function invoked(page: Page): Promise<[command: string, args: unknown][]> {
+export function invoked(page: Page): Promise<Invoked[]> {
   return page.evaluate(() => (window as unknown as HostWindow).pluginHost.invoked);
 }
 

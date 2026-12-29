@@ -1,16 +1,27 @@
 import type { PageResult, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
 import type { Detail } from "./data.js";
 
+/**
+ * The text and verdict of a review that an earlier version of the page kept in its draft
+ * ("review": a send that failed), for the app's review dialog; nothing for none, or no text.
+ */
+export function handedReview(kept: unknown): { body?: string; verdict?: Verdict } {
+  if (typeof kept !== "object" || kept === null) return {};
+  const { body, verdict } = kept as Record<string, unknown>;
+  if (typeof body !== "string" || !body.trim()) return {};
+  return { body, ...(typeof verdict === "string" && Object.hasOwn(verdicts, verdict) && { verdict: verdict as Verdict }) };
+}
+
+/** What the Review button says of the user's own review. */
 export const verdicts = {
-  comment: { label: "Comment", done: "Review posted", mine: "You commented" },
-  approve: { label: "Approve", done: "Approved", mine: "You approved" },
-  "request-changes": { label: "Request changes", done: "Changes requested", mine: "You requested changes" },
+  comment: { mine: "You commented" },
+  approve: { mine: "You approved" },
+  "request-changes": { mine: "You requested changes" },
 };
 export type Verdict = keyof typeof verdicts;
-export interface ReviewDraft {
+/** A comment the user has not posted yet, and whose it is. */
+export interface CommentDraft {
   body: string;
-  verdict: Verdict;
-  head: string;
   login: string;
 }
 
@@ -35,9 +46,6 @@ export function reviewAccess(d: Detail, login: string) {
     again: reason === "new-commits" || reason === "dismissed" ? reason : "" as const,
     review: open && (d.viewer.canUpdate || requested),
     request: open && d.viewer.canUpdate,
-    choose(draft?: Verdict): Verdict {
-      return own ? "comment" : draft ?? mine ?? "approve";
-    },
   };
 }
 
@@ -48,12 +56,11 @@ export const ended = (r: PageResult<unknown>) => !r.ok && (r.code === "declined"
 export const askEnded = (r: PageResult<unknown>) => ended(r) || (!r.ok && (r.code === "timeout" || r.code === "running"));
 
 export const bodyLimit = 65536;
-export function bodyStatus(text: string, verdict: Verdict) {
+/** A comment's text as it is posted, and what keeps it from being posted. */
+export function bodyStatus(text: string) {
   const body = text.trim();
   const length = Array.from(body).length;
-  const problem = length > bodyLimit ? "Remove " + (length - bodyLimit).toLocaleString() + " characters" :
-    body || verdict === "approve" ? "" :
-    verdict === "request-changes" ? "Explain what needs to change" : "Write a comment";
+  const problem = length > bodyLimit ? "Remove " + (length - bodyLimit).toLocaleString() + " characters" : body ? "" : "Write a comment";
   return { body, length, problem };
 }
 

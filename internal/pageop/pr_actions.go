@@ -49,7 +49,9 @@ func prReview(a *pageapi.PRReviewArgs) error {
 	if !gh.IsCommitSHA(a.HeadSHA) {
 		return errors.New("pr.review needs the full head shown in the review")
 	}
-	if a.Verdict != "approve" || strings.TrimSpace(a.Body) != "" {
+	// No verdict, which only ask leaves out: the app's review dialog asks for it, and for the text.
+	asked := a.Verdict == "" && strings.TrimSpace(a.Body) == ""
+	if !asked && (a.Verdict != "approve" || strings.TrimSpace(a.Body) != "") {
 		body, err := gh.NormalizeComment(a.Body)
 		if err != nil {
 			return err

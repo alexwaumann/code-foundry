@@ -279,7 +279,10 @@ test("a change to the list keeps the file that is open and the rows that are on 
   await expect(title(page)).toHaveText("file070.ts");
 });
 
-test("a review is of the head that the diff shows, and the button says what it is doing until GitHub has it", async ({ page }) => {
+test("a review is of the head that the diff shows, in the app's dialog, and the button waits for it", async ({ page }) => {
+  // A review that the view kept itself before the app's dialog took it over goes to the dialog once.
+  await page.evaluate(() => { sessionStorage.setItem("draft", JSON.stringify({ review: { text: "Looks right", choice: "request-changes" } })); });
+  await page.reload();
   const head = "c".repeat(40);
   const patch = ["diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -1 +1 @@", "-one", "+two", ""].join("\n");
   await serve(page, {
@@ -297,15 +300,17 @@ test("a review is of the head that the diff shows, and the button says what it i
         patch: { text: patch, size: patch.length, offset: 0, truncated: false, mime: "text/x-diff" },
       },
       "diff.file": { exists: true, text: "two\n", truncated: false, binary: false },
-      "dialogs.open": { text: "Looks right", choice: "request-changes" },
     },
   });
   await holdInvokes(page, "pr.review");
   const review = page.getByRole("button", { name: "Review" });
   await review.click();
-  const busy = page.getByRole("button", { name: "Requesting changes…" });
-  await expect(busy).toBeDisabled();
-  expect((await invoked(page)).at(-1)).toEqual(["pr.review", { repo: "o/r", number: 7, verdict: "request-changes", body: "Looks right", head }]);
+  await expect(review).toBeDisabled();
+  expect((await invoked(page)).at(-1)).toEqual(["pr.review", { repo: "o/r", number: 7, head, body: "Looks right", verdict: "request-changes" }, "ask"]);
+  await releaseInvoke(page);
+  await expect(review).toBeEnabled();
+  await review.click();
+  expect((await invoked(page)).at(-1)).toEqual(["pr.review", { repo: "o/r", number: 7, head }, "ask"]);
   await releaseInvoke(page);
   await expect(review).toBeEnabled();
 });

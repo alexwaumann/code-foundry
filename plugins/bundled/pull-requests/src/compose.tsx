@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useDraft, view, type DialogValue, type PullRequestTarget, type WindowDialog } from "@cf/view";
 import type { useActions } from "./common.js";
 import type { Detail } from "./data.js";
-import { bodyStatus, ended, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
+import { bodyStatus, ended, type CommentDraft } from "./feedback.js";
 
 export interface EditorProps {
   target: PullRequestTarget;
@@ -38,57 +38,43 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
   };
 }
 
-export function useFeedback(mode: "comment" | "review", detail: Detail | undefined, target: PullRequestTarget,
-  login: string, writable: boolean, actions: EditorProps["actions"]) {
-  const review = mode === "review";
+/**
+ * The ⋯ menu's Comment: a comment on the pull request, written in a window dialog of this page's
+ * own, its draft kept in this tab. A review is the app's review dialog's (pr.review with ask).
+ */
+export function useComment(detail: Detail | undefined, target: PullRequestTarget, login: string, writable: boolean, actions: EditorProps["actions"]) {
   const pr = detail?.pullRequest;
-  // What the reader has in front of them is of this commit, so the review is too.
+  // What the reader has in front of them is of this commit.
   const head = detail?.commit.sha ?? "";
-  const access = pr && detail && reviewAccess(detail, login);
-  const [saved, save] = useDraft<ReviewDraft | null>(mode, null);
-  const [pending, resume] = useDraft(mode + "-pending", false);
-  const enabled = !!pr && !!access && writable && (!review || access.review);
+  const [saved, save] = useDraft<CommentDraft | null>("comment", null);
+  const [pending, resume] = useDraft("comment-pending", false);
+  const enabled = !!pr && writable;
   // A routine refresh must not close a dialog mid-sentence. Only a different
   // target invalidates the draft. Recheck authority at the moment of posting.
   const canPost = useRef(enabled);
   useLayoutEffect(() => { canPost.current = enabled; }, [enabled]);
-  // A pull request that no longer takes reviews (closed, merged, or the request withdrawn from a
-  // reader who cannot update it) closes the review; the draft stays.
-  const stopped = review && !!access && !access.review;
-  const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, head, login, stopped]));
+  const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, head, login]));
   function open() {
-    if (!enabled || !pr || !access) return;
-    const context = (who: string, head: string) => "@" + who + (review ? " · " + head : "");
+    if (!enabled || !pr) return;
     const clean = (label: string) => label.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 500);
-    prompt(mode, {
-      kind: "compose", title: review ? "Review" : "Comment", subject: target.repo + " #" + target.number,
-      description: clean(pr.title ?? "") || "Pull request", confirm: review ? "Submit review" : "Post comment",
-      draftContext: context(login, head), markdown: true, placeholder: "Leave a comment…",
-      ...(saved && { initialContext: context(saved.login, saved.head) }),
-      ...(review && {
-        choices: [
-          { id: "comment", label: "Comment" },
-          { id: "approve", label: "Approve", confirm: "Approve", optionalText: true, tone: "success", disabled: access.own, placeholder: "Leave a comment (optional)…" },
-          { id: "request-changes", label: "Request changes", confirm: "Request changes", tone: "danger", disabled: access.own, placeholder: "What should change before merging?" },
-        ],
-        ...(access.own && { note: "You can only comment on your own pull request." }),
-      }),
-    }, { text: saved?.body ?? "", choice: review ? access.choose(saved?.verdict) : "" }, answer => {
-      const verdict: Verdict = review && (answer.choice === "approve" || answer.choice === "request-changes") ? answer.choice : "comment";
-      const { body, problem } = bodyStatus(answer.text, verdict);
-      save({ body: answer.text, head, login, verdict });
+    prompt("comment", {
+      kind: "compose", title: "Comment", subject: target.repo + " #" + target.number,
+      description: clean(pr.title ?? "") || "Pull request", confirm: "Post comment",
+      draftContext: "@" + login, markdown: true, placeholder: "Leave a comment…",
+      ...(saved && { initialContext: "@" + saved.login }),
+    }, { text: saved?.body ?? "", choice: "" }, answer => {
+      const { body, problem } = bodyStatus(answer.text);
+      save({ body: answer.text, login });
       resume(false);
       if (!canPost.current) {
         actions.fail("Posting unavailable. Refresh and resume your draft.");
         return;
       }
-      if (problem || (access.own && verdict !== "comment")) {
-        actions.fail(problem || "You can only comment on your own pull request.");
+      if (problem) {
+        actions.fail(problem);
         return;
       }
-      void actions.run(mode, () => review
-        ? view.invoke("pr.review", { ...target, verdict, body, head })
-        : view.invoke("pr.comment", { ...target, body }), review ? verdicts[verdict].done : "Comment posted")
+      void actions.run("comment", () => view.invoke("pr.comment", { ...target, body }), "Comment posted")
         .then(ok => { if (ok) save(null); });
     }, (kept, discarded) => {
       resume(kept);

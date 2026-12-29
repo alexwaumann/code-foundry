@@ -1727,6 +1727,9 @@
         "auto": {
           "internal": "window"
         },
+        "dialog": {
+          "internal": "window"
+        },
         "head": {
           "required": true
         },
@@ -1738,6 +1741,9 @@
         },
         "repo": {
           "required": true
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -1793,6 +1799,9 @@
         "title"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "head": {
           "required": true
         },
@@ -1804,6 +1813,9 @@
         },
         "verdict": {
           "required": true
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },

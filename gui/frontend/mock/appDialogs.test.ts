@@ -203,3 +203,26 @@ it("the Snooze dialog, the move picker and the Remove Space dialog", async () =>
   expect(await second.asked("space.remove")).toMatchObject({ space: last, archive: "true" });
   second.stop();
 });
+
+it("the merge and review dialogs: what the call gives is filled in, the window's run answers, and a close after a refusal says it", async () => {
+  const { world, ask, asked, answer, stop } = fixture();
+  const repo = "alexwaumann/code-foundry";
+  const head = world.gh.findPr(repo, 142)?.headSha ?? "";
+  const merge = ask("pr.merge", click, { repo, number: "142", method: "rebase", "delete-branch": "false", head });
+  const params = await asked("pr.merge");
+  expect(params).toEqual({ repo, number: "142", method: "rebase", "delete-branch": "false", head, id: expect.any(String) as string, window: "w1" });
+  const run = { repo, number: "142", method: "rebase", head, dialog: params.id ?? "", window: "w1" };
+  await world.invoke("pr.merge", windowAt, run, true, true);
+  expect(json(await merge)).toMatchObject({ merged: true });
+
+  const review = ask("pr.review", click, { repo, number: "139", verdict: "comment", body: "Nice" });
+  const shown = await asked("pr.review");
+  expect(shown).toEqual({ repo, number: "139", verdict: "comment", body: "Nice", id: expect.any(String) as string, window: "w1" });
+  expect(await failure(answer(shown, "refused", " "))).toMatchObject({ kind: "invalid" });
+  await answer(shown, "refused", "pull request #139: GitHub did not confirm the review");
+  expect(await failure(review)).toMatchObject({ kind: "unavailable", why: "declined", message: "the user closed the review dialog after its last try was refused: pull request #139: GitHub did not confirm the review" });
+
+  expect(await failure(ask("pr.merge", click, { repo, number: "142", head: "abc" }))).toMatchObject({ kind: "invalid", message: "head must be a full commit SHA" });
+  expect(await failure(ask("pr.review", click, { number: "139" }))).toMatchObject({ kind: "invalid" });
+  stop();
+});

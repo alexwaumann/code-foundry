@@ -104,9 +104,10 @@ type AppDialogs struct {
 
 // DialogAnswer is how a dialog ended, in its window's answer: the result of the run of its
 // command, or the value that its Resolve takes; with a decline, why the window could not show it,
-// when it was not the user who closed it (couldNotShow). Busy: the window shows that dialog already, for
-// the user, and leaves it as it is. Shown: the window opened it for a thread, which does not wait
-// for the user (dialogAck).
+// when it was not the user who closed it (couldNotShow), or the refusal of its last run that the
+// user saw before they closed it (LastRefusal). Busy: the window shows that dialog already, for the
+// user, and leaves it as it is. Shown: the window opened it for a thread, which does not wait for
+// the user (dialogAck).
 type DialogAnswer struct {
 	Result *Result
 	Value  string
@@ -114,6 +115,8 @@ type DialogAnswer struct {
 	Shown  bool
 	// Refused: the user answered a Guarded dialog after its page went or changed, so nothing ran.
 	Refused error
+	// LastRefusal: the refusal of the dialog's last run that the user saw before they closed it.
+	LastRefusal string
 }
 
 // DialogWords are the errors of the windows' dialogs for `ask` (windowdialog.Words): the
@@ -328,6 +331,9 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	switch {
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
+	case ans.Cancelled && ans.Value.LastRefusal != "":
+		// The caller hears what the user saw last: still the user's no, with its reason.
+		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s after its last try was refused: %s", dlg.Name, ans.Value.LastRefusal))
 	case ans.Cancelled && ans.Value.Value != "":
 		return Result{}, couldNotShow(dlg, ans.Value.Value)
 	case ans.Cancelled:
@@ -499,7 +505,7 @@ func (r *Registry) dialogAnswered() Command {
 		NoKeybinding: true,
 		Title:        "Answer the App's Dialog",
 		Description: "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, " +
-			"the window could not show it, for the reason that the value gives), " +
+			"the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), " +
 			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
 			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
 		Category: "Window",
@@ -507,8 +513,8 @@ func (r *Registry) dialogAnswered() Command {
 		Args: []ArgSpec{
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
-			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
-			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog"},
+			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "refused", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
+			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			waits := r.appDialogs().Waits
@@ -527,6 +533,12 @@ func (r *Registry) dialogAnswered() Command {
 			case "declined":
 				ans.Cancelled = true
 				ans.Value.Value = strings.TrimSpace(a.String("value"))
+			case "refused":
+				if strings.TrimSpace(a.String("value")) == "" {
+					return Result{}, InvalidArg("value", "refused names the refusal the user saw")
+				}
+				ans.Cancelled = true
+				ans.Value.LastRefusal = strings.TrimSpace(a.String("value"))
 			case "busy":
 				ans.Value.Busy = true
 			case "shown":

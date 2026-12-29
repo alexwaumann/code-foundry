@@ -13,6 +13,8 @@ vi.mock("@/stores/prPanel", async (orig) => ({
     return true;
   },
 }));
+// This window's events stream, which a caller's ask names.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 
@@ -20,7 +22,7 @@ const { MergeDialogHost } = await import("./MergeDialog");
 const { CONFIRM_ARM_MS } = await import("@/components/confirm/useArmed");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { HEAD_142, PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
-const { closeMergeDialog, openMergeDialog, presentMerge, useMergeDialogStore } = await import("@/stores/mergeDialog");
+const { closeMergeDialog, openMergeDialog, presentAskedMerge, presentMerge, useMergeDialogStore } = await import("@/stores/mergeDialog");
 const { mergeMethodDefault, useMergeDefaultsStore } = await import("@/stores/mergeDefaults");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { resetLayout } = await import("@/stores/layout");
@@ -91,7 +93,7 @@ beforeEach(() => {
   opened.length = 0;
   pullRequestDetailResource.store.setState({ entries: {} });
   useMergeDefaultsStore.setState({ bySlug: {} });
-  useMergeDialogStore.setState({ open: null, shown: false, running: null, refusal: null });
+  useMergeDialogStore.setState({ open: null, shown: false, running: {}, refusal: null });
 });
 
 afterEach(() => {
@@ -198,6 +200,83 @@ describe("the merge dialog", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     expect(document.activeElement).toBe(byTestId("opener"));
     expect(merges()).toEqual([]);
+  });
+});
+
+describe("a caller's ask (pr.merge with ask)", () => {
+  /** The dialog that the caller's ask opens, read and armed. */
+  async function asked(params: Record<string, string>): Promise<void> {
+    if (!document.querySelector("[data-merge-host]")) render(<div data-merge-host><MergeDialogHost /></div>);
+    act(() => {
+      presentAskedMerge({ repo: SLUG, number: "142", ...params, id: "d1", window: "w1" });
+    });
+    await settle();
+    await arm();
+  }
+  const answers = () => invocationsOf("dialog.answered").map((i) => i.args);
+
+  it("#142: the dialog has the caller's method and branch box; its run carries the ask, and the daemon answers with its result", async () => {
+    await asked({ method: "rebase", "delete-branch": "false", head: HEAD_142 });
+    expect(byTestId("pr-merge-dialog-title").textContent).toBe("Rebase and merge");
+    expect(byTestId("pr-merge-dialog-delete-branch").getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(confirm());
+    await settle();
+    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "rebase", "delete-branch": "false", head: HEAD_142, dialog: "d1", window: "w1" }, true]]);
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    expect(answers()).toEqual([]);
+  });
+
+  it("closed: the caller hears declined", async () => {
+    await asked({});
+    fireEvent.click(cancel());
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "declined" }]);
+  });
+
+  it("refused: the caller waits on what the user does next; closed then, it hears the refusal the user saw", async () => {
+    await asked({});
+    world.failNext.add("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    const refusal = byTestId("pr-merge-dialog-error").textContent;
+    expect(answers()).toEqual([]);
+    fireEvent.click(cancel());
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: refusal }]);
+  });
+
+  it("closed while its merge runs: nothing then, and the merge's refusal, which nothing shows, is the answer", async () => {
+    await asked({});
+    world.failNext.add("pr.merge");
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(cancel());
+    await settle();
+    expect(answers()).toEqual([]);
+    release();
+    await settle();
+    expect(answers()).toEqual([{ dialog: "d1", window: "w1", answer: "refused", value: expect.stringMatching(/^pull request #142 changed on GitHub/) as string }]);
+  });
+});
+
+describe("a merge that still runs", () => {
+  it("#142: closed and opened again: it shows as running, sends no second one, and its outcome closes the dialog", async () => {
+    await open(142);
+    const release = world.hold("pr.merge");
+    fireEvent.click(confirm());
+    await settle();
+    fireEvent.click(cancel());
+    await settle();
+    await open(142);
+    expect(confirm().textContent).toBe("Squashing and merging…");
+    expect(confirm().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(confirm());
+    release();
+    await settle();
+    expect(merges()).toHaveLength(1);
+    expect(queryTestId("pr-merge-dialog")).toBeNull();
+    expect(notified()).toEqual([["success", expect.stringMatching(/^Merged #142/), expect.anything()]]);
   });
 });
 

@@ -155,11 +155,8 @@ select { max-width: 38%; text-overflow: ellipsis }
 @media (max-width: 380px) { .diff .changes { display: none } }
 .menu-trigger { color: var(--cf-text-muted) }
 .pr-actions { width: 20rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
-.merge-split { display: flex; align-items: stretch }
-.merge, .merge-split .menu-trigger { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
-.merge:hover, .merge-split .menu-trigger:hover { filter: brightness(.93) }
-.merge-split .merge { border-radius: 6px 0 0 6px }
-.merge-split .menu-trigger { border-radius: 0 6px 6px 0; width: 24px; height: auto; border-left: 1px solid #ffffff45 }
+.merge { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
+.merge:hover { filter: brightness(.93) }
 .reviewer-picker { max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); overflow: auto }
 .reviewer-picker [cmdk-list] { max-height: min(320px, calc(var(--radix-popover-content-available-height) - 48px)) }
 .reviewer-picker p { padding: 12px; font-size: 12px }

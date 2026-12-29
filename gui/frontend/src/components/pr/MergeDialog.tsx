@@ -12,7 +12,7 @@ import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { runCommandForResult } from "@/stores/commands";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
-import { closeMergeDialog, confirmMerge, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
+import { closeMergeDialog, confirmMerge, mergeRunning, setMergeDialogMethod, useMergeDialogStore, type MergeDialogOpen } from "@/stores/mergeDialog";
 import { openPullRequestInPanel } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { PrDialogHeading } from "./PrDialogHeading";
@@ -243,10 +243,10 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
   useEffect(() => (shown ? pullRequestDetailResource.watch(key) : undefined), [key, shown]);
   const detail = usePullRequestDetail(key);
   const loadError = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
-  const running = useMergeDialogStore((s) => s.running);
+  const running = useMergeDialogStore((s) => mergeRunning(s, ref));
   const refusal = useMergeDialogStore((s) => s.refusal);
   const picked = useMergeMethodDefault(ref.slug);
-  const [deleteBranch, setDeleteBranch] = useState(true);
+  const [deleteBranch, setDeleteBranch] = useState(open.deleteBranch);
   // The head it opened at: the caller's, else the first that it reads.
   const [first, setFirst] = useState(open.head);
   const head = detail?.pullRequest.headSha ?? "";
@@ -290,12 +290,14 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
     if (at === confirmRef.current || at === document.body) cancelRef.current?.focus({ preventScroll: true });
   }, [does]);
 
+  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
+  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
   return (
     <MergeDialog
       prRef={ref}
       open={shown}
       onOpenChange={(o) => {
-        if (!o) closeMergeDialog();
+        if (!o) closeMergeDialog(shownRefusal);
       }}
       detail={detail}
       state={state}
@@ -309,13 +311,13 @@ function OpenMergeDialog({ open, shown, remember, onCloseAutoFocus }: { open: Me
       deleteBranch={deleteBranch}
       onDeleteBranch={setDeleteBranch}
       moved={moved}
-      refusal={refusal && refusal.facts === facts ? refusal.message : null}
+      refusal={shownRefusal}
       running={running}
       armed={armed}
       cancelRef={cancelRef}
       confirmRef={confirmRef}
       onOpenPullRequest={() => {
-        closeMergeDialog();
+        closeMergeDialog(shownRefusal);
         openPullRequestInPanel(ref);
       }}
       onRetry={() => {

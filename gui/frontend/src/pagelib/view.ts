@@ -249,6 +249,8 @@ type DependentArgs = Narrowed<{
   "pr.get": (PullRequestTarget & { fresh?: boolean }) | { repo?: undefined; number?: undefined; fresh?: boolean };
 }>;
 type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
+/** A call with ask: the app's dialog asks for what it leaves out. */
+type AskedArgs<K extends keyof Declared> = Partial<ArgsOf<K>>;
 /** Arguments without a required member can be left out altogether. */
 type Omissible<A> = A extends Record<string, never> ? true : Partial<A> extends A ? true : false;
 type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Declared[K][0]> extends true
@@ -435,6 +437,12 @@ export interface ViewClient {
   read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(
     command: K, ...args: Call<K, [options?: ReadOptions<P>]>
   ): Promise<PageResult<Selected<PageReads[K][1], P>>>;
+  /**
+   * Does something, from a click or a key press, in the app's own dialog for it (`ask`), which asks
+   * the user for what the call leaves out: so each argument may be. Only an action whose `dialog`
+   * command.list says.
+   */
+  invoke<K extends keyof PageCommands>(command: K, args: AskedArgs<K>, options: InvokeOptions & { ask: true }): Promise<PageResult<PageCommands[K][1]>>;
   /** Does something, from a click or a key press. The user is asked first where the command asks. */
   invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: InvokeOptions]): Promise<PageResult<PageCommands[K][1]>>;
   /**

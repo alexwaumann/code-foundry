@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { Check, Checks, WorkPlace, Mergeable, MergeBlocker, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
-import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands, taskButton } from "../src/readiness";
+import { allowedMethods, checkSummary, checkTone, optionalChecks, readiness, stands, taskButton } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: MergeMethod[] = ["rebase", "squash"];
@@ -97,42 +97,18 @@ it("keeps optional failures informative and surfaces workflow approvals and conv
   expect(checkTone({ conclusion: "action-required" } as Check)).toBe("approval");
 });
 
-it("orders allowed methods, prefers a valid saved choice and falls back to squash", () => {
-  const allowed = allowedMethods(methods);
-  expect(allowed).toEqual(["squash", "rebase"]);
-  expect(preferredMethod(allowed, "rebase")).toBe("rebase");
-  expect(preferredMethod(allowed, "merge")).toBe("squash");
-  expect(preferredMethod(["merge"], null)).toBe("merge");
+it("orders the allowed methods; an older detail without them allows each", () => {
+  expect(allowedMethods(methods)).toEqual(["squash", "rebase"]);
   expect(allowedMethods([])).toEqual(["merge", "squash", "rebase"]);
 });
 
-it("guards stale dialogs and rechecks permission, action, method and remote branch", () => {
-  const start = detail();
-  const guard = (d: PullRequestDetail) => mergeGuard(start, d, "merge", "squash", false, true, "me");
-  expect(guard(start)).toBe("");
-  for (const change of [{ sha: "3".repeat(40) }, { baseSha: "4".repeat(40) }, { headRef: "new" }, { baseRef: "release" }]) {
-    expect(guard(detail(change))).toContain("changed");
-  }
-  expect(guard(detail({ canUpdate: false, blocker: "access" }))).toBeTruthy();
-  expect(guard(detail({ autoMergeEnabled: true }))).toBeTruthy();
-  expect(guard(detail({ methods: ["rebase"] }))).toContain("method");
-  expect(mergeGuard(start, start, "merge", "squash", false, false, "me")).toBeTruthy();
-  expect(keepBranchReason(start)).toBe("");
-  for (const changed of [detail({ crossRepository: true }), detail({ headRepo: "fork/repo" }),
-    detail({ headRef: "main" }), detail({ headRef: "" }), detail({ baseRef: "topic" }), detail({ defaultBranch: "" })]) {
-    expect(keepBranchReason(changed)).toBeTruthy();
-    expect(mergeGuard(start, changed, "merge", "squash", true, true, "me")).toBeTruthy();
-  }
-});
-
-it("judges the commit that it shows after a push, and lets nobody merge it", () => {
+it("judges the commit that it shows after a push", () => {
   const before = detail({ rollup: { state: "success", total: 1, passed: 1 } });
   const pr = before.pullRequest;
   const pushed = { ...before, commit: { ...before.commit, current: false }, pullRequest: { ...pr, head: { ...pr.head, sha: "3".repeat(40) },
     mergeable: "unknown", mergeStatus: "unknown", checks: undefined } } satisfies PullRequestDetail;
   expect(readiness(pushed, "me")).toEqual(readiness(before, "me"));
   expect(checkSummary(pushed).text).toBe("1 check passed");
-  for (const shown of [before, pushed]) expect(mergeGuard(shown, pushed, "merge", "squash", false, true, "me")).toContain("changed");
   // What the pull request alone has is its own, whatever the commit.
   expect(readiness({ ...pushed, pullRequest: { ...pushed.pullRequest, state: "closed" } }, "me").title).toBe("Closed without merging");
 });
@@ -160,7 +136,6 @@ it("offers a single personal review and restricts tasks that push to the author 
 it("lets a merge go while GitHub checks the head: GitHub decides", () => {
   const checking = detail({ mergeable: "unknown", mergeStatus: "unknown", unknown: true });
   expect(readiness(checking, "me")).toMatchObject({ title: "Checking mergeability", main: "merge" });
-  expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toBe("");
 });
 
 it("says that optional checks fail only when one did, also while the others run", () => {

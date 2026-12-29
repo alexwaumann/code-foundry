@@ -369,10 +369,12 @@ test("a readiness task's dialog opens with the place its button names chosen", a
 
 test("#142 merges from its page after one question, and the dashboard moves it to recently merged", async ({ page }) => {
   const frame = await openPrPageBeside(page, 142);
-  await frame.locator(".review-header").getByRole("button", { name: /merge/i }).first().click();
-  const dialog = page.getByRole("dialog");
+  await frame.locator(".review-header").getByRole("button", { name: "Merge…" }).click();
+  // The app's merge dialog (pr.merge with ask), whose button arms once it has been on screen a moment.
+  const dialog = page.getByTestId("pr-merge-dialog");
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(dialog.getByTestId("pr-merge-dialog-confirm")).toBeEnabled();
+  await dialog.getByTestId("pr-merge-dialog-confirm").click();
   await expect(dialog).toHaveCount(0);
   await expect(frame.locator(".review-header .status")).toContainText("Merged");
   // The daemon announces the dashboard change: the row moves to recently merged.
@@ -382,7 +384,8 @@ test("#142 merges from its page after one question, and the dashboard moves it t
   await expect(board.locator(".queue-row", { hasText: "#142" })).toBeVisible();
   await card("Your pull requests").click();
   await expect(board.locator(".queue-row", { hasText: "#142" })).toHaveCount(0);
-  expect((await invocations()).filter((i) => i.name === "pr.merge")).toHaveLength(1);
+  // The page's call, which leaves the merge to the dialog (ask), and the dialog's own, which merges once.
+  expect((await invocations()).filter((i) => i.name === "pr.merge").map((i) => [!!i.ask, i.args.method])).toEqual([[true, undefined], [false, "squash"]]);
 });
 
 test("Review on #139 opens the app's dialog with its box focused; Enter is a newline and cmd+Enter submits", async ({ page }) => {
@@ -402,7 +405,10 @@ test("Review on #139 opens the app's dialog with its box focused; Enter is a new
   await page.keyboard.press("Meta+Enter");
   await expect(dialog).toHaveCount(0);
   await expect(frame.locator(".review-header")).toContainText("You approved");
-  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([expect.objectContaining({ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it." })]);
+  // The page's call, which leaves the review to the dialog (ask), and the dialog's own, which answers it.
+  const reviews = (await invocations()).filter((i) => i.name === "pr.review");
+  expect(reviews.map((i) => [!!i.ask, i.args.verdict, i.args.body])).toEqual([[true, undefined, undefined], [false, "approve", "Read it through.\nShip it."]]);
+  expect(reviews.map((i) => i.args.head)).toEqual(["1390000000000000000000000000000000000000", "1390000000000000000000000000000000000000"]);
 });
 
 test("Go to Pull Request typed fast into cmd+k: Enter opens the pull request's page in its tab", async ({ page }) => {

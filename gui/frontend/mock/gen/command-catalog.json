@@ -1639,7 +1639,7 @@
       "kind": "action",
       "category": "Window",
       "internal": "window",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "args": [
         {
           "name": "dialog",
@@ -1663,6 +1663,7 @@
           "values": [
             "done",
             "declined",
+            "refused",
             "started",
             "stopped",
             "busy",
@@ -1672,7 +1673,7 @@
         {
           "name": "value",
           "type": "string",
-          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog",
+          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw",
           "values": []
         }
       ],
@@ -8414,6 +8415,7 @@
       "kind": "action",
       "category": "Pull Request",
       "confirm": true,
+      "dialog": true,
       "description": "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
       "args": [
         {
@@ -8609,6 +8611,7 @@
       "title": "Review Pull Request",
       "kind": "action",
       "category": "Pull Request",
+      "dialog": true,
       "description": "Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two).",
       "args": [
         {

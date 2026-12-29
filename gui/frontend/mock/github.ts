@@ -278,6 +278,8 @@ export class GhWorld {
     });
     const resizePr = this.pr(cf, 145, "fix(terminal): resize race between attach and first output", {
       headRef: "fix/resize",
+      // The last of its commits (mock/prDetail.ts): GitHub always says a pull request's head.
+      headSha: "8d4b3f6a5e2c1b0a9f8e7d6c5b4a39281706f5e4",
       draft: true,
       reviewDecision: ReviewDecision.CHANGES_REQUESTED,
       // The detail's 7 checks (mock/prDetail.ts): 2 passed, 2 failed, 2 pending, 1 skipped.

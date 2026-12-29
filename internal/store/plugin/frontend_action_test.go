@@ -112,6 +112,31 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 	}
 }
 
+// With ask, what a page's call leaves out is the command's dialog's to ask (command.Ask): the
+// page's arguments are not refused for it, and the call goes to the dialog, which here has no
+// window to open in. Without ask they are refused as ever, and nothing reaches GitHub.
+func TestPageAskLeavesArgumentsToTheDialog(t *testing.T) {
+	e, gh, _ := actionEnv(t)
+	req, _, _, call := e.frontendCalls()
+	req.Interactive = true
+	head := strings.Repeat("a", 40)
+	target := `{"repo":"o/r","number":7,"head":"` + head + `"}`
+	call(req, false, "pr.merge", target, plugin.ErrInvalidArgument)
+	call(req, false, "pr.review", target, plugin.ErrInvalidArgument)
+	req.Ask = true
+	call(req, false, "pr.review", `{"repo":"o/r","number":7,"head":"short"}`, plugin.ErrInvalidArgument)
+	for name, dialog := range map[string]string{"pr.merge": "the merge dialog", "pr.review": "the review dialog"} {
+		req.Command, req.ArgsJSON = name, target
+		_, err := e.m.CallFrontend(t.Context(), req)
+		if err == nil || errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), dialog) {
+			t.Errorf("%s with ask: %v, want the call at %s", name, err, dialog)
+		}
+	}
+	if len(gh.Requests()) != 0 {
+		t.Fatal("a call with ask reached the GitHub service")
+	}
+}
+
 func TestPageReviewBodyBudget(t *testing.T) {
 	e, gh, _ := actionEnv(t)
 	req, _, _, call := e.frontendCalls()

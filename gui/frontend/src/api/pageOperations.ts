@@ -1016,7 +1016,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 9728,
   }],
   ["pr.merge", {
-    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       method: { type: "string", required: true, values: ["merge", "squash", "rebase"] },
@@ -1054,7 +1054,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.list"],
   }],
   ["pr.review", {
-    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
