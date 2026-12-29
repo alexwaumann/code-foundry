@@ -23,11 +23,11 @@ func TestAPluginsProcessHasNoClick(t *testing.T) {
 	e.waitState("hello", plugin.StateRunning)
 	if err := e.reg.Register(command.Command{Name: "thread.probe", Title: "Probe", Category: "Thread",
 		Run: func(_ context.Context, c command.Context, _ command.Args) (command.Result, error) {
-			return command.Result{Message: "after a click: " + strconv.FormatBool(c.AfterClick || c.OpensDialogs())}, nil
+			return command.Result{Message: "after a click: " + strconv.FormatBool(c.AfterClick)}, nil
 		}}); err != nil {
 		t.Fatal(err)
 	}
-	a, err := m.PageAct("plugin.hello.yes", `{"command":"thread.probe"}`, `Page "x.html"`, "", false)
+	a, err := m.PageAct("plugin.hello.yes", `{"command":"thread.probe"}`, `Page "x.html"`, "", plugin.Upfront{})
 	if err != nil {
 		t.Fatal(err)
 	}

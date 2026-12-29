@@ -343,6 +343,7 @@
         "items.watch",
         "items.confirm",
         "items.asks",
+        "items.dialog",
         "items.internal",
         "items.description",
         "items.args",

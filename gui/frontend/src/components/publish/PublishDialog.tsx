@@ -19,9 +19,11 @@ import { usePublishOwners, type PublishChoice } from "./usePublishOwners";
  */
 function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
   const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
-  const [name, setName] = useState(project);
+  // The body is keyed by the opening, so what the call gave is read once.
+  const [given] = useState(() => usePublishDialogStore.getState().given);
+  const [name, setName] = useState(given.name ?? project);
   const nameId = useId();
-  const [choice, setChoice] = useState<PublishChoice>({ owner: "", visibility: null });
+  const [choice, setChoice] = useState<PublishChoice>({ owner: given.owner ?? "", visibility: given.visibility ?? null });
   const busy = usePublishDialogStore((s) => s.busy);
   const [error, setError] = useState<string | null>(null);
   const owners = usePublishOwners(
@@ -37,7 +39,7 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
     if (!ready || !choice.visibility || !beginPublish(seq)) return;
     setError(null);
     try {
-      const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility });
+      const msg = await publishProject({ projectId, owner: choice.owner, name, visibility: choice.visibility, asked: usePublishDialogStore.getState().asked });
       if (!finishPublish(seq, true)) return;
       notify({ level: "success", title: `Published ${project}`, ...(msg ? { description: msg } : {}) });
     } catch (err) {

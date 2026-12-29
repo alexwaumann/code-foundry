@@ -194,7 +194,7 @@ as the reads.
 
 | Operation | Arguments | Data |
 | --- | --- | --- |
-| "file.write" | `{ path, base?, text?, contents?, etag?, create?, saveAs? }` | `path`, `etag` (the file's now), `size`, `created`, `unsaved`, and with `saveAs` `cancelled`. |
+| "file.write" | `{ path, base?, text?, contents?, etag?, create?, saveAs? }` | `path`, `etag` (the file's now), `size`, `created`, `unsaved`. |
 
 ```js
 saveButton.onclick = async () => {
@@ -224,14 +224,15 @@ folder of `path` with its name filled in:
 ```js
 exportButton.onclick = async () => {
   const r = await cfView.invoke("file.write", { path: "~/Desktop/report.md", text, saveAs: true })
-  if (r.ok && !r.data.cancelled) showSaved(r.data.path)
+  if (r.ok) showSaved(r.data.path)
+  else if (r.code !== "declined") showError(r.error)
 }
 ```
 
 - The dialog asks the user before it replaces a file, so give no `etag` and no `create`, and
   `text` or `contents` always.
-- The call waits for the user, up to 10 minutes: `timeout` after that. Cancelling is no error:
-  `cancelled` is true, nothing was written, and the rest is empty.
+- The call waits for the user, up to 10 minutes: `timeout` after that. Closing the dialog is
+  `declined`, and nothing was written.
 - `unavailable` with no window of the app open, and in a browser, which has no such dialog.
   `too-many` while the window shows one already.
 - A thread cannot show it: it names the path, or asks the user in its reply.

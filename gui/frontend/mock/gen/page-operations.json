@@ -1813,6 +1813,11 @@
           "optional": true
         },
         {
+          "name": "dialog",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "internal",
           "type": "CommandOwner",
           "optional": true
@@ -3693,11 +3698,6 @@
         {
           "name": "untold",
           "type": "string",
-          "optional": true
-        },
-        {
-          "name": "cancelled",
-          "type": "boolean",
           "optional": true
         }
       ]
@@ -6403,11 +6403,6 @@
           "type": "WorkspaceSummary",
           "optional": true,
           "empty": true
-        },
-        {
-          "name": "cancelled",
-          "type": "boolean",
-          "optional": true
         }
       ]
     },

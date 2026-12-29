@@ -48,7 +48,7 @@ export const userWaitMs = 600000;
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
   ["action.add", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       name: { type: "string", required: false },
       command: { type: "string", required: false },
       icon: { type: "string", required: false, values: ["play", "test", "lint", "configure", "build", "debug"] },
@@ -60,7 +60,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["action.list"],
   }],
   ["action.edit", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       action: { type: "string", required: true },
       name: { type: "string", required: false },
       command: { type: "string", required: false },
@@ -1135,7 +1135,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get"],
   }],
   ["project.publish", {
-    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       project: { type: "string", required: true },
       owner: { type: "string", required: false },
       name: { type: "string", required: false },
@@ -1970,7 +1970,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["workspace.new", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       name: { type: "string", required: false },
       projects: { type: "strings", required: false },
       root: { type: "string", required: false },

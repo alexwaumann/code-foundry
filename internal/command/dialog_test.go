@@ -1,0 +1,411 @@
+package command_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+var (
+	// pageClick is a page's act that the user's click started.
+	pageClick = command.Context{Origin: command.OriginPage, AfterClick: true, ActiveThreadID: "s1"}
+	// ownTerminal is the CLI in the user's own terminal.
+	ownTerminal = command.Context{Origin: command.OriginCLI}
+	// theWindow is the app's window, as its dialogs call.
+	theWindow = command.Context{Window: true, ActiveView: "projects"}
+)
+
+// frontWindows are the open windows, the one in front first; close makes them none.
+type frontWindows struct {
+	mu   sync.Mutex
+	open []string
+}
+
+func (w *frontWindows) Front() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.open
+}
+
+func (w *frontWindows) close() {
+	w.mu.Lock()
+	w.open = nil
+	w.mu.Unlock()
+}
+
+// dialogWindow is the window in front: what it does with a dialog that a ShowView names (do, nil:
+// nothing, as a user who is still at it). shown has each ShowView, by name and params.
+type dialogWindow struct {
+	do    func(view string, params map[string]string)
+	shown chan shownView
+}
+
+type shownView struct {
+	name   string
+	params map[string]string
+}
+
+func (w dialogWindow) Emit(i *v1.UiIntent) int {
+	if v := i.GetShowView(); v != nil {
+		w.shown <- shownView{v.GetName(), maps.Clone(v.GetParams())}
+		if w.do != nil && v.GetParams()["id"] != "" {
+			go w.do(v.GetName(), maps.Clone(v.GetParams()))
+		}
+	}
+	return 1
+}
+
+func (dialogWindow) Windows() int { return 1 }
+
+type dialogEnv struct {
+	reg        *command.Registry
+	dialogs    *windowdialog.Dialogs[command.DialogAnswer]
+	windows    *frontWindows
+	shown      chan shownView
+	workspaces *createWorkspaces
+}
+
+// createWorkspaces makes the workspace that workspace.new asks for, unless refuse.
+type createWorkspaces struct {
+	listWorkspaces
+	refuse error
+}
+
+func (c *createWorkspaces) Create(_ context.Context, p command.CreateWorkspaceParams) (*v1.Workspace, error) {
+	if c.refuse != nil {
+		return nil, c.refuse
+	}
+	return &v1.Workspace{Id: "w-000000000009", Name: p.Name}, nil
+}
+
+// newDialogEnv is project.add, workspace.new and dialog.answered over one window in front, which
+// does do with each dialog that a caller waits for, and which waits at most wait.
+func newDialogEnv(t *testing.T, wait time.Duration, do func(env dialogEnv, view string, params map[string]string)) dialogEnv {
+	t.Helper()
+	env := dialogEnv{reg: newRegistry(), windows: &frontWindows{open: []string{"w1"}}, shown: make(chan shownView, 8), workspaces: &createWorkspaces{}}
+	env.dialogs = windowdialog.New[command.DialogAnswer](env.windows, wait, command.DialogWords)
+	window := dialogWindow{shown: env.shown}
+	if do != nil {
+		window.do = func(view string, params map[string]string) { do(env, view, params) }
+	}
+	env.reg.SetDialogs(command.AppDialogs{Emitter: window, Waits: env.dialogs})
+	dialog := command.AddProjectDialog{
+		Projects:   &commandtest.Project{Projects: []*v1.Project{{Id: "r7", Name: "shop", Path: "/Users/me/shop", Git: true}}},
+		Workspaces: listWorkspaces{ws: []*v1.Workspace{{Id: "w-000000000001", Name: "store"}}},
+	}
+	if err := errors.Join(
+		command.RegisterProjectAdd(env.reg, &commandtest.Project{}, nil, dialog),
+		command.RegisterWorkspace(env.reg, env.workspaces, nil),
+		command.RegisterDialogAnswers(env.reg),
+	); err != nil {
+		t.Fatal(err)
+	}
+	return env
+}
+
+// answer is the window's dialog.answered.
+func (env dialogEnv) answer(params map[string]string, answer, value string) error {
+	_, err := env.reg.Invoke(context.Background(), theWindow, "dialog.answered",
+		map[string]string{"dialog": params["id"], "window": params["window"], "answer": answer, "value": value})
+	return err
+}
+
+func errCode(err error) pageapi.ErrorCode {
+	var pe *pageapi.Error
+	if errors.As(err, &pe) {
+		return pe.Code
+	}
+	return ""
+}
+
+// A caller that waits gets what the user did in the dialog: what the window says it made there,
+// or the action's own result when the dialog ends with a run of its command; and declined when
+// the user closed it.
+func TestAskAnswersWithWhatTheUserDid(t *testing.T) {
+	tests := []struct {
+		name, cmd string
+		args      map[string]string
+		do        func(env dialogEnv, view string, params map[string]string)
+		want      func(t *testing.T, res command.Result, err error)
+	}{
+		{name: "a project added", cmd: "project.add", args: map[string]string{"from": "github"},
+			do: func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "done", "project:r7") },
+			want: func(t *testing.T, res command.Result, err error) {
+				got, ok := res.JSON.(pageapi.ProjectAdded)
+				if err != nil || !ok || got.ProjectSummary == nil || got.ID != "r7" || got.Workspace != nil {
+					t.Fatalf("res = %#v, err = %v, want the project", res.JSON, err)
+				}
+			}},
+		{name: "a workspace added", cmd: "project.add",
+			do: func(env dialogEnv, _ string, p map[string]string) {
+				_ = env.answer(p, "done", "workspace:w-000000000001")
+			},
+			want: func(t *testing.T, res command.Result, err error) {
+				got, ok := res.JSON.(pageapi.ProjectAdded)
+				if err != nil || !ok || got.ProjectSummary != nil || got.Workspace == nil || got.Workspace.ID != "w-000000000001" {
+					t.Fatalf("res = %#v, err = %v, want the workspace", res.JSON, err)
+				}
+			}},
+		{name: "a workspace saved by the dialog's own run", cmd: "workspace.new", args: map[string]string{"name": "shop"},
+			do: func(env dialogEnv, _ string, p map[string]string) {
+				// The dialog's first save fails in place; the caller goes on waiting for the next.
+				env.workspaces.refuse = connect.NewError(connect.CodeAlreadyExists, errors.New("a workspace is called shop"))
+				args := map[string]string{"name": p["name"], "projects": "r7", "dialog": p["id"], "window": p["window"]}
+				if _, err := env.reg.Invoke(context.Background(), theWindow, "workspace.new", args); err == nil {
+					panic("the refused save ran")
+				}
+				env.workspaces.refuse = nil
+				args["name"] = "shop 2"
+				if _, err := env.reg.Invoke(context.Background(), theWindow, "workspace.new", args); err != nil {
+					panic(err)
+				}
+			},
+			want: func(t *testing.T, res command.Result, err error) {
+				got, ok := res.JSON.(pageapi.WorkspaceSummary)
+				if err != nil || !ok || got.Name != "shop 2" {
+					t.Fatalf("res = %#v, err = %v, want the saved workspace", res.JSON, err)
+				}
+			}},
+		{name: "closed", cmd: "workspace.new",
+			do: func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "declined", "") },
+			want: func(t *testing.T, _ command.Result, err error) {
+				if errCode(err) != pageapi.Declined || !strings.Contains(err.Error(), "the New Workspace dialog") {
+					t.Fatalf("err = %v, want declined", err)
+				}
+			}},
+	}
+	for _, tt := range tests {
+		for who, ctx := range map[string]command.Context{"a page's click": pageClick, "the user's own terminal": ownTerminal} {
+			t.Run(tt.name+" for "+who, func(t *testing.T) {
+				env := newDialogEnv(t, time.Minute, tt.do)
+				res, err := env.reg.Invoke(t.Context(), ctx, tt.cmd, tt.args, command.Ask())
+				tt.want(t, res, err)
+				shown := <-env.shown
+				if shown.params["window"] != "w1" || shown.params["id"] == "" {
+					t.Errorf("ShowView = %v, want it in w1 with an id", shown)
+				}
+				for k, v := range tt.args {
+					if tt.cmd == "workspace.new" && shown.params[k] != v {
+						t.Errorf("ShowView = %v, want %s filled in", shown, k)
+					}
+				}
+				if tt.cmd == "project.add" && tt.args["from"] == "github" && shown.params["tab"] != "github" {
+					t.Errorf("ShowView = %v, want the github tab", shown)
+				}
+			})
+		}
+	}
+}
+
+// The wait ends with the page's error code for each way that it ends without an answer.
+func TestAskEndings(t *testing.T) {
+	t.Run("nobody answers in time: timeout, and the dialog stays for the user", func(t *testing.T) {
+		env := newDialogEnv(t, 50*time.Millisecond, nil)
+		_, err := env.reg.Invoke(t.Context(), pageClick, "workspace.new", nil, command.Ask())
+		if errCode(err) != pageapi.Timeout {
+			t.Fatalf("err = %v, want timeout", err)
+		}
+		// The user finishes it after all: the run counts, and nobody hears it.
+		shown := <-env.shown
+		args := map[string]string{"name": "late", "projects": "r7", "dialog": shown.params["id"], "window": "w1"}
+		if _, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new", args); err != nil {
+			t.Fatalf("the late save: %v", err)
+		}
+	})
+	t.Run("work started in it outlasts the wait: running", func(t *testing.T) {
+		env := newDialogEnv(t, 50*time.Millisecond, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "started", "") })
+		_, err := env.reg.Invoke(t.Context(), pageClick, "project.add", nil, command.Ask())
+		if errCode(err) != pageapi.Running || !strings.Contains(err.Error(), "project.list shows it") {
+			t.Fatalf("err = %v, want running", err)
+		}
+	})
+	t.Run("the window goes: unavailable", func(t *testing.T) {
+		env := newDialogEnv(t, time.Minute, nil)
+		go func() {
+			<-env.shown
+			env.windows.close()
+			env.dialogs.Prune()
+		}()
+		_, err := env.reg.Invoke(t.Context(), pageClick, "project.add", nil, command.Ask())
+		if errCode(err) != pageapi.Unavailable {
+			t.Fatalf("err = %v, want unavailable", err)
+		}
+	})
+	t.Run("no window is open: unavailable", func(t *testing.T) {
+		env := newDialogEnv(t, time.Minute, nil)
+		env.windows.close()
+		_, err := env.reg.Invoke(t.Context(), ownTerminal, "project.add", nil, command.Ask())
+		if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "no app window is open to show the Add Project dialog") {
+			t.Fatalf("err = %v, want unavailable", err)
+		}
+	})
+	t.Run("the window shows one already: too many", func(t *testing.T) {
+		env := newDialogEnv(t, time.Minute, nil)
+		first, stop := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			_, err := env.reg.Invoke(first, pageClick, "project.add", nil, command.Ask())
+			done <- err
+		}()
+		<-env.shown
+		_, err := env.reg.Invoke(t.Context(), pageClick, "workspace.new", nil, command.Ask())
+		if errCode(err) != pageapi.TooMany {
+			t.Fatalf("err = %v, want too-many", err)
+		}
+		// The page that stops waiting leaves the dialog where it is: still busy.
+		stop()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("the first call: err = %v, want its cancel", err)
+		}
+		if _, err := env.reg.Invoke(t.Context(), pageClick, "project.add", nil, command.Ask()); errCode(err) != pageapi.TooMany {
+			t.Fatalf("after the first stopped waiting: err = %v, want too-many", err)
+		}
+	})
+}
+
+// The user's own terminal that gives up (Ctrl-C) closes its dialog, unless its work has started
+// there. A page that goes leaves its dialog to the user (TestAskEndings).
+func TestAskFromTheTerminalClosesItsDialog(t *testing.T) {
+	for _, started := range []bool{false, true} {
+		env := newDialogEnv(t, time.Minute, nil)
+		ctx, stop := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			_, err := env.reg.Invoke(ctx, ownTerminal, "project.add", nil, command.Ask())
+			done <- err
+		}()
+		shown := <-env.shown
+		if started {
+			if err := env.answer(shown.params, "started", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stop()
+		<-done
+		var closed []shownView
+		for len(env.shown) > 0 {
+			closed = append(closed, <-env.shown)
+		}
+		switch {
+		case !started && (len(closed) != 1 || closed[0].name != command.ViewDialogClose || closed[0].params["id"] != shown.params["id"] || closed[0].params["window"] != "w1"):
+			t.Fatalf("nothing started: ShowViews %v, want the dialog closed", closed)
+		case started && len(closed) != 0:
+			t.Fatalf("its clone runs: ShowViews %v, want the dialog left to it", closed)
+		}
+	}
+}
+
+// Who may ask: the window and a thread open the dialog and go on, a thread only the dialogs that
+// it could open before; a page and a plugin's view only from a click. ask with yes, or on a
+// command without a dialog, is refused.
+func TestWhoMayAsk(t *testing.T) {
+	env := newDialogEnv(t, time.Minute, nil)
+	res, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new", map[string]string{"name": "shop"}, command.Ask())
+	if shown := <-env.shown; err != nil || shown.name != command.ViewWorkspaceNew || shown.params["id"] != "" || shown.params["name"] != "shop" {
+		t.Fatalf("the window: %+v, %v, %v: want the dialog opened for it, which nobody waits for", res, err, shown)
+	}
+	thread := command.Context{}.ByAgent("s1")
+	res, err = env.reg.Invoke(t.Context(), thread, "project.add", nil, command.Ask())
+	if shown := <-env.shown; err != nil || shown.params["id"] != "" || !strings.Contains(res.Message, "project.list shows") {
+		t.Fatalf("a thread's project.add: %+v, %v, %v: want it opened without waiting", res, err, shown)
+	}
+	refused := []struct {
+		name string
+		ctx  command.Context
+		cmd  string
+		opts []command.InvokeOption
+		code pageapi.ErrorCode
+		is   error
+	}{
+		{name: "a thread's workspace.new", ctx: thread, cmd: "workspace.new", code: pageapi.Unavailable},
+		{name: "a thread that says it is a page and clicked", ctx: pageClick.ByAgent("s1"), cmd: "workspace.new", code: pageapi.Unavailable},
+		{name: "a page without a click", ctx: command.Context{Origin: command.OriginPage}, cmd: "project.add", code: pageapi.Gesture},
+		{name: "a plugin's process", ctx: command.Context{Origin: command.OriginPlugin}, cmd: "project.add", code: pageapi.Gesture},
+		{name: "a caller that does not say who it is", ctx: command.Context{Origin: command.OriginUnknown}, cmd: "project.add", code: pageapi.Unavailable},
+		{name: "ask with yes", ctx: ownTerminal, cmd: "project.add", opts: []command.InvokeOption{command.Yes("me")}, is: command.ErrInvalidArgs},
+		{name: "a command without a dialog", ctx: ownTerminal, cmd: "workspace.list", is: command.ErrInvalidArgs},
+	}
+	for _, tt := range refused {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := env.reg.Invoke(t.Context(), tt.ctx, tt.cmd, nil, append(tt.opts, command.Ask())...)
+			if tt.code != "" && errCode(err) != tt.code || tt.is != nil && !errors.Is(err, tt.is) || err == nil {
+				t.Fatalf("err = %v, want %s%v", err, tt.code, tt.is)
+			}
+			if len(env.shown) != 0 {
+				t.Fatalf("a dialog was shown: %v", <-env.shown)
+			}
+		})
+	}
+}
+
+// Without ask nothing opens: what is left out is the error it always was, which says to pass ask.
+func TestWithoutAskNothingOpens(t *testing.T) {
+	env := newDialogEnv(t, time.Minute, nil)
+	for _, ctx := range []command.Context{theWindow, pageClick, ownTerminal} {
+		for cmd, want := range map[string]string{"project.add": "pass ask for the Add Project dialog", "workspace.new": "pass ask for the New Workspace dialog"} {
+			if _, err := env.reg.Invoke(t.Context(), ctx, cmd, nil); !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: err = %v, want %q", cmd, err, want)
+			}
+		}
+		if _, err := env.reg.Invoke(t.Context(), ctx, "project.add", map[string]string{"from": "new"}); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("--from without ask: err = %v", err)
+		}
+	}
+	if len(env.shown) != 0 {
+		t.Fatalf("a dialog was shown: %v", <-env.shown)
+	}
+}
+
+// The arguments of a dialog's own run, and dialog.answered, count only with the window's own
+// credential, and only for a dialog of that command that is open in that window.
+func TestOnlyTheWindowAnswersItsDialog(t *testing.T) {
+	env := newDialogEnv(t, time.Minute, nil)
+	go func() { _, _ = env.reg.Invoke(t.Context(), ownTerminal, "workspace.new", nil, command.Ask()) }()
+	open := (<-env.shown).params
+	run := map[string]string{"name": "shop", "projects": "r7", "dialog": open["id"], "window": "w1"}
+	for who, ctx := range map[string]command.Context{
+		"a thread":           command.Context{}.ByAgent("s1"),
+		"a page":             pageClick,
+		"a plugin":           {Origin: command.OriginPlugin, AfterClick: true},
+		"the CLI":            ownTerminal,
+		"a window's own CLI": {Window: true},
+	} {
+		if _, err := env.reg.Invoke(t.Context(), ctx, "workspace.new", run); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("%s's run from the dialog: err = %v, want it refused", who, err)
+		}
+		if _, err := env.reg.Invoke(t.Context(), ctx, "dialog.answered", map[string]string{"dialog": open["id"], "window": "w1", "answer": "declined"}); err == nil {
+			t.Errorf("%s answered the window's dialog", who)
+		}
+	}
+	for name, args := range map[string]map[string]string{
+		"another window":    {"dialog": open["id"], "window": "w2"},
+		"a dialog not open": {"dialog": "nope", "window": "w1"},
+	} {
+		maps.Copy(args, map[string]string{"name": "shop", "projects": "r7"})
+		if _, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new", args); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("%s: err = %v, want it refused", name, err)
+		}
+	}
+	// Another command's dialog is not this one's.
+	if _, err := env.reg.Invoke(t.Context(), theWindow, "project.add", map[string]string{"path": "/Users/me/x", "dialog": open["id"], "window": "w1"}); err == nil {
+		t.Error("project.add answered workspace.new's dialog")
+	}
+	if err := env.answer(map[string]string{"id": open["id"], "window": "w1"}, "done", "project:r7"); !errors.Is(err, command.ErrInvalidArgs) {
+		t.Errorf("a value for a dialog that ends with its own run: err = %v", err)
+	}
+	if err := env.answer(map[string]string{"id": "nope", "window": "w1"}, "declined", ""); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("an answer that nothing waits for: err = %v", err)
+	}
+}

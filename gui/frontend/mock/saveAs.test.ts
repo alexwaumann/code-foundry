@@ -77,14 +77,13 @@ it("writes where the user picked, and tells the window no more than where to sta
   stop();
 });
 
-it("says that the user cancelled, which is no error", async () => {
+it("says that the user closed it: declined", async () => {
   const { world, files, saveAs, answer, asked, stop } = fixture();
   world.clients.join("w1", { visible: true, focused: true });
   const call = saveAs({ text: "x" });
   const ask = await asked();
   await answer({ dialog: ask.id ?? "", window: "w1", answer: "cancelled" });
-  const out = await call;
-  expect(typeof out === "string" ? out : { message: out.message, ...JSON.parse(out.resultJson) as object }).toMatchObject({ message: "the user cancelled the save dialog: nothing was written", cancelled: true, path: "" });
+  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "declined", message: "the user closed the save dialog: nothing was written" });
   expect(files.kindAt(suggested)).toBeUndefined();
   stop();
 });

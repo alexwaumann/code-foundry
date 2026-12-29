@@ -329,7 +329,7 @@ export function IndexPage() {
                     label="Workspaces"
                     count={workspaceIds.length}
                     detail="sets of projects threads start in together"
-                    right={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => void run(view.invoke("workspace.new", {}))}><Layers />Add workspace</Button>}
+                    right={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => void run(view.invoke("workspace.new", {}, { ask: true }))}><Layers />Add workspace</Button>}
                   />
                   {workspaceIds.length > 0 ? (
                     <IndexTable columns={workspaceCols}>

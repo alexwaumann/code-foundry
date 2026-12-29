@@ -139,7 +139,7 @@ func (r *Registry) Recheck(ctx context.Context, thread string, call request.Call
 		return nil, nil
 	}
 	r.sealCall(c, &call)
-	args, eff, err := r.prepare(ctx, c, Context{ActiveThreadID: thread}.ByAgent(thread), call.Args)
+	args, eff, err := r.prepare(ctx, c, Context{ActiveThreadID: thread}.ByAgent(thread), call.Args, true)
 	if err != nil || !c.AskedAgain(args) {
 		return nil, nil //nolint:nilerr // carrying it out says what is wrong
 	}

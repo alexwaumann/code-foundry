@@ -135,7 +135,7 @@ func (r *Registry) WatchRequest(ctx context.Context, uctx Context, name string, 
 	}
 	raw = withoutArg(raw, watchArg.Name)
 	read := func(raw map[string]string) (DataRequest, Args, error) {
-		args, eff, err := r.prepare(ctx, c, uctx, raw)
+		args, eff, err := r.prepare(ctx, c, uctx, raw, true)
 		if err != nil {
 			return DataRequest{}, Args{}, err
 		}

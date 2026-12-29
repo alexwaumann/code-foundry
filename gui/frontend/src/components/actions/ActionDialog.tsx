@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
 import { draftOf, draftProblem, NEW_ACTION_DRAFT, type ActionDraft } from "@/lib/actions";
 import { deleteAction, saveAction } from "@/stores/actionActions";
-import { closeActionEditor, useActionDialogStore, type ActionEditorTarget } from "@/stores/actionDialog";
+import { closeActionEditor, useActionDialogStore, type ActionEditorTarget, type GivenAction } from "@/stores/actionDialog";
 import { useActionsStore } from "@/stores/actions";
 import { useProjectsStore } from "@/stores/projects";
 import { ACTION_ICON, ACTION_ICON_LABEL } from "./actionIcons";
@@ -43,6 +43,13 @@ function IconTiles({ value, onChange, disabled }: { value: ActionDraft["icon"]; 
   );
 }
 
+/** The fields of the draft that a caller's ask gave (not its mode, which the form does not show). */
+function draftGiven(given: GivenAction | undefined): Partial<ActionDraft> {
+  if (!given) return {};
+  const { mode: _mode, ...draft } = given;
+  return draft;
+}
+
 /**
  * The editor's form for one target: Name, Command (mono), Icon, "Run automatically when a
  * worktree is created", and Cancel / Save; editing adds Delete on the left, which swaps the
@@ -54,7 +61,8 @@ function IconTiles({ value, onChange, disabled }: { value: ActionDraft["icon"]; 
 function ActionForm({ target, keysRef }: { target: ActionEditorTarget; keysRef: RefObject<((e: KeyboardEvent) => void) | null> }) {
   const project = useProjectsStore((s) => s.byId[target.projectId]?.name ?? target.projectId);
   const existing = useActionsStore((s) => (target.mode === "edit" ? s.byId[target.actionId] : undefined));
-  const [draft, setDraft] = useState<ActionDraft>(() => (existing ? draftOf(existing) : NEW_ACTION_DRAFT));
+  // What a caller's ask gave goes over the action as it is.
+  const [draft, setDraft] = useState<ActionDraft>(() => ({ ...(existing ? draftOf(existing) : NEW_ACTION_DRAFT), ...draftGiven(target.given) }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

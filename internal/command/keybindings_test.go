@@ -42,7 +42,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"backdrop.import", "backdrop.remove",
 		// The window's answers to the save dialog of file.write --save-as and the Add Project dialog
 		// of a page's project.add.
-		"file.picked", "project.added",
+		"file.picked", "dialog.answered",
 		// The Show button in a File tab whose view may not read its file: of that tab alone.
 		"file.show",
 		// The reads that RegisterReads gives a command of their names, the window's own too.

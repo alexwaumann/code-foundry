@@ -169,7 +169,7 @@
     const added = useProblem();
     // The call waits for the dialog. A clone that outlasts it ends as running: the dialog goes
     // on, and the watch of project.list above shows the project once it is added.
-    const addProject = () => { added.clear(); cf.invoke("project.add", {}).then((r) => r.code === "running" ? r : added.say(r)); };
+    const addProject = () => { added.clear(); cf.invoke("project.add", {}, { ask: true }).then((r) => r.code === "running" ? r : added.say(r)); };
     const now = !step1 ? 1 : !hasProject ? 2 : !ran ? 3 : 4;
     const st = (n: number, done: boolean, locked = false): "done" | "now" | "next" | "locked" => done ? "done" : locked ? "locked" : now === n ? "now" : "next";
     const here = <Badge>start here</Badge>;

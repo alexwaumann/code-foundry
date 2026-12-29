@@ -100,7 +100,7 @@ func TestArtifactActions(t *testing.T) {
 		{"plugin.enable", `{"plugin":"demo"}`, map[string]string{"plugin": "demo"}},
 	} {
 		tried[tc.name] = true
-		a, err := m.PageAct(tc.name, tc.raw, "a file", "", false)
+		a, err := m.PageAct(tc.name, tc.raw, "a file", "", plugin.Upfront{})
 		if err != nil {
 			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
 			continue
@@ -137,7 +137,7 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.comment", target + `,"body":true}`},
 		{"pr.revert", target + `,"confirmed":true}`}, {"pr.close", `{"repo":"org/repo","number":0}`}, {"pr.close", `{"repo":"","number":7}`}, {"pr.close", `{"number":7}`},
 	} {
-		if _, err := m.PageAct(tc.name, tc.raw, "a file", "", false); !errors.Is(err, plugin.ErrInvalidArgument) {
+		if _, err := m.PageAct(tc.name, tc.raw, "a file", "", plugin.Upfront{}); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
 		}
 	}

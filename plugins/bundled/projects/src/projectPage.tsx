@@ -153,7 +153,7 @@ function ProjectTitle({ p, main, worktrees, compact }: { p: Project; main: Workt
 /** The project's actions by name; at the right "Edit ⌄" (each opens its editor, then New action), or "Add action" without any. */
 function ActionsRow({ project }: { project: string }) {
   const actions = useActions(project) ?? [];
-  const add = () => void run(view.invoke("action.add", { project }));
+  const add = () => void run(view.invoke("action.add", { project }, { ask: true }));
   const right =
     actions.length === 0 ? (
       <Button type="button" variant="ghost" size="sm" tabIndex={-1} className="h-7 text-cf-text-secondary" onClick={add}>Add action</Button>
@@ -170,7 +170,7 @@ function ActionsRow({ project }: { project: string }) {
           {actions.map((a) => {
             const Icon = ACTION_ICON[a.icon as keyof typeof ACTION_ICON] ?? Play;
             return (
-              <DropdownMenuItem key={a.id} onSelect={() => void run(view.invoke("action.edit", { action: a.id }))}>
+              <DropdownMenuItem key={a.id} onSelect={() => void run(view.invoke("action.edit", { action: a.id }, { ask: true }))}>
                 <Icon aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{a.name}</span>
               </DropdownMenuItem>

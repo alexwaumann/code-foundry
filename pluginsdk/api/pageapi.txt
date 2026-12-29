@@ -470,6 +470,7 @@ Command.Asks bool `json:"asks,omitempty"`
 Command.Category string `json:"category"`
 Command.Confirm bool `json:"confirm,omitempty"`
 Command.Description string `json:"description,omitempty"`
+Command.Dialog bool `json:"dialog,omitempty"`
 Command.Internal CommandOwner `json:"internal,omitempty"`
 Command.Kind CommandKind `json:"kind"`
 Command.Name string `json:"name"`
@@ -1183,7 +1184,6 @@ FileWriteArgs.Saved bool `json:"saved,omitempty"`
 FileWriteArgs.Tell string `json:"tell,omitempty"`
 FileWriteArgs.Text *string `json:"text,omitempty"`
 type FileWritten struct
-FileWritten.Cancelled bool `json:"cancelled,omitempty"`
 FileWritten.Created bool `json:"created"`
 FileWritten.Etag string `json:"etag"`
 FileWritten.Path string `json:"path"`
@@ -2174,7 +2174,6 @@ ProjectAddFrom has "new"
 func (ProjectAddFrom) Values() []string
 type ProjectAdded struct
 ProjectAdded embeds *ProjectSummary
-ProjectAdded.Cancelled bool `json:"cancelled,omitempty"`
 ProjectAdded.Workspace *WorkspaceSummary `json:"workspace,omitempty"`
 type ProjectDeleteArgs struct
 ProjectDeleteArgs.Project string `json:"project"`

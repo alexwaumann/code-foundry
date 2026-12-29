@@ -84,7 +84,7 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 			"With --create, refused if anything is there. Asks nobody. Prints the path it wrote. "+
 			"Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab. "+
 			"With --save-as the user picks the place in the Mac's save dialog, which opens in the path's folder with its name filled in, and asks them before it replaces a file: "+
-			"it shows in the app's window in front, and waits for them.", MaxWriteBytes>>20),
+			"it shows in the app's window in front, and waits for them. If they close it, the call fails as declined and nothing is written.", MaxWriteBytes>>20),
 		Category:    "View",
 		Keybindings: []string{"cmd+s"},
 		NoIndex:     true,

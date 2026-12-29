@@ -18,6 +18,7 @@ import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed
 import { actSettled } from "./pageWatches";
 import type { PageCaller } from "./pageResources";
 import type { World } from "./world";
+import { upfront } from "./appDialogs";
 
 type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
 
@@ -113,12 +114,12 @@ export function pageActs(world: World) {
     },
     /** A plugin's page's act, as the caller that the plugin store says it is: in its mount's context. A refusal is
      * a rejection, as the RPC's is. */
-    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { settle?: string }, signal: AbortSignal): Promise<Response> {
+    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; settle?: string }, signal: AbortSignal): Promise<Response> {
       if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
       // The window's page act comes after the page's click (pageGesture).
-      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true }, req.yes);
+      const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true }, upfront(req.name, req.ask ?? false, req.yes));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
       return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
@@ -138,11 +139,11 @@ export function pageActs(world: World) {
       if (command) {
         const given = pageCommandArgs(req.name, req.argsJson);
         args = given;
-        run = pluginCommand(world, req.name, given, thread, req.yes);
+        run = pluginCommand(world, req.name, given, thread, upfront(req.name, req.ask, req.yes));
       } else {
         const checked = checkedArgs(req.name, req.argsJson);
         args = checked;
-        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true }, req.yes);
+        run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true }, upfront(req.name, req.ask, req.yes));
       }
       const document = doc.documentId || doc.path;
       const key = req.name + JSON.stringify(args, Object.keys(args).sort());

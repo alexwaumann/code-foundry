@@ -111,6 +111,8 @@ type invokeOptions struct {
 	yes       string
 	// allowed: the user allowed this very call in the queue (Allowed).
 	allowed bool
+	// ask: the call opens the command's dialog in the app (Ask).
+	ask bool
 }
 
 // Confirmed marks the call as confirmed by the user, so commands with Confirm run.

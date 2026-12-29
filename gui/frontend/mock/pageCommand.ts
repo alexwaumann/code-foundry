@@ -12,6 +12,7 @@ import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { commandsHeld, holdCommand } from "./bridge";
 import { ConfirmNeeded, type World } from "./world";
+import { upfrontAnswer, type Upfront } from "./appDialogs";
 
 /** plugin.PluginCommand: plugin.<name>.<command>, and none of the host's own plugin.* verbs. */
 export function isPluginCommand(name: string): boolean {
@@ -50,12 +51,12 @@ export function pageCommandArgs(name: string, json: string): Record<string, stri
 }
 
 /** The command's run, for the page's thread (or none) and its own yes (said). */
-export function pluginCommand(world: World, name: string, args: Record<string, string>, thread: string, said: boolean): Run {
+export function pluginCommand(world: World, name: string, args: Record<string, string>, thread: string, said: Upfront): Run {
   return async (yes, signal): Promise<Outcome> => {
     // Held until the caller aborts it (mock/bridge.ts holdCommand).
     if (commandsHeld()) return holdCommand(name, args, signal);
     try {
-      const out = await world.invoke(name, Object.assign(create(UiContextSchema, { origin: CallOrigin.PAGE, activeThreadId: thread }), { afterClick: true }), args, yes || (said && "yes"), true, signal);
+      const out = await world.invoke(name, Object.assign(create(UiContextSchema, { origin: CallOrigin.PAGE, activeThreadId: thread }), { afterClick: true }), args, upfrontAnswer(yes, said), true, signal);
       if (typeof out === "string") return { result: { message: out } };
       // The command ran: a result over what a page gets says so, so that nobody runs it again for it.
       if (Buffer.byteLength(out.resultJson) > 2 << 20) throw pageReadFailed(`${name} ran, and its result is over the 2 MiB a page gets: the page gets none of it`, "too-large");

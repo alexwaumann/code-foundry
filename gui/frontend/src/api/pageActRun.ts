@@ -28,6 +28,8 @@ export type EndAct = (reply: PageReply, signal: AbortSignal, answer: { agree: (q
  * took the user's focus, as its reply arrives (shell/keyboardFollowsOpen.ts keyboardToOpened). */
 export interface PageAct {
   command: string; argsJson: string; yes: boolean; threadId: string;
+  /** The command's dialog in the app asks the user (InvokeCommandRequest.ask). */
+  ask?: boolean;
   settle?: { session: string | undefined; got: (reply: SettledReply | undefined) => void };
   timeoutMs?: number;
   before?: () => true | Promise<boolean>;
@@ -69,7 +71,7 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
   const settle = act.settle?.session;
   const time = act.timeoutMs === undefined ? {} : { timeoutMs: act.timeoutMs };
   try {
-    const first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, signal, settle, ...time });
+    const first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, ...(act.ask && { ask: true }), signal, settle, ...time });
     signal.throwIfAborted();
     // The daemon lets go of a question unanswered at its time, as a no: its dialog goes then.
     const until = (view: PageActView) => {

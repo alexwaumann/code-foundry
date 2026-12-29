@@ -48,7 +48,7 @@ test("settings.open --setting scrolls to the setting's row and focuses its contr
   await expect(trigger).toBeInViewport();
 });
 
-// project.add without a folder opening the Add Project dialog on Local folder: src/stores/views.test.ts ("project.add" opens the Add Project dialog…) and src/components/addproject/AddProjectDialog.test.tsx.
+// project.add with ask opening the Add Project dialog on Local folder: src/stores/views.test.ts ("project.add" opens the Add Project dialog…) and src/components/addproject/AddProjectDialog.test.tsx.
 
 // A project added in the dialog project.add opened leaves the window where it is:
 // src/stores/addProject.test.ts ("opened to stay"); the path focused on open and Enter adding:

@@ -43,9 +43,8 @@ type WorkspaceBackend interface {
 // names), not ids. A workspace is a saved set of projects with a managed dir for the
 // instructions and skills that span them; it has no branch and no worktrees (a thread's
 // project set and branch decide those). folders adds the repositories of a root folder
-// as projects (workspace.new with only a root). windows hears of the New Workspace dialog that
-// workspace.new opens without projects and a root (openDialog); nil: it never opens.
-func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend, windows Emitter) error {
+// as projects (workspace.new with only a root).
+func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) error {
 	// A workspace is named by id or name, activeWord for the active one (a row's), else the
 	// active one (the GUI's, or --context-workspace) where the arg is optional.
 	wsArg := ArgSpec{Name: "workspace", Type: String, Description: "Workspace id or name (default: the active workspace)"}
@@ -72,8 +71,9 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend, w
 				"(with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly " +
 				"inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless " +
 				"name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). " +
-				"With neither, a page's call from a click opens the New Workspace dialog in the app and answers at once, with nothing: " +
-				"workspace.list shows the workspace once the user saves it.",
+				"With --ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, " +
+				"and the call answers with the workspace once it is saved.",
+			Dialog:   &AppDialog{View: ViewWorkspaceNew, Name: "the New Workspace dialog", Shows: "workspace.list"},
 			Category: "Workspace",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Description: "Workspace name (with only root: default the folder's name)"},
@@ -85,10 +85,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend, w
 				req := CreateWorkspaceParams{Name: a.String("name"), Members: splitList(a.String("projects")),
 					RootPath: a.Path("root"), DefaultPrimary: a.String("primary")}
 				if len(req.Members) == 0 && req.RootPath == "" {
-					if openDialog(windows, uctx, ViewWorkspaceNew, nil) {
-						return Result{}, nil
-					}
-					return Result{}, InvalidArg("projects", "argument \"projects\": name at least one project (or a root)")
+					return Result{}, InvalidArg("projects", "argument \"projects\": name at least one project (or a root), or pass ask for the New Workspace dialog")
 				}
 				if len(req.Members) == 0 {
 					if folders == nil {

@@ -25,6 +25,8 @@ type FrontendCall struct {
 	Approved       bool
 	// Yes is the page's own to a command's question (command.Yes).
 	Yes bool
+	// Ask opens the command's dialog in the app (command.Ask).
+	Ask bool
 	// Prefetch is for a read that nobody needs yet (resourcePool.prefetch).
 	Prefetch bool
 	// Window is a call that the app's window relays from its page: only then is the page a view
@@ -276,7 +278,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
 	by := a.caller(uctx)
-	by.name, by.window, by.yes, by.reask = g.name, req.Interactive, req.Yes, req.Reask
+	by.name, by.window, by.yes, by.ask, by.reask = g.name, req.Interactive, req.Yes, req.Ask, req.Reask
 	// The tab's file, which the daemon knows and the page never says: only a view's own call has it.
 	by.context.ViewFile = g.file
 	if req.Window {

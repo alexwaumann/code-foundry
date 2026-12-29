@@ -131,16 +131,24 @@ user's work, or speaks for them, asks first in the app's dialog: `project.remove
 `project.delete`, `workspace.remove`, and `workspace.edit` that takes a project out. So do
 `action.add` and `action.edit` from an HTML page, which save a command that runs later.
 
-What a call leaves out that one of the app's dialogs asks for, the user fills in there, when the
-call comes from a click in your page: `project.add` with neither `path` nor `repo` (the Add
-Project dialog, on the tab `from` names), `workspace.new` with neither `projects` nor `root`, and
-`action.add` without `name` or `command`, or `action.edit` with only `action` (the action editor).
-`project.add` waits for the user and resolves with the project, a `workspace` they made from a
-folder of repositories, or `cancelled`; a clone that outlasts the call ends it as `running`, and
-your watch of "project.list" gets the project once it is added. The others resolve at once with
-nothing, and what the user saves shows in your watches. From your process, with no click,
-`project.add` is refused (`gesture`) and the others fail on what they left out, so that no
-dialog comes up unasked.
+`{ ask: true }` beside the arguments opens the app's own dialog for the action, with what you
+give filled in, and the user fills in the rest: `project.add` (the Add Project dialog, on the tab
+`from` names), `workspace.new` (the New Workspace dialog), `project.publish` (the publish dialog),
+`action.add` and `action.edit` (the action editor). Only from a click or key in your page, and
+not with `yes`. The call waits for the user, up to 10 minutes, and resolves with what the action
+resolves with: for `project.add` the project, or a `workspace` they made from a folder of
+repositories. Closed, it is `declined`. If the user started the work and it outlasts the call,
+such as a clone, it is `running`, and your watch gets the result once it is done; if they have not
+answered by then, `timeout`, and the dialog stays for them. One dialog at a time (`too-many`).
+Without `ask`, nothing opens, and what the action needs is yours to give.
+
+```js
+addButton.onclick = async () => {
+  const r = await cfView.invoke("project.add", {}, { ask: true })
+  if (r.ok) openProject(r.data.id ?? r.data.workspace.id)
+  else if (r.code !== "declined" && r.code !== "cancelled") showError(r.error)
+}
+```
 
 ## Uncommitted files
 

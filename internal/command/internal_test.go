@@ -17,6 +17,7 @@ var (
 	internalCommands = []string{
 		"backdrop.import", "backdrop.list", "backdrop.read", "backdrop.remove",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.history", "composer.take",
+		"dialog.answered",
 		"dictation.allow", "dictation.hold-key", "dictation.learn", "dictation.paste-last", "dictation.recent.open", "dictation.toggle", "dictation.unlearn",
 		"ember.archive.list", "ember.archive.read",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
@@ -26,22 +27,26 @@ var (
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.version", "ember.task.version.file", "ember.task.versions",
 		"file.directories", "file.infer", "file.picked", "file.show", "file.unsaved", "file.viewable", "layout.window", "notification.act", "notification.seen",
 		"page.find", "page.find.next", "page.find.previous", "page.update.dismiss", "palette.open", "pr.branches",
-		"project.added", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
+		"project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"search.record", "search.report", "search.seen", "terminal.cycle", "terminal.detach-companion", "theme.report",
 		"thread.agent.up", "thread.commands.builtin", "thread.diff", "thread.find", "thread.find.next", "thread.find.previous", "thread.info",
 		"thread.message.resend", "thread.placement", "thread.request", "thread.setup.discard", "thread.snooze-options", "view.back", "view.find", "view.forward",
 		"worktree.cleanable", "worktree.detail",
 	}
 	internalArgs = []string{
+		// --dialog and --window: the dialog that an action's own run ends, and the window it is open in.
+		"action.add --dialog", "action.add --window", "action.edit --dialog", "action.edit --window",
 		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",
 		"page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.act --instance", "plugin.enable --consent-digest", "plugin.install --consent-digest", "plugin.update --asked-offers",
+		"project.publish --dialog", "project.publish --window",
 		"skill.install --asked-entry", "skill.setup --asked-setup", "skill.update --asked-offers",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
 		"thread.next --dismissed", "thread.next --window", "thread.open --from", "thread.remove --next", "thread.send --composer-text",
 		"thread.snooze --next", "thread.unsubscribe --shown-digest",
+		"workspace.new --dialog", "workspace.new --window",
 	}
 )
 

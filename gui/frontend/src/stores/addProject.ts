@@ -2,7 +2,8 @@ import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { inspectFolder, registerProject, type AddedProjectView, type FolderInfoView } from "@/api/addProject";
 import { errorMessage } from "@/api/stream";
-import { invokeConfirmed, refreshCommands, runCommandForResult } from "./commands";
+import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
+import { invokeConfirmed, refreshCommands } from "./commands";
 import { requestChoice, requestConfirm } from "./confirm";
 import { deleteProject, type CreatedProject } from "./publish";
 import { useProjectsStore } from "./projects";
@@ -31,17 +32,11 @@ interface AddProjectState {
    * next open.
    */
   stay: boolean;
-  /** The daemon's dialog that a page's project.add waits for, answered once (answerAsked). */
-  asked: AddProjectAsk | null;
+  /** The daemon's dialog that a caller's project.add with ask waits for, answered once (answerAdded). */
+  asked: AskedDialog | null;
 }
 
-/** What a page's project.add from a click asks this window: its dialog's id, and this window. */
-export interface AddProjectAsk {
-  id: string;
-  window: string;
-}
-
-/** What the user added in the dialog, which a page's project.add waits for. */
+/** What the user added in the dialog, which a caller's project.add with ask waits for. */
 export type AddedInDialog = { project: string } | { workspace: string };
 
 /** The New tab's call in flight: project.new, project.publish, or none. */
@@ -52,8 +47,8 @@ export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false
 export interface OpenAddProjectOptions {
   /** Do not move the window to what gets added (see AddProjectState.stay). */
   stay?: boolean;
-  /** A page's project.add waits for what the user adds (AddProjectState.asked). */
-  asked?: AddProjectAsk;
+  /** A caller's project.add with ask waits for what the user adds (AddProjectState.asked). */
+  asked?: AskedDialog;
 }
 
 /**
@@ -64,8 +59,13 @@ export interface OpenAddProjectOptions {
  */
 export function openAddProject(tab: AddProjectTab = "local", { stay = false, asked }: OpenAddProjectOptions = {}): void {
   queueMicrotask(() => {
-    answerAsked();
+    answerAdded();
     useAddProjectStore.setState((s) => ({ open: true, tab, seq: s.seq + 1, created: null, busy: null, stay, asked: asked ?? null }));
+    // A caller that goes closes the dialog, unless its work started (the daemon then does not ask).
+    onAskedClose(asked ?? null, () => {
+      const s = useAddProjectStore.getState();
+      if (s.asked === asked && s.busy === null) useAddProjectStore.setState({ open: false, asked: null });
+    });
   });
 }
 
@@ -131,20 +131,29 @@ export function finishNewProject(seq: number, project: CreatedProject, descripti
  */
 export function finishAddProject(added?: AddedInDialog): void {
   useAddProjectStore.setState({ open: false });
-  answerAsked(added);
+  answerAdded(added);
 }
 
 /**
- * Answers the dialog that a page waits for (project.added), once. An answer after the page
- * stopped waiting changes nothing: what the dialog added is in project.list all the same.
+ * Answers the dialog that a caller waits for (dialog.answered), once: done with what was added,
+ * or declined. An answer after the caller stopped waiting changes nothing: what the dialog added
+ * is in project.list all the same.
  */
-function answerAsked(added?: AddedInDialog): void {
+function answerAdded(added?: AddedInDialog): void {
   const asked = useAddProjectStore.getState().asked;
   if (!asked) return;
   useAddProjectStore.setState({ asked: null });
-  const answer: Record<string, string> =
-    added === undefined ? { answer: "cancelled" } : "project" in added ? { answer: "project", id: added.project } : { answer: "workspace", id: added.workspace };
-  void runCommandForResult("project.added", { dialog: asked.id, window: asked.window, ...answer }, { quiet: true, expected: () => true });
+  if (added === undefined) answerAsked(asked, "declined");
+  else answerAsked(asked, "done", "project" in added ? `project:${added.project}` : `workspace:${added.workspace}`);
+}
+
+/**
+ * Tells the caller that waits for the dialog that its work started (a clone, a new project), or
+ * stopped before it was done: a wait that ends while it runs is then running, not timeout, and
+ * a caller that goes leaves the dialog to finish it.
+ */
+export function askedWork(on: boolean): void {
+  answerAsked(useAddProjectStore.getState().asked, on ? "started" : "stopped");
 }
 
 /**

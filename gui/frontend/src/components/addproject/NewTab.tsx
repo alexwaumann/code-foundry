@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { tildify } from "@/lib/path";
 import { projectNameError, projectsDirFrom, type PublishOwnerView } from "@/lib/publish";
-import { finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
+import { askedWork, finishNewProject, setNewProjectStep, useAddProjectStore } from "@/stores/addProject";
 import { createProject, publishProject } from "@/stores/publish";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -59,6 +59,7 @@ export function NewTab({ active }: { active: boolean }) {
   const submit = async () => {
     setTouched(true);
     if (busy || (!created && nameError) || !canPublish) return;
+    askedWork(true);
     // Written for this opening only: one that follows starts its own (setNewProjectStep).
     let project = created;
     if (!project) {
@@ -70,6 +71,7 @@ export function NewTab({ active }: { active: boolean }) {
       } catch (err) {
         setCreateError(errorMessage(err));
         setNewProjectStep(seq, { busy: null });
+        askedWork(false);
         return;
       }
     }
@@ -85,6 +87,7 @@ export function NewTab({ active }: { active: boolean }) {
     } catch (err) {
       setPublishError(errorMessage(err));
       setNewProjectStep(seq, { busy: null });
+      askedWork(false);
     }
   };
 

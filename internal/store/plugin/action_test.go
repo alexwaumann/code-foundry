@@ -140,7 +140,7 @@ func TestActionsAskAlike(t *testing.T) {
 			}
 
 			// A trusted file's action is the same one, with the file's name on the question.
-			a, err := e.m.PageAct(name, desk, "a file", "", false)
+			a, err := e.m.PageAct(name, desk, "a file", "", plugin.Upfront{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -191,7 +191,7 @@ func TestActionLimits(t *testing.T) {
 			`{"times":1}`:                                                 `needs "place"`,
 			`{"place":"wall","why":""}`:                                   `does not accept "why"`,
 		} {
-			_, err := m.PageAct(name, raw, "a file", "", false)
+			_, err := m.PageAct(name, raw, "a file", "", plugin.Upfront{})
 			if (want == "") != (err == nil) || err != nil && (!errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), want)) {
 				t.Errorf("%s %.40s: %v, want %q", name, raw, err, want)
 			}
@@ -250,7 +250,7 @@ func TestActionResults(t *testing.T) {
 				tc.fails = pageapi.Errorf(pageapi.Invalid, "no ink")
 			}
 			result, fails = tc.result, tc.fails
-			a, err := m.PageAct(name, `{"place":"wall"}`, "a file", "", false)
+			a, err := m.PageAct(name, `{"place":"wall"}`, "a file", "", plugin.Upfront{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -263,7 +263,7 @@ func TestActionResults(t *testing.T) {
 	// A command's result that lacks a declared field is not completed with a guess.
 	result, fails = nil, nil
 	for name, want := range map[string]string{byCommand.Name: "", byActor.Name: "null"} {
-		a, err := m.PageAct(name, `{"place":"wall"}`, "a file", "", false)
+		a, err := m.PageAct(name, `{"place":"wall"}`, "a file", "", plugin.Upfront{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -365,7 +365,7 @@ func TestCarryingActionLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		got = nil
-		a, err := m.PageAct("file.write", string(raw), "a file", "", false)
+		a, err := m.PageAct("file.write", string(raw), "a file", "", plugin.Upfront{})
 		if err == nil {
 			_, err = a.Run(t.Context())
 		}

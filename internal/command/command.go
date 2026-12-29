@@ -73,6 +73,9 @@ type Command struct {
 	// the command itself, of a command with Rows, as a Row's Ask does for the row: a command
 	// with rows asks for none by itself (row.go).
 	Ask []string
+	// Dialog is the command's dialog in the app, which a call with ask opens with what the call
+	// gives, and whose answer is the call's (dialog.go). Nil: the command has none, and ask is refused.
+	Dialog *AppDialog
 	// CallDetail, when set, adds what the call alone does not show to the question an
 	// unnamed caller's call is (Context.Unnamed), such as the command line of the action it
 	// names. Its error is the call's.
@@ -328,14 +331,6 @@ func (c Context) AskingThread() string {
 // whatever it says. The window says itself what it does for a page or a plugin, which are not.
 func (c Context) FromWindow() bool {
 	return c.Window && c.Origin == originApp && c.ActiveView != ""
-}
-
-// OpensDialogs reports whether a call that leaves out what one of the app's dialogs asks for
-// opens that dialog in the window: the window's own controls, or a page's act just after the
-// user's click (AfterClick). Any other caller gets the error for what it left out, so that a
-// script or a thread that forgot an argument never puts a dialog in front of the user.
-func (c Context) OpensDialogs() bool {
-	return c.FromWindow() || !c.Agent && c.AfterClick && (c.Origin == OriginPage || c.Origin == OriginPlugin)
 }
 
 // SenderThread is the thread that a message, a stop or a request comes from; "" for the user or

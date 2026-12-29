@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestProjectAdd(t *testing.T) {
@@ -35,7 +36,7 @@ func TestProjectAdd(t *testing.T) {
 		// wantInvalid: the error wraps command.ErrInvalidArgs.
 		wantInvalid bool
 	}{
-		{name: "project.add without a folder answers the CLI with a hint", cmd: "project.add", wantMsg: command.AddProjectHint},
+		{name: "project.add without a folder says to give one or ask", cmd: "project.add", wantInvalid: true},
 		{name: "project.add with a folder registers it", cmd: "project.add", args: map[string]string{"path": "~/src/app/"},
 			wantMsg: "registered repo (r1)", wantPath: "/Users/me/src/app"},
 		{name: "project.add refuses a relative folder", cmd: "project.add", args: map[string]string{"path": "src/app"},
@@ -105,52 +106,41 @@ func TestProjectAdd(t *testing.T) {
 	})
 }
 
-func TestProjectAddOpensTheDialog(t *testing.T) {
-	inThread := command.Context{ActiveThreadID: "s1", CallerThreadID: "s1"}
+// A thread's ask opens the dialog only in a window that shows the thread, and does not wait.
+func TestProjectAddAskFromAThread(t *testing.T) {
+	inThread := command.Context{ActiveThreadID: "s1", CallerThreadID: "s1"}.ByAgent("s1")
 	tests := []struct {
 		name    string
-		ctx     command.Context
-		args    map[string]string
 		windows int
 		viewed  bool
-		noEmit  bool // AddProjectDialog's zero value
-		// wantDialog: one ShowView project.add, else the hint (or the folder registered).
+		// wantDialog: one ShowView project.add, else unavailable.
 		wantDialog bool
-		wantMsg    string
 	}{
-		{name: "CLI with a window open", windows: 2, wantDialog: true, wantMsg: "windows=2"},
-		{name: "CLI with no window", wantMsg: command.AddProjectHint},
-		{name: "a thread's CLI that a window shows", ctx: inThread, windows: 1, viewed: true, wantDialog: true, wantMsg: "windows=1"},
-		{name: "a thread no window shows", ctx: inThread, windows: 1, wantMsg: command.AddProjectHint},
-		{name: "no emitter wired", windows: 1, noEmit: true, wantMsg: command.AddProjectHint},
-		{name: "a folder registers it, no dialog", windows: 1, args: map[string]string{"path": "/Users/me/app"}, wantMsg: "registered repo (r1)"},
+		{name: "a window shows the thread", windows: 1, viewed: true, wantDialog: true},
+		{name: "no window shows the thread", windows: 1},
+		{name: "no window", viewed: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("HOME", "/Users/me")
 			emit := &commandtest.Emitter{Delivered: tt.windows, OpenWindows: tt.windows}
-			dialog := command.AddProjectDialog{Emitter: emit, Viewed: func(string) bool { return tt.viewed }}
-			if tt.noEmit {
-				dialog = command.AddProjectDialog{}
-			}
 			reg := newRegistry()
-			if err := command.RegisterProjectAdd(reg, &commandtest.Project{}, nil, dialog); err != nil {
+			reg.SetDialogs(command.AppDialogs{Emitter: emit, Viewed: func(string) bool { return tt.viewed }})
+			if err := command.RegisterProjectAdd(reg, &commandtest.Project{}, nil, command.AddProjectDialog{}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "project.add", tt.args)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if res.Message != tt.wantMsg {
-				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
-			}
+			res, err := reg.Invoke(context.Background(), inThread, "project.add", nil, command.Ask())
 			got := emit.Intents()
-			if tt.wantDialog {
-				if len(got) != 1 || got[0].GetShowView().GetName() != command.ViewProjectAdd {
-					t.Fatalf("intents = %v, want one ShowView %q", got, command.ViewProjectAdd)
+			if !tt.wantDialog {
+				if errCode(err) != pageapi.Unavailable || len(got) != 0 {
+					t.Fatalf("err = %v, intents = %v: want unavailable and none", err, got)
 				}
-			} else if len(got) != 0 {
-				t.Fatalf("intents = %v, want none", got)
+				return
+			}
+			if err != nil || !strings.Contains(res.Message, "project.list shows") {
+				t.Fatalf("%+v, %v", res, err)
+			}
+			if len(got) != 1 || got[0].GetShowView().GetName() != command.ViewProjectAdd || got[0].GetShowView().GetParams()["id"] != "" {
+				t.Fatalf("intents = %v, want one ShowView %q that nobody waits for", got, command.ViewProjectAdd)
 			}
 		})
 	}

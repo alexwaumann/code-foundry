@@ -21,7 +21,7 @@ var (
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes.")
 
 	// FileWrite is file.write.
-	FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage, changes("file.stat", "worktree.list"), "Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. It writes up to 1 MiB, of text or of bytes in base64, and the call carries that much however JSON escapes it.", takes(UserWait+CallTime))
+	FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage, changes("file.stat", "worktree.list"), "Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. If they close it, the call fails as declined and nothing is written. It writes up to 1 MiB, of text or of bytes in base64, and the call carries that much however JSON escapes it.", takes(UserWait+CallTime))
 
 	// FileEdit is file.edit.
 	FileEdit = carryingAction[FileEditArgs, *FileEdited]("file.edit", OwnFile, changes("file.stat"), "Hands the app what the user typed in the view's file and has not saved, the whole text. The app holds it in memory only, never on disk, until it is saved (file.write without text) or dropped (file.discard), or the app stops: the tab's dot, the question before the tab closes or the app restarts, and the view that opens the file next all come from it. Only a plugin's view of a File tab hands it in, and only for that tab's file. Each hand-in answers with an etag for the next: one over an older etag is changed, as another tab or window handed in newer text; file.unsaved then has it. Unlike other actions, it needs no click or key press just before, so a view hands its text in again by itself when the app lost it: file.stat's unsaved turned false while its etag is still that of the version the text is typed over. A text that is the file's, as it was in the version that the text is typed over, holds nothing and drops what the view held; the answer then has the file's etag. The text may be up to 1 MiB, and the call carries that much however JSON escapes it.")
@@ -111,13 +111,12 @@ type FileWriteArgs struct {
 
 // FileWritten is file.write's result.
 type FileWritten struct {
-	Path      string `json:"path" doc:"Absolute, as asked, or with saveAs as the user picked it. Symlinks are not followed."`
-	Etag      string `json:"etag" doc:"The file's now. Give it to the next file.write of this file."`
-	Size      int    `json:"size" doc:"In bytes."`
-	Created   bool   `json:"created" doc:"Nothing was there before."`
-	Unsaved   bool   `json:"unsaved" doc:"The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost."`
-	Untold    string `json:"untold,omitempty" doc:"With tell: why the thread that asked was not told, such as that its request had ended or the thread was archived. The file is saved all the same. Left out when it was told."`
-	Cancelled bool   `json:"cancelled,omitempty" doc:"With saveAs: the user closed the save dialog without saving. Nothing was written, and the rest is empty."`
+	Path    string `json:"path" doc:"Absolute, as asked, or with saveAs as the user picked it. Symlinks are not followed."`
+	Etag    string `json:"etag" doc:"The file's now. Give it to the next file.write of this file."`
+	Size    int    `json:"size" doc:"In bytes."`
+	Created bool   `json:"created" doc:"Nothing was there before."`
+	Unsaved bool   `json:"unsaved" doc:"The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost."`
+	Untold  string `json:"untold,omitempty" doc:"With tell: why the thread that asked was not told, such as that its request had ended or the thread was archived. The file is saved all the same. Left out when it was told."`
 }
 
 // FileOpenArgs are file.open's.

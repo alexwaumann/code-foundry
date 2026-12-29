@@ -130,10 +130,10 @@ function ActionsSub({ actions, project, path }: { actions: readonly Action[]; pr
     <>
       {actions.map((a) => {
         const Icon = ACTION_ICON[a.icon as keyof typeof ACTION_ICON] ?? Play;
-        return <GearItem key={a.id} label={a.name} icon={<Icon aria-hidden />} onRun={() => void run(view.invoke("action.run", { action: a.id, worktree: path }))} onGear={() => void run(view.invoke("action.edit", { action: a.id }))} />;
+        return <GearItem key={a.id} label={a.name} icon={<Icon aria-hidden />} onRun={() => void run(view.invoke("action.run", { action: a.id, worktree: path }))} onGear={() => void run(view.invoke("action.edit", { action: a.id }, { ask: true }))} />;
       })}
       <SubSeparator />
-      <MenuItem onSelect={() => void run(view.invoke("action.add", { project }))}>Add action</MenuItem>
+      <MenuItem onSelect={() => void run(view.invoke("action.add", { project }, { ask: true }))}>Add action</MenuItem>
     </>
   );
 }

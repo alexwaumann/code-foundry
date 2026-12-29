@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 )
 
 // Deps are the dependencies of all command domains.
@@ -164,10 +165,9 @@ type Deps struct {
 	// SaveDialogs show the Mac's save dialog in the window in front, for file.write --save-as
 	// (windowdialog.Dialogs). Nil: it refuses, as with no window open.
 	SaveDialogs command.SaveDialogs
-	// AddProjectDialogs show the Add Project dialog in the window in front for a page's
-	// project.add from a click, and wait for what the user adds (windowdialog.Dialogs). Nil: such
-	// a call is told that no window can show it.
-	AddProjectDialogs command.ProjectDialogs
+	// Dialogs show the app's dialog for an action in the window in front, for a call with ask, and
+	// wait for what the user does there. Nil: such a call is told that no window can show it.
+	Dialogs *windowdialog.Dialogs[command.DialogAnswer]
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
@@ -209,11 +209,8 @@ func Register(r *command.Registry, d Deps) error {
 	if d.GitOps.Projects == nil && d.Project != nil {
 		d.GitOps.Projects = d.Project
 	}
-	dialog := command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed,
-		Waits: d.AddProjectDialogs, Projects: d.Project, Workspaces: d.Workspace}
-	if d.NewProjects.Dialog.Emitter == nil {
-		d.NewProjects.Dialog = dialog
-	}
+	dialog := command.AddProjectDialog{Projects: d.Project, Workspaces: d.Workspace}
+	r.SetDialogs(command.AppDialogs{Emitter: d.Emitter, Viewed: d.Presence.Viewed, Waits: d.Dialogs})
 	r.SetData(d.Data)
 	err := errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
@@ -221,6 +218,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterRequest(r, d.Requests),
 		command.RegisterProject(r, d.Project, d.NotGit),
 		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),
+		command.RegisterDialogAnswers(r),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
 		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),
@@ -252,9 +250,9 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterFileShow(r, d.FileShows),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
-		command.RegisterWorkspace(r, d.Workspace, folders(d.Project), d.Emitter),
+		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),
 		command.RegisterFileOpenIn(r, command.FileOpenInDeps{Desktop: d.GitOps.Backend, Workspace: d.Workspace, Settings: d.Settings, Reveal: d.Reveal}),
-		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout, Windows: d.Emitter}),
+		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface, d.Layout),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Plugin, d.Thread),

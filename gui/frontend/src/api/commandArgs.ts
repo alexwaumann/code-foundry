@@ -2,8 +2,8 @@
 
 /** Each built-in command's argument names, which api/commandCall.ts checks a call's against. */
 export interface CommandArgNames {
-  "action.add": "command" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "project" | "reason";
-  "action.edit": "action" | "command" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "position" | "project" | "reason";
+  "action.add": "command" | "dialog" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "project" | "reason" | "window";
+  "action.edit": "action" | "command" | "dialog" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "position" | "project" | "reason" | "window";
   "action.list": "action" | "project" | "select" | "thread" | "trigger" | "watch";
   "action.output": "before" | "limit" | "run" | "select" | "watch";
   "action.remove": "action" | "here" | "project";
@@ -36,6 +36,7 @@ export interface CommandArgNames {
   "composer.take": "thread";
   "daemon.start": never;
   "daemon.stop": "asked-unsaved" | "reason";
+  "dialog.answered": "answer" | "dialog" | "value" | "window";
   "dictation.allow": never;
   "dictation.hold-key": "paused" | "phase";
   "dictation.learn": "corrections";
@@ -171,14 +172,13 @@ export interface CommandArgNames {
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
   "pr.task": "clone" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "pick" | "repo" | "text" | "thread" | "worktree";
   "project.add": "from" | "path" | "repo";
-  "project.added": "answer" | "dialog" | "id" | "window";
   "project.delete": "project" | "reason";
   "project.edit": "include-ignored" | "project";
   "project.inspect": "path" | "select";
   "project.list": "project" | "select" | "watch";
   "project.new": "name";
   "project.open": "focus" | "pane" | "project" | "workspace" | "worktree";
-  "project.publish": "name" | "owner" | "project" | "visibility";
+  "project.publish": "dialog" | "name" | "owner" | "project" | "visibility" | "window";
   "project.publish-owners": "allow-stale" | "select";
   "project.remove": "project" | "reason";
   "project.rename": "name" | "project";
@@ -288,7 +288,7 @@ export interface CommandArgNames {
   "view.forward": never;
   "workspace.edit": "add-project" | "primary" | "reason" | "remove-project" | "root" | "workspace";
   "workspace.list": "select" | "watch" | "workspace";
-  "workspace.new": "name" | "primary" | "projects" | "root";
+  "workspace.new": "dialog" | "name" | "primary" | "projects" | "root" | "window";
   "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
   "worktree.cleanable": "project" | "select";

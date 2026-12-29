@@ -395,6 +395,7 @@ import { eventSnapshots } from "./eventSnapshots";
 import { ageMcp, keepMcpServers } from "./mcp";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
+import { askAnswer } from "./appDialogs";
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
@@ -674,7 +675,7 @@ function routes(base: ConnectRouter): void {
       pageArgsWithoutPage(req);
       if (req.context?.origin === CallOrigin.PAGE) throw pageOrigin();
       try {
-        const out = await world.invoke(req.name, req.context, req.args, req.confirmed || (req.yes && "yes"), true, ctx.signal);
+        const out = await world.invoke(req.name, req.context, req.args, askAnswer(req.name, req.ask, req.confirmed || req.yes) || req.confirmed || (req.yes && "yes"), true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
         throw rpcError(err, req.name);

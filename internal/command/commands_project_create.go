@@ -43,13 +43,10 @@ type NewProjectDeps struct {
 	HasOrigin HasOriginFunc
 	// Deletable gates project.delete.
 	Deletable DeletableFunc
-	// Dialog reaches the windows for project.publish without an owner and a visibility, whose
-	// publish dialog asks the user. The zero value reaches none: those are then required.
-	Dialog AddProjectDialog
 }
 
 // ViewProjectPublish is the ShowView name that opens the publish dialog for the project in its
-// "project" param: project.publish without an owner and a visibility, from the CLI or a page.
+// "project" param, with what else the call gives: project.publish with ask.
 const ViewProjectPublish = "project.publish"
 
 // hasOriginReason is why project.publish is unavailable for a project with origin.
@@ -114,7 +111,9 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +
 				"`gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse " +
-				"some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.",
+				"some visibilities; gh's error is shown as is. With --ask the app's publish dialog asks the user, with what the call gives filled in, " +
+				"and the call answers with the project once it is published.",
+			Dialog:   &AppDialog{View: ViewProjectPublish, Name: "the publish dialog", Shows: "project.list", Threads: true},
 			Category: "Project",
 			Args: []ArgSpec{
 				// From the CLI the working directory's project: the thread prompt points an agent
@@ -122,10 +121,10 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				// change or remove what they name, and stay explicit.
 				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, DefaultToCwd: true,
 					Description: ProjectRefHelp + " (CLI default: the working directory's project)"},
-				{Name: "owner", Type: String, Description: "GitHub user or organization (without it and a visibility: the app's dialog asks)"},
+				{Name: "owner", Type: String, Description: "GitHub user or organization"},
 				{Name: "name", Type: String, Description: "Repository name on GitHub (default: the project's name)"},
 				{Name: "visibility", Type: Enum, Enum: []string{"public", "internal", "private"},
-					Description: "Repository visibility (without it and an owner: the app's dialog asks)"},
+					Description: "Repository visibility"},
 			},
 			When: func(c Context) bool { return hasProject(c) && !notGit(c) && !hasOrigin(c) },
 			WhyUnavailable: func(c Context) string {
@@ -141,12 +140,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				vis, owner := a.String("visibility"), a.String("owner")
 				switch {
 				case owner == "" && vis == "":
-					if res, ok := d.Dialog.show(uctx, ViewProjectPublish, map[string]string{"project": a.String("project")}); ok {
-						// The dialog publishes it, if the user goes on: nothing yet to print.
-						res.JSON = nil
-						return res, nil
-					}
-					return Result{}, InvalidArg("owner", "give the owner and the visibility, or run it while the app is open: its dialog asks for them")
+					return Result{}, InvalidArg("owner", "give the owner and the visibility, or pass ask for the app's publish dialog")
 				case owner == "":
 					return Result{}, InvalidArg("owner", "give the owner with the visibility")
 				case vis == "":

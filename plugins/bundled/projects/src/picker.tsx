@@ -82,9 +82,9 @@ function PickerItems({ project, workspace }: { project: string; workspace: strin
   );
 }
 
-/** project.add: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
+/** project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
 export async function addProject(go: (to: { project?: string; workspace?: string }) => void, from?: "folder" | "github" | "new"): Promise<void> {
-  const added = await run(view.invoke("project.add", from ? { from } : {}));
+  const added = await run(view.invoke("project.add", from ? { from } : {}, { ask: true }));
   if (added?.id) go({ project: added.id });
   else if (added?.workspace?.id) go({ workspace: added.workspace.id });
 }

@@ -417,6 +417,8 @@ type actionCaller struct {
 	// yes: the page or the plugin says yes to a command's question up front (command.Yes).
 	// What else there is to ask stays: an Asker's question, and which thread (ToThread).
 	yes bool
+	// ask: the page opens the command's dialog in the app (command.Ask).
+	ask bool
 	// reask: a yes that no longer covers what the command would ask now is a new question, and
 	// not the command's refusal. Only the page acts of CommandService.Invoke ask again; the
 	// window's older ways of a page's act take the refusal.

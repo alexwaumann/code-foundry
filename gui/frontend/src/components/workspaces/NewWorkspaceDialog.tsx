@@ -36,8 +36,9 @@ function ProjectOption({ projectId, checked, disabled, onChange }: { projectId: 
 function NewWorkspaceBody() {
   const projects = useProjectsStore(useShallow((s) => [...s.order]));
   const names = useWorkspacesStore(useShallow((s) => s.order.map((id) => s.byId[id]?.name ?? "")));
-  const [name, setName] = useState("");
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  // The body is keyed by the opening, so what the call gave is read once.
+  const [name, setName] = useState(() => useNewWorkspaceDialogStore.getState().name);
+  const [picked, setPicked] = useState<readonly string[]>(() => useNewWorkspaceDialogStore.getState().projectIds);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const nameId = useId();

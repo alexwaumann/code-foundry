@@ -103,7 +103,7 @@ func (cl *cli) rewait(ctx context.Context, cmd *v1.Command, uctx *v1.UiContext, 
 		return nil, err
 	}
 	wait["for"] = left.String()
-	return cl.invoke(ctx, &v1.Command{Name: "thread.wait"}, uctx, wait, false)
+	return cl.invoke(ctx, &v1.Command{Name: "thread.wait"}, uctx, wait, false, false)
 }
 
 // rewaitPause is how long rewait lets a stopping daemon go before connecting again;

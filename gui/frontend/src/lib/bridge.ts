@@ -57,7 +57,7 @@ export type CallId = string | number;
 /** A page message the host acts on; `bad` is one with an id whose rest does not parse (answered `invalid`). */
 export type PageMessage =
   | { kind: "run"; id: CallId; verb: string; args: Record<string, string>; yes?: true }
-  | { kind: "invoke"; id: CallId; name: string; args: object; yes?: true }
+  | { kind: "invoke"; id: CallId; name: string; args: object; yes?: true; ask?: true }
   | { kind: "gone" }
   | { kind: "refused" }
   | { kind: "hello"; contract?: number }
@@ -197,7 +197,7 @@ function parseInvoke(id: CallId, m: Record<string, unknown>): PageMessage {
   const args = m.args ?? {};
   if (typeof args !== "object" || Array.isArray(args)) return bad("cf:invoke args must be an object");
   if (JSON.stringify(args).length > (pageOperations.get(m.name)?.sentLimit ?? BRIDGE_LIMITS.invokeArgsChars)) return bad("cf:invoke args are too large");
-  return { kind: "invoke", id, name: m.name, args, ...(m.yes === true && { yes: true }) };
+  return { kind: "invoke", id, name: m.name, args, ...(m.yes === true && { yes: true }), ...(m.ask === true && { ask: true }) };
 }
 
 /** A cf:fetch, or null past BRIDGE_LIMITS.fetchChars (ignored, as any message too large). */

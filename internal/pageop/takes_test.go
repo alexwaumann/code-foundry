@@ -25,8 +25,8 @@ var takes = map[string]struct {
 	needs time.Duration
 	why   string
 }{
-	"action.add":    {0, "a record"},
-	"action.edit":   {0, "a record"},
+	"action.add":    {pageapi.UserWait, "with ask, the user's answer in the action editor"},
+	"action.edit":   {pageapi.UserWait, "with ask, the user's answer in the action editor"},
 	"action.remove": {0, "a record"},
 	"action.run":    {time.Hour, "with wait, as long as the run, which has no limit: a page waits an hour, and the run goes on past that"},
 	"action.stop":   {0, "SIGTERM, and SIGKILL 3 s later (action.DefaultKillGrace)"},
@@ -170,7 +170,7 @@ var takes = map[string]struct {
 	"thread.project.add": {project.WorktreeTimeout, "the thread's checkout of the project, as worktree.new"},
 
 	"workspace.edit":   {0, "a record"},
-	"workspace.new":    {0, "a record: threads make their checkouts as they start"},
+	"workspace.new":    {pageapi.UserWait, "with ask, the user's answer in the New Workspace dialog; else a record"},
 	"workspace.remove": {0, "a record and the workspace's own folder"},
 	"workspace.rename": {0, "a record"},
 

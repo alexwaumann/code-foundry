@@ -42,7 +42,7 @@ export const showChanges = (project, worktree) => void run(view.invoke("diff.ope
 // whenever it opens in the page's pane.
 export const openThread = (thread) => void run(view.invoke("thread.open", { thread, focus: true }));
 export const removeWorktree = (worktree) => void run(view.invoke("worktree.delete", { worktree }));
-export const publish = (project) => void run(view.invoke("project.publish", { project }));
+export const publish = (project) => void run(view.invoke("project.publish", { project }, { ask: true }));
 export const initGit = (project) => void run(view.invoke("git.init", { project }));
 export const removeProject = (project) => void run(view.invoke("project.remove", { project }));
 export const removeWorkspace = (workspace) => void run(view.invoke("workspace.remove", { workspace }));

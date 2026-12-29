@@ -57,9 +57,10 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip that hears SurfaceRef.ahead, which the window asks at idle (packageAhead.ts): an
-// older daemon takes it for an ordinary open, and opens the surface for nobody.
-export const OLDEST_DAEMON = "v0.30.0-tip.539";
+// The first tip that has dialog.answered and a dialog's own run (its dialog and window arguments),
+// which the window sends for a dialog that a call with ask opened (stores/askedDialog.ts): an older
+// daemon refuses both.
+export const OLDEST_DAEMON = "v0.30.0-tip.626";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

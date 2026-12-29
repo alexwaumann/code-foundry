@@ -44,9 +44,9 @@ function PickerItems({ project, workspace }) {
             }), order.workspaces.length > 0 && _jsx(DropdownMenuSeparator, {}), order.workspaces.map((id) => (_jsxs(DropdownMenuItem, { className: cn(id === workspace && "bg-cf-control-active"), onSelect: () => { if (id !== workspace)
                     go({ workspace: id }); }, children: [_jsx(WorkspaceIcon, {}), _jsx("span", { className: "min-w-0 truncate", children: workspaces.get(id)?.name ?? id }), _jsx(AgeText, { at: order.wLast.get(id) ?? null, className: "ml-auto pl-4" })] }, id))), _jsx(DropdownMenuSeparator, {}), _jsx(DropdownMenuItem, { className: "text-cf-text-muted", onSelect: () => void addProject(go), children: "Add project" })] }));
 }
-/** project.add: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
+/** project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
 export async function addProject(go, from) {
-    const added = await run(view.invoke("project.add", from ? { from } : {}));
+    const added = await run(view.invoke("project.add", from ? { from } : {}, { ask: true }));
     if (added?.id)
         go({ project: added.id });
     else if (added?.workspace?.id)
