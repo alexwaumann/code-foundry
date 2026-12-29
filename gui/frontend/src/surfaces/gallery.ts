@@ -1,12 +1,12 @@
 import { createElement } from "react";
 import { Images } from "lucide-react";
-import { GalleryView } from "@/components/gallery/GalleryView";
+import { GalleryView } from "@/components/files/GalleryView";
 import { GALLERY_KIND } from "./galleryTarget";
 import type { SurfaceSpec } from "./types";
 
 /**
  * Gallery: a set of images a thread shows, as a grid that opens one image over a filmstrip, drawn
- * by the file viewer (components/gallery/GalleryView.tsx). Never listed and no hotkey: the daemon
+ * by the file viewer (components/files/GalleryView.tsx). Never listed and no hotkey: the daemon
  * opens its tab, for file.open --images one per title and for artifact.open one per artifact:
  * params { title, images, project, base, artifact } (surfaces/galleryTarget.ts), and open, the
  * image that a plugin's page has open (GalleryView).

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { subscribeTabs } from "@/shell/host";
-import { afterPalette } from "./fileFind";
 import { useLayoutStore } from "./layout";
+import { useUiStore } from "./ui";
 
 /**
  * The find in a page: one session per page while its bar is open, by the page's tab id, or an
@@ -166,3 +166,16 @@ subscribeTabs((now, prev) => {
     if (has(prev) && !has(now)) closePageFind(key);
   }
 });
+
+/** Picked in the palette, which hands the keyboard back as it closes: the bar takes it after that. */
+function afterPalette(run: () => void): void {
+  if (!useUiStore.getState().palette.open) {
+    run();
+    return;
+  }
+  const stop = useUiStore.subscribe((s) => {
+    if (s.palette.open) return;
+    stop();
+    setTimeout(run, 0);
+  });
+}

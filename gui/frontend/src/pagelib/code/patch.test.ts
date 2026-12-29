@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { commitDate, decodeMimeWords, fileStarts, parsePatch, patchModelOf, sectionText, stripPatchPrefix } from "./patch";
+import { decodeMimeWords, fileStarts, parsePatch, sectionText, stripPatchPrefix } from "./patch";
 
 const A = `diff --git a/src/a.ts b/src/a.ts
 index 3f813da..a4a92c6 100644
@@ -200,11 +200,6 @@ diff -ruN a/born.txt b/born.txt
     const m = parsePatch(A.replace(/\n/g, "\r\n"));
     expect(m.files.map((f) => [f.path, f.added, f.deleted, f.problem])).toEqual([["src/a.ts", 2, 1, null]]);
   });
-
-  it("remembers the last text's model", () => {
-    const text = A + B;
-    expect(patchModelOf(text)).toBe(patchModelOf(text));
-  });
 });
 
 describe("fileStarts", () => {
@@ -236,14 +231,6 @@ describe("header text", () => {
     ["=?bogus-charset?q?x?=", "=?bogus-charset?q?x?="],
   ])("decodeMimeWords(%j)", (s, want) => {
     expect(decodeMimeWords(s)).toBe(want);
-  });
-
-  it.each([
-    ["Fri, 13 Nov 2026 16:20:11 -0800", /Nov 1[34], 2026/],
-    ["not a date", /^not a date$/],
-    ["", /^$/],
-  ])("commitDate(%j)", (raw, want) => {
-    expect(commitDate(raw)).toMatch(want);
   });
 });
 

@@ -34,7 +34,7 @@ import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
 import { changeShared } from "./sharedPreferences";
 import { DefaultView } from "./DefaultView";
-import { GalleryView } from "@/components/gallery/GalleryView";
+import { GalleryView } from "@/components/files/GalleryView";
 import { useSettingsStore } from "@/stores/settings";
 import { listSetting } from "@/lib/settingList";
 

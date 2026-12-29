@@ -1,7 +1,7 @@
 /**
- * The file a File tab's page gets: the tab's, absolute, or the one its path meant (findMissing), as
- * FileTab finds it. A file that a request lets the user make is the one named: a namesake elsewhere
- * is not it. Null for what only the viewer shows (a folder).
+ * The file a File tab's page gets: the tab's, absolute, or the one its path meant (findMissing). A
+ * file that a request lets the user make is the one named: a namesake elsewhere is not it. A folder
+ * is itself, which the page says it is.
  *
  * The press that opens the tab starts finding it (pressPagePath), beside the layout's open, rather
  * than once the tab is drawn: it needs no tab, and is the window's own read. The tab's mount takes
@@ -25,14 +25,13 @@ export const findOf = ({ project, base, path, ask }: FileTarget): Find => ({ pro
 
 const keyOf = ({ project, base, path, named }: Find) => JSON.stringify([project ?? "", base, path, named]);
 
-export async function findPagePath({ project, base, path, named }: Find, signal: AbortSignal): Promise<string | null> {
+export async function findPagePath({ project, base, path, named }: Find, signal: AbortSignal): Promise<string> {
   const file = await lookAtPath(base, path, signal);
-  if (file.isDir) return null;
   const abs = file.path || resolvePath(base, path);
   return (file.notFound && project && !named ? await findMissing(project, base, abs, signal) : null) ?? abs;
 }
 
-let pressed: { key: string; at: number; found: Promise<string | null> } | undefined;
+let pressed: { key: string; at: number; found: Promise<string> } | undefined;
 
 /** Something that opens target's tab was pressed: its file is looked for from now. Once per press. */
 export function pressPagePath(target: Find): void {
@@ -45,7 +44,7 @@ export function pressPagePath(target: Find): void {
 }
 
 /** The press's find of target, if one started for it within PRESSED_MS; it is the caller's alone. */
-export function takePressedPath(target: Find): Promise<string | null> | undefined {
+export function takePressedPath(target: Find): Promise<string> | undefined {
   const p = pressed;
   if (!p || p.key !== keyOf(target) || Date.now() - p.at >= PRESSED_MS) return undefined;
   pressed = undefined;

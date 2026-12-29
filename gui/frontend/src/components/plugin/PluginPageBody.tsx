@@ -45,7 +45,7 @@ import { heldChanged, heldFollowed, keepPageText, pageFileUnheld, pageTextAnswer
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
-import { landReader, loadPreferences, rememberTab, savePreferences, tabState, viewPreferences } from "./pageState";
+import { loadPreferences, rememberTab, savePreferences, tabState, viewPreferences } from "./pageState";
 import { copyViewPreferences } from "./viewCopies";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
@@ -393,14 +393,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     // A reconnect can deliver a new package with the same version number.
     if (h) {
       const memory = memoryOf(h.document);
-      const { sharedSeq, menu, saves, unheld, targets } = memory;
+      const { sharedSeq, menu, saves, unheld } = memory;
       memory.port = h;
       for (const data of memory.untold.splice(0)) h.post(data, "*");
-      // A document that had this very target goes by the place it has itself.
-      if (landReader(tabId, identity) && h.taken && targets.has(instance)) {
-        h.document.fit = false;
-        setFresh(true);
-      }
       setReady(h.taken ? h : null);
       setStage(h.taken ? "given" : "drawn");
       setMenu(menu && { port: h, ...menu });
@@ -410,7 +405,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       setSharedSeq(sharedSeq);
       onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
     }
-  }, [capture, endCalls, feeds, identity, instance, onErrors, tabId]);
+  }, [capture, endCalls, feeds, identity, onErrors]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);

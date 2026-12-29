@@ -15,8 +15,7 @@ function CopyDiff({ text }: { text: () => string }) {
 /**
  * An Edit / Write / NotebookEdit row's diff (and the docked permission prompt's): the file
  * header (path, Copy diff), then the diff on @pierre/diffs (components/code/CodeDiff). A
- * MultiEdit shows one diff per edit. Lines wrap, as the rest of the thread's output does;
- * unified or split follows the codeView store.
+ * MultiEdit shows one diff per edit. Lines wrap, as the rest of the thread's output does.
  */
 export const ToolDiffView = memo(function ToolDiffView({ diff, cwd }: { diff: ToolDiff; cwd: string }) {
   const files = useMemo(() => toolDiffFiles(diff), [diff]);

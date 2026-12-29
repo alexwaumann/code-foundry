@@ -2548,7 +2548,7 @@
     {
       "key": "keybindings.view.find file next",
       "title": "Find Next in File",
-      "description": "Next match in the File tab. Opens the File tab's find bar when it is closed.",
+      "description": "Next match in the File tab, as page.find.next. Opens the find bar when it is closed.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+g",
@@ -2592,7 +2592,7 @@
     {
       "key": "keybindings.view.find file previous",
       "title": "Find Previous in File",
-      "description": "Previous match in the File tab. Opens the File tab's find bar when it is closed.",
+      "description": "Previous match in the File tab, as page.find.previous. Opens the find bar when it is closed.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+g",
@@ -2625,7 +2625,7 @@
     {
       "key": "keybindings.view.find file",
       "title": "Find in File",
-      "description": "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.",
+      "description": "Find in the File tab: the find bar of the page that shows its file, as page.find.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+f",

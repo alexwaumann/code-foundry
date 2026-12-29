@@ -1,22 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { FileNotShownSchema } from "@/gen/codefoundry/v1/plugin_pb";
-import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
-import { notify } from "@/lib/notify";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
-import { fileEditKey, handOver, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
+import { useFileEditStore } from "@/stores/fileEdit";
 import { useLayoutStore } from "@/stores/layout";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
 import { useMenus } from "@/components/plugin/tabMenu";
 import { useSettingsStore } from "@/stores/settings";
-import { registerFileFindHost } from "@/stores/fileFind";
 import { useUiStore } from "@/stores/ui";
-import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import type { FileTarget } from "@/surfaces/fileTarget";
 import { fileLocation } from "@/surfaces/pageLocation";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { FileView } from "./FileView";
@@ -26,32 +23,25 @@ import { pressPagePath, resetPressedPath } from "./pagePath";
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
 vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
-vi.mock("@/stores/fileEdit", async (orig) => ({ ...(await orig<typeof import("@/stores/fileEdit")>()), handOver: vi.fn() }));
-vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify: vi.fn() }));
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
-const viewers = vi.hoisted(() => ({ mounted: 0, gone: 0 }));
-vi.mock("./FileTab", () => ({
-  FileTab: function FileTab({ target }: { target: FileTarget }) {
-    useEffect(() => {
-      viewers.mounted += 1;
-      return () => { viewers.gone += 1; };
-    }, []);
-    return <div data-testid="viewer">{target.path}:{target.line}</div>;
-  },
-}));
 vi.mock("./HtmlFile", () => ({
   HtmlFile: function HtmlFile({ target }: { target: FileTarget }) {
     return <div data-testid="html-file">{target.path}</div>;
   },
 }));
 
-/** Which body a File tab has, and what the plugin chosen for it is told (FileView). */
+/** Which page a File tab has, and what it is told (FileView). */
 
 const KIND = "plugin.reader.file";
 const reader = {
   name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false,
   surfaces: [{ id: "file", title: "File", kind: KIND, provides: "file", scope: "file", when: "", icon: "", showCommand: "" }],
+} as unknown as PluginView;
+// The daemon's map of built-ins: the bundled File Viewer draws the view when nothing is chosen.
+const builtIn = {
+  name: "file-viewer", displayName: "File Viewer", enabled: true, state: "running", needsConsent: false, builtIn: true,
+  surfaces: [{ id: "file", title: "File", kind: "plugin.file-viewer.file", provides: "file", builtInFor: "file", scope: "file", when: "", icon: "", showCommand: "", gallery: true }],
 } as unknown as PluginView;
 const INSTANCE = "reader/file/file:1:/w/src/a.ts";
 const file: FileTarget = { project: "p1", base: "/w", path: "src/a.ts" };
@@ -98,17 +88,13 @@ const view = (target: FileTarget, opts: { panelKey?: string; background?: boolea
 beforeEach(() => {
   resetSurfaces();
   messages.length = 0;
-  viewers.mounted = viewers.gone = 0;
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
   vi.mocked(lookAtPath).mockReset().mockImplementation((base, path) => Promise.resolve({ path: path.startsWith("/") ? path : `${base}/${path}`, isDir: false, notFound: false }));
   vi.mocked(findMissing).mockReset();
   resetPressedPath();
-  useFileEditStore.setState({ sessions: {} });
-  vi.mocked(handOver).mockReset().mockResolvedValue(null);
-  vi.mocked(notify).mockReset();
   inFront("t-1");
-  plugins(reader);
+  plugins(reader, builtIn);
   choose(KIND);
 });
 afterEach(() => {
@@ -119,51 +105,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("without a plugin chosen", () => {
-  it("starts neither until the plugins are known, then the viewer where the view has no built-in, and asks nothing", async () => {
-    choose(null);
+describe("which page draws", () => {
+  const instance = "file-viewer/file/file:1:/w/src/a.ts";
+  const menu = () => useMenus.getState().get("t-1")?.fallback;
+
+  it("starts none until the plugins are known, and asks nothing meanwhile", async () => {
     act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
     render(view(file));
     expect(screen.getByTestId("plugin-opening")).toBeTruthy();
-    expect(viewers.mounted).toBe(0);
-    plugins(reader);
-    choose("");
     await tick();
-    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:");
-    expect(viewers.mounted).toBe(1);
     expect(lookAtPath).not.toHaveBeenCalled();
     expect(surfaces.streams).toHaveLength(0);
   });
 
-  it("keeps the viewer of an edit while the plugins load", () => {
-    act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
-    act(() => { useFileEditStore.setState({ sessions: { [fileEditKey("thread:s-1", fileTab(file).id)]: { view: null } as FileEdit } }); });
-    render(view(file));
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-  });
-
-  it("draws it for a chosen plugin that is off, missing or asks for consent", () => {
-    for (const list of [[], [{ ...reader, enabled: false }], [{ ...reader, needsConsent: true }], [{ ...reader, state: "failed" as const }]]) {
-      plugins(...list);
-      render(view(file));
-      expect(screen.getByTestId("viewer")).toBeTruthy();
-      cleanup();
-    }
-    expect(lookAtPath).not.toHaveBeenCalled();
-  });
-});
-
-describe("the view's built-in", () => {
-  // The daemon's map of built-ins: the bundled File Viewer draws the view when nothing is chosen.
-  const builtIn = {
-    name: "file-viewer", displayName: "File Viewer", enabled: true, state: "running", needsConsent: false, builtIn: true,
-    surfaces: [{ id: "file", title: "File", kind: "plugin.file-viewer.file", provides: "file", builtInFor: "file", scope: "file", when: "", icon: "", showCommand: "", gallery: true }],
-  } as unknown as PluginView;
-  const instance = "file-viewer/file/file:1:/w/src/a.ts";
-  const menu = () => useMenus.getState().get("t-1")?.fallback;
-
-  it("draws a file when nothing is chosen, with the viewer one switch away in the tab menu while the app has it", async () => {
-    plugins(reader, builtIn);
+  it("the built-in's when nothing is chosen, with nothing to switch to in the tab menu", async () => {
     choose("");
     render(view(file));
     await tick();
@@ -171,112 +126,32 @@ describe("the view's built-in", () => {
     await send({ ...state("live"), instance }, { ...page, instance });
     receive({ type: "cf:view:ready" });
     await tick();
-    expect(screen.queryByTestId("viewer")).toBeNull();
     expect(mounts()).toHaveLength(1);
-    expect(menu()?.title).toBe("Switch to Original");
-    act(() => { menu()?.run(); });
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    expect(menu()?.title).toBe("Switch to Built-in");
-    act(() => { menu()?.run(); });
-    expect(screen.queryByTestId("viewer")).toBeNull();
-    expect(viewers).toEqual({ mounted: 1, gone: 1 });
+    expect(menu()).toBeUndefined();
   });
 
-  it("hands what the viewer edits over to the page as the user switches back, not as the tab goes behind another", async () => {
-    plugins(reader, builtIn);
-    choose("");
-    const { rerender } = render(view(file));
-    await tick();
-    await send({ ...state("live"), instance }, { ...page, instance });
-    receive({ type: "cf:view:ready" });
-    await tick();
-    act(() => { menu()?.run(); });
-    const key = fileEditKey("thread:s-1", fileTab(file).id);
-    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-
-    inFront("t-2");
-    rerender(view(file, { background: true }));
-    await tick();
-    inFront("t-1");
-    rerender(view(file));
-    await tick();
-    expect(handOver).not.toHaveBeenCalled();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    expect(menu()?.title).toBe("Switch to Built-in");
-
-    act(() => { menu()?.run(); });
-    expect(handOver).toHaveBeenCalledWith(key);
-    // The viewer keeps it until the daemon holds it all and the session ends.
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    act(() => { useFileEditStore.setState({ sessions: {} }); });
-    await tick();
-    expect(screen.queryByTestId("viewer")).toBeNull();
-    expect(surfaces.streams.map((s) => s.ref.plugin)).toContain("file-viewer");
-    expect(notify).not.toHaveBeenCalled();
-  });
-
-  it("keeps an edit it cannot hand over in the viewer, says why, and offers the switch again", async () => {
-    plugins(reader, builtIn);
-    choose("");
-    render(view(file));
-    await tick();
-    await send({ ...state("live"), instance }, { ...page, instance });
-    receive({ type: "cf:view:ready" });
-    await tick();
-    act(() => { menu()?.run(); });
-    const key = fileEditKey("thread:s-1", fileTab(file).id);
-    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
-    vi.mocked(handOver).mockResolvedValue("Another tab has newer unsaved edits of this file: keep yours or take theirs, then switch.");
-    act(() => { menu()?.run(); });
-    await tick();
-    expect(vi.mocked(notify).mock.calls).toHaveLength(1);
-    const told = vi.mocked(notify).mock.calls[0]?.[0];
-    expect(told).toMatchObject({ level: "info", title: "The edits stay in the original" });
-    expect(told?.description).toMatch(/^Another tab/);
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    expect(menu()?.title).toBe("Switch to Built-in");
-
-    vi.mocked(handOver).mockResolvedValue(null);
-    act(() => { menu()?.run(); });
-    expect(handOver).toHaveBeenCalledTimes(2);
-    act(() => { useFileEditStore.setState({ sessions: {} }); });
-    await tick();
-    expect(screen.queryByTestId("viewer")).toBeNull();
-    // The page is opened anew, and offers the original again once it is there.
-    await send({ ...state("live"), instance }, { ...page, instance });
-    expect(menu()?.title).toBe("Switch to Original");
-  });
-
-  it("offers the way back to a tab that comes back on the viewer with an edit, as after a move", async () => {
-    plugins(reader, builtIn);
-    choose("");
-    const key = fileEditKey("thread:s-1", fileTab(file).id);
-    act(() => { useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } }); });
-    render(view(file));
-    await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    expect(surfaces.streams).toHaveLength(0);
-    expect(menu()?.title).toBe("Switch to Built-in");
-    act(() => { menu()?.run(); });
-    expect(handOver).toHaveBeenCalledWith(key);
-  });
-
-  it("stands in for a chosen plugin that cannot draw", async () => {
-    plugins({ ...reader, enabled: false }, builtIn);
+  it.each<[string, PluginView[]]>([
+    ["missing", [builtIn]],
+    ["off", [{ ...reader, enabled: false }, builtIn]],
+    ["waiting for consent", [{ ...reader, needsConsent: true }, builtIn]],
+  ])("the built-in's for a chosen plugin that is %s", async (_name, list) => {
+    plugins(...list);
     render(view(file));
     await tick();
     expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["file-viewer"]);
-    expect(screen.queryByTestId("viewer")).toBeNull();
   });
 
-  it("leaves a folder to the viewer", async () => {
-    plugins(builtIn);
-    choose("");
+  it("gives a folder, and a file that cannot be looked at, to the page by the tab's path", async () => {
     vi.mocked(lookAtPath).mockResolvedValueOnce({ path: "/w/src", isDir: true, notFound: false });
     render(view({ ...file, path: "src" }));
     await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(surfaces.streams.map((s) => s.ref.target)).toEqual(["file:/w/src"]);
+    cleanup();
+    resetSurfaces();
+    vi.mocked(lookAtPath).mockRejectedValueOnce(new ConnectError("outside the home directory", Code.InvalidArgument));
+    render(view({ ...file, path: "/etc/hosts" }));
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref.target)).toEqual(["file:/etc/hosts"]);
   });
 });
 
@@ -288,16 +163,15 @@ describe("a thread's page and an HTML file shown Rendered", () => {
   const ASK = { id: "a1", thread: "s-2", note: "" };
   const held = () => { useFileEditStore.setState({ held: { "/w/out/report.html": "/w/out/report.html" } }); };
 
-  it.each<[string, Partial<FileTarget>, string | null]>([
+  it.each<[string, Partial<FileTarget>, string]>([
     ["a thread's page", { path: "out/report.html", page: { title: "Report" } }, KIND],
     ["an HTML file", { path: "out/report.html" }, KIND],
-    ["an HTML file, no plugin chosen", { path: "out/report.html" }, null],
+    ["an HTML file, no plugin chosen", { path: "out/report.html" }, ""],
   ])("%s: the app's own body, whatever is chosen", async (_name, more, kind) => {
     choose(kind);
     render(view({ ...file, ...more }));
     await tick();
     expect(screen.getByTestId("html-file")).toBeTruthy();
-    expect(screen.queryByTestId("viewer")).toBeNull();
     expect(surfaces.streams).toHaveLength(0);
   });
 
@@ -329,21 +203,13 @@ describe("a thread's page and an HTML file shown Rendered", () => {
     expect(surfaces.streams).toHaveLength(0);
   });
 
-  it("Source with no plugin chosen is the viewer's, and Rendered picked again takes the tab back", () => {
-    choose(null);
+  it("Source with no plugin chosen is the built-in's, and Rendered picked again takes the tab back", async () => {
+    choose("");
     const tab = render(view({ ...html, look: "source" }));
-    expect(screen.getByTestId("viewer")).toBeTruthy();
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["file-viewer"]);
     tab.rerender(view({ ...html, look: "rendered" }));
     expect(screen.getByTestId("html-file")).toBeTruthy();
-    expect(screen.queryByTestId("viewer")).toBeNull();
-  });
-
-  it("a session of the viewer's keeps the tab, Rendered picked or not", async () => {
-    useFileEditStore.setState({ sessions: { [fileEditKey("thread:s-1", fileTab(html).id)]: { view: null } as FileEdit } });
-    render(view({ ...html, look: "rendered" }));
-    await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    useFileEditStore.setState({ sessions: {} });
   });
 
   it("is kept behind another tab, where its page runs", async () => {
@@ -353,130 +219,9 @@ describe("a thread's page and an HTML file shown Rendered", () => {
   });
 });
 
-describe("what stays with the viewer", () => {
-  it("a file being edited, until the edit ends", async () => {
-    const key = fileEditKey("thread:s-1", fileTab(file).id);
-    useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } });
-    render(view(file));
-    await tick();
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    expect(surfaces.streams).toHaveLength(0);
-    act(() => { useFileEditStore.setState({ sessions: {} }); });
-    await tick();
-    expect(surfaces.streams).toHaveLength(1);
-  });
-
-  it("a folder, and a file that cannot be read", async () => {
-    vi.mocked(lookAtPath).mockResolvedValueOnce({ path: "/w/src", isDir: true, notFound: false });
-    render(view({ ...file, path: "src" }));
-    await tick();
-    expect(screen.getByTestId("viewer").textContent).toBe("src:");
-    vi.mocked(lookAtPath).mockRejectedValueOnce(new ConnectError("outside the home directory", Code.InvalidArgument));
-    render(view({ ...file, path: "/etc/hosts" }));
-    await tick();
-    expect(screen.getByText("/etc/hosts:")).toBeTruthy();
-    expect(surfaces.streams).toHaveLength(0);
-  });
-});
-
-describe("the viewer in the page's place", () => {
-  const menu = () => useMenus.getState().get("t-1")?.fallback;
-  function editing(on: boolean) {
-    act(() => { useFileEditStore.setState({ sessions: on ? { [fileEditKey("thread:s-1", fileTab(file).id)]: { view: null } as FileEdit } : {} }); });
-  }
-
-  async function opened(from: FileTarget = file) {
-    const tab = render(view(from));
-    await tick();
-    await send(state("live"), page);
-    receive({ type: "cf:view:ready" });
-    await tick();
-    expect(screen.queryByTestId("viewer")).toBeNull();
-    return tab;
-  }
-
-  it("stays the same one while an edit starts and ends, after a switch to the original", async () => {
-    await opened();
-    act(() => { menu()?.run(); });
-    expect(screen.getByTestId("viewer")).toBeTruthy();
-    for (const on of [true, false]) {
-      editing(on);
-      await tick();
-      expect(viewers).toEqual({ mounted: 1, gone: 0 });
-    }
-    expect(mounts()).toHaveLength(1);
-    // Back to the page from there.
-    expect(menu()?.title).toBe("Show Reader");
-    act(() => { menu()?.run(); });
-    expect(viewers).toEqual({ mounted: 1, gone: 1 });
-    expect(mounts()).toHaveLength(2);
-  });
-
-  it("stays the same one after the page failed, without the plugin's strip above an edit", async () => {
-    await opened();
-    receive({ type: "cf:view:failed" });
-    const retry = screen.getByRole("button", { name: "Retry Reader" });
-    expect(retry.closest(".hidden")).toBeNull();
-    editing(true);
-    await tick();
-    expect(retry.closest(".hidden")).toBeTruthy();
-    editing(false);
-    await tick();
-    expect(screen.getByRole("button", { name: "Retry Reader" })).toBe(retry);
-    expect(retry.closest(".hidden")).toBeNull();
-    expect(viewers).toEqual({ mounted: 1, gone: 0 });
-    fireEvent.click(retry);
-    expect(viewers.gone).toBe(1);
-  });
-
-  it("gives the page the line that the editor was at, and no line to follow again", async () => {
-    await opened({ ...file, line: 12, seq: 7 });
-    expect(snapshots().at(-1)).toMatchObject({ draft: null, location: { line: 12, seq: 7 } });
-    const key = fileEditKey("thread:s-1", fileTab(file).id);
-    for (const [line, documents] of [[1140, 2], [3, 3]] as const) {
-      act(() => { useFileEditStore.setState({ sessions: { [key]: { view: {}, path: "/w/src/a.ts" } as FileEdit } }); });
-      await tick();
-      const gone = registerFileFindHost(key, { root: document.body, step: vi.fn(), opened: vi.fn(), finish: vi.fn(), handOff: vi.fn(), place: () => ({ line: line - 1, character: 0 }) });
-      act(() => { useFileEditStore.setState({ sessions: {} }); });
-      gone();
-      await tick();
-      await send(state("live"), page);
-      await tick();
-      // Not the document that has this file at its old place, which is still there for a moment.
-      expect(mounts()).toHaveLength(documents);
-      receive({ type: "cf:view:ready" });
-      await tick();
-      expect(snapshots().at(-1)?.draft).toEqual({ "cf.code": { "/w/src/a.ts": { line, offset: 0, left: 0, reveal: 7 } } });
-    }
-  });
-
-  it("goes when the plugin is back during an edit only once that ends", async () => {
-    await opened();
-    await send(state("failed"));
-    editing(true);
-    await send(state("live"), page);
-    expect(viewers).toEqual({ mounted: 1, gone: 0 });
-    expect(surfaces.streams).toHaveLength(0);
-    editing(false);
-    await tick();
-    expect(viewers.gone).toBe(1);
-    await send(state("live"), page);
-    expect(screen.getByTestId("plugin-document")).toBeTruthy();
-  });
-
-  it("keeps the one that is up when the plugin goes off", async () => {
-    await opened();
-    await send(state("failed"));
-    plugins({ ...reader, enabled: false });
-    await tick();
-    expect(viewers).toEqual({ mounted: 1, gone: 0 });
-  });
-});
-
 describe("the plugin's page", () => {
   it("gets the absolute path and the tab's thread, and no other context", async () => {
     render(view(file));
-    expect(screen.queryByTestId("viewer")).toBeNull();
     await tick();
     expect(surfaces.streams.map((s) => s.ref)).toEqual([expect.objectContaining({ plugin: "reader", surface: "file", target: "file:/w/src/a.ts", context: expect.objectContaining({ activeThreadId: "s-1", activeProjectId: "", activeWorktreePath: "" }) as object })]);
     cleanup();
@@ -553,7 +298,6 @@ describe("the plugin's page", () => {
   it("is given a thread's request and a file opened to edit, in its location", async () => {
     const asked: FileTarget = { ...file, edit: true, ask: { id: "r-1", thread: "s-1", note: "set the port" } };
     const tab = render(view(asked));
-    expect(screen.queryByTestId("viewer")).toBeNull();
     await tick();
     await send(state("live"), page);
     receive({ type: "cf:view:ready" });
@@ -567,7 +311,6 @@ describe("the plugin's page", () => {
   it("is given a tab that waits for its thread's checkout", async () => {
     render(view({ ...file, heldFor: "s-1" }));
     await tick();
-    expect(screen.queryByTestId("viewer")).toBeNull();
     expect(surfaces.streams).toHaveLength(1);
   });
 
@@ -616,12 +359,11 @@ describe("the plugin's page", () => {
     expect(posts()).toHaveLength(sent);
   });
 
-  it("leaves the viewer to a file that pages may not read", async () => {
+  it("opens no page for a file that pages may not read", async () => {
     surfaces.refusal = new ConnectError("pages may not read this file", Code.FailedPrecondition);
     render(view({ ...file, path: ".env" }));
     await tick();
-    expect(screen.getByTestId("viewer").textContent).toBe(".env:");
-    expect(screen.queryByText(/may not read/)).toBeNull();
+    expect(screen.queryByTestId("file-not-shown")).toBeNull();
     expect(mounts()).toHaveLength(0);
   });
 
@@ -631,7 +373,6 @@ describe("the plugin's page", () => {
     render(view({ project: "", base: "/h", path: ".npmrc" }));
     await tick();
     expect(screen.getByTestId("file-not-shown").textContent).toContain(".npmrc");
-    expect(screen.queryByTestId("viewer")).toBeNull();
     surfaces.refusal = null;
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
     await tick();
@@ -659,9 +400,7 @@ describe("the plugin's page", () => {
     const body = (shows: number) => (
       <PanelKeyContext value="thread:s-1">
         <ShellPaneContext value={{ paneId: "p", tabId: "t-1", focused: true }}>
-          <DefaultView key={shows} view="file" tabId="t-1" target="file:/h/.npmrc" location={location} notShownView={<p data-testid="file-not-shown" />}>
-            <p data-testid="viewer" />
-          </DefaultView>
+          <DefaultView key={shows} view="file" tabId="t-1" target="file:/h/.npmrc" location={location} notShownView={<p data-testid="file-not-shown" />} />
         </ShellPaneContext>
       </PanelKeyContext>
     );
@@ -692,7 +431,6 @@ describe("the plugin's page", () => {
     await send({ ...state("live"), instance: moved });
     // Nothing of the old view stands in for the new one.
     expect(screen.queryByTestId("plugin-document")).toBeNull();
-    expect(screen.queryByTestId("viewer")).toBeNull();
     await send({ ...page, instance: moved });
     expect(screen.getByRole("status", { name: "Loading view" })).toBeTruthy();
     expect(snapshots().map((m) => m.instance)).toEqual([INSTANCE, moved]);
@@ -701,30 +439,34 @@ describe("the plugin's page", () => {
     expect(surfaces.streams).toEqual([stream]);
   });
 
-  it("gives way to the viewer when it fails, and comes back", async () => {
+  it("gives way to the built-in when it fails, and comes back", async () => {
     render(view({ ...file, line: 7, seq: 1 }));
     await tick();
     await send(state("live"), page);
-    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["reader"]);
     await send(state("failed"));
-    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:7");
+    expect(screen.getByTestId("plugin-failed")).toBeTruthy();
+    expect(surfaces.streams.map((s) => s.ref.plugin)).toEqual(["reader", "file-viewer"]);
     await send(state("live"), page);
-    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(screen.queryByTestId("plugin-failed")).toBeNull();
   });
 
-  it("asks again when the daemon did not answer, with the viewer meanwhile", async () => {
+  it("asks again when the daemon did not answer, with the tab's path meanwhile", async () => {
     vi.useFakeTimers();
     vi.mocked(lookAtPath).mockRejectedValueOnce(new ConnectError("gone", Code.Unavailable));
-    render(view(file));
+    render(view({ ...file, path: "a.ts" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(surfaces.streams.map((s) => s.ref.target)).toEqual(["file:/w/a.ts"]);
+    vi.mocked(lookAtPath).mockResolvedValueOnce({ path: "/w/a.ts", isDir: false, notFound: true });
+    vi.mocked(findMissing).mockResolvedValueOnce("/w/src/a.ts");
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-    expect(surfaces.streams).toHaveLength(1);
+    expect(surfaces.streams.at(-1)?.ref.target).toBe("file:/w/src/a.ts");
   });
 
-  it("starts no viewer behind another tab", () => {
-    plugins();
+  it("starts nothing behind another tab while it waits for the plugins", () => {
+    act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
     render(view(file, { background: true }));
-    expect(screen.queryByTestId("viewer")).toBeNull();
+    expect(screen.queryByTestId("plugin-opening")).toBeNull();
+    expect(surfaces.streams).toHaveLength(0);
   });
 });

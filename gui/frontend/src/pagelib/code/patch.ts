@@ -1,9 +1,8 @@
 /**
- * The patch preview's model: a `.patch` / `.diff` file split into commits (a `git
- * format-patch` mailbox, `git show` / `git log -p` output, or none) and each commit into one
- * section per file. Our own parsing is only the splitting and the commit header; each file's
- * diff is the library's (@pierre/diffs `processFile`), as the Diff tab and the PR Code tab
- * use it. Pure.
+ * A patch's model: a `.patch` / `.diff` text split into commits (a `git format-patch` mailbox,
+ * `git show` / `git log -p` output, or none) and each commit into one section per file. Our own
+ * parsing is only the splitting and the commit header; each file's diff is the library's
+ * (@pierre/diffs `processFile`), as the Diff part uses it. Pure.
  */
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 import { diffKey } from "./compareSides";
@@ -463,31 +462,4 @@ export function parsePatch(text: string): PatchModel {
     if (f.problem) problems++;
   }
   return { commits, files, added, deleted, problems };
-}
-
-/** The last few texts' models, newest last: two patch tabs side by side do not parse each other out. */
-const cache = new Map<string, PatchModel>();
-const CACHE_SIZE = 4;
-
-/** parsePatch, remembered for the last few texts: the meta line and the body read the same model. */
-export function patchModelOf(text: string): PatchModel {
-  let model = cache.get(text);
-  if (model) cache.delete(text);
-  else model = parsePatch(text);
-  cache.set(text, model);
-  if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value ?? "");
-  return model;
-}
-
-/** "a4a92c61b0…" → "a4a92c6". */
-export function shortSha(sha: string): string {
-  return sha.slice(0, 7);
-}
-
-/** A commit's date as "Nov 13, 2026"; the text as it is when it is not a date. */
-export function commitDate(raw: string): string {
-  if (!raw) return "";
-  const ms = Date.parse(raw);
-  if (Number.isNaN(ms)) return raw;
-  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }

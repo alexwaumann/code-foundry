@@ -2,7 +2,7 @@
  * The Gallery surface's images: the daemon's JSON (file.open --images, artifact.open) kept as it
  * came, since a tab's params are strings. Which tab a set has is shell/identity.ts's. Pure.
  */
-import { fileName, resolvePath } from "@/lib/filePath";
+import { resolvePath } from "@/lib/filePath";
 import { plainLine } from "@/lib/plainText";
 import type { GalleryLocation } from "@/pagelib/view";
 
@@ -33,21 +33,6 @@ export function parseGalleryImages(raw: string): readonly GalleryImage[] {
     if (typeof path !== "string" || !path) return [];
     return [{ path, caption: typeof caption === "string" ? plainLine(caption) : "", stamp: typeof stamp === "number" ? stamp : 0 }];
   });
-}
-
-/** Which version of which file an image is: an image rewritten at its path is another one. */
-export function imageKey(image: GalleryImage): string {
-  return `${String(image.stamp)}:${image.path}`;
-}
-
-/** The file's name, the end of the path when it has none. */
-export function imageName(image: GalleryImage): string {
-  return fileName(image.path) || image.path;
-}
-
-/** What names an image to the user: its caption, else its file's name. */
-export function imageLabel(image: GalleryImage): string {
-  return image.caption || imageName(image);
 }
 
 /** Where each image of a Gallery tab is, as the daemon tells a page (gallery_target.go

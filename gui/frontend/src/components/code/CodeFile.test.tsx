@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import type { FileContents } from "@pierre/diffs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CodeFile, type CodeFileEdit } from "./CodeFile";
+import { CodeFile } from "./CodeFile";
 
 /** What is drawn, and by which of the two. */
 let drawn: [view: string, text: string];
@@ -19,8 +19,7 @@ vi.mock("./largeFiles", () => ({
 }));
 beforeEach(() => { finish = new Map(); });
 
-const edit = (active: boolean): CodeFileEdit => ({ active, stateKey: "k", revision: 0, onChange: vi.fn(), onOpening: vi.fn(), onDetached: vi.fn(), onReady: vi.fn(), mark: false });
-const view = (contents: string, editing = false) => <CodeFile name="a.ts" contents={contents} edit={edit(editing)} />;
+const view = (contents: string) => <CodeFile name="a.ts" contents={contents} />;
 const settle = () => act(async () => { await new Promise((next) => setTimeout(next)); });
 
 it("keeps a file that grows large as it was until the large view has its colours", async () => {
@@ -44,11 +43,4 @@ it("draws a file that shrank again before then as the small one it is", async ()
   finish.get("large 1")?.();
   await settle();
   expect(drawn).toEqual(["small", "small 2"]);
-});
-
-it("leaves a file that grows while it is edited to its editor", async () => {
-  const app = render(view("small", true));
-  app.rerender(view("large 1", true));
-  await settle();
-  expect([drawn, finish.size]).toEqual([["small", "large 1"], 0]);
 });

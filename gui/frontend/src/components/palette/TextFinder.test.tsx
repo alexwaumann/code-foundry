@@ -10,7 +10,6 @@ import { handleKeyDown, presentCommand } from "@/keys/bindings";
 import { TEXT_DEBOUNCE_MS, TEXT_PREVIEW_DEBOUNCE_MS } from "@/lib/textSearch";
 import { registerCiteTarget } from "@/stores/cite";
 import { useCommandsStore } from "@/stores/commands";
-import { useFileFindStore } from "@/stores/fileFind";
 import { useRecentFilesStore } from "@/stores/recentFiles";
 import { useUiStore } from "@/stores/ui";
 import { stubLayout, settle } from "@/test/composerWorld";
@@ -345,7 +344,7 @@ describe("selection and preview", () => {
 });
 
 describe("Enter and ⌘⏎", () => {
-  it("Enter opens the file at the line with the find bar on a plain query, its first match on that line current", async () => {
+  it("Enter opens the file at the match's line", async () => {
     await openText();
     type("CODE_FOUNDRY_HOME");
     await debounced();
@@ -359,24 +358,6 @@ describe("Enter and ⌘⏎", () => {
     });
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(panelActive("thread:s-1")?.params).toMatchObject({ path: `${CF}/internal/daemon/paths.go`, line: "24" });
-    const sessions = Object.values(useFileFindStore.getState().byTab);
-    expect(sessions).toHaveLength(1);
-    expect(sessions[0]).toMatchObject({ query: "CODE_FOUNDRY_HOME", current: { line: 23, nth: 0 } });
-  });
-
-  it("a regex search opens at the line without the find bar", async () => {
-    await openText();
-    fireEvent.click(screen.getByTestId("text-regex"));
-    type("CODE_[A-Z]+");
-    await debounced();
-    await send(last(), [PATHS]);
-    key("Enter");
-    await settle(5);
-    await act(async () => {
-      await layoutSettled();
-    });
-    expect(panelActive("thread:s-1")?.params).toMatchObject({ line: "18" });
-    expect(Object.keys(useFileFindStore.getState().byTab)).toHaveLength(0);
   });
 
   it("Enter before the typed query's first answer waits for it and opens its first match", async () => {

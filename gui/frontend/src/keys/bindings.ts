@@ -20,7 +20,6 @@ import { presentPromptHistory } from "@/stores/historyComposers";
 import { canSaveFile } from "@/stores/fileEdit";
 import { presentFileSave } from "@/stores/fileRequest";
 import { presentFileFinder, presentTextFinder } from "@/stores/fileFinder";
-import { canSearchFile, fileFindTabAt, handOffFileFind, presentFileFind } from "@/stores/fileFind";
 import { canSearchPage, pageFindAt, presentPageFind } from "@/stores/pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "@/stores/threadFind";
@@ -225,9 +224,9 @@ export function inPalette(c: CommandView): boolean {
   if (call === "thread.unread" && !canMarkUnread(activeThread())) return false;
   // file.write: the window's Save File, only with a File tab editing in front of it.
   if (call === "file.write" && !canSaveFile()) return false;
-  // view.find file and its steps: only with a File tab that can search on screen.
-  if (has(fileScoped, call) && !canSearchFile()) return false;
-  // page.find and its steps: only with a page that can be searched on screen.
+  // page.find and its steps: only with a page that can be searched on screen. view.find file is
+  // the same find, a File tab's page's, and is left to page.find's rows.
+  if (has(fileScoped, call)) return false;
   if (has(pageScoped, call) && !canSearchPage()) return false;
   // Switch Space with one space, Delete Theme with no theme of the user's: nothing to pick.
   if (!hasLiveChoices(call)) return false;
@@ -246,8 +245,8 @@ const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "t
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
  * only while the keyboard is in their place, where they win over it, so cmd+f finds in the
- * terminal in a terminal, in the file in a File tab, in the page in a plugin's, and in the
- * thread everywhere else.
+ * terminal in a terminal, in the page in a page (a File tab's too), and in the thread everywhere
+ * else.
  * Decided by where the keyboard is, not by availability: the list can be a debounce behind
  * a focus change.
  */
@@ -306,20 +305,6 @@ function scopedCommand(scope: ReadonlySet<string>, chord: string): CommandView |
  */
 function terminalCommand(chord: string): CommandView | undefined {
   return scopedCommand(terminalScoped, chord);
-}
-
-/**
- * The command of fileScoped this chord runs with the keyboard in a File tab that can search
- * (its code, its editor, its header; not a text field of its own, whose keys are its own,
- * nor the editor's find and replace panel). Rebind view.find file away and cmd+f there is the
- * editor's own find again in edit mode (codeEditorChords), the thread's in view mode.
- */
-function fileCommand(e: KeyboardEvent, target: Element | null, code: boolean, chord: string): { command: CommandView; tab: string } | undefined {
-  if (!code && isEditable(target)) return undefined;
-  if (keyTarget(e)?.closest("[data-search-panel]")) return undefined;
-  const command = scopedCommand(fileScoped, chord);
-  const tab = command ? fileFindTabAt(target) : null;
-  return command && tab !== null ? { command, tab } : undefined;
 }
 
 /**
@@ -618,11 +603,11 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "view.find terminal": () => presentTerminalFind("open") || true,
   "view.find terminal next": () => presentTerminalFind("next") || true,
   "view.find terminal previous": () => presentTerminalFind("previous") || true,
-  // Window-local: the find bar of the File tab with the keyboard, or a step through its
-  // matches (stores/fileFind.ts). The CLI's reach every window through ShowView.
-  "view.find file": () => presentFileFind("open") || true,
-  "view.find file next": () => presentFileFind("next") || true,
-  "view.find file previous": () => presentFileFind("previous") || true,
+  // Window-local: the find bar of a File tab's page, which is page.find's (stores/pageFind.ts).
+  // The CLI's reach every window through ShowView.
+  "view.find file": () => presentPageFind("open") || true,
+  "view.find file next": () => presentPageFind("next") || true,
+  "view.find file previous": () => presentPageFind("previous") || true,
   // Window-local: the page's find bar. They sit in the palette only while such a page is on screen.
   "page.find": () => presentPageFind("open") || true,
   "page.find.next": () => presentPageFind("next") || true,
@@ -828,24 +813,12 @@ export function handleKeyDown(e: KeyboardEvent): void {
   const target = e.target instanceof Element ? e.target : null;
   const shell = Boolean(target?.closest("[data-terminal-host]"));
   const code = inCodeEditor(e, target);
-  const inFile = useUiStore.getState().palette.open ? undefined : fileCommand(e, target, code, chord);
-  if (inFile) {
-    e.preventDefault();
-    e.stopPropagation();
-    startFromKey(e, chord, inFile.command);
-    return;
-  }
   const inPage = useUiStore.getState().palette.open || isEditable(target) || pageFindAt(target) === null ? undefined : pageCommand(chord);
   if (inPage) {
     e.preventDefault();
     e.stopPropagation();
     startFromKey(e, chord, inPage);
     return;
-  }
-  // The editor's find and replace panel (the library's) opening: the tab's bar hands it the query.
-  if (code && chord === "cmd+alt+f") {
-    const tab = fileFindTabAt(target);
-    if (tab !== null) handOffFileFind(tab);
   }
   if (code && (codeEditorChords.has(chord) || editingChord(chord))) return;
   // Only the prompt's text yields: a composer button or picker keeps the usual keys

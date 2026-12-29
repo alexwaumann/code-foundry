@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
-import { canSearchFile } from "@/stores/fileFind";
 import type { FileTarget } from "@/surfaces/fileTarget";
 import { HtmlFile } from "./HtmlFile";
 
@@ -58,10 +57,9 @@ describe("an HTML file shown Rendered", () => {
     expect(screen.getByTestId("file-header-name").textContent).toBe("report.html");
   });
 
-  it("Source in the switch hands this tab to its view, and nothing to search here", async () => {
+  it("Source in the switch hands this tab to its view", async () => {
     render(view());
     await tick();
-    expect(canSearchFile()).toBe(false);
     fireEvent.click(screen.getByRole("radio", { name: "Source" }));
     expect(setTabParams).toHaveBeenCalledWith("thread:s-1", "files?path=%2Fw%2Fout%2Freport.html", expect.any(Function));
     const picked = setTabParams.mock.calls[0]?.[2] as (p: Record<string, string>) => Record<string, string>;

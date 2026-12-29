@@ -1,13 +1,11 @@
 /**
  * The finder's Text mode, the pure parts (file.goto --text): when a query is sent, the list's rows
  * from the streamed files, moving the selection, the footer's status, the query's smart case and
- * matching again in a file's lines for the preview's paint, and what the File tab's find bar can
- * take over on Enter.
+ * matching again in a file's lines for the preview's paint.
  */
 import type { TextFileView, TextLineView, TextQueryView, TextSummaryView } from "@/api/textSearch";
 import type { TextRange } from "@/api/threadSearch";
 import { absolutePath } from "./fileFinder";
-import { caseSensitive as findBarCaseSensitive } from "./threadFind";
 import { fitSnippet, textRuns, type TextRun } from "./threadSearch";
 
 export { matchRanges, queryRegExp, smartCaseSensitive } from "./textQuery";
@@ -33,17 +31,6 @@ export function queryReady(query: string): boolean {
 /** A search's identity: what was asked, of which checkouts. A new key is a new search. */
 export function searchKey(q: TextQueryView, sources: string): string {
   return [q.query, q.matchCase ? "c" : "", q.wholeWord ? "w" : "", q.regex ? "r" : "", sources].join("\u0000");
-}
-
-/**
- * The query the File tab's find bar takes over on Enter, or null when the bar would find
- * something else: the bar searches one plain substring with smart case over it, so only a
- * literal, not whole-word, search whose case the bar would decide the same way
- * (lib/threadFind caseSensitive) goes over. A regex or whole-word search just opens at the line.
- */
-export function findBarQuery(q: TextQueryView, caseSensitive: boolean): string | null {
-  if (q.regex || q.wholeWord || q.query === "") return null;
-  return findBarCaseSensitive(q.query) === caseSensitive ? q.query : null;
 }
 
 /** A file's matching-line count as the list shows it: "12", "999+". */
