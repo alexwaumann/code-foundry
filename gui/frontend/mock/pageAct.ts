@@ -117,7 +117,7 @@ export function pageActs(world: World) {
     async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; settle?: string }, signal: AbortSignal): Promise<Response> {
       if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
       const plugin = caller.view.split("/")[0] ?? "";
-      const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin);
+      const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin, req.ask ?? false);
       // The window's page act comes after the page's click (pageGesture).
       // The app's dialog that an ask opens goes with the mount, which is checked again at the answer.
       const dialogCaller = { name: plugin, still: caller.check };
@@ -150,7 +150,7 @@ export function pageActs(world: World) {
         args = given;
         run = pluginCommand(world, req.name, given, thread, upfront(req.name, req.ask, req.yes));
       } else {
-        const checked = checkedArgs(req.name, req.argsJson);
+        const checked = checkedArgs(req.name, req.argsJson, undefined, undefined, req.ask);
         args = checked;
         run = running(world, req.name, checked, { origin: CallOrigin.PAGE, activeThreadId: thread, afterClick: true, dialogCaller }, upfront(req.name, req.ask, req.yes));
       }

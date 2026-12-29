@@ -36,6 +36,8 @@ export interface Invocation {
   context: { activeTerminalId: string; activeThreadId: string; activeProjectId: string; activeWorktreePath: string; activeView: string; activeWorkspaceId?: string } | null;
   args: Record<string, string>;
   confirmed?: boolean;
+  /** A call that left what it does not give to the command's dialog in the app. */
+  ask?: boolean;
 }
 
 export async function invocations(): Promise<Invocation[]> {

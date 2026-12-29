@@ -53,12 +53,14 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     ? (!!a.method || !!a.head) && "omit method and head when turning off auto-merge"
     : (!a.method || !isSha(a.head)) && "pr.auto-merge needs a method and the full head shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
-  "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
+  // No verdict, which only ask leaves out: the app's review dialog asks for it, and for the text.
+  "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review"
+    : (a.verdict !== undefined || !!String(a.body ?? "").trim()) && a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
 };
 
-/** plugin is whose page calls, none for an HTML page. */
-export function checkedArgs(name: string, json: string, thread?: string, plugin?: string): Args {
-  const args = declaredArgs(name, json, thread) as Args;
+/** plugin is whose page calls, none for an HTML page; ask: the call opens the command's dialog. */
+export function checkedArgs(name: string, json: string, thread?: string, plugin?: string, ask = false): Args {
+  const args = declaredArgs(name, json, thread, ask) as Args;
   // plugin.open (internal/store/plugin openSurface): a plugin's page opens a view of its own, an
   // HTML page the one of the plugin that it names.
   if (name === "plugin.open") {

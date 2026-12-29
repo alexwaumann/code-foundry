@@ -534,6 +534,22 @@ describe("the plugin SDK and injected client", () => {
     expect(await alone).toMatchObject({ ok: false, code: "cancelled" });
   });
 
+  it("with ask, leaves to the app's dialog what the call leaves out: each argument may be", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.merge", "pr.review"], actions: [], theme: {} });
+    const target = { repo: "a/b", number: 42, head: "a".repeat(40) };
+    void view.invoke("pr.merge", target, { ask: true });
+    void view.invoke("pr.review", { ...target, body: "Looks right" }, { ask: true });
+    expect(post.mock.calls.slice(-2).map(([msg]) => msg)).toEqual([
+      { type: "cf:view:invoke", version: 1, id: 1, command: "pr.merge", args: target, ask: true },
+      { type: "cf:view:invoke", version: 1, id: 2, command: "pr.review", args: { ...target, body: "Looks right" }, ask: true },
+    ]);
+    // @ts-expect-error: without ask, the call gives what the action needs
+    void view.invoke("pr.merge", target);
+    // @ts-expect-error: as with ask, an argument the action does not take
+    void view.invoke("pr.merge", { ...target, verdict: "approve" }, { ask: true });
+  });
+
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], theme: {} });

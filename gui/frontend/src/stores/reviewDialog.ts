@@ -1,9 +1,13 @@
 /**
  * The app's review dialog (components/pr/ReviewDialog.tsx): one per window, for one pull
  * request at a time, and each pull request's unsent review (verdict and text). The palette's
- * Review #142 opens it for the pull request in front of the user (presentReview); it runs
- * pr.review itself, as the question pr.review would ask (`asked`), and shows a refusal in place.
- * Registered with registerOwnDialog, so that a page's guarded question waits for it.
+ * Review #142 opens it for the pull request in front of the user (presentReview), and a caller's
+ * pr.review with ask for the one it names (stores/views.ts); it runs pr.review itself, as the
+ * question pr.review would ask (`asked`), and shows a refusal in place. The run that a caller's
+ * ask waits for carries its dialog and window (askedArgs), so that the daemon answers the caller
+ * with its result. Closed, the dialog answers that caller: with the refusal it showed (refused),
+ * else declined; closed while its review is sent, the review's end answers it. Registered with
+ * registerOwnDialog, so that a page's guarded question waits for it.
  *
  * The draft outlives the dialog: Cancel, Escape, Open diff and a refusal keep the text for the
  * next open; only a posted review clears it, and only while the draft is still what was sent. A
@@ -14,8 +18,9 @@
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
-import type { Verdict } from "@/lib/pr/review";
-import { prRefOf, type PrRef } from "@/surfaces/pullrequestTarget";
+import { answerAsked, askedArgs, onAskedClose, openAsked, type AskedDialog } from "./askedDialog";
+import { VERDICTS, type Verdict } from "@/lib/pr/review";
+import { prRefOf, prRefOfTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommandForResult } from "./commands";
 import { registerOwnDialog } from "./confirm";
 import { getUiContext } from "./context";
@@ -36,6 +41,8 @@ export interface ReviewDialogOpen {
   head: string;
   /** Each opening's own: a dialog for the same pull request opened again starts afresh. */
   seq: number;
+  /** The caller's ask that waits for this opening; null for none, and once it is answered. */
+  asked: AskedDialog | null;
 }
 
 interface ReviewDialogState {
@@ -43,8 +50,8 @@ interface ReviewDialogState {
   open: ReviewDialogOpen | null;
   /** It shows. */
   shown: boolean;
-  /** The verdict being sent for each pull request (pullRequestKey). */
-  running: Readonly<Record<string, Verdict>>;
+  /** The verdict being sent for each pull request (pullRequestKey), and the opening that sent it. */
+  running: Readonly<Record<string, { verdict: Verdict; seq: number }>>;
   /** The last refusal, and the facts of the pull request it was about (reviewFacts). */
   refusal: { message: string; facts: string } | null;
   /** Unsent reviews by pullRequestKey. */
@@ -64,25 +71,59 @@ export function reviewDraft(s: Pick<ReviewDialogState, "drafts">, ref: PrRef): R
   return s.drafts[pullRequestKey(ref.slug, ref.number)] ?? EMPTY;
 }
 
+/** What a caller of the review dialog gives it (all optional). */
+export interface ReviewAsk {
+  /** The commit the caller was shown, which the review is of; else the detail's, or the one it reads first. */
+  head?: string;
+  /** The caller's verdict, picked first, unless the user picked one with text of theirs. */
+  verdict?: Verdict;
+  /** The caller's text, which an empty box starts with: text the user wrote wins. */
+  body?: string;
+  /** The caller's ask that waits for the dialog. */
+  asked?: AskedDialog | null;
+}
+
 /**
- * Opens the review dialog for pr. `head`: the commit the caller was shown (the detail's when
- * left out); `verdict`: the caller's pick, else the draft's when its text is worth keeping, else
- * the dialog's initialVerdict.
+ * Opens the review dialog for pr, with what the caller gives (ReviewAsk). The user's own text, and
+ * the verdict they picked with it, win over the caller's, which fill only an empty draft. Else the
+ * verdict is the dialog's initialVerdict. An opening that it replaces answers its caller.
  */
-export function openReviewDialog(pr: PrRef, opts: { head?: string; verdict?: Verdict } = {}): void {
+export function openReviewDialog(pr: PrRef, opts: ReviewAsk = {}): void {
+  settleAsk(null);
   seq += 1;
   const key = pullRequestKey(pr.slug, pr.number);
   const head = opts.head ?? pullRequestDetail(key)?.pullRequest.headSha ?? "";
+  const asked = opts.asked ?? null;
   useReviewDialogStore.setState((s) => {
     const was = s.drafts[key] ?? EMPTY;
-    const verdict = opts.verdict ?? (was.text.trim() !== "" ? was.verdict : null);
-    return { open: { pr, head, seq }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text: was.text } } };
+    // A verdict picked with no text is not kept (the next open starts on the dialog's own).
+    const mine = was.text.trim() !== "";
+    const text = mine ? was.text : (opts.body ?? was.text);
+    const verdict = (mine ? was.verdict : null) ?? opts.verdict ?? null;
+    return { open: { pr, head, seq, asked }, shown: true, refusal: null, drafts: { ...s.drafts, [key]: { verdict, text } } };
+  });
+  // The caller went before the user answered: the dialog closes, the draft stays, and nobody hears it.
+  onAskedClose(asked, () => {
+    const s = useReviewDialogStore.getState();
+    if (s.open?.asked === asked) useReviewDialogStore.setState({ open: { ...s.open, asked: null }, shown: false, refusal: null });
   });
 }
 
 /** The verdict being sent for ref, or null. */
 export function reviewRunning(s: Pick<ReviewDialogState, "running">, ref: PrRef): Verdict | null {
-  return s.running[pullRequestKey(ref.slug, ref.number)] ?? null;
+  return s.running[pullRequestKey(ref.slug, ref.number)]?.verdict ?? null;
+}
+
+/**
+ * Answers the ask of the opening there, which the user leaves: with the refusal that it showed
+ * (refused), else declined. One whose review is being sent is answered by its end (confirmReview).
+ */
+function settleAsk(refused: string | null): void {
+  const s = useReviewDialogStore.getState();
+  const open = s.open;
+  if (!open?.asked || s.running[pullRequestKey(open.pr.slug, open.pr.number)]?.seq === open.seq) return;
+  answerAsked(open.asked, refused === null ? "declined" : "refused", refused ?? undefined);
+  useReviewDialogStore.setState({ open: { ...open, asked: null } });
 }
 
 /** Whether the dialog shows the pull request `key` now. */
@@ -90,16 +131,21 @@ function showing(s: ReviewDialogState, key: string): boolean {
   return s.shown && s.open !== null && pullRequestKey(s.open.pr.slug, s.open.pr.number) === key;
 }
 
-function setRunning(key: string, what: Verdict | null): void {
+function setRunning(key: string, what: { verdict: Verdict; seq: number } | null): void {
   useReviewDialogStore.setState((s) => {
     const { [key]: _was, ...rest } = s.running;
     return { running: what === null ? rest : { ...rest, [key]: what } };
   });
 }
 
-/** Closes the dialog; the draft stays, and a review it sent runs on. */
-export function closeReviewDialog(): void {
-  if (useReviewDialogStore.getState().shown) useReviewDialogStore.setState({ shown: false, refusal: null });
+/**
+ * Closes the dialog; the draft stays, and a review it sent runs on. A caller's ask hears the
+ * refusal that the dialog shows (`refused`), else declined.
+ */
+export function closeReviewDialog(refused: string | null = null): void {
+  if (!useReviewDialogStore.getState().shown) return;
+  settleAsk(refused);
+  useReviewDialogStore.setState({ shown: false, refusal: null });
 }
 
 export function setReviewDraft(ref: PrRef, draft: Partial<ReviewDraft>): void {
@@ -130,11 +176,26 @@ export function presentReview(): boolean {
 }
 
 /**
+ * pr.review with ask (its ShowView): the dialog for the pull request that the call names, with
+ * what it gave filled in. A caller that waits names this window (stores/askedDialog).
+ */
+export function presentAskedReview(params: Readonly<Record<string, string>> | undefined): void {
+  const pr = prRefOfTab({ params: { slug: params?.repo ?? "", number: params?.number ?? "" } });
+  const verdict = VERDICTS.find((v) => v === params?.verdict);
+  openAsked(params, () => useReviewDialogStore.getState().shown, (asked) => {
+    if (pr === null) return "the call named no pull request";
+    openReviewDialog(pr, { ...(params?.head && { head: params.head }), ...(verdict && { verdict }), ...(params?.body !== undefined && { body: params.body }), asked });
+    return null;
+  });
+}
+
+/**
  * The dialog's confirm: pr.review with the verdict and text, of `head` (the commit the reviewer
  * was shown). The dialog asked, so the daemon does not ask again. On success it closes, the
  * draft goes and the daemon's message is toasted; a refusal stays in the dialog, about the pull
  * request as it was (`facts`). A second press while one runs for that pull request sends
- * nothing, also from the dialog opened again for it.
+ * nothing, also from the dialog opened again for it. A caller's ask hears the result from the
+ * daemon; a refusal that its opening no longer shows is told to it here (refused).
  */
 export async function confirmReview(verdict: Verdict, text: string, head: string, facts: string): Promise<void> {
   const s = useReviewDialogStore.getState();
@@ -142,10 +203,11 @@ export async function confirmReview(verdict: Verdict, text: string, head: string
   if (!open || !s.shown) return;
   const key = pullRequestKey(open.pr.slug, open.pr.number);
   if (s.running[key]) return;
-  setRunning(key, verdict);
+  setRunning(key, { verdict, seq: open.seq });
   useReviewDialogStore.setState({ refusal: null });
+  const { asked } = open;
   const failed: { message: string | null } = { message: null };
-  const args: Record<string, string> = { repo: open.pr.slug, number: String(open.pr.number), verdict, head };
+  const args: Record<string, string> = { repo: open.pr.slug, number: String(open.pr.number), verdict, head, ...askedArgs(asked) };
   if (text.trim() !== "") args.body = text;
   const res = await runCommandForResult("pr.review", args, {
     quiet: true,
@@ -156,15 +218,26 @@ export async function confirmReview(verdict: Verdict, text: string, head: string
     expected: () => true,
   });
   setRunning(key, null);
+  const now = useReviewDialogStore.getState();
+  // The opening that sent it is still the one there, shown or closed meanwhile.
+  const mine = now.open?.seq === open.seq;
   // The dialog that shows this pull request now, the one that sent it or opened again for it,
   // takes the outcome; another pull request's is left alone.
-  const here = showing(useReviewDialogStore.getState(), key);
+  const here = showing(now, key);
   if (res) {
     const cleared = clearReviewDraft(open.pr, text);
     notify({ level: "success", title: res.message || `Reviewed #${String(open.pr.number)}` });
+    // The daemon answered the caller with this run.
+    if (mine && now.open && asked) useReviewDialogStore.setState({ open: { ...now.open, asked: null } });
     // Opened again and written on while it was sent, the dialog stays with what is new.
-    if (here && cleared) useReviewDialogStore.setState({ shown: false, refusal: null });
+    if (here && cleared) closeReviewDialog();
     return;
+  }
+  // Still in place for the caller to wait on, or told to it now that nothing shows it.
+  if (asked && !(here && mine)) {
+    answerAsked(asked, failed.message === null ? "declined" : "refused", failed.message ?? undefined);
+    const after = useReviewDialogStore.getState().open;
+    if (mine && after) useReviewDialogStore.setState({ open: { ...after, asked: null } });
   }
   if (here) {
     useReviewDialogStore.setState({ refusal: failed.message === null ? null : { message: failed.message, facts } });

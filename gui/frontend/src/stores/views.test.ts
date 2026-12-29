@@ -112,6 +112,8 @@ describe("showView", () => {
     ["space.remove", { space: "sp-nowhere" }, "the window does not have that space yet"],
     ["project.publish", { project: "r-nowhere" }, "the window does not list that project yet"],
     ["action.edit", { project: "r1" }, "the call named no project or action for the editor"],
+    ["pr.merge", { repo: "o/r" }, "the call named no pull request"],
+    ["pr.review", { number: "7" }, "the call named no pull request"],
   ] as const)("%s that cannot show answers why", async (name, params, why) => {
     resetDaemon();
     useActionDialogStore.setState({ editor: null });

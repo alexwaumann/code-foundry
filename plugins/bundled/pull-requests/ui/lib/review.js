@@ -12,8 +12,8 @@ import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata } from "./metadata.js";
 import { Requirements } from "./requirements.js";
-import { useFeedback } from "./compose.js";
-import { reviewAccess, verdicts } from "./feedback.js";
+import { useComment } from "./compose.js";
+import { askEnded, handedReview, reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
 import { refreshOutcome, stillFailed } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
@@ -126,8 +126,8 @@ export function Review({ prTarget, hosted }) {
     // A task is a line of the description, and whether it can merge depends on the conversations.
     const complete = fresh && !missing;
     const writable = complete && !!login;
-    const comment = useFeedback("comment", d, prTarget, login, writable && !!granted.comment, actions);
-    const review = useFeedback("review", d, prTarget, login, writable && !!granted.review, actions);
+    const comment = useComment(d, prTarget, login, writable && !!granted.comment, actions);
+    const [oldReview, dropOldReview] = useDraft("review", null);
     const refreshing = busy === "refresh" || !!d?.refreshing;
     // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
     const updating = useLate(!!d?.refreshing && !stale, 2000);
@@ -154,7 +154,15 @@ export function Review({ prTarget, hosted }) {
                 _jsx(LinkToThread, { target: prTarget, onLinked: close, onFailed: actions.fail }), _jsx(PluginsMenu, { target: prTarget, disabled: !!busy, onRun: (go, c) => void run(c.name, go, message => { if (message)
                     actions.note(message); }), children: _jsx(Content, { title: "Plugins" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch &&
                 _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => copied(pr.head.branch), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
-    const reviewButton = access?.review && granted.review && _jsxs(Button, { size: "sm", variant: access.requested ? "default" : "outline", disabled: !!busy || !writable, onClick: review.open, children: [_jsx(Eye, {}), review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"] });
+    // The app's review dialog asks for the verdict and the text, of the commit shown here, and keeps
+    // the draft; it says what GitHub did. A review this page kept itself before (a send that failed)
+    // goes to it once, as the text it starts with when it has none of the user's.
+    const reviewButton = access?.review && granted.review && _jsxs(Button, { size: "sm", variant: access.requested ? "default" : "outline", disabled: !!busy || !writable, onClick: () => void actions.runAsked("review", async () => {
+            const result = await view.invoke("pr.review", { ...prTarget, head: commit?.sha ?? "", ...handedReview(oldReview) }, { ask: true });
+            if (oldReview && (result.ok || askEnded(result)))
+                dropOldReview(null);
+            return result;
+        }), children: [_jsx(Eye, {}), access.mine ? verdicts[access.mine].mine : "Review"] });
     const tabs = { label: "Pull request", value: section, onChange: switchTab,
         items: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }] };
     return _jsxs("div", { className: "review", children: [stale && pr && _jsxs("p", { className: "alert warning", role: "alert", children: ["Last known version. ", stale] }), missing && pr && _jsx("p", { className: "alert warning", role: "alert", children: missingText(missing) }), message, !pr || !commit ? code === "not-found" ?

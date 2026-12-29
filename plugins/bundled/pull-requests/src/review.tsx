@@ -11,8 +11,8 @@ import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
-import { useFeedback } from "./compose.js";
-import { reviewAccess, verdicts } from "./feedback.js";
+import { useComment } from "./compose.js";
+import { askEnded, handedReview, reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
 import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
@@ -140,8 +140,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   // A task is a line of the description, and whether it can merge depends on the conversations.
   const complete = fresh && !missing;
   const writable = complete && !!login;
-  const comment = useFeedback("comment", d, prTarget, login, writable && !!granted.comment, actions);
-  const review = useFeedback("review", d, prTarget, login, writable && !!granted.review, actions);
+  const comment = useComment(d, prTarget, login, writable && !!granted.comment, actions);
+  const [oldReview, dropOldReview] = useDraft<unknown>("review", null);
   const refreshing = busy === "refresh" || !!d?.refreshing;
   // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
   const updating = useLate(!!d?.refreshing && !stale, 2000);
@@ -192,9 +192,16 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Content title="Refresh" busy={refreshing} hint={hint} />
     </Item>
   </>;
+  // The app's review dialog asks for the verdict and the text, of the commit shown here, and keeps
+  // the draft; it says what GitHub did. A review this page kept itself before (a send that failed)
+  // goes to it once, as the text it starts with when it has none of the user's.
   const reviewButton = access?.review && granted.review && <Button size="sm" variant={access.requested ? "default" : "outline"}
-    disabled={!!busy || !writable} onClick={review.open}>
-    <Eye />{review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"}
+    disabled={!!busy || !writable} onClick={() => void actions.runAsked("review", async () => {
+      const result = await view.invoke("pr.review", { ...prTarget, head: commit?.sha ?? "", ...handedReview(oldReview) }, { ask: true });
+      if (oldReview && (result.ok || askEnded(result))) dropOldReview(null);
+      return result;
+    })}>
+    <Eye />{access.mine ? verdicts[access.mine].mine : "Review"}
   </Button>;
   const tabs = { label: "Pull request", value: section, onChange: switchTab,
     items: [{ id: "overview", label: "Overview" }, { id: "activity", label: "Activity" }] } as const;

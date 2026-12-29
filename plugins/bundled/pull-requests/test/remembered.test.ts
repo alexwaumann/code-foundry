@@ -10,31 +10,18 @@ const repos = Array.from({ length: 40 }, (_, i) => `acme-industries/service-numb
 const team = (repo: string) => Array.from({ length: 8 }, (_, i) => ({ login: `reviewer-${String(i)}-of-${repo.split("/")[1] ?? ""}`, kind: "user", name: `Reviewer ${String(i)}` }));
 const write = (kept: Kept, kind: RepositoryValue, repo: string, value: unknown) => apply(kept, remember(kept, kind, repo, value));
 
-it("keeps 40 repositories' merge methods and reviewers within the limit, the newest reviewers kept", () => {
+it("keeps 40 repositories' reviewers within the limit, those used last", () => {
   let kept: Kept = {};
   for (const repo of repos) {
-    kept = write(kept, "method", repo, "squash");
     kept = write(kept, "reviewers", repo, team(repo));
     expect(size(kept)).toBeLessThanOrEqual(SHARED_LIMIT);
     expect(kept["reviewers:" + repo]).toEqual(team(repo));
   }
-  expect(repos.every((repo) => kept["method:" + repo] === "squash")).toBe(true);
   const remembered = repos.filter((repo) => Object.hasOwn(kept, "reviewers:" + repo));
   expect(remembered.length).toBeGreaterThan(1);
   expect(remembered.length).toBeLessThan(40);
-  // The ones used last.
   expect(remembered).toEqual(repos.slice(-remembered.length));
-  expect(kept[ORDER]).toEqual([...repos].reverse());
-});
-
-it("never loses a merge method to reviewers: a full record makes room for one", () => {
-  let kept: Kept = {};
-  for (const repo of repos) kept = write(kept, "reviewers", repo, team(repo));
-  for (const repo of repos) {
-    kept = write(kept, "method", repo, "rebase");
-    expect(size(kept)).toBeLessThanOrEqual(SHARED_LIMIT);
-  }
-  expect(repos.every((repo) => kept["method:" + repo] === "rebase")).toBe(true);
+  expect(kept[ORDER]).toEqual(repos.slice(-remembered.length).reverse());
 });
 
 it("counts a repository as used when it is written again, so that it outlasts older ones", () => {
@@ -42,7 +29,7 @@ it("counts a repository as used when it is written again, so that it outlasts ol
   for (const repo of repos.slice(0, 10)) kept = write(kept, "reviewers", repo, team(repo));
   expect(repos.slice(0, 10).every((repo) => Object.hasOwn(kept, "reviewers:" + repo))).toBe(true);
   const [first = "", second = ""] = repos;
-  kept = write(kept, "method", first, "merge");
+  kept = write(kept, "reviewers", first, team(first));
   for (const repo of repos.slice(10, 15)) kept = write(kept, "reviewers", repo, team(repo));
   expect(kept["reviewers:" + first]).toEqual(team(first));
   expect(Object.hasOwn(kept, "reviewers:" + second)).toBe(false);
@@ -50,13 +37,19 @@ it("counts a repository as used when it is written again, so that it outlasts ol
 });
 
 it("takes a repository with nothing left out of the order, and counts one copied in without it as the oldest", () => {
-  const copied: Kept = { "method:acme/old": "merge", "reviewers:acme/old": team("acme/old") };
-  let kept = write(copied, "method", "acme/new", "squash");
+  const copied: Kept = { "reviewers:acme/old": team("acme/old") };
+  let kept = write(copied, "reviewers", "acme/new", team("acme/new"));
   expect(kept[ORDER]).toEqual(["acme/new", "acme/old"]);
-  kept = write(kept, "method", "acme/new", null);
+  kept = write(kept, "reviewers", "acme/new", null);
   expect(kept[ORDER]).toEqual(["acme/old"]);
-  expect(Object.hasOwn(kept, "method:acme/new")).toBe(false);
+  expect(Object.hasOwn(kept, "reviewers:acme/new")).toBe(false);
   const small = remember(copied, "reviewers", "acme/new", team("acme/new"), size(copied) + 40);
   expect(small["reviewers:acme/old"]).toBeNull();
-  expect(small["method:acme/old"]).toBeUndefined();
+});
+
+it("lets the merge methods an older version kept go with the next write: the app's merge dialog has them", () => {
+  const older: Kept = { "method:acme/old": "merge", "reviewers:acme/old": team("acme/old"), [ORDER]: ["acme/old"] };
+  const kept = write(older, "reviewers", "acme/new", team("acme/new"));
+  expect(Object.keys(kept).filter((k) => k.startsWith("method:"))).toEqual([]);
+  expect(kept[ORDER]).toEqual(["acme/new", "acme/old"]);
 });

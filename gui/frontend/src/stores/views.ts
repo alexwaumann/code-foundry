@@ -33,6 +33,8 @@ import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openRemoveSpaceDialog, useRemoveSpaceDialogStore } from "./removeSpaceDialog";
+import { presentAskedMerge } from "./mergeDialog";
+import { presentAskedReview } from "./reviewDialog";
 import { isActingWindow } from "./windowFocus";
 import { previewTheme, resetThemePicker, setPickerQuery, setPickerSlot, useThemePickerStore, whenTheme, type ThemeSlot } from "./themePicker";
 import { afterLeavingEditor, editorBack, editorDirty, leaveEditor, startEditing, stopEditing, syncFromDisk, useThemeEditorStore } from "./themeEditor";
@@ -270,6 +272,14 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       );
       return true;
     }
+    case "pr.merge":
+      // pr.merge with ask: the app's merge dialog for the pull request the call names.
+      presentAskedMerge(params);
+      return true;
+    case "pr.review":
+      // pr.review with ask: the app's review dialog for the pull request the call names.
+      presentAskedReview(params);
+      return true;
     case "space.remove": {
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
       const spaceId = params?.space ?? "";

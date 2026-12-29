@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { PullRequestDetail, PullRequestNeed, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
-import { bodyStatus, ended, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
+import { askEnded, bodyStatus, ended, handedReview, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
 
 /** needs is what the app says the pull request needs of the user, here that it asks for their review. */
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false, needs: PullRequestNeed[] = [{ kind: "review", reason: "requested" }]) {
@@ -15,7 +15,6 @@ it("offers reviews to those the app says are asked on open drafts and reserves r
   const reader = reviewAccess(detail({}), "MORGAN");
   expect(reader.review).toBe(true);
   expect(reader.request).toBe(false);
-  expect(reader.choose()).toBe("approve");
   expect(reviewAccess(detail({ kind: "team" }, false, false, [{ kind: "review", reason: "team" }]), "Morgan").review).toBe(true);
   expect(reviewAccess(detail({}, false, false, []), "Morgan").review).toBe(false);
   expect(reviewAccess(detail({}, false, false, [{ kind: "review", reason: "new-commits" }]), "Morgan")).toMatchObject({ review: false, again: "new-commits" });
@@ -23,22 +22,18 @@ it("offers reviews to those the app says are asked on open drafts and reserves r
   expect(reviewAccess(detail({}, true, true), "Morgan")).toMatchObject({ review: false, request: false });
 });
 
-it("prefers drafts to the previous verdict, always constraining authors to comment", () => {
+it("knows the user's own review and pull request, whatever the case of the login", () => {
   const d = detail({ state: "changes-requested" }, true);
-  const me = reviewAccess(d, "morgan");
-  expect(me.choose()).toBe("request-changes");
-  expect(me.choose("comment")).toBe("comment");
-  expect(reviewAccess(d, "ARIA").choose("approve")).toBe("comment");
-  expect(reviewAccess(d, "Aria").choose("request-changes")).toBe("comment");
+  expect(reviewAccess(d, "morgan")).toMatchObject({ mine: "request-changes", own: false });
+  expect(reviewAccess(d, "ARIA")).toMatchObject({ mine: null, own: true });
   expect(reviewAccess(detail({ state: "dismissed" }), "morgan").mine).toBeNull();
 });
 
-it("counts trimmed Unicode code points and permits an empty approval only", () => {
-  expect(bodyStatus(" \n", "approve").problem).toBe("");
-  for (const v of ["comment", "request-changes"] as const) expect(bodyStatus(" \t", v).problem).toBeTruthy();
+it("counts trimmed Unicode code points, and posts no blank comment", () => {
+  expect(bodyStatus(" \t").problem).toBe("Write a comment");
   const text = "🧪".repeat(65536);
-  expect(bodyStatus(" " + text + "\n", "comment")).toEqual({ body: text, length: 65536, problem: "" });
-  expect(bodyStatus(text + "x", "approve").problem).toBeTruthy();
+  expect(bodyStatus(" " + text + "\n")).toEqual({ body: text, length: 65536, problem: "" });
+  expect(bodyStatus(text + "x").problem).toBe("Remove 1 characters");
 });
 
 it("keeps teams distinct, deduplicates by login, and only addresses teams of this repository", () => {
@@ -69,10 +64,20 @@ it("offers re-requests, limits recents, and excludes unrelated suggestions from 
   expect(team.map(r => reviewerKey(r.person))).toEqual(["team:org/ui"]);
 });
 
-it("takes a closed dialog as an answer and not as an error", () => {
-  const answer = (code: "declined" | "cancelled" | "unavailable") => ({ ok: false, code, error: "" }) as const;
+it("takes a closed dialog as an answer and not as an error; with ask, also a wait that ended while the app's dialog goes on", () => {
+  const answer = (code: "declined" | "cancelled" | "unavailable" | "timeout" | "running") => ({ ok: false, code, error: "" }) as const;
   expect(ended(answer("declined"))).toBe(true);
   expect(ended(answer("cancelled"))).toBe(true);
   expect(ended(answer("unavailable"))).toBe(false);
+  expect(ended(answer("timeout"))).toBe(false);
   expect(ended({ ok: true, data: null })).toBe(false);
+  for (const code of ["declined", "cancelled", "timeout", "running"] as const) expect(askEnded(answer(code))).toBe(true);
+  expect(askEnded(answer("unavailable"))).toBe(false);
+  expect(askEnded({ ok: true, data: null })).toBe(false);
+});
+
+it("hands the app's review dialog a review that an earlier version kept, with text, and its verdict when it is one", () => {
+  expect(handedReview({ body: "Rename it", verdict: "request-changes", head: "a", login: "me" })).toEqual({ body: "Rename it", verdict: "request-changes" });
+  expect(handedReview({ body: "Rename it", verdict: "toString" })).toEqual({ body: "Rename it" });
+  for (const none of [null, "text", { body: " \n" }, { verdict: "approve" }, { body: 7 }]) expect(handedReview(none)).toEqual({});
 });

@@ -86,6 +86,8 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
   const spec = VERDICT_SPECS[verdict];
   const state = reviewDialogState(prRef.number, detail, loadError, moved);
   const facts = reviewFacts(detail);
+  // What the dialog says of its last try: a caller's ask that the user closes on it hears it.
+  const shownRefusal = refusal && refusal.facts === facts ? refusal.message : null;
   const ready = state.sendable && running === null && canSubmit(verdict, text);
   const field = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -154,7 +156,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
     <Dialog
       open={shown}
       onOpenChange={(next) => {
-        if (!next) closeReviewDialog();
+        if (!next) closeReviewDialog(shownRefusal);
       }}
     >
       <DialogContent
@@ -225,7 +227,7 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
               className="ml-auto shrink-0"
               onClick={() => {
                 // The diff beside the pull request; the draft waits for the next open.
-                closeReviewDialog();
+                closeReviewDialog(shownRefusal);
                 void runCommand("diff.open", { repo: prRef.slug, number: String(prRef.number) });
               }}
               data-testid="pr-review-dialog-diff"
@@ -253,9 +255,9 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
             {state.line}
           </p>
         )}
-        {refusal && refusal.facts === facts && (
+        {shownRefusal !== null && (
           <p className="mt-3 text-caption text-cf-error-text" role="alert" data-testid="pr-review-dialog-error">
-            {refusal.message}
+            {shownRefusal}
           </p>
         )}
         <div className="mt-4 flex min-w-0 items-center gap-2">
@@ -279,7 +281,14 @@ function OpenReviewDialog({ open, shown, remember, onCloseAutoFocus }: { open: R
                 Try again
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={closeReviewDialog} data-testid="pr-review-dialog-cancel">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                closeReviewDialog(shownRefusal);
+              }}
+              data-testid="pr-review-dialog-cancel"
+            >
               Cancel
             </Button>
             <Button

@@ -638,6 +638,8 @@ declare module "@cf/view" {
       };
   }>;
   type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
+  /** A call with ask: the app's dialog asks for what it leaves out. */
+  type AskedArgs<K extends keyof Declared> = Partial<ArgsOf<K>>;
   /** Arguments without a required member can be left out altogether. */
   type Omissible<A> = A extends Record<string, never> ? true : Partial<A> extends A ? true : false;
   type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Declared[K][0]> extends true ? [args?: ArgsOf<K>, ...Rest] : [args: ArgsOf<K>, ...Rest];
@@ -831,6 +833,14 @@ declare module "@cf/view" {
       watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0], listener: (result: PageResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>): () => void;
       /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
       read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(command: K, ...args: Call<K, [options?: ReadOptions<P>]>): Promise<PageResult<Selected<PageReads[K][1], P>>>;
+      /**
+       * Does something, from a click or a key press, in the app's own dialog for it (`ask`), which asks
+       * the user for what the call leaves out: so each argument may be. Only an action whose `dialog`
+       * command.list says.
+       */
+      invoke<K extends keyof PageCommands>(command: K, args: AskedArgs<K>, options: InvokeOptions & {
+          ask: true;
+      }): Promise<PageResult<PageCommands[K][1]>>;
       /** Does something, from a click or a key press. The user is asked first where the command asks. */
       invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: InvokeOptions]): Promise<PageResult<PageCommands[K][1]>>;
       /**
@@ -3129,7 +3139,7 @@ declare module "@cf/view" {
       ];
       /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. Changes no watch: the result does not wait. */
       "pr.goto": [Record<string, never>, ShownInWindows | null];
-      /** Merges the pull request if its head is still the commit shown. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, project.list. */
+      /** Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, project.list. */
       "pr.merge": [
           {
               /** owner/name */
@@ -3159,7 +3169,7 @@ declare module "@cf/view" {
       ];
       /** Opens a pull request that reverts a merged one. A call may take up to 2 minutes. The result waits for the page's watches of pr.list. */
       "pr.revert": [PullRequestTarget, RevertOutcome | null];
-      /** Submits a review. Only an approval may leave the body out. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
+      /** Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
       "pr.review": [
           {
               /** owner/name */

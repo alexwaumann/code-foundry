@@ -810,9 +810,14 @@
   /** @param {HTMLElement | null} opener */
   function giveBack(opener) {
     if (!opener) return;
-    // Only into a page that has the keyboard, and only where nothing else in it has the focus.
+    const until = performance.now() + 1000;
+    // Only into a page that has the keyboard, and only where nothing else in it has the focus. A
+    // control that its page disables while the dialog is up (a call with ask that waits for it) is
+    // enabled again only in the render after the answer, so it is given the keyboard then.
     const focus = () => {
-      if (opener.isConnected && (document.activeElement === null || document.activeElement === document.body)) opener.focus({ preventScroll: true });
+      if (!opener.isConnected || (document.activeElement !== null && document.activeElement !== document.body)) return;
+      if (!opener.matches(":disabled")) opener.focus({ preventScroll: true });
+      else if (performance.now() < until) requestAnimationFrame(focus);
     };
     if (document.hasFocus()) {
       focus();
@@ -954,7 +959,14 @@
     /** @param {string} name @param {object} [given] @param {import("../../pagelib/view").InvokeOptions} [options] */
     invoke(name, given, options) {
       const { args, failure: wrong } = common.checked(name, given, options, common.invokeArgs(name));
-      return wrong ? Promise.resolve(refused(name, wrong)) : call("invoke", name, args, options?.signal, { yes: options?.yes === true, ask: options?.ask === true });
+      if (wrong) return Promise.resolve(refused(name, wrong));
+      if (options?.ask !== true) return call("invoke", name, args, options?.signal, { yes: options?.yes === true });
+      // With ask the app's dialog has the keyboard while the call waits, and gives it back as for dialogs.open.
+      const opener = pressedOn;
+      return call("invoke", name, args, options.signal, { yes: options.yes === true, ask: true }).then((result) => {
+        giveBack(opener);
+        return result;
+      });
     },
     /** @param {string} name @param {object} input @param {CallOptions} [options] */
     request(name, input, options) {

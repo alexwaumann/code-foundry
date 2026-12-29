@@ -49,8 +49,9 @@ when they differ, or **new** when nothing does it today.
 - A side of a diff is `working`, `staged`, `merge-base`, `empty`, or anything Git understands.
 - `ask`, on an action that the app has a dialog for (`dialog` in `command.list`), opens that dialog with what the call gives
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
-  section 7). Built for `project.add`, `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`,
-  `thread.move`, `space.remove`, `thread.pr.link` and `pr.task`.
+  section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
+  `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
+  `thread.pr.link`, `pr.task`, `pr.merge` and `pr.review`.
 - `pick`, on `thread.goto`, `file.goto` and `pr.goto`, answers with what the user picked, or `declined`, and opens nothing
   (settled, not built).
 - Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
@@ -306,11 +307,11 @@ Pull requests.
 | `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
 | `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A page always asks (`ask`), and the user picks the thread in the app's dialog. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
 | `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
-| `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. It refuses what `pr.get` says blocks the merge; what GitHub has not said yet, GitHub decides. |  |
+| `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. It refuses what `pr.get` says blocks the merge; what GitHub has not said yet, GitHub decides. With `ask`, the merge dialog. |  |
 | `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |
 | `pr.close` | *pr*, closed | Close it, or open it again. | `pr.reopen` |
 | `pr.draft` | *pr*, draft | Make it a draft, or ready for review. | `pr.ready` |
-| `pr.review` | *pr*, **verdict**, **head**, body | Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two). |  |
+| `pr.review` | *pr*, **verdict**, **head**, body | Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two). With `ask`, the review dialog. |  |
 | `pr.request-review` | *pr*, **login**, kind, requested | Ask somebody for a review, or take that back. | `pr.review.request` |
 | `pr.comment` | *pr*, **body** | Post a comment on a pull request's conversation (not a review). |  |
 | `pr.checkbox` | *pr*, **index**, **checked**, text | Tick or untick one task-list item of a pull request's description, as on GitHub. |  |

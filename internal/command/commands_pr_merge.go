@@ -33,7 +33,8 @@ var (
 // “Fix the race”", Context.ActivePullRequest), where its presenter opens the app's merge
 // dialog for it; that dialog runs it. Its auto, which only the window sets, is the dialog's
 // Merge when ready: one action for both, so that whoever asked for a merge hears pr.merge's
-// answer either way. pr.auto-merge is the public way to turn auto-merge on.
+// answer either way. pr.auto-merge is the public way to turn auto-merge on. With ask, a caller
+// has that dialog ask the user (prMergeDialog).
 func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 	return Command{
 		Name:         "pr.merge",
@@ -43,6 +44,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Description:  "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
 		Category:     "Pull Request",
 		JSON:         reflect.TypeFor[*pageapi.MergeOutcome](),
+		Dialog:       prMergeDialog,
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Required: true, Description: "How to merge: a merge commit, squash, or rebase"},
 			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees. Open pull requests based on it are moved to the merged one's base first; if one cannot be, the branch stays"},

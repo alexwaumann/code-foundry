@@ -5792,9 +5792,22 @@
           "type": "ARG_TYPE_BOOL",
           "description": "Turn on GitHub's auto-merge with the method instead, and merge at once if GitHub says it can be merged now; no --delete-branch",
           "internal": true
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "requiresConfirmation": true
+      "requiresConfirmation": true,
+      "dialog": true
     },
     {
       "name": "pr.open",
@@ -6004,9 +6017,22 @@
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "answersForUser": true
+      "answersForUser": true,
+      "dialog": true
     },
     {
       "name": "pr.checkbox",
@@ -10702,7 +10728,7 @@
     {
       "name": "dialog.answered",
       "title": "Answer the App's Dialog",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "category": "Window",
       "args": [
         {
@@ -10725,6 +10751,7 @@
           "enumValues": [
             "done",
             "declined",
+            "refused",
             "started",
             "stopped",
             "busy",
@@ -10734,7 +10761,7 @@
         {
           "name": "value",
           "type": "ARG_TYPE_STRING",
-          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog"
+          "description": "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw"
         }
       ],
       "noPalette": true,

@@ -1336,7 +1336,7 @@ export interface CommandTypes {
   }, null];
   /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. Changes no watch: the result does not wait. */
   "pr.goto": [Record<string, never>, ShownInWindows | null];
-  /** Merges the pull request if its head is still the commit shown. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, project.list. */
+  /** Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, project.list. */
   "pr.merge": [{
     /** owner/name */
     repo: string;
@@ -1360,7 +1360,7 @@ export interface CommandTypes {
   }, null];
   /** Opens a pull request that reverts a merged one. A call may take up to 2 minutes. The result waits for the page's watches of pr.list. */
   "pr.revert": [PullRequestTarget, RevertOutcome | null];
-  /** Submits a review. Only an approval may leave the body out. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
+  /** Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
   "pr.review": [{
     /** owner/name */
     repo: string;

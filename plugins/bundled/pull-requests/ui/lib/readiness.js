@@ -25,30 +25,6 @@ export function allowedMethods(allowed) {
     // recheck the method when performing the action.
     return order.filter(key => !allowed.length || allowed.includes(key));
 }
-export function preferredMethod(allowed, previous) {
-    return previous && allowed.includes(previous) ? previous : allowed.includes("squash") ? "squash" : allowed[0];
-}
-export function methodHint(key, count, base) {
-    const commits = count === 1 ? "1 commit" : count > 1 ? count + " commits" : "the commits";
-    if (key === "squash")
-        return "Add one combined commit to " + base + ".";
-    if (key === "rebase")
-        return "Replay " + commits + " on top of " + base + ".";
-    return "Add " + commits + " and a merge commit to " + base + ".";
-}
-export function keepBranchReason(d) {
-    const { head, base, crossRepository, repo } = d.pullRequest;
-    const headRef = head.branch, baseRef = base.branch;
-    if (crossRepository || (head.repo && head.repo.toLowerCase() !== repo.toLowerCase()))
-        return "The branch belongs to a fork.";
-    if (!headRef || !baseRef || !d.defaultBranch)
-        return "Branch information is incomplete.";
-    if (headRef === d.defaultBranch)
-        return "This is the default branch.";
-    if (headRef === baseRef)
-        return "This is the base branch.";
-    return "";
-}
 export function checkTone(c) {
     switch (c.conclusion) {
         case "action-required": return "approval";
@@ -201,20 +177,6 @@ export function readiness(d, login) {
     return requested ? result("Waiting on your review", "warning", "merge") :
         failing ? result("Merge allowed with warnings", "warning", "merge") :
             result("Ready to merge", "success", "merge");
-}
-export function mergeGuard(previous, current, operation, method, deleteBranch, enabled, login) {
-    const before = previous.pullRequest, pr = current.pullRequest;
-    const { sha: headSha, baseSha, current: isHead } = current.commit;
-    if (!isHead || previous.commit.sha !== headSha || before.head.branch !== pr.head.branch || before.base.branch !== pr.base.branch || previous.commit.baseSha !== baseSha) {
-        return "The head or base changed. Close this dialog and review the latest diff.";
-    }
-    if (!enabled || readiness(current, login).main !== operation)
-        return "Merge availability changed. Check the latest status.";
-    if (!method || !allowedMethods(current.merging.methods).includes(method))
-        return "Choose an available method.";
-    if (deleteBranch && (operation !== "merge" || keepBranchReason(current)))
-        return "Branch deletion is unavailable. Review the latest status.";
-    return "";
 }
 // The aggregate and the list of runs can be from different instants.
 // Never hide an aggregate failure just because its run isn't listed.
