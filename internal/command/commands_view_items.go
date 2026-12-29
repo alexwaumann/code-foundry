@@ -229,22 +229,18 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	}
 	params := map[string]string{"path": path, "project": t.GetProjectId(), "base": base}
 	atLine(params, line, a.Int("end-line"))
-	maps.Copy(params, fileAskParams(asker, note, a.Bool("focus")))
+	maps.Copy(params, fileAskParams(asker, note))
 	return params, nil
 }
 
 // fileAskParams are a request to edit a file, as its File tab's params
 // (gui/frontend/src/surfaces/fileTarget.ts ASK_PARAMS): edit, the thread that asked (asker),
-// the request's own id (askId: two requests are two, the same note or not), the note when
-// there is one, and focus=1 when the user asked to be taken there (the open brings the tab to
-// the front). The window only reads them; the tab's view answers the asker (Save and tell).
-func fileAskParams(asker, note string, focus bool) map[string]string {
+// the request's own id (askId: two requests are two, the same note or not), and the note when
+// there is one. The window only reads them; the tab's view answers the asker (Save and tell).
+func fileAskParams(asker, note string) map[string]string {
 	p := map[string]string{"edit": "1", "asker": asker, "askId": newAskID()}
 	if note != "" {
 		p["note"] = note
-	}
-	if focus {
-		p["focus"] = "1"
 	}
 	return p
 }

@@ -218,7 +218,7 @@ describe("a tab whose file's text only the daemon holds", () => {
     // (internal/command fileAskParams), the asker another thread than the tab's.
     await applyLayoutOp({
       op: "open_surface",
-      tab: { kind: "file", thread: "s-1", params: { path: ENV, project: "repo", base: "/w", edit: "1", asker: "s-2", askId: "d4e5f6a1b2c3", note: "Put the key on line 2", focus: "1" } },
+      tab: { kind: "file", thread: "s-1", params: { path: ENV, project: "repo", base: "/w", edit: "1", asker: "s-2", askId: "d4e5f6a1b2c3", note: "Put the key on line 2" } },
       focus: true,
     });
     await layoutSettled();

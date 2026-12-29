@@ -71,10 +71,9 @@ export interface FileAsk {
 
 /**
  * The params a File tab's request lives in: dropping them finishes it, for good. The daemon
- * writes all but askSaved (file.open --edit, internal/command fileAskParams); focus=1 is
- * the user's ask to be taken there, which the open itself did.
+ * writes all but askSaved (file.open --edit, internal/command fileAskParams).
  */
-export const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved", "focus"] as const;
+export const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved"] as const;
 
 /** A tab's params without `names` (for setTabParams). */
 export function withoutParams(names: readonly string[]): (params: Tab["params"]) => Tab["params"] {

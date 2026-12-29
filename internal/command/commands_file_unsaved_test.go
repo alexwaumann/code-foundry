@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -45,8 +46,8 @@ func (h writeHome) edit(t *testing.T, path, text, etag string) string {
 	return res.JSON.(pageapi.FileEdited).Etag
 }
 
-// The unsaved text is the user's: only their window hands it in, reads it back, saves it and drops
-// it, and a plugin's view of the file's own File tab (internal/store/plugin
+// The unsaved text is the user's: only their window hands it in, saves it and drops it, and a
+// plugin's view of the file's own File tab, which also reads it back (internal/store/plugin
 // TestAViewHoldsTheTextOfItsFile). Everybody else is refused with why, and nothing of it changes or
 // comes out.
 func TestOthersCannotTouchUnsavedText(t *testing.T) {
@@ -73,7 +74,7 @@ func TestOthersCannotTouchUnsavedText(t *testing.T) {
 				{"file.discard", map[string]string{"path": rows}},
 				{"file.write", map[string]string{"path": rows}},
 				{"file.write", map[string]string{"path": rows, "etag": h.etag(t, rows)}},
-				{"file.unsaved", map[string]string{"path": rows}},
+				{"file.unsaved", nil},
 			} {
 				res, err := h.reg.Invoke(context.Background(), ctx, call.name, call.args)
 				if err == nil {
@@ -100,18 +101,16 @@ func TestOthersCannotTouchUnsavedText(t *testing.T) {
 	if !errors.As(err, &ae) || !strings.Contains(err.Error(), "--text") {
 		t.Fatalf("file.write without text from a thread = %v", err)
 	}
-	// Reading it back gives the text to the window alone.
-	res, err := h.reg.Invoke(context.Background(), inWindow, "file.unsaved", map[string]string{"path": rows})
+	// The window lists the file, and its text comes out to nobody here.
+	res, err := h.reg.Invoke(context.Background(), inWindow, "file.unsaved", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := res.JSON.(command.UnsavedFiles).Files
-	if len(files) != 1 || files[0].Text == nil || *files[0].Text != "secret\n" || files[0].Etag != etag {
-		t.Fatalf("read back %+v", files)
+	if list := res.JSON.(command.UnsavedFiles).Files; len(list) != 1 || list[0].Path != rows || list[0].Etag != etag || list[0].Size != len("secret\n") {
+		t.Fatalf("the list %+v", list)
 	}
-	res, _ = h.reg.Invoke(context.Background(), inWindow, "file.unsaved", nil)
-	if list := res.JSON.(command.UnsavedFiles).Files; len(list) != 1 || list[0].Text != nil || list[0].Path != rows {
-		t.Fatalf("the list %+v, want the file without its text", list)
+	if b, _ := json.Marshal(res.JSON); strings.Contains(string(b), "secret") {
+		t.Fatalf("the list told the text: %s", b)
 	}
 }
 

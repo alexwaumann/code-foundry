@@ -4,7 +4,7 @@ import "maps"
 
 // FileAskParams are the params a File tab's request to edit its file lives in (file.open
 // --edit; gui/frontend/src/surfaces/fileTarget.ts ASK_PARAMS): dropping them ends it.
-var FileAskParams = []string{"edit", "askId", "asker", "note", "askSaved", "focus"}
+var FileAskParams = []string{"edit", "askId", "asker", "note", "askSaved"}
 
 // AskSaved is the daemon's own op, which no client sends: a save of the user's answers the
 // requests to edit the file. Each tab is held to the request it had when the daemon looked (its

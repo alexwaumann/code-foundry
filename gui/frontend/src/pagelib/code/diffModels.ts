@@ -70,7 +70,7 @@ function nothingIn(file: DiffFile): string {
 function* readFile(file: DiffFile): Generator<undefined, Drawn> {
   if (file.patch !== undefined) {
     const section = sectionsOf(file.patch)[0];
-    const read = section && fileOf(section.text, section.git, "");
+    const read = section && fileOf(section.text, section.git);
     yield;
     if (!read?.fileDiff) return { of: file, diff: emptyDiff(file.path), rows: 0, added: 0, deleted: 0, note: read?.note ?? "Nothing here reads as a diff", problem: null, long: false };
     const { fileDiff: diff, lines: rows, added, deleted, note, problem } = read;

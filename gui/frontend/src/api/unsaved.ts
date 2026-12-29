@@ -9,7 +9,7 @@ import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
 import { invokeCommand, type UiContextView } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 
-/** One file with unsaved text. `text` only when that file was asked for. */
+/** One file with unsaved text, without the text. */
 export interface UnsavedFile {
   /** Where the file's symlinks lead. */
   path: string;
@@ -20,7 +20,6 @@ export interface UnsavedFile {
   /** The etag of the file the text was typed over; "" for a file that was not there. */
   base: string;
   size: number;
-  text?: string;
 }
 
 /** What a save wrote. */
