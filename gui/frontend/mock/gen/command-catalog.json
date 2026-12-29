@@ -14690,8 +14690,7 @@
           "type": "string",
           "description": "The thread (default: the one this runs in, or the selected one) (or a unique suffix of 4+ characters)",
           "required": true,
-          "values": [],
-          "commandLine": true
+          "values": []
         },
         {
           "name": "linked",

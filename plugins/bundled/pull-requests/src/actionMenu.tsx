@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import { Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "@cf/ui";
 
-export function ActionMenu({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
-  return <DropdownMenu>
+/** open and onOpenChange: for a menu that an action closes once it is done, uncontrolled without. */
+export function ActionMenu({ label, icon, children, open, onOpenChange }: {
+  label: string; icon: ReactNode; children: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void;
+}) {
+  return <DropdownMenu open={open} onOpenChange={onOpenChange}>
     <DropdownMenuTrigger asChild>
       <Button size="icon-xs" variant="ghost" className="menu-trigger" title={label} aria-label={label}>{icon}</Button>
     </DropdownMenuTrigger>

@@ -66,10 +66,15 @@ func TestPullRequestToAThread(t *testing.T) {
 			t.Errorf("%s: %+v", kind, got)
 		}
 	}
-	// The user picks the thread: a page names none, and says nothing to it.
+	// The user picks the thread: a page names none for a task, and says nothing to it. A link
+	// names the one that the user picked in the page (internal/daemon/daemontest), by its whole
+	// id and without pick.
 	for _, field := range []string{"thread", "id", "question", "text", "caller"} {
 		refuses(t, m, "pr.task", onPR+`,"kind":"ask","`+field+`":"other"}`)
 		refuses(t, m, "thread.pr.link", onPR+`,"`+field+`":"other"}`)
+	}
+	for _, args := range []string{`,"thread":"s-1","pick":true}`, `,"thread":"1a2b"}`, `,"thread":"s-"}`, `,"thread":"s-1,s-2"}`, `,"thread":"s-1 "}`} {
+		refuses(t, m, "thread.pr.link", onPR+args)
 	}
 	for _, args := range []string{"{}", onPR + "}", onPR + `,"kind":"send"}`, onPR + `,"kind":"checks","thread":"s-1"}`, onPR + `,"kind":"checks","pick":false}`} {
 		refuses(t, m, "pr.task", args)

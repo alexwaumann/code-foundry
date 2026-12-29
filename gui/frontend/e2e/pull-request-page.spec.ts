@@ -1,9 +1,9 @@
-import { expect, test, type FrameLocator, type Page } from "@playwright/test";
-import { appPath, invocations, mockPost, resetMock, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { appPath, invocations, invoked, mockPost, resetMock, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 import { nativePages } from "./page-port";
-import { openPrPageBeside, pageIn } from "./prPages";
-import { layoutState, openShellApp, seedLayout, type LayoutNode } from "./shell";
-import { PR_PANE, SLUG, tabIn } from "./shell-pages";
+import { diffButton, openPrPageBeside, pageIn } from "./prPages";
+import { layoutState, openShellApp, paneNode, rowNode, seedLayout, type LayoutNode } from "./shell";
+import { openLayout, PR_PANE, prTab, SLUG, tabIn } from "./shell-pages";
 
 /**
  * A pull request's tab, which the app's own plugin draws (plugins/bundled/pull-requests), beside
@@ -277,6 +277,79 @@ test("Explain this PR starts a thread and selects it; the pull request's tab sta
   await expect(page.locator(`[data-testid="thread-pane"][data-thread-id="${id}"]`)).toBeVisible();
   await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
   await expect((await pageIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
+});
+
+/** Pull request #145 in PR_PANE beside a pane whose tabs are the threads `ids`, in that order: its page drawn. */
+async function openPrBesideThreads(page: Page, ids: readonly string[]): Promise<FrameLocator> {
+  await nativePages(page);
+  await openLayout(page, rowNode([paneNode("p-1", ids.map((thread) => ({ id: `t-${thread}`, kind: "thread", thread }))), paneNode(PR_PANE, [prTab(145)])], [0.55, 0.45]), PR_PANE);
+  const frame = await pageIn(page, PR_PANE);
+  await expect(diffButton(frame)).toBeVisible();
+  return frame;
+}
+
+/** The ⋯ menu opened from the keyboard, and its Link to thread's threads with them: the rows. */
+async function linkRowsByKeyboard(page: Page, frame: FrameLocator): Promise<Locator> {
+  await frame.getByRole("button", { name: "Pull request actions" }).focus();
+  await page.keyboard.press("Enter");
+  const item = frame.getByRole("menuitem", { name: /^Link to thread/ });
+  await expect(item).toBeVisible();
+  await page.keyboard.type("Link");
+  await expect(item).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  return frame.locator(".link-threads").getByRole("menuitem");
+}
+
+test("Link to thread lists the space's threads in tab order, ticks those that link it, and links one from the keyboard", async ({ page }) => {
+  const frame = await openPrBesideThreads(page, ["s-3", "s-1", "s-5"]);
+  const rows = await linkRowsByKeyboard(page, frame);
+  await expect(rows).toHaveText([/^Fix resize race/, /^Refactor sidebar tree/, /^Write thread docs/]);
+  await expect(rows.first()).toBeFocused();
+  // s-3 works on #145's branch, so it links it already: ticked, and Enter there does nothing.
+  await expect(rows.first()).toContainText("Linked");
+  await expect(rows.first()).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(3);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(rows.nth(1)).not.toContainText("Linked");
+  await page.keyboard.press("Enter");
+  // The menu closes once the thread shows the link, which is when the action answers.
+  await expect(frame.getByRole("menuitem", { name: /^Link to thread/ })).toHaveCount(0);
+  expect((await invoked("thread.pr.link")).args).toMatchObject({ thread: "s-1", repo: SLUG, number: "145" });
+  const again = await linkRowsByKeyboard(page, frame);
+  await expect(again.nth(1)).toContainText("Linked");
+  // Left closes the threads and gives the keyboard back to the item; Escape closes the menu.
+  await page.keyboard.press("ArrowLeft");
+  await expect(again).toHaveCount(0);
+  await expect(frame.getByRole("menuitem", { name: /^Link to thread/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("menuitem", { name: /^Link to thread/ })).toHaveCount(0);
+});
+
+test("Link to thread with many threads open scrolls inside the page, and the keyboard reaches the last", async ({ page }) => {
+  const ids = (await mockPost("threads?project=repo-cf&count=40&status=idle&prefix=Job")) as string[];
+  const frame = await openPrBesideThreads(page, ids);
+  const rows = await linkRowsByKeyboard(page, frame);
+  await expect(rows).toHaveCount(40);
+  const list = frame.locator(".link-threads");
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight && el.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+  await page.keyboard.press("End");
+  await expect(rows.last()).toBeFocused();
+  await expect(rows.last()).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  expect((await invoked("thread.pr.link")).args).toMatchObject({ thread: ids.at(-1), number: "145" });
+});
+
+test("Link to thread with no thread open in the space says so and opens nothing", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  const item = frame.getByRole("menuitem", { name: /^Link to thread/ });
+  await expect(item).toContainText("No threads open in this space");
+  await expect(item).toHaveAttribute("data-disabled", "");
+  await item.click({ force: true });
+  await expect(frame.locator(".link-threads")).toHaveCount(0);
 });
 
 test("a readiness task's dialog opens with the place its button names chosen", async ({ page }) => {

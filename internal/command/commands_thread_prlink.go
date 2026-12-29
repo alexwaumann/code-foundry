@@ -44,8 +44,9 @@ type PullRequestLinkBackend interface {
 }
 
 // threadPRLink is thread.pr.link: a pull request linked to a thread by hand, like the
-// ones Claude and the daemon link, or with --linked=false taken off it for good. The user
-// picks the thread from a page or a pull request's tab (pick, the window's ThreadDialog).
+// ones Claude and the daemon link, or with --linked=false taken off it for good. A page
+// names the thread that the user picked in it (thread, linked after their press), or has
+// them pick one in the window's ThreadDialog (pick).
 func threadPRLink(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.pr.link",
@@ -57,7 +58,7 @@ func threadPRLink(b ThreadBackend) Command {
 		Args: []ArgSpec{
 			{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`},
 			{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"},
-			{Name: "thread", Type: String, Required: true, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "The thread (default: the one this runs in, or the selected one)" + IDHelp},
+			{Name: "thread", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "The thread (default: the one this runs in, or the selected one)" + IDHelp},
 			{Name: "linked", Type: Bool, Default: "true", CLIOnly: true, Description: "false takes it off"},
 			{Name: "pick", Type: Bool, Description: "The user picks the thread (a page or a PR tab only)"},
 		},

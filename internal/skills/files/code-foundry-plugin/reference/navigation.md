@@ -259,8 +259,21 @@ matching issue on an open PR: "checks", "changes" (requested changes), "conversa
 "conflicts", "behind" or "review" (a read-only review). Code Foundry checks availability,
 asks the user for the destination and shows what the agent will do.
 The user writes questions directly in the dialog. Pass no question,
-thread, model or prompt. Success returns null data. Respect a declined
+model or prompt, and no thread to `pr.task`. Success returns null data. Respect a declined
 or cancelled action and never retry it automatically.
+
+A link gives a thread no work, so the user may also pick its thread in the page, such as
+from a menu of the threads open in the space (`layout.get`, then `thread.list` with their
+ids and `linkedPullRequests`). Pass the one they pressed:
+
+```js
+row.onclick = () => cfView.invoke("thread.pr.link", { ...pr, thread: id })
+```
+
+It links at once, with no dialog, and answers once `thread.list` and `pr.get` show the link,
+so a row can show it working until then. A thread that has the PR already is a success that
+changes nothing; one that is not there is refused, as at the command line. Give `thread` or
+`pick: true`, not both. A page cannot take a link off.
 
 To say on the button where a task would go, read `pr.get` with `select: "work"`. Its
 `work.fix.goes` (the tasks that push) and `work.review.goes` name a `threadId`, or none for
@@ -339,7 +352,7 @@ app's dialog says what is about to happen. Pass a signal too as `{ yes: true, si
 
 - It answers what the CLI's `--yes` answers. `head` and the like are checked as before.
 - The click is needed all the same. Yes is no way to act in the background.
-- The other questions stay: which thread gets the work (`pr.task`, `thread.pr.link`), a link that
+- The other questions stay: which thread gets the work (`pr.task`, `thread.pr.link` without `thread`), a link that
   leads off GitHub, and a second question about uncommitted work.
 
 ## A shell of the page's own

@@ -1725,6 +1725,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
+      thread: { type: "string", required: false },
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,

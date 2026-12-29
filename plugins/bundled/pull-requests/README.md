@@ -50,7 +50,8 @@ Uncheck it to keep the branch. **Merge** in that dialog merges: it is the
 confirmation, so Code Foundry asks nothing more. The tab follows a successful revert to its pull request.
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
-fix findings or link an open thread in this space. The status rows can
+fix findings, or link the pull request to a thread open in this space: **Link to thread**
+lists them, with a tick beside those linked already. The status rows can
 also offer an agent task for a specific issue or a read-only review.
 Code Foundry collects questions and destinations and checks the request
 when you confirm.

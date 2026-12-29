@@ -93,7 +93,7 @@ What the app is for.
 | `thread.project.add` | **project**, thread | Add a project to a thread (in worktree mode a worktree on its branch). |  |
 | `thread.project.remove` | **project**, thread | Remove a project (not the cwd's) from a thread; its checkout stays. |  |
 | `thread.space.move` | **space**, thread (several) | Move a thread to another space with its linked tabs in its space. |  |
-| `thread.pr.link` | thread, pick, *pr*, linked | Link a pull request to a thread. `linked=false` takes it off, and it stays off. | `pr.thread.link` |
+| `thread.pr.link` | thread, pick, *pr*, linked | Link a pull request to a thread: the one named, or with `pick` one that the user picks in the app's dialog. A page names only a thread that the user picked in it. `linked=false` takes it off, and it stays off; a page cannot. | `pr.thread.link` |
 | `thread.artifact.link` | thread, **artifact**, linked | Link an artifact to a thread by hand, the same way. It links itself when the thread attaches, edits or opens it, or the user tags it. | **new** |
 | `thread.visual.add` | **html**, title, thread | Add a visual to a reply. | `view.visual` |
 | `thread.archive` | thread (several), archived, descendants-of, include-root | Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. |  |

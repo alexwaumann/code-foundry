@@ -41,7 +41,7 @@ var (
 	// PRTask is pr.task.
 	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("pr.get", "thread.list", "mcp.list", "thread.read"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
 	// ThreadPRLink is thread.pr.link.
-	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Links the pull request to a thread that the user picks.")
+	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("pr.get", "thread.list"), "Links the pull request to a thread: the one that the user picked in the page, at once, or else one that they pick in the app's dialog.")
 )
 
 // PullRequestTarget names a pull request.
@@ -156,7 +156,8 @@ type PRTaskArgs struct {
 // ThreadPRLinkArgs are thread.pr.link's. From a page the user picks the thread.
 type ThreadPRLinkArgs struct {
 	PullRequestTarget
-	Pick *bool `json:"pick,omitempty" doc:"The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out."`
+	Thread string `json:"thread,omitempty" doc:"The thread, by its whole id, that the user picked in the page, such as from a menu of threads: it is linked at once, after their press. One that has the pull request already is a success that changes nothing."`
+	Pick   *bool  `json:"pick,omitempty" doc:"The user picks the thread in the app's dialog, as without thread: only true. Not with thread."`
 }
 
 // MergeMethod is how to merge.

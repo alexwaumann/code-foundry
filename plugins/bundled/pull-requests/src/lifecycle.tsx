@@ -1,5 +1,5 @@
 import { Button, DropdownMenuItem, DropdownMenuItemContent } from "@cf/ui";
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, ChevronDown, CircleAlert, CircleCheck, CircleX, Ellipsis, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, RotateCcw, X, Zap } from "@cf/icons";
 import { useDraft, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
@@ -24,7 +24,7 @@ type Recorded = Outcome & { operation: Change | Operation; fetchedAt?: string };
 
 const mergeLabels = { merge: "Create a merge commit", squash: "Squash and merge", rebase: "Rebase and merge" };
 
-export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hosted: boolean; menu: (secondary: ReactNode) => ReactNode; review: ReactNode }) {
+export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hosted: boolean; menu: (secondary: ReactNode, close: () => void) => ReactNode; review: ReactNode }) {
   const { target, detail, login, writable, actions, now, hosted } = props;
   const snapshot = useView();
   const grants = snapshot?.commands;
@@ -38,6 +38,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   useLayoutEffect(() => { current.current = { detail, login, writable, grants }; });
   const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, login]));
   const [outcome, setOutcome] = useDraft<Recorded | null>("outcome", null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const merged = pr.state === "merged";
   const busy = !!actions.busy;
   const from = pr.head.branch ?? "its branch", into = pr.base.branch ?? "the base branch";
@@ -123,8 +124,8 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   return <header className={"review-header wash-" + status.tone}>
     <div className="headline">
       <span className="repo text-caption muted">{pr.repo} <span>#{pr.number}</span></span>
-      <ActionMenu label="Pull request actions" icon={<Ellipsis />}>
-        {props.menu(status.secondary.map(key => control(key, true)))}
+      <ActionMenu label="Pull request actions" icon={<Ellipsis />} open={menuOpen} onOpenChange={setMenuOpen}>
+        {props.menu(status.secondary.map(key => control(key, true)), () => setMenuOpen(false))}
       </ActionMenu>
     </div>
     <h1 className="text-heading" tabIndex={-1}>{pr.title || "#" + pr.number}</h1>
