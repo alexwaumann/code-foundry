@@ -47,6 +47,10 @@ when they differ, or **new** when nothing does it today.
   thread that asks. "Several" is the same argument given again.
 - `path` is relative to `base` (left out, the thread's checkout). `worktree` is a checkout's path.
 - A side of a diff is `working`, `staged`, `merge-base`, `empty`, or anything Git understands.
+- `ask`, on an action that the app has a dialog for, opens that dialog with what the call gives filled in, and answers with what
+  the user did there, or `cancelled` (settled, not built: [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md), section 7). The dialogs that open today
+  when an argument is missing, and `pick` on `thread.move`, `thread.pr.link` and `pr.task`, become this.
+- `pick`, on `thread.goto`, `file.goto` and `pr.goto`, answers with what the user picked and opens nothing (settled, not built).
 - Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
   `select`, and `watch` where it can be followed: they go by what its `json` reads.
 
@@ -359,7 +363,7 @@ What agents make, and what people add to the app.
 | `plugin.logs` ᴿ | **plugin**, *history* | The newest lines of a plugin's log. |  |
 | `plugin.check` ᴿ | **plugin**, **view**, what it shows, model, read, select, args, version, watch, width, height, settle, shot, design | Draw a plugin's view off screen and say what went wrong. With `model` or `read`, what its page sees. | `plugin.surface` |
 | `plugin.act` | **plugin**, **view**, what it shows, action, request or invoke, args, version, settle, quiet | Do what a click in a plugin's page would, for tests. |  |
-| `plugin.open` | **plugin**, **view**, what it shows, thread, *place* | Open a plugin's page in a tab. No plugin's view opens in a dialog yet, so there is no `dialog`. | `surface.open` |
+| `plugin.open` | **plugin**, **view**, what it shows, thread, *place* | Open a plugin's page in a tab. A plugin's own dialog is part of its page (PLUGIN-VIEWS.md, section 7), so there is no `dialog`. | `surface.open` |
 | `plugin.new` | **name**, dir, from, owner | Start a plugin, from a template (minimal, checklist, pulse) or as a copy of a bundled plugin. | `plugin.copy` |
 | `plugin.install` ⚿ | **ref**, enable, watch, build, force, fresh | Install a plugin, or link a folder. With `watch`, build it again on each change. A folder that is only linked is not watched, and `watch` or `build` go with `enable`. | `plugin.dev` |
 | `plugin.enable` ⚿ | **plugin**, enabled | Turn a plugin on or off. | `plugin.disable` |
@@ -433,7 +437,7 @@ Where things are and what is focused.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `dialog.show` | title, text, buttons (several), or **view** with what it shows, width, height | Ask the user something in a dialog of the app, and get the button, or what the view answers. For plugins. | **new** |
+| `dialog.show` | **title**, text, buttons (several) | Ask the user a question in a dialog of the app, and get the button. For plugins. A form is a dialog that the plugin draws itself. | **new** |
 
 ### request
 
@@ -595,7 +599,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 | Change | Size | Needed for |
 | --- | --- | --- |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
-| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
+| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is not built | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
 
