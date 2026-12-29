@@ -13,11 +13,12 @@ import { notify } from "@/lib/notify";
 import { canMove } from "@/lib/move";
 import { canRunElsewhere } from "@/lib/threadRow";
 import { runCommandForResult } from "./commands";
-import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
+import { answerAsked, askedArgs, couldNotShow, onAskedClose, type AskedDialog } from "./askedDialog";
 import { useProjectsStore } from "./projects";
 import { getUiContext } from "./context";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
+import { useWorkspacesStore } from "./workspaces";
 
 export const MOVE_COMMAND = "thread.move";
 
@@ -40,6 +41,33 @@ export const useMovePickerStore = create<MovePickerState>()(() => ({ open: null,
 export interface MoveAsk {
   query?: string | undefined;
   asked?: AskedDialog | null;
+}
+
+/**
+ * The filter a picker starts with for a call's project: a page gives ids, which the filter does
+ * not match, so the name of the project or workspace that the window knows by that id.
+ */
+export function moveQuery(ref: string | undefined): string {
+  if (!ref) return "";
+  return useProjectsStore.getState().byId[ref]?.name ?? useWorkspacesStore.getState().byId[ref]?.name ?? ref;
+}
+
+/**
+ * Why neither picker opens for a thread that the daemon let a call ask about (thread.move's
+ * dialog params refuse what it knows): what only this window knows.
+ */
+export function whyNoThreadPicker(threadId: string): string {
+  if (!useThreadsStore.getState().byId[threadId]) return "the window does not list that thread yet";
+  if (threadId in useMovePickerStore.getState().sending) return "a move of the thread from this window is on its way";
+  return "the window offers no picker for that thread";
+}
+
+/**
+ * The move that a caller's ask waited for was refused: the picker opens again for the ask, so that
+ * the user can pick again, or the caller hears that it could not.
+ */
+export function reopenAfterRefusal(threadId: string, asked: AskedDialog): void {
+  if (!openThreadPicker(threadId, { asked })) couldNotShow(asked, "the move was refused, and the picker could not open again: " + whyNoThreadPicker(threadId));
 }
 
 /** Whether a picker for a thread is open: the popover, or the palette's Run In page. */
@@ -118,7 +146,7 @@ export function openMovePicker(threadId: string, ask: MoveAsk = {}): boolean {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       if (canMoveThread(threadId)) useMovePickerStore.setState({ open: threadId });
-      else if (takeMoveAsk(threadId)) answerAsked(ask.asked ?? null, "declined");
+      else if (takeMoveAsk(threadId)) couldNotShow(ask.asked ?? null, "the thread could no longer move when its picker was to open");
     });
   });
   return true;
@@ -211,7 +239,7 @@ export async function moveThread(threadId: string, args: Record<string, string>,
     // After the finally below, once the thread is no longer sending and can move again.
     if (res === null && asked) {
       queueMicrotask(() => {
-        if (!openThreadPicker(threadId, { asked })) answerAsked(asked, "declined");
+        reopenAfterRefusal(threadId, asked);
       });
     }
     return res !== null;

@@ -3,9 +3,14 @@ package command_test
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
@@ -53,15 +58,50 @@ func TestSnoozeAsk(t *testing.T) {
 	}
 }
 
-// thread.move with ask opens the picker for the thread, filtered on the project the call gives.
+// thread.move with ask opens the picker for the thread, filtered on the project the call gives. A
+// thread that the window shows no picker for is refused with the reason, and so is a placement that
+// the picker does not ask for: neither is heard as a picker that the user closed.
 func TestMoveAsk(t *testing.T) {
-	reg, _, _ := newLifecycleRegistry(t)
+	reg, b, _ := newLifecycleRegistry(t)
 	params, err := shownBy(t, reg, "thread.move", map[string]string{"thread": "s-aaaa00000001", "project": "web"})
 	if err != nil || params["thread"] != "s-aaaa00000001" || params["project"] != "web" {
 		t.Fatalf("params = %v, %v: want the thread and the project", params, err)
 	}
 	if _, err := reg.Invoke(t.Context(), theWindow, "thread.move", map[string]string{"thread": "s-aaaa00000001", "pick": "true"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("pick: err = %v, want it gone", err)
+	}
+	for _, name := range []string{"workspace", "worktree", "new-worktree", "base", "branch"} {
+		args := map[string]string{"thread": "s-aaaa00000001", name: map[string]string{"worktree": "/Users/me/web", "new-worktree": "true"}[name]}
+		if args[name] == "" {
+			args[name] = "x"
+		}
+		if _, err := shownBy(t, reg, "thread.move", args); !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "give it without ask") {
+			t.Errorf("%s: err = %v, want it refused", name, err)
+		}
+	}
+	running := &v1.ThreadSetup{Phase: v1.ThreadSetupPhase_THREAD_SETUP_PHASE_RUNNING}
+	for _, tt := range []struct {
+		thread *v1.Thread
+		why    string
+	}{
+		{&v1.Thread{ProjectIds: []string{"web"}}, "has nowhere else to run"},
+		{&v1.Thread{WorkspaceId: "w1"}, "has nowhere else to run"},
+		{&v1.Thread{ArchivedAt: timestamppb.Now()}, "is archived"},
+		{&v1.Thread{Kind: v1.ThreadKind_THREAD_KIND_RESIDENT}, "is a resident thread"},
+		{&v1.Thread{TranscriptMissing: true}, "has lost its conversation"},
+		{&v1.Thread{PendingMove: &v1.ThreadMove{}}, "is moving already"},
+		{&v1.Thread{Setup: running}, "has not finished its setup"},
+		{&v1.Thread{ProjectIds: []string{"web", "api"}, Setup: running}, "has not finished its setup"},
+	} {
+		b.Current = tt.thread
+		_, err := shownBy(t, reg, "thread.move", map[string]string{"thread": "s-aaaa00000001"})
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), tt.why) {
+			t.Errorf("%v: err = %v, want it refused: %s", tt.thread, err, tt.why)
+		}
+	}
+	b.Current = &v1.Thread{ProjectIds: []string{"web"}, WorkspaceId: "w1"}
+	if _, err := shownBy(t, reg, "thread.move", map[string]string{"thread": "s-aaaa00000001"}); err != nil {
+		t.Errorf("a project and a workspace's folder: err = %v, want Run In", err)
 	}
 }
 
@@ -79,5 +119,14 @@ func TestSpaceRemoveAsk(t *testing.T) {
 	}
 	if len(f.state().Spaces) != 2 {
 		t.Fatal("ask removed the space")
+	}
+}
+
+// action.edit with ask opens the editor, which has no field for the action's place in the list.
+func TestActionEditAskRefusesPosition(t *testing.T) {
+	reg := actionRegistry(t, &commandtest.Action{}, nil)
+	_, err := shownBy(t, reg, "action.edit", map[string]string{"action": "test", "project": "r1", "position": "0"})
+	if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "give it without ask") {
+		t.Fatalf("err = %v, want position refused", err)
 	}
 }

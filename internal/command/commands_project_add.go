@@ -81,6 +81,12 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 			Dialog: &AppDialog{
 				View: ViewProjectAdd, Name: "the Add Project dialog", Shows: "project.list", Threads: true,
 				Params: func(_ context.Context, _ Context, a Args) (map[string]string, error) {
+					// The dialog asks for the folder or the repository: a call that has one needs no ask.
+					for _, name := range []string{"path", "repo"} {
+						if a.Given(name) {
+							return nil, InvalidArg(name, "a call with %s adds it without the Add Project dialog: leave out ask", name)
+						}
+					}
 					if tab := AddProjectTabs[a.String("from")]; tab != "" {
 						return map[string]string{"tab": tab}, nil
 					}

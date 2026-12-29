@@ -34,7 +34,8 @@ export interface MockAppDialog {
  * How a dialog ended: the result of the run of its command, the value of dialog.answered done, or
  * the user's no; or the window shows it already (busy), or opened it for a thread (shown).
  */
-export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true } | { busy: true } | { shown: true };
+/** declined with why: the window could not show the dialog, which is no act of the user's (couldNotShow). */
+export type DialogAnswer = { result: InvokeOut } | { value: string } | { declined: true; why?: string } | { busy: true } | { shown: true };
 
 /** threadAckWait: how long a thread's ask waits for the window to say that it showed the dialog. */
 const threadAckMs = 10_000;
@@ -114,6 +115,9 @@ export async function openDialog(world: World, name: string, call: CallContext, 
   return waitDialog(world, name, d, call, params);
 }
 
+/** couldNotShow: the window's answer that it could not show the dialog, for the reason it gives. */
+const couldNotShow = (d: MockAppDialog, why = "") => failed("unavailable", `the app's window could not show ${d.name}${why ? `: ${why}` : ""}`);
+
 const busyError = (d: MockAppDialog) => failed("too-many", `the user has ${d.name} open already, which the app leaves as it is: ask again once they are done with it`);
 
 /** ackDialog: a thread's ask, which waits only for the window to say that it showed the dialog. */
@@ -143,7 +147,8 @@ async function ackDialog(world: World, name: string, d: MockAppDialog, call: Cal
   }
   if ("busy" in ans) throw busyError(d);
   if ("shown" in ans) return { message: `opened ${d.name} in the app; ${d.shows} shows what the user does there`, resultJson: "" };
-  throw failed("unavailable", `the app's window could not show ${d.name}`);
+  // Nobody waits for the user here: a decline is the window that could not show it.
+  throw couldNotShow(d, "declined" in ans ? ans.why : "");
 }
 
 async function waitDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
@@ -179,11 +184,12 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
       }
     }
   }
+  if ("declined" in ans && ans.why) throw couldNotShow(d, ans.why);
   if ("declined" in ans) throw failed("declined", `the user closed ${d.name}`);
   if ("busy" in ans) throw busyError(d);
   if ("result" in ans) return ans.result;
   if (d.resolve && "value" in ans) return d.resolve(world, ans.value);
-  throw failed("unavailable", `the app's window could not show ${d.name}`);
+  throw couldNotShow(d);
 }
 
 /**
@@ -226,7 +232,7 @@ export function dialogAnswered(world: World): CommandEntry {
           world.appDialogs.started(id, window, a.answer === "started");
           return Promise.resolve({ message: "", resultJson: "" });
         case "declined":
-          world.appDialogs.answered(id, window, { declined: true });
+          world.appDialogs.answered(id, window, { declined: true, ...(a.value?.trim() && { why: a.value.trim() }) });
           return Promise.resolve({ message: "", resultJson: "" });
         case "busy":
           world.appDialogs.answered(id, window, { busy: true });

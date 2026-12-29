@@ -141,9 +141,6 @@ func unsnoozeThreads(ctx context.Context, b ThreadBackend, c Context, a Args, id
 // words.
 var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"}
 
-// snoozeRequest is the request thread.snooze's args ask for: at parsed for now in the local
-// zone, or save, or an event (a pull request or plugin). At most one may be given; none is at's
-// default, the user's default snooze, which may be save.
 // ViewThreadSnooze is the ShowView of thread.snooze with ask: the Snooze dialog (a date and a
 // time, or save for later) for the threads ("thread", comma-separated), on the time that at gives
 // ("at", in Unix ms) when the call gives one.
@@ -172,6 +169,9 @@ func snoozeDialogParams(_ context.Context, c Context, a Args) (map[string]string
 	return params, nil
 }
 
+// snoozeRequest is the request thread.snooze's args ask for: at parsed for now in the local
+// zone, or save, or an event (a pull request or plugin). At most one may be given; none is at's
+// default, the user's default snooze, which may be save.
 func snoozeRequest(a Args, now time.Time) (SnoozeThreadParams, error) {
 	req := SnoozeThreadParams{ID: a.String("thread")}
 	save, hasAt := a.Bool("save"), a.Given("at")

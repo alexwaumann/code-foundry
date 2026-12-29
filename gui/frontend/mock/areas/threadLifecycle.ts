@@ -857,8 +857,16 @@ export const commands: AreaCommands = (w) => {
   appDialog("thread.move", {
     view: "thread.move", name: "the move picker", shows: "thread.list",
     params: (_w, c, a) => {
-      if (!(a.thread ?? "")) throw B.argError("name the thread whose picker opens");
-      return { thread: a.thread ?? "", ...(givenArg(c, "project") && { project: a.project ?? "" }) };
+      const id = a.thread ?? "";
+      if (!id) throw B.argError("name the thread whose picker opens");
+      for (const name of ["workspace", "worktree", "new-worktree", "base", "branch"]) {
+        if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the move picker does not ask for ${name}: give it without ask`);
+      }
+      const t = w.threads.get(id);
+      if (!t) throw B.notFound(`no thread ${id}`);
+      const why = noMovePicker(w, t);
+      if (why) throw B.precondition(`thread ${threadLabel(msg(w, t))} ${why}, so the app shows no move picker for it`);
+      return { thread: id, ...(givenArg(c, "project") && { project: a.project ?? "" }) };
     },
   });
   const entries: CommandEntry[] = [
@@ -1086,6 +1094,19 @@ export const commands: AreaCommands = (w) => {
 };
 
 // ---- thread.move (commands_thread_move.go over the store's Move) ----------------------------------
+
+/** noMovePicker (commands_thread_move.go): why the window offers the thread no picker, "" when it does. */
+function noMovePicker(w: World, s: MockThread): string {
+  const places = w.projectIdsOf(s).length + (s.workspaceId ? 1 : 0);
+  if (s.setup && s.setup.phase !== ThreadSetupPhase.DONE) return "has not finished its setup";
+  if (places === 1) return "has nowhere else to run";
+  if (places > 1) return "";
+  if (s.archivedAt !== null) return "is archived";
+  if (s.resident) return "is a resident thread";
+  if (s.transcriptMissing) return "has lost its conversation";
+  if (s.pendingMove) return "is moving already";
+  return "";
+}
 
 /** CheckMove (move.go), before Move resolves where to. */
 function checkMove(w: World, s: MockThread): void {

@@ -187,6 +187,14 @@ func TestAskAnswersWithWhatTheUserDid(t *testing.T) {
 					t.Fatalf("err = %v, want declined", err)
 				}
 			}},
+		// A window that could not show it declines with why: that is no act of the user's.
+		{name: "not shown", cmd: "workspace.new",
+			do: func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "declined", "no room") },
+			want: func(t *testing.T, _ command.Result, err error) {
+				if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "could not show the New Workspace dialog: no room") {
+					t.Fatalf("err = %v, want unavailable with the window's reason", err)
+				}
+			}},
 	}
 	for _, tt := range tests {
 		for who, ctx := range map[string]command.Context{"a page's click": pageClick, "the user's own terminal": ownTerminal} {
@@ -452,8 +460,8 @@ func TestADialogWhoseWaitIsGoneStillSaves(t *testing.T) {
 func TestAThreadsAskIsAcknowledged(t *testing.T) {
 	thread := command.Context{}.ByAgent("s1")
 	for _, tt := range []struct {
-		name, answer string
-		want         func(t *testing.T, res command.Result, err error)
+		name, answer, value string
+		want                func(t *testing.T, res command.Result, err error)
 	}{
 		{name: "shown", answer: "shown", want: func(t *testing.T, res command.Result, err error) {
 			if err != nil || !strings.Contains(res.Message, "opened the Add Project dialog in the app") {
@@ -465,6 +473,11 @@ func TestAThreadsAskIsAcknowledged(t *testing.T) {
 				t.Fatalf("err = %v, want too-many", err)
 			}
 		}},
+		{name: "not shown", answer: "declined", value: "no room", want: func(t *testing.T, _ command.Result, err error) {
+			if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "could not show the Add Project dialog: no room") {
+				t.Fatalf("err = %v, want unavailable with the window's reason", err)
+			}
+		}},
 		{name: "no answer", want: func(t *testing.T, _ command.Result, err error) {
 			if errCode(err) != pageapi.Unavailable || !strings.Contains(err.Error(), "may still open there") {
 				t.Fatalf("err = %v, want unavailable", err)
@@ -474,7 +487,7 @@ func TestAThreadsAskIsAcknowledged(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			env := newDialogEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) {
 				if tt.answer != "" && p["ack"] == "true" {
-					_ = env.answer(p, tt.answer, "")
+					_ = env.answer(p, tt.answer, tt.value)
 				}
 			})
 			env.reg.SetDialogs(command.AppDialogs{Emitter: env.emitter, Waits: env.dialogs, AckWait: 50 * time.Millisecond})
@@ -495,6 +508,30 @@ func TestAThreadsAskIsAcknowledged(t *testing.T) {
 				t.Fatal("the daemon still waits for the dialog")
 			}
 		})
+	}
+}
+
+// A call with ask that gives what its dialog has no field for is refused, before anything opens:
+// the dialog would lose it without a word.
+func TestAskRefusesWhatTheDialogDoesNotAsk(t *testing.T) {
+	env := newDialogEnv(t, time.Minute, nil)
+	for _, tt := range []struct {
+		cmd  string
+		args map[string]string
+	}{
+		{"workspace.new", map[string]string{"name": "shop", "root": "/Users/me/shop"}},
+		{"workspace.new", map[string]string{"name": "shop", "primary": "web"}},
+		{"project.add", map[string]string{"path": "/Users/me/web"}},
+		{"project.add", map[string]string{"repo": "o/r"}},
+	} {
+		if _, err := env.reg.Invoke(t.Context(), pageClick, tt.cmd, tt.args, command.Ask()); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("%s %v: err = %v, want it refused", tt.cmd, tt.args, err)
+		}
+	}
+	select {
+	case v := <-env.shown:
+		t.Fatalf("ShowView %v for a refused ask", v)
+	default:
 	}
 }
 

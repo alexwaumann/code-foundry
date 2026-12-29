@@ -13,8 +13,8 @@ const { RunInPicker } = await import("@/components/palette/RunInPicker");
 const { useCommandsStore } = await import("@/stores/commands");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
-const { daemon, invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
-const { openRunInPicker, useMovePickerStore } = await import("@/stores/movePicker");
+const { daemon, invocationsOf, lastInvocation, refuse, resetDaemon } = await import("@/test/daemonFakes");
+const { moveQuery, openRunInPicker, useMovePickerStore } = await import("@/stores/movePicker");
 const { addThreads, addWorkspace, addWorktrees, CF, GP, seedWorld, thread, worktree } = await import("@/test/projectsWorld");
 
 /**
@@ -140,6 +140,43 @@ describe("Run In for a caller's ask", () => {
     expect(invocationsOf("dialog.answered")).toHaveLength(0);
   });
 
+  function pick(member: string): void {
+    render(<RunInPicker threadId="s-drv" close={() => {
+          useUiStore.getState().closePalette();
+        }} />);
+    fireEvent.click(screen.getByTestId("runin-picker").querySelector(`[data-member="${member}"]`) as HTMLElement);
+  }
+
+  // The daemon's runFromDialog answers nobody for a refused run: Run In opens again with the ask,
+  // as the move picker does, rather than leave the caller waiting with nothing on screen.
+  it("a refused run opens Run In again for the ask", async () => {
+    daemon.handlers.set("thread.move", () => {
+      throw refuse("thread s-drv is stopping; try again in a moment");
+    });
+    await openAsked();
+    pick("repo-cf");
+    await vi.waitFor(() => {
+      expect(useMovePickerStore.getState()).toMatchObject({ asked, askedThread: "s-drv", runIn: true });
+    });
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, page: "runin", threadId: "s-drv" });
+    expect(invocationsOf("dialog.answered")).toHaveLength(0);
+  });
+
+  it("a refused run with nowhere left to run tells the caller that it could not show", async () => {
+    daemon.handlers.set("thread.move", () => {
+      act(() => {
+        useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-drv": { ...(s.byId["s-drv"] as ThreadView), workspaceId: "", projectIds: ["repo-gp"] } } }));
+      });
+      throw refuse("thread s-drv has no other checkout to run in");
+    });
+    await openAsked();
+    pick("repo-cf");
+    await vi.waitFor(() => {
+      expect(invocationsOf("dialog.answered").map((i) => i.args.answer)).toEqual(["declined"]);
+    });
+    expect(invocationsOf("dialog.answered")[0]?.args.value).toMatch(/^the move was refused, and the picker could not open again/);
+  });
+
   it("the palette closing without a pick is the user's no", async () => {
     await openAsked();
     act(() => {
@@ -150,4 +187,12 @@ describe("Run In for a caller's ask", () => {
     });
     expect(invocationsOf("thread.move")).toHaveLength(0);
   });
+});
+
+// A page gives ids, which the pickers' filters do not match: the filter starts with the name.
+it("a picker's filter starts with the name of the project or workspace given by id", () => {
+  expect(moveQuery("repo-cf")).toBe("code-foundry");
+  expect(moveQuery(ws)).toBe("login");
+  expect(moveQuery("code")).toBe("code");
+  expect(moveQuery(undefined)).toBe("");
 });

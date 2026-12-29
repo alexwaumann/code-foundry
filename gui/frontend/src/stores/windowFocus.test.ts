@@ -91,6 +91,6 @@ describe("ShowView thread.move (thread.move with ask from the window)", () => {
     if (last !== null) localStorage.setItem(KEY, last);
     expect(showView("thread.move", { thread: "s-1" })).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
-    expect(open.mock.calls).toEqual(calls ? [["s-1", { query: undefined, asked: null }]] : []);
+    expect(open.mock.calls).toEqual(calls ? [["s-1", { query: "", asked: null }]] : []);
   });
 });

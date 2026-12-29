@@ -57,7 +57,18 @@ const splitList = (s: string) =>
  */
 export function workspaceCommands(world: World, addFolder: (root: string, name: string, primary: string) => Promise<InvokeOut>): CommandEntry[] {
   const name = projectNamer(world);
-  appDialog("workspace.new", { view: "workspace.new", name: "the New Workspace dialog", shows: "workspace.list" });
+  appDialog("workspace.new", {
+    view: "workspace.new",
+    name: "the New Workspace dialog",
+    shows: "workspace.list",
+    params: (_w, call, values) => {
+      const given = (n: string) => values[n] !== undefined && (call.given?.has(n) ?? true);
+      for (const n of ["root", "primary"]) if (given(n)) throw new CommandError("invalid", `argument "${n}": the New Workspace dialog does not ask for ${n}: give it without ask`);
+      const params: Record<string, string> = {};
+      for (const n of ["name", "projects"]) if (given(n)) params[n] = values[n] ?? "";
+      return params;
+    },
+  });
   return [
     verb("workspace.new", {
       run: (_ctx, a) => {

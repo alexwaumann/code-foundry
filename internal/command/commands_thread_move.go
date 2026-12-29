@@ -36,15 +36,7 @@ func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. " +
 			"A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
 		Category: "Thread",
-		Dialog: &AppDialog{
-			View: ViewThreadMove, Name: "the move picker", Shows: "thread.list",
-			Params: func(_ context.Context, _ Context, a Args) (map[string]string, error) {
-				if a.String("thread") == "" {
-					return nil, InvalidArg("thread", "name the thread whose picker opens")
-				}
-				return givenParams(a, map[string]string{}, "thread", "project"), nil
-			},
-		},
+		Dialog:   movePicker(b),
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Positional: true, Description: "Project or workspace; for a thread with a project, one of its projects (id or name)"},
 			threadArg(),
@@ -83,6 +75,58 @@ func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 			return Result{Message: movedMessage(res, r.projectNamer(ctx)), JSON: publicrecord.Thread(res.Thread), Warnings: res.Hints}, nil
 		},
 	}
+}
+
+// movePicker is thread.move's dialog. Its params are the thread, and the project its filter
+// starts with. A thread that the window shows no picker for is refused here with the reason,
+// rather than heard as a picker that the user closed.
+func movePicker(b ThreadBackend) *AppDialog {
+	dlg := &AppDialog{View: ViewThreadMove, Name: "the move picker", Shows: "thread.list"}
+	dlg.Params = func(ctx context.Context, _ Context, a Args) (map[string]string, error) {
+		id := a.String("thread")
+		if id == "" {
+			return nil, InvalidArg("thread", "name the thread whose picker opens")
+		}
+		if err := notInDialog(a, dlg, "workspace", "worktree", "new-worktree", "base", "branch"); err != nil {
+			return nil, err
+		}
+		s, err := b.Get(ctx, id, false)
+		if err != nil {
+			return nil, err
+		}
+		if why := noMovePicker(s); why != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s %s, so the app shows no move picker for it", threadLabel(s), why))
+		}
+		return givenParams(a, map[string]string{}, "thread", "project"), nil
+	}
+	return dlg
+}
+
+// noMovePicker is why the window offers s no picker (lib/move.ts canMove, lib/threadRow.ts
+// canRunElsewhere), as thread.move would refuse it: "" when it offers one.
+func noMovePicker(s *v1.Thread) string {
+	places := len(s.GetProjectIds())
+	if s.GetWorkspaceId() != "" {
+		places++
+	}
+	su := s.GetSetup()
+	switch {
+	case su != nil && su.GetPhase() != v1.ThreadSetupPhase_THREAD_SETUP_PHASE_DONE:
+		return "has not finished its setup"
+	case places == 1:
+		return "has nowhere else to run"
+	case places > 1:
+		return ""
+	case s.GetArchivedAt() != nil:
+		return "is archived"
+	case s.GetKind() == v1.ThreadKind_THREAD_KIND_RESIDENT:
+		return "is a resident thread"
+	case s.GetTranscriptMissing():
+		return "has lost its conversation"
+	case s.GetPendingMove() != nil:
+		return "is moving already"
+	}
+	return ""
 }
 
 // moveRequest is thread.move's request for a thread without a project: project is the

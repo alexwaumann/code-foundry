@@ -44,14 +44,12 @@ export function givenVisibility(v: string | undefined): Visibility | undefined {
 
 /**
  * Opens the publish dialog for a project (project.publish's presenter, and a caller's ask). False
- * when there is no such project, so the command falls back to its prompts. Deferred like
- * openAddProject, so a palette closing after its presenter ran keeps focus off.
+ * when there is no such project, so the command falls back to its prompts and a caller's ask hears
+ * that it could not show. Deferred like openAddProject, so a palette closing after its presenter
+ * ran keeps focus off.
  */
 export function openPublishDialog(projectId: string, given: GivenPublish = {}, asked: AskedDialog | null = null): boolean {
-  if (!projectId || !useProjectsStore.getState().byId[projectId]) {
-    answerAsked(asked, "declined");
-    return false;
-  }
+  if (!projectId || !useProjectsStore.getState().byId[projectId]) return false;
   queueMicrotask(() => {
     declinePublishAsk();
     usePublishDialogStore.setState((s) => ({ open: true, busy: false, projectId, seq: s.seq + 1, given, asked }));

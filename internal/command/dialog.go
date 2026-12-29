@@ -56,7 +56,8 @@ type AppDialogs struct {
 }
 
 // DialogAnswer is how a dialog ended, in its window's answer: the result of the run of its
-// command, or the value that its Resolve takes. Busy: the window shows that dialog already, for
+// command, or the value that its Resolve takes; with a decline, why the window could not show it,
+// when it was not the user who closed it (couldNotShow). Busy: the window shows that dialog already, for
 // the user, and leaves it as it is. Shown: the window opened it for a thread, which does not wait
 // for the user (dialogAck).
 type DialogAnswer struct {
@@ -198,7 +199,17 @@ func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]s
 	case ans.Value.Shown:
 		return Result{Message: "opened " + dlg.Name + " in the app; " + dlg.Shows + " shows what the user does there"}, nil
 	}
-	return Result{}, Failed(fmt.Errorf("the app's window could not show %s", dlg.Name))
+	// Nobody waits for the user here: a decline is the window that could not show it.
+	return Result{}, couldNotShow(dlg, ans.Value.Value)
+}
+
+// couldNotShow is the window's answer that it could not show dlg, for the reason it gives: no
+// act of the user's, which a decline without one is.
+func couldNotShow(dlg *AppDialog, why string) error {
+	if why == "" {
+		return Failed(pageapi.Errorf(pageapi.Unavailable, "the app's window could not show %s", dlg.Name))
+	}
+	return Failed(pageapi.Errorf(pageapi.Unavailable, "the app's window could not show %s: %s", dlg.Name, why))
 }
 
 // busyError is the window's answer that the user has dlg open already, which it leaves as it is.
@@ -229,6 +240,8 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	switch {
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
+	case ans.Cancelled && ans.Value.Value != "":
+		return Result{}, couldNotShow(dlg, ans.Value.Value)
 	case ans.Cancelled:
 		return Result{}, Failed(pageapi.Errorf(pageapi.Declined, "the user closed %s", dlg.Name))
 	case ans.Value.Busy:
@@ -238,7 +251,7 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	case dlg.Resolve != nil && ans.Value.Value != "":
 		return dlg.Resolve(ctx, ans.Value.Value)
 	}
-	return Result{}, Failed(fmt.Errorf("the app's window could not show %s", dlg.Name))
+	return Result{}, couldNotShow(dlg, "")
 }
 
 // dialogError is err of the dialogs in the words of dlg.
@@ -276,6 +289,17 @@ func dialogParams(ctx context.Context, c Command, uctx Context, args Args) (map[
 		}
 	}
 	return params, nil
+}
+
+// notInDialog refuses the arguments of names that the call gives and dlg has no field for: a call
+// with ask would lose them without a word.
+func notInDialog(a Args, dlg *AppDialog, names ...string) error {
+	for _, name := range names {
+		if a.Given(name) {
+			return InvalidArg(name, "%s does not ask for %s: give it without ask", dlg.Name, name)
+		}
+	}
+	return nil
 }
 
 // givenParams is params with the arguments of names that the call gives, as they came.
@@ -345,7 +369,8 @@ func (r *Registry) dialogAnswered() Command {
 		NoPalette:    true,
 		NoKeybinding: true,
 		Title:        "Answer the App's Dialog",
-		Description: "The window's answer to the dialog that a call with ask had it show: the user closed it (declined), " +
+		Description: "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, " +
+			"the window could not show it, for the reason that the value gives), " +
 			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
 			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
 		Category: "Window",
@@ -354,7 +379,7 @@ func (r *Registry) dialogAnswered() Command {
 			{Name: "dialog", Type: String, Required: true, Description: "The dialog's id, the ShowView's"},
 			{Name: "window", Type: String, Required: true, Description: "The window that answers: its events stream's client id"},
 			{Name: "answer", Type: Enum, Enum: []string{"done", "declined", "started", "stopped", "busy", "shown"}, Required: true, Description: "What became of the dialog"},
-			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it"},
+			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			waits := r.appDialogs().Waits
@@ -372,6 +397,7 @@ func (r *Registry) dialogAnswered() Command {
 				return Result{}, waits.Started(id, window, a.String("answer") == "started")
 			case "declined":
 				ans.Cancelled = true
+				ans.Value.Value = strings.TrimSpace(a.String("value"))
 			case "busy":
 				ans.Value.Busy = true
 			case "shown":

@@ -167,8 +167,8 @@ export function canNewLike(t: ThreadPlaces | undefined): boolean {
 
 /**
  * Whether "Run in…" (thread.move) is offered for a thread: two or more places to run
- * among its projects and its workspace's folder. The daemon's availability is the same
- * rule (internal/command runElsewhere).
+ * among its projects and its workspace's folder. thread.move's ask refuses the others by the
+ * same rule (internal/command noMovePicker).
  */
 export function canRunElsewhere(t: ThreadPlaces | undefined): boolean {
   return t !== undefined && t.projectIds.length + (t.workspaceId ? 1 : 0) > 1;

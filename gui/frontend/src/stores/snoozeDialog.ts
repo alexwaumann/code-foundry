@@ -40,14 +40,12 @@ export function openSnoozeDialog(threadId: string, ask: SnoozeAsk = {}): void {
   openFor(threadId, [], ask);
 }
 
-/** Opens the dialog for several threads (the sidebar's bulk menu), deferred as openSnoozeDialog. */
-export function openSnoozeDialogFor(ids: readonly string[], ask: SnoozeAsk = {}): void {
+/** Opens the dialog for several threads (the sidebar's bulk menu), deferred as openSnoozeDialog. False for none. */
+export function openSnoozeDialogFor(ids: readonly string[], ask: SnoozeAsk = {}): boolean {
   const first = ids[0];
-  if (first === undefined) {
-    answerAsked(ask.asked ?? null, "declined");
-    return;
-  }
+  if (first === undefined) return false;
   openFor(first, ids.length === 1 ? [] : [...ids], ask);
+  return true;
 }
 
 function openFor(threadId: string, ids: readonly string[], { untilMs, asked = null }: SnoozeAsk): void {

@@ -26,10 +26,10 @@ import { setAddingTerm } from "./dictationVocabulary";
 import { openAddProject, useAddProjectStore, type AddProjectTab } from "./addProject";
 import { openNewWorkspaceDialog, useNewWorkspaceDialogStore } from "./workspaceActions";
 import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
-import { answerAsked, closeAsked, openAsked } from "./askedDialog";
+import { closeAsked, openAsked } from "./askedDialog";
 import { givenVisibility, openPublishDialog, usePublishDialogStore } from "./publish";
 import { ACTION_ICONS } from "@/api/actions";
-import { openThreadPicker, threadPickerOpen } from "./movePicker";
+import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openRemoveSpaceDialog, useRemoveSpaceDialogStore } from "./removeSpaceDialog";
 import { isActingWindow } from "./windowFocus";
@@ -204,28 +204,36 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       const tab: AddProjectTab = params?.tab === "github" || params?.tab === "new" ? params.tab : "local";
       openAsked(params, () => useAddProjectStore.getState().open, (asked) => {
         openAddProject(tab, { stay: true, ...(asked && { asked }) });
+        return null;
       });
       return true;
     }
     case "project.publish":
       // project.publish with ask: the publish dialog for its project, with what the call gave.
-      openAsked(params, () => usePublishDialogStore.getState().open, (asked) => {
-        openPublishDialog(params?.project ?? "", { owner: params?.owner, name: params?.name, visibility: givenVisibility(params?.visibility) }, asked);
-      });
+      openAsked(params, () => usePublishDialogStore.getState().open, (asked) =>
+        openPublishDialog(params?.project ?? "", { owner: params?.owner, name: params?.name, visibility: givenVisibility(params?.visibility) }, asked)
+          ? null
+          : "the window does not list that project yet",
+      );
       return true;
     case "workspace.new":
       // workspace.new with ask: the New Workspace dialog, with what the call gave.
-      openAsked(params, () => useNewWorkspaceDialogStore.getState().open, (asked) => openNewWorkspaceDialog({ name: params?.name, projects: params?.projects }, asked));
+      openAsked(params, () => useNewWorkspaceDialogStore.getState().open, (asked) => {
+        openNewWorkspaceDialog({ name: params?.name, projects: params?.projects }, asked);
+        return null;
+      });
       return true;
     case "action.add":
     case "action.edit": {
       // action.add or action.edit with ask: the action editor, with what the call gave.
       const projectId = params?.project ?? "";
       const actionId = params?.action ?? "";
-      if (!projectId || (name === "action.edit" && !actionId)) return true;
       const given = givenAction(params);
       openAsked(params, () => useActionDialogStore.getState().editor !== null, (asked) => {
+        // The daemon names both; a ShowView without them is no ask that the editor can take.
+        if (!projectId || (name === "action.edit" && !actionId)) return "the call named no project or action for the editor";
         openActionEditor(name === "action.add" ? { mode: "new", projectId, from: "projects", given } : { mode: "edit", actionId, projectId, from: "projects", given }, asked);
+        return null;
       });
       return true;
     }
@@ -237,26 +245,26 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // thread.move with ask: the move picker under that thread's crumb (the window selects it),
       // or Run In for a thread with a project, filtered on the project the call gave.
       const id = params?.thread ?? "";
-      openAsked(params, threadPickerOpen, (asked) => {
-        if (!openThreadPicker(id, { query: params?.project, asked })) answerAsked(asked, "declined");
-      });
+      openAsked(params, threadPickerOpen, (asked) => (openThreadPicker(id, { query: moveQuery(params?.project), asked }) ? null : whyNoThreadPicker(id)));
       return true;
     }
     case "thread.snooze": {
       // thread.snooze with ask: the Snooze dialog for the threads, on the time the call gave.
       const ids = (params?.thread ?? "").split(",").filter(Boolean);
       const at = Number(params?.at ?? "");
-      openAsked(params, () => useSnoozeDialogStore.getState().open, (asked) => {
-        openSnoozeDialogFor(ids, { ...(at > 0 && { untilMs: at }), asked });
-      });
+      openAsked(params, () => useSnoozeDialogStore.getState().open, (asked) =>
+        openSnoozeDialogFor(ids, { ...(at > 0 && { untilMs: at }), asked }) ? null : "the call named no thread to snooze",
+      );
       return true;
     }
     case "space.remove": {
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
       const spaceId = params?.space ?? "";
-      openAsked(params, () => useRemoveSpaceDialogStore.getState().spaceId !== "", (asked) => {
-        openRemoveSpaceDialog(spaceId, { ...(params?.to && { to: params.to }), ...(params?.archive === "true" && { archive: true }), asked });
-      });
+      openAsked(params, () => useRemoveSpaceDialogStore.getState().spaceId !== "", (asked) =>
+        openRemoveSpaceDialog(spaceId, { ...(params?.to && { to: params.to }), ...(params?.archive === "true" && { archive: true }), asked })
+          ? null
+          : "the window does not have that space yet",
+      );
       return true;
     }
     case "dictation.toggle":
