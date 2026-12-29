@@ -125,10 +125,10 @@ export class MockWindowDialogs<A> {
     return true;
   }
 
-  /** Dialogs.Of: what the dialog id that window shows is for, or undefined for any other id or window. */
-  of(id: string, window: string): string | undefined {
+  /** Dialogs.Of: what the dialog id is for and the window that shows it, or undefined once it ended or was never asked. */
+  of(id: string): { of: string; window: string } | undefined {
     const asked = this.byId.get(id);
-    return asked?.window === window ? asked.of : undefined;
+    return asked && { of: asked.of, window: asked.window };
   }
 
   /** Dialogs.Started: the work that the user asked for in the dialog runs now, or no longer. False for no such dialog. */

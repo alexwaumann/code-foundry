@@ -231,7 +231,10 @@ func givenParams(args Args, params map[string]string, names ...string) map[strin
 
 // fromDialog is the window's run of c from the dialog that a caller waits for, which answers
 // that caller once it ran: ok false for any other run. Only the window's own credential gives
-// those arguments (ForWindow), and only for a dialog of c that it shows.
+// those arguments (ForWindow). An id that is open for another command or in another window is
+// refused. An id that the daemon does not know, because it restarted, pruned the window's dialogs
+// on a reconnect or let a dialog left past its time go, is an ordinary run: nobody waits for it,
+// and refusing it would lose what the user typed, since every retry would fail the same way.
 func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool, err error) {
 	if c.Dialog == nil || c.Dialog.Resolve != nil || !args.Given(dialogArg.Name) && !args.Given(windowArg.Name) {
 		return "", "", false, nil
@@ -239,9 +242,13 @@ func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool,
 	id, window = args.String(dialogArg.Name), args.String(windowArg.Name)
 	waits := r.appDialogs().Waits
 	if waits == nil {
-		return "", "", false, connect.NewError(connect.CodeFailedPrecondition, DialogWords.Err(windowdialog.ErrNotAsked))
+		return "", "", false, nil
 	}
-	if of, open := waits.Of(id, window); !open || of != c.Name {
+	of, in, open := waits.Of(id)
+	if !open {
+		return "", "", false, nil
+	}
+	if of != c.Name || in != window {
 		return "", "", false, InvalidArg(dialogArg.Name, "no dialog of %s is open in that window", c.Name)
 	}
 	return id, window, true, nil
@@ -295,8 +302,8 @@ func (r *Registry) dialogAnswered() Command {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, DialogWords.Err(windowdialog.ErrNotAsked))
 			}
 			id, window := a.String("dialog"), a.String("window")
-			of, open := waits.Of(id, window)
-			if !open {
+			of, in, open := waits.Of(id)
+			if !open || in != window {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: its caller stopped waiting", DialogWords.Err(windowdialog.ErrNotAsked)))
 			}
 			var ans windowdialog.Answer[DialogAnswer]

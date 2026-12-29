@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Tip, cn, } from "@cf/ui";
 import { ChevronDown, CloudUpload, Folder, GitBranchPlus, Play, RefreshCw } from "@cf/icons";
-import { initGit, newTerminalIn, newThreadIn, publish, run } from "./actions.js";
+import { initGit, newTerminalIn, newThreadIn, publish, run, runAsked } from "./actions.js";
 import { Checks, ChecksBadge, CopyPath, DetailRow, KindIcon, MetaDot, NameEditor, SectionHeader, TitleBlock, useNow } from "./bits.js";
 import { ACTION_ICON, CheckoutsTable, Leftovers, worktreeKey } from "./checkouts.js";
 import { useActions, useProjects, useTerminals, useThreadList, useWorkspaces, useWorktrees } from "./data.js";
@@ -77,10 +77,10 @@ function ProjectTitle({ p, main, worktrees, compact }) {
 /** The project's actions by name; at the right "Edit ⌄" (each opens its editor, then New action), or "Add action" without any. */
 function ActionsRow({ project }) {
     const actions = useActions(project) ?? [];
-    const add = () => void run(view.invoke("action.add", { project }, { ask: true }));
+    const add = () => void runAsked(view.invoke("action.add", { project }, { ask: true }));
     const right = actions.length === 0 ? (_jsx(Button, { type: "button", variant: "ghost", size: "sm", tabIndex: -1, className: "h-7 text-cf-text-secondary", onClick: add, children: "Add action" })) : (_jsxs(DropdownMenu, { modal: false, children: [_jsx(DropdownMenuTrigger, { asChild: true, children: _jsxs(Button, { type: "button", variant: "ghost", size: "sm", tabIndex: -1, className: "edit-actions h-7 gap-1 text-cf-text-secondary", children: ["Edit", _jsx(ChevronDown, { "aria-hidden": true })] }) }), _jsxs(DropdownMenuContent, { align: "end", className: "actions-menu", children: [_jsx(DropdownMenuLabel, { className: "text-caption font-normal text-cf-text-muted", children: "Edit an action" }), actions.map((a) => {
                         const Icon = ACTION_ICON[a.icon] ?? Play;
-                        return (_jsxs(DropdownMenuItem, { onSelect: () => void run(view.invoke("action.edit", { action: a.id }, { ask: true })), children: [_jsx(Icon, { "aria-hidden": true }), _jsx("span", { className: "min-w-0 flex-1 truncate", children: a.name })] }, a.id));
+                        return (_jsxs(DropdownMenuItem, { onSelect: () => void runAsked(view.invoke("action.edit", { action: a.id }, { ask: true })), children: [_jsx(Icon, { "aria-hidden": true }), _jsx("span", { className: "min-w-0 flex-1 truncate", children: a.name })] }, a.id));
                     }), _jsx(DropdownMenuSeparator, {}), _jsx(DropdownMenuItem, { onSelect: add, children: "New action" })] })] }));
     return _jsx(DetailRow, { label: "Actions", value: actionsDetail(actions.map((a) => a.name)), right: right });
 }

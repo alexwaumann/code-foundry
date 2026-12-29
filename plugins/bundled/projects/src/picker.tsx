@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, cn } from "@cf/ui";
 import { ChevronDown } from "@cf/icons";
-import { run } from "./actions.js";
+import { runAsked } from "./actions.js";
 import { AgeText, KindIcon, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorkspaces } from "./data.js";
 import { projectActivity, projectKind, sortByActivity, workspaceActivity } from "./model.js";
@@ -84,7 +84,7 @@ function PickerItems({ project, workspace }: { project: string; workspace: strin
 
 /** project.add with ask: the app's Add Project dialog (on a tab, with `from`); the project it added shows its page. */
 export async function addProject(go: (to: { project?: string; workspace?: string }) => void, from?: "folder" | "github" | "new"): Promise<void> {
-  const added = await run(view.invoke("project.add", from ? { from } : {}, { ask: true }));
+  const added = await runAsked(view.invoke("project.add", from ? { from } : {}, { ask: true }));
   if (added?.id) go({ project: added.id });
   else if (added?.workspace?.id) go({ workspace: added.workspace.id });
 }

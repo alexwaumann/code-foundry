@@ -201,11 +201,8 @@ func TestADialogPastTheWaitStaysForTheUser(t *testing.T) {
 		t.Fatalf("nobody answered: %v", err)
 	}
 	id := <-ids
-	if of, ok := d.Of(id, "w"); !ok || of != "project.add" {
-		t.Fatalf("Of = %q, %v: the window still shows it", of, ok)
-	}
-	if _, ok := d.Of(id, "other"); ok {
-		t.Fatal("another window's answer counts")
+	if of, window, ok := d.Of(id); !ok || of != "project.add" || window != "w" {
+		t.Fatalf("Of = %q, %q, %v: the window still shows it", of, window, ok)
 	}
 	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("a second dialog on the window") }); !errors.Is(err, ErrBusy) {
 		t.Fatalf("asked again while it shows one: %v", err)
@@ -233,7 +230,7 @@ func TestACallerThatGoesClosesItsDialog(t *testing.T) {
 	if !d.Close(s.id) {
 		t.Fatal("a dialog nobody started stays")
 	}
-	if _, ok := d.Of(s.id, "w"); ok {
+	if _, _, ok := d.Of(s.id); ok {
 		t.Fatal("a closed dialog is still asked")
 	}
 

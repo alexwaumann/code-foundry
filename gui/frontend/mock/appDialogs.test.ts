@@ -94,6 +94,23 @@ it("the dialog's own run is the answer: a refused one leaves it open, and the ne
   stop();
 });
 
+it("a save from a dialog whose wait is gone runs all the same, and answers nobody", async () => {
+  const { world, ask, asked, invoke, answer, leave, stop } = fixture();
+  const projectId = [...world.projects.keys()][0] ?? "";
+  const call = ask("workspace.new", click, { name: "shop" });
+  const params = await asked("workspace.new");
+  // The window's events stream went and came back (sleep): the daemon pruned its dialog.
+  leave();
+  expect(await failure(call)).toMatchObject({ kind: "unavailable" });
+  world.clients.join("w1", { visible: true, focused: true });
+  const run = { name: "shop", projects: projectId, dialog: params.id ?? "", window: "w1" };
+  expect(json(await invoke("workspace.new", windowAt, run))).toMatchObject({ name: "shop" });
+  expect((await failure(answer(params, "declined"))).code).toBe(Code.FailedPrecondition);
+  // A daemon that restarted does not know the id either.
+  expect(json(await (async () => new World().invoke("workspace.new", windowAt, { ...run, name: "shop 2" }, false, true))())).toMatchObject({ name: "shop 2" });
+  stop();
+});
+
 it("who may ask, and without ask nothing opens", async () => {
   const { shown, ask, invoke, leave, stop } = fixture();
   for (const ctx of [page, plugin]) expect(await failure(ask("project.add", ctx))).toMatchObject({ kind: "unavailable", why: "gesture" });

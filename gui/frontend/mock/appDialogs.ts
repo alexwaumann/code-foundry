@@ -150,13 +150,17 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
 
 /**
  * fromDialog and runFromDialog: the window's run of a command from the dialog that a caller waits
- * for answers that caller once it ran. undefined for any other run.
+ * for answers that caller once it ran. undefined for any other run, and for an id that the daemon
+ * does not know (it restarted, or the window's dialogs were pruned): that is an ordinary run, so
+ * that what the user typed is saved. An id open for another command or window is refused.
  */
 export function runFromDialog(world: World, name: string, values: Record<string, string>, run: () => Promise<InvokeOut>): Promise<InvokeOut> | undefined {
   const d = dialogs.get(name);
   if (!d || d.resolve || (values.dialog === undefined && values.window === undefined)) return undefined;
   const id = values.dialog ?? "", window = values.window ?? "";
-  if (world.appDialogs.of(id, window) !== name) throw new CommandError("invalid", `no dialog of ${name} is open in that window`);
+  const open = world.appDialogs.of(id);
+  if (!open) return undefined;
+  if (open.of !== name || open.window !== window) throw new CommandError("invalid", `no dialog of ${name} is open in that window`);
   world.appDialogs.started(id, window, true);
   return run().then(
     (out) => {
@@ -176,8 +180,8 @@ export function dialogAnswered(world: World): CommandEntry {
   return verb("dialog.answered", {
     run: (_ctx, a) => {
       const id = a.dialog ?? "", window = a.window ?? "";
-      const of = world.appDialogs.of(id, window);
-      if (of === undefined) throw new ConnectError("no dialog of the app waits for that answer: its caller stopped waiting", Code.FailedPrecondition);
+      const open = world.appDialogs.of(id);
+      if (open?.window !== window) throw new ConnectError("no dialog of the app waits for that answer: its caller stopped waiting", Code.FailedPrecondition);
       switch (a.answer) {
         case "started":
         case "stopped":
@@ -187,6 +191,7 @@ export function dialogAnswered(world: World): CommandEntry {
           world.appDialogs.answered(id, window, { declined: true });
           return Promise.resolve({ message: "", resultJson: "" });
       }
+      const of = open.of;
       if (!dialogs.get(of)?.resolve) throw new CommandError("invalid", `the dialog of ${of} answers with its own run of ${of}`);
       if (!(a.value ?? "").trim()) throw new CommandError("invalid", "done names what the dialog made");
       world.appDialogs.answered(id, window, { value: a.value ?? "" });

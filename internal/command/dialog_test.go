@@ -389,14 +389,8 @@ func TestOnlyTheWindowAnswersItsDialog(t *testing.T) {
 			t.Errorf("%s answered the window's dialog", who)
 		}
 	}
-	for name, args := range map[string]map[string]string{
-		"another window":    {"dialog": open["id"], "window": "w2"},
-		"a dialog not open": {"dialog": "nope", "window": "w1"},
-	} {
-		maps.Copy(args, map[string]string{"name": "shop", "projects": "r7"})
-		if _, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new", args); !errors.Is(err, command.ErrInvalidArgs) {
-			t.Errorf("%s: err = %v, want it refused", name, err)
-		}
+	if _, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new", map[string]string{"name": "shop", "projects": "r7", "dialog": open["id"], "window": "w2"}); !errors.Is(err, command.ErrInvalidArgs) {
+		t.Errorf("another window: err = %v, want it refused", err)
 	}
 	// Another command's dialog is not this one's.
 	if _, err := env.reg.Invoke(t.Context(), theWindow, "project.add", map[string]string{"path": "/Users/me/x", "dialog": open["id"], "window": "w1"}); err == nil {
@@ -408,4 +402,48 @@ func TestOnlyTheWindowAnswersItsDialog(t *testing.T) {
 	if err := env.answer(map[string]string{"id": "nope", "window": "w1"}, "declined", ""); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("an answer that nothing waits for: err = %v", err)
 	}
+}
+
+// The window's save from a dialog whose wait the daemon no longer knows runs as any run of the
+// window's would, and answers nobody: refusing it would fail every retry and lose what the user
+// typed there.
+func TestADialogWhoseWaitIsGoneStillSaves(t *testing.T) {
+	save := func(env dialogEnv, open map[string]string) {
+		t.Helper()
+		res, err := env.reg.Invoke(t.Context(), theWindow, "workspace.new",
+			map[string]string{"name": "shop", "projects": "r7", "dialog": open["id"], "window": open["window"]})
+		if got, ok := res.JSON.(pageapi.WorkspaceSummary); err != nil || !ok || got.Name != "shop" {
+			t.Fatalf("res = %#v, err = %v, want the workspace", res.JSON, err)
+		}
+	}
+	t.Run("after a restart", func(t *testing.T) {
+		env := newDialogEnv(t, time.Minute, nil)
+		go func() { _, _ = env.reg.Invoke(t.Context(), ownTerminal, "workspace.new", nil, command.Ask()) }()
+		open := (<-env.shown).params
+		save(newDialogEnv(t, time.Minute, nil), open)
+	})
+	t.Run("after the window's dialogs were pruned", func(t *testing.T) {
+		env := newDialogEnv(t, time.Minute, nil)
+		ended := make(chan error, 1)
+		go func() {
+			_, err := env.reg.Invoke(t.Context(), ownTerminal, "workspace.new", nil, command.Ask())
+			ended <- err
+		}()
+		open := (<-env.shown).params
+		// The window's events stream went and came back (sleep): its dialogs ended, and it shows
+		// the one the user is typing in all the same.
+		env.windows.close()
+		env.dialogs.Prune()
+		if err := <-ended; errCode(err) != pageapi.Unavailable {
+			t.Fatalf("the caller: err = %v, want the window gone", err)
+		}
+		env.windows.mu.Lock()
+		env.windows.open = []string{"w1"}
+		env.windows.mu.Unlock()
+		save(env, open)
+		// What the dialog says when it ends still answers nobody, quietly.
+		if err := env.answer(open, "declined", ""); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Errorf("an answer that nothing waits for: err = %v", err)
+		}
+	})
 }

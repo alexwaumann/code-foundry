@@ -204,16 +204,16 @@ func (d *Dialogs[T]) leave(id string) bool {
 	return a.started
 }
 
-// Of is what the dialog id that window shows is for (AskFor), while the window shows it for the
-// daemon: ok false for any other id or window.
-func (d *Dialogs[T]) Of(id, window string) (of string, ok bool) {
+// Of is what the dialog id is for (AskFor) and the window that shows it, while a caller waits for
+// it or it stays past its wait: ok false once it ended or was never asked.
+func (d *Dialogs[T]) Of(id string) (of, window string, ok bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	a := d.byID[id]
-	if a == nil || a.window != window {
-		return "", false
+	if a == nil {
+		return "", "", false
 	}
-	return a.of, true
+	return a.of, a.window, true
 }
 
 // Started says whether the work that the user asked for in the dialog id runs now: past the wait,

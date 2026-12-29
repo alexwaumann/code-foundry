@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Input, Kbd, Tip, cn } from "@cf/ui";
 import { Broom, FolderOpen, FolderPlus, Folders, GitPullRequest, Layers, Search } from "@cf/icons";
 import { view } from "@cf/view";
-import { initGit, publish, run } from "./actions.js";
+import { initGit, publish, run, runAsked } from "./actions.js";
 import { AgeText, Checks, ChecksBadge, GithubMark, KindIcon, NameEditor, Pill, SectionHeader, StatusDot, WorkspaceIcon } from "./bits.js";
 import { useProjects, useThreadList, useWorktrees, useWorkspaces } from "./data.js";
 import { projectMenu, workspaceMenu } from "./entries.js";
@@ -329,7 +329,7 @@ export function IndexPage() {
                     label="Workspaces"
                     count={workspaceIds.length}
                     detail="sets of projects threads start in together"
-                    right={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => void run(view.invoke("workspace.new", {}, { ask: true }))}><Layers />Add workspace</Button>}
+                    right={<Button type="button" variant="outline" size="sm" className="h-7" onClick={() => void runAsked(view.invoke("workspace.new", {}, { ask: true }))}><Layers />Add workspace</Button>}
                   />
                   {workspaceIds.length > 0 ? (
                     <IndexTable columns={workspaceCols}>
