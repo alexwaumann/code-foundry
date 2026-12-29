@@ -105,11 +105,7 @@ type FileContents struct {
 	Size        int64
 	// Truncated: Contents stop before the file's end (ReadFile's cap).
 	Truncated bool
-	// TruncatedStart: Contents begin after the file's start (ReadTail's cap), at Offset.
-	TruncatedStart bool
-	// Offset is the byte of the file Contents begin at: 0 but for a ReadTail that cut.
-	Offset int64
-	Binary bool
+	Binary    bool
 	// Media: a video or audio file (MediaType), never read: no Contents, for streaming.
 	Media      bool
 	MIMEType   string
@@ -134,21 +130,6 @@ type FileContents struct {
 // open is what counts (ReadRoots.open) and what it opened decides what the file is. It never
 // blocks: it takes no context, and a FIFO swapped in would otherwise hold it for good.
 func ReadFile(roots ReadRoots, baseDir, path string, maxBytes int64) (FileContents, error) {
-	return readFile(roots, baseDir, path, maxBytes, false)
-}
-
-// ReadTail is ReadFile reading the end of a text file rather than its start: a log's
-// newest lines. A text file larger than the cap (maxBytes as for ReadFile, at most
-// MaxReadBytes) comes back from the first line that starts in its last cap bytes, so no
-// line is cut, and TruncatedStart says the start was left out and Offset where Contents
-// begin. With no line break in those bytes it starts at the first whole UTF-8 character
-// instead. A smaller file comes back whole, as from ReadFile. Anything that is not text
-// (a binary, an image, a PDF) reads as ReadFile reads it, from the start.
-func ReadTail(roots ReadRoots, baseDir, path string, maxBytes int64) (FileContents, error) {
-	return readFile(roots, baseDir, path, maxBytes, true)
-}
-
-func readFile(roots ReadRoots, baseDir, path string, maxBytes int64, tail bool) (FileContents, error) {
 	if maxBytes < 0 {
 		return FileContents{}, fmt.Errorf("%w: max_bytes %d is negative", ErrInvalidArgument, maxBytes)
 	}
@@ -179,9 +160,6 @@ func readFile(roots ReadRoots, baseDir, path string, maxBytes int64, tail bool) 
 	if !out.Binary {
 		limit = min(limit, MaxReadBytes)
 	}
-	if tail && !out.Binary && out.Size > limit {
-		return readTail(f, out, limit)
-	}
 	b := head[:min(int64(n), limit)]
 	if int64(n) == BinarySniff && limit > int64(n) { // more of the file may be wanted
 		// Sized from the stat; a file that shrank since reads short, one that grew is
@@ -196,25 +174,6 @@ func readFile(roots ReadRoots, baseDir, path string, maxBytes int64, tail bool) 
 	}
 	out.Contents = b
 	out.Truncated = int64(len(b)) < out.Size
-	return out, nil
-}
-
-// readTail reads the last limit bytes of the text file f (out says what it is; its stat
-// size is over limit) from a line start: one byte more than limit is read, so a window
-// that begins just after a line break keeps its first line. The file is read to its stat
-// size; one that shrank since reads short, and one that grew is cut there.
-func readTail(f *os.File, out FileContents, limit int64) (FileContents, error) {
-	start := out.Size - limit - 1
-	b := make([]byte, limit+1)
-	n, err := f.ReadAt(b, start)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return FileContents{}, fmt.Errorf("fsx: read %s: %w", out.Path, err)
-	}
-	b = b[:n]
-	skip := tailStart(b)
-	out.Contents = b[skip:]
-	out.Offset = start + int64(skip)
-	out.TruncatedStart = out.Offset > 0
 	return out, nil
 }
 

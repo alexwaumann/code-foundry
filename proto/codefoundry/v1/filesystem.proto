@@ -46,9 +46,7 @@ service FilesystemService {
   // an absolute base_dir). A temp folder is only for reading: see outside_home. A missing
   // path is not_found and a directory is_dir, not errors. Contents are at most max_bytes
   // (zero means 1 MiB): a text file is always capped at 1 MiB, any other file (images,
-  // PDFs) at 32 MiB. With tail, a text file over the cap is read from its end instead
-  // (truncated_start, offset). A video or audio file is never read: it is media, for
-  // StreamFile.
+  // PDFs) at 32 MiB. A video or audio file is never read: it is media, for StreamFile.
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {}
 
   // PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
@@ -188,11 +186,10 @@ message ReadFileRequest {
   // NUL in the first 8 KiB) is always capped at 1 MiB whatever this asks; any other
   // file (images, PDFs, archives) is read up to this, at most 32 MiB.
   int64 max_bytes = 3;
-  // Read the end of a text file rather than its start (a log's newest lines): a file over
-  // the cap comes back from the first line that starts in its last max_bytes (at most
-  // 1 MiB), or, with no line break there, from its first whole UTF-8 character. A file
-  // within the cap, and anything that is not text, reads as without it.
-  bool tail = 4;
+  // Read the end of a text file, for the window's own file viewer, which is gone: a page
+  // reads a file's end with file.read's tail.
+  reserved 4;
+  reserved "tail";
 }
 
 message ReadFileResponse {
@@ -226,12 +223,9 @@ message ReadFileResponse {
   // the path leads to can change. The File tab offers no editing and no page gets the
   // bridge.
   bool outside_home = 12;
-  // A tail read left out the file's start: contents begin at offset, a line's start (or a
-  // character's, when no line break was in reach), and run to the end. truncated is then
-  // false. Like truncated, the File tab does not edit such a read.
-  bool truncated_start = 13;
-  // The byte of the file contents begin at: 0 but with truncated_start.
-  int64 offset = 14;
+  // Where a tail read began (ReadFileRequest's reserved 4).
+  reserved 13, 14;
+  reserved "truncated_start", "offset";
   // A video or audio file (by its name): contents are empty and truncated false; binary,
   // mime_type, size and modified_at are set. Stream it with StreamFile.
   bool media = 15;

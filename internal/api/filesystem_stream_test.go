@@ -114,23 +114,15 @@ func TestFilesystemStreamFile(t *testing.T) {
 	}
 }
 
-// ReadFile with tail reads a log's end, and says where it starts; a video is media, unread.
-func TestFilesystemReadFileTailAndMedia(t *testing.T) {
+// ReadFile reads a file's start, and says that it stopped; a video is media, unread.
+func TestFilesystemReadFileHeadAndMedia(t *testing.T) {
 	c, _, root, _ := streamServer(t)
 	ctx := context.Background()
-	res, err := c.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "~/proj/server.log", MaxBytes: 40, Tail: true}))
+	res, err := c.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "~/proj/server.log", MaxBytes: 40}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := res.Msg
-	if !m.GetTruncatedStart() || m.GetTruncated() || m.GetOffset() != 1600-32 || string(m.GetContents()) != "a line of a log\na line of a log\n" || m.GetSize() != 1600 {
-		t.Errorf("tail: start %t end %t offset %d contents %q", m.GetTruncatedStart(), m.GetTruncated(), m.GetOffset(), m.GetContents())
-	}
-	res, err = c.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "~/proj/server.log", MaxBytes: 40}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m := res.Msg; m.GetTruncatedStart() || !m.GetTruncated() || m.GetOffset() != 0 || !bytes.HasPrefix([]byte(strings.Repeat("a line of a log\n", 3)), m.GetContents()) {
+	if m := res.Msg; !m.GetTruncated() || m.GetSize() != 1600 || !bytes.HasPrefix([]byte(strings.Repeat("a line of a log\n", 3)), m.GetContents()) {
 		t.Errorf("head: %+v", m)
 	}
 	res, err = c.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: filepath.Join(root, "proj", "clip.mp4"), MaxBytes: 32 << 20}))

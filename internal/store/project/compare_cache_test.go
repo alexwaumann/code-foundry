@@ -126,7 +126,6 @@ func TestCatFilePoolRestartIdleReapAndClose(t *testing.T) {
 func TestCompareCachesImmutableAndDefensiveCopies(t *testing.T) {
 	cr := &countingRunner{next: ExecRunner{}, n: map[string]int{}}
 	f := newCompareFixtureWith(t, Options{Runner: cr})
-	ctx := t.Context()
 	baseSHA := git(t, f.path, "rev-parse", "origin/main")
 	headSHA := git(t, f.path, "rev-parse", "HEAD")
 
@@ -167,45 +166,22 @@ func TestCompareCachesImmutableAndDefensiveCopies(t *testing.T) {
 		t.Fatalf("cached CompareFile mutated: old=%q new=%q", s2.Old.Contents, s2.New.Contents)
 	}
 
-	// CompareCommits commit-to-commit: second call hits LRU cache (0 git calls) and
-	// mutating Commits does not corrupt cache.
-	c1, err := f.h.store.CompareCommits(ctx, CompareCommitsRequest{
-		ProjectID: f.id, Path: f.path, Base: sourceRef(baseSHA), Head: sourceRef(headSHA),
-	})
-	if err != nil || len(c1.Commits) == 0 {
-		t.Fatalf("CompareCommits = %+v, %v", c1, err)
+	// Log commit-to-commit: second call hits LRU cache (0 git calls) and mutating Commits
+	// does not corrupt cache.
+	c1 := f.log(t, sourceRef(baseSHA), sourceRef(headSHA), 0)
+	if len(c1.Commits) == 0 {
+		t.Fatalf("Log = %+v", c1)
 	}
 	origSubj := c1.Commits[0].Subject
 	c1.Commits[0].Subject = "MUTATED"
 
 	before = cr.total()
-	c2, err := f.h.store.CompareCommits(ctx, CompareCommitsRequest{
-		ProjectID: f.id, Path: f.path, Base: sourceRef(baseSHA), Head: sourceRef(headSHA),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	c2 := f.log(t, sourceRef(baseSHA), sourceRef(headSHA), 0)
 	if cr.total() != before {
-		t.Fatalf("cached CompareCommits ran %d git commands, want 0", cr.total()-before)
+		t.Fatalf("cached Log ran %d git commands, want 0", cr.total()-before)
 	}
 	if c2.Commits[0].Subject != origSubj {
-		t.Fatalf("cached CompareCommits mutated: got %q, want %q", c2.Commits[0].Subject, origSubj)
-	}
-
-	// CompareCommitBody: second call hits LRU cache (0 git calls).
-	git(t, f.path, "commit", "-q", "--allow-empty", "-m", "subj\n\nbody text")
-	bodySHA := git(t, f.path, "rev-parse", "HEAD")
-	m1, err := f.h.store.CompareCommitBody(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: bodySHA})
-	if err != nil || m1.Body != "body text" {
-		t.Fatalf("CompareCommitBody = %+v, %v", m1, err)
-	}
-	before = cr.total()
-	m2, err := f.h.store.CompareCommitBody(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: bodySHA})
-	if err != nil || m2.Body != "body text" {
-		t.Fatalf("cached CompareCommitBody = %+v, %v", m2, err)
-	}
-	if cr.total() != before {
-		t.Fatalf("cached CompareCommitBody ran %d git commands, want 0", cr.total()-before)
+		t.Fatalf("cached Log mutated: got %q, want %q", c2.Commits[0].Subject, origSubj)
 	}
 }
 

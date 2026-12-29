@@ -17,8 +17,6 @@ describe("toFileReadView", () => {
       mode: 0o644,
       size: 9,
       truncated: false,
-      truncatedStart: false,
-      offset: 0,
       media: false,
       binary: false,
       mime: "text/markdown",

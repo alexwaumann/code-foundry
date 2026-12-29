@@ -216,7 +216,7 @@
  *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
  *                                                 write its plugin.json (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
- *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: ReadFile's tail)
+ *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: file.read's tail)
  *   GET  /media/<grant>/<name>                    (StreamFile's URL: the media file, Range requests answered; mock/media.ts)
  *   GET  /__mock/fs/text?path=…                   ({ text }: a file's contents, null when absent)
  *   thread.new with a prompt containing FAIL fails (after the worktree delay, if any).

@@ -34,8 +34,8 @@ export function byteRange(header: string | undefined, size: number): ByteRange |
 }
 
 /**
- * The end of a text file's bytes as the daemon's tail read takes it (internal/fsx ReadTail):
- * from the first line that starts in the last `limit` bytes, else the first whole character.
+ * The end of a text file's bytes as a page's tail read takes it (internal/fsx tailStart): from
+ * the first line that starts in the last `limit` bytes, else the first whole character.
  */
 export function tailOf(data: Uint8Array, limit: number): { contents: Uint8Array; offset: number } {
   if (data.length <= limit) return { contents: data, offset: 0 };

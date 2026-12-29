@@ -574,13 +574,13 @@ func TestCompareEveryCommandGuarded(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := f.h.store.CompareCommits(ctx, CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: a, Head: b}); err != nil {
+			if _, err := f.h.store.Log(ctx, LogRequest{CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: a, Head: b}}); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	sha := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD"))
-	if _, err := f.h.store.CompareCommitBody(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha}); err != nil {
+	if _, err := f.h.store.Commit(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha}); err != nil {
 		t.Fatal(err)
 	}
 	audit.mu.Lock()

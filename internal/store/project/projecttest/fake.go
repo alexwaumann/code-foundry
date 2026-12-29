@@ -30,10 +30,8 @@ type Fake struct {
 	// details backs WorktreeDetail (detail.go); nil until SetDetail.
 	details map[string]project.WorktreeDetail
 	// compare and compareSides are what CompareWorktree and CompareFile return (SetCompare).
-	compare       project.WorktreeCompare
-	compareSides  project.CompareSides
-	compareLog    project.CompareLog
-	commitMessage project.CompareCommitMessage
+	compare      project.WorktreeCompare
+	compareSides project.CompareSides
 	// refs backs ListRefs; nil until SetRefs.
 	refs map[string]project.Refs
 

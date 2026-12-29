@@ -23,15 +23,9 @@ export interface FileReadView {
   /** Only part came back: the first MiB of a text file, the first READ_MAX_BYTES of any other. */
   truncated: boolean;
   /**
-   * A tail read (readFileTail) left out the start: `text` is the file from `offset` (a line's
-   * start, or a character's when the last MiB holds no line break) to its end, which the GUI
-   * labels "Showing the last 1 MiB of 38 MB" from `size`. This and the next two are always set
-   * by a read (toFileReadView); absent is false or 0, for a view made by hand.
+   * A video or audio file: no bytes came back; play it from streamFile's URL. `binary` is set too.
+   * Always set by a read (toFileReadView); absent is false, for a view made by hand.
    */
-  truncatedStart?: boolean;
-  /** The byte of the file `text` begins at: 0 but with truncatedStart. */
-  offset?: number;
-  /** A video or audio file: no bytes came back; play it from streamFile's URL. `binary` is set too. */
   media?: boolean;
   binary: boolean;
   /** "text/markdown", "image/png", "text/plain; charset=utf-8", … ("" when not found). */
@@ -79,7 +73,7 @@ function decodeText(bytes: Uint8Array): { text: string; lossless: boolean } {
 
 /** What a tab edits where no file is yet: an empty text document at `path`, nothing on disk behind it. */
 export function blankFile(path: string, realPath = ""): FileReadView {
-  return { path, realPath, mode: 0, size: 0, truncated: false, truncatedStart: false, offset: 0, media: false, binary: false, mime: "text/plain", modifiedAtMs: null, etag: "", notFound: false, isDir: false, outsideHome: false, text: "", lossless: true, image: null, pdf: null };
+  return { path, realPath, mode: 0, size: 0, truncated: false, media: false, binary: false, mime: "text/plain", modifiedAtMs: null, etag: "", notFound: false, isDir: false, outsideHome: false, text: "", lossless: true, image: null, pdf: null };
 }
 
 /** Whether a MIME type is an image the webview can show (`image/svg+xml` included). */
@@ -102,7 +96,7 @@ export function mediaKind(mime: string): "video" | "audio" | null {
  * (a temp folder's) is only for reading: the daemon would refuse the save.
  */
 export function canEdit(file: FileReadView | null): boolean {
-  return file !== null && file.text !== null && file.lossless && !file.truncated && file.truncatedStart !== true && file.media !== true && !file.binary && !file.notFound && !file.isDir && !file.outsideHome && file.image === null && file.pdf === null;
+  return file !== null && file.text !== null && file.lossless && !file.truncated && file.media !== true && !file.binary && !file.notFound && !file.isDir && !file.outsideHome && file.image === null && file.pdf === null;
 }
 
 export function toFileReadView(r: ReadFileResponse): FileReadView {
@@ -116,8 +110,6 @@ export function toFileReadView(r: ReadFileResponse): FileReadView {
     mode: r.mode,
     size: Number(r.size),
     truncated: r.truncated,
-    truncatedStart: r.truncatedStart,
-    offset: Number(r.offset),
     media: r.media,
     binary: r.binary,
     mime: r.mimeType,
@@ -140,17 +132,6 @@ export function toFileReadView(r: ReadFileResponse): FileReadView {
 export async function readFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileReadView> {
   const c = await conn.client(FilesystemService);
   return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES) }, { signal }));
-}
-
-/**
- * Reads the end of a file, as readFile reads its start: a text file over 1 MiB comes back
- * from the first line that starts in its last MiB, with `truncatedStart` and `offset` set (the
- * log view opens on the newest lines). A smaller file, and anything that is not text, reads
- * as with readFile.
- */
-export async function readFileTail(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileReadView> {
-  const c = await conn.client(FilesystemService);
-  return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES), tail: true }, { signal }));
 }
 
 /** Which version of a file a write replaces: what its read reported. */

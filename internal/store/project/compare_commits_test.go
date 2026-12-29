@@ -2,11 +2,9 @@ package project
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -14,27 +12,9 @@ import (
 	"unicode/utf8"
 )
 
-func (f compareFixture) commits(t *testing.T, base, head DiffSource) CompareLog {
-	t.Helper()
-	l, err := f.h.store.CompareCommits(t.Context(), CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: base, Head: head})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return l
-}
-
-func (f compareFixture) body(t *testing.T, sha string) CompareCommitMessage {
-	t.Helper()
-	m, err := f.h.store.CompareCommitBody(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
-
-func subjects(l CompareLog) []string {
-	out := make([]string, len(l.Commits))
-	for i, c := range l.Commits {
+func subjects(commits []CompareCommit) []string {
+	out := make([]string, len(commits))
+	for i, c := range commits {
 		out[i] = c.Subject
 	}
 	return out
@@ -49,7 +29,7 @@ func (f compareFixture) commit(t *testing.T, name, message string) {
 }
 
 // The list is the branch between the two sides, whatever kind they are, and follows them.
-func TestCompareCommitsFollowsTheSides(t *testing.T) {
+func TestLogFollowsTheSides(t *testing.T) {
 	f := newCompareFixture(t)
 	f.commit(t, "second.txt", "second")
 	f.commit(t, "third.txt", "third")
@@ -70,9 +50,9 @@ func TestCompareCommitsFollowsTheSides(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			l := f.commits(t, tt.base, tt.head)
-			if got := subjects(l); l.Error != "" || !slices.Equal(got, tt.want) {
-				t.Errorf("subjects = %q, error %q; want %q", got, l.Error, tt.want)
+			l := f.log(t, tt.base, tt.head, 0)
+			if got := subjects(l.Commits); !slices.Equal(got, tt.want) {
+				t.Errorf("subjects = %q; want %q", got, tt.want)
 			}
 			if l.Total != len(tt.want) {
 				t.Errorf("total = %d, want %d", l.Total, len(tt.want))
@@ -82,7 +62,7 @@ func TestCompareCommitsFollowsTheSides(t *testing.T) {
 }
 
 // Each row has what a click needs: a merge's first parent, a root's none, and the message.
-func TestCompareCommitsFields(t *testing.T) {
+func TestLogFields(t *testing.T) {
 	f := newCompareFixture(t)
 	git(t, f.path, "add", ".")
 	git(t, f.path, "commit", "-q", "-m", "the rest")
@@ -92,12 +72,12 @@ func TestCompareCommitsFields(t *testing.T) {
 	git(t, f.path, "checkout", "-q", "feat/x")
 	git(t, f.path, "merge", "-q", "--no-ff", "--no-edit", "-m", "merge side\n\nBoth halves.\n\nSecond paragraph.", "side")
 
-	l := f.commits(t, sourceRef("HEAD~1"), sourceRef("HEAD"))
+	l := f.log(t, sourceRef("HEAD~1"), sourceRef("HEAD"), 0)
 	merge := l.Commits[0]
 	if merge.Subject != "merge side" {
 		t.Errorf("subject = %q", merge.Subject)
 	}
-	if m := f.body(t, merge.SHA); m.Body != "Both halves.\n\nSecond paragraph." || m.Error != "" {
+	if m := f.detail(t, merge.SHA); m.Body != "Both halves.\n\nSecond paragraph." {
 		t.Errorf("message = %+v", m)
 	}
 	if merge.Parent() != parent {
@@ -107,7 +87,7 @@ func TestCompareCommitsFields(t *testing.T) {
 		t.Errorf("commit = %+v", merge)
 	}
 
-	all := f.commits(t, sourceRef(emptyTree), sourceRef("HEAD"))
+	all := f.log(t, sourceRef(emptyTree), sourceRef("HEAD"), 0)
 	root := all.Commits[len(all.Commits)-1]
 	if root.Parent() != "" || len(all.Commits) < 3 {
 		t.Errorf("root = %+v of %d", root, len(all.Commits))
@@ -225,7 +205,7 @@ func TestFieldWriter(t *testing.T) {
 // The list costs the daemon the same however long the messages are, on the list's read and
 // the one commit's: nothing past a field's cap is kept, and the list carries no bodies. It used to
 // hold the whole log and every copy of it, 1,268 MiB for 100 commits of 5 MiB.
-func TestCompareCommitsHugeMessages(t *testing.T) {
+func TestLogHugeMessages(t *testing.T) {
 	const size = 5 << 20
 	f := newCompareFixture(t)
 	tree := git(t, f.path, "rev-parse", "HEAD^{tree}")
@@ -243,8 +223,8 @@ func TestCompareCommitsHugeMessages(t *testing.T) {
 		return m.TotalAlloc
 	}
 	before := alloc()
-	l := f.commits(t, sourceRef("origin/main"), sourceRef("huge"))
-	m := f.body(t, head)
+	l := f.log(t, sourceRef("origin/main"), sourceRef("huge"), 0)
+	m := f.detail(t, head)
 	used := alloc() - before
 	if used > 8<<20 {
 		t.Errorf("allocated %d MiB for %d commits of %d MiB", used>>20, commits, size>>20)
@@ -255,13 +235,13 @@ func TestCompareCommitsHugeMessages(t *testing.T) {
 	if s := l.Commits[0].Subject; len(s) > commitSubjectMax || !strings.HasSuffix(s, "…") {
 		t.Errorf("subject = %d bytes, ending %q", len(s), s[len(s)-5:])
 	}
-	if len(m.Body) > commitBodyMax || !strings.HasSuffix(m.Body, "…") {
+	if len(m.Body) > commitMessageMax || !strings.HasSuffix(m.Body, "…") {
 		t.Errorf("body = %d bytes", len(m.Body))
 	}
 }
 
 // A checkout's config does not get to hang the read or change its bytes.
-func TestCompareCommitsIgnoresHostileConfig(t *testing.T) {
+func TestLogIgnoresHostileConfig(t *testing.T) {
 	f := newCompareFixture(t)
 	fifo := filepath.Join(f.base, "mailmap")
 	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
@@ -275,14 +255,14 @@ func TestCompareCommitsIgnoresHostileConfig(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	l, err := f.h.store.CompareCommits(ctx, CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("origin/main"), Head: sourceRef("HEAD")})
+	l, err := f.h.store.Log(ctx, LogRequest{CompareCommitsRequest: CompareCommitsRequest{ProjectID: f.id, Path: f.path, Base: sourceRef("origin/main"), Head: sourceRef("HEAD")}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := subjects(l); !slices.Equal(got, []string{"branch work"}) {
+	if got := subjects(l.Commits); !slices.Equal(got, []string{"branch work"}) {
 		t.Errorf("subjects = %q", got)
 	}
-	m, err := f.h.store.CompareCommitBody(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
+	m, err := f.h.store.Commit(ctx, CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,9 +272,9 @@ func TestCompareCommitsIgnoresHostileConfig(t *testing.T) {
 }
 
 // A shallow clone's last commit has no parent as a root has none; only the clone can tell.
-func TestCompareCommitsShallow(t *testing.T) {
+func TestLogShallow(t *testing.T) {
 	f := newCompareFixture(t)
-	if root := f.commits(t, sourceRef(emptyTree), sourceRef("HEAD")); root.Commits[len(root.Commits)-1].Shallow {
+	if root := f.log(t, sourceRef(emptyTree), sourceRef("HEAD"), 0); root.Commits[len(root.Commits)-1].Shallow {
 		t.Errorf("a real root reads as shallow: %+v", root.Commits[len(root.Commits)-1])
 	}
 	clone := filepath.Join(f.base, "shallow")
@@ -307,47 +287,11 @@ func TestCompareCommitsShallow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l, err := f.h.store.CompareCommits(t.Context(), CompareCommitsRequest{ProjectID: r.ID, Path: p, Base: sourceRef(emptyTree), Head: sourceRef("HEAD")})
+	l, err := f.h.store.Log(t.Context(), LogRequest{CompareCommitsRequest: CompareCommitsRequest{ProjectID: r.ID, Path: p, Base: sourceRef(emptyTree), Head: sourceRef("HEAD")}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(l.Commits) != 1 || !l.Commits[0].Shallow || l.Commits[0].Parent() != "" {
 		t.Errorf("commits = %+v", l.Commits)
-	}
-}
-
-// One commit's message takes a full sha and nothing else, and a commit gone is an answer.
-func TestCompareCommitBodyRefusals(t *testing.T) {
-	f := newCompareFixture(t)
-	head := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD"))
-	blob := strings.TrimSpace(git(t, f.path, "rev-parse", "HEAD:keep.txt"))
-	for _, sha := range []string{"", "HEAD", head[:12], "--output=x", head + "^", strings.ToUpper(head)} {
-		_, err := f.h.store.CompareCommitBody(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha})
-		if !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("%q: %v", sha, err)
-		}
-	}
-	for _, sha := range []string{strings.Repeat("0", 40), blob} {
-		if m := f.body(t, sha); m.Error != commitGone || m.Body != "" {
-			t.Errorf("%s: %+v", sha, m)
-		}
-	}
-	if m := f.body(t, head); m.Error != "" || m.Body != "" {
-		t.Errorf("a commit with no body: %+v", m)
-	}
-}
-
-// A long branch is capped, and the total counts it all.
-func TestCompareCommitsCap(t *testing.T) {
-	f := newCompareFixture(t)
-	tree := git(t, f.path, "rev-parse", "HEAD^{tree}")
-	head := git(t, f.path, "rev-parse", "HEAD")
-	for i := range CompareCommitsMax + 2 {
-		head = git(t, f.path, "commit-tree", tree, "-p", head, "-m", "c"+strconv.Itoa(i))
-	}
-	git(t, f.path, "update-ref", "refs/heads/long", head)
-	l := f.commits(t, sourceRef("origin/main"), sourceRef("long"))
-	if len(l.Commits) != CompareCommitsMax || l.Total != CompareCommitsMax+3 {
-		t.Errorf("listed %d of %d", len(l.Commits), l.Total)
 	}
 }

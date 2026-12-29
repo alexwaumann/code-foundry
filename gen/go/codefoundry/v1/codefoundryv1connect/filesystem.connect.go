@@ -85,9 +85,7 @@ type FilesystemServiceClient interface {
 	// an absolute base_dir). A temp folder is only for reading: see outside_home. A missing
 	// path is not_found and a directory is_dir, not errors. Contents are at most max_bytes
 	// (zero means 1 MiB): a text file is always capped at 1 MiB, any other file (images,
-	// PDFs) at 32 MiB. With tail, a text file over the cap is read from its end instead
-	// (truncated_start, offset). A video or audio file is never read: it is media, for
-	// StreamFile.
+	// PDFs) at 32 MiB. A video or audio file is never read: it is media, for StreamFile.
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	// PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
 	// listener that serves the file, and everything else under its scope, without the
@@ -222,9 +220,7 @@ type FilesystemServiceHandler interface {
 	// an absolute base_dir). A temp folder is only for reading: see outside_home. A missing
 	// path is not_found and a directory is_dir, not errors. Contents are at most max_bytes
 	// (zero means 1 MiB): a text file is always capped at 1 MiB, any other file (images,
-	// PDFs) at 32 MiB. With tail, a text file over the cap is read from its end instead
-	// (truncated_start, offset). A video or audio file is never read: it is media, for
-	// StreamFile.
+	// PDFs) at 32 MiB. A video or audio file is never read: it is media, for StreamFile.
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	// PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
 	// listener that serves the file, and everything else under its scope, without the

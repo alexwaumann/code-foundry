@@ -110,6 +110,9 @@ func TestLogSides(t *testing.T) {
 func TestCommitDetail(t *testing.T) {
 	f := newCompareFixture(t)
 	head, tree := git(t, f.path, "rev-parse", "HEAD"), git(t, f.path, "rev-parse", "HEAD^{tree}")
+	if c := f.detail(t, head); c.Body != "" || c.Subject == "" {
+		t.Errorf("a commit with no body: %+v", c)
+	}
 	c := f.detail(t, strings.TrimSpace(gitStdin(t, f.path, "one\ntwo\n\n  a list:\n\n- x\n", "commit-tree", tree, "-p", head)))
 	if c.Subject != "one two" || c.Body != "a list:\n\n- x" || c.Author == "" || c.AuthorEmail == "" ||
 		!slices.Equal(c.Parents, []string{head}) || time.Since(c.AuthoredAt) > time.Minute || time.Since(c.CommittedAt) > time.Minute || c.Shallow {
@@ -136,7 +139,7 @@ func TestCommitDetail(t *testing.T) {
 
 	blob := git(t, f.path, "rev-parse", "HEAD:keep.txt")
 	for sha, want := range map[string]error{"": ErrInvalidArgument, "HEAD": ErrInvalidArgument, head[:12]: ErrInvalidArgument, "--output=x": ErrInvalidArgument,
-		strings.Repeat("0", 40): ErrNotFound, blob: ErrNotFound} {
+		head + "^": ErrInvalidArgument, strings.ToUpper(head): ErrInvalidArgument, strings.Repeat("0", 40): ErrNotFound, blob: ErrNotFound} {
 		if _, err := f.h.store.Commit(t.Context(), CompareCommitRequest{ProjectID: f.id, Path: f.path, SHA: sha}); !errors.Is(err, want) {
 			t.Errorf("%q: %v", sha, err)
 		}
