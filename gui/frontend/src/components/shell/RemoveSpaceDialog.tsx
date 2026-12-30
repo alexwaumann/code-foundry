@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useDrawnValue } from "@/lib/dialogDrawn";
 import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { removeSpace } from "@/shell/spaceActions";
 import { defaultRemoveTarget, threadsOfSpace, type RemoveChoice } from "@/shell/spaces";
@@ -22,18 +23,19 @@ const plural = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : 
 
 /** The question's body: what closes, and what happens to the threads. */
 function Body({ spaceId }: { spaceId: string }) {
-  const order = useLayoutStore((s) => s.spaceOrder);
-  const spaces = useLayoutStore((s) => s.spaces);
-  const tabs = useLayoutStore((s) => Object.values(s.panes).reduce((n, p) => (p.spaceId === spaceId ? n + p.tabIds.length : n), 0));
+  const [busy, setBusy] = useState(false);
+  // Removing changes all of these at once: the question stays as it was asked until it has gone.
+  const order = useDrawnValue(useLayoutStore((s) => s.spaceOrder), busy);
+  const spaces = useDrawnValue(useLayoutStore((s) => s.spaces), busy);
+  const tabs = useDrawnValue(useLayoutStore((s) => Object.values(s.panes).reduce((n, p) => (p.spaceId === spaceId ? n + p.tabIds.length : n), 0)), busy);
   const own = useThreadsStore(ownThreads);
-  const threads = useLayoutStore((s) => threadsOfSpace(own ? own.split("\n") : [], spaceId, s).length);
+  const threads = useDrawnValue(useLayoutStore((s) => threadsOfSpace(own ? own.split("\n") : [], spaceId, s).length), busy);
   const others = order.filter((id) => id !== spaceId);
   // A caller's ask may say where the threads go, or to archive them (stores/removeSpaceDialog).
   const given = useRemoveSpaceDialogStore((s) => s.given);
   const asked = useRemoveSpaceDialogStore((s) => s.asked);
   const [kind, setKind] = useState<RemoveChoice["kind"]>(given.archive ? "archive" : "move");
   const [to, setTo] = useState(() => (given.to && order.includes(given.to) && given.to !== spaceId ? given.to : defaultRemoveTarget(order, spaceId)));
-  const [busy, setBusy] = useState(false);
   const choice: RemoveChoice = kind === "archive" ? { kind } : { kind, to };
   const ready = !busy && (threads === 0 || kind === "archive" || others.includes(to));
   return (
@@ -117,7 +119,9 @@ function Body({ spaceId }: { spaceId: string }) {
 export function RemoveSpaceDialog() {
   const spaceId = useRemoveSpaceDialogStore((s) => s.spaceId);
   const seq = useRemoveSpaceDialogStore((s) => s.seq);
-  const name = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
+  // Its name until the dialog has gone: the space is removed before the dialog closes.
+  const live = useLayoutStore((s) => s.spaces[spaceId]?.name ?? "");
+  const name = useDrawnValue(live, live === "");
   // Opened from a menu or the palette, not a trigger: closing hands the keyboard back (shell/keyboardReturn.ts).
   const { remember, onCloseAutoFocus } = useKeyboardReturn();
   return (
