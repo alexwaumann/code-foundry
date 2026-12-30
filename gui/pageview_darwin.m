@@ -219,9 +219,33 @@ NSView *cfPageHit(NSView *page, NSView *hit, BOOL fullscreen, Class overlay) {
     return hit;
 }
 
+static NSView *cfShellOf(NSWindow *win);
+
+// Whether view, asked to take the keyboard, takes it. A page under a layer of the app's (a dialog,
+// the palette: its layout says blocked) does not by itself: a focus() in its document makes WebKit
+// make it first responder, and the keys meant for the layer went to the page under it. A menu in the
+// page does that as it closes, giving its button the focus back a moment after its item opened one of
+// the app's dialogs. AppKit has had the view that had the keyboard resign by then: once AppKit is
+// done, the keyboard goes to back's view (the shell), unless something took it meanwhile. The shell
+// gives the page the keyboard back once nothing blocks it (`return`).
+BOOL cfMayTakeKeyboard(NSView *view, BOOL blocked, NSView *(*back)(NSWindow *)) {
+    if (!blocked) return YES;
+    NSWindow *win = view.window;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!win || (win.firstResponder != win && win.firstResponder != nil)) return;
+        NSView *to = back(win);
+        if (to) [win makeFirstResponder:to];
+    });
+    return NO;
+}
+
 @implementation CFPageView
 - (NSView *)hitTest:(NSPoint)point {
     return cfPageHit(self, [super hitTest:point], self.fullscreenState != WKFullscreenStateNotInFullscreen, cfImageAnalysisOverlay());
+}
+
+- (BOOL)becomeFirstResponder {
+    return cfMayTakeKeyboard(self, self.blocked, cfShellOf) && [super becomeFirstResponder];
 }
 
 // The keyboard went from the page to something else in the window: the page hears that it lost it to
@@ -942,6 +966,8 @@ static CFPageRouter *routerFor(NSWindow *win) {
     }
     return nil;
 }
+
+static NSView *cfShellOf(NSWindow *win) { return routerFor(win).shell; }
 
 static void tellMissing(WKWebView *view, NSString *url) {
     [routerFor(view.window) tellShell:(CFPageView *)view packet:@{@"type":@"missing", @"url":url}];
