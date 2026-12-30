@@ -149,6 +149,11 @@ export function withdrawConfirm(req: ConfirmRequest): void {
   if (useConfirmStore.getState().pending?.asked === req) answerConfirm(false);
 }
 
+/** Whether the dialog shows the guarded request now, rather than keeping it waiting its turn. */
+export function confirmShown(req: ConfirmRequest): boolean {
+  return useConfirmStore.getState().pending?.asked === req;
+}
+
 /** How a three-way prompt was answered: its confirm button, its alternate one, or dismissed. */
 export type ConfirmChoice = "confirm" | "alternate" | "cancel";
 

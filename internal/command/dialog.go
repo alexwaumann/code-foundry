@@ -19,7 +19,8 @@ import (
 // (internal/windowdialog), which shows the dialog and answers in one of two ways: it runs the
 // command itself with the dialog's id (dialogArg, windowArg), whose result is the answer, or it
 // says what the dialog made or that the user closed it (dialog.answered). The caller waits for
-// that, except the window itself and a thread, which nobody makes wait for the user.
+// that as long as the user takes, except the window itself and a thread, which nobody makes wait
+// for the user. A caller that goes first closes the dialog (ViewDialogClose).
 
 // AppDialog is a command's dialog in the app, which `ask` opens (Command.Dialog).
 type AppDialog struct {
@@ -42,13 +43,9 @@ type AppDialog struct {
 	Resolve func(ctx context.Context, params map[string]string, value string) (Result, error)
 	// Guarded: what the user picks there is a thread that the page that asks could not name
 	// itself, so the page has to be the one that asked, the same, at the user's answer
-	// (DialogCaller.Still). When that page goes (DialogCaller.Gone) or the wait ends, its caller
-	// hears it and the window's place is free for the next ask. A dialog with a field (Typed)
-	// stays then, so that the user keeps what they typed, and its answer is refused; one without
-	// closes. Either way an answer that comes after is refused, a restart's too.
+	// (DialogCaller.Still): one that changed closes the dialog, and nothing runs. An answer that
+	// comes after the dialog ended is refused, a restart's too.
 	Guarded bool
-	// Typed: the dialog that these params open has a field that the user types into.
-	Typed func(params map[string]string) bool
 	// Pick: the dialog is the command's picker, which `pick` opens in place of `ask`: the user
 	// picks one thing there, which opens nothing, and the window names it (dialog.answered done),
 	// which Resolve turns into the answer from the daemon's own records.
@@ -56,22 +53,33 @@ type AppDialog struct {
 }
 
 // DialogCaller is the page that a call with ask comes from, as the window's page act puts it in
-// the call's context (WithDialogCaller): who it is, and for a Guarded dialog whether it is
-// still there and the same.
+// the call's context (WithDialogCaller): who it is, whether it is still there, and for a Guarded
+// dialog whether it is the same.
 type DialogCaller struct {
 	// Name is who asks, as the dialog says it: a plugin's name, or a page's.
 	Name string
-	// Gone ends when the page is no longer there to hear the answer.
+	// Page is an HTML page's file name, which the app names when the page goes: "" for a plugin.
+	Page string
+	// Gone ends when the page is no longer there to hear the answer: its dialog closes then.
 	Gone <-chan struct{}
 	// Still checks again, as the user answers, that the page is the one that asked: its trust,
 	// its document or mounted version and its thread. It reads them then.
 	Still func() error
 }
 
-// guard is what checks the page of a Guarded dialog that is open, by the dialog's id.
-type guard struct {
-	still func() error
-	typed bool
+// said is what the app tells the user when the caller's dialog closes because the caller went
+// (or changed), while the user had it open: "" for a caller with no name, the user's own
+// terminal, whose end is the user's own act.
+func (c DialogCaller) said(changed bool) string {
+	switch {
+	case c.Page != "" && changed:
+		return c.Page + " changed, so its question closed."
+	case c.Page != "":
+		return c.Page + " closed, so its question closed."
+	case c.Name != "":
+		return c.Name + " stopped, so its question closed."
+	}
+	return ""
 }
 
 type dialogCallerKey struct{}
@@ -105,6 +113,9 @@ type AppDialogs struct {
 	// AckWait is how long a thread's ask waits for the window to say that it showed the dialog.
 	// Zero: threadAckWait.
 	AckWait time.Duration
+	// Work is how long a caller waits for the work that the user started in a dialog before it
+	// hears that the work goes on (pageapi.Running). Zero: the command's own (dialogWork).
+	Work time.Duration
 }
 
 // DialogAnswer is how a dialog ended, in its window's answer: the result of the run of its
@@ -130,7 +141,6 @@ var DialogWords = windowdialog.Words{
 	NoWindow: "no app window is open to show the dialog",
 	Busy:     "the window in front shows a dialog for a caller already",
 	Gone:     "the window closed before the dialog was answered",
-	Timeout:  "the dialog was not answered in time",
 	Running:  "what the user started in the dialog was still running",
 	NotAsked: "no dialog of the app waits for that answer",
 }
@@ -144,7 +154,9 @@ const dialogAck = "ack"
 const threadAckWait = 10 * time.Second
 
 // ViewDialogClose is the ShowView that closes the dialog "id" in the "window": its caller went
-// before the user started anything there.
+// before the user started anything there. "said", when it is set, is what the window tells the
+// user then, if it showed the dialog: "Release Notes stopped, so its question closed." A page's
+// question that ends so is closed the same way (api.Page.WithWindows).
 const ViewDialogClose = "dialog.close"
 
 // dialogArg and windowArg are on the window's own run of a command from its dialog: the dialog's
@@ -267,7 +279,7 @@ func (r *Registry) ackDialog(ctx context.Context, c Command, params map[string]s
 	defer cancel()
 	var shown string
 	params[dialogAck] = "true"
-	ans, err := d.Waits.AskFor(ctx, c.Name, func(id, window string) {
+	ans, err := d.Waits.AskFor(ctx, c.Name, 0, func(id, window string) {
 		shown = id
 		params["id"], params["window"] = id, window
 		d.Emitter.Emit(showViewIntent(dlg.View, params))
@@ -311,63 +323,57 @@ func busyError(dlg *AppDialog) error {
 	return Failed(pageapi.Errorf(pageapi.TooMany, "the user has %s open already, which the app leaves as it is: ask again once they are done with it", dlg.Name))
 }
 
-// waitDialog has the window in front show c's dialog and waits for the user there.
+// waitDialog has the window in front show c's dialog and waits for the user there, as long as
+// they take. A caller that goes first closes it.
 func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, params map[string]string) (Result, error) {
 	d, dlg := r.appDialogs(), c.Dialog
 	if d.Waits == nil || d.Emitter == nil {
 		return Result{}, dialogError(dlg, windowdialog.ErrNoWindow)
 	}
 	caller := dialogCallerOf(ctx)
-	if dlg.Guarded {
-		if caller.Name != "" {
-			params["caller"] = caller.Name
-		}
-		// The page that goes ends the wait, and its dialog closes below.
-		var stop context.CancelFunc
-		ctx, stop = context.WithCancel(ctx)
-		defer stop()
-		if caller.Gone != nil {
-			go func() {
-				select {
-				case <-caller.Gone:
-					stop()
-				case <-ctx.Done():
-				}
-			}()
-		}
+	if dlg.Guarded && caller.Name != "" {
+		params["caller"] = caller.Name
+	}
+	// The page that goes ends the wait, and its dialog closes below.
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	if caller.Gone != nil {
+		go func() {
+			select {
+			case <-caller.Gone:
+				stop()
+			case <-ctx.Done():
+			}
+		}()
 	}
 	var shown, in string
-	ans, err := d.Waits.AskFor(ctx, c.Name, func(id, window string) {
+	ans, err := d.Waits.AskFor(ctx, c.Name, cmp.Or(d.Work, dialogWork(c)), func(id, window string) {
 		shown, in = id, window
 		params["id"], params["window"] = id, window
 		if dlg.Guarded && caller.Still != nil {
-			r.guards.Store(id, guard{still: caller.Still, typed: dlg.typed(params)})
+			r.guards.Store(id, caller)
 		}
 		d.Emitter.Emit(showViewIntent(dlg.View, params))
 	})
 	if shown != "" {
 		defer r.guards.Delete(shown)
 	}
-	// closeShown ends the dialog for its caller, unless the user started its work there (ok false).
-	closeShown := func() (ok bool) {
-		ok = d.Waits.Close(shown)
-		// A Guarded dialog with a field stays on the window, which no longer waits for it.
-		if ok && !(dlg.Guarded && dlg.typed(params)) {
-			d.Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": shown, "window": in}))
-		}
-		return ok
-	}
 	if ctx.Err() != nil && shown != "" {
-		// The user's own terminal that gives up closes what it opened, unless the user started its
-		// work there. A page's dialog stays: the user is at it, and finishes it for the app. A
-		// Guarded one ends, since nobody may answer it for a page that went.
-		closed := false
-		if uctx.ByUser() || dlg.Guarded {
-			closed = closeShown()
+		// The caller went or gave up before the user answered: the dialog closes, unless the user
+		// started its work there, which goes on. The window says why when the page or the plugin
+		// that asked went (Gone); not when the window gave the call up itself, as when the user
+		// closed the page's tab, nor for the user's own terminal.
+		gone := caller.Gone != nil && chanClosed(caller.Gone)
+		closed := d.Waits.Close(shown)
+		if closed {
+			said := ""
+			if gone {
+				said = caller.said(false)
+			}
+			d.Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": shown, "window": in, "said": said}))
 		}
-		if dlg.Guarded && caller.Gone != nil && chanClosed(caller.Gone) {
+		if gone {
 			if !closed {
-				// The user's run passed the page's check before it went, and goes on.
 				return Result{}, Failed(pageapi.Errorf(pageapi.Running,
 					"the page that asked for %s has gone, and what the user started there goes on: %s shows it once it is done", dlg.Name, dlg.Shows))
 			}
@@ -375,13 +381,7 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 		}
 		return Result{}, err
 	}
-	if err != nil && shown != "" && dlg.Guarded {
-		// Past its wait too: an answer then would run with no page left to check it against.
-		closeShown()
-	}
 	switch {
-	case err != nil && dlg.Guarded && errors.Is(err, windowdialog.ErrTimeout):
-		return Result{}, guardedTimeout(dlg, params)
 	case err != nil:
 		return Result{}, dialogError(dlg, err)
 	case ans.Cancelled && ans.Value.LastRefusal != "":
@@ -403,19 +403,13 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	return Result{}, couldNotShow(dlg, "")
 }
 
-// guardedTimeout is a Guarded dialog that the user did not answer in time, which closeShown ended:
-// unlike another dialog's, it is not left open for them to finish.
-func guardedTimeout(dlg *AppDialog, params map[string]string) error {
-	if dlg.typed(params) {
-		return Failed(pageapi.Errorf(pageapi.Timeout, "the user did not answer %s within %v: it stays open with what they typed, and an answer there no longer runs",
-			dlg.Name, pageapi.UserWait))
+// dialogWork is how long the caller of c's dialog waits for the work that the user starts there,
+// before it hears that the work goes on: what a page's call of c takes.
+func dialogWork(c Command) time.Duration {
+	if c.Page != nil && c.Page.Takes > 0 {
+		return c.Page.Takes
 	}
-	return Failed(pageapi.Errorf(pageapi.Timeout, "the user did not answer %s within %v: it closed, and nothing ran", dlg.Name, pageapi.UserWait))
-}
-
-// typed reports whether the dialog that params open has a field.
-func (dlg *AppDialog) typed(params map[string]string) bool {
-	return dlg.Typed != nil && dlg.Typed(params)
+	return pageapi.CallTime
 }
 
 // pageGone is the refusal of an answer to a Guarded dialog whose page went or changed, or that
@@ -445,12 +439,9 @@ func dialogError(dlg *AppDialog, err error) error {
 		return Failed(pageapi.Errorf(pageapi.TooMany, "the window in front shows %s for a caller already, which the user answers first", dlg.Name))
 	case errors.Is(err, windowdialog.ErrGone):
 		return Failed(pageapi.Errorf(pageapi.Unavailable, "the window closed before the user answered %s", dlg.Name))
-	case errors.Is(err, windowdialog.ErrTimeout):
-		return Failed(pageapi.Errorf(pageapi.Timeout, "the user did not answer %s within %v: it stays open for them, and %s shows what they do there",
-			dlg.Name, pageapi.UserWait, dlg.Shows))
 	case errors.Is(err, windowdialog.ErrRunning):
-		return Failed(pageapi.Errorf(pageapi.Running, "what the user started in %s goes on past %v: %s shows it once it is done",
-			dlg.Name, pageapi.UserWait, dlg.Shows))
+		return Failed(pageapi.Errorf(pageapi.Running, "what the user started in %s is still running, and goes on: %s shows it once it is done",
+			dlg.Name, dlg.Shows))
 	}
 	return err
 }
@@ -497,10 +488,10 @@ func givenParams(args Args, params map[string]string, names ...string) map[strin
 // fromDialog is the window's run of c from the dialog that a caller waits for, which answers
 // that caller once it ran: ok false for any other run. Only the window's own credential gives
 // those arguments (ForWindow). An id that is open for another command or in another window is
-// refused. An id that the daemon does not know, because it restarted, pruned the window's dialogs
-// on a reconnect or let a dialog left past its time go, is an ordinary run: nobody waits for it,
-// and refusing it would lose what the user typed, since every retry would fail the same way. A
-// Guarded dialog's is refused all the same: its page may have gone, and it has no typed text.
+// refused. An id that the daemon does not know, because it restarted or pruned the window's
+// dialogs on a reconnect, is an ordinary run: nobody waits for it, and refusing it would lose what
+// the user typed, since every retry would fail the same way. A Guarded dialog's is refused all
+// the same: its page may have gone.
 func (r *Registry) fromDialog(c Command, args Args) (id, window string, ok bool, err error) {
 	if c.Dialog == nil || c.Dialog.Resolve != nil || !args.Given(dialogArg.Name) && !args.Given(windowArg.Name) {
 		return "", "", false, nil
@@ -549,22 +540,20 @@ func (r *Registry) runFromDialog(ctx context.Context, c Command, eff Context, ar
 
 // stillThere checks the page that waits for the Guarded dialog id at the user's answer: a run of
 // its command, or what the user made or picked there. One that went or changed ends the dialog
-// with the refusal, which its caller hears too. One with a field stays on the window with the
-// error, which keeps what the user typed; one without closes.
+// with the refusal, which its caller hears too, and the dialog closes with a word to the user.
 func (r *Registry) stillThere(dlg *AppDialog, id, window string) error {
 	g, ok := r.guards.Load(id)
 	if !ok {
 		return nil
 	}
-	err := g.(guard).still()
+	caller := g.(DialogCaller)
+	err := caller.Still()
 	if err == nil {
 		return nil
 	}
 	err = pageGone(dlg, err)
 	_ = r.appDialogs().Waits.Answered(id, window, windowdialog.Answer[DialogAnswer]{Value: DialogAnswer{Refused: err}})
-	if !g.(guard).typed {
-		r.appDialogs().Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window}))
-	}
+	r.appDialogs().Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": id, "window": window, "said": caller.said(true)}))
 	return err
 }
 
@@ -642,15 +631,9 @@ func (r *Registry) dialogAnswered() Command {
 
 // withDialogArgs is c with the arguments of a run from its dialog, for a command whose dialog
 // ends with one (AppDialog.Resolve nil).
-// A page's call that opens it waits for the user as long as the dialog does.
 func withDialogArgs(c Command) Command {
 	if c.Dialog == nil {
 		return c
-	}
-	if c.Page != nil && c.Page.Takes < pageapi.UserWait+pageapi.CallTime {
-		page := *c.Page
-		page.Takes = pageapi.UserWait + pageapi.CallTime
-		c.Page = &page
 	}
 	if c.Dialog.Resolve == nil {
 		c.Args = append(append([]ArgSpec(nil), c.Args...), dialogArg, windowArg)

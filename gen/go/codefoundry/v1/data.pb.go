@@ -263,10 +263,8 @@ type PageQuestion struct {
 	Message string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
 	// The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
 	// a warning.
-	Label string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
-	Tone  string `protobuf:"bytes,6,opt,name=tone,proto3" json:"tone,omitempty"`
-	// When the question ends unanswered, as a no: the window takes its dialog down by then.
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Label         string `protobuf:"bytes,5,opt,name=label,proto3" json:"label,omitempty"`
+	Tone          string `protobuf:"bytes,6,opt,name=tone,proto3" json:"tone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -341,13 +339,6 @@ func (x *PageQuestion) GetTone() string {
 		return x.Tone
 	}
 	return ""
-}
-
-func (x *PageQuestion) GetExpiresAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return nil
 }
 
 type WatchDataRequest struct {
@@ -881,16 +872,15 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\abinding\x18\x02 \x01(\tR\abinding\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x15\n" +
-	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\xd9\x01\n" +
+	"\x06tab_id\x18\x04 \x01(\tR\x05tabId\"\xb0\x01\n" +
 	"\fPageQuestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12\x14\n" +
 	"\x05label\x18\x05 \x01(\tR\x05label\x12\x12\n" +
-	"\x04tone\x18\x06 \x01(\tR\x04tone\x129\n" +
-	"\n" +
-	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAtJ\x04\b\a\x10\bR\x06thread\"\x8a\x01\n" +
+	"\x04tone\x18\x06 \x01(\tR\x04toneJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\x06threadR\n" +
+	"expires_at\"\x8a\x01\n" +
 	"\x10WatchDataRequest\x12+\n" +
 	"\x04page\x18\x01 \x01(\v2\x17.codefoundry.v1.PageRefR\x04page\x12\x18\n" +
 	"\asession\x18\x02 \x01(\tR\asession\x12/\n" +
@@ -955,30 +945,29 @@ var file_codefoundry_v1_data_proto_goTypes = []any{
 	(*SettleDataResponse)(nil),    // 9: codefoundry.v1.SettleDataResponse
 	(*PageWatch)(nil),             // 10: codefoundry.v1.PageWatch
 	(*PageWatchValue)(nil),        // 11: codefoundry.v1.PageWatchValue
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(*StreamHeartbeat)(nil),       // 13: codefoundry.v1.StreamHeartbeat
+	(*StreamHeartbeat)(nil),       // 12: codefoundry.v1.StreamHeartbeat
+	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_data_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.PageRef.html:type_name -> codefoundry.v1.HtmlPageRef
 	2,  // 1: codefoundry.v1.PageRef.plugin:type_name -> codefoundry.v1.PluginPageRef
-	12, // 2: codefoundry.v1.PageQuestion.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: codefoundry.v1.WatchDataRequest.page:type_name -> codefoundry.v1.PageRef
-	10, // 4: codefoundry.v1.WatchDataRequest.start:type_name -> codefoundry.v1.PageWatch
-	11, // 5: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
-	13, // 6: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	10, // 7: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
-	12, // 8: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
-	4,  // 9: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
-	6,  // 10: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
-	8,  // 11: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
-	5,  // 12: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
-	7,  // 13: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
-	9,  // 14: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
-	12, // [12:15] is the sub-list for method output_type
-	9,  // [9:12] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	0,  // 2: codefoundry.v1.WatchDataRequest.page:type_name -> codefoundry.v1.PageRef
+	10, // 3: codefoundry.v1.WatchDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	11, // 4: codefoundry.v1.WatchDataResponse.values:type_name -> codefoundry.v1.PageWatchValue
+	12, // 5: codefoundry.v1.WatchDataResponse.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	10, // 6: codefoundry.v1.ChangeDataRequest.start:type_name -> codefoundry.v1.PageWatch
+	13, // 7: codefoundry.v1.SettleDataRequest.began:type_name -> google.protobuf.Timestamp
+	4,  // 8: codefoundry.v1.DataService.Watch:input_type -> codefoundry.v1.WatchDataRequest
+	6,  // 9: codefoundry.v1.DataService.Change:input_type -> codefoundry.v1.ChangeDataRequest
+	8,  // 10: codefoundry.v1.DataService.Settle:input_type -> codefoundry.v1.SettleDataRequest
+	5,  // 11: codefoundry.v1.DataService.Watch:output_type -> codefoundry.v1.WatchDataResponse
+	7,  // 12: codefoundry.v1.DataService.Change:output_type -> codefoundry.v1.ChangeDataResponse
+	9,  // 13: codefoundry.v1.DataService.Settle:output_type -> codefoundry.v1.SettleDataResponse
+	11, // [11:14] is the sub-list for method output_type
+	8,  // [8:11] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_data_proto_init() }

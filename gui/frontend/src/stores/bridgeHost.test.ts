@@ -4,11 +4,13 @@ import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
+import { currentClientId } from "@/api/events";
 import type { PageActView, PageAskView } from "@/api/pageAct";
 import type { PageSight } from "@/components/plugin/pageGesture";
 import type { ThreadView } from "@/api/threads";
 import { NOT_TRUSTED } from "@/lib/bridge";
 import * as notices from "@/lib/notify";
+import { closeAsked } from "./askedDialog";
 import { answerConfirm, registerConfirmPresenter, requestConfirm, useConfirmStore } from "./confirm";
 import { useHealthStore } from "./health";
 import { useThreadsStore } from "./threads";
@@ -67,9 +69,9 @@ const commands = [
 
 /** What the daemon answers when the act ran. */
 const done = (message = "ok", resultJson = ""): PageActView => ({ asked: null, message, resultJson, exitCode: 0 });
-/** A question of the daemon's, which it lets go of in two minutes. */
+/** A question of the daemon's, which waits for the user's answer. */
 const question = (id = "pq-1", over: Partial<PageAskView> = {}): PageAskView =>
-  ({ id, caller: "Page \"page.html\"", title: "Remove Note", message: "Remove the note? It has 3 lines.", label: "", tone: "", expiresAtMs: Date.now() + 120_000, ...over });
+  ({ id, caller: "Page \"page.html\"", title: "Remove Note", message: "Remove the note? It has 3 lines.", label: "", tone: "", ...over });
 /** The daemon asks before each act unless the page said yes, runs it on a yes and lets it go on a no. */
 function asking(result: PageActView = done("removed")) {
   let n = 0;
@@ -277,15 +279,35 @@ describe("bridge host", () => {
     });
   });
 
-  it("takes the question down when the daemon lets it go, and says nobody answered", async () => {
-    acts.act.mockResolvedValue({ asked: question("pq-1", { expiresAtMs: Date.now() + 50 }) });
+  it("keeps the question however long the user takes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    asking();
     const { h, posts } = host();
     h.receive(run("a", "plugin.demo.remove"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "timeout", error: "the user did not answer in time" } });
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(useConfirmStore.getState().pending).not.toBeNull();
+    answerConfirm(true);
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: true } });
+    });
+    vi.useRealTimers();
+  });
+
+  it("takes the question down when the daemon ends it as the page goes, and says why", async () => {
+    asking();
+    const { h, posts } = host();
+    h.receive(run("a", "plugin.demo.remove"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    closeAsked({ id: "pq-1", window: currentClientId(), said: "page.html is no longer trusted, so its question closed." });
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "unavailable", error: "page.html is no longer trusted, so its question closed." } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(answersGiven()).toEqual([["pq-1", false]]);
   });
 
   it("takes the question down when the daemon goes before the user answers, and says nothing ran", async () => {
@@ -1176,7 +1198,7 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: true, data: { number: 7 }, message: "Closed" } }]);
     });
-    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true, threadId: "t-1", before: expect.any(Function) as unknown }]);
+    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true, threadId: "t-1", before: expect.any(Function) as unknown, answered: expect.any(Function) as unknown }]);
   });
 
   it("hands an action that succeeded, and only that, to the app's notice for saved files, when the page has a thread", async () => {
@@ -1211,7 +1233,41 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
     });
-    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false, threadId: "t-1", before: expect.any(Function) as unknown });
+    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false, threadId: "t-1", before: expect.any(Function) as unknown, answered: expect.any(Function) as unknown });
+  });
+
+  // The user answers the page's ask or pick in the app's own dialog or picker, so they are not in
+  // the frame when the page follows up on it: for 5 s after their answer it may, as after a click.
+  it.each([
+    ["picked", () => Promise.resolve({ ok: true, data: { thread: { id: "s-1" } } }), true],
+    ["started work that runs on", () => Promise.resolve({ ok: false, code: "running", error: "still running" }), true],
+    ["closed the picker", () => Promise.resolve({ ok: false, code: "declined", error: "the user closed it" }), false],
+    ["saw it end", () => Promise.resolve({ ok: false, code: "unavailable", error: "the page went" }), false],
+  ])("lets the page act on for 5 s after the user %s, though they are not in the frame", async (_name, ends, renews) => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      actions.run.mockImplementationOnce(() => ends());
+      const { h, posts, attention } = host();
+      h.receive({ ...invoke("a", "thread.goto"), pick: true });
+      await vi.waitFor(() => {
+        expect(posts.map((p) => p.id)).toEqual(["a"]);
+      });
+      attention.present = false;
+      actions.run.mockImplementation(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: "Posted", data: null }, signal));
+      h.receive(invoke("b", "notification.post", { title: "Picked" }));
+      await vi.waitFor(() => {
+        expect(posts.map((p) => p.id)).toEqual(["a", "b"]);
+      });
+      expect(okOf(posts[1] ?? {})).toBe(renews);
+      if (!renews) return;
+      vi.advanceTimersByTime(5000);
+      h.receive(invoke("c", "notification.post", { title: "Picked" }));
+      await vi.waitFor(() => {
+        expect(posts[2]).toMatchObject({ id: "c", result: { ok: false, code: "gesture" } });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {

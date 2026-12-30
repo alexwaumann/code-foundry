@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -14,24 +15,28 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// How long a page's question waits for the user, and how often a page may ask. A question of an
-// HTML page that ends without a yes (a no, or no answer in time, or the page gone) holds the
-// page's next one back pageAskGap, and pageAskNoes of them in a minute until the oldest is a
-// minute old. A yes holds nothing back. A plugin's page has no such wait (pageAsker.pressed).
+// How often a page may ask. A question of an HTML page that ends without a yes (a no, or the page
+// gone) holds the page's next one back pageAskGap, and pageAskNoes of them in a minute until the
+// oldest is a minute old. A yes holds nothing back. A plugin's page has no such wait
+// (pageAsker.pressed).
 const (
-	pageAskTime = 2 * time.Minute
 	pageAskGap  = 5 * time.Second
 	pageAskNoes = 3
 )
 
 // pageAsks are the questions that pages' acts wait on (CommandService.Invoke with a page and a
-// gesture), each until the window's answer. They are kept in memory only: a page does not
-// outlive the daemon, nor its question the page. Only the window's credential names a page, so
-// nothing else can answer one, and nothing lists them.
+// gesture), each until the window's answer, however long the user takes. They are kept in memory
+// only: a page does not outlive the daemon, nor its question the page or the window that shows
+// it. Only the window's credential names a page, so nothing else can answer one, and nothing
+// lists them.
 type pageAsks struct {
 	now func() time.Time
-	// after calls f after d unless the stop it returns is called first (time.AfterFunc).
-	after func(d time.Duration, f func()) (stop func() bool)
+	// windows are the windows open now, the ones that may show a question (Clients.Front). Nil:
+	// not known, and a question ends only with its page.
+	windows func() []string
+	// closed tells window that the daemon ended its question id unanswered because its page went,
+	// with what the app says of it there (ShowView dialog.close). Nil: nobody is told.
+	closed func(id, window, said string)
 
 	mu    sync.Mutex
 	asks  map[string]*pageAsk
@@ -49,21 +54,31 @@ type pageAsker struct {
 	pressed bool
 }
 
+// askFrom is where a question comes from, and what ends it unanswered.
+type askFrom struct {
+	// by is the page that asked it: for an HTML page its count is the resolved path's, the same in
+	// each of its tabs, and who also names the document. A plugin's page counts by its mount.
+	by pageAsker
+	// window is the one that shows the question (InvokeCommandRequest.window), "" for one not
+	// named: that question ends when no window is open.
+	window string
+	// gone end the question as a no: the page's trust, its held view, its mount.
+	gone []context.Context
+	// said is what the app tells the user when gone ends the question while its dialog is up:
+	// "Release Notes stopped, so its question closed."
+	said func() string
+}
+
 // pageAsk is one question of a page.
 type pageAsk struct {
 	id string
-	// by is the page that asked it: for an HTML page its count is the resolved path's, the same in
-	// each of its tabs, and who also names the document. A plugin's page counts by its mount.
-	by      pageAsker
-	expires time.Time
+	askFrom
 	// yes runs what the user was asked about and no tells that they did not want it. end lets go
 	// of what the question held, after either.
 	yes func(context.Context) (pageStep, error)
 	no  func()
 	end func()
-	// gone end the question as a no: the page's trust, its held view, its mount.
-	gone []context.Context
-	// stop the timer and the watches of gone.
+	// stop the watches of gone.
 	stop []func() bool
 }
 
@@ -87,40 +102,70 @@ type pageStep struct {
 }
 
 func newPageAsks() *pageAsks {
-	return &pageAsks{now: time.Now, after: func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }}
+	return &pageAsks{now: time.Now}
 }
 
-// open puts the question q of page before the user. afterYes: the user said yes to it a moment
+// errAskWindowGone is a question whose window closed before it opened: nobody would see it.
+var errAskWindowGone = connect.NewError(connect.CodeUnavailable, errors.New("the window that showed the page closed before its question opened"))
+
+// open puts the question q of a page before the user. afterYes: the user said yes to it a moment
 // ago, and what it was about has changed since, so that it is asked again however soon.
-func (s *pageAsks) open(by pageAsker, afterYes bool, q pageStep, end func(), gone ...context.Context) (string, time.Time, error) {
+func (s *pageAsks) open(from askFrom, afterYes bool, q pageStep, end func()) (string, error) {
 	s.mu.Lock()
 	now := s.now()
-	c := s.countLocked(by.page, now)
+	c := s.countLocked(from.by.page, now)
 	if c.open != "" {
 		s.mu.Unlock()
-		return "", time.Time{}, asksTooOften("this page already has a question open; wait for the answer")
+		return "", asksTooOften("this page already has a question open; wait for the answer")
 	}
 	if wait := c.wait(now); wait > 0 && !afterYes {
 		s.mu.Unlock()
-		return "", time.Time{}, asksTooOften(fmt.Sprintf("this page is asking too often; ask again in %d s", int((wait+time.Second-1)/time.Second)))
+		return "", asksTooOften(fmt.Sprintf("this page is asking too often; ask again in %d s", int((wait+time.Second-1)/time.Second)))
 	}
-	// It ends with what it would run: a mounted page lets go of its bound yes in time of its own.
-	expires := now.Add(pageAskTime)
-	if e := q.question.Expires; !e.IsZero() && e.Before(expires) {
-		expires = e
+	if !s.shownLocked(from.window) {
+		s.mu.Unlock()
+		return "", errAskWindowGone
 	}
-	a := &pageAsk{id: "pq-" + rand.Text(), by: by, expires: expires, yes: q.yes, no: q.no, end: end, gone: gone}
+	a := &pageAsk{id: "pq-" + rand.Text(), askFrom: from, yes: q.yes, no: q.no, end: end}
 	c.open = a.id
 	if s.asks == nil {
 		s.asks = map[string]*pageAsk{}
 	}
 	s.asks[a.id] = a
-	a.stop = append(a.stop, s.after(expires.Sub(now), func() { s.withdraw(a.id) }))
-	for _, g := range gone {
-		a.stop = append(a.stop, context.AfterFunc(g, func() { s.withdraw(a.id) }))
+	for _, g := range from.gone {
+		a.stop = append(a.stop, context.AfterFunc(g, func() { s.withdraw(a.id, true) }))
 	}
 	s.mu.Unlock()
-	return a.id, a.expires, nil
+	return a.id, nil
+}
+
+// shownLocked reports whether window is open to show a question: any window for "". Callers hold
+// s.mu.
+func (s *pageAsks) shownLocked(window string) bool {
+	if s.windows == nil {
+		return true
+	}
+	open := s.windows()
+	if window == "" {
+		return len(open) > 0
+	}
+	return slices.Contains(open, window)
+}
+
+// prune ends the questions whose window went, as a no: no other window shows them. The windows
+// call it as they come and go (Clients.OnChange).
+func (s *pageAsks) prune() {
+	s.mu.Lock()
+	var gone []string
+	for id, a := range s.asks {
+		if !s.shownLocked(a.window) {
+			gone = append(gone, id)
+		}
+	}
+	s.mu.Unlock()
+	for _, id := range gone {
+		s.withdraw(id, false)
+	}
 }
 
 // take is question id for its answer, once: who must be the page that asked it. allow is the
@@ -143,8 +188,9 @@ func (a *pageAsk) declined() {
 	a.end()
 }
 
-// withdraw ends question id unanswered, as a no: it was not answered in time, or the page went.
-func (s *pageAsks) withdraw(id string) {
+// withdraw ends question id unanswered, as a no: its page went (tell: the window hears why), or
+// its window did.
+func (s *pageAsks) withdraw(id string, tell bool) {
 	s.mu.Lock()
 	a := s.asks[id]
 	if a == nil {
@@ -152,7 +198,15 @@ func (s *pageAsks) withdraw(id string) {
 		return
 	}
 	s.closeLocked(a, true)
+	closed := s.closed
 	s.mu.Unlock()
+	if tell && closed != nil {
+		said := ""
+		if a.said != nil {
+			said = a.said()
+		}
+		closed(a.id, a.window, said)
+	}
 	a.declined()
 }
 

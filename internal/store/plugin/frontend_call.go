@@ -211,7 +211,8 @@ func (g pageCaller) call(req FrontendCall) pageCall {
 
 // callLimit is how long a page's call of op may take, the relay's and the run of its action
 // alike (PageAction.Run), so that the two cannot differ: Options.CallTime, or what the operation
-// declares that it takes, so that the command's own limits end it first.
+// declares that it takes, so that the command's own limits end it first. A call with ask or pick
+// has none: it waits for the user in the app's dialog as long as they take.
 func (m *Manager) callLimit(op pageapi.Operation) time.Duration {
 	if t := op.Takes(); t > 0 {
 		return t
@@ -240,7 +241,12 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{}, notRunIfStale(req, err)
 	}
 	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.op
-	ctx, cancel := context.WithTimeout(ctx, m.callLimit(spec))
+	var cancel context.CancelFunc
+	if req.Ask || req.Pick {
+		ctx, cancel = context.WithCancel(ctx)
+	} else {
+		ctx, cancel = context.WithTimeout(ctx, m.callLimit(spec))
+	}
 	defer cancel()
 	select {
 	case <-pg.done:
@@ -293,7 +299,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if !req.Interactive {
 		return actHeadless(ctx, a, uctx, act)
 	}
-	act, finish, err := pg.actions.begin(req, act, m.opts.Now())
+	act, finish, err := pg.actions.begin(req, act)
 	if err != nil {
 		return FrontendResult{}, err
 	}

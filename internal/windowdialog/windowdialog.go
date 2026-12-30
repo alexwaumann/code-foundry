@@ -31,11 +31,8 @@ var (
 	ErrBusy = errors.New("the window in front shows that dialog already")
 	// ErrGone is a dialog whose window closed, or lost the daemon, before it answered.
 	ErrGone = errors.New("the window closed before the dialog was answered")
-	// ErrTimeout is a dialog that nobody answered within the wait. The window still shows it,
-	// for the user, who may still finish it.
-	ErrTimeout = errors.New("the dialog was not answered in time")
 	// ErrRunning is a dialog whose work the user started, and which had not ended within the
-	// wait: it goes on in the window.
+	// time that work takes: it goes on in the window.
 	ErrRunning = errors.New("what the user started in the dialog was still running")
 	// ErrNotAsked is an answer that no dialog waits for: it ended, or it was another window's.
 	ErrNotAsked = errors.New("no dialog waits for that answer")
@@ -44,12 +41,12 @@ var (
 // Words say the errors of a kind of dialog as its caller's user knows it, each in place of the
 // error of the same name.
 type Words struct {
-	NoWindow, Busy, Gone, Timeout, Running, NotAsked string
+	NoWindow, Busy, Gone, Running, NotAsked string
 }
 
 // Err is err in these words: the same error to errors.Is.
 func (w Words) Err(err error) error {
-	text := map[error]string{ErrNoWindow: w.NoWindow, ErrBusy: w.Busy, ErrGone: w.Gone, ErrTimeout: w.Timeout, ErrRunning: w.Running, ErrNotAsked: w.NotAsked}[err]
+	text := map[error]string{ErrNoWindow: w.NoWindow, ErrBusy: w.Busy, ErrGone: w.Gone, ErrRunning: w.Running, ErrNotAsked: w.NotAsked}[err]
 	if text == "" {
 		return err
 	}
@@ -82,45 +79,46 @@ type asked[T any] struct {
 	of     string
 	answer chan Answer[T]
 	gone   chan struct{}
-	// until is the end of the wait. left: the caller stopped waiting before it, and the window
-	// still shows the dialog, so it shows no other until the user answers, it goes, or until.
-	until time.Time
-	left  bool
-	// started: the work that the user asked for in the dialog runs (Started).
+	// left: the caller stopped waiting, and the window still shows the dialog, so it shows no
+	// other until the user answers it or the window goes.
+	left bool
+	// started: the work that the user asked for in the dialog runs (Started). work is how long it
+	// may take before its caller hears that it runs on (over), 0 for as long as it takes.
 	started bool
+	work    time.Duration
+	over    chan struct{}
+	timer   *time.Timer
 }
 
 // Dialogs are the dialogs of one kind that windows show for the daemon, whose answers have a
 // Value of type T. The zero value is not usable: New.
 type Dialogs[T any] struct {
 	windows Windows
-	wait    time.Duration
 	words   Words
-	now     func() time.Time
 
 	mu   sync.Mutex
 	byID map[string]*asked[T]
 }
 
-// New is Dialogs over the open windows, each of which waits for its answer at most wait. words
-// say its errors.
-func New[T any](w Windows, wait time.Duration, words Words) *Dialogs[T] {
-	return &Dialogs[T]{windows: w, wait: wait, words: words, now: time.Now, byID: map[string]*asked[T]{}}
+// New is Dialogs over the open windows. A dialog waits for the user as long as they take: until
+// they answer, the window goes, or the caller stops waiting. words say its errors.
+func New[T any](w Windows, words Words) *Dialogs[T] {
+	return &Dialogs[T]{windows: w, words: words, byID: map[string]*asked[T]{}}
 }
 
 // Ask has the window in front show a dialog, and waits for its answer: show tells that window,
-// with the dialog's id. It ends without one when ctx does, when the window goes (Prune), or
-// after the wait. ErrNoWindow and ErrBusy say that no dialog was shown. A dialog whose caller
-// stopped waiting stays on the window, which is busy until the user answers it, and that answer
-// writes nothing.
+// with the dialog's id. It ends without one when ctx does or when the window goes (Prune).
+// ErrNoWindow and ErrBusy say that no dialog was shown. A dialog whose caller stopped waiting
+// stays on the window, which is busy until the user answers it, and that answer writes nothing.
 func (d *Dialogs[T]) Ask(ctx context.Context, show func(id, window string)) (Answer[T], error) {
-	return d.AskFor(ctx, "", show)
+	return d.AskFor(ctx, "", 0, show)
 }
 
-// AskFor is Ask for a dialog of what of names, which Of tells whoever answers. Past the wait it
-// is ErrRunning once the user started what the dialog is for (Started), and ErrTimeout before:
-// either way the window still shows the dialog, which the caller has left.
-func (d *Dialogs[T]) AskFor(ctx context.Context, of string, show func(id, window string)) (Answer[T], error) {
+// AskFor is Ask for a dialog of what of names, which Of tells whoever answers. Once the user
+// started what the dialog is for (Started), the caller waits for that work up to work, and then
+// hears ErrRunning: the window still shows the dialog, which the caller has left. Zero work waits
+// for as long as it takes.
+func (d *Dialogs[T]) AskFor(ctx context.Context, of string, work time.Duration, show func(id, window string)) (Answer[T], error) {
 	d.mu.Lock()
 	front := d.windows.Front()
 	if len(front) == 0 {
@@ -128,32 +126,25 @@ func (d *Dialogs[T]) AskFor(ctx context.Context, of string, show func(id, window
 		return Answer[T]{}, d.words.Err(ErrNoWindow)
 	}
 	window := front[0]
-	now := d.now()
-	for id, a := range d.byID {
-		if a.left && now.After(a.until) {
-			delete(d.byID, id)
-		} else if a.window == window {
+	for _, a := range d.byID {
+		if a.window == window {
 			d.mu.Unlock()
 			return Answer[T]{}, d.words.Err(ErrBusy)
 		}
 	}
 	id := rand.Text()
-	a := &asked[T]{window: window, of: of, answer: make(chan Answer[T], 1), gone: make(chan struct{}), until: now.Add(d.wait)}
+	a := &asked[T]{window: window, of: of, answer: make(chan Answer[T], 1), gone: make(chan struct{}), work: work, over: make(chan struct{}, 1)}
 	d.byID[id] = a
 	d.mu.Unlock()
 	show(id, window)
-	timer := time.NewTimer(d.wait)
-	defer timer.Stop()
 	select {
 	case ans := <-a.answer:
 		return ans, nil
 	case <-a.gone:
 		return Answer[T]{}, d.words.Err(ErrGone)
-	case <-timer.C:
-		if d.leave(id) {
-			return Answer[T]{}, d.words.Err(ErrRunning)
-		}
-		return Answer[T]{}, d.words.Err(ErrTimeout)
+	case <-a.over:
+		d.leave(id)
+		return Answer[T]{}, d.words.Err(ErrRunning)
 	case <-ctx.Done():
 		d.leave(id)
 		return Answer[T]{}, context.Cause(ctx)
@@ -170,6 +161,7 @@ func (d *Dialogs[T]) Answered(id, window string, ans Answer[T]) error {
 		return d.words.Err(ErrNotAsked)
 	}
 	delete(d.byID, id)
+	a.stopWork()
 	if a.left {
 		return d.words.Err(ErrNotAsked)
 	}
@@ -185,27 +177,34 @@ func (d *Dialogs[T]) Prune() {
 	for id, a := range d.byID {
 		if !slices.Contains(open, a.window) {
 			delete(d.byID, id)
+			a.stopWork()
 			close(a.gone)
 		}
 	}
 }
 
-// leave is a caller that stopped waiting: its window still shows the dialog, for another wait at
-// most, and is busy until then. It reports whether the work that the dialog asked for runs.
-func (d *Dialogs[T]) leave(id string) bool {
+// leave is a caller that stopped waiting: its window still shows the dialog, and is busy until
+// the user answers it or the window goes.
+func (d *Dialogs[T]) leave(id string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	a := d.byID[id]
-	if a == nil {
-		return false
+	if a := d.byID[id]; a != nil {
+		a.left = true
+		a.stopWork()
 	}
-	a.left = true
-	a.until = d.now().Add(d.wait)
-	return a.started
+}
+
+// stopWork stops the time of the work that the user started. Callers hold d.mu.
+func (a *asked[T]) stopWork() {
+	if a.timer != nil {
+		a.timer.Stop()
+		a.timer = nil
+	}
 }
 
 // Of is what the dialog id is for (AskFor) and the window that shows it, while a caller waits for
-// it or it stays past its wait: ok false once it ended or was never asked.
+// it or the window still shows it after its caller left: ok false once it ended or was never
+// asked.
 func (d *Dialogs[T]) Of(id string) (of, window string, ok bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -216,8 +215,9 @@ func (d *Dialogs[T]) Of(id string) (of, window string, ok bool) {
 	return a.of, a.window, true
 }
 
-// Started says whether the work that the user asked for in the dialog id runs now: past the wait,
-// the caller is told that it runs (ErrRunning).
+// Started says whether the work that the user asked for in the dialog id runs now. Its caller
+// waits for it as long as AskFor's work, and is then told that it runs (ErrRunning); a run that
+// stops (a refusal the user sees in the dialog) gives the next one that time again.
 func (d *Dialogs[T]) Started(id, window string, on bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -226,6 +226,16 @@ func (d *Dialogs[T]) Started(id, window string, on bool) error {
 		return d.words.Err(ErrNotAsked)
 	}
 	a.started = on
+	a.stopWork()
+	if on && a.work > 0 && !a.left {
+		over := a.over
+		a.timer = time.AfterFunc(a.work, func() {
+			select {
+			case over <- struct{}{}:
+			default:
+			}
+		})
+	}
 	return nil
 }
 

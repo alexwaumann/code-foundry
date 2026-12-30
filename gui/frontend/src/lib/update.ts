@@ -57,9 +57,10 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose daemon shows the Usage page as a sheet over the window (ShowView "usage"): an
-// older one places a tab of the kind "usage", which this window no longer draws.
-export const OLDEST_DAEMON = "v0.30.0-tip.636";
+// The first tip whose daemon lets a page's question and the app's ask and pick dialogs wait for the
+// user and says when it ends one (dialog.close): an older one ends them unsaid after 2 or 10
+// minutes, and this window, which keeps no timer of its own, would show them for good.
+export const OLDEST_DAEMON = "v0.30.0-tip.639";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

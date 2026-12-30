@@ -6,6 +6,7 @@ import { readPluginPage } from "./plugin";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), prefetchResource: vi.fn() }));
 vi.mock("./endpoint", () => ({ daemon: { client: () => mocks } }));
+vi.mock("./events", async (orig) => ({ ...(await orig<typeof import("./events")>()), currentClientId: () => "w1" }));
 const signal = new AbortController().signal;
 
 it("reads for an HTML page by the operation's name, with the page in the view that reads", async () => {
@@ -32,5 +33,5 @@ it("reads for a plugin's page by the operation's name, and acts as the page with
   mocks.invoke.mockResolvedValueOnce({ message: "Archived", resultJson: "", exitCode: 0 });
   await expect(actPage(ref, "thread.archive", "{}", { threadId: "", yes: true, signal, timeoutMs: 30_000 })).resolves.toEqual({ asked: null, message: "Archived", resultJson: "", exitCode: 0 });
   expect(mocks.invoke).toHaveBeenLastCalledWith(
-    { name: "thread.archive", page: ref, argsJson: "{}", gesture: true, yes: true, context: { activeThreadId: "" } }, { signal, timeoutMs: 30_000 });
+    { name: "thread.archive", page: ref, argsJson: "{}", gesture: true, yes: true, context: { activeThreadId: "" }, window: "w1" }, { signal, timeoutMs: 30_000 });
 });

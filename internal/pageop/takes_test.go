@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -21,13 +20,15 @@ import (
 
 // takes is how long each action and navigation needs, from the limits of the work that it waits
 // for, and why. needs 0: the usual pageapi.CallTime is enough. The work's own limits are named
-// where they are constants, so that a longer one here fails the test.
+// where they are constants, so that a longer one here fails the test. The user's answer in the
+// app's dialog that ask or pick opens is not counted: a page's call waits for it as long as they
+// take (api/pageActRun.ts, store/plugin CallFrontend), and needs is the work after it.
 var takes = map[string]struct {
 	needs time.Duration
 	why   string
 }{
-	"action.add":    {pageapi.UserWait, "with ask, the user's answer in the action editor"},
-	"action.edit":   {pageapi.UserWait, "with ask, the user's answer in the action editor"},
+	"action.add":    {0, "a record; with ask, the user's answer in the action editor first"},
+	"action.edit":   {0, "a record; with ask, the user's answer in the action editor first"},
 	"action.remove": {0, "a record"},
 	"action.run":    {time.Hour, "with wait, as long as the run, which has no limit: a page waits an hour, and the run goes on past that"},
 	"action.stop":   {0, "SIGTERM, and SIGKILL 3 s later (action.DefaultKillGrace)"},
@@ -71,7 +72,7 @@ var takes = map[string]struct {
 	"url.open":       {0, "the browser opens it"},
 	"file.open":      {0, "a tab"},
 	"file.open-in":   {0, "another app opens it"},
-	"file.goto":      {pageapi.UserWait, "with pick, the user's pick in Go to File; else a switcher in the window"},
+	"file.goto":      {0, "a switcher in the window; with pick, the user's pick there"},
 	"terminal.new":   {0, "a shell starts"},
 	"terminal.open":  {0, "a tab"},
 
@@ -95,7 +96,7 @@ var takes = map[string]struct {
 	"space.focus":     {0, "the layout"},
 	"space.move":      {0, "the layout"},
 	"space.new":       {0, "the layout"},
-	"space.remove":    {pageapi.UserWait, "with ask, the user's answer in the Remove Space dialog; else the layout"},
+	"space.remove":    {0, "the layout; with ask, the user's answer in the Remove Space dialog first"},
 	"space.rename":    {0, "the layout"},
 	"tab.close":       {0, "the layout"},
 	"tab.focus":       {0, "the layout"},
@@ -146,17 +147,17 @@ var takes = map[string]struct {
 	"pr.auto-merge":      {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.checkbox":        {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.close":           {2 * gh.DefaultCallTimeout, "a change on GitHub"},
-	"pr.comment":         {2 * gh.DefaultCallTimeout, "a change on GitHub"},
+	"pr.comment":         {2 * gh.DefaultCallTimeout, "a change on GitHub; with ask, the user's text in the comment dialog first"},
 	"pr.draft":           {2 * gh.DefaultCallTimeout, "a change on GitHub"},
-	"pr.merge":           {pageapi.UserWait, "with ask, the user's answer in the merge dialog; else a change on GitHub"},
+	"pr.merge":           {2 * gh.DefaultCallTimeout, "a change on GitHub; with ask, the user's answer in the merge dialog first"},
 	"pr.request-review":  {2 * gh.DefaultCallTimeout, "a change on GitHub"},
 	"pr.revert":          {2 * gh.DefaultCallTimeout, "a change on GitHub"},
-	"pr.review":          {pageapi.UserWait, "with ask, the user's answer in the review dialog; else a change on GitHub"},
+	"pr.review":          {2 * gh.DefaultCallTimeout, "a change on GitHub; with ask, the user's answer in the review dialog first"},
 	"pr.dashboard.open":  {0, "a tab"},
-	"pr.goto":            {pageapi.UserWait, "with pick, the user's pick in Go to Pull Request; else a switcher in the window"},
+	"pr.goto":            {0, "a switcher in the window; with pick, the user's pick there"},
 	"pr.open":            {0, "a tab"},
-	"pr.task":            {pageapi.UserWait, "the user's answer in its dialog, which a page always asks for"},
-	"thread.pr.link":     {pageapi.UserWait, "with ask, the user's pick in the Link to thread dialog; else a record"},
+	"pr.task":            {0, "the window runs it from its dialog, which a page always asks for: past the usual time the page hears that it runs on"},
+	"thread.pr.link":     {0, "a record; with ask, the user's pick in the Link to thread dialog first"},
 	"project.add":        {clone.DefaultTimeout + 30*time.Second, "a clone, then the project is registered"},
 	"project.publish":    {newproject.DefaultPublishTimeout + 30*time.Second, "gh repo create, then the project is read again"},
 	"project.delete":     {0, "a record, and a folder of a new project's deleted"},
@@ -171,7 +172,7 @@ var takes = map[string]struct {
 	"thread.project.add": {project.WorktreeTimeout, "the thread's checkout of the project, as worktree.new"},
 
 	"workspace.edit":   {0, "a record"},
-	"workspace.new":    {pageapi.UserWait, "with ask, the user's answer in the New Workspace dialog; else a record"},
+	"workspace.new":    {0, "a record; with ask, the user's answer in the New Workspace dialog first"},
 	"workspace.remove": {0, "a record and the workspace's own folder"},
 	"workspace.rename": {0, "a record"},
 
@@ -192,15 +193,15 @@ var takes = map[string]struct {
 	"thread.report":         {0, "a record and a wake, sent after the call"},
 	"thread.pass-up":        {0, "a record and a wake"},
 	"thread.fork":           {0, "a record: the fork starts after the call"},
-	"thread.goto":           {pageapi.UserWait, "with pick, the user's pick in Go to Thread; else a switcher in the window"},
+	"thread.goto":           {0, "a switcher in the window; with pick, the user's pick there"},
 	"thread.message.cancel": {0, "one request to Claude, of 10 s"},
-	"thread.move":           {pageapi.UserWait, "with ask, the user's pick in the move picker; else a record: the thread moves after the call"},
+	"thread.move":           {0, "a record: the thread moves after the call; with ask, the user's pick in the move picker first"},
 	"thread.new":            {0, "a record: the thread's setup runs after the call"},
 	"thread.next":           {0, "the window"},
 	"thread.open":           {0, "a tab"},
 	"thread.pin":            {0, "a record"},
 	"thread.shell.stop":     {0, "SIGTERM, and SIGKILL 2 s later"},
-	"thread.snooze":         {pageapi.UserWait, "with ask, the user's answer in the Snooze dialog; else a record: a snoozed thread's Claude stays"},
+	"thread.snooze":         {0, "a record: a snoozed thread's Claude stays; with ask, the user's answer in the Snooze dialog first"},
 	"thread.space.move":     {0, "the layout"},
 	"thread.subscribe":      {0, "a record"},
 	"thread.unread":         {0, "a record"},
@@ -235,26 +236,6 @@ func TestEveryActionSaysHowLongItTakes(t *testing.T) {
 	for name := range takes {
 		if !seen[name] {
 			t.Errorf("takes has %s, which is no action or navigation: take it out", name)
-		}
-	}
-}
-
-// A command with a dialog in the app (command.Command.Dialog) waits with ask for the user's
-// answer there, up to pageapi.UserWait: a page's call of it is given that long, so that the
-// page is not told that it ended while the user is still at the dialog.
-func TestAskWaitsForTheUser(t *testing.T) {
-	reg := command.NewRegistry()
-	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range reg.Declared() {
-		op, ok := pageapi.Lookup(c.Name)
-		if c.Dialog == nil || !ok {
-			continue
-		}
-		if op.Takes() < pageapi.UserWait {
-			t.Errorf("%s takes %v, and with ask it waits up to %v for the user's answer in %s: declare at least that as its Page.Takes (or with takes in pluginsdk/pageapi), and say so in takes",
-				c.Name, op.Takes(), pageapi.UserWait, c.Dialog.Name)
 		}
 	}
 }

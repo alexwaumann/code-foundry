@@ -746,7 +746,7 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
-  /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of action.list. */
+  /** Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with mode background runs in the background with its output captured. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. The result waits for the page's watches of action.list. */
   "action.add": [{
     /** Name, unique in the project (ignoring case) */
     name?: string;
@@ -761,7 +761,7 @@ export interface CommandTypes {
     /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
     project?: string;
   }, ProjectAction | null];
-  /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of action.list. */
+  /** Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. With ask the app's action editor asks the user, with what the call gives filled in, and the call answers with the action once it is saved. The result waits for the page's watches of action.list. */
   "action.edit": [{
     /** Action name (ignoring case) or id */
     action: string;
@@ -970,7 +970,7 @@ export interface CommandTypes {
     /** What the text was typed over: the etag the last file.edit of this file gave, or file.unsaved's. For the first one the file's, from file.stat or file.read, and none for a file that is not there. */
     etag?: string;
   }, FileEdited | null];
-  /** Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. With pick, from a page or a view, it opens nothing: the user picks a file by name in the checkouts of its thread, and it answers with that file. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
+  /** Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. With pick, from a page or a view, it opens nothing: the user picks a file by name in the checkouts of its thread, and it answers with that file. Changes no watch: the result does not wait. */
   "file.goto": [{
     /** What the finder starts with */
     query?: string;
@@ -1303,7 +1303,7 @@ export interface CommandTypes {
     /** false: open it again. true if left out. */
     closed?: boolean;
   }, null];
-  /** Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list. */
+  /** Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.comment": [{
     /** owner/name */
     repo: string;
@@ -1334,9 +1334,9 @@ export interface CommandTypes {
     /** false: mark it ready for review. true if left out. */
     draft?: boolean;
   }, null];
-  /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. With pick it opens nothing: the user picks one in the app, and it answers with that pull request. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
+  /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. With pick it opens nothing: the user picks one in the app, and it answers with that pull request. Changes no watch: the result does not wait. */
   "pr.goto": [Record<string, never>, PullRequestGotoResult | null];
-  /** Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, project.list. */
+  /** Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, project.list. */
   "pr.merge": [{
     /** owner/name */
     repo: string;
@@ -1360,7 +1360,7 @@ export interface CommandTypes {
   }, null];
   /** Opens a pull request that reverts a merged one. A call may take up to 2 minutes. The result waits for the page's watches of pr.list. */
   "pr.revert": [PullRequestTarget, RevertOutcome | null];
-  /** Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
+  /** Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
   "pr.review": [{
     /** owner/name */
     repo: string;
@@ -1371,7 +1371,7 @@ export interface CommandTypes {
     /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.get. The review is of that commit, and refused when the pull request has new ones. */
     head: string;
   }, ReviewOutcome | null];
-  /** Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A call may take up to 10 minutes and 15 s. The result waits for the page's watches of mcp.list, pr.get, thread.list, thread.read. */
+  /** Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). The result waits for the page's watches of mcp.list, pr.get, thread.list, thread.read. */
   "pr.task": [{
     /** GitHub repository, "owner/name" */
     repo: string;
@@ -1415,7 +1415,7 @@ export interface CommandTypes {
     /** With project: pick this worktree's row on the project's page */
     worktree?: string;
   }, NavigationResult];
-  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. With ask the app's publish dialog asks the user, with what the call gives filled in, and the call answers with the project once it is published. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, project.list, worktree.list. */
+  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. With ask the app's publish dialog asks the user, with what the call gives filled in, and the call answers with the project once it is published. A call may take up to 6 minutes. The result waits for the page's watches of pr.get, project.list, worktree.list. */
   "project.publish": [{
     /** Project id, name, or a path inside it (CLI default: the working directory's project) */
     project: string;
@@ -1545,7 +1545,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, LayoutChange | null];
-  /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of layout.get, thread.list. */
+  /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. The result waits for the page's watches of layout.get, thread.list. */
   "space.remove": [{
     /** The space (an id, a unique id suffix, or its name; default: the current one; from inside a thread, required) */
     space?: string;
@@ -1766,7 +1766,7 @@ export interface CommandTypes {
     /** Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request */
     focus?: boolean;
   }, ThreadSummary | null];
-  /** Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. With pick it opens nothing: the user picks a thread by name in the app, and it answers with that thread. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
+  /** Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. With pick it opens nothing: the user picks a thread by name in the app, and it answers with that thread. Changes no watch: the result does not wait. */
   "thread.goto": [{
     /** What to start with in the search field */
     query?: string;
@@ -1787,7 +1787,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, TranscriptItem | null];
-  /** Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running). A call may take up to 10 minutes and 15 s. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running). The result waits for the page's watches of thread.list, thread.read, worktree.list. */
   "thread.move": [{
     /** Project or workspace; for a thread with a project, one of its projects (id or name) */
     project?: string;
@@ -1891,7 +1891,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, null];
-  /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, thread.list. */
+  /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app. The result waits for the page's watches of pr.get, thread.list. */
   "thread.pr.link": [{
     /** GitHub repository, "owner/name" */
     repo: string;
@@ -1983,7 +1983,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, ThreadSummary | null];
-  /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of layout.get, thread.list. */
+  /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list. */
   "thread.snooze": [{
     /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
     thread: string[];
@@ -2098,7 +2098,7 @@ export interface CommandTypes {
     /** The folder the workspace's root moved to, under home */
     root?: string;
   }, WorkspaceSummary | null];
-  /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
+  /** Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay). With ask the app's New Workspace dialog asks the user, with the name and projects that the call gives filled in, and the call answers with the workspace once it is saved. The result waits for the page's watches of project.list, workspace.list, worktree.list. */
   "workspace.new": [{
     /** Workspace name (with only root: default the folder's name) */
     name?: string;

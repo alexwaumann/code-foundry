@@ -68,8 +68,7 @@ func (p *actingPages) answer(ref *v1.PageRef, id string, allow bool) (*v1.Invoke
 func (p *actingPages) asked(res *v1.InvokeCommandResponse, err error) *v1.PageQuestion {
 	p.t.Helper()
 	q := res.GetAsked()
-	if err != nil || q.GetId() == "" || !q.GetExpiresAt().AsTime().Equal(p.clock.Now().Add(pageAskTime)) ||
-		res.GetMessage() != "" || res.GetResultJson() != "" || res.GetExitCode() != 0 {
+	if err != nil || q.GetId() == "" || res.GetMessage() != "" || res.GetResultJson() != "" || res.GetExitCode() != 0 {
 		p.t.Fatalf("want a question, got %v %v", res, err)
 	}
 	return q

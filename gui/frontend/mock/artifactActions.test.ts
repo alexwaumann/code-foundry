@@ -81,10 +81,9 @@ function fixture() {
 
 /** The question of a reply that asks one. */
 function asked(reply: unknown) {
-  const { asked: q } = reply as { asked?: { id: string; expiresAt?: unknown } };
+  const { asked: q } = reply as { asked?: { id: string } };
   expect(q?.id).toBeTruthy();
-  const { expiresAt: _, ...question } = q ?? { id: "" };
-  return question;
+  return q ?? { id: "" };
 }
 
 /** What an act that ran answers, with the result's JSON as the page gets it. */

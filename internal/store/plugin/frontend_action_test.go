@@ -206,8 +206,8 @@ func TestFrontendConfirmation(t *testing.T) {
 	if m := got[1].(command.MergePullRequestParams); !m.DeleteBranch || m.ExpectedHeadSHA != strings.Repeat("abcd", 10) || m.Number != 7 {
 		t.Fatal(m)
 	}
-	// Decline consumes only its own question. An expired or failed
-	// submission never becomes a fresh action.
+	// Decline consumes only its own question. A failed submission never
+	// becomes a fresh action.
 	decline := board
 	decline.ConfirmationID = call(board, false, "pr.revert", target, nil).Confirmation.ID
 	yes.ConfirmationID = call(board, false, "pr.revert", other, nil).Confirmation.ID
@@ -215,16 +215,22 @@ func TestFrontendConfirmation(t *testing.T) {
 	call(decline, false, "pr.revert", target, nil)
 	decline.Approved = true
 	call(decline, false, "pr.revert", target, denied)
-	clock.Add(121)
-	call(yes, false, "pr.revert", other, denied)
 	if len(gh.Requests()) != 2 {
-		t.Fatal("declined or expired action executed")
+		t.Fatal("declined action executed")
 	}
+	// A question waits as long as the user takes: a yes an hour later runs what it asked, once.
+	clock.Add(3600)
+	call(yes, false, "pr.revert", other, nil)
+	call(yes, false, "pr.revert", other, denied)
+	if len(gh.Requests()) == 2 {
+		t.Fatal("a late yes ran nothing")
+	}
+	base := len(gh.Requests())
 	yes.ConfirmationID = call(board, false, "pr.merge", merge, nil).Confirmation.ID
 	gh.Err = errors.New("head changed")
 	call(yes, false, "pr.merge", merge, denied)
 	call(yes, false, "pr.merge", merge, denied)
-	if len(gh.Requests()) != 4 {
+	if len(gh.Requests()) != base+2 {
 		t.Fatal("failed merge was retried")
 	}
 	gh.Err = nil

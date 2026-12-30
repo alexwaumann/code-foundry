@@ -75,8 +75,11 @@ message PageQuestion {
   // own dialog, which a call with ask opens.
   reserved 7;
   reserved "thread";
-  // When the question ends unanswered, as a no: the window takes its dialog down by then.
-  google.protobuf.Timestamp expires_at = 8;
+  // 8 was expires_at until 2026-12-29: a question waits until the user answers it. The daemon
+  // ends one unanswered when its page, plugin, trust or window goes, and says so with the ShowView
+  // dialog.close.
+  reserved 8;
+  reserved "expires_at";
 }
 
 message WatchDataRequest {

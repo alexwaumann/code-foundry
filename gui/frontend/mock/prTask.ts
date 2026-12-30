@@ -277,13 +277,12 @@ const forkRefusal = (n: number, slug: string): ConnectError =>
 /** The daemon's refusal of a push task without a head branch (pickPRWorktree). */
 const noHeadRefusal = (n: number): ConnectError => new ConnectError(`#${String(n)} has no head branch to check out: pass --worktree`, Code.FailedPrecondition);
 
-/** pr.task's dialog, which a call with ask opens (Guarded: a page asks; ask's question is typed text, which stays). */
+/** pr.task's dialog, which a call with ask opens (Guarded: a page asks). */
 appDialog("pr.task", {
   view: "pr.task",
   name: "the dialog of the pull request's task",
   shows: "thread.list",
   guarded: true,
-  typed: (p) => p.kind === "ask",
   params: (_w, c, a) => {
     for (const name of ["thread", "text", ...NEW_THREAD_ARGS]) {
       if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the dialog of the pull request's task does not ask for ${name}: give it without ask`);

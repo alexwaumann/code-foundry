@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,17 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// fakeClock is now and its timers, which fire as it is moved on.
+// fakeClock is now, which a test moves on.
 type fakeClock struct {
-	mu     sync.Mutex
-	now    time.Time
-	timers []*fakeTimer
-}
-
-type fakeTimer struct {
-	at      time.Time
-	f       func()
-	stopped bool
+	mu  sync.Mutex
+	now time.Time
 }
 
 func (c *fakeClock) Now() time.Time {
@@ -32,40 +26,16 @@ func (c *fakeClock) Now() time.Time {
 	return c.now
 }
 
-func (c *fakeClock) after(d time.Duration, f func()) func() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t := &fakeTimer{at: c.now.Add(d), f: f}
-	c.timers = append(c.timers, t)
-	return func() bool {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		was := !t.stopped
-		t.stopped = true
-		return was
-	}
-}
-
-// move moves the clock on by d, and runs what is due.
+// move moves the clock on by d.
 func (c *fakeClock) move(d time.Duration) {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.now = c.now.Add(d)
-	var due []func()
-	for _, t := range c.timers {
-		if !t.stopped && !t.at.After(c.now) {
-			t.stopped = true
-			due = append(due, t.f)
-		}
-	}
-	c.mu.Unlock()
-	for _, f := range due {
-		f()
-	}
 }
 
 func testAsks() (*pageAsks, *fakeClock) {
 	c := &fakeClock{now: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)}
-	return &pageAsks{now: c.Now, after: c.after}, c
+	return &pageAsks{now: c.Now}, c
 }
 
 // question is a question whose yes counts its runs, and whose no and end count theirs.
@@ -85,8 +55,7 @@ func (q *question) open(s *pageAsks, page, who string, afterYes bool, gone ...co
 }
 
 func (q *question) openBy(s *pageAsks, by pageAsker, afterYes bool, gone ...context.Context) (string, error) {
-	id, _, err := s.open(by, afterYes, q.step(), func() { q.end.Add(1) }, gone...)
-	return id, err
+	return s.open(askFrom{by: by, gone: gone}, afterYes, q.step(), func() { q.end.Add(1) })
 }
 
 // answer is the user's answer to question id, as answerPage gives it.
@@ -190,10 +159,9 @@ func TestPageAsksThreeNoesAMinute(t *testing.T) {
 }
 
 // A plugin's page asks only after a press of the user's that a no ends, so no no holds its next
-// question back: not the user's, nor the time's, nor the page's end. It still has one open at a
-// time.
+// question back: not the user's, nor the page's end. It still has one open at a time.
 func TestAPressedPageAsksAfterANo(t *testing.T) {
-	s, c := testAsks()
+	s, _ := testAsks()
 	mount := pageAsker{page: "m", who: "m", pressed: true}
 	var q question
 	for n := range 4 {
@@ -207,19 +175,12 @@ func TestAPressedPageAsksAfterANo(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := q.openBy(s, mount, false); err != nil {
-		t.Fatal(err)
-	}
-	c.move(pageAskTime)
-	if q.no.Load() != 5 {
-		t.Fatalf("noes: %d, want the time's too", q.no.Load())
-	}
 	page, leave := context.WithCancel(t.Context())
 	if _, err := q.openBy(s, mount, false, page); err != nil {
-		t.Fatalf("the question after the time's no: %v", err)
+		t.Fatal(err)
 	}
 	leave()
-	for q.end.Load() != 6 {
+	for q.end.Load() != 5 {
 		time.Sleep(time.Millisecond)
 	}
 	if _, err := q.openBy(s, mount, false); err != nil {
@@ -227,32 +188,37 @@ func TestAPressedPageAsksAfterANo(t *testing.T) {
 	}
 }
 
-func TestPageAsksEndUnanswered(t *testing.T) {
+// A question waits for the user however long they take, and its yes then runs.
+func TestPageAsksWaitForTheUser(t *testing.T) {
 	s, c := testAsks()
-	var timed question
-	id, err := timed.open(s, "p", "w", false)
+	var q question
+	id, err := q.open(s, "p", "w", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.move(pageAskTime - time.Second)
-	if timed.no.Load() != 0 {
-		t.Fatal("ended before its time")
+	c.move(24 * time.Hour)
+	if q.no.Load() != 0 || q.end.Load() != 0 {
+		t.Fatalf("no, end after a day: %d %d", q.no.Load(), q.end.Load())
 	}
-	c.move(time.Second)
-	if timed.no.Load() != 1 || timed.end.Load() != 1 {
-		t.Fatalf("no, end after its time: %d %d", timed.no.Load(), timed.end.Load())
+	if err := answer(t, s, id, "w", true); err != nil {
+		t.Fatalf("a yes a day later: %v", err)
 	}
-	if err := answer(t, s, id, "w", true); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("a yes after the time: %v", err)
+	if q.yes.Load() != 1 {
+		t.Fatalf("ran %d times", q.yes.Load())
 	}
-	_, err = timed.open(s, "p", "w", false)
-	wantTooOften(t, err, "ask again in 5 s") // an end in time is a no
+}
 
-	s, _ = testAsks()
+// The page that goes ends its question as a no, and the window that shows it hears why.
+func TestPageAsksEndWithTheirPage(t *testing.T) {
+	s, _ := testAsks()
+	type told struct{ id, window, said string }
+	heard := make(chan told, 1)
+	s.closed = func(id, window, said string) { heard <- told{id, window, said} }
 	var gone question
 	page, leave := context.WithCancel(t.Context())
 	ended := make(chan struct{})
-	id, _, err = s.open(pageAsker{page: "p", who: "w"}, false, gone.step(), func() { close(ended) }, page)
+	from := askFrom{by: pageAsker{page: "p", who: "w"}, window: "w1", gone: []context.Context{page}, said: func() string { return "a.html closed, so its question closed." }}
+	id, err := s.open(from, false, gone.step(), func() { close(ended) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,6 +227,9 @@ func TestPageAsksEndUnanswered(t *testing.T) {
 	if gone.no.Load() != 1 {
 		t.Fatal("the page's going is no no")
 	}
+	if got, want := <-heard, (told{id, "w1", "a.html closed, so its question closed."}); got != want {
+		t.Fatalf("told %+v, want %+v", got, want)
+	}
 	if err := answer(t, s, id, "w", true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a yes after the page went: %v", err)
 	}
@@ -268,23 +237,55 @@ func TestPageAsksEndUnanswered(t *testing.T) {
 	wantTooOften(t, err, "ask again in 5 s")
 }
 
-// A mounted page lets go of its bound yes 2 minutes after the call began, before the question
-// opened: the question ends then, and says so, so that a yes in its last moment finds it.
-func TestPageAsksEndWithTheirYes(t *testing.T) {
-	s, c := testAsks()
-	var q question
-	step := q.step()
-	step.question.Expires = c.Now().Add(pageAskTime - 10*time.Second)
-	id, expires, err := s.open(pageAsker{page: "p", who: "w"}, false, step, func() { q.end.Add(1) })
-	if err != nil || !expires.Equal(step.question.Expires) {
-		t.Fatalf("shows %v, want %v: %v", expires, step.question.Expires, err)
+// No question is kept that no window shows: the window that goes ends its questions as a no, and
+// one that went before its question opened refuses it. A question that names no window ends with
+// the last one.
+func TestPageAsksEndWithTheirWindow(t *testing.T) {
+	s, _ := testAsks()
+	var mu sync.Mutex
+	open := []string{"w1", "w2"}
+	s.windows = func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(open)
 	}
-	c.move(pageAskTime - 10*time.Second)
-	if q.no.Load() != 1 || q.end.Load() != 1 {
-		t.Fatalf("no, end when the yes went: %d %d", q.no.Load(), q.end.Load())
+	setOpen := func(ids ...string) {
+		mu.Lock()
+		open = ids
+		mu.Unlock()
+		s.prune()
 	}
-	if err := answer(t, s, id, "w", true); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("a yes after the time: %v", err)
+	told := 0
+	s.closed = func(string, string, string) { told++ }
+	var in1, in2, unnamed question
+	id1, err := in1.openBy(s, pageAsker{page: "p1", who: "p1", pressed: true}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.asks[id1].window = "w1"
+	id2, _ := in2.openBy(s, pageAsker{page: "p2", who: "p2", pressed: true}, false)
+	s.asks[id2].window = "w2"
+	if _, err := unnamed.openBy(s, pageAsker{page: "p3", who: "p3", pressed: true}, false); err != nil {
+		t.Fatal(err)
+	}
+	setOpen("w2")
+	if in1.no.Load() != 1 || in1.end.Load() != 1 || in2.no.Load() != 0 || unnamed.no.Load() != 0 {
+		t.Fatalf("noes after w1 went: %d %d %d", in1.no.Load(), in2.no.Load(), unnamed.no.Load())
+	}
+	if err := answer(t, s, id1, "p1", true); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("a yes after its window went: %v", err)
+	}
+	setOpen()
+	if in2.no.Load() != 1 || unnamed.no.Load() != 1 {
+		t.Fatalf("noes after the last window went: %d %d", in2.no.Load(), unnamed.no.Load())
+	}
+	if told != 0 {
+		t.Fatalf("told a window that went %d times", told)
+	}
+	var late question
+	_, err = s.open(askFrom{by: pageAsker{page: "p4", who: "p4"}, window: "w1"}, false, late.step(), func() { late.end.Add(1) })
+	if err != errAskWindowGone {
+		t.Fatalf("a question for a window that went: %v", err)
 	}
 }
 

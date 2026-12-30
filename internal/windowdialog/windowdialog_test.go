@@ -31,10 +31,10 @@ type shown struct{ id, window string }
 // saving is the Words of a save dialog, whose answer is a path.
 var saving = Words{
 	NoWindow: "no app window is open to show the save dialog", Busy: "the window in front shows a save dialog already",
-	Gone: "the window closed before a place was picked", Timeout: "no place was picked in time", NotAsked: "no save dialog waits for that answer",
+	Gone: "the window closed before a place was picked", NotAsked: "no save dialog waits for that answer",
 }
 
-func newDialogs(w Windows, wait time.Duration) *Dialogs[string] { return New[string](w, wait, saving) }
+func newDialogs(w Windows) *Dialogs[string] { return New[string](w, saving) }
 
 type answer = Answer[string]
 
@@ -56,7 +56,7 @@ func ask(t *testing.T, d *Dialogs[string], ctx context.Context) (<-chan shown, <
 
 func TestTheWindowInFrontAnswers(t *testing.T) {
 	w := &windows{front: []string{"front", "back"}}
-	d := newDialogs(w, time.Minute)
+	d := newDialogs(w)
 	told, done := ask(t, d, t.Context())
 	s := <-told
 	if s.window != "front" || s.id == "" {
@@ -78,13 +78,13 @@ func TestTheWindowInFrontAnswers(t *testing.T) {
 }
 
 func TestNoDialogIsShown(t *testing.T) {
-	d := newDialogs(&windows{}, time.Minute)
+	d := newDialogs(&windows{})
 	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("shown with no window") }); !errors.Is(err, ErrNoWindow) {
 		t.Fatalf("no window: %v", err)
 	}
 
 	w := &windows{front: []string{"w"}}
-	d = newDialogs(w, time.Minute)
+	d = newDialogs(w)
 	told, done := ask(t, d, t.Context())
 	s := <-told
 	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("a second dialog shown") }); !errors.Is(err, ErrBusy) {
@@ -107,7 +107,7 @@ func TestNoDialogIsShown(t *testing.T) {
 
 func TestADialogEndsWithoutAnAnswer(t *testing.T) {
 	w := &windows{front: []string{"w"}}
-	d := newDialogs(w, time.Minute)
+	d := newDialogs(w)
 	told, done := ask(t, d, t.Context())
 	s := <-told
 	w.set()
@@ -120,13 +120,7 @@ func TestADialogEndsWithoutAnAnswer(t *testing.T) {
 	}
 
 	w.set("w")
-	d = newDialogs(w, 10*time.Millisecond)
-	_, done = ask(t, d, t.Context())
-	if r := <-done; !errors.Is(r.err, ErrTimeout) {
-		t.Fatalf("nobody answered: %v", r.err)
-	}
-
-	d = newDialogs(w, time.Minute)
+	d = newDialogs(w)
 	ctx, cancel := context.WithCancel(t.Context())
 	told, done = ask(t, d, ctx)
 	s = <-told
@@ -145,32 +139,35 @@ func TestADialogEndsWithoutAnAnswer(t *testing.T) {
 	<-told
 }
 
-func TestADialogLeftIsForgottenAfterTheWait(t *testing.T) {
-	w := &windows{front: []string{"w"}}
-	d := newDialogs(w, time.Minute)
-	at := time.Now()
-	d.now = func() time.Time { return at }
-	ctx, cancel := context.WithCancel(t.Context())
-	told, done := ask(t, d, ctx)
-	<-told
-	cancel()
-	<-done
-	// A window that never answers, as one that missed the ShowView, is not busy for ever.
-	at = at.Add(time.Minute + time.Second)
-	told, _ = ask(t, d, t.Context())
-	<-told
+// A dialog waits for the user as long as they take: there is no time after which nobody hears
+// their answer.
+func TestADialogWaitsForTheUser(t *testing.T) {
+	d := newDialogs(&windows{front: []string{"w"}})
+	told, done := ask(t, d, t.Context())
+	s := <-told
+	select {
+	case r := <-done:
+		t.Fatalf("ended before the user answered: %+v, %v", r.ans, r.err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if err := d.Answered(s.id, "w", answer{Value: "/late"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := <-done; r.err != nil || r.ans.Value != "/late" {
+		t.Fatalf("Ask = %+v, %v", r.ans, r.err)
+	}
 }
 
 // Each kind of dialog says its errors in its own words, which errors.Is still tells apart; a
 // window that shows one kind may be asked for another.
 func TestEachKindHasItsWords(t *testing.T) {
 	w := &windows{front: []string{"w"}}
-	adding := New[int](w, time.Minute, Words{Busy: "the window in front shows Add Project already"})
-	saves := newDialogs(w, time.Minute)
+	adding := New[int](w, Words{Busy: "the window in front shows Add Project already"})
+	saves := newDialogs(w)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() { _, _ = saves.Ask(ctx, func(string, string) {}) }()
-	if _, err := New[int](&windows{}, time.Minute, saving).Ask(t.Context(), nil); !errors.Is(err, ErrNoWindow) || err.Error() != saving.NoWindow {
+	if _, err := New[int](&windows{}, saving).Ask(t.Context(), nil); !errors.Is(err, ErrNoWindow) || err.Error() != saving.NoWindow {
 		t.Fatalf("no window: %v", err)
 	}
 	told := make(chan string, 1)
@@ -189,27 +186,14 @@ func TestEachKindHasItsWords(t *testing.T) {
 	}
 }
 
-// Past the wait the dialog stays for the user, who may still finish it: the window is busy, and
-// the dialog is still the one it shows for what it is for. Work that the user started there is
-// running, not late.
-func TestADialogPastTheWaitStaysForTheUser(t *testing.T) {
-	w := &windows{front: []string{"w"}}
-	d := newDialogs(w, 10*time.Millisecond)
+// Work that the user started in the dialog and that outlasts its time is running: its caller
+// hears so and leaves, and the window still shows the dialog, which nobody hears the answer of.
+// Zero work waits for as long as it takes.
+func TestWorkStartedInADialogOutlastsItsTime(t *testing.T) {
+	d := newDialogs(&windows{front: []string{"w"}})
 	ids := make(chan string, 1)
-	_, err := d.AskFor(t.Context(), "project.add", func(id, _ string) { ids <- id })
-	if !errors.Is(err, ErrTimeout) {
-		t.Fatalf("nobody answered: %v", err)
-	}
-	id := <-ids
-	if of, window, ok := d.Of(id); !ok || of != "project.add" || window != "w" {
-		t.Fatalf("Of = %q, %q, %v: the window still shows it", of, window, ok)
-	}
-	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("a second dialog on the window") }); !errors.Is(err, ErrBusy) {
-		t.Fatalf("asked again while it shows one: %v", err)
-	}
-
-	d = newDialogs(&windows{front: []string{"w"}}, 10*time.Millisecond)
-	_, err = d.AskFor(t.Context(), "workspace.new", func(id, window string) {
+	_, err := d.AskFor(t.Context(), "workspace.new", 10*time.Millisecond, func(id, window string) {
+		ids <- id
 		if err := d.Started(id, window, true); err != nil {
 			t.Error(err)
 		}
@@ -217,11 +201,40 @@ func TestADialogPastTheWaitStaysForTheUser(t *testing.T) {
 	if !errors.Is(err, ErrRunning) {
 		t.Fatalf("the user started it: %v", err)
 	}
+	id := <-ids
+	if of, window, ok := d.Of(id); !ok || of != "workspace.new" || window != "w" {
+		t.Fatalf("Of = %q, %q, %v: the window still shows it", of, window, ok)
+	}
+	if _, err := d.Ask(t.Context(), func(string, string) { t.Fatal("a second dialog on the window") }); !errors.Is(err, ErrBusy) {
+		t.Fatalf("asked again while it shows one: %v", err)
+	}
+	if err := d.Answered(id, "w", answer{Value: "done"}); !errors.Is(err, ErrNotAsked) {
+		t.Fatalf("the answer after its caller left: %v", err)
+	}
+
+	d = newDialogs(&windows{front: []string{"w"}})
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.AskFor(t.Context(), "workspace.new", 0, func(id, window string) {
+			ids <- id
+			_ = d.Started(id, window, true)
+		})
+		done <- err
+	}()
+	id = <-ids
+	select {
+	case err := <-done:
+		t.Fatalf("zero work ended: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if err := d.Answered(id, "w", answer{Value: "done"}); err != nil || <-done != nil {
+		t.Fatalf("the answer: %v", err)
+	}
 }
 
 // A caller that goes closes its dialog, unless the user started what it is for there.
 func TestACallerThatGoesClosesItsDialog(t *testing.T) {
-	d := newDialogs(&windows{front: []string{"w"}}, time.Minute)
+	d := newDialogs(&windows{front: []string{"w"}})
 	ctx, cancel := context.WithCancel(t.Context())
 	told, done := ask(t, d, ctx)
 	s := <-told

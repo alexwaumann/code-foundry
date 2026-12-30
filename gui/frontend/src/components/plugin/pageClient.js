@@ -290,10 +290,11 @@
           readTimes.push(performance.now());
           if (readTimes.length > maxReadsPerSecond) readTimes.shift();
         }
-        // The host bounds the prompt separately from each RPC. It gives up a call after 15 s, and
-        // has the result of an act or a request wait for the watches after that (PageWatches.settled).
-        const ms = type === "invoke" ? common.invokeMs(command) : type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
-        timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
+        // The host bounds each of its calls to the daemon by itself, and has the result of an act or a
+        // request wait for the watches after that (PageWatches.settled). An action has no limit here:
+        // it may wait for the user's answer, which takes as long as they take.
+        const ms = type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
+        timer = type === "dialog" || type === "invoke" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         // What the page does may change what came with the mount: a read changes nothing.
         if (!read && (primed.size || priming.size || primedReads.size)) forgetPrimed();

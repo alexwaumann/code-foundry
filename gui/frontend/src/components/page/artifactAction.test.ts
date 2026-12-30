@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { currentClientId } from "@/api/events";
 import * as notices from "@/lib/notify";
 import { useCommandsStore } from "@/stores/commands";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
@@ -17,7 +17,7 @@ const command = "pr.revert";
 const args = { repo: "org/repo", number: 7 };
 const request = { type: "cf:view:invoke", command, args, id: 1, version: 1 };
 const question = { id: "secret", caller: "HTML artifact", title: "Revert", message: "Revert #7?", label: "Revert", tone: "" };
-const asks = (more: object = {}) => ({ asked: { ...question, expiresAt: timestampFromMs(Date.now() + 120_000), ...more } });
+const asks = (more: object = {}) => ({ asked: { ...question, ...more } });
 const done = (more: object = {}) => ({ message: "", resultJson: "", exitCode: 0, ...more });
 const calls = () => rpc.invoke.mock.calls.map(([c]) => c as Call);
 const acts = () => calls().filter((c) => c.gesture);
@@ -58,7 +58,7 @@ it("requires presence and routes only the host identity and an offered operation
   session.receive({ ...request, documentId: "forged", approved: true });
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: question.caller, message: question.message }); });
-  expect(acts()).toEqual([{ name: command, page, argsJson: JSON.stringify(args), gesture: true, yes: false, context: { activeThreadId: "" } }]);
+  expect(acts()).toEqual([{ name: command, page, argsJson: JSON.stringify(args), gesture: true, yes: false, context: { activeThreadId: "" }, window: currentClientId() }]);
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(5); });
@@ -96,33 +96,32 @@ it.each(["closed", "cancelled", "declined", "hidden"] as const)("withdraws a %s 
   else await vi.waitFor(() => { expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: { declined: "declined", hidden: "cancelled" }[reason] } }); });
 });
 
-it("takes the dialog down when the daemon lets go of the question, and tells the page it timed out", async () => {
+it("keeps the dialog however long the user takes, and sends the act with this window", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   const { session, post } = open();
-  rpc.invoke.mockImplementation((c: Call) => Promise.resolve(c.gesture ? asks({ expiresAt: timestampFromMs(Date.now() + 1000) }) : {}));
+  rpc.invoke.mockImplementation((c: Call) => Promise.resolve(c.gesture ? asks() : done({ resultJson: '{"number":8}' })));
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
-  vi.advanceTimersByTime(1000);
+  await vi.advanceTimersByTimeAsync(30 * 60_000);
+  expect(post).not.toHaveBeenCalled();
+  answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, code: "timeout" } });
-  expect(useConfirmStore.getState().pending).toBeNull();
-  // The daemon has let go of it already.
-  expect(answers()).toEqual([]);
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
+  expect(calls().find((c) => c.gesture)).toHaveProperty("window");
 });
 
 it.each([
   ["the question", false],
   ["the question asked again after a yes", true],
-])("runs a yes to %s to its end, however long past the question's time it takes", async (_name, again) => {
+])("runs a yes to %s to its end, however long it takes", async (_name, again) => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   const { session, post } = open();
   let finish!: () => void;
   const ran = new Promise<void>(resolve => { finish = resolve; });
   let signal: AbortSignal | undefined;
-  const soon = () => ({ expiresAt: timestampFromMs(Date.now() + 1000) });
   rpc.invoke.mockImplementation(async (c: Call, options: { signal: AbortSignal }) => {
-    if (c.gesture) return asks(soon());
-    if (again && c.answer?.requestId === "secret") return asks({ id: "again", message: "Revert #7 now?", ...soon() });
+    if (c.gesture) return asks();
+    if (again && c.answer?.requestId === "secret") return asks({ id: "again", message: "Revert #7 now?" });
     ({ signal } = options);
     await ran;
     return done({ resultJson: '{"number":8}' });
@@ -135,7 +134,7 @@ it.each([
     answerConfirm(true);
   }
   await vi.waitFor(() => { expect(signal).toBeDefined(); });
-  // The question's time goes by while what the yes runs is under way.
+  // Minutes go by while what the yes runs is under way.
   vi.advanceTimersByTime(3 * 60_000);
   expect(signal?.aborted).toBe(false);
   expect(post).not.toHaveBeenCalled();

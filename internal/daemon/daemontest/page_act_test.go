@@ -51,8 +51,9 @@ func TestWhoActsForAPage(t *testing.T) {
 	html, plugin := actingPages(t, d)
 	pages := map[string]*v1.PageRef{"an HTML page": html, "a plugin's page": plugin}
 	// worktree.cleanup asks before every run, and finds nothing to clean.
+	window := d.window(t)
 	act := func(c *client.Client, ref *v1.PageRef) (*v1.InvokeCommandResponse, error) {
-		res, err := c.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "worktree.cleanup", Page: ref, ArgsJson: `{"project":"` + project + `"}`, Gesture: true}))
+		res, err := c.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "worktree.cleanup", Page: ref, ArgsJson: `{"project":"` + project + `"}`, Gesture: true, Window: window}))
 		if err != nil {
 			return nil, err
 		}
@@ -214,8 +215,13 @@ func TestAPageRunsAPluginsCommand(t *testing.T) {
 			t.Fatal("counter never ran")
 		}
 	}
+	window := d.window(t)
 	call := func(ref *v1.PageRef, name string, gesture bool) (*v1.InvokeCommandResponse, error) {
-		res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Page: ref, ArgsJson: `{"note":"hi"}`, Gesture: gesture}))
+		req := &v1.InvokeCommandRequest{Name: name, Page: ref, ArgsJson: `{"note":"hi"}`, Gesture: gesture}
+		if gesture {
+			req.Window = window
+		}
+		res, err := d.Command.Invoke(t.Context(), connect.NewRequest(req))
 		if err != nil {
 			return nil, err
 		}

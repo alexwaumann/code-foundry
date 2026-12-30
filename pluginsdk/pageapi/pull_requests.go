@@ -24,15 +24,15 @@ var (
 	// PRRevert is pr.revert.
 	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, changes("pr.list"), "Opens a pull request that reverts a merged one.", takes(gitHubWrite))
 	// PRMerge is pr.merge.
-	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "project.list"), "Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did.", takes(UserWait+CallTime))
+	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "project.list"), "Merges the pull request if its head is still the commit shown. With ask the app's merge dialog asks the user how, and whether the branch goes, with what the call gives filled in; it merges now or when ready, as the pull request allows, and the call answers with what it did.", takes(gitHubWrite))
 	// PRAutoMerge is pr.auto-merge.
 	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.get", "pr.list"), "Merges the pull request once its requirements are met, or stops waiting with on: false.", takes(gitHubWrite))
 	// PRReview is pr.review.
-	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted.", takes(UserWait+CallTime))
+	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Submits a review. Only an approval may leave the body out. With ask the app's review dialog asks the user for the verdict and the text, with what the call gives filled in, and the call answers with the review once it is posted.", takes(gitHubWrite))
 	// PRRequestReview is pr.request-review.
 	PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Asks somebody for a review, or takes the request back.", takes(gitHubWrite))
 	// PRComment is pr.comment.
-	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted.", takes(UserWait+CallTime))
+	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted.", takes(gitHubWrite))
 	// PRCheckbox is pr.checkbox.
 	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, changes("pr.get", "pr.list"), "Ticks or clears a task in the description.", takes(gitHubWrite))
 

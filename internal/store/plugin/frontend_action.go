@@ -4,14 +4,15 @@ import (
 	"crypto/rand"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Each installed, mounted page owns this set. Closing its watch or
 // replacing its package discards all outstanding approvals. A slot is
-// either running (no question), or waiting for exactly one answer.
+// either running (no question), or waiting for exactly one answer, for as
+// long as the user takes: the daemon's question tells it the no when the
+// question ends unanswered (api.pageAsks).
 type frontendActions struct {
 	mu     sync.Mutex
 	active map[string]actionSlot // by PageAction.Key
@@ -19,30 +20,24 @@ type frontendActions struct {
 
 type actionSlot struct {
 	question *FrontendConfirmation
-	expires  time.Time
 }
 
 // begin admits a call of an action, or the user's answer to its question. It refuses a
 // duplicate click as well as a duplicate answer, and an answer to a call that differs from the
 // one the user was asked about. It returns what to run, nil if the user said no, and how to
 // tell that it ended, with a question or without.
-func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time) (*PageAction, func(*FrontendConfirmation), error) {
+func (a *frontendActions) begin(req FrontendCall, act *PageAction) (*PageAction, func(*FrontendConfirmation), error) {
 	key := act.Key()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.active == nil {
 		a.active = make(map[string]actionSlot)
 	}
-	for k, s := range a.active {
-		if s.question != nil && !now.Before(s.expires) {
-			delete(a.active, k)
-		}
-	}
 	s, found := a.active[key]
 	switch {
 	case req.ConfirmationID != "":
 		if s.question == nil || s.question.ID != req.ConfirmationID {
-			return nil, nil, fmt.Errorf("%w: approval expired or does not match this action", ErrFailedPrecondition)
+			return nil, nil, fmt.Errorf("%w: approval ended or does not match this action", ErrFailedPrecondition)
 		}
 		if !req.Approved {
 			delete(a.active, key)
@@ -62,7 +57,7 @@ func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time
 			delete(a.active, key)
 			return
 		}
-		q.ID, q.Expires = rand.Text(), now.Add(2*time.Minute)
-		a.active[key] = actionSlot{question: q, expires: q.Expires}
+		q.ID = rand.Text()
+		a.active[key] = actionSlot{question: q}
 	}, nil
 }

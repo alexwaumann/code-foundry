@@ -1,4 +1,3 @@
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { expect, it, vi } from "vitest";
 import { runArtifactAction } from "./artifactActions";
 
@@ -6,7 +5,7 @@ const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("./endpoint", () => ({ daemon: { client: () => mocks } }));
 
 const doc = { path: "/a.html", artifactId: "a", documentId: "d" };
-const question = { id: "q", caller: "", title: "Reset", message: "Reset?", label: "Reset", tone: "", expiresAt: timestampFromMs(Date.now() + 60_000) };
+const question = { id: "q", caller: "", title: "Reset", message: "Reset?", label: "Reset", tone: "" };
 
 it("names the page's stream on the act and on the yes, and hands on the number of the reply that ended it", async () => {
   mocks.invoke.mockResolvedValueOnce({ asked: question }).mockResolvedValueOnce({ message: "", resultJson: "", exitCode: 0, settled: 3n });

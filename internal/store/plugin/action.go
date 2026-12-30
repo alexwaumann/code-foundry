@@ -431,7 +431,9 @@ type PageAction struct {
 	step actionStep
 	by   actionCaller
 	log  *slog.Logger
-	// limit bounds one run (Manager.callLimit). The user's answer to a question has its own time.
+	// limit bounds one run (Manager.callLimit), 0 for none: a call with ask or pick waits for the
+	// user in the app's dialog as long as they take, and the dialog bounds the work after their
+	// answer (command.dialogWork). The user's answer to a question has its own time.
 	limit time.Duration
 }
 
@@ -456,9 +458,7 @@ type FrontendConfirmation struct {
 	ID, Caller string
 	Question
 	// Yes is the action as the user was asked about it, to run if they agree.
-	Yes *PageAction
-	// Expires is when a mounted page lets go of Yes, zero for a question that keeps it.
-	Expires time.Time
+	Yes     *PageAction
 	confirm *commandConfirm
 }
 
@@ -477,7 +477,10 @@ func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (
 	}); err != nil {
 		return nil, err
 	}
-	a.by, a.log, a.limit = by, log, m.callLimit(op)
+	a.by, a.log = by, log
+	if !by.ask && !by.pick {
+		a.limit = m.callLimit(op)
+	}
 	return a, nil
 }
 
@@ -487,7 +490,10 @@ func (a *PageAction) Key() string { return a.key.op + " " + a.key.args }
 // Run does the action. If it has a question for the user, it has done nothing and returns
 // that, and the question's Yes does it.
 func (a *PageAction) Run(ctx context.Context) (ActionResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, a.limit)
+	cancel := context.CancelFunc(func() {})
+	if a.limit > 0 {
+		ctx, cancel = context.WithTimeout(ctx, a.limit)
+	}
 	defer cancel()
 	var out stepResult
 	err := guard(a.log, func() (err error) {

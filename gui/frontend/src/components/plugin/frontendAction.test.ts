@@ -1,14 +1,21 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { actPage, answerPage } from "@/api/pageAct";
 import { pageCallMs, readPluginPage } from "@/api/plugin";
 import { callMs } from "@/api/pageOperations";
+import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
+import { notify } from "@/lib/notify";
+import { closeAsked } from "@/stores/askedDialog";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
 import { useHealthStore } from "@/stores/health";
 import { isUnheld, markUnheld } from "@/stores/pageUnheld";
 import { asks, did } from "@/test/pageActFake";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import { followRevert, runFrontendCall } from "./frontendAction";
+import { PageGesture } from "./pageGesture";
 
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
+vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), readPluginPage: vi.fn() }));
 vi.mock("@/api/pageAct", async orig => ({ ...(await orig<typeof import("@/api/pageAct")>()), actPage: vi.fn(), answerPage: vi.fn() }));
 const act = vi.mocked(actPage), answer = vi.mocked(answerPage), read = vi.mocked(readPluginPage);
@@ -16,6 +23,8 @@ const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson
 const page = { page: { case: "plugin", value: { instance: "board", binding: "bound", version: 2n, tabId: "" } } };
 const told = { ok: true, message: "Merged", data: null };
 const question = { id: "once", caller: "Review board", title: "Merge", message: "Merge #2?", label: "Merge this", tone: "success" };
+// The daemon's failure of a call, with its page error code.
+const failedWith = (code: string) => new ConnectError(code, Code.FailedPrecondition, undefined, [{ desc: CommandFailedSchema, value: { command: "pr.merge", code } }]);
 // The answers the window sent, as [id, allow].
 const answers = () => answer.mock.calls.map(([, id, allow]) => [id, allow]);
 
@@ -24,6 +33,7 @@ beforeEach(() => {
   act.mockReset().mockResolvedValue(asks(question));
   answer.mockReset().mockImplementation((_page, _id, allow) => Promise.resolve(allow ? did("Merged") : did()));
   read.mockReset();
+  vi.mocked(notify).mockReset();
 });
 afterEach(() => {
   answerConfirm(false);
@@ -123,28 +133,71 @@ it("asks again when what the yes was about changed, and runs on the second yes",
   expect(answers()).toEqual([["once", true], ["again", true]]);
 });
 
-it("tells the page that its question ended at the daemon's time, and does not answer it", async () => {
+it("keeps the question however long the user takes, and runs their late yes", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  act.mockResolvedValue(asks(question, 1000));
-  const action = runFrontendCall(req, new AbortController().signal);
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(await action).toMatchObject({ ok: false, code: "timeout" });
-  expect(answer).not.toHaveBeenCalled();
-  expect(useConfirmStore.getState().pending).toBeNull();
-});
-
-it("keeps the question for the daemon's whole time, and keeps none of its own", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  act.mockResolvedValue(asks(question, 120_000));
   let ended = false;
   const action = runFrontendCall(req, new AbortController().signal).finally(() => { ended = true; });
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
-  await vi.advanceTimersByTimeAsync(100_000);
+  await vi.advanceTimersByTimeAsync(30 * 60_000);
   expect(ended).toBe(false);
-  expect(useConfirmStore.getState().pending).toBeTruthy();
-  await vi.advanceTimersByTimeAsync(20_000);
-  expect(await action).toEqual({ ok: false, code: "timeout", error: "the user did not answer in time" });
+  answerConfirm(true);
+  expect(await action).toEqual(told);
+  expect(answers()).toEqual([["once", true]]);
+});
+
+it("gives a call with ask or pick no time of the window's, since it waits for the user", async () => {
+  act.mockResolvedValue(did("Merged"));
+  for (const how of [{ ask: true }, { pick: true }]) {
+    act.mockClear();
+    await runFrontendCall({ ...req, ...how }, new AbortController().signal);
+    expect(act.mock.calls[0]?.[3]).not.toHaveProperty("timeoutMs");
+  }
+});
+
+// The user may take longer in the app's dialog than a click lets the page act: their answer there
+// lets the page follow up on it, as a yes to a question does. A call that ends any other way does not.
+it.each([
+  ["made something in the dialog", () => Promise.resolve(did("Merged")), true],
+  ["started work there that still runs", () => Promise.reject(failedWith("running")), true],
+  ["closed the dialog", () => Promise.reject(failedWith("declined")), false],
+  ["saw its page go", () => Promise.reject(failedWith("unavailable")), false],
+  ["had the dialog open already", () => Promise.reject(failedWith("too-many")), false],
+])("lets the page act on after a long dialog when the user %s", async (_name, ends, renews) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+  for (const how of [{ ask: true }, { pick: true }]) {
+    const gesture = new PageGesture();
+    expect(gesture.allows(7)).toBe(true);
+    const acts = gesture.start();
+    act.mockReset().mockImplementation(() => new Promise((resolve, reject) => {
+      setTimeout(() => { ends().then(resolve, reject); }, 5 * 60_000);
+    }));
+    const action = runFrontendCall({ ...req, ...how }, new AbortController().signal, undefined, acts.agreed).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await action;
+    acts.end();
+    expect(gesture.allows(0)).toBe(renews);
+  }
+});
+
+it("closes the question that the daemon ends as its page goes, and says why", async () => {
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+  closeAsked({ id: "once", window: "w1", said: "Review board stopped, so its question closed." });
+  expect(await action).toEqual({ ok: false, code: "unavailable", error: "Review board stopped, so its question closed." });
+  expect(useConfirmStore.getState().pending).toBeNull();
+  expect(notify).toHaveBeenCalledExactlyOnceWith({ level: "info", title: "Review board stopped, so its question closed." });
+});
+
+it("says nothing of a question that the daemon ends while it waits its turn", async () => {
+  const before = requestConfirm({ title: "First", message: "", confirmLabel: "OK", guarded: true });
+  const action = runFrontendCall(req, new AbortController().signal);
+  await vi.waitFor(() => { expect(act).toHaveBeenCalled(); });
+  closeAsked({ id: "once", window: "w1", said: "Review board stopped, so its question closed." });
+  expect(await action).toMatchObject({ ok: false, code: "unavailable" });
+  expect(useConfirmStore.getState().pending).toMatchObject({ title: "First" });
+  expect(notify).not.toHaveBeenCalled();
+  answerConfirm(false);
+  await before;
 });
 
 // The daemon keeps a page's questions in memory only: one that went took them with it.

@@ -244,6 +244,10 @@ message InvokeCommandRequest {
   // Have the user pick one thing in the command's picker (Command.pick), and answer with it, or
   // with a declined failure when they close it. Nothing opens. Not with ask, confirmed or yes.
   bool pick = 13;
+  // With gesture: the window that sends the page's act, its events stream's client id
+  // (EventService.Watch). A question that the act asks ends when that window's stream does, since
+  // no other window shows it; "" ends it when the last window goes.
+  string window = 14;
 }
 
 // PageAnswer is the user's answer to a page's question.

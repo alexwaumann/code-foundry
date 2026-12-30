@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CALLS from "../../../../../internal/bridge/calls.js?raw";
 import BRIDGE from "../../../../../internal/bridge/bridge.js?raw";
 import type { PageResult } from "@/pagelib/result";
-import { pageCarries, pageClient, pageTakes } from "./pageCalls";
+import { pageCarries, pageClient } from "./pageCalls";
 import { testPageChannel } from "./testPageChannel";
 
 /*
@@ -41,7 +41,7 @@ function framed(): Page {
   };
   const document = { body: null, documentElement: null, querySelector: () => null, addEventListener: () => {} };
   // oxlint-disable-next-line typescript/no-implied-eval
-  const run = new Function("window", "navigator", "document", "location", pageTakes + pageCarries + CALLS + BRIDGE) as (...globals: unknown[]) => void;
+  const run = new Function("window", "navigator", "document", "location", pageCarries + CALLS + BRIDGE) as (...globals: unknown[]) => void;
   run(window, { userActivation: { isActive: true } }, document, { search: `?cf-nonce=${NONCE}`, hash: "" });
   const say = (data: object) => { hear({ source: parent, data }); };
   say({ type: "cf:ready", cf: 1, thread: null, verbs: [], actions, storage: {}, refusal: "" });
@@ -221,28 +221,24 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     expect(sent("cancel").map(m => m.id)).toEqual([sent("read"), sent("invoke"), sent("fetch")].map(([m]) => m?.id));
   });
 
-  it("ends a call that the app does not answer", async () => {
+  it("ends a read or a fetch that the app does not answer", async () => {
     vi.useFakeTimers();
     const { cf } = open();
-    const calls = Promise.all([cf.read("pr.get"), cf.invoke("tab.close"), cf.fetch("https://a.test/", { timeout: 1000 })]);
+    const calls = Promise.all([cf.read("pr.get"), cf.fetch("https://a.test/", { timeout: 1000 })]);
     await vi.advanceTimersByTimeAsync(130_000);
-    await expect(calls).resolves.toEqual(["pr.get did not answer in 16 s", "tab.close did not answer in 125 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
+    await expect(calls).resolves.toEqual(["pr.get did not answer in 16 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
   });
 
-  it("waits for an action that takes longer as much longer as the app does, and for its answer", async () => {
+  it("waits for an action as long as the app takes, since the user's answer may come late", async () => {
     vi.useFakeTimers();
-    const { cf } = open();
-    const close = cf.invoke("pr.close"), clone = cf.invoke("project.add");
-    // pr.close takes 2 minutes where the app gives an action 15 s: 105 s more, and 10 s for the answer.
-    await vi.advanceTimersByTimeAsync(239_000);
+    const { cf, sent, answer } = open();
+    const close = cf.invoke("pr.close");
     let ended = false;
     void close.then(() => { ended = true; });
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
     expect(ended).toBe(false);
-    await vi.advanceTimersByTimeAsync(2_000);
-    await expect(close).resolves.toEqual({ ok: false, code: "timeout", error: "pr.close did not answer in 240 s" });
-    await vi.advanceTimersByTimeAsync(16 * 60_000);
-    await expect(clone).resolves.toEqual({ ok: false, code: "timeout", error: "project.add did not answer in 1080 s" });
+    answer(sent("invoke")[0], { ok: true, data: null });
+    await expect(close).resolves.toMatchObject({ ok: true });
   });
 
   it("gives a watch each value, the last one beside a failure until it is cleared, and needs a function", async () => {

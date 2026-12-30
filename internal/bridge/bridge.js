@@ -27,8 +27,9 @@
  * cf.ready in the page. An answer to a fetch is {status, statusText, url, headers, text(), json()},
  * whatever the status: a 404 is an answer, and only a fetch without one has failed.
  *
- * What changes something runs only within 5 s of a click or key press in the page: every action,
- * and every verb that is not read-only. One that asks first is asked in the app's dialog, unless
+ * What changes something runs only within 5 s of a click or key press in the page, or of the
+ * user's answer in the app's dialog or picker that an ask or pick opened: every action, and every
+ * verb that is not read-only. One that asks first is asked in the app's dialog, unless
  * opts.yes is true. Every call is a postMessage to the app, which runs it as the page's thread
  * would. At most 32 runs and fetches are at the app at once (more wait here, their timeouts
  * running), and eight reads and actions. The same resource, arguments and selection are one watch,
@@ -326,8 +327,17 @@
     if (options.ask === true) msg.ask = true;
     if (options.pick === true) msg.pick = true;
     return atApp(msg, {
-      label: name, timeout: calls.invokeMs(name), signal: options.signal, acts: true,
+      // No timeout: the user's answer to what it asks takes as long as they take, and the app
+      // bounds each of its own calls.
+      label: name, timeout: 0, signal: options.signal, acts: true,
       refusal: function () { return !gesture && known(readyMsg.actions, name) ? needsGesture(name) : null; },
+      // The user's answer in the app's dialog or picker (what they made or picked, or work they
+      // started there that runs on) is as good as a press: the page may follow up on it, however
+      // long they took. A no, or a dialog that ended any other way, is not.
+      answer: msg.ask || msg.pick ? function (result) {
+        if (result.ok || result.code === "running") lastGesture = Date.now();
+        return result;
+      } : undefined,
     });
   }
 

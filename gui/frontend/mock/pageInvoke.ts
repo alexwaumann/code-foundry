@@ -49,7 +49,7 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
   acts.set(world, of);
   const args = Object.keys(req.args).length > 0;
   if (req.answer) {
-    if (req.name || args || req.argsJson || req.select.length > 0 || req.context || req.confirmed || req.yes || req.ask || req.gesture) {
+    if (req.name || args || req.argsJson || req.select.length > 0 || req.context || req.confirmed || req.yes || req.ask || req.gesture || req.window) {
       throw new ConnectError("an answer names the page and its question, and nothing else", Code.InvalidArgument);
     }
     if (!req.page) throw new ConnectError("no page named", Code.InvalidArgument);
@@ -66,7 +66,7 @@ async function pageCall(world: World, req: InvokeCommandRequest, signal: AbortSi
     if (pageOperations.get(req.name)?.kind === "read") return { message: "", resultJson: await read() };
     return of.act(req.page, req, signal);
   }
-  if (args || req.context || req.confirmed || req.yes || req.ask || req.settle) {
+  if (args || req.context || req.confirmed || req.yes || req.ask || req.settle || req.window) {
     throw new ConnectError("a page's read takes its arguments in args_json and its context from its page, and settles nothing", Code.InvalidArgument);
   }
   // An HTML page's plugin command with no click runs nothing: refused after its trust (page_act.go withoutGesture).

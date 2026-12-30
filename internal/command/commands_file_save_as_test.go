@@ -69,7 +69,7 @@ func saveAsHome(t *testing.T, wait time.Duration) (writeHome, *dialogWindows) {
 	h.reg, h.unsaved = newRegistry(), unsaved.New(nil)
 	if err := command.RegisterFileWrite(h.reg, command.FileWriteDeps{
 		Files: api.NewFilesystem(h.root, projecttest.New(nil), grants), Unsaved: h.unsaved,
-		Dialogs: windowdialog.New[string](w, wait, command.SaveDialogWords), Emitter: w,
+		Dialogs: windowdialog.New[string](w, command.SaveDialogWords), Emitter: w, SaveWait: wait,
 	}); err != nil {
 		t.Fatal(err)
 	}
