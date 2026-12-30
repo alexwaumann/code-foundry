@@ -1,9 +1,25 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "radix-ui"
+import { DialogOpenContext } from "@/lib/dialogDrawn"
 import { cn } from "@/lib/utils"
 
-function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  // Uncontrolled, it keeps its own open state, so that its content knows it too.
+  const [own, setOwn] = React.useState(defaultOpen ?? false)
+  const shown = open ?? own
+  return (
+    <DialogOpenContext.Provider value={shown}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        {...props}
+        open={shown}
+        onOpenChange={(next) => {
+          setOwn(next)
+          props.onOpenChange?.(next)
+        }}
+      />
+    </DialogOpenContext.Provider>
+  )
 }
 
 function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
@@ -47,13 +63,32 @@ const dialogSizes = {
     "top-1/2 flex h-[min(1280px,calc(100vh-96px))] w-[min(1280px,calc(100vw-96px))] max-w-none -translate-y-1/2 flex-col overflow-hidden",
 } as const
 
-function DialogContent({
-  className,
-  overlayClassName,
-  size = "default",
-  children,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { overlayClassName?: string; size?: keyof typeof dialogSizes }) {
+type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & { overlayClassName?: string; size?: keyof typeof dialogSizes }
+
+/**
+ * A closing dialog draws exactly what it drew last while open, until its exit animation is over.
+ * What it showed is often state that closing clears (the request it asked, the thread it was
+ * about), and drawn from that the dialog would change in its last frames: a question with no title
+ * and a red Confirm. So while the dialog closes, everything it draws (children, classes, data and
+ * aria attributes) comes from its last open render; only its event handlers stay current, as Radix
+ * calls some of them (onCloseAutoFocus) once it is gone. It takes no presses then: what it asked
+ * has its answer, and its buttons are those of a request that is over.
+ */
+function useDrawnWhileClosing(props: DialogContentProps): DialogContentProps {
+  const open = React.useContext(DialogOpenContext)
+  const [drawn, setDrawn] = React.useState(props)
+  // Kept during render, as React's own pattern for a value from an earlier render (lib/dialogDrawn.ts
+  // does the same for a value that a component inside reads itself).
+  if (open !== false && drawn !== props) setDrawn(props)
+  if (open !== false) return props
+  const held: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(drawn)) if (!/^on[A-Z]/.test(key)) held[key] = value
+  for (const [key, value] of Object.entries(props)) if (/^on[A-Z]/.test(key)) held[key] = value
+  return held
+}
+
+function DialogContent(live: DialogContentProps) {
+  const { className, overlayClassName, size = "default", children, ...props } = useDrawnWhileClosing(live)
   return (
     <DialogPortal>
       <DialogOverlay className={overlayClassName} />
@@ -61,7 +96,7 @@ function DialogContent({
         data-slot="dialog-content"
         data-size={size}
         className={cn(
-          "fixed left-1/2 z-50 -translate-x-1/2 rounded-pane border bg-popover shadow-2xl outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          "fixed left-1/2 z-50 -translate-x-1/2 rounded-pane border bg-popover shadow-2xl outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
           dialogSizes[size],
           className
         )}

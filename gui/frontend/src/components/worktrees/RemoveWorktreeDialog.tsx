@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useDrawnValue } from "@/lib/dialogDrawn";
 import { lossFiles, lossLine, uncommittedCount } from "@/lib/leftovers";
 import { tildify } from "@/lib/path";
 import { openCheckoutDiff } from "@/stores/filePanel";
@@ -16,7 +17,8 @@ import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
  */
 function Loss({ projectId, path, count }: { projectId: string; path: string; count: number }) {
   const entry = useResource(worktreeDetailResource, detailKey(projectId, path));
-  const files = useMemo(() => (entry?.data?.files ?? []).filter((f) => f.uncommitted).map((f) => f.path), [entry?.data]);
+  // The worktree goes as the dialog closes: its files as they were asked about until then.
+  const files = useDrawnValue(useMemo(() => (entry?.data?.files ?? []).filter((f) => f.uncommitted).map((f) => f.path), [entry?.data]));
   const { names, more } = lossFiles(files, Math.max(count, files.length));
   return (
     <div className="flex gap-2.5 rounded-lg border bg-cf-surface px-3 py-2.5" data-testid="remove-worktree-loss">

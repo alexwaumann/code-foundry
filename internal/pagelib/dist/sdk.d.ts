@@ -117,7 +117,7 @@ declare module "@cf/ui" {
   export function ContextMenuLabel({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Label>): React.JSX.Element;
   export function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>): React.JSX.Element;
   export function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">): React.JSX.Element;
-  export function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>): React.JSX.Element;
+  export function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>): React.JSX.Element;
   export function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>): React.JSX.Element;
   /**
    * The sizes a dialog comes in. "default": the dialog's own width (its className), its top
@@ -130,10 +130,11 @@ declare module "@cf/ui" {
       readonly default: "top-[14vh] w-full max-w-[calc(100%-2rem)]";
       readonly sheet: "top-1/2 flex h-[min(1280px,calc(100vh-96px))] w-[min(1280px,calc(100vw-96px))] max-w-none -translate-y-1/2 flex-col overflow-hidden";
   };
-  export function DialogContent({ className, overlayClassName, size, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & {
       overlayClassName?: string;
       size?: keyof typeof dialogSizes;
-  }): React.JSX.Element;
+  };
+  export function DialogContent(live: DialogContentProps): React.JSX.Element;
   export function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>): React.JSX.Element;
   /** The title and description's stack, shadcn's names; the app's dialogs lay out their own. */
   export function DialogHeader({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
