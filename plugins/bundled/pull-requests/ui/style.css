@@ -19,7 +19,7 @@ strong { font-weight: 550 }
 .warning { color: var(--cf-warning-text) }
 .accent { color: var(--cf-link) }
 .merged { color: var(--cf-info-text) }
-.headline, .meta, .filters, .tools, .branches, .commit, .check, .detail-nav, .notice, .labels {
+.headline, .meta, .filters, .tools, .branches, .commit, .check, .detail-nav, .labels {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap
 }
 .push { margin-left: auto }
@@ -34,9 +34,7 @@ strong { font-weight: 550 }
 .control[aria-pressed=true] { color: var(--cf-accent-surface-foreground); background: var(--cf-accent-surface); border-color: var(--cf-focus) }
 .icon { padding: 6px; border-color: transparent }
 .tools { gap: 4px }
-.alert, .notice { border-radius: 6px; padding: 9px 12px; margin-block: 12px; background: var(--cf-warning-surface); overflow-wrap: anywhere }
-.notice { position: fixed; bottom: 12px; z-index: 3; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--cf-surface-raised); border: 1px solid var(--cf-border); box-shadow: 0 4px 14px #0002 }
-.notice .icon { padding: 2px; min-height: 0 }
+.alert { border-radius: 6px; padding: 9px 12px; margin-block: 12px; background: var(--cf-warning-surface); overflow-wrap: anywhere }
 .empty { padding: 68px 12px; display: grid; justify-items: center; gap: 7px; text-align: center; overflow-wrap: anywhere }
 .empty svg { width: 23px; height: 23px; color: var(--cf-icon-muted); margin-bottom: 4px }
 .empty p { max-width: 36em }

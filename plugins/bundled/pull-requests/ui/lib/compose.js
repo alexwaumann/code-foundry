@@ -14,7 +14,6 @@ export function usePrompt(actions, identity) {
             actions.fail("Update Code Foundry to use window dialogs.");
             return;
         }
-        actions.clear();
         const request = new AbortController();
         active.current = request;
         void dialogs.open({ ...spec, id }, initial, { signal: request.signal }).then(result => {

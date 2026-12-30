@@ -76,6 +76,8 @@ function bounds(el: Element) {
 const layers = '[role="dialog"]:not([data-page-dialog]), [role="alertdialog"], [role="menu"], [data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))';
 const blockers = '[data-page-input="block"], [data-slot="dialog-overlay"], ' + layers;
 const floating = '[data-page-input="cover"], [data-sonner-toast]';
+/** Where a floating control's move ends, or stops short (watchLayout). */
+const settles = ["transitionend", "transitioncancel", "animationend", "animationcancel"] as const;
 /** How long a hidden document waits before it lays its pages out, in place of an animation frame. */
 export const HIDDEN_LAYOUT_MS = 100;
 
@@ -239,6 +241,11 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
   changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "data-state", "data-page-input", "data-native-page"] });
   window.addEventListener("scroll", schedule, true);
   window.addEventListener("resize", schedule);
+  // A toast slides into its place, and moves when another stacks on it or one below it goes, by a
+  // transform: neither a mutation nor a resize. Measured when the move started, its rectangle would
+  // stay where it came from: it is measured again where the move ends, or stops short.
+  const moved = (e: Event) => { if (e.target instanceof Element && e.target.closest(floating)) schedule(); };
+  for (const type of settles) document.addEventListener(type, moved, true);
   // A layer that has gone gives the focus back after that.
   document.addEventListener("focusin", schedule, true);
   // A page held behind one that stood in shows once that has gone.
@@ -255,6 +262,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
       resize.disconnect();
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
+      for (const type of settles) document.removeEventListener(type, moved, true);
       document.removeEventListener("focusin", schedule, true);
       pane?.style.removeProperty("--page-top");
       pane?.style.removeProperty("--page-bottom");

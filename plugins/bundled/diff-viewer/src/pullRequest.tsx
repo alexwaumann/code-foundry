@@ -10,7 +10,7 @@ import { Review } from "./review.js";
 import { count, ROW } from "./rows.js";
 import { Notice, State } from "./states.js";
 import { refreshed } from "./refresh.js";
-import { useAct } from "./useAct.js";
+import { act } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
 import { useWidthOver } from "./useWindow.js";
 
@@ -30,7 +30,6 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const { location, go, first } = useLocation(given);
   const beside = useWidthOver(BESIDE);
   const look = useLook();
-  const { act, problem, setProblem } = useAct();
   const [query, setQuery] = useDraft("filter", "");
   const [menu, setMenu] = useState(false);
   // The diff is the commit's, since "diff.get" is of the head that "pr.get" has read in `commit`. Its `pullRequest` can have a newer one already.
@@ -81,9 +80,8 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
         <PopoverContent align="end" className="menu" style={{ height: Math.min(MENU, 44 + files.length * ROW) }} onOpenAutoFocus={toList}>{list}</PopoverContent>
       </Popover>}
       <Layout look={look} />
-      <Review target={target} head={data?.headSha || commit?.sha} onProblem={setProblem} />
+      <Review target={target} head={data?.headSha || commit?.sha} />
     </div>
-    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {data?.truncated && <Notice>The diff is over 4 MiB: showing its first {count(totals.files, "file")}. <button type="button" className="link" onClick={onGitHub}>Open on GitHub</button></Notice>}
     {data && error && <Notice>Could not refresh: {error}</Notice>}
     {body()}

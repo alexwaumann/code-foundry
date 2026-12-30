@@ -81,7 +81,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const section = tab === "activity" ? "activity" : "overview";
   const now = useClock();
   const actions = useActions();
-  const { run, busy, message } = actions;
+  const { run, busy } = actions;
   const pr = d?.pullRequest, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
   const timeline = useMemo(() => d && !missing && section === "activity" ? activity(d, oldest) : undefined, [d, missing, section, oldest]);
@@ -209,7 +209,6 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     {/* Without the pull request the page says what went wrong in its place: not found, or cannot load. */}
     {stale && pr && <p className="alert warning" role="alert">Last known version. {stale}</p>}
     {missing && pr && <p className="alert warning" role="alert">{missingText(missing)}</p>}
-    {message}
     {!pr || !commit ? code === "not-found" ?
       <Empty page icon={SearchX} title="Pull request not found" detail={prTarget.repo + "#" + prTarget.number + " does not exist, or this GitHub account cannot see it."} /> :
       row && !row.partial && row.state ? <Seeded pr={row} failed={loading ? undefined : stale} tabs={tabs}

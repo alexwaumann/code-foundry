@@ -11,7 +11,7 @@ import { useLook } from "./layout.js";
 import { count } from "./rows.js";
 import { allChanges, baseBranch, sideName, toCommit } from "./sides.js";
 import { Notice, State } from "./states.js";
-import { open, useAct } from "./useAct.js";
+import { act, open } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
 import { useHeight, useWidthOver } from "./useWindow.js";
 
@@ -37,7 +37,6 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const beside = useWidthOver(BESIDE);
   const height = useHeight();
   const look = useLook();
-  const { act, problem, setProblem } = useAct();
   // Kept with the tab, as the app's own Diff tab did.
   const [query, setQuery] = usePreference("filter", "");
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
@@ -132,7 +131,6 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   return <main>
     {!hide.includes("compare") && <CompareBar projectId={projectId} base={base} head={head} names={names} wide={beside} look={look} onSides={setSides}
       onAll={visit ? () => go(allChanges(visit)) : undefined} />}
-    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {data && error && <Notice>Refresh failed: {error}</Notice>}
     {body()}
   </main>;

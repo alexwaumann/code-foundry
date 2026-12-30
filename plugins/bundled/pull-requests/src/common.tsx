@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type SetStateAction } from "react";
-import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from "@cf/icons";
 import { copyText, useView, view, type PageResult, type PullRequest } from "@cf/view";
 import { askEnded, ended } from "./feedback.js";
 import { age } from "./model.js";
@@ -33,56 +33,50 @@ export async function copied(text: string): Promise<PageResult<null>> {
   return await copyText(text) ? { ok: true, data: null } : { ok: false, code: "failed", error: "Could not copy" };
 }
 
+/**
+ * A toast, as the app's own pages give one (notification.post with toast): for a moment, at the
+ * app's own time, and in every window of the app, as the app's commands say what they did.
+ */
+export function toast(title: string, level: "success" | "error" = "success"): void {
+  if (title) void view.invoke("notification.post", { title, level, toast: true });
+}
+
+/**
+ * The page's actions, one at a time (`busy` is the one running): what one did, or why it could
+ * not, is said in a toast. An error that belongs to something still on screen is said beside it.
+ */
 export function useActions() {
   const lock = useRef(false);
   const [busy, setBusy] = useState("");
-  const [notice, setNotice] = useState<{ message: string; error: boolean }>();
-  useEffect(() => {
-    if (!notice || notice.error) return;
-    const id = setTimeout(() => setNotice(undefined), 3000);
-    return () => clearTimeout(id);
-  }, [notice]);
 
   async function run<T>(name: string, invoke: () => Promise<PageResult<T>>, success: string | ((message: string, data: T) => void) = "", quiet = ended) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(name);
-    setNotice(undefined);
     try {
       const result = await invoke();
       if (!result.ok) {
-        if (!quiet(result)) {
-          setNotice({ error: true, message: result.error });
-        }
+        if (!quiet(result)) toast(result.error, "error");
       } else {
         if (typeof success === "function") success(result.message ?? "", result.data);
-        else if (success) setNotice({ error: false, message: success });
+        else if (success) toast(success);
         return true;
       }
     } catch (err) {
-      setNotice({ error: true, message: String(err) });
+      toast(String(err), "error");
     } finally {
       lock.current = false;
       setBusy("");
     }
     return false;
   }
-  const message = notice && (
-    <div role={notice.error ? "alert" : "status"} className={"notice text-body-sm " + (notice.error ? "error" : "success")}>
-      {notice.error ? <CircleAlert /> : <Check />}{notice.message}
-      <button className="icon" aria-label="Dismiss" onClick={() => setNotice(undefined)}><X /></button>
-    </div>
-  );
   /**
    * A call with ask, which waits for the app's dialog: as run, and also quiet when the wait ends
    * with the dialog still the user's (timeout) or with the work they started there going on
    * (running). The dialog, and then this page's watches, show what becomes of it.
    */
   const runAsked = <T,>(name: string, invoke: () => Promise<PageResult<T>>) => run(name, invoke, "", askEnded);
-  return {
-    run, runAsked, busy, message, fail: (message: string) => setNotice({ error: true, message }),
-    note: (message: string) => setNotice({ error: false, message }), clear: () => setNotice(undefined),
-  };
+  return { run, runAsked, busy, fail: (message: string) => toast(message, "error"), note: (message: string) => toast(message) };
 }
 
 export function PullIcon({ pr }: { pr: Pick<PullRequest, "state" | "draft"> }) {

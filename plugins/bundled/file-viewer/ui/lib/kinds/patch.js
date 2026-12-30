@@ -13,7 +13,6 @@ function Changes({ file, content, wrap, onProblem }) {
     // Open file, as in the app: a file of the patch is looked for in the thread's checkout.
     const actions = (changed) => checkout && changed.path && changed.status !== "deleted"
         ? _jsx(IconButton, { icon: FileText, label: "Open file", onClick: () => {
-                onProblem("");
                 void view.invoke("file.open", { path: `${checkout.replace(/\/$/, "")}/${changed.path}` }).then((result) => { if (!result.ok)
                     onProblem(result.error); });
             } })

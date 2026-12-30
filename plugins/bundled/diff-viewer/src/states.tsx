@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Info, X, type IconComponent } from "@cf/icons";
-import { IconButton } from "./buttons.js";
+import { Info, type IconComponent } from "@cf/icons";
 
 /** A tab with nothing to draw: what is the matter, and what can be done. */
 export function State({ icon: Icon, title, detail, children }: { icon: IconComponent; title: string; detail?: string; children?: ReactNode }) {
@@ -9,7 +8,7 @@ export function State({ icon: Icon, title, detail, children }: { icon: IconCompo
   </div>;
 }
 
-/** A line over the body. With `onDismiss` the reader can take it away: nothing else ends what it says. */
-export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
-  return <div className="notice text-caption-sm"><Info />{children}{onDismiss && <IconButton icon={X} label="Dismiss" onClick={onDismiss} />}</div>;
+/** A line over the body: what holds while it shows. What an action did, or why it could not, is a toast (useAct.ts). */
+export function Notice({ children }: { children: ReactNode }) {
+  return <div className="notice text-caption-sm"><Info />{children}</div>;
 }
