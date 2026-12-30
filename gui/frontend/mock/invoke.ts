@@ -94,8 +94,8 @@ export type CallContext = UiContext & {
   dialogCaller?: DialogCaller;
 };
 
-/** command.DialogCaller (the mock's): who asks, and the check of a Guarded dialog at the answer. */
-export interface DialogCaller { name: string; still?: () => void }
+/** command.DialogCaller (the mock's): who asks (an HTML page's file name too, `page`), and the check of a Guarded dialog at the answer. */
+export interface DialogCaller { name: string; page?: string; still?: () => void }
 
 /** The DialogCaller of a call's context, if a page put one there. */
 export function dialogCaller(ctx: UiContext | undefined): DialogCaller | undefined {

@@ -1,9 +1,11 @@
 import { CommandService, type InvokeCommandResponse } from "@/gen/codefoundry/v1/command_pb";
 import { daemon } from "./endpoint";
+import { currentClientId } from "./events";
 import type { PageRefInit } from "./pageRef";
-import { ms } from "./timestamp";
 
-/** A question that a page's act waits on. Only the window gets it, and answers it with answerPage. */
+/** A question that a page's act waits on, until the user answers it. Only the window gets it, and
+ * answers it with answerPage. The daemon ends it unanswered when its page goes, and says so to the
+ * window that shows it (ShowView dialog.close). */
 export interface PageAskView {
   id: string;
   /** What the user knows the page by. */
@@ -14,8 +16,6 @@ export interface PageAskView {
   label: string;
   /** "success", "neutral", or "" for a warning. */
   tone: string;
-  /** When the daemon ends it unanswered, as a no: the dialog goes by then. */
-  expiresAtMs: number;
   /** Set instead of the texts: the window asks which thread is to have this pull request, does that, then answers yes. */
   thread?: { repo: string; number: number; operation: string; task: string };
 }
@@ -52,7 +52,7 @@ function actView(res: InvokeCommandResponse): PageActView {
       ...(res.layoutTab && { opened: { tabId: res.layoutTab, revision: Number(res.layoutRevision) } }) };
   }
   return { asked: {
-    id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone, expiresAtMs: ms(q.expiresAt) ?? Date.now(),
+    id: q.id, caller: q.caller, title: q.title, message: q.message, label: q.label, tone: q.tone,
   } };
 }
 
@@ -61,10 +61,11 @@ function actView(res: InvokeCommandResponse): PageActView {
  * command called name, with the page's argument object as JSON, for the thread the page acts for
  * ("" for none), with the page's own yes. Only the window's credential names a page. `settle` is
  * the session of the page's watches that the reply is to bring the number of (PageWatches.settleSession).
+ * It names this window, whose going ends the question that the act asks.
  */
 export async function actPage(page: PageRefInit, name: string, argsJson: string, opts: { threadId: string; yes: boolean; ask?: boolean; pick?: boolean; signal: AbortSignal; settle?: string | undefined; timeoutMs?: number }): Promise<PageActView> {
   const c = await daemon.client(CommandService);
-  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), ...(opts.pick && { pick: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }) }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
+  const res = await c.invoke({ name, page, argsJson, gesture: true, yes: opts.yes, ...(opts.ask && { ask: true }), ...(opts.pick && { pick: true }), context: { activeThreadId: opts.threadId }, ...(opts.settle && { settle: opts.settle }), window: currentClientId() }, { signal: opts.signal, ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
   return actView(res);
 }
 

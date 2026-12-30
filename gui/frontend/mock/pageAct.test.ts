@@ -45,7 +45,6 @@ it("asks, and runs exactly what it asked about on the window's yes, once", async
   const { act, answer, invoke } = fixture();
   const { asked } = await act();
   expect(asked).toMatchObject({ title: "Revert", label: "Revert", caller: 'Page "dashboard.html"' });
-  expect(asked?.expiresAt).toBeDefined();
   await expect(answer(asked?.id ?? "", true, "another")).rejects.toMatchObject({ code: Code.NotFound });
   expect(await answer(asked?.id ?? "")).toEqual({ message: "done", resultJson: '{"number":8}', exitCode: 0 });
   expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
@@ -81,13 +80,12 @@ it("lets a plugin's page ask right after a no, with one question open in each mo
   expect((await fromPlugin({ ...revert(8), page: mount("i-2") })).asked).toBeDefined();
 });
 
-it("ends an unanswered question after 2 minutes, as a no", async () => {
+it("keeps an unanswered question however long the user takes", async () => {
   vi.useFakeTimers();
   const { act, answer } = fixture();
   const { asked } = await act();
-  vi.advanceTimersByTime(120_000);
-  await expect(answer(asked?.id ?? "")).rejects.toMatchObject({ code: Code.NotFound });
-  await expect(act()).rejects.toThrow("ask again in 5 s");
+  vi.advanceTimersByTime(30 * 60_000);
+  expect(await answer(asked?.id ?? "")).toMatchObject({ resultJson: '{"number":8}' });
 });
 
 it("runs nothing for a page that is no longer trusted", async () => {

@@ -10,6 +10,7 @@
  * nobody waits for.
  */
 import { currentClientId } from "@/api/events";
+import { notify } from "@/lib/notify";
 import { runCommandForResult } from "./commands";
 import { isActingWindow } from "./windowFocus";
 
@@ -73,24 +74,47 @@ export function couldNotShow(asked: AskedDialog | null, why: string): void {
   answerAsked(asked, "declined", why);
 }
 
-const closers = new Map<string, () => void>();
+/** How each dialog that the daemon may close is closed, by its id: each says whether the user had it on screen. */
+const closers = new Map<string, (said: string) => boolean>();
 
-/**
- * Registers how the dialog for `asked` closes when its caller goes (ShowView dialog.close);
- * returns the unregister. Nothing for a dialog nobody waits for.
- */
-export function onAskedClose(asked: AskedDialog | null, close: () => void): () => void {
-  if (!asked) return () => {};
-  closers.set(asked.id, close);
+function onClose(id: string, close: (said: string) => boolean): () => void {
+  closers.set(id, close);
   return () => {
-    if (closers.get(asked.id) === close) closers.delete(asked.id);
+    if (closers.get(id) === close) closers.delete(id);
   };
 }
 
-/** ShowView dialog.close: the caller went before the user answered, so its dialog closes. */
+/**
+ * Registers how the dialog for `asked` closes when its caller goes (ShowView dialog.close);
+ * returns the unregister. Nothing for a dialog nobody waits for. It is on screen while it is open.
+ */
+export function onAskedClose(asked: AskedDialog | null, close: () => void): () => void {
+  if (!asked) return () => {};
+  return onClose(asked.id, () => {
+    close();
+    return true;
+  });
+}
+
+/**
+ * Registers how the dialog of a page's question `id` closes when the daemon ends it because its
+ * page went (ShowView dialog.close); returns the unregister, which runs once the dialog is down.
+ * `close` takes it down, hears what the window tells the user, and says whether it was on screen
+ * rather than waiting its turn.
+ */
+export function onQuestionClose(id: string, close: (said: string) => boolean): () => void {
+  return onClose(id, close);
+}
+
+/**
+ * ShowView dialog.close: the caller went before the user answered, so its dialog closes. One that
+ * the user had on screen closes with a word of why (`said`): one that waited its turn, or that the
+ * window took down itself (the user closed the page's tab), says nothing.
+ */
 export function closeAsked(params: Readonly<Record<string, string>> | undefined): void {
   if (!params?.id || params.window !== currentClientId()) return;
   const close = closers.get(params.id);
   closers.delete(params.id);
-  close?.();
+  const said = params.said ?? "";
+  if (close?.(said) && said) notify({ level: "info", title: said });
 }

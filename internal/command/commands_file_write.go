@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -69,6 +70,8 @@ type FileWriteDeps struct {
 	// tells (commands_file_save_as.go). Nil: --save-as fails, as with no window open.
 	Dialogs SaveDialogs
 	Emitter Emitter
+	// SaveWait is how long --save-as waits for a place to be picked. Zero: pageapi.UserWait.
+	SaveWait time.Duration
 }
 
 // RegisterFileWrite registers file.write, and file.edit, file.discard and file.unsaved, and

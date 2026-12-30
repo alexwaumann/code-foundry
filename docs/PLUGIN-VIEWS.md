@@ -254,9 +254,9 @@ calls the same action with the answers. No view needs another plugin's.
 **`ask` opens the app's dialog for an action (settled; built for the rows below that say `ask`).** It is written like `yes`, on
 every action that has a dialog (`dialog` in `command.list`), and there is no second way: without it nothing opens, and what is
 left out is the error it always was. What else the call gives is filled in, and what is left out is not an error, since the
-dialog asks for it; an argument that the dialog has no field for is refused. The call waits, and answers with what the action answers, or `declined` when the user closed the dialog.
-If the work that the user started there outlasts the call, the call ends as `running` and names the read that shows the
-end; if the user has not answered by then, as `timeout`, and the dialog stays for them. A second call while one is up is
+dialog asks for it; an argument that the dialog has no field for is refused. The call waits for the user as long as they
+take, and answers with what the action answers, or `declined` when the user closed the dialog. If the work that the user
+started there outlasts the action's own time, the call ends as `running` and names the read that shows the end. A second call while one is up is
 `too-many`, and so is a call while the user has that dialog open already, which the app leaves as it is: what the user put
 in it is never lost to a caller. With no window open it is `unavailable`, and so is a dialog that the window could not
 show, with its reason (the window declines with a `value`): `declined` is only ever the user's. A user who closes the dialog
@@ -267,17 +267,18 @@ a plugin's view and a trusted page can use it; a page only from a click or key, 
 user does. A thread opens only `project.add` and `project.publish`, in a window that shows it, and does not wait: the window
 says at once that it showed the dialog, or that the user has it open already (`too-many`). `ask`
 with `yes` is refused. The window answers by its own run of the action, or with `dialog.answered`, and either counts only
-from that window, for the dialog that it shows of that action. A caller in the user's own terminal that goes, as with
-Ctrl-C, closes its dialog unless the user started its work there.
+from that window, for the dialog that it shows of that action. A caller that goes closes its dialog, unless the user
+started its work there. When the page or the plugin that asked went, the app says so with an ordinary toast ("Release Notes
+stopped, so its question closed."); when the caller gave up itself, as the user's terminal on Ctrl-C or a page whose tab the
+user closed, it says nothing. A user's yes long after the question still runs only what it asked about: the action checks
+what its yes was bound to again, and asks again when that changed.
 
 A page's `ask` of `thread.pr.link` or `pr.task` is checked again at the user's answer: when the page's trust, its document or
 mounted version or its thread has changed, or the page has gone, nothing runs and the call is `unavailable`. When the page
-goes first, its call hears `unavailable` at once and the window's place is free for the next call. A dialog without a field
-closes then. `pr.task`'s dialog for `ask` has the question the user typed, so it stays, says that the page has gone or
-changed, and refuses each answer, so that the user can copy the text. An answer after the daemon has forgotten the
-dialog, as after a restart, is refused the same way. If the user had already started the work there when the page went,
-that work goes on and the call is `running`. Past its wait such a dialog is not left for the user to finish: the call is
-`timeout`, and the dialog closes, or keeps the question the user typed with its answer refused.
+goes first, its call hears `unavailable` at once, the window's place is free for the next call, and the dialog closes with
+a toast ("cleanup-plan.html closed, so its question closed."; "... changed, ..." when it changed). An answer after the daemon
+has forgotten the dialog, as after a restart, is refused the same way. If the user had already started the work there when
+the page went, that work goes on and the call is `running`.
 
 | Action | Its dialog |
 | --- | --- |
@@ -296,8 +297,8 @@ they open nothing: the window shows the same page, with a chip that names what i
 Page "a.html""), and Enter picks. The call answers with the thread, the pull request or the file as the daemon has them, or
 `declined` when the user closes the page. The caller learns only what the user picked, never the list. The same callers
 may pick as may ask, a thread not: it reads the list itself. A user who has the palette open, for anything, keeps it, and
-the caller hears `too-many`. The pick is Guarded: when the page goes or changes, or nobody picks in time, the picker closes
-and the caller is told nothing of a pick. It leaves no trace in the user's own use of the page: no recent file, no query
+the caller hears `too-many`. The pick waits as long as the user takes, and is Guarded: when the page goes or changes, the
+picker closes and the caller is told nothing of a pick. It leaves no trace in the user's own use of the page: no recent file, no query
 kept. The window's own pick (stores/gotoPick.ts `pickPullRequest`) opens Go to Pull Request with sections and dimmed rows
 that say why, for the palette's Merge and Review.
 

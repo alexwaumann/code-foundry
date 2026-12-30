@@ -1,6 +1,6 @@
 import { actPage, answerPage, settledReply, type OpenedTab, type PageActView, type SettledReply } from "./pageAct";
 import type { PageRefInit } from "./pageRef";
-import { declined, failed } from "./pageFailure";
+import { declined, pageFailure } from "./pageFailure";
 import type { PageResult } from "@/pagelib/result";
 
 /** A question that a page's act asks, for the window and never for the page. */
@@ -19,7 +19,7 @@ export type EndAct = (reply: PageReply, signal: AbortSignal, answer: { agree: (q
  * `settle`: the stream of the page's watches that the reply is to bring the number of
  * (PageWatches.settleSession), and what hears the number of the reply that ends the act.
  * `timeoutMs`: how long the window waits for the act, and again for a yes, if it is to give up
- * before the daemon does. `before`: what the window asks the user before the act is sent, such as
+ * before the daemon does; never for a call with ask or pick, which waits for the user. `before`: what the window asks the user before the act is sent, such as
  * about text that only a page holds (stores/unheldGuards.ts pageActFirst); a no ends the act as
  * the user's no to a question does, and the daemon hears nothing of it. Its question is about the
  * window's own text, so a daemon that goes meanwhile leaves it open: the act goes after the yes,
@@ -35,6 +35,10 @@ export interface PageAct {
   timeoutMs?: number;
   before?: () => true | Promise<boolean>;
   opened?: (tab: OpenedTab) => void;
+  /** Hears the user's own answer in the dialog or picker that ask or pick opened: what they made
+   * or picked there, or work they started there that still runs. It is as good as a yes to a
+   * question (PageGesture), as the user may take longer there than a click lets a page act. */
+  answered?: () => void;
 }
 
 /** An act's answer as a page's call's reply, with its question for the window. */
@@ -46,9 +50,6 @@ function replyOf(view: PageActView): PageReply {
   const { id, caller, title, message, label, tone } = view.asked;
   return { ok: true, message: "", data: null, exitCode: 0, asked: true, question: { id, caller, title, message, label, tone } };
 }
-
-/** The page's answer when its question ended unanswered, as the daemon ends it. */
-const unanswered = failed("timeout", "the user did not answer in time");
 
 /** One act of a page, after its click or key: CommandService.Invoke with the page and the gesture,
  * which `end` ends in this window. The daemon asks its question and keeps it, and the window's yes
@@ -66,37 +67,35 @@ export async function runPageAct(page: PageRefInit, act: PageAct, lifetime: Abor
   const { signal } = controller;
   const cancel = () => { controller.abort(); };
   lifetime.addEventListener("abort", cancel, { once: true });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  // Set by the timer, which the type checker does not follow into.
-  const ended = { expired: false };
   const settle = act.settle?.session;
-  const time = act.timeoutMs === undefined ? {} : { timeoutMs: act.timeoutMs };
+  // A call with ask or pick waits for the user in the app's dialog, however long they take.
+  const time = act.timeoutMs === undefined || act.ask || act.pick ? {} : { timeoutMs: act.timeoutMs };
   try {
-    const first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, ...(act.ask && { ask: true }), ...(act.pick && { pick: true }), signal, settle, ...time });
+    let first: PageActView;
+    try {
+      first = await actPage(page, act.command, act.argsJson, { threadId: act.threadId, yes: act.yes, ...(act.ask && { ask: true }), ...(act.pick && { pick: true }), signal, settle, ...time });
+    } catch (err) {
+      if ((act.ask || act.pick) && pageFailure(err).code === "running") act.answered?.();
+      throw err;
+    }
+    // A no, a page that went, or a window that was busy is no answer, and renews nothing.
+    if (act.ask || act.pick) act.answered?.();
     signal.throwIfAborted();
-    // The daemon lets go of a question unanswered at its time, as a no: its dialog goes then.
+    // A question waits for the user's answer, however long they take.
     const until = (view: PageActView) => {
-      clearTimeout(timer);
-      if (view.asked) timer = setTimeout(() => { ended.expired = true; cancel(); }, Math.max(0, view.asked.expiresAtMs - Date.now()));
-      else {
+      if (!view.asked) {
         act.settle?.got(settledReply(settle, view));
         if (view.opened) act.opened?.(view.opened);
       }
       return replyOf(view);
     };
-    const result = await end(until(first), signal, {
-      // The question ends with the yes: what it runs has its own time, the act's whole time again,
-      // and the question's timer must not stop it halfway.
-      agree: async (q) => {
-        clearTimeout(timer);
-        return until(await answerPage(page, q.id, true, { signal, settle, ...time }));
-      },
-      // A no, or the page that went: the daemon lets go of it now rather than at its time.
-      withdraw: (q) => { if (!ended.expired) void answerPage(page, q.id, false).catch(() => undefined); },
+    return await end(until(first), signal, {
+      // What the yes runs has the act's whole time again.
+      agree: async (q) => until(await answerPage(page, q.id, true, { signal, settle, ...time })),
+      // A no, or the page that went: the daemon lets go of it now.
+      withdraw: (q) => { void answerPage(page, q.id, false).catch(() => undefined); },
     });
-    return ended.expired && !result.ok && result.code === "cancelled" ? unanswered : result;
   } finally {
-    clearTimeout(timer);
     lifetime.removeEventListener("abort", cancel);
     cancel();
   }

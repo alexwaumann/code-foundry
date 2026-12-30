@@ -52,7 +52,7 @@ func saveAsEnv(t *testing.T, place string) (*readerEnv, *[]string) {
 		o.Providers = providers
 		o.CallTime = callTime
 	})
-	dialogs := windowdialog.New[string](oneWindow{}, time.Minute, command.SaveDialogWords)
+	dialogs := windowdialog.New[string](oneWindow{}, command.SaveDialogWords)
 	var written []string
 	if err := command.RegisterFileWrite(r.reg, command.FileWriteDeps{
 		Files: &recordedWrites{written: &written}, Dialogs: dialogs, Emitter: slowUser{dialogs: dialogs, place: place},

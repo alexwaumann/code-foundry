@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -33,8 +32,9 @@ import (
 
 // actPage is the page's act of the operation called name. thread is the one that an HTML page acts
 // for, as the window names it. view is an HTML page's view that Open holds, "" for none. session is
-// the page's watches that the reply settles (InvokeCommandRequest.settle), "" for none.
-func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
+// the page's watches that the reply settles (InvokeCommandRequest.settle), "" for none. window is
+// the one that sends it, which shows its question (InvokeCommandRequest.window).
+func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted *plugin.FrontendCall, view, name, args, thread string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
 	if op, ok := pageapi.Lookup(name); ok && op.Kind == pageapi.Read {
 		// What the page reads needs no gesture, and takes nothing from one: it is the page's read.
 		data, err := h.readPage(ctx, doc, mounted, view, name, args, nil)
@@ -44,9 +44,9 @@ func (h *Page) actPage(ctx context.Context, doc *page.ArtifactDocument, mounted 
 		return &v1.InvokeCommandResponse{ResultJson: data}, nil
 	}
 	if mounted != nil {
-		return h.actPlugin(ctx, *mounted, name, args, up, session)
+		return h.actPlugin(ctx, *mounted, name, args, up, session, window)
 	}
-	return h.actHTML(ctx, *doc, view, name, args, thread, up, session)
+	return h.actHTML(ctx, *doc, view, name, args, thread, up, session, window)
 }
 
 // withoutGesture refuses an HTML page's plugin command that comes with no click or key press:
@@ -79,7 +79,7 @@ type htmlAct struct {
 // with its trust or its view, and is the same at the user's answer while it is trusted, the
 // same document, and acts for the same thread, read then.
 func (h *Page) dialogCaller(act htmlAct) command.DialogCaller {
-	return command.DialogCaller{Gone: firstDone(act.gone), Still: func() error {
+	return command.DialogCaller{Page: filepath.Base(act.doc.Path), Gone: firstDone(act.gone), Still: func() error {
 		if err := h.store.CheckArtifactUse(act.active, act.doc); err != nil {
 			return err
 		}
@@ -100,7 +100,7 @@ func firstDone(ctxs []context.Context) <-chan struct{} {
 	return done
 }
 
-func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, name, args, named string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
 	if !plugin.ArtifactAction(name) && !plugin.PluginCommand(name) {
 		return nil, pageCallError(fmt.Errorf("%w: %q is no action that a page has", plugin.ErrInvalidArgument, name))
 	}
@@ -136,8 +136,16 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 		return nil, err
 	}
 	// A page in a frame that holds no view (it read no file.stat) has no stream whose end the
-	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the time.
-	return h.settle(ctx, session, pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, step, end, false, gone...)
+	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the
+	// window that shows it.
+	from := askFrom{by: pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, window: window, gone: gone, said: func() string {
+		name := filepath.Base(doc.Path)
+		if errors.Is(context.Cause(active), page.ErrRefused) {
+			return name + " is no longer trusted, so its question closed."
+		}
+		return name + " closed, so its question closed."
+	}}
+	return h.settle(ctx, session, from, step, end, false)
 }
 
 // actingThread is the thread that the page doc acts for: named, while it is one of the page's
@@ -211,7 +219,7 @@ func (h *Page) htmlStep(ctx context.Context, act htmlAct, action *plugin.PageAct
 	return pageStep{result: res, ran: &actRun{name: act.name, began: began}}, nil
 }
 
-func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, up plugin.Upfront, session string) (*v1.InvokeCommandResponse, error) {
+func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name, args string, up plugin.Upfront, session, window string) (*v1.InvokeCommandResponse, error) {
 	if err := h.needPlugins(); err != nil {
 		return nil, err
 	}
@@ -233,7 +241,12 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 	}
 	// One open question for each mount: two windows on two pull requests of one view ask apart.
 	who := pluginWho(mounted)
-	return h.settle(ctx, session, pageAsker{page: who, who: who, pressed: true}, step, func() {}, false, open)
+	from := askFrom{by: pageAsker{page: who, who: who, pressed: true}, window: window, gone: []context.Context{open}}
+	if q := step.question; q != nil {
+		caller := q.Caller
+		from.said = func() string { return caller + " stopped, so its question closed." }
+	}
+	return h.settle(ctx, session, from, step, func() {}, false)
 }
 
 // pluginStep runs call, the act of a plugin's page or the yes to its question, in its mount. The
@@ -268,21 +281,21 @@ func (h *Page) pluginStep(ctx context.Context, call plugin.FrontendCall) (pageSt
 // settle answers the window with what step did, or puts its question by the page before the
 // user. What it did comes with the number that the watches of session must reach first
 // (actSettled).
-func (h *Page) settle(ctx context.Context, session string, by pageAsker, step pageStep, end func(), afterYes bool, gone ...context.Context) (*v1.InvokeCommandResponse, error) {
+func (h *Page) settle(ctx context.Context, session string, from askFrom, step pageStep, end func(), afterYes bool) (*v1.InvokeCommandResponse, error) {
 	if step.question == nil {
 		end()
 		r := step.result
 		// The tab is the window's, which gives the page its data alone.
-		return &v1.InvokeCommandResponse{Message: r.Message, ResultJson: string(r.Data), ExitCode: int32(r.ExitCode), Settled: h.actSettled(ctx, session, by.who, step.ran),
+		return &v1.InvokeCommandResponse{Message: r.Message, ResultJson: string(r.Data), ExitCode: int32(r.ExitCode), Settled: h.actSettled(ctx, session, from.by.who, step.ran),
 			LayoutRevision: r.LayoutRevision, LayoutTab: r.LayoutTab}, nil
 	}
-	id, expires, err := h.asks.open(by, afterYes, step, end, gone...)
+	id, err := h.asks.open(from, afterYes, step, end)
 	if err != nil {
 		step.no()
 		end()
 		return nil, err
 	}
-	return &v1.InvokeCommandResponse{Asked: pageQuestion(step.question, id, expires)}, nil
+	return &v1.InvokeCommandResponse{Asked: pageQuestion(step.question, id)}, nil
 }
 
 // answerPage is the user's answer to the page's question, as the window gives it: a yes runs
@@ -306,11 +319,11 @@ func (h *Page) answerPage(ctx context.Context, doc *page.ArtifactDocument, mount
 		a.end()
 		return nil, err
 	}
-	return h.settle(ctx, session, a.by, step, a.end, true, a.gone...)
+	return h.settle(ctx, session, a.askFrom, step, a.end, true)
 }
 
-func pageQuestion(q *plugin.FrontendConfirmation, id string, expires time.Time) *v1.PageQuestion {
-	return &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone, ExpiresAt: timestamppb.New(expires)}
+func pageQuestion(q *plugin.FrontendConfirmation, id string) *v1.PageQuestion {
+	return &v1.PageQuestion{Id: id, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone}
 }
 
 // htmlAsker is whose count an HTML page's questions are in: its path, whichever document or tab.

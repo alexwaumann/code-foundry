@@ -66,7 +66,7 @@ func (p *page) asks(t *testing.T, thread, name string, args map[string]any) bool
 		t.Fatal(err)
 	}
 	res, err := p.d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: name, Page: p.ref(), ArgsJson: string(b), Gesture: true, Yes: true, Context: &v1.UiContext{ActiveThreadId: thread}}))
+		Name: name, Page: p.ref(), ArgsJson: string(b), Gesture: true, Yes: true, Context: &v1.UiContext{ActiveThreadId: thread}, Window: p.d.window(t)}))
 	if err != nil {
 		t.Fatalf("%s in %s: %v", name, thread, err)
 	}

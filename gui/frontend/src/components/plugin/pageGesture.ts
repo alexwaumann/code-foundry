@@ -4,7 +4,8 @@
  * (PageHandle.press). That lets it start actions, as many as it likes, and so does each of them
  * while it runs and for a moment after, so one can follow another. A page that goes on like that
  * has to stop a minute after the click. The user's yes in a dialog that an action opened is as
- * good as a click, and a no ends it all. A call that only reads (a read, a fetch, a credential's
+ * good as a click, and so is their answer in the app's own dialog or picker that it opened (ask,
+ * pick), which may take them longer than the minute; a no ends it all. A call that only reads (a read, a fetch, a credential's
  * status) and came while the page could act holds that too, so that a page can read what it acts
  * on: it gains nothing that the minute does not bound. A watch holds nothing, as it never ends.
  */

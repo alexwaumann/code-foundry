@@ -12,37 +12,13 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The page's clock gives each long action the time that the daemon gives it: the script starts
-// with them, in milliseconds, before calls.js reads them.
-func TestScriptCarriesWhatActionsTake(t *testing.T) {
-	head, _, ok := strings.Cut(string(Script()), ";\n")
-	object, found := strings.CutPrefix(head, "window.__cfTakes = ")
-	if !ok || !found {
-		t.Fatalf("the script starts %.80q, want window.__cfTakes", head)
-	}
-	var got map[string]int64
-	if err := json.Unmarshal([]byte(object), &got); err != nil {
-		t.Fatalf("window.__cfTakes: %v", err)
-	}
-	want := map[string]int64{}
-	for _, op := range pageapi.Operations() {
-		if t := op.Takes(); t > 0 {
-			want[op.Name] = t.Milliseconds()
-		}
-	}
-	if len(want) == 0 || !reflect.DeepEqual(got, want) {
-		t.Errorf("window.__cfTakes = %v, want %v", got, want)
-	}
-}
-
 // A page's client lets the actions that carry a file's contents carry what the daemon takes of
 // them: the script names each, after what they take.
 func TestScriptCarriesWhatFilesTake(t *testing.T) {
-	_, rest, _ := strings.Cut(string(Script()), ";\n")
-	head, _, ok := strings.Cut(rest, ";\n")
+	head, _, ok := strings.Cut(string(Script()), ";\n")
 	object, found := strings.CutPrefix(head, "window.__cfCarries = ")
 	if !ok || !found {
-		t.Fatalf("the script goes on %.80q, want window.__cfCarries", head)
+		t.Fatalf("the script starts %.80q, want window.__cfCarries", head)
 	}
 	var got map[string]int
 	if err := json.Unmarshal([]byte(object), &got); err != nil {

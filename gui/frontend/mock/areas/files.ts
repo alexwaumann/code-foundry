@@ -10,6 +10,7 @@
  */
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { userWaitMs } from "../../src/api/pageOperations";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
@@ -300,12 +301,17 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
   const params = { folder: cut > 0 ? suggested.slice(0, cut) : "/", name: suggested.slice(cut + 1) };
   const notShown = (why: string) => new CommandError("unavailable", why, true, { why: "unavailable" });
   let ans: SaveDialogAnswer;
+  // The Mac's save dialog keeps its limit (commands_file_save_as.go): past it the sheet stays, and its answer writes nothing.
+  const late = new AbortController();
+  const limit = setTimeout(() => { late.abort(); }, userWaitMs);
+  const caller = callSignal(ctx);
   try {
     ans = await world.saveDialogs.ask((id, window) => {
       world.emit({ intent: { case: "showView", value: { name: VIEW_SAVE_AS, params: { ...params, id, window } } } });
-    }, callSignal(ctx));
+    }, caller ? AbortSignal.any([caller, late.signal]) : late.signal);
   } catch (err) {
     if (!(err instanceof WindowDialogEnded)) throw err;
+    if (err.why === "cancelled" && late.signal.aborted && !caller?.aborted) throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
     switch (err.why) {
       case "no-window":
         throw notShown("no app window is open to show the save dialog, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
@@ -313,12 +319,13 @@ async function saveAs(world: World, ctx: UiContext | undefined, a: Record<string
         throw new CommandError("unavailable", "the window in front shows a save dialog already, which the user answers first: nothing was written", true, { why: "too-many" });
       case "gone":
         throw notShown("the window closed before a place was picked: nothing was written");
-      case "timeout":
       case "running":
         throw new CommandError("unavailable", "no place was picked in time (10m0s): nothing was written", true, { why: "timeout" });
       case "cancelled":
         throw new ConnectError("context canceled", Code.Canceled);
     }
+  } finally {
+    clearTimeout(limit);
   }
   if ("noDialog" in ans) throw notShown("the window in front is a browser, which has no save dialog of the Mac's, so nothing was written: open the app (code-foundry app open), or write to a path that you name");
   if ("failed" in ans) throw new CommandError("unavailable", "the app's window could not show the save dialog, so nothing was written", true);

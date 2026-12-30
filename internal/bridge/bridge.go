@@ -39,21 +39,9 @@ var (
 	//go:embed bridge.js
 	client []byte
 
-	script   = slices.Concat(takes(), carries(), calls, client)
+	script   = slices.Concat(carries(), calls, client)
 	outdated = slices.Concat([]byte("window.__cfOutdated = true;\n"), script)
 )
-
-// takes is what calls.js finds in front of it: the actions that take longer than the usual
-// seconds, and how long each may take in ms (pageapi.Operation.Takes).
-func takes() []byte {
-	var each []string
-	for _, op := range pageapi.Operations() { // by name: the same script, and ETag, every time
-		if t := op.Takes(); t > 0 {
-			each = append(each, strconv.Quote(op.Name)+": "+strconv.FormatInt(t.Milliseconds(), 10)) // names are plain ASCII
-		}
-	}
-	return []byte("window.__cfTakes = {" + strings.Join(each, ", ") + "};\n")
-}
 
 // carries is what calls.js finds in front of it too: the actions that carry a file's contents,
 // and how many bytes of JSON each call of one carries (pageapi.Operation.SentLimit). Any other

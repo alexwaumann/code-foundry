@@ -906,7 +906,11 @@ type InvokeCommandRequest struct {
 	Ask bool `protobuf:"varint,12,opt,name=ask,proto3" json:"ask,omitempty"`
 	// Have the user pick one thing in the command's picker (Command.pick), and answer with it, or
 	// with a declined failure when they close it. Nothing opens. Not with ask, confirmed or yes.
-	Pick          bool `protobuf:"varint,13,opt,name=pick,proto3" json:"pick,omitempty"`
+	Pick bool `protobuf:"varint,13,opt,name=pick,proto3" json:"pick,omitempty"`
+	// With gesture: the window that sends the page's act, its events stream's client id
+	// (EventService.Watch). A question that the act asks ends when that window's stream does, since
+	// no other window shows it; "" ends it when the last window goes.
+	Window        string `protobuf:"bytes,14,opt,name=window,proto3" json:"window,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1030,6 +1034,13 @@ func (x *InvokeCommandRequest) GetPick() bool {
 		return x.Pick
 	}
 	return false
+}
+
+func (x *InvokeCommandRequest) GetWindow() string {
+	if x != nil {
+		return x.Window
+	}
+	return ""
 }
 
 // PageAnswer is the user's answer to a page's question.
@@ -1615,7 +1626,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xfa\x03\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\x92\x04\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
@@ -1630,7 +1641,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	" \x01(\v2\x1a.codefoundry.v1.PageAnswerR\x06answer\x12\x16\n" +
 	"\x06settle\x18\v \x01(\tR\x06settle\x12\x10\n" +
 	"\x03ask\x18\f \x01(\bR\x03ask\x12\x12\n" +
-	"\x04pick\x18\r \x01(\bR\x04pick\x1a7\n" +
+	"\x04pick\x18\r \x01(\bR\x04pick\x12\x16\n" +
+	"\x06window\x18\x0e \x01(\tR\x06window\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"A\n" +

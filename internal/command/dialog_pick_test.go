@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -18,10 +17,10 @@ import (
 // each picker that a caller waits for. Thread s1 is "fix login" with a checkout at /w/shop and a
 // workspace folder at /w/store; the daemon knows acme/shop#12 as Acme/Shop's "Retry the upload",
 // and cannot read any other pull request.
-func newPickEnv(t *testing.T, wait time.Duration, do func(env dialogEnv, view string, params map[string]string)) dialogEnv {
+func newPickEnv(t *testing.T, do func(env dialogEnv, view string, params map[string]string)) dialogEnv {
 	t.Helper()
 	env := dialogEnv{reg: newRegistry(), windows: &frontWindows{open: []string{"w1"}}, shown: make(chan shownView, 8)}
-	env.dialogs = windowdialog.New[command.DialogAnswer](env.windows, wait, command.DialogWords)
+	env.dialogs = windowdialog.New[command.DialogAnswer](env.windows, command.DialogWords)
 	window := dialogWindow{shown: env.shown}
 	if do != nil {
 		window.do = func(view string, params map[string]string) { do(env, view, params) }
@@ -72,7 +71,7 @@ func TestPickAnswersWithWhatTheUserPicked(t *testing.T) {
 				continue // TestWhoMayPick
 			}
 			t.Run(tt.cmd+" "+tt.value+" for "+who, func(t *testing.T) {
-				env := newPickEnv(t, time.Minute, picks(tt.value))
+				env := newPickEnv(t, picks(tt.value))
 				res, err := env.reg.Invoke(t.Context(), ctx, tt.cmd, nil, command.Pick())
 				if err != nil {
 					t.Fatal(err)
@@ -120,7 +119,7 @@ func TestPickRefusesWhatTheDaemonDoesNotHave(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.cmd+" "+tt.value, func(t *testing.T) {
-			env := newPickEnv(t, time.Minute, picks(tt.value))
+			env := newPickEnv(t, picks(tt.value))
 			_, err := env.reg.Invoke(t.Context(), pageClick, tt.cmd, nil, command.Pick())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("err = %v, want %q", err, tt.want)
@@ -133,7 +132,7 @@ func TestPickRefusesWhatTheDaemonDoesNotHave(t *testing.T) {
 // opens the page itself, a thread reads the list; pick with ask or yes, by text, on a command
 // without a picker, and file.goto with no thread are refused. Nothing is shown for any of them.
 func TestWhoMayPick(t *testing.T) {
-	env := newPickEnv(t, time.Minute, nil)
+	env := newPickEnv(t, nil)
 	refused := []struct {
 		name string
 		ctx  command.Context
@@ -174,7 +173,7 @@ func TestWhoMayPick(t *testing.T) {
 
 // Without pick the go-to pages open as before, and say in how many windows.
 func TestWithoutPickTheGotosOpen(t *testing.T) {
-	env := newPickEnv(t, time.Minute, nil)
+	env := newPickEnv(t, nil)
 	for cmd, want := range map[string]any{"thread.goto": pageapi.ThreadGotoResult{Windows: 1}, "pr.goto": pageapi.PullRequestGotoResult{Windows: 1}, "file.goto": pageapi.FileGotoResult{Windows: 1}} {
 		res, err := env.reg.Invoke(t.Context(), pageClick, cmd, nil)
 		if err != nil || !equalJSON(res.JSON, want) {
@@ -187,9 +186,9 @@ func TestWithoutPickTheGotosOpen(t *testing.T) {
 }
 
 // A page that changed while the user was picking is told nothing: the pick is checked again at
-// the answer, and the picker closes, as a Guarded dialog without a field does.
+// the answer, and the picker closes, as a Guarded dialog does.
 func TestAPickIsCheckedAtTheAnswer(t *testing.T) {
-	env := newPickEnv(t, time.Minute, nil)
+	env := newPickEnv(t, nil)
 	changed := make(chan struct{})
 	still := func() error {
 		select {
@@ -228,24 +227,36 @@ func TestAPickIsCheckedAtTheAnswer(t *testing.T) {
 	}
 }
 
-// The user who closes the picker declines; a picker that nobody picks in closes, and says so.
+// The user who closes the picker declines; one who takes their time is waited for, and their
+// late pick is what the caller hears.
 func TestPickEndings(t *testing.T) {
-	env := newPickEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "declined", "") })
+	env := newPickEnv(t, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "declined", "") })
 	if _, err := env.reg.Invoke(t.Context(), ownTerminal, "pr.goto", nil, command.Pick()); errCode(err) != pageapi.Declined || !strings.Contains(err.Error(), "the Go to Pull Request picker") {
 		t.Fatalf("closed: %v, want declined", err)
 	}
-	env = newPickEnv(t, 50*time.Millisecond, nil)
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	_, err := env.reg.Invoke(ctx, pageClick, "pr.goto", nil, command.Pick())
-	if errCode(err) != pageapi.Timeout || !strings.Contains(err.Error(), "it closed, and nothing ran") {
-		t.Fatalf("nobody picks: %v, want timeout", err)
+	env = newPickEnv(t, nil)
+	done := make(chan error, 1)
+	go func() {
+		_, err := env.reg.Invoke(t.Context(), pageClick, "thread.goto", nil, command.Pick())
+		done <- err
+	}()
+	shown := <-env.shown
+	select {
+	case err := <-done:
+		t.Fatalf("the call ended before the user picked: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if err := env.answer(shown.params, "done", "s1"); err != nil {
+		t.Fatalf("the late pick: %v", err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("the caller of the late pick: %v", err)
 	}
 }
 
 // A user who has the palette open keeps it: the caller hears too-many, and may pick again later.
 func TestAPickWhileTheUserHasThePaletteOpen(t *testing.T) {
-	env := newPickEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "busy", "") })
+	env := newPickEnv(t, func(env dialogEnv, _ string, p map[string]string) { _ = env.answer(p, "busy", "") })
 	_, err := env.reg.Invoke(t.Context(), ownTerminal, "thread.goto", nil, command.Pick())
 	if errCode(err) != pageapi.TooMany || !strings.Contains(err.Error(), "the user has the palette open") {
 		t.Fatalf("err = %v, want too-many", err)

@@ -9,7 +9,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -59,7 +58,7 @@ func TestAPagesThreadDialogChecksThePageAtTheAnswer(t *testing.T) {
 				t.Fatal(err)
 			}
 			window := oneWindow{shown: make(chan map[string]string, 8)}
-			reg.SetDialogs(command.AppDialogs{Emitter: window, Waits: windowdialog.New[command.DialogAnswer](window, time.Minute, command.DialogWords)})
+			reg.SetDialogs(command.AppDialogs{Emitter: window, Waits: windowdialog.New[command.DialogAnswer](window, command.DialogWords)})
 			p := newActingPages(t, e, reg, func(_ context.Context, id string) bool { return id == "t-1" && live.Load() })
 
 			var mu sync.Mutex

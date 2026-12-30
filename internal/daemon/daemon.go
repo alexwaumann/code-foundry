@@ -63,7 +63,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	packages "github.com/alexwaumann/code-foundry/plugins"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // shutdownTimeout bounds graceful shutdown; open streams are cut after it.
@@ -205,11 +204,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// What each window's sidebar draws, for thread.next; a window that goes takes its own.
 	orders := sidebar.New(clients)
 	defer clients.OnChange(orders.Prune)()
-	// The save dialogs of file.write --save-as and the app's dialogs that a call with ask opens,
-	// in the window in front; one that goes ends its own.
-	dialogs := windowdialog.New[string](clients, pageapi.UserWait, command.SaveDialogWords)
+	// The save dialogs of file.write --save-as and the app's dialogs that a call with ask or pick
+	// opens, in the window in front, each until the user answers; a window that goes ends its own.
+	dialogs := windowdialog.New[string](clients, command.SaveDialogWords)
 	defer clients.OnChange(dialogs.Prune)()
-	appDialogs := windowdialog.New[command.DialogAnswer](clients, pageapi.UserWait, command.DialogWords)
+	appDialogs := windowdialog.New[command.DialogAnswer](clients, command.DialogWords)
 	defer clients.OnChange(appDialogs.Prune)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
@@ -399,7 +398,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients, Sidebar: orders,
 		Standing: []api.Standing{command.HeldIntents(st.staged)}})
 	// page.check renders a page in the app's hidden shot window.
-	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
+	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread)).
+		WithWindows(clients.Front, command.BusEmitter{Bus: events, CountWindows: clients.Windows})
+	// A page's question ends with the window that shows it.
+	defer clients.OnChange(pageAPI.PruneQuestions)()
 	pluginAPI.WithPages(pageAPI)
 	if err := all.Register(commands, all.Deps{
 		Sidebar:     orders,

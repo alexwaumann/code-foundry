@@ -21,7 +21,7 @@ const { createBridgeHost } = await import("./bridgeHost");
  */
 const verb = "plugin.deploy.ship";
 const question = "Ship build 42 to production?";
-const asked: PageActView = { asked: { id: "pq-1", caller: "Page \"board.html\"", title: "Ship", message: question, label: "Ship", tone: "", expiresAtMs: Date.now() + 120_000 } };
+const asked: PageActView = { asked: { id: "pq-1", caller: "Page \"board.html\"", title: "Ship", message: question, label: "Ship", tone: "" } };
 const args = { build: "42" };
 /** The yeses the window gave the daemon: only those run the command. */
 const answers = () => acts.answer.mock.calls as [unknown, string, boolean][];
@@ -30,7 +30,7 @@ const yeses = () => answers().filter((c) => c[2]);
 beforeEach(() => {
   acts.act.mockReset();
   acts.answer.mockReset();
-  acts.act.mockResolvedValue({ asked: { ...asked.asked, expiresAtMs: Date.now() + 120_000 } });
+  acts.act.mockResolvedValue({ asked: { ...asked.asked } });
   acts.answer.mockImplementation((_p: unknown, _id: string, allow: boolean) => Promise.resolve({ asked: null, message: allow ? "shipped 42" : "", resultJson: "", exitCode: 0 }));
   useThreadsStore.setState({ byId: { "t-1": { id: "t-1", name: "Fix stale badge", projectId: "", worktreePath: "", workspaceId: "" } as ThreadView }, order: ["t-1"] });
 });

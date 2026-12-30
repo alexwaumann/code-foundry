@@ -14,8 +14,8 @@ import type { PageRefInit } from "@/api/pageRef";
 import type { FrontendCall } from "@/api/plugin";
 import type { PageReply } from "@/api/pageActRun";
 
-/** The daemon's question, which ends in `ms` unanswered. */
-export const asks = (q: Omit<PageAskView, "expiresAtMs">, ms = 120_000): PageActView => ({ asked: { ...q, expiresAtMs: Date.now() + ms } });
+/** The daemon's question, which waits for the user's answer. */
+export const asks = (q: PageAskView): PageActView => ({ asked: q });
 
 /** What the act did: its message, its result as JSON (data), and its exit code. */
 export const did = (message = "", data?: unknown, exitCode = 0): PageActView =>
@@ -32,7 +32,7 @@ function callOf(page: PageRefInit, command: string, argsJson: string, yes: boole
 }
 
 const viewOf = (reply: PageReply): PageActView => reply.question
-  ? { asked: { ...reply.question, expiresAtMs: Date.now() + 120_000 } }
+  ? { asked: reply.question }
   : { asked: null, message: reply.message, resultJson: reply.data == null ? "" : JSON.stringify(reply.data), exitCode: reply.exitCode };
 
 // The call that each open question was asked for, which its answer names.

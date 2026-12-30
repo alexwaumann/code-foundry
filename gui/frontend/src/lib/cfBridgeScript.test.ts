@@ -1072,6 +1072,33 @@ describe("bridge.js: cf.read and cf.watch", () => {
 });
 
 describe("bridge.js: cf.invoke", () => {
+  // The user may take longer in the app's dialog or picker than a press lasts: their answer there
+  // lets the page follow up on it. A no, or a dialog that ended any other way, does not.
+  it.each([
+    ["picked", { ok: true, data: { thread: { id: "s-1", name: "Worker" } } }, true],
+    ["started work that runs on", { ok: false, code: "running", error: "still running" }, true],
+    ["closed the picker", { ok: false, code: "declined", error: "the user closed it" }, false],
+    ["saw it end", { ok: false, code: "unavailable", error: "the page went" }, false],
+  ])("lets the page act on after the user %s in a long pick, and only then", async (_name, result, renews) => {
+    vi.useFakeTimers();
+    for (const how of [{ pick: true }, { ask: true }]) {
+      const h = load({ userActivation: null });
+      h.ready({ actions: ["thread.goto", "notification.post"] });
+      h.fire("pointerdown");
+      const p = h.cf.invoke("thread.goto", {}, how);
+      await vi.advanceTimersByTimeAsync(0);
+      const [m] = h.sent("cf:invoke");
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      h.send({ type: "cf:result", id: m?.id, result });
+      await vi.advanceTimersByTimeAsync(0);
+      await p;
+      const next = h.cf.invoke("notification.post", { title: "Picked", toast: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.sent("cf:invoke")).toHaveLength(renews ? 2 : 1);
+      if (!renews) await expect(next).resolves.toMatchObject({ ok: false, code: "gesture" });
+    }
+  });
+
   it("sends an action from a click with its arguments as JSON, and the page's yes", async () => {
     const h = load({ userActivation: { isActive: true } });
     h.ready();

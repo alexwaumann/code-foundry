@@ -5,6 +5,7 @@ package daemontest
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/daemon"
@@ -210,4 +214,35 @@ func (d *Daemon) Git(t *testing.T, dir string, args ...string) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
 	}
+}
+
+// window opens an app window as the daemon sees one, a GUI client's events stream, until the test
+// ends, and gives its id. A page's question waits for the user in the window that acted
+// (InvokeCommandRequest.window), and the daemon asks none that no window shows.
+func (d *Daemon) window(t *testing.T) string {
+	t.Helper()
+	id := "w-" + rand.Text()
+	ctx, cancel := context.WithCancel(context.Background())
+	stream, err := d.Events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{ClientKind: v1.ClientKind_CLIENT_KIND_GUI, ClientId: id, Visible: true, Focused: true}))
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	if !stream.Receive() {
+		cancel()
+		t.Fatalf("the window's events: %v", stream.Err())
+	}
+	// It reads what comes, as a window does, so that the daemon never waits for it.
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for stream.Receive() {
+		}
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		_ = stream.Close()
+	})
+	return id
 }

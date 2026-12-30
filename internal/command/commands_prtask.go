@@ -178,8 +178,7 @@ const ViewPRTask = "pr.task"
 // prTaskDialog is pr.task's dialog. Its params are the pull request, the kind, and the thread of
 // the caller's context, for which the dialog offers the place that pr.get's work names.
 func prTaskDialog() *AppDialog {
-	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's task", Shows: "thread.list", Guarded: true,
-		Typed: func(p map[string]string) bool { return p["kind"] == "ask" }}
+	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's task", Shows: "thread.list", Guarded: true}
 	dlg.Params = func(_ context.Context, uctx Context, a Args) (map[string]string, error) {
 		if err := notInDialog(a, dlg, append([]string{"thread", "text"}, prTaskNewThreadArgs...)...); err != nil {
 			return nil, err

@@ -5,7 +5,6 @@
 import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { pageOperations } from "../src/api/pageOperations";
 import { CallOrigin, type InvokeCommandRequest, type InvokeCommandResponseSchema } from "../src/gen/codefoundry/v1/command_pb";
@@ -17,20 +16,26 @@ import { isPluginCommand, pageCommandArgs, pluginCommand } from "./pageCommand";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { actSettled } from "./pageWatches";
 import type { PageCaller } from "./pageResources";
+import type { MockClients } from "./clients";
 import type { World } from "./world";
 import { upfront } from "./appDialogs";
 
 type Response = MessageInitShape<typeof InvokeCommandResponseSchema>;
 
-const ASK_TIME = 120_000, GAP = 5_000, NOES = 3;
+const GAP = 5_000, NOES = 3;
 
 /** `page` is whose count it is in, `who` the page that may answer it. `pressed`: a plugin's page, which asks
- * only after a press that a no ends, so its noes hold nothing back (internal/api pageAsker). */
-interface Ask { page: string; who: string; pressed: boolean; caller: string; name: string; run: Run; check: () => void; end: () => void; timer: ReturnType<typeof setTimeout> }
+ * only after a press that a no ends, so its noes hold nothing back (internal/api pageAsker). `window`: the one
+ * that shows its question, whose going ends it ("" for one not named: the last window's). */
+interface Ask { page: string; who: string; pressed: boolean; caller: string; name: string; window: string; run: Run; check: () => void; end: () => void }
 
-/** The acts of pages and their questions, in memory as the daemon keeps them. */
+/** The acts of pages and their questions, in memory as the daemon keeps them: each waits for the user's answer,
+ * however long they take, while its window is open (pageAsks.prune). */
 export function pageActs(world: World) {
   const asks = new Map<string, Ask>();
+  // A fake world with no windows (a test's) keeps its questions as a daemon without them does (pageAsks.windows nil).
+  const clients = world.clients as MockClients | undefined;
+  const shown = (window: string): boolean => !clients || (window ? clients.front().includes(window) : clients.windows() > 0);
   const counts = new Map<string, { open: string; noes: number[] }>();
   // One call of the same at a time, and 8 of a document (internal/api artifactActions.begin).
   const active = new Map<string, Set<string>>();
@@ -44,7 +49,6 @@ export function pageActs(world: World) {
   };
   const close = (id: string, a: Ask) => {
     asks.delete(id);
-    clearTimeout(a.timer);
     const c = counts.get(a.page);
     if (c?.open === id) c.open = "";
   };
@@ -53,8 +57,22 @@ export function pageActs(world: World) {
     a.end();
   };
 
+  // pageAsks.prune: a window that goes ends its questions, as a no.
+  if (clients) void (async () => {
+    const changes = clients.changes.subscribe(new AbortController().signal);
+    while (!(await changes.next()).done) {
+      for (const [id, a] of asks) {
+        if (!shown(a.window)) {
+          close(id, a);
+          said(a);
+        }
+      }
+    }
+  })();
+
   /** What the act did, or its question as asked; end lets go of what it held, once it is done. */
-  function settle({ page, who, pressed, caller, name, run, check, end }: Omit<Ask, "timer">, out: Outcome, afterYes: boolean): Response {
+  function settle(a: Ask, out: Outcome, afterYes: boolean): Response {
+    const { page, caller, end } = a;
     const q = out.question;
     if (!q) {
       end();
@@ -63,6 +81,10 @@ export function pageActs(world: World) {
       return { message, resultJson: dataJson, exitCode, ...(layoutTab && layoutRevision !== undefined && { layoutRevision, layoutTab }) };
     }
     const c = count(page), now = Date.now();
+    if (!shown(a.window)) {
+      end();
+      throw new ConnectError("the window that showed the page closed before its question opened", Code.Unavailable);
+    }
     const last = c.noes.at(-1), third = c.noes.at(-NOES);
     const wait = Math.max(last === undefined ? 0 : last + GAP - now, c.noes.length >= NOES && third !== undefined ? third + 60_000 - now : 0);
     const why = c.open ? "this page already has a question open; wait for the answer"
@@ -72,15 +94,13 @@ export function pageActs(world: World) {
       throw pageCallError(pageReadFailed(why, "unavailable"));
     }
     const id = "pq-" + randomUUID();
-    const a: Ask = { page, who, pressed, caller, name, run, check, end, timer: setTimeout(() => { if (asks.get(id) === a) { close(id, a); said(a); } }, ASK_TIME) };
-    a.timer.unref();
     asks.set(id, a);
     c.open = id;
-    return { asked: { ...q, id, caller, expiresAt: timestampFromDate(new Date(now + ASK_TIME)) } };
+    return { asked: { ...q, id, caller } };
   }
 
   /** What the act did, with what the watches of `session` must show first (page_settled.go), or its question. */
-  async function step(a: Omit<Ask, "timer">, yes: boolean, session: string, signal: AbortSignal): Promise<Response> {
+  async function step(a: Ask, yes: boolean, session: string, signal: AbortSignal): Promise<Response> {
     let out: Outcome;
     const began = Date.now();
     try {
@@ -107,14 +127,13 @@ export function pageActs(world: World) {
   return {
     /** A new home, as a daemon on it starts: no question open and no no counted. */
     reset() {
-      for (const a of asks.values()) clearTimeout(a.timer);
       asks.clear();
       counts.clear();
       active.clear();
     },
     /** A plugin's page's act, as the caller that the plugin store says it is: in its mount's context. A refusal is
      * a rejection, as the RPC's is. */
-    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; pick?: boolean; settle?: string }, signal: AbortSignal): Promise<Response> {
+    async actPlugin(caller: PageCaller, { instance, binding }: { instance: string; binding: string }, req: Pick<InvokeCommandRequest, "name" | "argsJson" | "yes" | "context"> & { ask?: boolean; pick?: boolean; settle?: string; window?: string }, signal: AbortSignal): Promise<Response> {
       if (req.context?.activeThreadId) throw new ConnectError("a plugin's page acts in its own context, which names its thread", Code.InvalidArgument);
       const plugin = caller.view.split("/")[0] ?? "";
       const args = checkedArgs(req.name, req.argsJson, caller.thread, plugin, req.ask ?? false);
@@ -124,7 +143,7 @@ export function pageActs(world: World) {
       const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes, req.pick ?? false));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
-      return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
+      return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, window: req.window ?? "", run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
     },
     async act(ref: PageRef, req: InvokeCommandRequest, signal: AbortSignal): Promise<Response> {
       const page = ref.page;
@@ -140,7 +159,7 @@ export function pageActs(world: World) {
       const caller = "Page " + JSON.stringify(basename(doc.path));
       // The app's dialog that an ask opens checks the page again at the answer: its trust, and the
       // thread that it acts for, read then.
-      const dialogCaller = { name: caller, still: () => {
+      const dialogCaller = { name: caller, page: basename(doc.path), still: () => {
         check();
         if (actingThread(world, doc.path, req.context?.activeThreadId ?? "") !== thread) throw new Error("the thread that it acts for changed");
       } };
@@ -165,7 +184,7 @@ export function pageActs(world: World) {
         calls.delete(key);
         if (!calls.size) active.delete(document);
       };
-      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, name: req.name, run, check, end }, false, req.settle, signal);
+      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, name: req.name, window: req.window, run, check, end }, false, req.settle, signal);
     },
 
     async answer(ref: PageRef, requestId: string, allow: boolean, session: string, signal: AbortSignal): Promise<Response> {

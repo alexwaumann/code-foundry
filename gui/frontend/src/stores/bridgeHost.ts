@@ -130,7 +130,8 @@ import { tildify } from "@/lib/path";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
 import { commandTitle } from "./commands";
-import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
+import { onQuestionClose } from "./askedDialog";
+import { confirmShown, requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
 import { onDaemonLost } from "./health";
 import { isAbort } from "@/api/stream";
 import { emptyContext } from "./context";
@@ -161,6 +162,8 @@ export const PAGE_ASKS = { gapMs: 5000, perMinute: 3 };
 
 /** The longest name a question quotes. */
 const QUOTED_NAME_CHARS = 80;
+/** How long after the user's answer to a frame's ask or pick it may act on: bridge.js's GESTURE_MS. */
+const ANSWERED_MS = 5000;
 
 /** A name the page can choose, quoted and short, so it cannot pass for the dialog's own words. */
 function quotedName(name: string): string {
@@ -339,7 +342,12 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   let resources: FramedResources | null = null;
   /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. `held`: a read's
    * hold on the page's click, or an action that runs, which the next run may follow (PageGesture). */
-  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean; held?: Pick<GestureAction, "end"> | undefined }>();
+  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean; held?: Pick<GestureAction, "end"> | undefined; waits?: boolean }>();
+  /** When the user last answered, in the app's dialog or picker, an ask or pick of the document now
+   * in the frame (what they made or picked, or work they started there that runs on). For as long
+   * as bridge.js's own press lasts after it, the page may follow up on it, as after a click in the
+   * frame, though the user is in the app's picker or just left it. */
+  let answered = { doc: -1, at: Number.NEGATIVE_INFINITY };
   /** Whether a document said hello since the frame's last load. */
   let greeted = false;
   /** Whether onStale was called. */
@@ -554,27 +562,31 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       guarded: true, caller: "a page", callerDetail: callerDetail(path),
       ...(q.tone === "success" || q.tone === "neutral" ? { tone: q.tone } : {}),
     };
-    // The daemon lets go of it then, as a no; and with itself, when it goes before the user answers.
-    const until = { expired: false, lost: false };
-    const timer = setTimeout(() => {
-      until.expired = true;
-      withdrawConfirm(req);
-    }, Math.max(0, q.expiresAtMs - Date.now()));
+    // It waits for the user however long they take. The daemon lets go of it when the page goes
+    // (onQuestionClose), and with itself, when it goes before the user answers.
+    const until: { lost: boolean; closed?: string } = { lost: false };
     const stopWatching = onDaemonLost(() => {
       until.lost = true;
       withdrawConfirm(req);
     });
+    const stopClose = onQuestionClose(q.id, (said) => {
+      const shown = confirmShown(req);
+      until.closed = said;
+      withdrawConfirm(req);
+      return shown;
+    });
     try {
       const yes = await confirm(forDoc, id, req);
       if (until.lost) return restartedBeforeAnswer;
+      if (until.closed !== undefined) return failed("unavailable", until.closed || "the question closed before the user answered");
       if (yes) {
         post(forDoc, { type: "cf:resume", id });
         return null;
       }
-      return until.expired ? failed("timeout", "the user did not answer in time") : declinedRun(null);
+      return declinedRun(null);
     } finally {
-      clearTimeout(timer);
       stopWatching();
+      stopClose();
     }
   };
 
@@ -726,7 +738,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     frame.check?.call();
     const refused = page.kind === "refused" ? page.error
       : !artifactActions.includes(m.name) ? unknownAction(m.name)
-      : !present ? needsGesture(m.name)
+      : !present && !(answered.doc === forDoc && performance.now() - answered.at < ANSWERED_MS) ? needsGesture(m.name)
       : heldBack() ? NEEDS_UPDATE : null;
     if (refused) {
       answer(forDoc, m.id, m.name, refused, page.kind === "refused" || refused === NEEDS_UPDATE ? QUIET : REPORTED_CODES);
@@ -755,7 +767,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       held?.end();
       return;
     }
-    reading.set(m.id, { kind: m.kind, call, waiting: true, held });
+    reading.set(m.id, { kind: m.kind, call, waiting: true, held, waits: m.kind === "invoke" && (m.ask === true || m.pick === true) });
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
@@ -763,6 +775,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const values = came.filter(({ id, result }) => {
         const r = reading.get(id);
         if (r?.kind !== "invoke") return !!r;
+        if (r.waits && (result.ok || result.code === "running")) answered = { doc: forDoc, at: performance.now() };
         // The user's no ends what the click let the page do.
         r.held?.end(!result.ok && result.code === "declined");
         r.held = undefined;

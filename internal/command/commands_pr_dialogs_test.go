@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/windowdialog"
@@ -22,7 +21,7 @@ func newPullRequestDialogs(t *testing.T, do func(reg *command.Registry, view str
 	if do != nil {
 		window.do = func(view string, params map[string]string) { do(reg, view, params) }
 	}
-	waits := windowdialog.New[command.DialogAnswer](&frontWindows{open: []string{"w1"}}, time.Minute, command.DialogWords)
+	waits := windowdialog.New[command.DialogAnswer](&frontWindows{open: []string{"w1"}}, command.DialogWords)
 	reg.SetDialogs(command.AppDialogs{Emitter: window, Waits: waits})
 	if err := command.RegisterDialogAnswers(reg); err != nil {
 		t.Fatal(err)
@@ -134,7 +133,7 @@ func TestPullRequestDialogsRefuse(t *testing.T) {
 
 // Closed after a refusal that it showed, the dialog's caller hears that refusal, as the user's no.
 func TestAskClosedAfterARefusal(t *testing.T) {
-	env := newDialogEnv(t, time.Minute, func(env dialogEnv, _ string, p map[string]string) {
+	env := newDialogEnv(t, func(env dialogEnv, _ string, p map[string]string) {
 		// refused names the refusal: one without it is refused, and the caller goes on waiting.
 		if err := env.answer(p, "refused", " "); err == nil {
 			panic("refused without the refusal was taken")

@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,7 +37,6 @@ var SaveDialogWords = windowdialog.Words{
 	NoWindow: "no app window is open to show the save dialog",
 	Busy:     "the window in front shows a save dialog already",
 	Gone:     "the window closed before a place was picked",
-	Timeout:  "no place was picked in time",
 	NotAsked: "no save dialog waits for that answer",
 }
 
@@ -62,6 +62,12 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 	}
 	suggested := a.Path("path")
 	params := map[string]string{"folder": filepath.Dir(suggested), "name": filepath.Base(suggested)}
+	// The Mac's save dialog, unlike the app's own, keeps its limit: it is file.write's, whose
+	// limits are the operation's whatever it is given, and the app cannot take the sheet down
+	// when its caller goes. Past it the window still shows the sheet, and its answer writes nothing.
+	wait := cmp.Or(d.SaveWait, pageapi.UserWait)
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
 	ans, err := d.Dialogs.Ask(ctx, func(id, window string) {
 		params["id"], params["window"] = id, window
 		d.Emitter.Emit(showViewIntent(ViewSaveAs, params))
@@ -73,8 +79,8 @@ func (d FileWriteDeps) saveAs(ctx context.Context, uctx Context, a Args) (Result
 		return Result{}, Failed(&pageapi.Error{Code: pageapi.TooMany, Err: fmt.Errorf("%w, which the user answers first: nothing was written", err)})
 	case errors.Is(err, windowdialog.ErrGone):
 		return Result{}, notShown(fmt.Errorf("%w: nothing was written", err))
-	case errors.Is(err, windowdialog.ErrTimeout):
-		return Result{}, Failed(&pageapi.Error{Code: pageapi.Timeout, Err: fmt.Errorf("%w (%v): nothing was written", err, pageapi.UserWait)})
+	case errors.Is(err, context.DeadlineExceeded) && ctx.Err() != nil:
+		return Result{}, Failed(&pageapi.Error{Code: pageapi.Timeout, Err: fmt.Errorf("no place was picked in time (%v): nothing was written", wait)})
 	case err != nil:
 		return Result{}, err
 	case ans.NoDialog:

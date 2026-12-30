@@ -316,8 +316,9 @@ func (o Operation) ArgsLimit() int {
 const CallTime = 15 * time.Second
 
 // UserWait is the longest that an operation waits for the user's answer in a dialog of the Mac's,
-// such as for the place they pick in the save dialog: what the app keeps of the call may stay
-// that long after the page left. Outside the promise: only the app uses it.
+// the place they pick in the save dialog: what the app keeps of the call may stay that long after
+// the page left. The app's own dialogs and questions wait as long as the user takes. Outside the
+// promise: only the app uses it.
 const UserWait = 10 * time.Minute
 
 // Takes is how long a call of the action may take, where that is more than CallTime: the most

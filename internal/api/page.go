@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
@@ -55,6 +56,25 @@ var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)
 func NewPage(store PageStore, home string, fetch *proxyfetch.Client) *Page {
 	return &Page{store: store, home: home, fetch: fetch, asks: newPageAsks()}
 }
+
+// WithWindows has the pages' questions end with the window that shows them (open lists the open
+// ones, Clients.Front: call PruneQuestions as they change), and tells that window through emit
+// when one ends because its page went, so that its dialog closes with a word to the user (ShowView
+// dialog.close, with said).
+func (h *Page) WithWindows(open func() []string, emit command.Emitter) *Page {
+	h.asks.mu.Lock()
+	defer h.asks.mu.Unlock()
+	h.asks.windows = open
+	h.asks.closed = func(id, window, said string) {
+		emit.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{
+			Name: command.ViewDialogClose, Params: map[string]string{"id": id, "window": window, "said": said},
+		}}})
+	}
+	return h
+}
+
+// PruneQuestions ends the pages' questions whose window went (WithWindows).
+func (h *Page) PruneQuestions() { h.asks.prune() }
 
 // Route mounts the service.
 func (h *Page) Route(opts ...connect.HandlerOption) Route {

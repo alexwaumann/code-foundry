@@ -7,14 +7,13 @@
  * own MockWindowDialogs.
  */
 import { randomBytes } from "node:crypto";
-import { userWaitMs } from "../src/api/pageOperations";
 import type { MockClients } from "./clients";
 
 /** The save dialog's windowdialog.Answer: one of the four. */
 export type SaveDialogAnswer = { path: string } | { cancelled: true } | { noDialog: true } | { failed: true };
 
 /** Why a dialog ended without an answer, or was not shown (windowdialog's errors). */
-export type WindowDialogEnd = "no-window" | "busy" | "gone" | "timeout" | "running" | "cancelled";
+export type WindowDialogEnd = "no-window" | "busy" | "gone" | "running" | "cancelled";
 
 export class WindowDialogEnded extends Error {
   constructor(readonly why: WindowDialogEnd) {
@@ -27,35 +26,34 @@ interface Asked<A> {
   /** What the dialog is for, as its caller named it (AskFor): the command whose dialog it is. */
   of: string;
   answer: (a: A) => void;
-  /** The end of the wait. left: the caller stopped waiting, and the window still shows the dialog until the user answers, it goes, or until. */
-  until: number;
+  /** left: the caller stopped waiting, and the window still shows the dialog until the user answers or it goes. */
   left?: true;
-  /** The work that the user asked for in the dialog runs (Started). */
+  /** The work that the user asked for in the dialog runs (Started), and how long its caller waits for it. */
   started?: boolean;
+  work: number;
+  /** Starts or stops the time of that work. */
+  time: (on: boolean) => void;
 }
 
 export class MockWindowDialogs<A> {
   private readonly byId = new Map<string, Asked<A>>();
 
-  constructor(
-    private readonly clients: MockClients,
-    private readonly waitMs = userWaitMs,
-  ) {}
+  constructor(private readonly clients: MockClients) {}
 
   /**
-   * Dialogs.AskFor: the window in front shows one (show tells it), and the answer comes back; it
-   * ends with the caller, the window or the wait. Past the wait, and when the caller goes, the
-   * window still shows it: running once the user started its work, else timeout.
+   * Dialogs.AskFor: the window in front shows one (show tells it), and the answer comes back, however
+   * long the user takes; it ends with the caller or the window. Once the user started its work, the
+   * caller waits for it `workMs` (0: as long as it takes), and then hears that it runs on. When the
+   * caller goes, the window still shows it.
    */
-  ask(show: (id: string, window: string) => void, signal?: AbortSignal, of = ""): Promise<A> {
+  ask(show: (id: string, window: string) => void, signal?: AbortSignal, of = "", workMs = 0): Promise<A> {
     const window = this.clients.front()[0];
     if (window === undefined) return Promise.reject(new WindowDialogEnded("no-window"));
-    const now = Date.now();
-    for (const [id, a] of this.byId) if (a.left && now > a.until) this.byId.delete(id);
     if ([...this.byId.values()].some((a) => a.window === window)) return Promise.reject(new WindowDialogEnded("busy"));
     const id = randomBytes(16).toString("hex");
     const watching = new AbortController();
     return new Promise<A>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const end = (fn: () => void) => {
         if (!this.byId.has(id)) return;
         this.byId.delete(id);
@@ -65,19 +63,14 @@ export class MockWindowDialogs<A> {
         fn();
       };
       // The window still shows the dialog: it is busy until the user answers, which writes nothing.
-      const leave = (): boolean => {
+      const leave = () => {
         const asked = this.byId.get(id);
-        if (!asked) return false;
+        if (!asked) return;
         asked.left = true;
-        asked.until = Date.now() + this.waitMs;
         clearTimeout(timer);
         watching.abort();
         signal?.removeEventListener("abort", left);
-        return asked.started === true;
       };
-      const timer = setTimeout(() => {
-        reject(new WindowDialogEnded(leave() ? "running" : "timeout"));
-      }, this.waitMs);
       const left = () => {
         if (!this.byId.has(id)) return;
         leave();
@@ -87,7 +80,15 @@ export class MockWindowDialogs<A> {
       this.byId.set(id, {
         window,
         of,
-        until: now + this.waitMs,
+        work: workMs,
+        time: (on) => {
+          clearTimeout(timer);
+          if (!on || workMs <= 0 || this.byId.get(id)?.left) return;
+          timer = setTimeout(() => {
+            leave();
+            reject(new WindowDialogEnded("running"));
+          }, workMs);
+        },
         answer: (a) => {
           end(() => {
             resolve(a);
@@ -136,6 +137,7 @@ export class MockWindowDialogs<A> {
     const asked = this.byId.get(id);
     if (asked?.window !== window) return false;
     asked.started = on;
+    asked.time(on);
     return true;
   }
 
