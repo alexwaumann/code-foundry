@@ -31,17 +31,19 @@ const { CommandPalette } = await import("./CommandPalette");
 const { resetDaemon } = await import("@/test/daemonFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
 const { seedPrWorld } = await import("@/test/prWorld");
-const { pickToMerge, pickToReview } = await import("@/stores/prPick");
+const { pickToComment, pickToMerge, pickToReview } = await import("@/stores/prPick");
 const { useGotoPickStore } = await import("@/stores/gotoPick");
 const { useUiStore } = await import("@/stores/ui");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useMergeDialogStore } = await import("@/stores/mergeDialog");
 const { useReviewDialogStore } = await import("@/stores/reviewDialog");
+const { useCommentDialogStore } = await import("@/stores/commentDialog");
 
 /**
- * The palette's Merge Pull Request… and Review Pull Request… (stores/prPick.ts, lib/pr/palettePick.ts):
- * Go to Pull Request as a pick of the open pull requests, in groups, with those that cannot be
- * merged or reviewed now dimmed and the reason, whose pick opens the dialog with Pick another.
+ * The palette's Merge Pull Request…, Review Pull Request… and Comment on Pull Request…
+ * (stores/prPick.ts, lib/pr/palettePick.ts): Go to Pull Request as a pick of the open pull
+ * requests (comment's: any the list has), in groups, with those that cannot be merged or reviewed
+ * now dimmed and the reason, whose pick opens the dialog with Pick another.
  */
 
 const rows = () => screen.queryAllByTestId("goto-row");
@@ -154,5 +156,24 @@ describe("Review Pull Request…", () => {
     fireEvent.click(row(`${CF}#139`));
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(useReviewDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 139 }, repick: true, asked: null });
+  });
+});
+
+describe("Comment on Pull Request…", () => {
+  it("this thread's, merged too, the other open ones, then the merged and closed ones the list has; none dimmed", async () => {
+    inThread();
+    await open(pickToComment);
+    expect(screen.getByTestId("goto-pick").textContent).toBe("Comment on a pull request");
+    expect(groups()).toEqual(["This thread's", "Other open pull requests", "Merged and closed"]);
+    expect(keys().slice(0, 2).sort()).toEqual([`${CF}#138`, `${CF}#145`]);
+    expect(rows().filter((r) => r.querySelector("[data-dimmed]") !== null)).toEqual([]);
+  });
+
+  it("opens the comment dialog for the one picked, a merged one too, with Pick another", async () => {
+    inThread();
+    await open(pickToComment);
+    fireEvent.click(row(`${CF}#138`));
+    expect(useUiStore.getState().palette.open).toBe(false);
+    expect(useCommentDialogStore.getState().open).toMatchObject({ pr: { slug: CF, number: 138 }, repick: true, asked: null });
   });
 });

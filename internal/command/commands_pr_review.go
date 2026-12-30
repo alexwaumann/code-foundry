@@ -20,7 +20,8 @@ var reviewVerdicts = map[string]struct {
 	"comment":         {v1.PullRequestReviewEvent_PULL_REQUEST_REVIEW_EVENT_COMMENT, "Commented on #%d (review)"},
 }
 
-// reviewCommands are pr.review and pr.comment. Neither asks for confirmation. The daemon trims and
+// reviewCommands are pr.review and pr.comment. Neither asks for confirmation; with ask, each has the
+// app's dialog ask the user for its text (and the review's verdict). The daemon trims and
 // checks the body (INVALID_ARGUMENT), and who may review is GitHub's call: the daemon
 // relays its refusal (FAILED_PRECONDITION with GitHub's message).
 func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
@@ -72,14 +73,20 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 			},
 		},
 		{
-			Name:        "pr.comment",
-			NoPalette:   true,
-			Title:       "Comment on Pull Request",
-			Description: "Post a comment on a pull request's conversation (not a review).",
-			Category:    "Pull Request",
-			JSON:        NoJSON,
+			Name: "pr.comment",
+			// The palette's row comments on the pull request in front of the user ("Comment on #142
+			// “title”"): the window opens its comment dialog for it, which runs this. With none in
+			// front, the row is not offered.
+			DynamicTitle: inFrontTitle(b, "Comment on"),
+			CallWhen:     pullRequestInFront,
+			Title:        "Comment on Pull Request",
+			Description:  "Post a comment on a pull request's conversation (not a review).",
+			Category:     "Pull Request",
+			JSON:         NoJSON,
+			// With ask, the comment dialog asks the user for the text (prCommentDialog).
+			Dialog: prCommentDialog,
 			Args: []ArgSpec{slug, number,
-				{Name: "body", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The comment's text (Markdown)" + FileInput},
+				{Name: "body", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The comment's text (Markdown); with ask, what the comment dialog starts with" + FileInput},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {

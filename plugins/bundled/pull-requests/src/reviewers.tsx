@@ -4,7 +4,7 @@ import { Check, Plus, Users, X } from "@cf/icons";
 import { view, type ReviewerCandidate } from "@cf/view";
 import { useRepositoryPreference } from "./common.js";
 import { Avatar } from "./images.js";
-import type { EditorProps } from "./compose.js";
+import type { EditorProps } from "./common.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "./feedback.js";
 
 const NONE: Reviewer[] = [];

@@ -4,7 +4,7 @@ import { ArrowLeft, CircleAlert, CircleCheck, Ellipsis, GitMerge, GitPullRequest
 import { useDraft, useView, view } from "@cf/view";
 import { ActionMenu } from "./actionMenu.js";
 import { Time } from "./common.js";
-import type { EditorProps } from "./compose.js";
+import type { EditorProps } from "./common.js";
 import { askEnded } from "./feedback.js";
 import { readiness, stands, type Change, type Operation } from "./readiness.js";
 

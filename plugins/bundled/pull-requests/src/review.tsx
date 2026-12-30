@@ -11,8 +11,7 @@ import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
-import { useComment } from "./compose.js";
-import { askEnded, handedReview, reviewAccess, verdicts } from "./feedback.js";
+import { askEnded, handedComment, handedReview, reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
 import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
@@ -140,8 +139,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   // A task is a line of the description, and whether it can merge depends on the conversations.
   const complete = fresh && !missing;
   const writable = complete && !!login;
-  const comment = useComment(d, prTarget, login, writable && !!granted.comment, actions);
   const [oldReview, dropOldReview] = useDraft<unknown>("review", null);
+  const [oldComment, dropOldComment] = useDraft<unknown>("comment", null);
   const refreshing = busy === "refresh" || !!d?.refreshing;
   // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
   const updating = useLate(!!d?.refreshing && !stale, 2000);
@@ -172,8 +171,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     <Label>This pull request</Label>
     {!hosted && <Item disabled={!!busy} onSelect={() => void run("show", () => view.invoke("pr.open", prTarget))}>
       <Content title="Open in app" /></Item>}
-    {granted.comment && <Item disabled={!!busy || !writable} onSelect={comment.open}>
-      <Content title={comment.draft ? "Edit comment" : "Comment"} />
+    {granted.comment && <Item disabled={!!busy || !writable} onSelect={commentOn}>
+      <Content title="Comment" />
     </Item>}
     {secondary}
     {snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
@@ -192,6 +191,16 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Content title="Refresh" busy={refreshing} hint={hint} />
     </Item>
   </>;
+  // The app's comment dialog asks for the text and keeps the draft; it says what GitHub did. A
+  // comment this page kept itself before (its own box) goes to it once, as the text it starts with
+  // when it has none of the user's.
+  function commentOn() {
+    void actions.runAsked("comment", async () => {
+      const result = await view.invoke("pr.comment", { ...prTarget, ...handedComment(oldComment) }, { ask: true });
+      if (oldComment && (result.ok || askEnded(result))) dropOldComment(null);
+      return result;
+    });
+  }
   // The app's review dialog asks for the verdict and the text, of the commit shown here, and keeps
   // the draft; it says what GitHub did. A review this page kept itself before (a send that failed)
   // goes to it once, as the text it starts with when it has none of the user's.

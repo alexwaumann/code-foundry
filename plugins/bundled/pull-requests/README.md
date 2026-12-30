@@ -30,10 +30,10 @@ the open PR. Use **Review** next to the merge status for a formal review:
 it opens the app's review dialog, the one the palette's Review opens, for
 the commit this tab shows. That dialog keeps your unsent review for each
 pull request. You can also tick tasks in the description. **Comment**
-writes a comment: preview Markdown, submit with ⌘Enter, or press Escape to
-keep your draft in this tab. Closing the tab discards it. If an account
-or commit changes, check the context before resuming a draft. Use the
-microphone to dictate at the caret in a composer. A failed start keeps the question
+opens the app's comment dialog, the one the palette's Comment on opens:
+write, preview the Markdown, and post with ⌘Enter. It keeps your unsent
+comment for each pull request too, so Escape loses nothing. Use the
+microphone to dictate at the caret in a dialog. A failed start keeps the question
 available for retry while the dialog remains open.
 
 Use **+** under **Reviewers** to search by name, request a team
@@ -84,7 +84,7 @@ show command opens it, a row of its list opens its own Review tab, and
 - Edit `ui/style.css` for visual changes and `src/model.ts` for ranking.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
 - Edit `src/discussion.tsx` for the conversation and activity views.
-- Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
+- Edit `src/reviewers.tsx` for review requests. Reviews and comments are the app's dialogs (`pr.review` and `pr.comment` with `ask`).
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
   emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.

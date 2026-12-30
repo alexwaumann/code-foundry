@@ -51,7 +51,7 @@ when they differ, or **new** when nothing does it today.
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
   section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
   `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
-  `thread.pr.link`, `pr.task`, `pr.merge` and `pr.review`.
+  `thread.pr.link`, `pr.task`, `pr.merge`, `pr.review` and `pr.comment`.
 - `pick`, on an action that the app has a picker for (`pick` in `command.list`: `thread.goto`, `file.goto` and `pr.goto`),
   answers with what the user picked there, or `declined`, and opens nothing: `{thread: {id, name}}`,
   `{pullRequest: {repo, number, title}}`, `{file: {path, worktree}}`. A file is picked in the checkouts of the page's thread.
@@ -314,7 +314,7 @@ Pull requests.
 | `pr.draft` | *pr*, draft | Make it a draft, or ready for review. | `pr.ready` |
 | `pr.review` | *pr*, **verdict**, **head**, body | Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two). With `ask`, the review dialog. |  |
 | `pr.request-review` | *pr*, **login**, kind, requested | Ask somebody for a review, or take that back. | `pr.review.request` |
-| `pr.comment` | *pr*, **body** | Post a comment on a pull request's conversation (not a review). |  |
+| `pr.comment` | *pr*, **body** | Post a comment on a pull request's conversation (not a review). With `ask`, the comment dialog, which `body` fills and may leave out. |  |
 | `pr.checkbox` | *pr*, **index**, **checked**, text | Tick or untick one task-list item of a pull request's description, as on GitHub. |  |
 | `pr.revert` | *pr* | Open a pull request that reverses a merged one (GitHub's Revert button). |  |
 

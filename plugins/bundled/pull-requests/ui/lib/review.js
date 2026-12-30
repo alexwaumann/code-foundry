@@ -12,8 +12,7 @@ import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata } from "./metadata.js";
 import { Requirements } from "./requirements.js";
-import { useComment } from "./compose.js";
-import { askEnded, handedReview, reviewAccess, verdicts } from "./feedback.js";
+import { askEnded, handedComment, handedReview, reviewAccess, verdicts } from "./feedback.js";
 import { ReviewerPicker } from "./reviewers.js";
 import { refreshOutcome, stillFailed } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
@@ -126,8 +125,8 @@ export function Review({ prTarget, hosted }) {
     // A task is a line of the description, and whether it can merge depends on the conversations.
     const complete = fresh && !missing;
     const writable = complete && !!login;
-    const comment = useComment(d, prTarget, login, writable && !!granted.comment, actions);
     const [oldReview, dropOldReview] = useDraft("review", null);
+    const [oldComment, dropOldComment] = useDraft("comment", null);
     const refreshing = busy === "refresh" || !!d?.refreshing;
     // A copy the app is still refreshing, said after two seconds: quiet, and nothing on a normal open.
     const updating = useLate(!!d?.refreshing && !stale, 2000);
@@ -150,10 +149,21 @@ export function Review({ prTarget, hosted }) {
     const fetched = age(d?.fetchedAt, now);
     const hint = refreshing ? "Refreshing…" : (fetched ? "Updated " + fetched + (fetched === "now" ? "" : " ago") : "Not fetched yet") +
         (stale ? " · last fetch failed" : "");
-    const menu = (secondary, close) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([kind, label]) => _jsx(Item, { disabled: !!busy || (kind === "findings" && !fresh), onSelect: () => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })), children: _jsx(Content, { title: label }) }, kind)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.open", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: comment.open, children: _jsx(Content, { title: comment.draft ? "Edit comment" : "Comment" }) }), secondary, snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
+    const menu = (secondary, close) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([kind, label]) => _jsx(Item, { disabled: !!busy || (kind === "findings" && !fresh), onSelect: () => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })), children: _jsx(Content, { title: label }) }, kind)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.open", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: commentOn, children: _jsx(Content, { title: "Comment" }) }), secondary, snapshot?.commands.includes("thread.pr.link") && snapshot.reads.includes("layout.get") && snapshot.reads.includes("thread.list") &&
                 _jsx(LinkToThread, { target: prTarget, onLinked: close, onFailed: actions.fail }), _jsx(PluginsMenu, { target: prTarget, disabled: !!busy, onRun: (go, c) => void run(c.name, go, message => { if (message)
                     actions.note(message); }), children: _jsx(Content, { title: "Plugins" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch &&
                 _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => copied(pr.head.branch), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
+    // The app's comment dialog asks for the text and keeps the draft; it says what GitHub did. A
+    // comment this page kept itself before (its own box) goes to it once, as the text it starts with
+    // when it has none of the user's.
+    function commentOn() {
+        void actions.runAsked("comment", async () => {
+            const result = await view.invoke("pr.comment", { ...prTarget, ...handedComment(oldComment) }, { ask: true });
+            if (oldComment && (result.ok || askEnded(result)))
+                dropOldComment(null);
+            return result;
+        });
+    }
     // The app's review dialog asks for the verdict and the text, of the commit shown here, and keeps
     // the draft; it says what GitHub did. A review this page kept itself before (a send that failed)
     // goes to it once, as the text it starts with when it has none of the user's.

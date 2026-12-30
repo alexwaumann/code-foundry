@@ -3,7 +3,8 @@ import { invocations, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openPrPageBeside } from "./prPages";
 
 /**
- * The palette's Merge Pull Request… and Review Pull Request… (pr.merge.pick, pr.review.pick),
+ * The palette's Merge Pull Request…, Review Pull Request… and Comment on Pull Request…
+ * (pr.merge.pick, pr.review.pick, pr.comment.pick),
  * only what needs the whole app: the daemon offers them with or without a pull request in front,
  * after the row of the one in front; the pick opens in place of the palette that ran the command,
  * its pick opens the dialog, and the dialog's Pick another brings the pick back with the keyboard
@@ -72,4 +73,21 @@ test("with #142 in front, its row first and the pick after it; Review Pull Reque
   await expect(page.getByTestId("pr-review-dialog")).toBeVisible();
   await expect(page.getByTestId("pr-review-dialog-repo")).toContainText(`#${String(first?.split("#")[1])}`);
   await expect(page.getByTestId("pr-review-dialog-pick")).toBeVisible();
+});
+
+test("with #142 in front, Comment on #142 first and the pick after it, whose Enter on a merged one opens the comment dialog", async ({ page }) => {
+  await threadsOpenAsTabs();
+  await openPrPageBeside(page, 142);
+  await commands(page, "comment on");
+  await expect(verbRows(page, "pr.comment")).toHaveText([/^Comment on #142 “.+”/, /^Comment on Pull Request…/]);
+  await verbRows(page, "pr.comment").nth(1).click();
+  await expect(page.getByTestId("goto-pick")).toHaveText("Comment on a pull request");
+  await expect(field(page)).toBeFocused();
+  await expect(page.getByTestId("goto-group").last()).toHaveText("Merged and closed");
+  await page.keyboard.type("138");
+  await expect(page.getByTestId("goto-row").first()).toHaveAttribute("data-key", "alexwaumann/code-foundry#138");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("pr-comment-dialog-repo")).toContainText("#138");
+  await expect(page.getByTestId("pr-comment-dialog-input")).toBeFocused();
+  await expect(page.getByTestId("pr-comment-dialog-pick")).toBeVisible();
 });

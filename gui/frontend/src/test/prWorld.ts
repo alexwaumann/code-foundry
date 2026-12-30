@@ -734,6 +734,18 @@ class PrWorld {
       this.memos.set(memo, true);
       return { message: v.done.replace("%d", String(n)), resultJson: JSON.stringify({ commitSha: head }) };
     });
+    // pr.comment (commands_pr_review.go): a comment on the conversation, of any pull request.
+    h.set("pr.comment", async (inv) => {
+      const [slug, n, d] = this.target(inv);
+      await this.gate("pr.comment");
+      const body = (inv.args.body ?? "").trim();
+      if (body === "") throw new ConnectError("a comment body is required", Code.InvalidArgument);
+      if (this.failNext.delete("pr.comment")) throw this.refuse(`pull request #${String(n)}: Unable to create comment because issue is locked.`);
+      const now = Date.now();
+      const added = comment(this.t0, n, "issue_comment", `IC_mock_${String(n)}_${String(d.comments.length + 1)}`, VIEWER, body, this.t0 - now);
+      this.details.set(key(slug, n), { ...d, comments: [...d.comments, added], fetchedAtMs: now });
+      return { message: `Commented on #${String(n)}`, resultJson: "" };
+    });
     // pr.task: ask, explain and findings start a thread of their own (stores/prThreads.ts); the
     // other kinds go into --thread, a new thread with --new, else where pr.get's work says for
     // the thread that asks (src/test/prWorkFake.ts, the mock's rule), a review of this head being

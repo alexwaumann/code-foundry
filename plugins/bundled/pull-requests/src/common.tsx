@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from "@cf/icons";
-import { copyText, useView, view, type PageResult, type PullRequest } from "@cf/view";
+import { copyText, useView, view, type PageResult, type PullRequest, type PullRequestTarget } from "@cf/view";
+import type { Detail } from "./data.js";
 import { askEnded, ended } from "./feedback.js";
 import { age } from "./model.js";
 import { remember, type Kept, type RepositoryValue } from "./remembered.js";
@@ -77,6 +78,15 @@ export function useActions() {
    */
   const runAsked = <T,>(name: string, invoke: () => Promise<PageResult<T>>) => run(name, invoke, "", askEnded);
   return { run, runAsked, busy, fail: (message: string) => toast(message, "error"), note: (message: string) => toast(message) };
+}
+
+/** What the page's parts that act on the pull request are given. */
+export interface EditorProps {
+  target: PullRequestTarget;
+  detail: Detail;
+  login: string;
+  writable: boolean;
+  actions: ReturnType<typeof useActions>;
 }
 
 export function PullIcon({ pr }: { pr: Pick<PullRequest, "state" | "draft"> }) {

@@ -1636,17 +1636,29 @@
       }
     },
     "pr.comment": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "body": {
           "required": true
+        },
+        "dialog": {
+          "internal": "window"
         },
         "number": {
           "required": true
         },
         "repo": {
           "required": true
+        },
+        "window": {
+          "internal": "window"
         }
       }
+    },
+    "pr.comment.pick": {
+      "internal": "window"
     },
     "pr.create": {
       "computed": [

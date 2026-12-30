@@ -32,7 +32,7 @@ var (
 	// PRRequestReview is pr.request-review.
 	PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Asks somebody for a review, or takes the request back.", takes(gitHubWrite))
 	// PRComment is pr.comment.
-	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request.", takes(gitHubWrite))
+	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted.", takes(UserWait+CallTime))
 	// PRCheckbox is pr.checkbox.
 	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, changes("pr.get", "pr.list"), "Ticks or clears a task in the description.", takes(gitHubWrite))
 
