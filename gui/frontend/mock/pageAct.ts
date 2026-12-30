@@ -27,7 +27,9 @@ const GAP = 5_000, NOES = 3;
 /** `page` is whose count it is in, `who` the page that may answer it. `pressed`: a plugin's page, which asks
  * only after a press that a no ends, so its noes hold nothing back (internal/api pageAsker). `window`: the one
  * that shows its question, whose going ends it ("" for one not named: the last window's). */
-interface Ask { page: string; who: string; pressed: boolean; caller: string; name: string; window: string; run: Run; check: () => void; end: () => void }
+interface Ask { page: string; who: string; pressed: boolean; caller: string; name: string; window: string; run: Run; check: () => void; end: () => void;
+  /** The page as the app names it when its question ended because its window was away (askFrom.name). */
+  label: string }
 
 /** The acts of pages and their questions, in memory as the daemon keeps them: each waits for the user's answer,
  * however long they take, while its window is open (pageAsks.prune). */
@@ -35,7 +37,7 @@ export function pageActs(world: World) {
   const asks = new Map<string, Ask>();
   // A fake world with no windows (a test's) keeps its questions as a daemon without them does (pageAsks.windows nil).
   const clients = world.clients as MockClients | undefined;
-  const shown = (window: string): boolean => !clients || (window ? clients.front().includes(window) : clients.windows() > 0);
+  const shown = (window: string): boolean => !clients || (window ? clients.kept().includes(window) : clients.kept().length > 0);
   const counts = new Map<string, { open: string; noes: number[] }>();
   // One call of the same at a time, and 8 of a document (internal/api artifactActions.begin).
   const active = new Map<string, Set<string>>();
@@ -57,13 +59,15 @@ export function pageActs(world: World) {
     a.end();
   };
 
-  // pageAsks.prune: a window that goes ends its questions, as a no.
+  // pageAsks.prune: a window that goes and does not come back within the grace ends its questions, as a no,
+  // and is told, should it come back later still.
   if (clients) void (async () => {
     const changes = clients.changes.subscribe(new AbortController().signal);
     while (!(await changes.next()).done) {
       for (const [id, a] of asks) {
         if (!shown(a.window)) {
           close(id, a);
+          world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id, window: a.window, said: `The question from ${a.label} closed while this window was away.` } } } });
           said(a);
         }
       }
@@ -143,7 +147,7 @@ export function pageActs(world: World) {
       const run = running(world, req.name, args, { origin: CallOrigin.PLUGIN, activeThreadId: caller.thread ?? "", ...(caller.file && { viewFile: caller.file }), ...(caller.tab && { viewTab: caller.tab }), afterClick: true, dialogCaller }, upfront(req.name, req.ask ?? false, req.yes, req.pick ?? false));
       // One open question for each mount, and no wait after a no.
       const who = instance + "\0" + binding;
-      return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, name: req.name, window: req.window ?? "", run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
+      return step({ page: "plugin\0" + who, who, pressed: true, caller: plugin, label: plugin, name: req.name, window: req.window ?? "", run, check: caller.check, end: () => {} }, false, req.settle ?? "", signal);
     },
     async act(ref: PageRef, req: InvokeCommandRequest, signal: AbortSignal): Promise<Response> {
       const page = ref.page;
@@ -184,7 +188,7 @@ export function pageActs(world: World) {
         calls.delete(key);
         if (!calls.size) active.delete(document);
       };
-      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, name: req.name, window: req.window, run, check, end }, false, req.settle, signal);
+      return step({ page: "html\0" + doc.path, who: [doc.path, doc.artifactId, doc.documentId].join("\0"), pressed: false, caller, label: basename(doc.path), name: req.name, window: req.window, run, check, end }, false, req.settle, signal);
     },
 
     async answer(ref: PageRef, requestId: string, allow: boolean, session: string, signal: AbortSignal): Promise<Response> {

@@ -18,7 +18,11 @@ import (
 
 // Windows is which windows are open, the one in front first (api.Clients).
 type Windows interface {
+	// Front are the windows with a stream now: a dialog opens in the first.
 	Front() []string
+	// Kept are those and the windows whose stream ended a moment ago, which may come back: a
+	// dialog lasts while its window is kept.
+	Kept() []string
 }
 
 // What ended a dialog, or kept it from being shown. Ask and Answered give them in the Words of
@@ -29,7 +33,8 @@ var (
 	// ErrBusy is a dialog for a window that shows one of its kind already: the user answers that
 	// one first.
 	ErrBusy = errors.New("the window in front shows that dialog already")
-	// ErrGone is a dialog whose window closed, or lost the daemon, before it answered.
+	// ErrGone is a dialog whose window closed, or lost the daemon for longer than a moment, before
+	// it answered.
 	ErrGone = errors.New("the window closed before the dialog was answered")
 	// ErrRunning is a dialog whose work the user started, and which had not ended within the
 	// time that work takes: it goes on in the window.
@@ -169,11 +174,12 @@ func (d *Dialogs[T]) Answered(id, window string, ans Answer[T]) error {
 	return nil
 }
 
-// Prune ends the dialogs of the windows that went: nobody answers those.
+// Prune ends the dialogs of the windows that went and did not come back (Windows.Kept): nobody
+// answers those.
 func (d *Dialogs[T]) Prune() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	open := d.windows.Front()
+	open := d.windows.Kept()
 	for id, a := range d.byID {
 		if !slices.Contains(open, a.window) {
 			delete(d.byID, id)

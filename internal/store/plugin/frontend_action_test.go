@@ -411,3 +411,53 @@ func testActionOutlivesItsPage(t *testing.T, backend bool) {
 		})
 	}
 }
+
+// A page whose user has a question of it open outlasts a window that stopped watching it for a
+// moment, as one that lost the daemon: watched again within the page grace, the yes runs. After
+// the grace the page closed, and its question with it.
+func TestAQuestionOutlastsAWindowsBreak(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		grace time.Duration
+		runs  bool
+	}{
+		{"back within the grace", time.Hour, true},
+		{"back after it", time.Millisecond, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t, func(o *plugin.Options) {
+				o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+				o.Providers = appActions(t)
+				o.PageGrace = tt.grace
+			})
+			gh := &commandtest.Gh{}
+			if err := command.RegisterPullRequest(e.reg, gh, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, linked, w, call := e.frontendCalls()
+			linked.Interactive = true
+			const target = `{"repo":"owner/repo","number":7}`
+			linked.ConfirmationID = call(linked, false, "pr.close", target, nil).Confirmation.ID
+			linked.Approved = true
+			open, err := e.m.MountedPage(linked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.cancel()
+			for range w.ch {
+			}
+			if !tt.runs {
+				<-open.Done()
+			}
+			e.openPage("detail", "s-1")
+			if !tt.runs {
+				call(linked, false, "pr.close", target, plugin.ErrFailedPrecondition)
+				return
+			}
+			call(linked, false, "pr.close", target, nil)
+			if open.Err() != nil || len(gh.Requests()) == 0 {
+				t.Fatalf("the page ended (%v) or the yes ran nothing (%d)", open.Err(), len(gh.Requests()))
+			}
+		})
+	}
+}

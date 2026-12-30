@@ -96,8 +96,10 @@ export type WatchEventsRequest = Message<"codefoundry.v1.WatchEventsRequest"> & 
   clientKind: ClientKind;
 
   /**
-   * A token the client makes up for this stream, naming it in SetClientState. A GUI
-   * stream without one counts with the visibility it opened with.
+   * A token the client makes up for its window, the same on each stream that the window
+   * opens, naming it in SetClientState. A window that comes back within a few seconds of
+   * its last stream's end finds what the daemon showed it, such as a page's question,
+   * still there. A GUI stream without one counts with the visibility it opened with.
    *
    * @generated from field: string client_id = 5;
    */

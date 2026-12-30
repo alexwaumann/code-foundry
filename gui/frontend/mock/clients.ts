@@ -34,6 +34,9 @@ function presenceOf(all: ClientState[]): Presence {
   return s;
 }
 
+/** WindowGrace: how long a window whose stream ended is still kept (kept). */
+export const WINDOW_GRACE_MS = 10_000;
+
 export class MockClients {
   /** Every change of the clients, a window's count or state (Clients.OnChange): app.status follows it. */
   readonly changes = new Hub<null>();
@@ -43,6 +46,10 @@ export class MockClients {
   private readonly anon = new Set<{ state: ClientState; focusedAt: number }>();
   private current: Presence = { kind: "none", attended: false };
   private readonly subs = new Set<(from: Presence, to: Presence) => void>();
+  /** The windows whose stream ended less than the grace ago, each with the timer that forgets it. */
+  private readonly left = new Map<string, ReturnType<typeof setTimeout>>();
+  /** WithGrace, for a test. */
+  graceMs = WINDOW_GRACE_MS;
 
   /** `onChange`, when given, is subscribed from the start (the daemon's presence subscribers). */
   constructor(onChange?: (from: Presence, to: Presence) => void) {
@@ -74,6 +81,14 @@ export class MockClients {
       .map(([id]) => id);
   }
 
+  /**
+   * Kept: front, then the windows whose stream ended less than the grace ago, which may come back
+   * under the same id. A question or a dialog lasts while its window is kept.
+   */
+  kept(): string[] {
+    return [...this.front(), ...[...this.left.keys()].sort()];
+  }
+
   /** Subscribe: fn runs after each change of the presence, in order. */
   subscribe(fn: (from: Presence, to: Presence) => void): () => void {
     this.subs.add(fn);
@@ -82,17 +97,33 @@ export class MockClients {
     };
   }
 
-  /** Join: a GUI stream; a second one with the same id replaces the first. Returns its leave. */
+  /**
+   * Join: a GUI stream; a second one with the same id (the window's) replaces the first. Returns its
+   * leave, after which the window is kept for the grace.
+   */
   join(id: string, state: ClientState): () => void {
     const g = { state: { ...state }, focusedAt: state.focused ? ++this.focused : 0 };
     this.change(() => {
-      if (id === "") this.anon.add(g);
-      else this.byId.set(id, g);
+      if (id === "") {
+        this.anon.add(g);
+        return;
+      }
+      this.byId.set(id, g);
+      clearTimeout(this.left.get(id));
+      this.left.delete(id);
     });
     return () => {
       this.change(() => {
         if (id === "") this.anon.delete(g);
-        else if (this.byId.get(id) === g) this.byId.delete(id);
+        else if (this.byId.get(id) === g) {
+          this.byId.delete(id);
+          const t: ReturnType<typeof setTimeout> = setTimeout(() => {
+            this.change(() => {
+              if (this.left.get(id) === t) this.left.delete(id);
+            });
+          }, this.graceMs);
+          this.left.set(id, t);
+        }
       });
     };
   }
@@ -111,11 +142,13 @@ export class MockClients {
     return ok;
   }
 
-  /** Drops every client, as a daemon restart does (their streams end). */
+  /** Drops every client, as a daemon restart does (their streams end, and nothing is kept). */
   reset(): void {
     this.change(() => {
       this.byId.clear();
       this.anon.clear();
+      for (const t of this.left.values()) clearTimeout(t);
+      this.left.clear();
     });
   }
 

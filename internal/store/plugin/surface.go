@@ -33,7 +33,11 @@ import (
 const (
 	// DefaultSurfaceGrace is long enough that a plugin's per-instance state (the selected
 	// run, a tab) survives switching to another thread and back.
-	DefaultSurfaceGrace     = 10 * time.Minute
+	DefaultSurfaceGrace = 10 * time.Minute
+	// DefaultPageGrace is as long as a window is kept after its events stream ended
+	// (api.WindowGrace): a window that lost the daemon for a moment watches its page again, and
+	// the page goes on with the question that its user has open.
+	DefaultPageGrace        = 10 * time.Second
 	DefaultFirstViewTimeout = 10 * time.Second
 	DefaultCoalesce         = 100 * time.Millisecond
 	DefaultActTimeout       = 10 * time.Second
@@ -414,6 +418,7 @@ type instance struct {
 	openingConn    *hostkit.Conn // surface/open in flight on it
 	openVersion    uint64        // version when the last open was sent
 	grace          *time.Timer
+	pageGrace      *time.Timer // closes the page that nobody watches (closePageLaterLocked)
 	firstView      *time.Timer
 	closedAt       time.Time // zero while open or watched
 	// closedFor is why the host closed it last ("" while open, or never closed).
@@ -482,6 +487,7 @@ func (in *instance) stopTimer(t **time.Timer) {
 
 func (in *instance) stopTimersLocked() {
 	in.stopTimer(&in.grace)
+	in.stopTimer(&in.pageGrace)
 	in.stopTimer(&in.firstView)
 }
 
@@ -751,6 +757,7 @@ func (h *surfaceHub) attach(ref SurfaceRef) (*instance, *watcher, error) {
 	// it was watched (its when clause had stopped holding).
 	activate := len(in.watchers) == 1 || (in.openConn == nil && in.openingConn == nil && in.frontend == nil)
 	in.stopTimer(&in.grace)
+	in.stopTimer(&in.pageGrace)
 	in.closedAt = time.Time{}
 	w.toastSeq = in.toastSeq
 	in.mu.Unlock()
@@ -810,8 +817,13 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 	conn := in.openConn
 	// A CLI inspection and the following act must address the same version
 	// even with no window. Retain only a headless descriptor for the same
-	// grace as an executable. Mounted pages always release their streams.
-	if !in.headlessOnly {
+	// grace as an executable. Mounted pages always release their streams, one
+	// whose user has a question of it open after the page grace.
+	switch {
+	case in.headlessOnly:
+	case in.open != nil && in.open.actions.asking():
+		in.closePageLaterLocked()
+	default:
 		in.closePageLocked()
 	}
 	in.stopTimer(&in.grace)
@@ -820,6 +832,26 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 	if conn != nil {
 		_ = conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: in.key, Visible: false})
 	}
+}
+
+// closePageLaterLocked closes the page once the page grace is over and no watcher came back: a
+// window that lost the daemon for a moment watches again, and the page goes on with the question
+// that its user has open. Callers hold in.mu.
+func (in *instance) closePageLaterLocked() {
+	in.stopTimer(&in.pageGrace)
+	var t *time.Timer
+	t = time.AfterFunc(in.h.m.opts.PageGrace, func() {
+		in.mu.Lock()
+		defer in.mu.Unlock()
+		if in.pageGrace != t {
+			return
+		}
+		in.pageGrace = nil
+		if len(in.watchers) == 0 {
+			in.closePageLocked()
+		}
+	})
+	in.pageGrace = t
 }
 
 // graceOver closes an instance nobody came back to.

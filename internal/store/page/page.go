@@ -177,7 +177,15 @@ type Options struct {
 	Bus *bus.Bus
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// HoldGrace is how long a view stays held after its window's stream let go of it
+	// (HoldArtifact); zero is DefaultHoldGrace.
+	HoldGrace time.Duration
 }
+
+// DefaultHoldGrace is as long as a window is kept after its events stream ended
+// (api.WindowGrace): a window that lost the daemon for a moment holds its views again, and what
+// hangs on them, as a page's question, goes on.
+const DefaultHoldGrace = 10 * time.Second
 
 // Store keeps pages' owners, their trust and their storage. Safe for
 // concurrent use.
@@ -201,6 +209,9 @@ func New(ctx context.Context, o Options) (*Store, error) {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.HoldGrace == 0 {
+		o.HoldGrace = DefaultHoldGrace
 	}
 	s := &Store{o: o, homes: spellings(o.Home)}
 	s.Sweep(ctx)

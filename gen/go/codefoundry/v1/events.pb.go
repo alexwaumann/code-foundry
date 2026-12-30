@@ -223,8 +223,10 @@ type WatchEventsRequest struct {
 	// the GitHub poll: a visible GUI polls at github.poll_interval_seconds, only hidden
 	// ones every 5 minutes, none every 15.
 	ClientKind ClientKind `protobuf:"varint,4,opt,name=client_kind,json=clientKind,proto3,enum=codefoundry.v1.ClientKind" json:"client_kind,omitempty"`
-	// A token the client makes up for this stream, naming it in SetClientState. A GUI
-	// stream without one counts with the visibility it opened with.
+	// A token the client makes up for its window, the same on each stream that the window
+	// opens, naming it in SetClientState. A window that comes back within a few seconds of
+	// its last stream's end finds what the daemon showed it, such as a page's question,
+	// still there. A GUI stream without one counts with the visibility it opened with.
 	ClientId string `protobuf:"bytes,5,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// Whether the client's window is visible now (GUI: document.visibilityState).
 	Visible bool `protobuf:"varint,6,opt,name=visible,proto3" json:"visible,omitempty"`

@@ -42,6 +42,8 @@ func (w *dialogWindows) Front() []string {
 	return append([]string(nil), w.front...)
 }
 
+func (w *dialogWindows) Kept() []string { return w.Front() }
+
 // Emit is the window that a ShowView of file.save-as reaches: every window hears of it.
 func (w *dialogWindows) Emit(intent *v1.UiIntent) int {
 	sv := intent.GetShowView()

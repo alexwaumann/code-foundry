@@ -39,6 +39,8 @@ func (w *frontWindows) Front() []string {
 	return w.open
 }
 
+func (w *frontWindows) Kept() []string { return w.Front() }
+
 func (w *frontWindows) close() {
 	w.mu.Lock()
 	w.open = nil
@@ -274,14 +276,21 @@ func TestAskEndings(t *testing.T) {
 	})
 	t.Run("the window goes: unavailable", func(t *testing.T) {
 		env := newDialogEnv(t, nil)
+		ids := make(chan string, 1)
 		go func() {
-			<-env.shown
+			ids <- (<-env.shown).params["id"]
 			env.windows.close()
 			env.dialogs.Prune()
 		}()
 		_, err := env.reg.Invoke(t.Context(), pageClick, "project.add", nil, command.Ask())
 		if errCode(err) != pageapi.Unavailable {
 			t.Fatalf("err = %v, want unavailable", err)
+		}
+		// A window that comes back after all closes the dialog, and says why.
+		closed := <-env.shown
+		if closed.name != command.ViewDialogClose || closed.params["id"] != <-ids || closed.params["window"] != "w1" ||
+			closed.params["said"] != "The Add Project dialog closed while this window was away." {
+			t.Fatalf("ShowView %v, want the dialog closed with why", closed)
 		}
 	})
 	t.Run("no window is open: unavailable", func(t *testing.T) {
@@ -472,12 +481,15 @@ func TestADialogWhoseWaitIsGoneStillSaves(t *testing.T) {
 			ended <- err
 		}()
 		open := (<-env.shown).params
-		// The window's events stream went and came back (sleep): its dialogs ended, and it shows
-		// the one the user is typing in all the same.
+		// The window was away for longer than its grace: its dialogs ended, and one that it still
+		// shows (the close came too late) saves as an ordinary run.
 		env.windows.close()
 		env.dialogs.Prune()
 		if err := <-ended; errCode(err) != pageapi.Unavailable {
 			t.Fatalf("the caller: err = %v, want the window gone", err)
+		}
+		if v := <-env.shown; v.name != command.ViewDialogClose {
+			t.Fatalf("ShowView %v, want the dialog closed", v)
 		}
 		env.windows.mu.Lock()
 		env.windows.open = []string{"w1"}

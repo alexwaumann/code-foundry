@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
@@ -75,34 +77,86 @@ func (s *Store) BeginArtifactUse(ctx context.Context, doc ArtifactDocument) (con
 type heldArtifact struct {
 	doc    ArtifactDocument
 	active context.Context
+	// release lets go of the page's use, once nothing held it for the grace.
+	release func()
+	// holders are the streams that hold it now; grace runs while there are none.
+	holders int
+	grace   *time.Timer
 }
 
 // HoldArtifact is BeginArtifactUse for as long as a window shows the page, as view. What the
 // page gets in the meantime and may keep only while it is open ends with it (HeldArtifact).
-// A window that lost the daemon holds the same view again.
+// A window that lost the daemon holds the same view again: within the grace (Options.HoldGrace)
+// after its last stream let go, it is the same hold, and what hangs on it goes on.
 func (s *Store) HoldArtifact(ctx context.Context, doc ArtifactDocument, view string) (context.Context, func(), error) {
 	if view == "" {
 		return nil, nil, ErrRefused
 	}
-	active, release, err := s.BeginArtifactUse(ctx, doc)
+	s.storeMu.Lock()
+	if h := s.held[view]; h != nil && h.doc == doc && h.active.Err() == nil {
+		h.holders++
+		if h.grace != nil {
+			h.grace.Stop()
+			h.grace = nil
+		}
+		s.storeMu.Unlock()
+		return h.active, s.letGo(view, h), nil
+	}
+	s.storeMu.Unlock()
+	// The hold outlives the stream that made it by the grace.
+	active, release, err := s.BeginArtifactUse(context.WithoutCancel(ctx), doc)
 	if err != nil {
 		return nil, nil, err
 	}
-	held := &heldArtifact{doc: doc, active: active}
+	held := &heldArtifact{doc: doc, active: active, release: release, holders: 1}
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	if s.held == nil {
 		s.held = make(map[string]*heldArtifact)
 	}
 	s.held[view] = held
-	return active, func() {
-		release()
-		s.storeMu.Lock()
-		defer s.storeMu.Unlock()
-		if s.held[view] == held {
+	return active, s.letGo(view, held), nil
+}
+
+// letGo is the release of one stream's hold of h: the last one starts the grace, after which the
+// hold ends unless a stream held the view again. One whose trust ended has nothing to come back
+// to, and ends at once.
+func (s *Store) letGo(view string, h *heldArtifact) func() {
+	var once sync.Once
+	end := func() {
+		if s.held[view] == h {
 			delete(s.held, view)
 		}
-	}, nil
+	}
+	return func() {
+		once.Do(func() {
+			s.storeMu.Lock()
+			if h.holders--; h.holders > 0 {
+				s.storeMu.Unlock()
+				return
+			}
+			if h.active.Err() != nil {
+				end()
+				s.storeMu.Unlock()
+				h.release()
+				return
+			}
+			var t *time.Timer
+			t = time.AfterFunc(s.o.HoldGrace, func() {
+				s.storeMu.Lock()
+				if h.grace != t {
+					s.storeMu.Unlock()
+					return
+				}
+				h.grace = nil
+				end()
+				s.storeMu.Unlock()
+				h.release()
+			})
+			h.grace = t
+			s.storeMu.Unlock()
+		})
+	}
 }
 
 // HeldArtifact is a context that ends when the window closes that view of the page or its

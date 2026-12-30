@@ -58,9 +58,9 @@ func NewPage(store PageStore, home string, fetch *proxyfetch.Client) *Page {
 }
 
 // WithWindows has the pages' questions end with the window that shows them (open lists the open
-// ones, Clients.Front: call PruneQuestions as they change), and tells that window through emit
-// when one ends because its page went, so that its dialog closes with a word to the user (ShowView
-// dialog.close, with said).
+// ones and those kept for a moment after their stream ended, Clients.Kept: call PruneQuestions as
+// they change), and tells that window through emit when one ends because its page or the window
+// went, so that its dialog closes with a word to the user (ShowView dialog.close, with said).
 func (h *Page) WithWindows(open func() []string, emit command.Emitter) *Page {
 	h.asks.mu.Lock()
 	defer h.asks.mu.Unlock()
@@ -73,7 +73,7 @@ func (h *Page) WithWindows(open func() []string, emit command.Emitter) *Page {
 	return h
 }
 
-// PruneQuestions ends the pages' questions whose window went (WithWindows).
+// PruneQuestions ends the pages' questions whose window went and was not kept (WithWindows).
 func (h *Page) PruneQuestions() { h.asks.prune() }
 
 // Route mounts the service.

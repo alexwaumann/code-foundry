@@ -327,6 +327,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
+	// The intents of the app's commands and pages' questions: a window that was away when its
+	// dialog closed is told again when it comes back, as a resumed stream replays no intent.
+	emitter, stopMissed := api.NewMissedCloses(clients, pluginEmitter)
+	defer stopMissed()
 	artifacts, err := openArtifacts(ctx, log, p, st, pageFiles, pages, events)
 	if err != nil {
 		return err
@@ -399,8 +403,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Standing: []api.Standing{command.HeldIntents(st.staged)}})
 	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithPlugins(pluginAPI).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread)).
-		WithWindows(clients.Front, command.BusEmitter{Bus: events, CountWindows: clients.Windows})
-	// A page's question ends with the window that shows it.
+		WithWindows(clients.Kept, emitter)
+	// A page's question ends with the window that shows it, when it does not come back (Clients.Kept).
 	defer clients.OnChange(pageAPI.PruneQuestions)()
 	pluginAPI.WithPages(pageAPI)
 	if err := all.Register(commands, all.Deps{
@@ -410,7 +414,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},
-		Emitter: command.BusEmitter{Bus: events, CountWindows: clients.Windows},
+		Emitter: emitter,
 		// The same presence the thread store's Options.Attended reads (openStores).
 		Presence: command.PresenceDeps{Viewed: st.thread.Viewed},
 		Terminal: terminalAPI,

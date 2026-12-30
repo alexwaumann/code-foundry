@@ -22,6 +22,7 @@ import (
 type oneWindow struct{ shown chan map[string]string }
 
 func (oneWindow) Front() []string { return []string{"w1"} }
+func (oneWindow) Kept() []string  { return []string{"w1"} }
 func (w oneWindow) Emit(i *v1.UiIntent) int {
 	if v := i.GetShowView(); v != nil {
 		p := maps.Clone(v.GetParams())

@@ -10,13 +10,17 @@ export interface ComposeRequest {
   /** `retry` hears that it failed, and why when it is known, which the dialog says above the text it keeps. */
   insert: (text: string, retry: (why?: string) => void) => void;
   questionFor?: string;
+  /** Where the text is kept beyond the dialog (a pull request's unsent question); else the dialog's own. */
+  draft?: { text: string; change: (text: string) => void };
 }
 
 // All recording, live phrases and corrections stay in the host. The
 // document receives only the final text the user explicitly inserts.
 // Questions go straight to thread creation and never enter the document.
-export default function ComposeDialog({ caller, cancel, insert, questionFor }: ComposeRequest) {
-  const [text, change] = useState("");
+export default function ComposeDialog({ caller, cancel, insert, questionFor, draft }: ComposeRequest) {
+  const [own, setOwn] = useState("");
+  const text = draft ? draft.text : own;
+  const change = draft ? draft.change : setOwn;
   const [busy, lock] = useState(false);
   // Why the last insert failed: "" when it is not known, null when it did not fail.
   const [failed, retry] = useState<string | null>(null);

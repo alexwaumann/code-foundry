@@ -31,11 +31,13 @@ const (
 // lists them.
 type pageAsks struct {
 	now func() time.Time
-	// windows are the windows open now, the ones that may show a question (Clients.Front). Nil:
-	// not known, and a question ends only with its page.
+	// windows are the windows that may show a question: those open now, and those that lost the
+	// daemon a moment ago and may come back (Clients.Kept). Nil: not known, and a question ends
+	// only with its page.
 	windows func() []string
-	// closed tells window that the daemon ended its question id unanswered because its page went,
-	// with what the app says of it there (ShowView dialog.close). Nil: nobody is told.
+	// closed tells window that the daemon ended its question id unanswered because its page or
+	// the window itself went, with what the app says of it there (ShowView dialog.close). A window
+	// that comes back after that hears it on the resumed stream. Nil: nobody is told.
 	closed func(id, window, said string)
 
 	mu    sync.Mutex
@@ -67,6 +69,9 @@ type askFrom struct {
 	// said is what the app tells the user when gone ends the question while its dialog is up:
 	// "Release Notes stopped, so its question closed."
 	said func() string
+	// name is the page's, as the app names it when its window was away too long and comes back
+	// to find the question ended: "" for none.
+	name string
 }
 
 // pageAsk is one question of a page.
@@ -133,7 +138,7 @@ func (s *pageAsks) open(from askFrom, afterYes bool, q pageStep, end func()) (st
 	}
 	s.asks[a.id] = a
 	for _, g := range from.gone {
-		a.stop = append(a.stop, context.AfterFunc(g, func() { s.withdraw(a.id, true) }))
+		a.stop = append(a.stop, context.AfterFunc(g, func() { s.withdraw(a.id) }))
 	}
 	s.mu.Unlock()
 	return a.id, nil
@@ -152,8 +157,9 @@ func (s *pageAsks) shownLocked(window string) bool {
 	return slices.Contains(open, window)
 }
 
-// prune ends the questions whose window went, as a no: no other window shows them. The windows
-// call it as they come and go (Clients.OnChange).
+// prune ends the questions whose window went and did not come back, as a no: no other window
+// shows them. The windows call it as they come and go, and as the grace of one that went ends
+// (Clients.OnChange). The window is told, should it come back later still.
 func (s *pageAsks) prune() {
 	s.mu.Lock()
 	var gone []string
@@ -164,8 +170,18 @@ func (s *pageAsks) prune() {
 	}
 	s.mu.Unlock()
 	for _, id := range gone {
-		s.withdraw(id, false)
+		s.withdrawAway(id)
 	}
+}
+
+// withdrawAway ends question id because its window was away too long.
+func (s *pageAsks) withdrawAway(id string) {
+	s.end(id, func(a *pageAsk) string {
+		if a.name == "" {
+			return "A question closed while this window was away."
+		}
+		return "The question from " + a.name + " closed while this window was away."
+	})
 }
 
 // take is question id for its answer, once: who must be the page that asked it. allow is the
@@ -188,9 +204,19 @@ func (a *pageAsk) declined() {
 	a.end()
 }
 
-// withdraw ends question id unanswered, as a no: its page went (tell: the window hears why), or
-// its window did.
-func (s *pageAsks) withdraw(id string, tell bool) {
+// withdraw ends question id unanswered, as a no: its page went. The window hears why, as a.said
+// says it.
+func (s *pageAsks) withdraw(id string) {
+	s.end(id, func(a *pageAsk) string {
+		if a.said == nil {
+			return ""
+		}
+		return a.said()
+	})
+}
+
+// end ends question id unanswered, as a no, and tells its window what said gives.
+func (s *pageAsks) end(id string, said func(*pageAsk) string) {
 	s.mu.Lock()
 	a := s.asks[id]
 	if a == nil {
@@ -200,12 +226,8 @@ func (s *pageAsks) withdraw(id string, tell bool) {
 	s.closeLocked(a, true)
 	closed := s.closed
 	s.mu.Unlock()
-	if tell && closed != nil {
-		said := ""
-		if a.said != nil {
-			said = a.said()
-		}
-		closed(a.id, a.window, said)
+	if closed != nil {
+		closed(a.id, a.window, said(a))
 	}
 	a.declined()
 }

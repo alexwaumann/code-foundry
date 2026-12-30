@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -33,7 +34,16 @@ type Clients struct {
 	watchers []*func()
 	// focused counts the times a window was focused, for Front.
 	focused uint64
+	// kept are the windows whose last stream ended less than grace ago, each with the timer that
+	// forgets it (Kept).
+	kept  map[string]*time.Timer
+	grace time.Duration
 }
+
+// WindowGrace is how long a window whose stream ended still counts for what it shows for the
+// daemon (Kept). A window keeps its id for as long as its page lives, so one that lost the daemon
+// for a moment, as when the Mac slept, comes back under it with its questions still up.
+const WindowGrace = 10 * time.Second
 
 type guiClient struct {
 	state presence.Client
@@ -48,7 +58,13 @@ func NewClients(tracker *presence.Tracker) *Clients {
 	if tracker == nil {
 		tracker = presence.New()
 	}
-	return &Clients{byID: map[string]*guiClient{}, anon: map[*guiClient]bool{}, tracker: tracker}
+	return &Clients{byID: map[string]*guiClient{}, anon: map[*guiClient]bool{}, tracker: tracker, kept: map[string]*time.Timer{}, grace: WindowGrace}
+}
+
+// WithGrace sets how long a window that left is kept (WindowGrace), for a test.
+func (c *Clients) WithGrace(d time.Duration) *Clients {
+	c.grace = d
+	return c
 }
 
 // Tracker is the presence this registry writes.
@@ -83,6 +99,10 @@ func (c *Clients) Visible(id string) bool {
 func (c *Clients) Front() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.frontLocked()
+}
+
+func (c *Clients) frontLocked() []string {
 	ids := slices.Collect(maps.Keys(c.byID))
 	rank := func(g *guiClient) int {
 		switch {
@@ -104,6 +124,15 @@ func (c *Clients) Front() []string {
 		return strings.Compare(a, b)
 	})
 	return ids
+}
+
+// Kept is Front, then the windows whose stream ended less than WindowGrace ago: those may come
+// back under the same id. What a window shows for the daemon, a question or a dialog, lasts while
+// its window is kept, and the change at the end of the grace tells OnChange.
+func (c *Clients) Kept() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append(c.frontLocked(), slices.Sorted(maps.Keys(c.kept))...)
 }
 
 func (c *Clients) presenceLocked() presence.State {
@@ -150,9 +179,10 @@ func (c *Clients) OnChange(fn func()) (stop func()) {
 	}
 }
 
-// Join registers a GUI stream and returns the function that removes it. A second
-// stream with the same id replaces the first (ids are per stream, so only a broken
-// client reuses one); the first's leave then leaves the second alone.
+// Join registers a GUI stream and returns the function that removes it. The id is the window's,
+// the same for each stream it opens: a second stream with the same id replaces the first, as one
+// that reconnects may join before the daemon saw the old one end, and the first's leave then
+// leaves the second alone. The window is kept for the grace after its last stream left (Kept).
 func (c *Clients) Join(id string, state presence.Client) (leave func()) {
 	g := &guiClient{state: state}
 	c.change(func() {
@@ -162,8 +192,12 @@ func (c *Clients) Join(id string, state presence.Client) (leave func()) {
 		}
 		if id == "" {
 			c.anon[g] = true
-		} else {
-			c.byID[id] = g
+			return
+		}
+		c.byID[id] = g
+		if t := c.kept[id]; t != nil {
+			t.Stop()
+			delete(c.kept, id)
 		}
 	})
 	return func() {
@@ -172,9 +206,23 @@ func (c *Clients) Join(id string, state presence.Client) (leave func()) {
 				delete(c.anon, g)
 			} else if c.byID[id] == g {
 				delete(c.byID, id)
+				c.keepLocked(id)
 			}
 		})
 	}
+}
+
+// keepLocked keeps window id for the grace, after which a change forgets it. Callers hold c.mu.
+func (c *Clients) keepLocked(id string) {
+	var t *time.Timer
+	t = time.AfterFunc(c.grace, func() {
+		c.change(func() {
+			if c.kept[id] == t {
+				delete(c.kept, id)
+			}
+		})
+	})
+	c.kept[id] = t
 }
 
 // SetState updates a joined client's window state. It reports false when no open

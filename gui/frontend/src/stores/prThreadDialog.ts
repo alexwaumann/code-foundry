@@ -5,13 +5,17 @@ import type { TaskKind } from "@/lib/pr/readiness";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
 import { getUiContext } from "./context";
+import { pullRequestKey } from "./gh";
 
 /**
  * The dialog that asks which thread a pull request is for (components/plugin/ThreadDialog.tsx):
  * thread.pr.link's Link to thread, and pr.task's, which asks where a task goes or, for ask, the
  * question. A call with ask opens it (stores/views.ts), mostly a page's of the pull request: the
- * daemon checks that page again at the user's answer, and closes the dialog when it goes, but for
- * ask's, which keeps the question the user typed (internal/command/dialog.go, Guarded).
+ * daemon checks that page again at the user's answer, and closes the dialog when it goes
+ * (internal/command/dialog.go, Guarded). The question that the user typed for ask outlives the
+ * dialog, as the review and comment dialogs keep their drafts (stores/prTextDialog.ts): closed
+ * unsent, however it closed, the next open for that pull request has it; only a thread started
+ * with it clears it, and only while it is still what was sent.
  */
 export type PrThreadIntent = { caller: string; pr: PrRef } & (
   | { operation: "ask" | "explain" | "fix" | "link" }
@@ -26,9 +30,11 @@ interface PrThreadDialogState {
   asked: AskedDialog | null;
   /** Incremented on every open, so the dialog's body starts fresh. */
   seq: number;
+  /** Each pull request's unsent question for ask, by pullRequestKey. */
+  questions: Readonly<Record<string, string>>;
 }
 
-export const usePrThreadDialogStore = create<PrThreadDialogState>()(() => ({ intent: null, thread: null, asked: null, seq: 0 }));
+export const usePrThreadDialogStore = create<PrThreadDialogState>()(() => ({ intent: null, thread: null, asked: null, seq: 0, questions: {} }));
 // A page's guarded question waits while it is open, as for the app's other dialogs.
 registerOwnDialog(usePrThreadDialogStore, (s) => s.intent !== null);
 
@@ -75,6 +81,25 @@ export function closePrThreadDialog(): void {
 /** The dialog's run answered the caller: it closes, and nobody is told more. */
 export function finishPrThreadDialog(asked: AskedDialog | null): void {
   if (usePrThreadDialogStore.getState().asked === asked) usePrThreadDialogStore.setState({ intent: null, asked: null });
+}
+
+/** pr's unsent question, "" for none. */
+export function prQuestion(s: Pick<PrThreadDialogState, "questions">, pr: PrRef): string {
+  return s.questions[pullRequestKey(pr.slug, pr.number)] ?? "";
+}
+
+/** Keeps what the user typed as pr's question. */
+export function setPrQuestion(pr: PrRef, text: string): void {
+  const key = pullRequestKey(pr.slug, pr.number);
+  usePrThreadDialogStore.setState((s) => {
+    const { [key]: _was, ...rest } = s.questions;
+    return { questions: text === "" ? rest : { ...rest, [key]: text } };
+  });
+}
+
+/** Forgets pr's question, a thread started with it, unless the user wrote on since `sent`. */
+export function clearPrQuestion(pr: PrRef, sent: string): void {
+  if (prQuestion(usePrThreadDialogStore.getState(), pr) === sent) setPrQuestion(pr, "");
 }
 
 /** A run's options for runCommandForResult: none without one. */

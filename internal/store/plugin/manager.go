@@ -144,6 +144,9 @@ type Options struct {
 	// Surface timing; zero values take DefaultSurfaceGrace, DefaultFirstViewTimeout,
 	// DefaultCoalesce and DefaultActTimeout (how long an act waits for the plugin).
 	SurfaceGrace, FirstViewTimeout, CoalesceInterval, ActTimeout time.Duration
+	// PageGrace is how long a page whose user has a question of it open stays open after its last
+	// window stopped watching it; zero takes DefaultPageGrace.
+	PageGrace time.Duration
 	// FloodQuiet is how long a throttled surface stays under the flood rate before its
 	// throttle lifts; zero takes DefaultFloodQuiet.
 	FloodQuiet time.Duration
@@ -204,6 +207,7 @@ func (o *Options) defaults() {
 	d(&o.CrashWindow, DefaultCrashWindow)
 	d(&o.StableAfter, DefaultStableAfter)
 	d(&o.SurfaceGrace, DefaultSurfaceGrace)
+	d(&o.PageGrace, DefaultPageGrace)
 	d(&o.FirstViewTimeout, DefaultFirstViewTimeout)
 	d(&o.CoalesceInterval, DefaultCoalesce)
 	d(&o.ActTimeout, DefaultActTimeout)

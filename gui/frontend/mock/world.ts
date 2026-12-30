@@ -50,6 +50,7 @@ import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
+import { MissedCloses } from "./missedCloses";
 import { SidebarOrders } from "./sidebarOrders";
 import { MockWindowDialogs, type SaveDialogAnswer } from "./windowDialogs";
 import { mayAsk, mayPick, openDialog, runFromDialog, type DialogAnswer } from "./appDialogs";
@@ -1528,6 +1529,10 @@ export class World {
    */
   readonly clients = new MockClients((from, to) => {
     if (to.attended && !from.attended) this.logs.attendedRose();
+  });
+  /** What a window missed while it was away: the closes of its dialogs (missedCloses.ts). */
+  private readonly missedCloses = new MissedCloses<UiIntentInit>(this.clients, (intent) => {
+    this.intents.publish(intent);
   });
   /** Each window's sidebar order, which thread.next goes by (internal/sidebar); one of a window that went is dropped at its next use. */
   readonly sidebarOrders = new SidebarOrders(() => this.clients.front());
@@ -4255,6 +4260,7 @@ export class World {
    * the events hub's one subscription while any events stream wants UI intents.
    */
   emit(intent: UiIntentInit): number {
+    this.missedCloses.saw(intent);
     return this.intents.publish(intent) + (this.uiEventWatchers > 0 ? 1 : 0);
   }
 

@@ -48,6 +48,13 @@ export function callerSaid(caller: DialogCaller | undefined, changed: boolean): 
   return "";
 }
 
+/** DialogCaller.away: what the window tells the user when its dialog closed because it was away too long. */
+function callerAway(caller: DialogCaller | undefined, d: MockAppDialog): string {
+  const who = caller?.page || caller?.name;
+  if (who) return `The question from ${who} closed while this window was away.`;
+  return `${d.name.charAt(0).toUpperCase()}${d.name.slice(1)} closed while this window was away.`;
+}
+
 /** dialogWork: how long the caller waits for the work that the user starts in the dialog of command `name`. */
 const dialogWorkMs = (name: string) => pageOperations.get(name)?.takesMs ?? callMs;
 
@@ -245,6 +252,8 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
       case "busy":
         throw failed("too-many", `the window in front shows ${d.name} for a caller already, which the user answers first`);
       case "gone":
+        // A window that comes back after all closes the dialog, with a word of why.
+        world.emit({ intent: { case: "showView", value: { name: "dialog.close", params: { id: shown, window: shownIn, said: callerAway(caller, d) } } } });
         throw failed("unavailable", `the window closed before the user answered ${d.name}`);
       case "running":
         throw failed("running", `what the user started in ${d.name} is still running, and goes on: ${d.shows} shows it once it is done`);

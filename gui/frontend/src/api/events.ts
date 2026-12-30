@@ -149,8 +149,8 @@ interface Watching {
 let watching: Watching | null = null;
 
 /**
- * The open stream's client id ("" while none is open): a LayoutService call sends it, so the
- * layout source tags the commits this window made.
+ * The window's client id while its stream is open ("" while none is): a LayoutService call sends
+ * it, so the layout source tags the commits this window made.
  */
 export function currentClientId(): string {
   return watching?.id ?? "";
@@ -161,8 +161,8 @@ const joinedHooks = new Set<(clientId: string) => void>();
 
 /**
  * Calls fn with the client id each time a window's events stream has joined the daemon: what
- * the daemon keeps per window (its sidebar's order) starts again with a new stream. Returns the
- * removal.
+ * the daemon keeps per window (its sidebar's order) starts again with a new stream, as the daemon
+ * forgets it when the stream ends. Returns the removal.
  */
 export function onStreamJoined(fn: (clientId: string) => void): () => void {
   joinedHooks.add(fn);
@@ -171,10 +171,17 @@ export function onStreamJoined(fn: (clientId: string) => void): () => void {
   };
 }
 
-/** A fresh client id per stream (getRandomValues works outside secure contexts too). */
+/** A fresh client id (getRandomValues works outside secure contexts too). */
 function newClientId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/**
+ * The window's client id, the same for each stream it opens while its page lives: the daemon keeps
+ * a window that lost it for a moment (the Mac slept) by this id, and what it shows for the daemon,
+ * a question or a dialog, is still there when it comes back (internal/api Clients.Kept).
+ */
+const windowId = newClientId();
 
 /**
  * Tells the daemon the page's current visibility and focus over SetClientState, when
@@ -233,7 +240,7 @@ export async function* watchEvents(
   opts?: WatchEventsOptions,
 ): AsyncGenerator<EventView | Heartbeat> {
   const c = await conn.client(EventService);
-  const me: Watching = { id: newClientId(), conn, reported: pageClientState() };
+  const me: Watching = { id: windowId, conn, reported: pageClientState() };
   if (!observer) watching = me;
   try {
     let first = !observer;

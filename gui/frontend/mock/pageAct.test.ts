@@ -7,6 +7,7 @@ import { PageRefSchema } from "../src/gen/codefoundry/v1/data_pb";
 import { PageAccessSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { EventHub } from "./eventHub";
 import { HOME } from "./filesystem";
+import { MockClients } from "./clients";
 import { MockPages } from "./pages";
 import { invokeForPage, pageArgsWithoutPage } from "./pageInvoke";
 import { CommandError } from "./errors";
@@ -14,7 +15,7 @@ import { ConfirmNeeded, type World } from "./world";
 
 afterEach(() => { vi.useRealTimers(); });
 
-function fixture() {
+function fixture(more: Partial<World> = {}) {
   const pages = new MockPages();
   const bytes = new TextEncoder().encode("<!-- cf:artifact v1 -->");
   pages.world = { bytesAt: () => bytes, resolve: path => path, kindAt: () => "file", threadExists: () => false, shownBy: () => [] };
@@ -29,11 +30,11 @@ function fixture() {
   const listCommands = () => [{ name: "plugin.demo.hello" }, { name: "plugin.demo.wipe" }];
   // A plugin's page of prs, in no thread (MockPlugins.pageCaller).
   const plugins = { pageCaller: () => ({ view: "prs/main", check: () => {} }) };
-  const world = { pages, events: new EventHub(), invoke, listCommands, threads: new Map(), plugins } as unknown as World;
+  const world = { pages, events: new EventHub(), invoke, listCommands, threads: new Map(), plugins, ...more } as unknown as World;
   const signal = new AbortController().signal;
   const page = (doc = documentId) => create(PageRefSchema, { page: { case: "html", value: { path, artifactId, documentId: doc ?? "" } } });
   const call = (req: MessageInitShape<typeof InvokeCommandRequestSchema>) => invokeForPage(world, create(InvokeCommandRequestSchema, { page: page(), ...req }), signal);
-  const act = (yes = false, number = 7) => call({ name: "pr.revert", argsJson: JSON.stringify({ repo: "org/repo", number }), gesture: true, yes });
+  const act = (yes = false, number = 7, window = "") => call({ name: "pr.revert", argsJson: JSON.stringify({ repo: "org/repo", number }), gesture: true, yes, window });
   const answer = (requestId: string, allow = true, doc = documentId) => call({ page: page(doc), answer: { requestId, allow } });
   const untrust = () => ({ documentId } = pages.script(path, { trusted: "false" }));
   const fromPlugin = (req: MessageInitShape<typeof InvokeCommandRequestSchema>) =>
@@ -86,6 +87,29 @@ it("keeps an unanswered question however long the user takes", async () => {
   const { asked } = await act();
   vi.advanceTimersByTime(30 * 60_000);
   expect(await answer(asked?.id ?? "")).toMatchObject({ resultJson: '{"number":8}' });
+});
+
+it("keeps a question for a window that comes back within the grace, and ends it after, telling the window", async () => {
+  const clients = new MockClients();
+  clients.graceMs = 20;
+  const closed: Record<string, string>[] = [];
+  const emit = (i: { intent?: { case?: string; value?: { name?: string; params?: Record<string, string> } } }) => {
+    if (i.intent?.case === "showView" && i.intent.value?.name === "dialog.close") closed.push({ ...i.intent.value.params });
+  };
+  const { act, answer } = fixture({ clients, emit } as unknown as Partial<World>);
+  const leave = clients.join("w1", { visible: true, focused: true });
+  const first = (await act(false, 7, "w1")).asked?.id ?? "";
+  leave();
+  // Its events stream came back under the window's id: the question is there.
+  const back = clients.join("w1", { visible: true, focused: true });
+  expect(await answer(first)).toMatchObject({ resultJson: '{"number":8}' });
+  const second = (await act(false, 7, "w1")).asked?.id ?? "";
+  back();
+  await vi.waitFor(() => {
+    expect(closed).toEqual([{ id: second, window: "w1", said: "The question from dashboard.html closed while this window was away." }]);
+  });
+  clients.join("w1", { visible: true, focused: true });
+  await expect(answer(second)).rejects.toMatchObject({ code: Code.NotFound });
 });
 
 it("runs nothing for a page that is no longer trusted", async () => {

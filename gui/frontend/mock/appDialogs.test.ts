@@ -94,14 +94,29 @@ it("the dialog's own run is the answer: a refused one leaves it open, and the ne
   stop();
 });
 
+it("a window that lost the daemon for a moment comes back to its dialog", async () => {
+  const { world, ask, asked, answer, leave, stop } = fixture();
+  const call = ask("workspace.new", click, { name: "shop" });
+  const params = await asked("workspace.new");
+  // The window's events stream went (sleep), and came back under the window's id.
+  leave();
+  await new Promise((r) => setTimeout(r, 10));
+  world.clients.join("w1", { visible: true, focused: true });
+  await answer(params, "declined");
+  expect(await failure(call)).toMatchObject({ kind: "unavailable", why: "declined" });
+  stop();
+});
+
 it("a save from a dialog whose wait is gone runs all the same, and answers nobody", async () => {
-  const { world, ask, asked, invoke, answer, leave, stop } = fixture();
+  const { world, shown, ask, asked, invoke, answer, leave, stop } = fixture();
+  world.clients.graceMs = 1;
   const projectId = [...world.projects.keys()][0] ?? "";
   const call = ask("workspace.new", click, { name: "shop" });
   const params = await asked("workspace.new");
-  // The window's events stream went and came back (sleep): the daemon pruned its dialog.
+  // The window was away for longer than the grace: the daemon pruned its dialog, and tells it.
   leave();
   expect(await failure(call)).toMatchObject({ kind: "unavailable" });
+  expect(shown.at(-1)).toEqual({ name: "dialog.close", params: { id: params.id, window: "w1", said: "The New Workspace dialog closed while this window was away." } });
   world.clients.join("w1", { visible: true, focused: true });
   const run = { name: "shop", projects: projectId, dialog: params.id ?? "", window: "w1" };
   expect(json(await invoke("workspace.new", windowAt, run))).toMatchObject({ name: "shop" });

@@ -22,6 +22,7 @@ const callTime = 100 * time.Millisecond
 type oneWindow struct{}
 
 func (oneWindow) Front() []string { return []string{"w1"} }
+func (oneWindow) Kept() []string  { return []string{"w1"} }
 
 // slowUser is the window in front: it answers the save dialog that a ShowView names with place,
 // a while after the page's own time is up.

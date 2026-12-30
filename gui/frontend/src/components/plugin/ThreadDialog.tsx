@@ -13,11 +13,12 @@ import ComposeDialog from "./ComposeDialog";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { linkPullRequestToThread } from "@/stores/prPanel";
 import { runPrTask } from "@/stores/prTasks";
-import { askedRun, closePrThreadDialog, finishPrThreadDialog, usePrThreadDialogStore, type AskedRun, type PrThreadIntent } from "@/stores/prThreadDialog";
+import { askedRun, clearPrQuestion, closePrThreadDialog, finishPrThreadDialog, prQuestion, setPrQuestion, usePrThreadDialogStore, type AskedRun, type PrThreadIntent } from "@/stores/prThreadDialog";
 import { startPrThread } from "@/stores/prThreads";
 import { useResource } from "@/stores/resource";
 import { useThreadsStore } from "@/stores/threads";
 import type { PullRequestDetailView } from "@/api/gh";
+import type { PrRef } from "@/surfaces/pullrequestTarget";
 
 /**
  * The dialog's request: what it asks, and how it ends. `accept` runs a choice, which answers the
@@ -170,6 +171,20 @@ const starts = {
   fix: ["Fix findings", "Start a new thread to edit code for review findings and failed checks. This may create a worktree on the PR branch."],
 } as const;
 
+/** pr.task's ask: the question, kept as the pull request's unsent one until a thread starts with it. */
+function Ask({ request, caller, pr }: { request: ThreadRequest; caller: string; pr: PrRef }) {
+  const text = usePrThreadDialogStore(s => prQuestion(s, pr));
+  return <ComposeDialog caller={caller} questionFor={pr.slug + " #" + String(pr.number)}
+    draft={{ text, change: next => { setPrQuestion(pr, next); } }}
+    cancel={request.cancel} insert={(sent, retry) => {
+      request.accept(async (r) => {
+        const started = await startPrThread("ask", pr, sent.trim(), r) !== null;
+        if (started) clearPrQuestion(pr, sent);
+        return started;
+      }, retry);
+    }} />;
+}
+
 /** The dialog that a call of thread.pr.link or pr.task with ask opens (stores/prThreadDialog.ts). */
 function ThreadDialog({ request, thread }: { request: ThreadRequest; thread: string | null }) {
   const { intent } = request;
@@ -177,10 +192,7 @@ function ThreadDialog({ request, thread }: { request: ThreadRequest; thread: str
   if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} thread={thread} />;
   const { operation, pr } = intent;
   const [title, description] = starts[operation];
-  if (operation === "ask") return <ComposeDialog caller={intent.caller} questionFor={pr.slug + " #" + String(pr.number)}
-    cancel={request.cancel} insert={(text, retry) => {
-      request.accept(async (r) => await startPrThread("ask", pr, text.trim(), r) !== null, retry);
-    }} />;
+  if (operation === "ask") return <Ask request={request} caller={intent.caller} pr={pr} />;
   return <Prompt request={request} heading={title} description={description} warn={operation === "fix"}
     choices={[{ id: operation, label: "", submit: "Start thread",
       run: async (r: AskedRun) => await startPrThread(operation, pr, "", r) !== null }]} />;

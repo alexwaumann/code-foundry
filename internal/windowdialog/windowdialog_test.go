@@ -11,12 +11,20 @@ import (
 type windows struct {
 	mu    sync.Mutex
 	front []string
+	// kept are the windows that left a moment ago (Kept).
+	kept []string
 }
 
 func (w *windows) Front() []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return append([]string(nil), w.front...)
+}
+
+func (w *windows) Kept() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append(append([]string(nil), w.front...), w.kept...)
 }
 
 func (w *windows) set(ids ...string) {
@@ -101,6 +109,34 @@ func TestNoDialogIsShown(t *testing.T) {
 	s = <-told
 	_ = d.Answered(s.id, "w", answer{NoDialog: true})
 	if r := <-done; r.err != nil || !r.ans.NoDialog {
+		t.Fatalf("Ask = %+v, %v", r.ans, r.err)
+	}
+}
+
+// A window that lost the daemon for a moment comes back to its dialog: only one that is not kept
+// ends it.
+func TestADialogOutlastsItsWindowsBreak(t *testing.T) {
+	w := &windows{front: []string{"w"}}
+	d := newDialogs(w)
+	told, done := ask(t, d, t.Context())
+	s := <-told
+	w.mu.Lock()
+	w.front, w.kept = nil, []string{"w"}
+	w.mu.Unlock()
+	d.Prune()
+	select {
+	case r := <-done:
+		t.Fatalf("the dialog ended while its window was kept: %+v, %v", r.ans, r.err)
+	default:
+	}
+	w.mu.Lock()
+	w.front, w.kept = []string{"w"}, nil
+	w.mu.Unlock()
+	d.Prune()
+	if err := d.Answered(s.id, "w", answer{Value: "/back"}); err != nil {
+		t.Fatalf("the answer of the window that came back: %v", err)
+	}
+	if r := <-done; r.err != nil || r.ans.Value != "/back" {
 		t.Fatalf("Ask = %+v, %v", r.ans, r.err)
 	}
 }

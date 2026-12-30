@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestArtifactUse(t *testing.T) {
@@ -132,9 +133,11 @@ func TestUntrustedPageWithAnOwner(t *testing.T) {
 	}
 }
 
-// A view is held until its window lets go, its trust ends, or the window holds it again.
+// A view is held until its window lets go and the grace is over, or its trust ends. A window that
+// holds it again, before its old stream let go or within the grace, holds the same.
 func TestHoldArtifact(t *testing.T) {
 	e := newEnv(t)
+	e.s.o.HoldGrace = time.Hour
 	path := e.earlier("board.html", sdkPage)
 	a := e.access(path)
 	doc := ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID}
@@ -169,12 +172,31 @@ func TestHoldArtifact(t *testing.T) {
 		t.Fatal("another document got the view")
 	}
 	again, releaseAgain := hold("v1")
-	releaseFirst()
-	if first.Err() == nil {
-		t.Fatal("a view that was let go goes on")
+	if again != first {
+		t.Fatal("the window's second stream holds another view")
 	}
-	held("v1", again)
+	releaseFirst()
+	releaseFirst()
+	if first.Err() != nil {
+		t.Fatal("the view ended with the old stream of a window that holds it again")
+	}
 	releaseAgain()
+	if first.Err() != nil {
+		t.Fatal("the view ended at once")
+	}
+	held("v1", first)
+	back, releaseBack := hold("v1")
+	if back != first {
+		t.Fatal("the window that came back within the grace holds another view")
+	}
+	e.s.storeMu.Lock()
+	e.s.o.HoldGrace = time.Millisecond
+	e.s.storeMu.Unlock()
+	releaseBack()
+	<-first.Done()
+	if !errors.Is(context.Cause(first), context.Canceled) {
+		t.Fatalf("the view ended with %v", context.Cause(first))
+	}
 	held("v1", nil)
 	held("v2", second)
 
