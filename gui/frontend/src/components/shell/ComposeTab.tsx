@@ -8,7 +8,7 @@ import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { onPromptInserted } from "@/stores/promptHistory";
 import { composeSelectionOf, focusedTab } from "@/stores/selectionBridge";
 import { useThreadsStore } from "@/stores/threads";
-import { selectSheetOpen, useViewsStore } from "@/stores/views";
+import { selectAnyViewOpen, useViewsStore } from "@/stores/views";
 import { useWorkspacesStore } from "@/stores/workspaces";
 
 /**
@@ -36,10 +36,10 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   }, [tab.id, draft, targetKey]);
   // Text that composer.open gave the empty composer (its `text` param) makes it a draft of that
   // text, as if typed here. Before the target's own text, which then stays the target's. Not
-  // while the settings sheet is over the window, which keeps the keyboard: the text comes in as
+  // while a sheet (Settings, Themes, Usage) is over the window, which keeps the keyboard: the text comes in as
   // the sheet closes, and the prompt takes the keyboard with it (Composer), so that what the
   // user types once it shows lands there. Ask the model runs composer.open from the sheet.
-  const covered = useViewsStore(selectSheetOpen);
+  const covered = useViewsStore(selectAnyViewOpen);
   const fill = draft || covered ? "" : (tab.params.text ?? "");
   // The files it staged for the composer (its `attachments` param) come in with the text.
   const files = draft || covered ? "" : (tab.params.attachments ?? "");

@@ -152,7 +152,7 @@ What the app is for.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `usage.get` ᴿ | thread, agent, all, from, to | Tokens and cost, by day and model, of one thread or all. | `thread.usage` |
-| `usage.open` | *place* | Open the Usage page. | `view.usage` |
+| `usage.open` | focus | Open the Usage page, a sheet over the window: it takes no place. | `view.usage` |
 
 ## Code
 

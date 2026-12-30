@@ -14,12 +14,12 @@ type Node = { t: "pane"; id: string; tabs: Tab[]; active: string } | { t: "split
 const thread = (id: string): Tab => ({ id: `t-${id}`, kind: "thread", thread: id });
 const diff = (thread: string): Tab => ({ id: `t-diff-${thread}`, kind: "diff", thread, params: { project: "repo-cf", worktree: CF }, title: "Diff" });
 const file = (thread: string, path: string): Tab => ({ id: `t-file-${path}`, kind: "file", thread, params: { project: "repo-cf", base: CF, path }, title: path.split("/").pop() ?? path });
-const usage: Tab = { id: "t-usage", kind: "usage", title: "Usage" };
 const composer: Tab = { id: "t-composer", kind: "compose", params: {} };
+const projects: Tab = { id: "t-projects", kind: "projects", title: "Projects" };
 const pane = (id: string, tabs: Tab[], active = tabs[0]?.id ?? ""): Node => ({ t: "pane", id, tabs, active });
 
 /**
- * s-1 and s-3's threads (s-1 focused) between the Usage page over an empty composer on the left and s-1's
+ * s-1 and s-3's threads (s-1 focused) between an empty composer over Projects on the left and s-1's
  * linked surfaces with s-5's thread on the right. Minimums: 300 + 360 + 260 (the diff active) and
  * two gutters.
  */
@@ -27,7 +27,7 @@ const ROW: Node = {
   t: "split",
   id: "s-r",
   dir: "row",
-  kids: [pane("p-l", [usage, composer]), pane("p-m", [thread("s-1"), thread("s-3")]), pane("p-r", [diff("s-1"), file("s-1", "README.md"), thread("s-5")])],
+  kids: [pane("p-l", [composer, projects]), pane("p-m", [thread("s-1"), thread("s-3")]), pane("p-r", [diff("s-1"), file("s-1", "README.md"), thread("s-5")])],
   sizes: [0.25, 0.45, 0.3],
 };
 
@@ -76,7 +76,7 @@ test.beforeEach(async () => {
 });
 
 test("shrinking the window folds panes to rails in order, growing unfolds them, and the stored layout does not change", async ({ page }) => {
-  await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1", "t-usage"]);
+  await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1", "t-composer"]);
   await openShell(page);
   const before = shape(await storedRoot());
   await gridWidth(page, 1500);
@@ -155,7 +155,7 @@ test("a tab dropped on a rail joins that pane, and the highlight is where the op
       const root = await storedRoot();
       return root?.t === "split" ? root.kids.map((k) => (k.t === "pane" ? k.tabs.map((t) => t.id).join(",") : "")) : [];
     })
-    .toEqual(["t-usage,t-composer,t-s-3", "t-s-1", "t-diff-s-1,t-file-README.md,t-s-5"]);
+    .toEqual(["t-composer,t-projects,t-s-3", "t-s-1", "t-diff-s-1,t-file-README.md,t-s-5"]);
   const landed = page.locator('[data-testid="shell-pane"][data-pane-id="p-l"]');
   await expect(landed).toHaveAttribute("data-focused", "true");
   await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity));
@@ -164,7 +164,7 @@ test("a tab dropped on a rail joins that pane, and the highlight is where the op
 });
 
 test("arrow keys follow a folded rail without opening it until Enter", async ({ page }) => {
-  await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1", "t-usage"]);
+  await seed(ROW, "p-m", ["t-s-1", "t-diff-s-1", "t-composer"]);
   await openShell(page);
   await gridWidth(page, 1100);
   const rail = railEl(page, "p-l");
@@ -181,5 +181,5 @@ test("arrow keys follow a folded rail without opening it until Enter", async ({ 
   await page.keyboard.press("ArrowUp");
   await expect(tabs.last()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-testid="shell-tab"][data-tab-id="t-composer"]')).toHaveAttribute("data-active", "true");
+  await expect(page.locator('[data-testid="shell-tab"][data-tab-id="t-projects"]')).toHaveAttribute("data-active", "true");
 });

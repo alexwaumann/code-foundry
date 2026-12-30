@@ -57,10 +57,9 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose daemon opens the app's dialog for a page's pr.task and thread.pr.link (ask):
-// an older one has the window pick the thread in the page's own frame (a question with a thread),
-// which this window no longer draws, so the page's button would do nothing.
-export const OLDEST_DAEMON = "v0.30.0-tip.631";
+// The first tip whose daemon shows the Usage page as a sheet over the window (ShowView "usage"): an
+// older one places a tab of the kind "usage", which this window no longer draws.
+export const OLDEST_DAEMON = "v0.30.0-tip.636";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

@@ -29,7 +29,6 @@ func TestANavigationNamesItsTabWhenItTookTheFocus(t *testing.T) {
 		{name: "page.open", args: map[string]string{"thread": self, "path": "/wt/usage.html"}},
 		{name: "artifact.open", args: map[string]string{"artifact": pageArtifact}},
 		{name: "pr.dashboard.open", args: map[string]string{}},
-		{name: "usage.open", args: map[string]string{}},
 		{name: "thread.open", args: map[string]string{"thread": other}, named: true},
 	}
 	for _, v := range verbs {

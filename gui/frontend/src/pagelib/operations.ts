@@ -2080,11 +2080,11 @@ export interface CommandTypes {
     /** An absolute http or https address without a user name or a password. Any other is invalid. */
     url: string;
   }, null];
-  /** Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers. The result waits for the page's watches of layout.get. */
+  /** Show the Usage page in every app window: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers. Changes no watch: the result does not wait. */
   "usage.open": [{
     /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
-  }, NavigationResult];
+  }, ShownInWindows | null];
   /** Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal. The result waits for the page's watches of workspace.list. */
   "workspace.edit": [{
     /** Workspace id or name (`active`: the active one) */

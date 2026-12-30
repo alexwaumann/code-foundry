@@ -65,8 +65,8 @@ const VersionParam = "version"
 
 // kinds is the identity table. A new surface kind adds an entry here, one in the GUI's registry and
 // its size in gui/frontend/src/shell/drag/outerFrac.ts; testdata/kinds.json pins that they agree. A
-// kind is never removed: a stored tab of a kind this build does not know is read as a newer build's,
-// and the store then writes nothing (FromNewerBuild).
+// stored tab of a kind this build does not know is read as a newer build's, and the store then writes
+// nothing (FromNewerBuild), so a kind taken out goes to retiredKinds.
 var kinds = map[string]*Kind{
 	"thread": {
 		Link: LinkSelf, Scope: ScopeGlobal, DefaultFrac: 0.5,
@@ -123,7 +123,6 @@ var kinds = map[string]*Kind{
 	},
 	"prs":         {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("prs")},
 	"projects":    {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("projects")},
-	"usage":       {Link: LinkNone, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("usage")},
 	"ember.board": {Link: LinkRequired, Scope: ScopeSpace, DefaultFrac: 0.5, key: kindKey("ember.board")},
 	// A space has at most one empty composer, keyed "compose"; a draft (param "draft",
 	// drafts.go) is keyed by its id, so a space holds several. The other params (project,
@@ -212,6 +211,14 @@ func need2(t *Tab, a, b string) (string, string, error) {
 	}
 	vb, err := need(t, b)
 	return va, vb, err
+}
+
+// retiredKinds are the kinds that an older build wrote and this one no longer has. A stored tab of
+// one is not a newer build's: Sanitize drops it, as it drops any tab it cannot show, and the store
+// saves the layout without it.
+var retiredKinds = map[string]bool{
+	// The Usage page was a tab from #1505 until it became a sheet over the window again.
+	"usage": true,
 }
 
 // KindOf is the table entry for a tab kind: an exact name, or "plugin.<plugin>.<surface>".

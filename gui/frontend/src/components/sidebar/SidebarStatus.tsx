@@ -4,7 +4,6 @@ import { CommandButton } from "@/components/command/CommandButton";
 import { DaemonStatus } from "@/components/status/DaemonStatus";
 import { UpdateIndicator } from "@/components/update/UpdateIndicator";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/stores/ui";
 import { selectSheetOpen, useViewsStore } from "@/stores/views";
 
 /**
@@ -42,7 +41,7 @@ interface FooterButtonProps {
   tooltipSide?: ComponentProps<typeof CommandButton>["tooltipSide"];
 }
 
-/** The pressed look of a footer button while its page shows. */
+/** The pressed look of a footer toggle while its sheet shows. */
 const PRESSED = "bg-cf-sidebar-row-selected text-cf-sidebar-foreground hover:bg-cf-sidebar-row-selected dark:hover:bg-cf-sidebar-row-selected";
 
 /** The command palette (palette.open). */
@@ -50,9 +49,9 @@ export function PaletteButton({ className, tooltipSide }: FooterButtonProps) {
   return <CommandButton command="palette.open" icon={Command} tooltip="Command Palette" withKey tooltipSide={tooltipSide} className={className} data-testid="status-palette" />;
 }
 
-/** The Usage page's tab (usage.open): pressed while it is the focused tab, as the Pull Requests row is selected. */
+/** A toggle (stores/views.ts toggleView "usage"): pressed while the Usage sheet shows; under its backdrop, a click here closes it. */
 export function UsageButton({ className, tooltipSide }: FooterButtonProps) {
-  const usageOpen = useUiStore((s) => s.selection.kind === "view" && s.selection.name === "usage");
+  const usageOpen = useViewsStore((s) => s.usageOpen);
   return (
     <CommandButton
       command="usage.open"
@@ -66,7 +65,7 @@ export function UsageButton({ className, tooltipSide }: FooterButtonProps) {
   );
 }
 
-/** A toggle (toggleView "settings"): pressed while the settings sheet (Settings or Themes) shows. */
+/** A toggle like usage (toggleView "settings"): pressed while the settings sheet (Settings or Themes) shows. */
 export function SettingsButton({ className, tooltipSide }: FooterButtonProps) {
   const settingsOpen = useViewsStore(selectSheetOpen);
   return (

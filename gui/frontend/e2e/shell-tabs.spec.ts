@@ -15,7 +15,7 @@ import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
  * (components/shell/PaneTabStrip.test.tsx, shell/closeTab.test.ts).
  */
 
-const usage = { id: "t-usage", kind: "usage", title: "Usage" };
+const projects = { id: "t-proj", kind: "projects", title: "Projects" };
 
 test.beforeEach(async () => {
   await resetMock();
@@ -44,7 +44,7 @@ async function recordCmdW(page: Page): Promise<void> {
 const cmdW = (page: Page): Promise<boolean[]> => page.evaluate(() => (window as unknown as { __cmdw: boolean[] }).__cmdw);
 
 test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab reaches the ×", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), usage])]), "p-2");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [diffTab("s-1"), projects])]), "p-2");
   await openShellApp(page);
   const tabs = stripTabs(paneOf(page, "p-2"));
   await expect(tabs).toHaveCount(2);
@@ -56,7 +56,7 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(tabs.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(paneOf(page, "p-2").getByTestId("usage-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
   await tabs.nth(0).focus();
   await page.keyboard.press(" ");
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
@@ -66,11 +66,11 @@ test("tabs are keyboard reachable: arrows move, Enter and Space activate, Tab re
   await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-active] [data-testid="shell-tab-close"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs).toHaveCount(1);
-  await expect(paneOf(page, "p-2").getByTestId("usage-page")).toBeVisible();
+  await expect(paneOf(page, "p-2").getByTestId("projects-page")).toBeVisible();
 });
 
 test("the palette hands the keyboard back to the pane it was opened from", async ({ page }) => {
-  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [usage])]), "p-1");
+  await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [projects])]), "p-1");
   await openShellApp(page);
   await paneOf(page, "p-2").getByRole("tab").click();
   await expect(paneOf(page, "p-2")).toHaveAttribute("data-focused", "true");

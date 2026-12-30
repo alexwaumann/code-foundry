@@ -1944,11 +1944,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["usage.open", {
-    kind: "navigation", watch: false, needs: "", args: {
+    kind: "action", watch: false, needs: "", args: {
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get"],
+    changes: [],
   }],
   ["workspace.edit", {
     kind: "action", watch: false, needs: "", args: {

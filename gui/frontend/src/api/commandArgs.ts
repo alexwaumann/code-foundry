@@ -284,7 +284,7 @@ export interface CommandArgNames {
   "thread.wait": "after" | "for" | "thread" | "until";
   "url.open": "url";
   "usage.get": "agent" | "all" | "from" | "select" | "thread" | "to" | "watch";
-  "usage.open": "beside" | "edge" | "focus" | "index" | "outer" | "pane" | "size";
+  "usage.open": "focus";
   "view.back": never;
   "view.find": "in" | "to";
   "view.forward": never;
