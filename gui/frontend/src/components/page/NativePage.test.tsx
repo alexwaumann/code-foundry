@@ -358,6 +358,25 @@ describe("dedicated HTML tabs", () => {
     view.unmount();
     expect(messages.at(-1)).toEqual({ id, type: "close" });
   });
+
+  // A toast slides in, and moves when another stacks on it or one below it goes, by a transform,
+  // which neither a mutation nor a resize tells of.
+  it("measures a toast again where each move ends or stops short", async () => {
+    render(<HtmlFrame name="page" testId="page" url={url} onNativeFailure={vi.fn()} />);
+    const { id } = mountAt();
+    deliver(id, { type: "load" });
+    const last = () => messages.filter((m) => m.type === "layout").at(-1);
+    const toast = render(<div data-sonner-toast=""><span>Refreshed</span></div>).container.querySelector("[data-sonner-toast]");
+    if (!toast) throw new Error("no toast");
+    await waitFor(() => { expect(last()).toMatchObject({ exclude: [{ x: 0, y: 0, w: 0, h: 0 }] }); });
+    const at = vi.spyOn(toast, "getBoundingClientRect");
+    const moves = [["transitionend", 700], ["transitioncancel", 640], ["animationend", 580], ["animationcancel", 520]] as const;
+    for (const [type, y] of moves) {
+      at.mockReturnValue(DOMRect.fromRect({ x: 900, y, width: 356, height: 62 }));
+      toast.querySelector("span")?.dispatchEvent(new Event(type, { bubbles: true }));
+      await waitFor(() => { expect(last()).toMatchObject({ exclude: [{ x: 900, y, w: 356, h: 62 }] }); });
+    }
+  });
 });
 
 describe("the keyboard of a page that something over it took", () => {
