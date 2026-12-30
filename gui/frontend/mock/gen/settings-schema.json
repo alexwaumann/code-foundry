@@ -1966,6 +1966,16 @@
       "section": "pull-request"
     },
     {
+      "key": "keybindings.pr.comment.pick",
+      "title": "Comment on Pull Request…",
+      "description": "Pick a pull request to comment on, this thread's and the open ones first, and open the comment dialog for it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.comment.pick",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
       "key": "keybindings.pr.draft",
       "title": "Convert Pull Request to Draft",
       "description": "Convert an open pull request to a draft, so that reviewers are not asked again until it is ready, or mark a draft ready for review (--draft=false, GitHub's Ready for review button).",

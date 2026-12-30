@@ -949,7 +949,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list"],
   }],
   ["pr.comment", {
-    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       body: { type: "string", required: true, max: 65536 },

@@ -93,23 +93,25 @@ function inFrontTitle(ctx: UiContext | undefined, verbWord: string, titleOf: (sl
 }
 
 /**
- * prDialogParams (commands_pr_dialogs.go): what pr.merge or pr.review with ask gives its dialog:
- * the pull request, the head the caller was shown, and the fields of its own the call fills in.
+ * prDialogParams (commands_pr_dialogs.go): what pr.merge, pr.review or pr.comment with ask gives
+ * its dialog: the pull request, and the fields of its own the call fills in ("head": the head the
+ * caller was shown).
  */
 function prDialogParams(ctx: UiContext | undefined, a: Args, fields: readonly string[]): Record<string, string> {
   const [repo, n] = checkPullRequestArgs(a);
   if (a.head && !isCommitSha(a.head)) throw new CommandError("invalid", "head must be a full commit SHA");
   const params: Record<string, string> = { repo, number: String(n) };
-  for (const name of ["head", ...fields]) {
+  for (const name of fields) {
     if (!givenArg(ctx, name)) continue;
     params[name] = name === "delete-branch" ? String(a[name] === "true") : (a[name] ?? "");
   }
   return params;
 }
 
-/** prMergeDialog and prReviewDialog: the app's merge and review dialogs, which end with the window's run. */
-appDialog("pr.merge", { view: "pr.merge", name: "the merge dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["method", "delete-branch"]) });
-appDialog("pr.review", { view: "pr.review", name: "the review dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["verdict", "body"]) });
+/** prMergeDialog, prReviewDialog and prCommentDialog: the app's merge, review and comment dialogs, which end with the window's run. */
+appDialog("pr.merge", { view: "pr.merge", name: "the merge dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["head", "method", "delete-branch"]) });
+appDialog("pr.review", { view: "pr.review", name: "the review dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["head", "verdict", "body"]) });
+appDialog("pr.comment", { view: "pr.comment", name: "the comment dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["body"]) });
 
 const wait = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
@@ -139,8 +141,8 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: "", resultJson: toJsonString(GetBranchesPullRequestsResponseSchema, create(GetBranchesPullRequestsResponseSchema, res)) });
       },
     }),
-    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge or review.
-    ...["pr.merge.pick", "pr.review.pick"].map((name) =>
+    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge, review or comment on.
+    ...["pr.merge.pick", "pr.review.pick", "pr.comment.pick"].map((name) =>
       verb(name, { run: (ctx) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx) }),
     ),
     verb("pr.merge", {
@@ -216,6 +218,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.comment", {
+      // pullRequestInFront and inFrontTitle (commands_pr_review.go): the palette row comments on the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: (ctx) => inFrontTitle(ctx, "Comment on", (slug, n) => d.knownTitle(slug, n)),
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         prDetailCall(() => d.postComment(slug, n, a.body ?? ""));

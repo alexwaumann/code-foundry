@@ -26,7 +26,8 @@ import { presentSearch } from "@/stores/threadSearch";
 import { presentGotoThread } from "@/stores/gotoThread";
 import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
 import { presentMerge } from "@/stores/mergeDialog";
-import { pickToMerge, pickToReview, presentPick } from "@/stores/prPick";
+import { presentComment } from "@/stores/commentDialog";
+import { pickToComment, pickToMerge, pickToReview, presentPick } from "@/stores/prPick";
 import { presentReview } from "@/stores/reviewDialog";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
@@ -242,7 +243,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge", "pr.review"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge", "pr.review", "pr.comment"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -610,14 +611,18 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // Window-local: the palette's Go to Pull Request page (stores/gotoPullRequest.ts), from any
   // view. The CLI's reaches every window through ShowView.
   "pr.goto": () => presentGotoPullRequest(),
-  // The app's merge and review dialogs for the pull request in front of the user, which the
-  // palette's rows name ("Merge #142 …", "Review #142 …"); with none, the palette asks for the arguments.
+  // The app's merge, review and comment dialogs for the pull request in front of the user, which
+  // the palette's rows name ("Merge #142 …", "Review #142 …", "Comment on #142 …"); with none,
+  // the palette asks for the arguments.
   "pr.merge": () => presentMerge(),
   "pr.review": () => presentReview(),
-  // Window-local: Merge Pull Request… and Review Pull Request…, the palette's pick of any open
-  // pull request (stores/prPick.ts), then its dialog. Offered always, after the row in front.
+  "pr.comment": () => presentComment(),
+  // Window-local: Merge Pull Request…, Review Pull Request… and Comment on Pull Request…, the
+  // palette's pick of a pull request (stores/prPick.ts), then its dialog. Offered always, after
+  // the row in front.
   "pr.merge.pick": () => presentPick(pickToMerge),
   "pr.review.pick": () => presentPick(pickToReview),
+  "pr.comment.pick": () => presentPick(pickToComment),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

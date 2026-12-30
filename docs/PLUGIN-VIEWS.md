@@ -285,9 +285,8 @@ that work goes on and the call is `running`. Past its wait such a dialog is not 
 | `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
 | `thread.pr.link`, `pr.task` | `ask`: answers with what the action answers. A page's `pr.task` always asks, and a page's `thread.pr.link` asks or names the thread that the user picked in it |
 | `thread.snooze`, `thread.move`, `space.remove` | `ask`: answers with what the action answers. `thread.snooze` asks for a date and a time, so an event, `save` or `snoozed=false` takes none |
-| `pr.merge`, `pr.review` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. Also opened from the palette for the pull request in front |
+| `pr.merge`, `pr.review`, `pr.comment` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. The comment dialog does the same for an unsent comment, with Write and Preview, and with `ask` its `body` may be left out. Also opened from the palette for the pull request in front |
 | `pr.auto-merge` | None: the merge dialog turns it on, as Merge when ready, and turning it off asks nothing |
-| `pr.comment` | None of the app's: the built-in view keeps its own box until plugins can draw their own dialogs |
 | `pr.request-review`, `action.run` | None: a list to choose from, in a view or a menu |
 
 A new thread has the composer for this (`composer.open`), which waits for nobody.
@@ -306,12 +305,13 @@ that say why, for the palette's Merge and Review.
 
 - With a pull request or its diff in front, or in a thread with exactly one open linked pull request, `pr.merge`'s row names it:
   "Merge #142" and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another, and is there with
-  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review has the same two rows
-  (`pr.review`, `pr.review.pick`).
+  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review and comment have the
+  same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142", `pr.comment.pick`).
 - The pick is `pr.goto`'s list of the open pull requests, its chip saying what it is for ("Merge a pull request"), in groups. A
   pull request is in the first group that fits, a group with none has no title, and outside a thread there is no thread group.
   For a merge: "This thread's", "Ready to merge", then "Other open pull requests". For a review: "Waiting for your review", "This
-  thread's", then "Other open pull requests". Those that cannot be merged or reviewed now are dimmed with the reason, and stay
+  thread's", then "Other open pull requests". For a comment: "This thread's", "Other open pull requests", then "Merged and
+  closed", which has only those that the list has already: a comment goes on any of them. Those that cannot be merged or reviewed now are dimmed with the reason, and stay
   pickable: a merge's blocker in the Pull Requests page's words ("Draft", "Conflicts", "Behind base", "CI failing", ...), the
   user's own for a review ("Yours: comment only"). The reason takes the place of the row's status, which it often repeats.
 - The dialog shows the number, title, repository and branches, and one that the palette opened has "Pick another", which goes

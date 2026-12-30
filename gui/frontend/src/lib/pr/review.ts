@@ -2,7 +2,8 @@ import type { PullRequestDetailView, PullRequestReviewerView, PullRequestView } 
 
 // Who reviews a pull request: whether the daemon says that it asks for the viewer's review, and
 // whether the readiness box offers Review (readiness.ts). Then the app's review dialog
-// (components/pr/ReviewDialog.tsx): what each verdict says and requires, and who may give it.
+// (components/pr/ReviewDialog.tsx): what each verdict says and requires, and who may give it; and
+// what it and the comment dialog (components/pr/CommentDialog.tsx) say of their pull request.
 
 /** pr.review's verdict arg; GitHub's events are APPROVE, REQUEST_CHANGES and COMMENT. */
 export type Verdict = "approve" | "request-changes" | "comment";
@@ -131,17 +132,41 @@ export interface ReviewDialogState {
  * opens it again; the draft waits. A copy the daemon could not refresh still takes a review of
  * what it shows: the daemon holds it to that head.
  */
-export function reviewDialogState(number: number, detail: Pick<PullRequestDetailView, "fetchFailed" | "lastError"> & { pullRequest: Pick<PullRequestView, "state"> } | null, error: string | null, moved: { from: string; to: string } | null): ReviewDialogState {
-  const n = `#${String(number)}`;
-  if (detail === null) {
-    return error === null ? { line: `Loading ${n}…`, warn: false, sendable: false, offerRetry: false } : { line: `Could not load ${n}: ${error}`, warn: true, sendable: false, offerRetry: true };
-  }
+export function reviewDialogState(number: number, detail: DialogDetail | null, error: string | null, moved: { from: string; to: string } | null): ReviewDialogState {
+  if (detail === null) return unread(number, error);
   const cannot = (line: string) => ({ line, warn: true, sendable: false, offerRetry: false });
   if (detail.pullRequest.state === "merged") return cannot("It is merged already");
   if (detail.pullRequest.state === "closed") return cannot("It is closed: reopen it to review it");
   if (moved) return cannot(`New commits since this opened (${moved.from.slice(0, 7)} → ${moved.to.slice(0, 7)}): look at them, then open the review again`);
-  if (detail.fetchFailed) return { line: `Could not refresh ${n}: ${detail.lastError || "GitHub did not answer"}. What is shown may be old`, warn: true, sendable: true, offerRetry: true };
+  return read(number, detail);
+}
+
+/**
+ * What the comment dialog says for #number: still being read, or not read. A comment goes on the
+ * conversation of any pull request, merged and closed ones too (GitHub says if it is locked), and
+ * of no commit, so neither its state nor a push keeps it from being sent.
+ */
+export function commentDialogState(number: number, detail: DialogDetail | null, error: string | null): ReviewDialogState {
+  return detail === null ? unread(number, error) : read(number, detail);
+}
+
+type DialogDetail = Pick<PullRequestDetailView, "fetchFailed" | "lastError"> & { pullRequest: Pick<PullRequestView, "state"> };
+
+/** A dialog's pull request not read yet, or that could not be read (`error`). */
+function unread(number: number, error: string | null): ReviewDialogState {
+  const n = `#${String(number)}`;
+  return error === null ? { line: `Loading ${n}…`, warn: false, sendable: false, offerRetry: false } : { line: `Could not load ${n}: ${error}`, warn: true, sendable: false, offerRetry: true };
+}
+
+/** A dialog's pull request read: a copy the daemon could not refresh still takes what the dialog sends. */
+function read(number: number, detail: DialogDetail): ReviewDialogState {
+  if (detail.fetchFailed) return { line: `Could not refresh #${String(number)}: ${detail.lastError || "GitHub did not answer"}. What is shown may be old`, warn: true, sendable: true, offerRetry: true };
   return { line: null, warn: false, sendable: true, offerRetry: false };
+}
+
+/** The comment dialog's hint: what a blank comment waits for, else the keys. */
+export function commentHint(text: string): string {
+  return text.trim() === "" ? VERDICT_SPECS.comment.emptyHint : REVIEW_KEYS_HINT;
 }
 
 /**

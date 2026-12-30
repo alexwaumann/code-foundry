@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { PullRequestDetail, PullRequestNeed, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
-import { askEnded, bodyStatus, ended, handedReview, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
+import { askEnded, ended, handedComment, handedReview, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
 
 /** needs is what the app says the pull request needs of the user, here that it asks for their review. */
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false, needs: PullRequestNeed[] = [{ kind: "review", reason: "requested" }]) {
@@ -27,13 +27,6 @@ it("knows the user's own review and pull request, whatever the case of the login
   expect(reviewAccess(d, "morgan")).toMatchObject({ mine: "request-changes", own: false });
   expect(reviewAccess(d, "ARIA")).toMatchObject({ mine: null, own: true });
   expect(reviewAccess(detail({ state: "dismissed" }), "morgan").mine).toBeNull();
-});
-
-it("counts trimmed Unicode code points, and posts no blank comment", () => {
-  expect(bodyStatus(" \t").problem).toBe("Write a comment");
-  const text = "🧪".repeat(65536);
-  expect(bodyStatus(" " + text + "\n")).toEqual({ body: text, length: 65536, problem: "" });
-  expect(bodyStatus(text + "x").problem).toBe("Remove 1 characters");
 });
 
 it("keeps teams distinct, deduplicates by login, and only addresses teams of this repository", () => {
@@ -80,4 +73,9 @@ it("hands the app's review dialog a review that an earlier version kept, with te
   expect(handedReview({ body: "Rename it", verdict: "request-changes", head: "a", login: "me" })).toEqual({ body: "Rename it", verdict: "request-changes" });
   expect(handedReview({ body: "Rename it", verdict: "toString" })).toEqual({ body: "Rename it" });
   for (const none of [null, "text", { body: " \n" }, { verdict: "approve" }, { body: 7 }]) expect(handedReview(none)).toEqual({});
+});
+
+it("hands the app's comment dialog the text of a comment that the page kept itself, whoever wrote it", () => {
+  expect(handedComment({ body: "Looks good", login: "someone" })).toEqual({ body: "Looks good" });
+  for (const none of [null, "text", { body: " \n" }, { login: "me" }, { body: 7 }]) expect(handedComment(none)).toEqual({});
 });

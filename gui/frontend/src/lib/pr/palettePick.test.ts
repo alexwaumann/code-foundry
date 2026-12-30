@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
 import { prKey, type KnownPr } from "@/lib/knownPrs";
 import { pullRequestView } from "@/test/pullRequests";
-import { mergeGroups, mergeReason, OTHERS_GROUP, READY_GROUP, reviewGroups, reviewReason, stillOpen, THREAD_GROUP, WAITING_GROUP } from "./palettePick";
+import { CLOSED_GROUP, commentGroups, mergeGroups, mergeReason, OTHERS_GROUP, READY_GROUP, reviewGroups, reviewReason, stillOpen, THREAD_GROUP, WAITING_GROUP } from "./palettePick";
 
 const known = (o: Partial<PullRequestView> | null = {}, number = 42): KnownPr => ({
   key: prKey("acme/app", number),
@@ -41,6 +41,23 @@ describe("reviewGroups", () => {
     ["not read", known(null), OTHERS_GROUP],
   ])("%s", (_, k, want) => {
     expect(reviewGroups(thread).of(k)).toBe(want);
+  });
+});
+
+describe("commentGroups", () => {
+  const thread = new Set([prKey("acme/app", 7)]);
+  it.each([
+    ["the thread's, also when it is merged", known({ state: "merged" }, 7), THREAD_GROUP],
+    ["another open one", known({ state: "open" }), OTHERS_GROUP],
+    ["not read", known(null), OTHERS_GROUP],
+    ["merged", known({ state: "merged" }), CLOSED_GROUP],
+    ["closed", known({ state: "closed" }), CLOSED_GROUP],
+  ])("%s", (_, k, want) => {
+    expect(commentGroups(thread).of(k)).toBe(want);
+  });
+
+  it("lists the open ones before the merged and closed", () => {
+    expect(commentGroups(new Set()).titles).toEqual([THREAD_GROUP, OTHERS_GROUP, CLOSED_GROUP]);
   });
 });
 

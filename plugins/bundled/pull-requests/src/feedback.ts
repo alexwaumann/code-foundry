@@ -12,6 +12,16 @@ export function handedReview(kept: unknown): { body?: string; verdict?: Verdict 
   return { body, ...(typeof verdict === "string" && Object.hasOwn(verdicts, verdict) && { verdict: verdict as Verdict }) };
 }
 
+/**
+ * The text of a comment that an earlier version of the page kept in its draft ("comment": the
+ * page's own comment box), for the app's comment dialog; nothing for none, or no text.
+ */
+export function handedComment(kept: unknown): { body?: string } {
+  if (typeof kept !== "object" || kept === null) return {};
+  const { body } = kept as Record<string, unknown>;
+  return typeof body === "string" && body.trim() ? { body } : {};
+}
+
 /** What the Review button says of the user's own review. */
 export const verdicts = {
   comment: { mine: "You commented" },
@@ -19,12 +29,6 @@ export const verdicts = {
   "request-changes": { mine: "You requested changes" },
 };
 export type Verdict = keyof typeof verdicts;
-/** A comment the user has not posted yet, and whose it is. */
-export interface CommentDraft {
-  body: string;
-  login: string;
-}
-
 function same(a: string, b: string) {
   return !!a && a.toLowerCase() === b.toLowerCase();
 }
@@ -54,15 +58,6 @@ export const ended = (r: PageResult<unknown>) => !r.ok && (r.code === "declined"
 
 /** A call with ask that ended with its dialog still the user's, or the work they started there going on. */
 export const askEnded = (r: PageResult<unknown>) => ended(r) || (!r.ok && (r.code === "timeout" || r.code === "running"));
-
-export const bodyLimit = 65536;
-/** A comment's text as it is posted, and what keeps it from being posted. */
-export function bodyStatus(text: string) {
-  const body = text.trim();
-  const length = Array.from(body).length;
-  const problem = length > bodyLimit ? "Remove " + (length - bodyLimit).toLocaleString() + " characters" : body ? "" : "Write a comment";
-  return { body, length, problem };
-}
 
 export type Reviewer = { login: string; kind: "user" | "team"; name?: string };
 export function reviewerKey(r: Reviewer) {

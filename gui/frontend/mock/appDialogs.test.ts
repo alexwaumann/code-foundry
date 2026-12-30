@@ -227,6 +227,30 @@ it("the merge and review dialogs: what the call gives is filled in, the window's
   stop();
 });
 
+it("the comment dialog: its text may be left out, the window's run answers with the comment, and without ask the text is required", async () => {
+  const { world, shown, ask, asked, answer, invoke, stop } = fixture();
+  const repo = "alexwaumann/code-foundry";
+  const comment = ask("pr.comment", click, { repo, number: "139" });
+  const params = await asked("pr.comment");
+  expect(params).toEqual({ repo, number: "139", id: expect.any(String) as string, window: "w1" });
+  await world.invoke("pr.comment", windowAt, { repo, number: "139", body: "Looks good", dialog: params.id ?? "", window: "w1" }, true, true);
+  expect(await comment).toMatchObject({ message: "Commented on #139" });
+
+  // A merged one takes a comment too; what the call gives fills the box.
+  const prefilled = ask("pr.comment", click, { repo, number: "138", body: "Thanks" });
+  const second = await vi.waitFor(() => {
+    const p = shown.find((s) => s.name === "pr.comment" && s.params.number === "138")?.params;
+    expect(p).toBeDefined();
+    return p ?? {};
+  });
+  expect(second).toEqual({ repo, number: "138", body: "Thanks", id: expect.any(String) as string, window: "w1" });
+  await answer(second, "declined");
+  expect(await failure(prefilled)).toMatchObject({ kind: "unavailable", why: "declined" });
+
+  expect(await failure(invoke("pr.comment", click, { repo, number: "139" }))).toMatchObject({ kind: "invalid" });
+  stop();
+});
+
 // `pick` (dialog_pick_test.go): thread.goto, pr.goto and file.goto have the user pick in the
 // switcher, which opens nothing; the answer is the world's own record of what was picked.
 it("a pick answers with the record of what the user picked, and only the user and a click pick", async () => {

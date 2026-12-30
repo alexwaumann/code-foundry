@@ -7761,6 +7761,7 @@
       "title": "Comment on Pull Request",
       "kind": "action",
       "category": "Pull Request",
+      "dialog": true,
       "description": "Post a comment on a pull request's conversation (not a review).",
       "args": [
         {
@@ -7782,12 +7783,22 @@
         {
           "name": "body",
           "type": "string",
-          "description": "The comment's text (Markdown) (@\u003cpath\u003e: read from that file, -: stdin)",
+          "description": "The comment's text (Markdown); with ask, what the comment dialog starts with (@\u003cpath\u003e: read from that file, -: stdin)",
           "required": true,
           "positional": true,
           "values": []
         }
       ],
+      "result": []
+    },
+    {
+      "name": "pr.comment.pick",
+      "title": "Comment on Pull Request…",
+      "kind": "action",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "Pick a pull request to comment on, this thread's and the open ones first, and open the comment dialog for it.",
+      "args": [],
       "result": []
     },
     {

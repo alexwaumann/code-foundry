@@ -3105,7 +3105,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Comments on the pull request. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
+      /** Comments on the pull request. With ask the app's comment dialog asks the user for the text, which the call's body fills in, and the call answers once the comment is posted. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of pr.get, pr.list. */
       "pr.comment": [
           {
               /** owner/name */

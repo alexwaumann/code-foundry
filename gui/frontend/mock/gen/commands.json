@@ -5391,12 +5391,32 @@
           "name": "body",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The comment's text (Markdown) (@<path>: read from that file, -: stdin)",
+          "description": "The comment's text (Markdown); with ask, what the comment dialog starts with (@<path>: read from that file, -: stdin)",
           "positional": true,
           "fileOrStdin": true
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "noPalette": true
+      "dialog": true
+    },
+    {
+      "name": "pr.comment.pick",
+      "title": "Comment on Pull Request…",
+      "description": "Pick a pull request to comment on, this thread's and the open ones first, and open the comment dialog for it.",
+      "category": "Pull Request",
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "pr.draft",

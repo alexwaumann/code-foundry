@@ -156,7 +156,8 @@ export interface CommandArgNames {
   "pr.branches": "branches";
   "pr.checkbox": "checked" | "index" | "number" | "repo" | "text";
   "pr.close": "closed" | "number" | "repo";
-  "pr.comment": "body" | "number" | "repo";
+  "pr.comment": "body" | "dialog" | "number" | "repo" | "window";
+  "pr.comment.pick": never;
   "pr.create": "base" | "body" | "draft" | "title" | "worktree";
   "pr.dashboard.open": "focus" | "pane";
   "pr.draft": "draft" | "number" | "repo";

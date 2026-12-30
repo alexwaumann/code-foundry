@@ -1,8 +1,8 @@
 /**
- * The palette's Merge Pull Request… and Review Pull Request… (stores/prPick.ts): Go to Pull
- * Request as a pick of the open pull requests, in groups, a pull request in the first that fits,
- * and those that cannot be merged or reviewed now dimmed with the reason why. They stay pickable:
- * the dialog says what is missing. Pure.
+ * The palette's Merge Pull Request…, Review Pull Request… and Comment on Pull Request…
+ * (stores/prPick.ts): Go to Pull Request as a pick of the open pull requests (a comment's of any),
+ * in groups, a pull request in the first that fits, and those that cannot be merged or reviewed
+ * now dimmed with the reason why. They stay pickable: the dialog says what is missing. Pure.
  */
 import type { KnownPr } from "@/lib/knownPrs";
 import { authoredStatus, statusLabel, type AuthoredStatusKind } from "./authoredStatus";
@@ -13,6 +13,7 @@ export const THREAD_GROUP = "This thread's";
 export const READY_GROUP = "Ready to merge";
 export const WAITING_GROUP = "Waiting for your review";
 export const OTHERS_GROUP = "Other open pull requests";
+export const CLOSED_GROUP = "Merged and closed";
 
 /** A pick's groups: their titles in order, and the one a pull request is in. */
 export interface PickGroups {
@@ -37,6 +38,17 @@ export function reviewGroups(thread: ReadonlySet<string>): PickGroups {
   return {
     titles: [WAITING_GROUP, THREAD_GROUP, OTHERS_GROUP],
     of: (k) => (k.pr !== null && reviewNeed(k.pr) !== null ? WAITING_GROUP : thread.has(k.key) ? THREAD_GROUP : OTHERS_GROUP),
+  };
+}
+
+/**
+ * Comment's groups: those the thread in front links, the other open ones, then the merged and
+ * closed ones that the list has already. A comment goes on any of them, so none is dimmed.
+ */
+export function commentGroups(thread: ReadonlySet<string>): PickGroups {
+  return {
+    titles: [THREAD_GROUP, OTHERS_GROUP, CLOSED_GROUP],
+    of: (k) => (thread.has(k.key) ? THREAD_GROUP : stillOpen(k) ? OTHERS_GROUP : CLOSED_GROUP),
   };
 }
 
@@ -66,7 +78,7 @@ export function reviewReason(k: KnownPr, viewer: string): string {
   return k.pr !== null && sameLogin(k.pr.author, viewer) ? "Yours: comment only" : "";
 }
 
-/** Whether a pick may offer k: neither dialog can do anything with a merged or a closed pull request. One not read yet stays. */
+/** Whether a merge's or a review's pick may offer k: neither dialog can do anything with a merged or a closed pull request. One not read yet stays. */
 export function stillOpen(k: KnownPr): boolean {
   return k.pr?.state !== "merged" && k.pr?.state !== "closed";
 }

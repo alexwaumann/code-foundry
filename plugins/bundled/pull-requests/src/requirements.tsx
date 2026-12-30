@@ -3,7 +3,7 @@ import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX
 import { view, useView } from "@cf/view";
 import { useWork, type Detail } from "./data.js";
 import type { Links } from "./discussion.js";
-import type { EditorProps } from "./compose.js";
+import type { EditorProps } from "./common.js";
 import { checkSummary, checkTone, readiness, taskButton } from "./readiness.js";
 
 /** seeded: of a pull request's row while its detail is on its way (seedDetail), drawn without buttons. */

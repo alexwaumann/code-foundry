@@ -26,6 +26,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateDialog } from "@/components/update/UpdateDialog";
 import { MergeDialogHost } from "@/components/pr/MergeDialog";
+import { CommentDialogHost } from "@/components/pr/CommentDialog";
 import { ReviewDialogHost } from "@/components/pr/ReviewDialog";
 import { installKeybindings } from "@/keys/bindings";
 import { installJumpHold } from "@/keys/jumpHold";
@@ -166,6 +167,7 @@ export function App() {
         <RemoveSpaceDialog />
         <MergeDialogHost />
         <ReviewDialogHost />
+        <CommentDialogHost />
         <PrThreadDialog />
         {/* left: the put-away Undo toast's corner (bottom-left); the rest show bottom right. */}
         <Toaster position="bottom-right" offset={{ bottom: 20, right: 20, left: 20 }} />
