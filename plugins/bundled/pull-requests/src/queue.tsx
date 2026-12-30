@@ -64,7 +64,7 @@ function Problems() {
 
 function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
   const now = useClock();
-  const { run, message } = useActions();
+  const { run } = useActions();
   const [query, setQuery] = useDraft("query", "");
   const [repository, setRepository] = useDraft("repo", "");
   const [group, setGroup] = useDraft<Section | "all">("group", "all");
@@ -244,7 +244,6 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
         <small className="muted text-caption" title={summary[g].subtitle}>{summary[g].subtitle}</small>
       </button>)}
     </nav>
-    {message}
     {filters && partial && <p className="muted text-caption">Filters and counts cover loaded results only. Clear filters to see the full project searches.</p>}
     {!items.ids.length && <Empty title={filters ? "No matches" : "Nothing waiting here"}
       detail={filters ? "Clear the filters to see all pull requests." : undefined} />}

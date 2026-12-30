@@ -56,7 +56,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let file: { model: object; location: object | null } | null = null;
     let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.viewable", "file.unsaved"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.viewable", "file.unsaved"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "file.open-in", "url.open", "composer.stage", "pr.review", "notification.post"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
     const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};

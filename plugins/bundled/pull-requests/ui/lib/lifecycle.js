@@ -36,7 +36,6 @@ export function Lifecycle(props) {
     function change(key) {
         if (busy || !writable || !grants?.includes(commands[key]))
             return;
-        actions.clear();
         if (key === "merge" || key === "auto") {
             // The app's merge dialog asks how, and whether the branch goes, of the commit shown here; it
             // merges now or when ready, as the pull request allows by then. Its run is the answer.

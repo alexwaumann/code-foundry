@@ -48,7 +48,7 @@ function Problems() {
 }
 function Board({ data, hosted }) {
     const now = useClock();
-    const { run, message } = useActions();
+    const { run } = useActions();
     const [query, setQuery] = useDraft("query", "");
     const [repository, setRepository] = useDraft("repo", "");
     const [group, setGroup] = useDraft("group", "all");
@@ -226,7 +226,7 @@ function Board({ data, hosted }) {
                                     setAttention(false);
                                     setGroup("all");
                                     toggleFilters(false);
-                                }, children: _jsx(X, {}) })] }), _jsx("nav", { className: "queue-groups", "aria-label": "Pull request lists", children: groups.map(g => _jsxs("button", { "aria-pressed": selected === g, disabled: !summary[g].count, onClick: () => setGroup(selected === g ? "all" : g), children: [_jsx("span", { className: "text-body-sm muted", children: sections[g] }), _jsx("strong", { className: "text-display-sm" + (g === "needs" && summary[g].count ? " warning" : ""), children: summary[g].count.toLocaleString() }), _jsx("small", { className: "muted text-caption", title: summary[g].subtitle, children: summary[g].subtitle })] }, g)) }), message, filters && partial && _jsx("p", { className: "muted text-caption", children: "Filters and counts cover loaded results only. Clear filters to see the full project searches." }), !items.ids.length && _jsx(Empty, { title: filters ? "No matches" : "Nothing waiting here", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 28, getText: id => {
+                                }, children: _jsx(X, {}) })] }), _jsx("nav", { className: "queue-groups", "aria-label": "Pull request lists", children: groups.map(g => _jsxs("button", { "aria-pressed": selected === g, disabled: !summary[g].count, onClick: () => setGroup(selected === g ? "all" : g), children: [_jsx("span", { className: "text-body-sm muted", children: sections[g] }), _jsx("strong", { className: "text-display-sm" + (g === "needs" && summary[g].count ? " warning" : ""), children: summary[g].count.toLocaleString() }), _jsx("small", { className: "muted text-caption", title: summary[g].subtitle, children: summary[g].subtitle })] }, g)) }), filters && partial && _jsx("p", { className: "muted text-caption", children: "Filters and counts cover loaded results only. Clear filters to see the full project searches." }), !items.ids.length && _jsx(Empty, { title: filters ? "No matches" : "Nothing waiting here", detail: filters ? "Clear the filters to see all pull requests." : undefined }), _jsx(VirtualList, { label: "Pull requests", items: items.ids, activeItem: focus ?? active, estimateSize: 28, getText: id => {
                             const item = items.entries.get(id);
                             if (!item)
                                 return "";

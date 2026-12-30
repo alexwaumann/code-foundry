@@ -11,7 +11,7 @@ import { kindIn, kindOf, readsStart, readsStartByName } from "./kinds/index.js";
 import { endsIn } from "./kinds/kind.js";
 import { fileIcon, fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
-import { open, useAct } from "./useAct.js";
+import { act, open, toast } from "./useAct.js";
 import { useNow } from "./useNow.js";
 
 const icons = { video: FileVideo, audio: FileAudio, diff: FileDiff, image: FileImage, text: FileText, archive: FileArchive, json: FileJson, terminal: FileTerminal, code: FileCode, file: File };
@@ -138,7 +138,6 @@ function Shown({ model, path, location, file, error, home, onRetry, start, edits
   // app for the page in this tab (file.open's look), which comes back here for Source.
   const page = appPage(file);
   const source = page || editing || !kind || !!kind.look && (toLine || !!sources[kind.id]);
-  const { act, problem, setProblem } = useAct();
   const showSource = useCallback((on: boolean) => {
     if (page) {
       // The page leaves the editor too, once the app shows it.
@@ -252,7 +251,7 @@ function Shown({ model, path, location, file, error, home, onRetry, start, edits
       }
       if (read?.binary) return <State icon={FileX} title={`Binary file · ${formatSize(file.size)}`} detail={path} />;
       if (!source) return <kind.Body key={refreshes} file={file} content={content} wrap={wrap}
-        onDetails={onDetails} onBroken={address.onError} onSource={onSource} onRetry={onRetry} onProblem={setProblem} onCopy={onCopy} />;
+        onDetails={onDetails} onBroken={address.onError} onSource={onSource} onRetry={onRetry} onProblem={toast} onCopy={onCopy} />;
     }
     return <Code className="code" onSelect={editing ? undefined : setSelected} onTop={onTop} name={path} text={editing ? typed.text : read!.text} wrap={wrap}
       {...(kind?.language && { language: kind.language })} edit={editing ? code : null}
@@ -278,7 +277,6 @@ function Shown({ model, path, location, file, error, home, onRetry, start, edits
     {editing && typed.conflict && <ConflictBand conflict={typed.conflict} busy={typed.busy}
       onReload={() => { void typed.discard().then(back); }} onOverwrite={() => { void typed.overwrite().then(back); }} />}
     {editing && (typed.failure || untold) && <FailedBand message={typed.failure || untold} />}
-    {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {there && (error || read && text.error) && <Notice>{error || text.error}</Notice>}
     {!editing && there && read && !read.binary && !whole && <Notice>
       {read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`}

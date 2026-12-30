@@ -386,7 +386,8 @@ test("a pull request's diff opens beside its tab, a second open shows that one, 
   expect(await box(viewerShown.locator("header"))).toEqual(header);
 });
 
-// The app answers a refresh that could not ask GitHub with the copy it has and why: the diff stays.
+// The app answers a refresh that could not ask GitHub with the copy it has and why: the diff stays,
+// and the app's toast says why, as it does for its own commands.
 test("a pull request's diff whose Refresh fails says so and keeps the files", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await builtIn(page);
@@ -395,8 +396,9 @@ test("a pull request's diff whose Refresh fails says so and keeps the files", as
   await expect(viewer.getByRole("listbox", { name: "Changed files" })).toBeVisible();
   await mockPost("gh/pr-fail?command=pr.get");
   await viewer.getByRole("button", { name: "Refresh" }).click();
-  await expect(viewer.locator(".notice")).toHaveText("Could not refresh: github graphql: 502 Bad Gateway");
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Could not refresh: github graphql: 502 Bad Gateway" })).toBeVisible();
   await expect(viewer.getByRole("listbox", { name: "Changed files" })).toBeVisible();
+  await expect(viewer.locator(".notice")).toHaveCount(0);
 });
 
 test("Review's button has the keyboard again when the app's dialog that it opened closes", async ({ page }) => {

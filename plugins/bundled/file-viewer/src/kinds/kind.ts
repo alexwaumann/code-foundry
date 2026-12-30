@@ -22,7 +22,7 @@ export interface BodyProps {
   onSource: () => void;
   /** Reads the file again from the start: another watch, another address. */
   onRetry: () => void;
-  /** Says in the tab what went wrong, such as with a link. "" takes it away. */
+  /** Says in a toast what went wrong, such as with a link; "" says nothing. */
   onProblem: (text: string) => void;
   /** What Copy contents copies in this look, made when it is pressed: a table in the order shown.
    * Null, and when the body goes, the file's text. */

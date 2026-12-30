@@ -3,6 +3,7 @@ import { useState } from "react";
 import { CircleCheck, CircleX, Eye, MessageSquare } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useDraft, useResource, view } from "@cf/view";
+import { toast } from "./useAct.js";
 const given = {
     approved: { verdict: "approve", label: "You approved", icon: CircleCheck },
     "changes-requested": { verdict: "request-changes", label: "You requested changes", icon: CircleX },
@@ -30,7 +31,7 @@ const quiet = ["declined", "cancelled", "timeout", "running"];
  * keeps the draft and says what GitHub did. Shown to those that GitHub takes one from. It is of
  * `head`, the commit whose diff they see: the dialog says so at once when it is no longer the head.
  */
-export function Review({ target, head, onProblem }) {
+export function Review({ target, head }) {
     const login = useResource("pr.list", { relation: "authored" }, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
     const detail = useResource("pr.get", target, { select: fields }).data;
     const [asking, setAsking] = useState(false);
@@ -45,14 +46,13 @@ export function Review({ target, head, onProblem }) {
     const review = async () => {
         if (asking)
             return;
-        onProblem("");
         setAsking(true);
         const result = await view.invoke("pr.review", { ...target, head, ...handed(oldReview) }, { ask: true });
         setAsking(false);
         if (oldReview && (result.ok || quiet.includes(result.code)))
             dropOldReview(null);
         if (!result.ok && !quiet.includes(result.code))
-            onProblem(result.error);
+            toast(result.error);
     };
     const Icon = mine?.icon ?? Eye;
     return _jsxs(Button, { size: "xs", variant: me?.requested ? "default" : "outline", className: `review ${mine?.verdict ?? ""}`, "aria-haspopup": "dialog", disabled: asking, "aria-busy": asking || undefined, onClick: () => void review(), children: [_jsx(Icon, {}), mine?.label ?? "Review"] });

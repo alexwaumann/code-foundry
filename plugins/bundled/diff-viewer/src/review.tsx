@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CircleCheck, CircleX, Eye, MessageSquare } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { useDraft, useResource, view, type PullRequestTarget } from "@cf/view";
+import { toast } from "./useAct.js";
 
 type Verdict = "comment" | "approve" | "request-changes";
 const given: Partial<Record<string, { verdict: Verdict; label: string; icon: typeof Eye }>> = {
@@ -34,7 +35,7 @@ const quiet: readonly string[] = ["declined", "cancelled", "timeout", "running"]
  * keeps the draft and says what GitHub did. Shown to those that GitHub takes one from. It is of
  * `head`, the commit whose diff they see: the dialog says so at once when it is no longer the head.
  */
-export function Review({ target, head, onProblem }: { target: PullRequestTarget; head: string | undefined; onProblem: (problem: string) => void }) {
+export function Review({ target, head }: { target: PullRequestTarget; head: string | undefined }) {
   const login = useResource("pr.list", { relation: "authored" }, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
   const detail = useResource("pr.get", target, { select: fields }).data;
   const [asking, setAsking] = useState(false);
@@ -48,12 +49,11 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
 
   const review = async () => {
     if (asking) return;
-    onProblem("");
     setAsking(true);
     const result = await view.invoke("pr.review", { ...target, head, ...handed(oldReview) }, { ask: true });
     setAsking(false);
     if (oldReview && (result.ok || quiet.includes(result.code))) dropOldReview(null);
-    if (!result.ok && !quiet.includes(result.code)) onProblem(result.error);
+    if (!result.ok && !quiet.includes(result.code)) toast(result.error);
   };
   const Icon = mine?.icon ?? Eye;
   return <Button size="xs" variant={me?.requested ? "default" : "outline"} className={`review ${mine?.verdict ?? ""}`} aria-haspopup="dialog" disabled={asking} aria-busy={asking || undefined} onClick={() => void review()}>
