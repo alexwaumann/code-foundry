@@ -28,9 +28,10 @@ import type { Port } from "./pagePort";
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
  *
- * One way it has more: a page's own focus() can take the keyboard from the shell here, as a
- * browser lets a frame do, where the window lets it only after Tab or `return`. A spec that passes
- * here shows nothing of that rule, which only the window keeps.
+ * - A page's own focus() takes the keyboard, in the window as in a browser, but not while something
+ *   of the app's is over it: a menu in the page that closes gives its button the focus back a moment
+ *   after its item opened one of the app's dialogs, and the dialog keeps the keyboard (the window's
+ *   cfMayTakeKeyboard). Here the shell takes it back from the frame, to where it was.
  */
 
 const PREFIX = "/__cf-pages/";
@@ -281,10 +282,28 @@ export function installBrowserPageViews(): void {
     if (keyboardIn && keyboardIn !== next && !keyboardIn.closed) deliver(keyboardIn, { cfHost: "left" });
     keyboardIn = next;
   };
+  // Where the keyboard was in the shell's own document, for a page under a layer that takes it.
+  let shellFocus: Element | null = null;
+  document.addEventListener("focusin", (e) => {
+    if (!(e.target instanceof HTMLIFrameElement)) shellFocus = e.target instanceof Element ? e.target : null;
+  }, true);
   // An element's focus and blur do not bubble: these are the window's own.
   window.addEventListener("blur", () => {
     const doc = [...docs.values()].find((d) => d.frame === document.activeElement);
-    if (doc) lostTo(doc);
+    if (!doc) return;
+    if (!doc.blocked) {
+      lostTo(doc);
+      return;
+    }
+    // A page under a layer took it with a focus() of its own, which WebKit lets a frame's script do
+    // even in an inert frame: back to the layer, which is still there, once the frame has it (the
+    // keys still go to the frame when the shell's element takes the focus during this blur).
+    setTimeout(() => {
+      if (!doc.blocked || document.activeElement !== doc.frame) return;
+      const back = shellFocus;
+      window.focus();
+      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+    }, 0);
   });
   window.addEventListener("focus", () => {
     if (document.activeElement !== keyboardIn?.frame) lostTo(null);

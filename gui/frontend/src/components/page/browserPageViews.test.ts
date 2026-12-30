@@ -302,6 +302,33 @@ describe("a page's document in a browser", () => {
     expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([false, true]);
   });
 
+  it("gives the keyboard back to the dialog over it when the page takes it with a focus() of its own", async () => {
+    focusLikeWebKit();
+    const { frame } = await mount();
+    const lay = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    const field = document.createElement("input");
+    document.body.append(field);
+    const tick = () => new Promise((done) => { setTimeout(done, 0); });
+    // The page's menu closes and gives its button the focus: in WebKit the frame takes it, and the
+    // shell's window loses it.
+    const into = () => {
+      frame.focus();
+      window.dispatchEvent(new FocusEvent("blur"));
+    };
+    lay(true);
+    field.focus();
+    into();
+    await tick();
+    expect(document.activeElement).toBe(field);
+    // Under nothing by the time it would go back: the page keeps it.
+    field.focus();
+    into();
+    lay(false);
+    await tick();
+    expect(document.activeElement).toBe(frame);
+    field.remove();
+  });
+
   it("drops a message that is too long for its type, or is not one", async () => {
     const { relay } = await mount();
     relay("message", { json: message("cf:view:store", "x".repeat(16 * 1024)) });
