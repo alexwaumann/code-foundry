@@ -61,3 +61,15 @@ func (a *frontendActions) begin(req FrontendCall, act *PageAction) (*PageAction,
 		a.active[key] = actionSlot{question: q}
 	}, nil
 }
+
+// asking says whether one of the page's actions waits for the user's answer to its question.
+func (a *frontendActions) asking() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, s := range a.active {
+		if s.question != nil {
+			return true
+		}
+	}
+	return false
+}

@@ -138,12 +138,12 @@ func (h *Page) actHTML(ctx context.Context, doc page.ArtifactDocument, view, nam
 	// A page in a frame that holds no view (it read no file.stat) has no stream whose end the
 	// daemon sees: its question ends with its trust, an edit of a self-contained page, or the
 	// window that shows it.
-	from := askFrom{by: pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, window: window, gone: gone, said: func() string {
-		name := filepath.Base(doc.Path)
+	file := filepath.Base(doc.Path)
+	from := askFrom{by: pageAsker{page: htmlAsker(doc), who: htmlWho(doc)}, window: window, gone: gone, name: file, said: func() string {
 		if errors.Is(context.Cause(active), page.ErrRefused) {
-			return name + " is no longer trusted, so its question closed."
+			return file + " is no longer trusted, so its question closed."
 		}
-		return name + " closed, so its question closed."
+		return file + " closed, so its question closed."
 	}}
 	return h.settle(ctx, session, from, step, end, false)
 }
@@ -244,6 +244,7 @@ func (h *Page) actPlugin(ctx context.Context, mounted plugin.FrontendCall, name,
 	from := askFrom{by: pageAsker{page: who, who: who, pressed: true}, window: window, gone: []context.Context{open}}
 	if q := step.question; q != nil {
 		caller := q.Caller
+		from.name = caller
 		from.said = func() string { return caller + " stopped, so its question closed." }
 	}
 	return h.settle(ctx, session, from, step, func() {}, false)

@@ -285,6 +285,40 @@ func TestClientsFront(t *testing.T) {
 	}
 }
 
+// A window whose stream ended is kept for the grace: it comes back under the same id, a stream
+// that reconnects may join before the old one leaves, and one that does not come back is
+// forgotten with a change, for those that wait on it.
+func TestClientsKeepAWindowThatLeft(t *testing.T) {
+	c := NewClients(nil).WithGrace(time.Hour)
+	leave := c.Join("w", presence.Client{Visible: true})
+	c.Join("x", presence.Client{})
+	leave()
+	if got, kept := c.Front(), c.Kept(); !slices.Equal(got, []string{"x"}) || !slices.Equal(kept, []string{"x", "w"}) {
+		t.Fatalf("after w's stream ended: Front %v, Kept %v", got, kept)
+	}
+	// Back, and its old stream's end, which the daemon saw late, leaves it.
+	old := c.Join("w", presence.Client{Visible: true})
+	c.Join("w", presence.Client{Visible: true})
+	old()
+	if got, kept := c.Front(), c.Kept(); !slices.Equal(got, []string{"w", "x"}) || !slices.Equal(kept, got) {
+		t.Fatalf("after w came back: Front %v, Kept %v", got, kept)
+	}
+
+	c = NewClients(nil).WithGrace(10 * time.Millisecond)
+	changed := make(chan struct{}, 8)
+	defer c.OnChange(func() { changed <- struct{}{} })()
+	c.Join("w", presence.Client{})()
+	<-changed // joined
+	<-changed // left
+	if kept := c.Kept(); !slices.Equal(kept, []string{"w"}) {
+		t.Fatalf("Kept = %v right after w left", kept)
+	}
+	<-changed // the grace ended
+	if kept := c.Kept(); len(kept) != 0 {
+		t.Fatalf("Kept = %v after the grace", kept)
+	}
+}
+
 // A window's sidebar order goes with the window's credential alone, and for a window with a
 // stream; visibility goes with focus; one part leaves the others.
 func TestEventsClientStateParts(t *testing.T) {

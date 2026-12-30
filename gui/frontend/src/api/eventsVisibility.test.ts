@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe("EventService.Watch client state", () => {
-  it("opens as a GUI client with a fresh id and the page's visibility and focus", async () => {
+  it("opens as a GUI client with the window's id and the page's visibility and focus", async () => {
     setVisibility("hidden");
     setFocus(false);
     const { d, conn } = fakeDaemon();
@@ -106,7 +106,8 @@ describe("EventService.Watch client state", () => {
     expect(d.requests[0]).toMatchObject({ clientKind: ClientKind.GUI, visible: false, focused: false });
     expect(d.requests[1]).toMatchObject({ clientKind: ClientKind.GUI, visible: true, focused: true });
     expect(d.requests[0]?.clientId).toMatch(/^[0-9a-f]{24}$/);
-    expect(d.requests[1]?.clientId).not.toBe(d.requests[0]?.clientId);
+    // The window's id outlives its stream: the daemon keeps its questions for it a moment.
+    expect(d.requests[1]?.clientId).toBe(d.requests[0]?.clientId);
   });
 
   it("reports visibility changes, only when they differ from what the daemon has", async () => {

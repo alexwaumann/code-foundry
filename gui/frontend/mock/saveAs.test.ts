@@ -126,6 +126,7 @@ it("keeps the window busy while it shows a dialog whose caller left", async () =
 
 it("ends the dialog when its window goes, and when no place is picked in time", async () => {
   const { world, saveAs, asked, shown, stop } = fixture();
+  world.clients.graceMs = 1;
   const leave = world.clients.join("w1", { visible: true, focused: true });
   const call = saveAs({ text: "x" });
   await asked();

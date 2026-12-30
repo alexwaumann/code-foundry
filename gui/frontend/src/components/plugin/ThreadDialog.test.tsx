@@ -41,7 +41,7 @@ vi.mock("@/stores/threads", async (orig) => {
 });
 const { PrThreadDialog } = await import("./ThreadDialog");
 const { closeAsked } = await import("@/stores/askedDialog");
-const { openPrThreadDialog, usePrThreadDialogStore } = await import("@/stores/prThreadDialog");
+const { openPrThreadDialog, prQuestion, usePrThreadDialogStore } = await import("@/stores/prThreadDialog");
 const { invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 
 const pr = { slug: "org/repo", number: 2 };
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  act(() => { usePrThreadDialogStore.setState({ intent: null, thread: null, asked: null }); });
+  act(() => { usePrThreadDialogStore.setState({ intent: null, thread: null, asked: null, questions: {} }); });
   vi.useRealTimers();
 });
 
@@ -104,6 +104,28 @@ it("keeps the question after a refused start, with why", async () => {
   expect(screen.getByRole("alert").textContent).toContain("the page that asked has gone or changed");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Why this change?");
   expect(isOpen()).toBe(true);
+});
+
+// The question outlives its dialog, as a review's or a comment's draft does: the page that asked
+// went, or the user cancelled, and the next open for that pull request has it, until a thread
+// starts with it.
+it("keeps the question the user typed for the pull request's next open when its page goes", async () => {
+  services.start.mockResolvedValue("new-thread");
+  mount(ask).arm();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Is the cache cold?" } });
+  act(() => { closeAsked({ id: asked.id, window: asked.window, said: "Preview closed, so its question closed." }); });
+  expect(isOpen()).toBe(false);
+  cleanup();
+  mount(ask);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Is the cache cold?");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  cleanup();
+  const { arm, submit } = mount(ask);
+  arm();
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Is the cache cold?");
+  await act(async () => { submit("Ask in new thread"); await Promise.resolve(); });
+  expect(services.start).toHaveBeenCalledExactlyOnceWith("ask", pr, "Is the cache cold?", answering());
+  expect(prQuestion(usePrThreadDialogStore.getState(), pr)).toBe("");
 });
 
 it("requires a destination, and keeps the dialog open to try again when the run fails", async () => {

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -58,8 +59,10 @@ func newPageEnv(t *testing.T) pageEnv {
 		}
 	}
 	ctx := context.Background()
+	// A view that its window let go ends almost at once, for the tests of what ends with it: the
+	// grace for a window that comes back is the store's (TestHoldArtifact).
 	s, err := page.New(ctx, page.Options{DB: db, Home: root, PagesRoot: filepath.Join(root, ".code-foundry", "pages"),
-		StorageRoot: filepath.Join(root, ".code-foundry", "page-file-storage"), Guarded: testGrants(root).Guarded})
+		StorageRoot: filepath.Join(root, ".code-foundry", "page-file-storage"), Guarded: testGrants(root).Guarded, HoldGrace: time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}

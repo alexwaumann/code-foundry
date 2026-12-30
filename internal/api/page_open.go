@@ -60,6 +60,9 @@ func (h *Page) holdView(ctx context.Context, q *v1.OpenHtmlPage, stream *connect
 	defer beat.Stop()
 	for {
 		select {
+		case <-ctx.Done():
+			// The hold lasts a moment more, for the window that holds it again (HoldArtifact).
+			return nil
 		case <-active.Done():
 			return pageError(context.Cause(active))
 		case <-beat.C():

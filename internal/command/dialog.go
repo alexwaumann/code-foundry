@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 
@@ -80,6 +81,18 @@ func (c DialogCaller) said(changed bool) string {
 		return c.Name + " stopped, so its question closed."
 	}
 	return ""
+}
+
+// away is what the app tells the user when dlg closed because its window was away too long.
+func (c DialogCaller) away(dlg *AppDialog) string {
+	if who := cmp.Or(c.Page, c.Name); who != "" {
+		return "The question from " + who + " closed while this window was away."
+	}
+	name := []rune(dlg.Name)
+	if len(name) > 0 {
+		name[0] = unicode.ToUpper(name[0])
+	}
+	return string(name) + " closed while this window was away."
 }
 
 type dialogCallerKey struct{}
@@ -380,6 +393,11 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 			return Result{}, pageGone(dlg, errors.New("it went"))
 		}
 		return Result{}, err
+	}
+	if errors.Is(err, windowdialog.ErrGone) && shown != "" {
+		// The window was away for longer than a moment: should it come back still, the dialog
+		// closes there with a word of why, rather than staying up with an answer that goes nowhere.
+		d.Emitter.Emit(showViewIntent(ViewDialogClose, map[string]string{"id": shown, "window": in, "said": caller.away(dlg)}))
 	}
 	switch {
 	case err != nil:

@@ -237,9 +237,9 @@ func TestPageAsksEndWithTheirPage(t *testing.T) {
 	wantTooOften(t, err, "ask again in 5 s")
 }
 
-// No question is kept that no window shows: the window that goes ends its questions as a no, and
-// one that went before its question opened refuses it. A question that names no window ends with
-// the last one.
+// No question is kept that no window shows: the window that goes and is not kept ends its
+// questions as a no, and tells them, should it come back later still; one that went before its
+// question opened refuses it. A question that names no window ends with the last one.
 func TestPageAsksEndWithTheirWindow(t *testing.T) {
 	s, _ := testAsks()
 	var mu sync.Mutex
@@ -255,14 +255,14 @@ func TestPageAsksEndWithTheirWindow(t *testing.T) {
 		mu.Unlock()
 		s.prune()
 	}
-	told := 0
-	s.closed = func(string, string, string) { told++ }
+	var told []string
+	s.closed = func(id, window, said string) { told = append(told, window+": "+said) }
 	var in1, in2, unnamed question
 	id1, err := in1.openBy(s, pageAsker{page: "p1", who: "p1", pressed: true}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.asks[id1].window = "w1"
+	s.asks[id1].window, s.asks[id1].name = "w1", "Release Notes"
 	id2, _ := in2.openBy(s, pageAsker{page: "p2", who: "p2", pressed: true}, false)
 	s.asks[id2].window = "w2"
 	if _, err := unnamed.openBy(s, pageAsker{page: "p3", who: "p3", pressed: true}, false); err != nil {
@@ -279,8 +279,10 @@ func TestPageAsksEndWithTheirWindow(t *testing.T) {
 	if in2.no.Load() != 1 || unnamed.no.Load() != 1 {
 		t.Fatalf("noes after the last window went: %d %d", in2.no.Load(), unnamed.no.Load())
 	}
-	if told != 0 {
-		t.Fatalf("told a window that went %d times", told)
+	slices.Sort(told)
+	want := []string{": A question closed while this window was away.", "w1: The question from Release Notes closed while this window was away.", "w2: A question closed while this window was away."}
+	if !slices.Equal(told, want) {
+		t.Fatalf("told %q, want %q", told, want)
 	}
 	var late question
 	_, err = s.open(askFrom{by: pageAsker{page: "p4", who: "p4"}, window: "w1"}, false, late.step(), func() { late.end.Add(1) })

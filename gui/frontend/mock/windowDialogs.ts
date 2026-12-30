@@ -95,12 +95,12 @@ export class MockWindowDialogs<A> {
           });
         },
       });
-      // Dialogs.Prune: a window that goes ends its dialog.
+      // Dialogs.Prune: a window that goes and does not come back within the grace ends its dialog.
       void (async () => {
         try {
           const changes = this.clients.changes.subscribe(watching.signal);
           while (!(await changes.next()).done) {
-            if (!this.clients.front().includes(window)) {
+            if (!this.clients.kept().includes(window)) {
               end(() => {
                 reject(new WindowDialogEnded("gone"));
               });
