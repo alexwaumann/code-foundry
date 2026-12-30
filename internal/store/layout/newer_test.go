@@ -106,3 +106,37 @@ func TestANewerBuildsLayoutIsNotWrittenOver(t *testing.T) {
 		})
 	}
 }
+
+// A tab of a kind that an older build wrote and this one took out (the Usage page's, which is a
+// sheet again) is no newer build's: the layout loads without it, a pane or space that had only it
+// stays valid, and the rows are written without it.
+func TestARetiredKindsTabIsDropped(t *testing.T) {
+	db := dbtest.Open(t)
+	for _, q := range []string{
+		`INSERT INTO layout_spaces VALUES ('sp-a', 'Main', 0, '{"v":1,"root":{"t":"split","id":"s-1","dir":"row","kids":[{"t":"pane","id":"p-1","tabs":[{"id":"t-1","kind":"prs"}],"active":"t-1"},{"t":"pane","id":"p-2","tabs":[{"id":"t-2","kind":"usage"}],"active":"t-2"}],"sizes":[0.5,0.5]},"focus":"p-2","mru":["t-2","t-1"]}', 1)`,
+		`INSERT INTO layout_spaces VALUES ('sp-b', 'Two', 1, '{"v":1,"root":{"t":"pane","id":"p-3","tabs":[{"id":"t-3","kind":"usage"}],"active":"t-3"},"focus":"p-3","closed":[{"tabs":[{"id":"t-4","kind":"usage"}]}]}', 1)`,
+		`INSERT INTO layout_meta VALUES ('rev', '7'), ('current_space', 'sp-b'), ('default_space', 'sp-a')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	var log bytes.Buffer
+	m := open(t, db, nil, &log)
+	snap := m.Snapshot()
+	if len(snap.Newer) != 0 {
+		t.Fatalf("read as a newer build's: %v", snap.Newer)
+	}
+	if err := core.Check(snap.State); err != nil {
+		t.Fatalf("not in normal form: %v", err)
+	}
+	if len(snap.State.Spaces) != 2 || snap.State.CurrentSpace != "sp-b" {
+		t.Errorf("spaces %d, current %s; want both, sp-b", len(snap.State.Spaces), snap.State.CurrentSpace)
+	}
+	if a := snap.State.Space("sp-a"); a == nil || len(core.Panes(a.Root)) != 1 || a.Focus != "p-1" {
+		t.Errorf("sp-a is not its Pull Requests pane alone: %+v", a)
+	}
+	if got := rows(t, db); strings.Contains(got, `"usage"`) {
+		t.Errorf("the rows still have a usage tab:\n%s\nlog:\n%s", got, log.String())
+	}
+}

@@ -3239,16 +3239,7 @@
         }
       }
     },
-    "usage.open": {
-      "args": {
-        "beside": {
-          "id": "beside"
-        },
-        "pane": {
-          "id": "pane"
-        }
-      }
-    },
+    "usage.open": {},
     "view.back": {
       "internal": "window"
     },

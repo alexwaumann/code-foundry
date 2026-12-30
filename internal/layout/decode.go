@@ -106,7 +106,7 @@ func DecodeThreadDoc(space string, data []byte) (*ThreadState, error) {
 // FromNewerBuild lists what in st only a newer build writes: a node of a type this build
 // does not know, and a tab of a kind it does not know, open or remembered. Sanitize drops
 // them, since they cannot be shown; a store that finds any keeps the stored documents as they
-// are (a kind is never removed from the identity table for that reason).
+// are. A tab of a kind an older build wrote (retiredKinds) is not in it.
 func FromNewerBuild(st *State) []string {
 	var out []string
 	var node func(sp string, n *Node)
@@ -120,7 +120,7 @@ func FromNewerBuild(st *State) []string {
 		case n.T == NodePane:
 			for _, tb := range n.Tabs {
 				if tb != nil {
-					if _, ok := KindOf(tb.Kind); !ok {
+					if _, ok := KindOf(tb.Kind); !ok && !retiredKinds[tb.Kind] {
 						out = append(out, fmt.Sprintf("space %s: tab %s of kind %q", sp, tb.ID, tb.Kind))
 					}
 				}
@@ -141,7 +141,7 @@ func FromNewerBuild(st *State) []string {
 		}
 		for _, rt := range ts.Remembered.Tabs {
 			if rt.Tab != nil {
-				if _, ok := KindOf(rt.Tab.Kind); !ok {
+				if _, ok := KindOf(rt.Tab.Kind); !ok && !retiredKinds[rt.Tab.Kind] {
 					out = append(out, fmt.Sprintf("thread %s: remembered tab %s of kind %q", id, rt.Tab.ID, rt.Tab.Kind))
 				}
 			}

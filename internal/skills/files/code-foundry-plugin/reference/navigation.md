@@ -133,9 +133,6 @@ A `workspace`, its id or name, starts the shell in that workspace's folder.
 a command in the composer. "terminal.open" with a `terminal` shows one that there is. With `focus: false` each of the three opens the tab and
 leaves the user where they are.
 
-"usage.open" shows the Usage page's tab, one in each space: what the threads' tokens cost, per day
-and per model. It takes `focus` alone. For the numbers themselves read "usage.get".
-
 ### Files and web addresses
 
 To open a file in a tab, in the user's editor or in Finder, see
@@ -326,6 +323,7 @@ side.onclick = () => cfView.invoke("tab.move", { tab: tabId, beside: space.focus
 | "pane.focus", "pane.move", "pane.resize", "pane.collapse", "pane.close" | Focus a pane or its neighbour, move it, give it a share of its split, fold it to a rail, close it with its tabs. | The change |
 | "tab.focus", "tab.move", "tab.rename", "tab.close", "tab.reopen" | The same for one tab; "tab.reopen" brings back what the user closed last in a space. | The change |
 | "pane.fullscreen", "help.open" | One pane over the whole pane area; the guide or the keyboard shortcuts. | `{ windows }` |
+| "usage.open" | The Usage page over every window: what the threads' tokens cost, per day and per model. For the numbers themselves read "usage.get". | `{ windows }` |
 | "thread.goto", "pr.goto", "file.goto" | Open the app's own switcher; "thread.goto" and "file.goto" start it with a `query`. The user picks. With the option pick, nothing opens and the call answers with what the user picked (below). | `{ windows }`; with pick `{ thread }`, `{ pullRequest }` or `{ file }` |
 | "thread.next" | Go to the next thread of the sidebar, or with `among` the next waiting on the user or the last to finish. | `{ thread, popup, revision }` |
 | "settings.open", "theme.open" | The settings over every window, on a `page` or at a `setting`; the Themes page, or one `theme` in its editor (a curated one is copied first). | `{ windows }`; the theme opened |
@@ -358,7 +356,7 @@ windows that showed it: 0 when none was open, and then nothing happened.
 These move the user only just after a click in the page, as the other actions with `focus` do.
 `focus: false` makes the change and leaves the user where they are. An action that does nothing
 but move the user ("pane.focus", "space.focus") refuses it, and so does one that takes over the
-window ("help.open", "settings.open", "theme.open", the three switchers) when nobody clicked. A page that belongs to a thread
+window ("help.open", "settings.open", "usage.open", "theme.open", the three switchers) when nobody clicked. A page that belongs to a thread
 names the space, pane or tab, as that thread does with the CLI.
 
 ## Saying yes up front

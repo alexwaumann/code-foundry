@@ -66,7 +66,7 @@ var takes = map[string]struct {
 	"composer.stage": {0, "text in a composer"},
 	"diff.open":      {0, "a tab"},
 	"help.open":      {0, "a tab"},
-	"usage.open":     {0, "a tab"},
+	"usage.open":     {0, "a sheet"},
 	"plugin.open":    {0, "a tab"},
 	"url.open":       {0, "the browser opens it"},
 	"file.open":      {0, "a tab"},

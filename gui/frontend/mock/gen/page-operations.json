@@ -589,7 +589,7 @@
       "result": "UsageReport"
     },
     "usage.open": {
-      "result": "NavigationResult"
+      "result": "ShownInWindows"
     },
     "workspace.edit": {
       "result": "WorkspaceSummary"

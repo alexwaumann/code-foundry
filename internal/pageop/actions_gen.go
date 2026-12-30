@@ -122,7 +122,7 @@ func init() {
 		plugin.ByCommand(pageapi.ThreadUnread, nil, nil),
 		plugin.ByCommand(pageapi.ThreadUnsubscribe, nil, nil),
 		plugin.ByCommand(pageapi.ThreadVisualAdd, nil, nil),
-		plugin.ToOwnTab(pageapi.UsageOpen, nil),
+		plugin.MovesFocus(pageapi.UsageOpen, nil),
 		plugin.ByCommand(pageapi.WorkspaceEdit, nil, nil),
 		plugin.ByCommand(pageapi.WorkspaceNew, nil, nil),
 		plugin.ByCommand(pageapi.WorkspaceRemove, nil, nil),

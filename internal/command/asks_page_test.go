@@ -450,7 +450,7 @@ var pageCalls = map[string]map[string]string{
 	"thread.pin":                  {"thread": "s-2"},
 	"thread.pr.link":              {"thread": "s-2", "repo": "o/r", "number": "1"},
 	"thread.rename":               {"thread": "s-2", "name": "Two"},
-	"usage.open":                  {},
+	"usage.open":                  {"focus": "true"},
 	"thread.ask":                  {"thread": "s-2", "question": "Which?", "assuming": "Red"},
 	"thread.compact":              {"thread": "s-2"},
 	"thread.edit":                 {"thread": "s-2", "permission": "auto"},

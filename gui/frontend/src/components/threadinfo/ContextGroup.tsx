@@ -112,7 +112,7 @@ function useUsage(threadId: string, runId?: string): readonly UsageBucketView[] 
 }
 
 /**
- * Usage: the thread's cost, the Usage tab's total (lib/usage). The hover card splits it by
+ * Usage: the thread's cost, the Usage page's total (lib/usage). The hover card splits it by
  * model; the fold gives each token kind's tokens and cost, their total, what the cache
  * reads saved against reading those tokens as input, then the requests.
  */
