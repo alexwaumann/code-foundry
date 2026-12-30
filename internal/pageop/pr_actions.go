@@ -66,8 +66,11 @@ func prRequestReview(a *pageapi.PRRequestReviewArgs) error {
 }
 
 func prComment(a *pageapi.PRCommentArgs) (err error) {
-	if a.Body, err = gh.NormalizeComment(a.Body); err != nil {
-		return err
+	// No text, which only ask leaves out: the app's comment dialog asks for it.
+	if a.Body != "" {
+		if a.Body, err = gh.NormalizeComment(a.Body); err != nil {
+			return err
+		}
 	}
 	return normalizeTarget(&a.PullRequestTarget)
 }

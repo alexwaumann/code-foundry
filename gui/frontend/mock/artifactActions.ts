@@ -52,7 +52,8 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "pr.auto-merge": (a) => a.on === false
     ? (!!a.method || !!a.head) && "omit method and head when turning off auto-merge"
     : (!a.method || !isSha(a.head)) && "pr.auto-merge needs a method and the full head shown in the review",
-  "pr.comment": (a) => !String(a.body).trim() && "a body is required",
+  // No text, which only ask leaves out: the app's comment dialog asks for it.
+  "pr.comment": (a) => !!a.body && !String(a.body).trim() && "a body is required",
   // No verdict, which only ask leaves out: the app's review dialog asks for it, and for the text.
   "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review"
     : (a.verdict !== undefined || !!String(a.body ?? "").trim()) && a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",

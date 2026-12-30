@@ -123,13 +123,18 @@ func TestPageAskLeavesArgumentsToTheDialog(t *testing.T) {
 	target := `{"repo":"o/r","number":7,"head":"` + head + `"}`
 	call(req, false, "pr.merge", target, plugin.ErrInvalidArgument)
 	call(req, false, "pr.review", target, plugin.ErrInvalidArgument)
+	comment := `{"repo":"o/r","number":7}`
+	call(req, false, "pr.comment", comment, plugin.ErrInvalidArgument)
+	call(req, false, "pr.comment", `{"repo":"o/r","number":7,"body":" \n"}`, plugin.ErrInvalidArgument)
 	req.Ask = true
 	call(req, false, "pr.review", `{"repo":"o/r","number":7,"head":"short"}`, plugin.ErrInvalidArgument)
-	for name, dialog := range map[string]string{"pr.merge": "the merge dialog", "pr.review": "the review dialog"} {
-		req.Command, req.ArgsJSON = name, target
+	for _, tt := range []struct{ name, args, dialog string }{
+		{"pr.merge", target, "the merge dialog"}, {"pr.review", target, "the review dialog"}, {"pr.comment", comment, "the comment dialog"},
+	} {
+		req.Command, req.ArgsJSON = tt.name, tt.args
 		_, err := e.m.CallFrontend(t.Context(), req)
-		if err == nil || errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), dialog) {
-			t.Errorf("%s with ask: %v, want the call at %s", name, err, dialog)
+		if err == nil || errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), tt.dialog) {
+			t.Errorf("%s with ask: %v, want the call at %s", tt.name, err, tt.dialog)
 		}
 	}
 	if len(gh.Requests()) != 0 {
