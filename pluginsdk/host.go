@@ -81,11 +81,13 @@ func (h *Host) notify(ctx context.Context, method string, params any) error {
 // plugin's to run.
 //
 // Confirm says what becomes of the question that a command may ask the user first. Left out,
-// such a command fails with CodeConfirmationRequired. With ConfirmAsk the app asks with the
-// command's own dialog: the result comes at once with Asked, and the command runs when the
+// such a command fails with CodeConfirmationRequired. With ConfirmAsk the app asks the
+// command's question: the result comes at once with Asked, and the command runs when the
 // user says yes. A plugin that has to know follows what the command changes with Watch
-// (thread.list for thread.archive): nothing tells it of a user who says no. Without an app
-// window it fails as without Confirm. ConfirmYes says yes, as the CLI's --yes does: only for
+// (thread.list for thread.archive): nothing tells it of a user who says no. A command with a
+// dialog of its own (pr.merge) asks in that dialog instead, and the call waits for the user:
+// the command's result, or an error whose data code is "declined" when they closed it. Without
+// an app window it fails as without Confirm. ConfirmYes says yes, as the CLI's --yes does: only for
 // what the user has clearly chosen already, such as a button that says "Merge now".
 func (h *Host) Invoke(ctx context.Context, p InvokeParams) (InvokeResult, error) {
 	var res InvokeResult

@@ -59,7 +59,7 @@ function clickBackdrop() {
 }
 
 /** The page behind (to see what a new project opens) and the dialog, opened on a tab. */
-async function open(tab: "new" | "local" | "github" = "local") {
+async function open(tab: "new" | "local" | "github" = "local", repo?: string) {
   render(
     <>
       <ProjectsPage />
@@ -69,7 +69,7 @@ async function open(tab: "new" | "local" | "github" = "local") {
     </>,
   );
   act(() => {
-    openAddProject(tab);
+    openAddProject(tab, repo ? { repo } : {});
   });
   await settle();
   await nextFrame();
@@ -551,6 +551,21 @@ describe("the GitHub tab", () => {
       expect(screen.getByTestId("add-project-github-error").textContent).toContain(msg);
     }
     expect(github()).toEqual(["lookup alexwaumann/dotfiles", "lookup OCTO-ORG/hello-world", "lookup octo-org/nope"]);
+  });
+
+  it("opened with a repository (project.add with ask), it is filled in, looked up and picked, and Clone waits for the click; the next opening starts empty", async () => {
+    await open("github", "alexwaumann/dotfiles");
+    expect(input().value).toBe("alexwaumann/dotfiles");
+    expect(picked()).toEqual(["alexwaumann/dotfiles"]);
+    expect(clone().disabled).toBe(false);
+    expect(github()).toEqual(["lookup alexwaumann/dotfiles"]);
+    act(() => {
+      useAddProjectStore.setState({ open: false });
+      openAddProject("github");
+    });
+    await settle();
+    expect(input().value).toBe("");
+    expect(github()).toEqual(["lookup alexwaumann/dotfiles"]);
   });
 
   it("search, pick a result, clone with progress (the input locked meanwhile), and open the new project; cloned once, a lookup offers the folder", async () => {

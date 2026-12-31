@@ -93,26 +93,31 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 				"to the review thread for a review, else to a new thread"},
 		worktree, model, effort, createdFocusArg, prTaskCloneArg,
 	}
-	// A page gives only the pull request and the kind, with ask: the user picks the thread in the
-	// app's dialog, and what is said to it and how it runs are between the user and the app.
+	// A page gives the pull request, the kind, and the thread that the user picked in it or new
+	// (commands_prtask_page.go): how a thread runs is between the user and the app.
 	for i, a := range args {
-		if !slices.Contains([]string{"repo", "number", "kind"}, a.Name) {
+		if !slices.Contains(prTaskPageArgs, a.Name) {
 			args[i].CLIOnly = true
 		}
 	}
 	return Command{
-		Name:      "pr.task",
-		Page:      &PageAction{Changes: []string{"mcp.list", "pr.get", "thread.list", "thread.read"}},
-		Dialog:    prTaskDialog(),
-		JSON:      reflect.TypeFor[PRTaskResult](),
-		NoPalette: true,
-		Title:     "Hand Pull Request Task to Thread",
+		Name: "pr.task",
+		// No NewTab: the page that a click hands a task over from stays (checkPagePRTask), and
+		// says where the task went.
+		Page:           &PageAction{Changes: []string{"mcp.list", "pr.get", "thread.list", "thread.read"}},
+		AnswersForUser: true,
+		Asks:           prTaskAsk(d),
+		Dialog:         prTaskDialog(),
+		JSON:           reflect.TypeFor[PRTaskResult](),
+		NoPalette:      true,
+		Title:          "Hand Pull Request Task to Thread",
 		Description: "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings " +
 			"(fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: " +
 			"review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, " +
 			"or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's " +
 			"branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, " +
-			"and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+			"and a review that a thread already has of this head is not sent again: the answer names that thread (opened). " +
+			"A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
 		Category: "Pull Request",
 		Args:     args,
 		// The kinds that were commands of their own keep their titles, so that a failure's toast
@@ -123,9 +128,9 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			{Args: map[string]string{"kind": "findings"}, Title: "Fix Pull Request Findings", NoPalette: true, NoKeybinding: true},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if uctx.Origin == OriginPage || uctx.Origin == OriginPlugin {
-				// The thread is the user's to pick: a page that asked has the window run it.
-				return Result{}, Failed(pageapi.Errorf(pageapi.Invalid, "from a page, pr.task opens the app's dialog, where the user picks the thread: pass { ask: true }"))
+			a, err := checkPagePRTask(uctx, a)
+			if err != nil {
+				return Result{}, err
 			}
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
@@ -150,8 +155,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			if err := checkPRTaskArgs(a, id != ""); err != nil {
 				return Result{}, err
 			}
-			// --new=false is no new thread: the rule chooses.
-			fresh := a.Bool("new") || slices.ContainsFunc(prTaskNewThreadArgs, func(name string) bool { return name != "new" && a.Given(name) })
+			fresh := prTaskFresh(a)
 			if err := checkPRTaskNoClone(a, task); err != nil {
 				return Result{}, err
 			}
@@ -171,20 +175,20 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 	}
 }
 
-// ViewPRTask is the window's dialog of pr.task, which asks where the task goes, or for ask
-// the question.
+// ViewPRTask is the window's dialog of pr.task, which asks for ask's question.
 const ViewPRTask = "pr.task"
 
-// prTaskDialog is pr.task's dialog. Its params are the pull request, the kind, and the thread of
-// the caller's context, for which the dialog offers the place that pr.get's work names.
+// prTaskDialog is pr.task's dialog, for ask alone: its question. The other kinds have nothing to
+// ask: they go into the thread given, a new thread with new, or where pr.get's work says. Its
+// params are the pull request, the kind, and the thread of the caller's context.
 func prTaskDialog() *AppDialog {
-	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's task", Shows: "thread.list", Guarded: true}
+	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's question", Shows: "thread.list", Guarded: true}
 	dlg.Params = func(_ context.Context, uctx Context, a Args) (map[string]string, error) {
 		if err := notInDialog(a, dlg, append([]string{"thread", "text"}, prTaskNewThreadArgs...)...); err != nil {
 			return nil, err
 		}
-		if a.String("kind") == "" {
-			return nil, InvalidArg("kind", "name the kind of task, which the dialog is for")
+		if a.String("kind") != "ask" {
+			return nil, InvalidArg("kind", "with ask, pr.task asks for the question of ask alone; give the other kinds without ask: into thread, a new thread with new, or neither for where pr.get's work says")
 		}
 		slug, n, err := prTarget(a)
 		if err != nil {
@@ -214,6 +218,12 @@ func checkPRTaskArgs(a Args, toThread bool) error {
 		}
 	}
 	return nil
+}
+
+// prTaskFresh reports a call that starts a thread, wherever the task would go otherwise: new, or
+// another argument that only a new thread uses. --new=false is no new thread: the rule chooses.
+func prTaskFresh(a Args) bool {
+	return a.Bool("new") || slices.ContainsFunc(prTaskNewThreadArgs, func(name string) bool { return name != "new" && a.Given(name) })
 }
 
 // sendPRTask sends the task into thread id as a follow-up message, or, when id's link
@@ -355,6 +365,9 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, uctx Context, a 
 	)
 	if explicit == "" && len(clonesOf(projects, match)) == 0 && turnedOff(a, "clone") {
 		return d.startPRTaskNoProject(ctx, uctx, a, s, n, task, detail)
+	}
+	if explicit == "" && len(clonesOf(projects, match)) == 0 && fromPage(uctx) {
+		return d.pagePRTaskNoClone(ctx, uctx, a, s, n, task, detail)
 	}
 	if explicit == "" && len(clonesOf(projects, match)) == 0 {
 		canon := detail.GetPullRequest().GetRepoSlug()

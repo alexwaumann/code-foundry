@@ -35,15 +35,16 @@ function Name({ id, query }: { id: string; query: string }) {
 /**
  * One thread: its status icon as the sidebar row draws it (a snoozed thread: the snoozed
  * mark, the row dimmed), its name, and its place on the right, muted. No status words, no
- * pull request tags: the icon says the status.
+ * pull request tags: the icon says the status. A pick's reason ("Linked") dims it too, and
+ * is said after the place.
  */
-const ThreadItem = memo(function ThreadItem({ id, snoozed, query }: { id: string; snoozed: boolean; query: string }) {
+const ThreadItem = memo(function ThreadItem({ id, snoozed, query, reason }: { id: string; snoozed: boolean; query: string; reason: string }) {
   return (
     <GotoRow
       icon={snoozed ? <AlarmClock className="size-3.5 shrink-0 text-cf-icon-muted" aria-label="snoozed" data-testid="goto-snoozed" /> : <RowStatusIcon id={id} />}
       label={<Name id={id} query={query} />}
       meta={<Place id={id} />}
-      dimmed={snoozed}
+      dimmed={reason || snoozed}
     />
   );
 });
@@ -70,7 +71,7 @@ export function GotoThread() {
       page="threads"
       items={hits}
       keyOf={(h) => h.candidate.id}
-      renderItem={(h) => <ThreadItem id={h.candidate.id} snoozed={h.candidate.snoozed} query={query} />}
+      renderItem={(h) => <ThreadItem id={h.candidate.id} snoozed={h.candidate.snoozed} query={query} reason={pick?.threadReason?.(h.candidate.id) ?? ""} />}
       onOpen={(h) => {
         if (pick) pickRow(h.candidate.id);
         else openGotoThread(h.candidate.id);
@@ -80,7 +81,7 @@ export function GotoThread() {
       placeholder="Go to a thread…"
       label="Go to a thread"
       empty={query.trim() === "" ? "No threads yet." : "No threads match."}
-      {...(pick && { lead: <PickLead kind="thread" caller={pick.caller} />, enter: "pick" })}
+      {...(pick && { lead: <PickLead kind="thread" caller={pick.caller} purpose={pick.purpose} />, enter: "pick" })}
     />
   );
 }

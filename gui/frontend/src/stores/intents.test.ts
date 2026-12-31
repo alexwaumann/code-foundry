@@ -233,6 +233,16 @@ describe("notify", () => {
     useViewsStore.setState({ themesOpen: false });
   });
 
+  it("a page's button is shown with its toast's id, which notification.toast.close takes down", async () => {
+    const { dismissNotice } = await import("@/lib/notify");
+    applyIntent({ kind: "notify", level: "info", title: "Review request withdrawn", body: "ana on #142", link: "answer:toast-9", linkLabel: "Undo" });
+    const opts = notify.mock.calls[0]?.[0] as Notice & { action: NoticeButton };
+    expect(opts).toMatchObject({ id: "toast-9", action: { label: "Undo" } });
+    expect(opts.onClose).toBeTypeOf("function");
+    applyIntent({ kind: "showView", name: "notification.toast.close", params: { toast: "toast-9" } });
+    expect(dismissNotice).toHaveBeenCalledWith("toast-9");
+  });
+
   it.each(["success", "info", "warning", "error"] as const)("a %s notification is a toast of that level", (level) => {
     applyIntent({ kind: "notify", level, title: "Remembered: Use tabs", body: 'By thread "Fix login".' });
     expect(notify).toHaveBeenCalledWith({ level, title: "Remembered: Use tabs", description: 'By thread "Fix login".' });

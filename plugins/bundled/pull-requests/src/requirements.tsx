@@ -1,15 +1,16 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, ExternalLink, Eye, ShieldAlert } from "@cf/icons";
-import { view, useView } from "@cf/view";
+import { useView } from "@cf/view";
 import { useWork, type Detail } from "./data.js";
 import type { Links } from "./discussion.js";
 import type { EditorProps } from "./common.js";
-import { checkSummary, checkTone, readiness, taskButton } from "./readiness.js";
+import { handOver, TaskButton, usePlaceNames } from "./handOver.js";
+import { checkSummary, checkTone, readiness, routeOf, taskButton, type RowTask } from "./readiness.js";
 
 /** seeded: of a pull request's row while its detail is on its way (seedDetail), drawn without buttons. */
 type Props = Omit<EditorProps, "close"> & { links: Links; seeded?: boolean };
 
-function Runs({ detail, links, fix, seeded }: { detail: Detail; links: Links; fix?: { label: string; run: () => void }; seeded?: boolean }) {
+function Runs({ detail, links, fix, seeded }: { detail: Detail; links: Links; fix?: ReactNode; seeded?: boolean }) {
   const [all, expand] = useState(false);
   const { items: checkRuns, more: checkRunsTruncated } = detail.commit.checks;
   const summary = checkSummary(detail);
@@ -39,7 +40,7 @@ function Runs({ detail, links, fix, seeded }: { detail: Detail; links: Links; fi
       {checkRunsTruncated && <button className="text-link" onClick={links.github}>More checks on GitHub</button>}
     </div>
     <div className="check-actions">
-      {fix && <button className="control" onClick={fix.run}>{fix.label}</button>}
+      {fix}
       {!!total && !seeded && <button className="control" aria-expanded={all} onClick={() => expand(!all)}>
         {all ? "Show less" : "All " + total + (total === 1 ? " check" : " checks")} <ChevronDown />
       </button>}
@@ -53,8 +54,10 @@ export function Requirements({ target, detail, login, actions, writable, links, 
   const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
   // A task's button waits for where the task goes, as the window's does.
   const work = useWork(target);
-  const fix = !seeded && work && rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy ?
-    { label: taskButton("checks", work), run: () => void actions.runAsked("checks", () => view.invoke("pr.task", { ...target, kind: "checks" }, { ask: true })) } : undefined;
+  const name = usePlaceNames(work);
+  const task = (kind: RowTask, disabled: boolean) => work && <TaskButton label={taskButton(kind, work)} places={routeOf(kind, work)?.places ?? []}
+    disabled={disabled} name={name} onRun={place => handOver(target, actions, kind, work, place, name)} />;
+  const fix = !seeded && rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable ? task("checks", !!actions.busy) : undefined;
   return <div className="requirements">
     <Runs detail={detail} links={links} fix={fix} seeded={seeded} />
     {rows.filter(row => row.check !== "rollup").map(row => {
@@ -72,10 +75,7 @@ export function Requirements({ target, detail, login, actions, writable, links, 
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>
         {!seeded && row.link && grants?.includes("url.open") && <button className="control" disabled={!!actions.busy}
           onClick={() => links.external(row.link!)}>Approve on GitHub <ExternalLink /></button>}
-        {!seeded && kind && work && grants?.includes("pr.task") && <button className="control" disabled={!!actions.busy || !writable}
-          onClick={() => void actions.runAsked(kind, () => view.invoke("pr.task", { ...target, kind }, { ask: true }))}>
-          {taskButton(kind, work)}
-        </button>}
+        {!seeded && kind && grants?.includes("pr.task") && task(kind, !!actions.busy || !writable)}
       </section>;
     })}
   </div>;

@@ -287,6 +287,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	}
 	asks := c.Confirm != "" && !o.confirmed && (c.ConfirmIf == nil || c.ConfirmIf(ctx, eff, args))
 	if asks && o.yes == "" {
+		if o.inDialog && c.Dialog != nil && !c.Dialog.Pick {
+			return r.openDialog(ctx, c, eff, args)
+		}
 		ce := c.question(ctx, eff, args)
 		if eff.Unnamed() {
 			if err := c.unnamedConfirm(ce, args); err != nil {

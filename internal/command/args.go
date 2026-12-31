@@ -285,6 +285,16 @@ func (a Args) Words(name string) ([]string, error) {
 	return w, nil
 }
 
+// with is a with name's value v, which the caller did not give (Given stays as it was): for a
+// value that the command decides for a kind of caller.
+func (a Args) with(name string, v any) Args {
+	vals := make(map[string]any, len(a.vals)+1)
+	maps.Copy(vals, a.vals)
+	vals[name] = v
+	a.vals = vals
+	return a
+}
+
 // NewArgs builds Args directly from typed values, for tests of Run funcs.
 func NewArgs(vals map[string]any) Args { return Args{vals: maps.Clone(vals)} }
 

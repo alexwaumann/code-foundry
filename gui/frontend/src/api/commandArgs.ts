@@ -116,9 +116,10 @@ export interface CommandArgNames {
   "notification.act": "action" | "notification";
   "notification.dismiss": "all" | "notification";
   "notification.list": "after" | "all" | "closed" | "notification" | "select" | "watch";
-  "notification.post": "body" | "key" | "level" | "show-at" | "thread" | "time-sensitive" | "title" | "toast";
+  "notification.post": "action" | "body" | "key" | "level" | "show-at" | "thread" | "time-sensitive" | "title" | "toast";
   "notification.seen": "notification";
   "notification.snooze": "notification" | "until";
+  "notification.toast.answer": "answer" | "toast";
   "notification.withdraw": "key";
   "page.check": "path" | "settle" | "shot" | "thread" | "width";
   "page.export": "path" | "replaces" | "to";
@@ -167,11 +168,12 @@ export interface CommandArgNames {
   "pr.merge.pick": never;
   "pr.open": "browser" | "focus" | "number" | "pane" | "repo" | "thread" | "worktree";
   "pr.request-review": "kind" | "login" | "number" | "repo" | "requested";
+  "pr.request-review.pick": never;
   "pr.revert": "number" | "repo";
   "pr.review": "body" | "dialog" | "head" | "number" | "repo" | "verdict" | "window";
   "pr.review.pick": never;
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
-  "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "repo" | "text" | "thread" | "window" | "worktree";
+  "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "reason" | "repo" | "text" | "thread" | "window" | "worktree";
   "project.add": "from" | "path" | "repo";
   "project.delete": "project" | "reason" | "untouched";
   "project.edit": "include-ignored" | "project";
@@ -259,6 +261,7 @@ export interface CommandArgNames {
   "thread.pin": "pinned" | "thread";
   "thread.placement": "branch" | "checkout" | "projects" | "select";
   "thread.pr.link": "dialog" | "linked" | "number" | "repo" | "thread" | "window";
+  "thread.pr.link.pick": never;
   "thread.project.add": "project" | "thread";
   "thread.project.remove": "project" | "thread";
   "thread.read": "after" | "agent" | "before" | "full" | "item" | "kinds" | "limit" | "select" | "thread" | "watch";

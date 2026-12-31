@@ -1,23 +1,9 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from "@cf/icons";
-import { copyText, useView, view } from "@cf/view";
+import { copyText, view } from "@cf/view";
 import { askEnded, ended } from "./feedback.js";
 import { age } from "./model.js";
-import { remember } from "./remembered.js";
-/** What the pages remember of a repository, in every pull request of it, as useSharedPreference
- * would keep it, but within what the surface may keep (remembered.ts). */
-export function useRepositoryPreference(kind, repo, initial) {
-    const shared = useView()?.shared;
-    const slug = repo.toLowerCase();
-    const keptValue = useCallback((values) => values && Object.hasOwn(values, kind + ":" + slug) ? values[kind + ":" + slug] : initial, [initial, kind, slug]);
-    const set = useCallback((next) => {
-        const kept = view.getSnapshot()?.shared ?? {};
-        const value = typeof next === "function" ? next(keptValue(kept)) : next;
-        void view.rememberShared?.(remember(kept, kind, slug, value));
-    }, [kind, keptValue, slug]);
-    return [keptValue(shared), set];
-}
 export function useClock() {
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
@@ -32,11 +18,12 @@ export async function copied(text) {
 }
 /**
  * A toast, as the app's own pages give one (notification.post with toast): for a moment, at the
- * app's own time, and in every window of the app, as the app's commands say what they did.
+ * app's own time, and in every window of the app, as the app's commands say what they did. A
+ * thread gives it the app's Open button, which opens that thread on the user's click.
  */
-export function toast(title, level = "success") {
+export function toast(title, level = "success", more = {}) {
     if (title)
-        void view.invoke("notification.post", { title, level, toast: true });
+        void view.invoke("notification.post", { title, level, toast: true, ...(more.body && { body: more.body }), ...(more.thread && { thread: more.thread }) });
 }
 /**
  * The page's actions, one at a time (`busy` is the one running): what one did, or why it could

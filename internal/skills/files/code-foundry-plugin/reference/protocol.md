@@ -146,7 +146,9 @@ a line in the plugin's log.
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
 | -32005 | `CodeRateLimited` | too fast (notifications, toasts) |
 
-The error of a `data/read` or `data/watch` has the resource's own `code` in its data (`reads.md`).
+The error of a `data/read` or `data/watch` has the resource's own `code` in its data (`reads.md`),
+and so does a `host/invoke` whose command failed with one: `"declined"` when the user closed the
+dialog that the call opened, `"running"` when what the user started there goes on.
 
 A handler returns `pluginsdk.NewError(code, format, ...)` to choose the code; any other
 error is -32603 with its message. A wrapped error keeps the code of the `*pluginsdk.Error`

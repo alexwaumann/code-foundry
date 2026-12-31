@@ -49,9 +49,9 @@ type PullRequestLinkBackend interface {
 // threadPRLink is thread.pr.link: a pull request linked to a thread by hand, like the
 // ones Claude and the daemon link, or with --linked=false taken off it for good. A page
 // names the thread that the user picked in it, after their click, or with ask has them pick
-// one in the app's Link to thread dialog.
+// one in the app's thread pick, as the palette's row does for the pull request in front.
 func threadPRLink(b ThreadBackend) Command {
-	dlg := &AppDialog{View: ViewThreadPRLink, Name: "the Link to thread dialog", Shows: "thread.list", Guarded: true}
+	dlg := &AppDialog{View: ViewThreadPRLink, Name: "the thread pick", Shows: "thread.list", Guarded: true}
 	dlg.Params = func(_ context.Context, _ Context, a Args) (map[string]string, error) {
 		if err := notInDialog(a, dlg, "thread", "linked"); err != nil {
 			return nil, err
@@ -66,11 +66,15 @@ func threadPRLink(b ThreadBackend) Command {
 		Name:        "thread.pr.link",
 		Page:        &PageAction{Changes: []string{"pr.get", "thread.list"}},
 		JSON:        reflect.TypeFor[pageapi.PullRequestLinked](),
-		NoPalette:   true,
 		Title:       "Link Pull Request to Thread",
-		Description: "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
+		Description: "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.",
 		Category:    "Thread",
 		Dialog:      dlg,
+		// The palette's row for the pull request in front, "Link #142 to a Thread": the window
+		// opens the thread pick for it (keys/bindings.ts), as ask does, rather than running the
+		// command on the thread in context. thread.pr.link.pick picks another pull request first.
+		DynamicTitle: linkInFrontTitle,
+		CallWhen:     pullRequestInFront,
 		Args: []ArgSpec{
 			{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`},
 			{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"},
@@ -113,8 +117,18 @@ func threadPRLink(b ThreadBackend) Command {
 	}
 }
 
-// ViewThreadPRLink is the window's Link to thread dialog, which thread.pr.link with ask opens.
+// ViewThreadPRLink is the window's thread pick for a pull request's link, which thread.pr.link
+// with ask opens: Go to Thread as a pick, whose row runs thread.pr.link with that thread.
 const ViewThreadPRLink = "thread.pr.link"
+
+// linkInFrontTitle is the palette row's title of thread.pr.link for the pull request in front,
+// "Link #142 to a Thread"; "" (the command's own title) for none.
+func linkInFrontTitle(c Context) string {
+	if _, n, err := ParsePullRequestRef(c.ActivePullRequest); err == nil {
+		return fmt.Sprintf("Link #%d to a Thread", n)
+	}
+	return ""
+}
 
 // prTarget is the pull request that repo and number name.
 func prTarget(a Args) (slug string, n int, err error) {
@@ -139,7 +153,7 @@ func pageNamesThread(uctx Context, a Args, name string) error {
 		return Failed(pageapi.Errorf(pageapi.Gesture, "%s from a page takes the user's click: a plugin's backend does not call it", name))
 	}
 	if !a.Given("thread") {
-		return InvalidArg("thread", "from a page, pass { ask: true } for the app's dialog, or the thread that the user picked in the page")
+		return InvalidArg("thread", "from a page, pass { ask: true } for the app's thread pick, or the thread that the user picked in the page")
 	}
 	if id := a.String("thread"); len(id) < 3 || !strings.HasPrefix(id, "s-") || strings.ContainsAny(id, " ,\t\r\n") {
 		return InvalidArg("thread", "expected a thread's whole id")

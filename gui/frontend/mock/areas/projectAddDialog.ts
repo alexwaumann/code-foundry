@@ -5,6 +5,7 @@
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { appDialog } from "../appDialogs";
+import { parseGitHubInput } from "../../src/lib/githubRef";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import type { World } from "../world";
@@ -12,6 +13,15 @@ import { findWorkspace, workspaceOut } from "./projectWorkspaces";
 
 /** AddProjectTabs: project.add --from, and the dialog's tab that it opens. */
 export const ADD_PROJECT_TABS: Readonly<Record<string, string>> = { folder: "local", github: "github", new: "new" };
+
+/** project.add with ask and a repository: the GitHub tab on it (commands_project_add.go repoParams). */
+function repoParams(values: Record<string, string | undefined>): Record<string, string> {
+  if (values.from !== undefined && values.from !== "github") throw new CommandError("invalid", `argument "from": a repository is shown on the GitHub tab: leave out from, or pass github`);
+  const repo = values.repo ?? "";
+  const parsed = parseGitHubInput(repo);
+  if (parsed.kind !== "repo") throw new CommandError("invalid", `argument "repo": ${parsed.kind === "error" ? parsed.message : "use owner/repo or https://github.com/owner/repo"}`);
+  return { tab: "github", repo };
+}
 
 /** project.add's answer for a project: the project as project.list has it (areas/projects.ts projectOut). */
 type ProjectOut = (world: World, message: string, id: string) => Promise<InvokeOut>;
@@ -24,10 +34,11 @@ export function addProjectDialog(projectOut: ProjectOut): void {
     shows: "project.list",
     threads: true,
     params: (_world, call, values): Record<string, string> => {
-      // The dialog asks for the folder or the repository: a call that has one needs no ask.
-      for (const n of ["path", "repo"]) {
-        if (values[n] !== undefined && (call.given?.has(n) ?? true)) throw new CommandError("invalid", `argument "${n}": a call with ${n} adds it without the Add Project dialog: leave out ask`);
-      }
+      const given = (n: string) => values[n] !== undefined && (call.given?.has(n) ?? true);
+      // The dialog asks for the folder: a call that has one needs no ask.
+      if (given("path")) throw new CommandError("invalid", `argument "path": a call with path adds it without the Add Project dialog: leave out ask`);
+      // A repository is shown on the GitHub tab, looked up; the clone is the user's click there.
+      if (given("repo")) return repoParams(values);
       const tab = ADD_PROJECT_TABS[values.from ?? ""] ?? "";
       return tab ? { tab } : {};
     },

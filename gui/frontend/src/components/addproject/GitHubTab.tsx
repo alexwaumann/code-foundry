@@ -8,7 +8,7 @@ import { parseGitHubInput } from "@/lib/githubRef";
 import { tildify } from "@/lib/path";
 import { projectsDirFrom } from "@/lib/publish";
 import { cn } from "@/lib/utils";
-import { askedWork, closeAddProject, finishAddProject, noticeAdded, registerFolder, selectAddedProject } from "@/stores/addProject";
+import { askedWork, closeAddProject, finishAddProject, noticeAdded, registerFolder, selectAddedProject, useAddProjectStore } from "@/stores/addProject";
 import { useSettingsStore } from "@/stores/settings";
 
 /** What the tab shows under the input. */
@@ -82,6 +82,15 @@ function ProgressLog({ lines }: { lines: readonly CloneProgressView[] }) {
   );
 }
 
+/** Looks owner/name up on GitHub: its one result, picked, or that there is none; only once the answer is in. */
+async function showLookup(owner: string, name: string, signal: AbortSignal, setView: (v: View) => void, setPicked: (r: GitHubRepoView | null) => void): Promise<void> {
+  const slug = `${owner}/${name}`;
+  const repo = await lookupGitHub(owner, name, undefined, signal);
+  if (signal.aborted) return;
+  setView(repo ? { kind: "results", query: slug, repos: [repo] } : { kind: "message", text: `No repository ${slug} on GitHub, or you cannot see it.` });
+  setPicked(repo);
+}
+
 /**
  * GitHub: one input for an https://github.com URL, owner/repo, or search text. Enter in it looks
  * up an exact repository or searches (up to 20 results); nothing is sent while typing. A click
@@ -90,7 +99,14 @@ function ProgressLog({ lines }: { lines: readonly CloneProgressView[] }) {
  * added as it is.
  */
 export function GitHubTab({ active }: { active: boolean }) {
-  const [text, setText] = useState("");
+  // project.add with a repository opens the tab on it, looked up: Clone stays the user's click.
+  // The tab is keyed by the opening (AddProjectDialog), so this is that opening's repository.
+  const [given] = useState(() => useAddProjectStore.getState().repo);
+  const [givenRepo] = useState(() => {
+    const parsed = parseGitHubInput(given ?? "");
+    return parsed.kind === "repo" ? parsed : null;
+  });
+  const [text, setText] = useState(given ?? "");
   // Where a clone goes before one is picked: the daemon's own projects folder, as in New.
   const projectsDir = useSettingsStore((s) => projectsDirFrom(s.snapshot?.path));
   const inputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +121,7 @@ export function GitHubTab({ active }: { active: boolean }) {
       cancelAnimationFrame(raf);
     };
   }, [active]);
-  const [view, setView] = useState<View>({ kind: "idle" });
+  const [view, setView] = useState<View>(() => (givenRepo ? { kind: "loading", what: `Looking up ${givenRepo.owner}/${givenRepo.name}…` } : { kind: "idle" }));
   const [picked, setPicked] = useState<GitHubRepoView | null>(null);
   const [inputError, setInputError] = useState<string | null>(null);
   const [clone, setClone] = useState<Clone>({ state: "idle" });
@@ -137,12 +153,8 @@ export function GitHubTab({ active }: { active: boolean }) {
     ctl.current = ac;
     try {
       if (parsed.kind === "repo") {
-        const slug = `${parsed.owner}/${parsed.name}`;
-        setView({ kind: "loading", what: `Looking up ${slug}…` });
-        const repo = await lookupGitHub(parsed.owner, parsed.name, undefined, ac.signal);
-        if (ac.signal.aborted) return;
-        setView(repo ? { kind: "results", query: slug, repos: [repo] } : { kind: "message", text: `No repository ${slug} on GitHub, or you cannot see it.` });
-        setPicked(repo);
+        setView({ kind: "loading", what: `Looking up ${parsed.owner}/${parsed.name}…` });
+        await showLookup(parsed.owner, parsed.name, ac.signal, setView, setPicked);
       } else {
         setView({ kind: "loading", what: `Searching GitHub for “${parsed.query}”…` });
         const repos = await searchGitHub(parsed.query, undefined, ac.signal);
@@ -154,6 +166,19 @@ export function GitHubTab({ active }: { active: boolean }) {
       setView({ kind: "message", text: errorMessage(err) });
     }
   };
+
+  // The opening's repository, looked up as the tab shows (its view starts as the lookup).
+  useEffect(() => {
+    if (givenRepo === null) return;
+    const ac = new AbortController();
+    ctl.current = ac;
+    showLookup(givenRepo.owner, givenRepo.name, ac.signal, setView, setPicked).catch((err: unknown) => {
+      if (!isAbort(err) && !ac.signal.aborted) setView({ kind: "message", text: errorMessage(err) });
+    });
+    return () => {
+      ac.abort();
+    };
+  }, [givenRepo]);
 
   const start = async (repo: GitHubRepoView) => {
     cloneCtl.current?.abort();

@@ -2,7 +2,9 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
@@ -15,6 +17,8 @@ const (
 	ViewPullRequestMerge   = "pr.merge"
 	ViewPullRequestReview  = "pr.review"
 	ViewPullRequestComment = "pr.comment"
+	// ViewPullRequestRequestReview is pr.request-review's with ask: the Request a Review dialog.
+	ViewPullRequestRequestReview = "pr.request-review"
 )
 
 // prMergeDialog is pr.merge's dialog in the app (Command.Dialog): the method and the branch's
@@ -39,6 +43,35 @@ var prReviewDialog = &AppDialog{
 var prCommentDialog = &AppDialog{
 	View: ViewPullRequestComment, Name: "the comment dialog", Shows: "pr.get",
 	Params: prDialogParams("body"),
+}
+
+// prRequestReviewDialog is pr.request-review's dialog in the app (Command.Dialog): the user picks
+// who to ask there, several at once, and the dialog asks each with a run of pr.request-review. Its
+// answer is who it asked (dialog.answered --value: their logins, comma-separated), which a call's
+// login is picked in already.
+var prRequestReviewDialog = &AppDialog{
+	View: ViewPullRequestRequestReview, Name: "the Request a Review dialog", Shows: "pr.get",
+	Params: func(ctx context.Context, uctx Context, a Args) (map[string]string, error) {
+		if a.Given("requested") && !a.Bool("requested") {
+			return nil, InvalidArg("requested", "the Request a Review dialog requests reviews: withdraw one without ask")
+		}
+		return prDialogParams("login", "kind")(ctx, uctx, a)
+	},
+	Resolve: reviewsRequested,
+}
+
+// reviewsRequested is the answer of the Request a Review dialog: whom the user asked there.
+func reviewsRequested(_ context.Context, params map[string]string, value string) (Result, error) {
+	var logins []string
+	for l := range strings.SplitSeq(value, ",") {
+		if l = strings.TrimSpace(l); l != "" {
+			logins = append(logins, l)
+		}
+	}
+	if len(logins) == 0 {
+		return Result{}, InvalidArg("value", "the Request a Review dialog answers with the logins it asked, comma-separated")
+	}
+	return Result{Message: fmt.Sprintf("the user requested reviews from %s on #%s in the Request a Review dialog", andList(logins), params["number"])}, nil
 }
 
 // prDialogParams is what a call of pr.merge, pr.review or pr.comment with ask gives its dialog:

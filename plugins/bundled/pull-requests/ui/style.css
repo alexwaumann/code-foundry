@@ -155,11 +155,6 @@ select { max-width: 38%; text-overflow: ellipsis }
 .pr-actions { width: 20rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
 .merge { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
 .merge:hover { filter: brightness(.93) }
-.reviewer-picker { max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); overflow: auto }
-.reviewer-picker [cmdk-list] { max-height: min(320px, calc(var(--radix-popover-content-available-height) - 48px)) }
-.reviewer-picker p { padding: 12px; font-size: 12px }
-.candidate { display: flex; gap: 6px; align-items: center }
-.candidate small { display: block; color: var(--cf-text-muted) }
 .detail-nav { position: sticky; top: 0; z-index: 2; background: var(--cf-surface); padding: 8px 16px; border-bottom: 1px solid var(--cf-divider); gap: 6px }
 .requirement .control {
   border-color: color-mix(in srgb,var(--cf-text) 4%,transparent); background-color: var(--cf-control);
@@ -178,6 +173,9 @@ select { max-width: 38%; text-overflow: ellipsis }
 .metadata .login { color: var(--cf-text) }
 .metadata .avatar { width: 20px; height: 20px }
 .metadata .reviewer .avatar { outline: 1px solid currentColor; outline-offset: 1px }
+/* Withdraw a request: on hover of its row, and when the keyboard reaches it. */
+.metadata .reviewer .withdraw { margin-left: auto; align-self: center; padding: 3px; color: var(--cf-text-muted); opacity: 0 }
+.metadata .reviewer:hover .withdraw, .metadata .reviewer .withdraw:focus-visible { opacity: 1 }
 .metadata .warning .avatar { outline-color: var(--cf-warning) }
 .commits button { display: block; width: 100%; text-align: left; margin-top: 4px }
 .commits button:hover { color: var(--cf-link) }
@@ -190,7 +188,12 @@ select { max-width: 38%; text-overflow: ellipsis }
 .requirement > svg { margin-top: 1px; width: 14px; height: 14px }
 .condition { flex: 1 1 100px; overflow-wrap: anywhere; min-width: 0 }
 .condition p { margin-top: 2px }
-.requirement > .control { align-self: center }
+.requirement > .control, .requirement > .split { align-self: center }
+/* A task's button with the menu of where else it can go: one control, a line between the two. */
+.split { display: inline-flex; flex: none }
+.split > .control:first-child { border-start-end-radius: 0; border-end-end-radius: 0 }
+.split > .control:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; padding-inline: 5px }
+.split > .control:last-child svg { width: 14px; height: 14px }
 .check-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end }
 .check-actions [aria-expanded=true] svg { transform: rotate(180deg) }
 .check { flex-wrap: nowrap; margin-top: 6px; gap: 8px }
@@ -321,8 +324,9 @@ button.commit { width: 100%; text-align: left }
   .detail-nav { position: static }
   .one-file { --bar: 0px }
 }
-/* Link to thread's rows: a long name is cut, and the tick of a thread that links it already is green. */
-.link-threads { width: 16rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
+/* Link to thread's rows, wide enough to read a name (linkThread.tsx lays them over the ⋯ menu in a
+   narrow page): a long name is cut, and a thread that links it already is muted, "Linked" at its end. */
+.link-threads { width: min(280px, calc(100vw - 16px)) }
 .link-threads .thread-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.link-threads [role=menuitem] svg.linked { color: var(--cf-success-text) }
-.link-threads .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.link-threads [data-linked] { color: var(--cf-text-muted) }
+.link-threads .linked { flex: none; padding-left: 12px }

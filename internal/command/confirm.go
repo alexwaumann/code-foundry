@@ -127,7 +127,17 @@ type invokeOptions struct {
 	ask bool
 	// pick: the call has the user pick in the command's picker, and answers with what they picked (Pick).
 	pick bool
+	// inDialog: the caller hands the command's question to the user, and a command with a dialog
+	// of its own asks it there (InDialog).
+	inDialog bool
 }
+
+// InDialog is a caller that hands the command's question to the user (a plugin's host/invoke with
+// confirm "ask"). A command that has a dialog of its own in the app asks it there, filled in with
+// the call, and the call waits for what the user does there, as one with ask does: a merge is asked
+// in the merge dialog wherever it starts, where the user sees what they merge, and the caller hears
+// what came of it. Any other question is the caller's as before (*ConfirmError).
+func InDialog() InvokeOption { return func(o *invokeOptions) { o.inDialog = true } }
 
 // Confirmed marks the call as confirmed by the user, so commands with Confirm run.
 func Confirmed(yes bool) InvokeOption {

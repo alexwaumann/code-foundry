@@ -42,8 +42,6 @@ export interface MergeDialogOpen {
   seq: number;
   /** The caller's ask that waits for this opening; null for none, and once it is answered. */
   asked: AskedDialog | null;
-  /** The palette opened it: it has Pick another (stores/prPick.ts). Never for a caller's ask. */
-  repick: boolean;
 }
 
 interface MergeDialogState {
@@ -76,8 +74,6 @@ export interface MergeAsk {
   deleteBranch?: boolean;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
-  /** The palette opens it: it has Pick another. */
-  repick?: boolean;
 }
 
 /** Opens the merge dialog for pr, with what the caller gives (MergeAsk). An opening that it replaces answers its caller. */
@@ -86,7 +82,7 @@ export function openMergeDialog(pr: PrRef, opts: MergeAsk = {}): void {
   seq += 1;
   const head = opts.head ?? pullRequestDetail(pullRequestKey(pr.slug, pr.number))?.pullRequest.headSha ?? "";
   const asked = opts.asked ?? null;
-  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, deleteBranch: opts.deleteBranch ?? true, seq, asked, repick: asked === null && opts.repick === true }, shown: true, refusal: null });
+  useMergeDialogStore.setState({ open: { pr, head, method: opts.method ?? null, deleteBranch: opts.deleteBranch ?? true, seq, asked }, shown: true, refusal: null });
   // The caller went before the user answered: the dialog closes, and nobody hears it.
   onAskedClose(asked, () => {
     const s = useMergeDialogStore.getState();
@@ -149,12 +145,12 @@ export function setMergeDialogMethod(method: MergeMethodView): void {
 /**
  * The palette's Merge #142: the merge dialog for the pull request in front of the user (the
  * focused tab's, or the thread's one open pull request: stores/context.ts), which the row
- * names, with Pick another. false with none, so that the palette asks for the arguments.
+ * names. false with none, so that the palette asks for the arguments.
  */
 export function presentMerge(): boolean {
   const pr = prRefOf(getUiContext().activePullRequest ?? "");
   if (pr === null) return false;
-  openMergeDialog(pr, { repick: true });
+  openMergeDialog(pr);
   return true;
 }
 

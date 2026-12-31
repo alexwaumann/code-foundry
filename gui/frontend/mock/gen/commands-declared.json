@@ -1214,6 +1214,18 @@
         }
       }
     },
+    "notification.toast.answer": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "answer": {
+          "required": true
+        },
+        "toast": {
+          "required": true
+        }
+      }
+    },
     "notification.withdraw": {
       "noKeybinding": true,
       "args": {
@@ -1781,6 +1793,9 @@
       }
     },
     "pr.request-review": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "login": {
           "required": true
@@ -1792,6 +1807,9 @@
           "required": true
         }
       }
+    },
+    "pr.request-review.pick": {
+      "internal": "window"
     },
     "pr.revert": {
       "confirm": "Open a pull request that reverts #{number} in {repo}?",
@@ -2861,6 +2879,9 @@
       }
     },
     "thread.pr.link": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "dialog": {
           "internal": "window"
@@ -2879,6 +2900,9 @@
           "internal": "window"
         }
       }
+    },
+    "thread.pr.link.pick": {
+      "internal": "window"
     },
     "thread.project.add": {
       "computed": [

@@ -284,12 +284,14 @@ the page went, that work goes on and the call is `running`.
 | --- | --- |
 | `project.add`, also for a new project (`from`) | `ask`: answers with what was added |
 | `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
-| `thread.pr.link`, `pr.task` | `ask`: answers with what the action answers. A page's `pr.task` always asks, and a page's `thread.pr.link` asks or names the thread that the user picked in it |
+| `thread.pr.link` | `ask`: the palette's thread pick (below), whose row links it; answers with what the action answers. A page's call asks, or names the thread that the user picked in it |
+| `pr.task` | `ask`: answers with what the action answers. Its dialog asks for the question of kind `ask` alone: a page hands the other kinds over on its click, with no dialog |
 | `thread.snooze`, `thread.move`, `space.remove` | `ask`: answers with what the action answers. `thread.snooze` asks for a date and a time, so an event, `save` or `snoozed=false` takes none |
 | `worktree.delete`, `worktree.cleanup` | `ask`: answers with what the action answers. The cleanup dialog shows the worktrees that `worktree` picks, else every one that would go; with none to go it does not open, and the call is `unavailable` |
 | `pr.merge`, `pr.review`, `pr.comment` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. The comment dialog does the same for an unsent comment, with Write and Preview, and with `ask` its `body` may be left out. Also opened from the palette for the pull request in front |
 | `pr.auto-merge` | None: the merge dialog turns it on, as Merge when ready, and turning it off asks nothing |
-| `pr.request-review`, `action.run` | None: a list to choose from, in a view or a menu |
+| `pr.request-review` | `ask`: the Request a Review dialog, where the user picks several people and teams (`org/team`) and asks them at once; a call's `login` is picked already. It answers with whom the user asked. Withdrawing a request asks nothing, and with `ask` is refused. Also opened from the palette for the pull request in front |
+| `action.run` | None: a list to choose from, in a view or a menu |
 
 A new thread has the composer for this (`composer.open`), which waits for nobody.
 
@@ -301,24 +303,34 @@ may pick as may ask, a thread not: it reads the list itself. A user who has the 
 the caller hears `too-many`. The pick waits as long as the user takes, and is Guarded: when the page goes or changes, the
 picker closes and the caller is told nothing of a pick. It leaves no trace in the user's own use of the page: no recent file, no query
 kept. The window's own pick (stores/gotoPick.ts `pickPullRequest`) opens Go to Pull Request with sections and dimmed rows
-that say why, for the palette's Merge and Review.
+that say why, for the palette's Merge and Review; `pickThread` opens Go to Thread, ranked as ever, for a link.
 
 **Picking a pull request in the palette (settled).** To merge or review, the user has to be sure which pull request it is.
 
 - With a pull request or its diff in front, or in a thread with exactly one open linked pull request, `pr.merge`'s row names it:
   "Merge #142" and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another, and is there with
-  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review and comment have the
-  same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142", `pr.comment.pick`).
+  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review, comment, asking for a
+  review and a link to a thread have the same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142",
+  `pr.comment.pick`; `pr.request-review` as "Request a Review on #142", `pr.request-review.pick`; `thread.pr.link` as "Link
+  #142 to a Thread", `thread.pr.link.pick`).
+- A link is two picks and no dialog: the pull request, when none is in front, then Go to Thread, its chip saying "Link #142 to
+  a thread". Every thread is there, the space on screen's first, as Go to Thread ranks them. One that links the pull request
+  already is dimmed with "Linked"; picking it changes nothing and a toast says so. `thread.pr.link` with `ask` opens the same
+  thread pick. The page's own ⋯ menu lists only the threads with a tab in the space on screen.
 - The pick is `pr.goto`'s list of the open pull requests, its chip saying what it is for ("Merge a pull request"), in groups. A
   pull request is in the first group that fits, a group with none has no title, and outside a thread there is no thread group.
   For a merge: "This thread's", "Ready to merge", then "Other open pull requests". For a review: "Waiting for your review", "This
   thread's", then "Other open pull requests". For a comment: "This thread's", "Other open pull requests", then "Merged and
-  closed", which has only those that the list has already: a comment goes on any of them. Those that cannot be merged or reviewed now are dimmed with the reason, and stay
+  closed", which has only those that the list has already: a comment goes on any of them. For a review request: "This
+  thread's", then "Other open pull requests". Those that cannot be merged or reviewed now are dimmed with the reason, and stay
   pickable: a merge's blocker in the Pull Requests page's words ("Draft", "Conflicts", "Behind base", "CI failing", ...), the
   user's own for a review ("Yours: comment only"). The reason takes the place of the row's status, which it often repeats.
-- The dialog shows the number, title, repository and branches, and one that the palette opened has "Pick another", which goes
-  back to the pick; a caller's ask has none. One that is not ready says what is missing, and offers to merge when it is ready or
-  to open it. A review names the commit it is for, and opens the diff.
+- The dialog names the pull request in three lines: what it does ("Merge pull request"), the repository and number, and the
+  pull request's title. To pick another the user closes it and picks again. One that is not ready says what is missing, in the
+  warning colour, and offers to merge when it is ready or to open it. A review names the commit it is for under its text.
+- A plugin's `pr.merge` without its yes (host/invoke with confirm `ask`) opens the merge dialog in place of a plain question, with
+  what the call gave filled in, and waits for the user as `ask` does: the plugin hears the merge's result, or `declined`. A merge
+  has one dialog wherever it starts, and the user sees there what they merge.
 
 **A plugin's own dialog.** `Dialog` of the page library (pagelib/dialog.tsx) shows over the whole window, with the plugin's own
 React content in it and the page's state at hand. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that
@@ -458,7 +470,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | --- | --- | --- | --- |
 | What a pull request needs from the user | Closed: each pull request in `pr.list` and `pr.get` has its `status` and the user's `needs`, and every place reads them. The window and the preview plugin show them all. The bell picks fewer on purpose, because it interrupts: no draft, no row not read yet, a conflict only when GitHub says the branch conflicts, changes only until the author pushes, and no review that a review thread took | `pr.list` and `pr.get` say it | the pull request views |
 | Whether it can merge, and why not | Closed: `pr.get`'s `merging` says what blocks a merge (`blocker`) and why (`reason`), or that GitHub has not said yet (`unknown`), which refuses nothing. `pr.merge` holds every caller to that rule. The window and the preview plugin read it; their rows still show GitHub's facts, such as a conflict on a draft | `pr.get` says it, and `pr.merge` holds to the same rule | the pull request views |
-| Which thread gets a task | Closed: `pr.get`'s `work` says where each kind of task goes for who asks, and the other places it can go; `pr.task` without `thread` or `new` hands it there, by the same rule. A thread's own agent never gets its task back. The window's menus, a page's task dialog and the preview plugin's buttons read it | The daemon chooses, for every caller | the pull request views |
+| Which thread gets a task | Closed: `pr.get`'s `work` says where each kind of task goes for who asks, and the other places it can go; `pr.task` without `thread` or `new` hands it there, by the same rule. A thread's own agent never gets its task back. The pull request page's task buttons and their menus read it | The daemon chooses, for every caller | the pull request views |
 | A diff is read in two ways | Closed: `diff.get` lists the files of both, with their totals, and both it and `diff.file` can be followed | `diff.get` and `diff.file` for both | the diff view |
 | Unsaved text | Closed: the daemon holds it in memory, and asks before it is lost | The daemon holds it in memory, and asks before it is lost | the file view |
 | A thread's request to edit a file | Closed: the daemon tells the thread that it was saved | The daemon does | the file view |

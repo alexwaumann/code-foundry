@@ -4,7 +4,7 @@ import { threadFocus } from "@/lib/inSidebar";
 import { heldFor } from "./composerStaged";
 import { runCommandForResult } from "./commands";
 import { getUiContext } from "./context";
-import { notifyLinkAction, showingPage } from "./notifyLinks";
+import { answeredToast, notifyLinkAction, showingPage } from "./notifyLinks";
 import { usePluginsStore } from "./plugins";
 import { showAgentRun, showAgentRunWhenSelected } from "./subagentView";
 import { showThreadItem } from "./itemReveal";
@@ -93,12 +93,15 @@ export function applyIntent(intent: UiIntentView): void {
       // A link it carries ("settings:memory") is a button on the toast; a second one goes before it.
       const open = intent.link ? notifyLinkAction(intent.link) : null;
       const second = intent.secondaryLink ? notifyLinkAction(intent.secondaryLink) : null;
+      // A page's own button: its caller hears whether it was pressed, and its id takes it down.
+      const answered = intent.link ? answeredToast(intent.link) : null;
       const opts =
         intent.body || open || second
           ? {
               ...(intent.body ? { description: intent.body } : {}),
               ...(open ? { action: { label: intent.linkLabel ?? "Open", onClick: open } } : {}),
               ...(second ? { cancel: { label: intent.secondaryLinkLabel ?? "Open", onClick: second } } : {}),
+              ...(answered ?? {}),
             }
           : undefined;
       const title = intent.title || intent.body;

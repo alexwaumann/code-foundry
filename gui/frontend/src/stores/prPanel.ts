@@ -1,13 +1,10 @@
 /**
  * What the app does for a pull request around the page that draws it: open its tab, copy its
- * link, link it to a thread. Actions are registry commands; components call these, never RPCs.
+ * link. Actions are registry commands; components call these, never RPCs.
  */
 import { notify } from "@/lib/notify";
 import { copyText } from "@/lib/clipboard";
 import { pullRequestTab, type PrRef } from "@/surfaces/pullrequestTarget";
-import { askedArgs } from "./askedDialog";
-import { runCommand, runCommandForResult } from "./commands";
-import type { AskedRun } from "./prThreadDialog";
 import { findTab, openTab, type Tab, type TabTarget } from "@/shell/host";
 
 /**
@@ -27,13 +24,6 @@ export function panelPullRequestTab(ref: PrRef, target: TabTarget): Tab {
 
 export function pullRequestUrl(ref: PrRef): string {
   return `https://github.com/${ref.slug}/pull/${String(ref.number)}`;
-}
-
-/** Menu → Link to this thread: thread.pr.link (a manual link). `run`: the Link to thread dialog's, which answers its caller. */
-export async function linkPullRequestToThread(threadId: string, ref: PrRef, run?: AskedRun): Promise<boolean> {
-  const args = { thread: threadId, repo: ref.slug, number: String(ref.number) };
-  if (!run) return runCommand("thread.pr.link", args);
-  return await runCommandForResult("thread.pr.link", { ...args, ...askedArgs(run.asked) }, { ctx: run.ctx, ...(run.onError && { onError: run.onError }) }) !== null;
 }
 
 /** Menu → Copy link (and shift+cmd+c in the panel). */

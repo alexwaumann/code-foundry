@@ -48,7 +48,11 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   `pluginsdk.ConfirmAsk` hands it to the GUI, which shows the command's own confirm
   dialog; the call answers at once, with `res.Asked` set (`Windows` is how many app windows are
   open), and fails as without `Confirm` when no window is open. Learn the outcome by watching what the command
-  changes (`reads.md`): a "no" changes nothing.
+  changes (`reads.md`): a "no" changes nothing. A command with a dialog of its own in the app
+  (`pr.merge`'s merge dialog, where the user sees what they merge and may change the method) asks
+  there instead, filled in with your arguments, and the call waits for the user: it answers with
+  the command's result as if it ran, or fails with `data.code` `"declined"` when they closed the
+  dialog (`protocol.md`). The dialog closes when your plugin stops.
   `pluginsdk.ConfirmYes` answers it, as the CLI's `--yes` does, and the command runs at once.
 - **When to say yes**: the user took a clear step for exactly this already, such as your
   button that says "Merge now", or told the plugin not to ask. Otherwise use `ConfirmAsk`, so

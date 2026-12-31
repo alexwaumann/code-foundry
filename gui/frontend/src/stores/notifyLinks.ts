@@ -3,11 +3,23 @@
  * registry, not a switch: a new kind is one entry. A link this window does not know gets no
  * button.
  */
+import { runCommandForResult } from "./commands";
+import { openThread } from "./openThread";
 import { undoFromLink } from "./themeCards";
 import { editTheme } from "./themePicker";
 import { openSettingsPage, useViewsStore } from "./views";
 
 const kinds: Readonly<Record<string, (target: string) => void>> = {
+  // "answer:<toast>": the button of a page's toast (notification.post with action), whose post
+  // waits to hear that it was pressed.
+  answer: (toast) => {
+    pressed.add(toast);
+    answerToast(toast, "pressed");
+  },
+  // "thread:<id>": that thread (a toast about a thread a page started or handed a task).
+  thread: (id) => {
+    openThread(id);
+  },
   // "settings:memory": that Settings page.
   settings: (page) => {
     openSettingsPage(page);
@@ -22,6 +34,30 @@ const kinds: Readonly<Record<string, (target: string) => void>> = {
     undoFromLink(target);
   },
 };
+
+/** The toasts whose button this window pressed: their close that follows answers nothing more. */
+const pressed = new Set<string>();
+
+function answerToast(toast: string, answer: "pressed" | "closed"): void {
+  // A post that stopped waiting (another window's press, its caller gone) is no error.
+  void runCommandForResult("notification.toast.answer", { toast, answer }, { quiet: true, expected: () => true });
+}
+
+/**
+ * A toast whose caller waits on its button ("answer:<toast>"): the id it is shown with, which
+ * notification.toast.close takes down, and its close without a press, which the caller hears.
+ */
+export function answeredToast(link: string): { id: string; onClose: () => void } | null {
+  if (!link.startsWith("answer:")) return null;
+  const id = link.slice("answer:".length);
+  if (!id) return null;
+  return {
+    id,
+    onClose: () => {
+      if (!pressed.delete(id)) answerToast(id, "closed");
+    },
+  };
+}
 
 /**
  * Whether this window shows a page (UiIntent.Notify.unless_showing): a toast about a change

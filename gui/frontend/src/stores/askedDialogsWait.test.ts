@@ -24,7 +24,7 @@ it.each([
   ["the action editor", () => { useActionDialogStore.setState({ editor: { given: {} } as never }); }, () => { useActionDialogStore.setState({ editor: null }); }],
   ["Snooze", () => { useSnoozeDialogStore.setState({ open: true }); }, () => { useSnoozeDialogStore.setState({ open: false }); }],
   ["Remove Space", () => { useRemoveSpaceDialogStore.setState({ spaceId: "sp-1" }); }, () => { useRemoveSpaceDialogStore.setState({ spaceId: "" }); }],
-  ["a pull request's thread dialog", () => { usePrThreadDialogStore.setState({ intent: { kind: "link" } as never }); }, () => { usePrThreadDialogStore.setState({ intent: null }); }],
+  ["a pull request's thread dialog", () => { usePrThreadDialogStore.setState({ intent: { kind: "ask" } as never }); }, () => { usePrThreadDialogStore.setState({ intent: null }); }],
 ])("a page's guarded question waits while %s is open", async (_name, open, close) => {
   open();
   void requestConfirm({ title: "Change", message: "one", confirmLabel: "Change", guarded: true });

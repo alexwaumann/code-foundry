@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import type { Check, Checks, WorkPlace, Mergeable, MergeBlocker, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
-import { allowedMethods, checkSummary, checkTone, optionalChecks, readiness, stands, taskButton } from "../src/readiness";
+import { allowedMethods, checkSummary, checkTone, optionalChecks, placeLabel, readiness, routeOf, stands, taskButton, taskTitle } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: MergeMethod[] = ["rebase", "squash"];
@@ -181,4 +181,19 @@ it("names where a task goes as the app's work says, for the tab's thread", () =>
   expect(taskButton("review", work(here, fresh))).toBe("Review in new thread");
   expect(taskButton("review", work(fresh, { threadId: "s-2" }))).toBe("Re-review in same thread");
   expect(taskButton("review", work(fresh, { threadId: "s-2", opens: true }))).toBe("Open thread");
+});
+
+it("says what a task does, where it goes, and the places of its menu", () => {
+  expect(taskTitle("checks", 145)).toBe("Fix the checks of #145");
+  expect(taskTitle("explain", 145)).toBe("Explain #145");
+  const fix = { goes: {}, places: [{ threadId: "s-1", asks: true }, {}] }, review = { goes: { threadId: "s-2", opens: true }, places: [{ threadId: "s-2", opens: true }] };
+  const work = { fix, review };
+  expect(routeOf("conflicts", work)).toBe(fix);
+  expect(routeOf("review", work)).toBe(review);
+  // Explain and findings start a thread of their own: no place to choose.
+  expect(routeOf("explain", work)).toBeUndefined();
+  expect(routeOf("findings", work)).toBeUndefined();
+  const name = (id: string) => ({ "s-2": "Fix resize race" })[id] ?? id;
+  expect([...fix.places, ...review.places].map(p => placeLabel(p, name))).toEqual(["In this thread", "In a new thread", "Open “Fix resize race”"]);
+  expect(placeLabel({ threadId: "s-2" }, name)).toBe("In “Fix resize race”");
 });

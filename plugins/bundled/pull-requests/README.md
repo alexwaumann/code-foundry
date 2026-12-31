@@ -36,11 +36,12 @@ comment for each pull request too, so Escape loses nothing. Use the
 microphone to dictate at the caret in a dialog. A failed start keeps the question
 available for retry while the dialog remains open.
 
-Use **+** under **Reviewers** to search by name, request a team
-by entering `org/team`, withdraw a pending request or ask again. The
-picker keeps the eight most recent reviewers per repository. When what it
-remembers grows past what a plugin may keep, the reviewers of the
-repositories used longest ago go first.
+Use **+** under **Reviewers** to open the app's Request a Review dialog
+(`pr.request-review` with `ask`): find people by name, a team as
+`org/team`, and ask several at once. The **×** beside a pending request,
+shown on hover and on keyboard focus, withdraws it at once; the toast that
+says so has **Undo** (`notification.post` with `action`), which asks them
+again.
 
 Overview lists check results and merge requirements. Expand **All checks**
 for individual runs. Use **⋯** to convert to draft or close. Depending on your access and the current state,
@@ -52,10 +53,13 @@ GitHub's requirements pass, as the pull request allows by then. The tab follows 
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**
-lists them, with a tick beside those linked already. The status rows can
-also offer an agent task for a specific issue or a read-only review.
-Code Foundry collects questions and destinations and checks the request
-when you confirm.
+lists them, "Linked" beside those linked already. The palette's **Link #142 to a
+Thread** lists every thread instead. Explain and Fix findings start a thread
+at once; Ask takes your question in the app's dialog. The status rows offer
+an agent task for a specific issue or a read-only review: the button hands
+it over at once, and the arrow beside it picks another thread. A toast says
+where the task went, with Open. For a repository that is not a project yet,
+Add Project opens first, and the task goes on once you have added it.
 
 **Diff** opens the changes in the app's diff tab. Select a review location
 to open its file there, with its line marked unless the thread is outdated.

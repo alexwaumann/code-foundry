@@ -209,6 +209,9 @@ func TestPullRequestInFront(t *testing.T) {
 		{name: "review, nothing in front", command: "pr.review", ctx: command.Context{Window: true}, title: "Review Pull Request"},
 		{name: "review, a pull request in front", command: "pr.review", ctx: command.Context{Window: true, ActivePullRequest: "o/r#142"},
 			title: "Review #142 “Fix the race in the session store when two windows write wr…”", available: true},
+		{name: "a review request, nothing in front", command: "pr.request-review", ctx: command.Context{Window: true}, title: "Request a Review"},
+		{name: "a review request, a pull request in front", command: "pr.request-review", ctx: command.Context{Window: true, ActivePullRequest: "o/r#7"},
+			title: "Request a Review on #7", available: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -55,7 +55,7 @@ test("Comment on #139 from its page: Preview keeps the text, the cursor and undo
   await page.getByTestId("pr-comment-dialog-preview").click();
   await expect(page.getByTestId("pr-comment-dialog-preview")).toBeFocused();
   // A page's request arms its answer once the keys have rested (useArmed).
-  await expect(page.getByTestId("pr-comment-dialog-confirm")).toBeEnabled();
+  await expect(page.getByTestId("pr-comment-dialog-confirm")).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Meta+Enter");
   await expect(dialog(page)).toHaveCount(0);
   await expect(page.locator("[data-sonner-toast]", { hasText: "Commented on #139" })).toBeVisible();

@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestPullRequestTask(t *testing.T) {
@@ -68,7 +69,9 @@ func TestPullRequestTask(t *testing.T) {
 		wantExit        int
 		wantErr         error
 		wantCode        connect.Code
-		wantErrMsg      string
+		// wantPage is a page's error code (errCode), with wantErrMsg in the error.
+		wantPage   pageapi.ErrorCode
+		wantErrMsg string
 	}{
 		{name: "checks: the head branch's worktree is reused, refreshed, with its state",
 			args:         args("o/r", "checks", "model", "claude-haiku-5-5[1m]", "effort", "low"),
@@ -662,6 +665,44 @@ func TestPullRequestTask(t *testing.T) {
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "effort is for a new thread"},
 		{name: "focus and thread together", args: args("o/r", "review", "thread", "s-lead0000001", "focus", "false"),
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "focus is for a new thread"},
+		// A page's call (commands_prtask_page.go): the click hands the task over, the page stays.
+		{name: "page: a new thread starts unfocused, the page says where it went",
+			args:       args("o/r", "checks", "new", "true"),
+			uctx:       command.Context{Origin: command.OriginPlugin, AfterClick: true},
+			setup:      addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it"}),
+			wantReq:    []any{detail("o/r", true), list},
+			wantThread: []any{command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/fix-it"}},
+			wantPrompt: "Fix the failing checks on PR `o/r#7`",
+			wantMsg:    "Started thread s1 for PR #7",
+			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix-it"}},
+		{name: "page: explain starts unfocused too",
+			args:       args("o/r", "explain"),
+			uctx:       command.Context{Origin: command.OriginPage, AfterClick: true},
+			wantThread: []any{command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/src/r"}},
+			wantPrompt: "Explain this pull request.",
+			wantMsg:    "Started thread s1 for PR #7",
+			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/src/r"}},
+		{name: "page: no click, no task", args: args("o/r", "checks", "new", "true"),
+			uctx: command.Context{Origin: command.OriginPlugin}, wantReq: []any{},
+			wantPage: pageapi.Gesture, wantErrMsg: "takes the user's click"},
+		{name: "page: a thread by the end of its id is refused", args: args("o/r", "checks", "thread", "lead0000001"),
+			uctx: command.Context{Origin: command.OriginPlugin, AfterClick: true}, wantReq: []any{},
+			wantErr: command.ErrInvalidArgs, wantErrMsg: "a thread's whole id"},
+		{name: "page: a task that pushes clones nothing, and says how to add the project",
+			args:     args("a/b", "checks", "new", "true"),
+			uctx:     command.Context{Origin: command.OriginPlugin, AfterClick: true},
+			wantReq:  []any{detail("a/b", true), list},
+			wantPage: pageapi.Failed, wantErrMsg: "project.add with ask, from github, repo a/b"},
+		{name: "page: a review of a repository that no project is a clone of starts with no project",
+			args:         args("a/b", "review", "new", "true"),
+			uctx:         command.Context{Origin: command.OriginPlugin, AfterClick: true},
+			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
+			wantReq:      []any{detail("a/b", false), list},
+			wantThread:   []any{command.CreateThreadParams{NoProject: true}, review("s1", "a/b", "beef01")},
+			wantPrompt:   "Review PR `a/b#7`",
+			wantInPrompt: []string{"There is no checkout of the repository here; do not clone it."},
+			wantMsg:      "Started thread s1 for PR #7 with no project (no project is a clone of a/b)",
+			wantJSON:     command.PRTaskResult{ThreadID: "s1", ReviewHeadSHA: "beef01"}},
 		{name: "an unknown kind", args: args("o/r", "rebase"), wantReq: []any{}, wantErr: command.ErrInvalidArgs},
 		{name: "a bad number", args: map[string]string{"repo": "o/r", "number": "0", "kind": "checks"},
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs},
@@ -747,6 +788,10 @@ func TestPullRequestTask(t *testing.T) {
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) || !strings.Contains(err.Error(), tt.wantErrMsg) {
 					t.Fatalf("err = %v, want %v containing %q", err, tt.wantErr, tt.wantErrMsg)
+				}
+			case tt.wantPage != "":
+				if errCode(err) != tt.wantPage || !strings.Contains(err.Error(), tt.wantErrMsg) {
+					t.Fatalf("err = %v, want %s containing %q", err, tt.wantPage, tt.wantErrMsg)
 				}
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {

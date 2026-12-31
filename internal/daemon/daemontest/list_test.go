@@ -28,12 +28,12 @@ var nothing = map[reason]string{
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.open composer.stage composer.take
 		file.goto
-		mcp.open page.find page.find.next page.find.previous
+		mcp.open notification.toast.answer page.find page.find.next page.find.previous
 		pane.fullscreen
-		plugin.open pr.comment.pick pr.dashboard.open pr.goto pr.merge.pick pr.review.pick
+		plugin.open pr.comment.pick pr.dashboard.open pr.goto pr.merge.pick pr.request-review.pick pr.review.pick
 		terminal.cycle terminal.open
 		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
-		thread.goto thread.info thread.next thread.open
+		thread.goto thread.info thread.next thread.open thread.pr.link.pick
 		project.open
 		thread.space.move
 		app.open palette.open usage.open

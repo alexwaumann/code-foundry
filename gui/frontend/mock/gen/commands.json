@@ -3573,6 +3573,33 @@
       "watch": true
     },
     {
+      "name": "notification.toast.answer",
+      "title": "Notifications: Answer Toast",
+      "description": "Say that a toast's button was pressed, or that the toast went without a press, to the post that waits for it.",
+      "category": "Notifications",
+      "args": [
+        {
+          "name": "toast",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The toast, as its link names it"
+        },
+        {
+          "name": "answer",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "What became of it",
+          "enumValues": [
+            "pressed",
+            "closed"
+          ]
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "notification.dismiss",
       "title": "Notifications: Dismiss",
       "description": "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.",
@@ -3709,7 +3736,7 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "The thread it asks the user to look at (or a unique suffix of 4+ characters)",
+          "description": "The thread it asks the user to look at; on a toast, the thread its Open button opens, on the user's click (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -3726,6 +3753,11 @@
           "name": "toast",
           "type": "ARG_TYPE_BOOL",
           "description": "Only show it for a moment in the app's windows, and not in the bell"
+        },
+        {
+          "name": "action",
+          "type": "ARG_TYPE_STRING",
+          "description": "With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does"
         }
       ],
       "noPalette": true,
@@ -4727,7 +4759,7 @@
     {
       "name": "project.add",
       "title": "Add Project",
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added; with --repo too, the GitHub tab shows that repository, and the clone waits for the user's click there. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
       "category": "Project",
       "args": [
         {
@@ -4739,7 +4771,7 @@
         {
           "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo"
+          "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo; with ask, the one the dialog's GitHub tab shows"
         },
         {
           "name": "from",
@@ -5486,7 +5518,7 @@
     {
       "name": "pr.task",
       "title": "Hand Pull Request Task to Thread",
-      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
       "category": "Pull Request",
       "args": [
         {
@@ -5575,6 +5607,11 @@
           "description": "Clone the repository when no project is a clone of it (default); false, for review only: start the thread with no project then"
         },
         {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        },
+        {
           "name": "dialog",
           "type": "ARG_TYPE_STRING",
           "description": "The app's dialog that runs it: the ShowView's id",
@@ -5595,7 +5632,7 @@
             "kind": "ask"
           },
           "title": "Ask About Pull Request",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
@@ -5606,7 +5643,7 @@
             "kind": "explain"
           },
           "title": "Explain Pull Request",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
@@ -5617,13 +5654,22 @@
             "kind": "findings"
           },
           "title": "Fix Pull Request Findings",
-          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened).",
+          "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project.",
           "category": "Pull Request",
           "available": true,
           "noPalette": true
         }
       ],
+      "answersForUser": true,
       "dialog": true
+    },
+    {
+      "name": "thread.pr.link.pick",
+      "title": "Link Pull Request to Thread…",
+      "description": "Pick a pull request, then the thread to link it to, the threads of the space on screen first.",
+      "category": "Pull Request",
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "pr.reviewers",
@@ -5921,8 +5967,8 @@
     },
     {
       "name": "pr.request-review",
-      "title": "Request Review",
-      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
+      "title": "Request a Review",
+      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false); with ask, the app's Request a Review dialog, where the user picks who.",
       "category": "Pull Request",
       "args": [
         {
@@ -5943,7 +5989,7 @@
           "name": "login",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "User login, or a team as \"org/team\" (or its slug)",
+          "description": "User login, or a team as \"org/team\" (or its slug); with ask, one the dialog has picked already",
           "positional": true
         },
         {
@@ -5963,7 +6009,15 @@
           "defaultValue": "true"
         }
       ],
-      "noPalette": true
+      "dialog": true
+    },
+    {
+      "name": "pr.request-review.pick",
+      "title": "Request a Review…",
+      "description": "Pick an open pull request, this thread's first, and open the Request a Review dialog for it.",
+      "category": "Pull Request",
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "pr.revert",
@@ -8107,7 +8161,7 @@
     {
       "name": "thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.",
       "category": "Thread",
       "args": [
         {
@@ -8150,7 +8204,6 @@
           "internal": true
         }
       ],
-      "noPalette": true,
       "dialog": true
     },
     {

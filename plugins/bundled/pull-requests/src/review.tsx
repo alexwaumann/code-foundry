@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
-import { useDetail, useRow } from "./data.js";
+import { useDetail, useRow, useWork } from "./data.js";
+import { handOver } from "./handOver.js";
 import { missingText, seedDetail, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
@@ -12,7 +13,7 @@ import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
 import { askEnded, handedComment, handedReview, reviewAccess, verdicts } from "./feedback.js";
-import { ReviewerPicker } from "./reviewers.js";
+import { RequestReview, Withdraw } from "./reviewers.js";
 import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
 import { Loading, Seeded } from "./seed.js";
@@ -30,7 +31,7 @@ function useLate(on: boolean, ms: number) {
   return on && late;
 }
 
-function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable, missing }: {
+function Description({ detail, prTarget, actions, allowWrites, manage, withdraw, links, now, login, writable, missing }: {
   login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean; missing?: Missing;
 } & MetadataProps) {
   // Ticks not yet in the description; dropped when the description changes, which may also
@@ -45,7 +46,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
   const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
   const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
-    <Metadata detail={detail} manage={manage} links={links} now={now} />
+    <Metadata detail={detail} manage={manage} withdraw={withdraw} links={links} now={now} />
     <section className="body">
       <Requirements detail={detail} target={prTarget} links={links} login={login} actions={actions} writable={writable} />
       <h2 className="text-heading"><button className="disclosure" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
@@ -65,7 +66,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
   </div>;
 }
 
-/** The kinds of pr.task that start a thread of their own; the app asks for ask's question. */
+/** The kinds of pr.task that start a thread of their own: at once, but ask, whose question the app's dialog asks. */
 const threadActions = [["ask", "Ask a question"], ["explain", "Explain this PR"], ["findings", "Fix findings"]] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
@@ -75,6 +76,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const viewer = useResource("pr.list", snapshot?.reads.includes("pr.list") ? { relation: "authored" } : null, { select: ["authenticated", "error", "account.login"] });
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.error ? viewer.data.account?.login ?? "" : "";
   const available = snapshot?.commands.includes("pr.task") ? threadActions : [];
+  const work = useWork(prTarget);
   const [tab, setTab] = useDraft<"overview" | "activity">("tab", "overview");
   // A tab of an older version may have kept "files": the changes are the app's diff tab now.
   const section = tab === "activity" ? "activity" : "overview";
@@ -134,7 +136,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),
-    reviewers: snapshot?.commands.includes("pr.request-review") && snapshot.reads.includes("pr.reviewers"),
+    reviewers: snapshot?.commands.includes("pr.request-review"),
   };
   // A task is a line of the description, and whether it can merge depends on the conversations.
   const complete = fresh && !missing;
@@ -164,7 +166,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const menu = (secondary: ReactNode, close: () => void) => <>
     {!!available.length && <Label>Start a thread</Label>}
     {available.map(([kind, label]) => <Item key={kind} disabled={!!busy || (kind === "findings" && !fresh)}
-      onSelect={() => void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true }))}>
+      onSelect={() => kind === "ask" ? void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })) :
+        handOver(prTarget, actions, kind, work)}>
       <Content title={label} />
     </Item>)}
     {!!available.length && <Separator />}
@@ -247,8 +250,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       {section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
         <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
         <Description detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
-          manage={access?.request && granted.reviewers && <ReviewerPicker key={login}
-            detail={d} target={prTarget} login={login} writable={writable} actions={actions} />} />}
+          manage={access?.request && granted.reviewers && <RequestReview target={prTarget} writable={writable} actions={actions} />}
+          withdraw={access?.request && granted.reviewers ? (r) => <Withdraw reviewer={r} target={prTarget} writable={writable} actions={actions} /> : undefined} />}
     </>}
   </div>;
 }

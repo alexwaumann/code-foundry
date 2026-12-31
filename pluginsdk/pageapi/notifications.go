@@ -110,6 +110,7 @@ type NotificationPosted struct {
 	Notification *Notification           `json:"notification,omitempty" doc:"Left out when nothing was posted."`
 	Reason       string                  `json:"reason,omitempty" doc:"Why nothing was posted: on-screen, a post about a thread that is on screen where the user looks."`
 	Windows      *int                    `json:"windows,omitempty" doc:"With toast: the app windows that showed it. 0: nobody saw it."`
+	Action       *string                 `json:"action,omitempty" doc:"With action: pressed when the user pressed the toast's button, closed when it went without a press or nobody saw it."`
 }
 
 // NotificationsDismissed is notification.dismiss's result.

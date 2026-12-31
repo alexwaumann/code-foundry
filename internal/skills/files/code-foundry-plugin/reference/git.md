@@ -135,7 +135,8 @@ user's work, or speaks for them, asks first in the app's dialog: `project.remove
 give filled in, and the user fills in the rest: `project.add` (the Add Project dialog, on the tab
 `from` names), `workspace.new` (the New Workspace dialog), `project.publish` (the publish dialog),
 `action.add` and `action.edit` (the action editor), `thread.snooze` (a date and a time),
-`thread.move` (where the thread works) and `space.remove`. Only from a click or key in your page, and
+`thread.move` (where the thread works), `space.remove` and `pr.request-review` (the Request a Review
+dialog, where the user picks several; the login may be left out). Only from a click or key in your page, and
 not with `yes`. The call waits for the user, up to 10 minutes, and resolves with what the action
 resolves with: for `project.add` the project, or a `workspace` they made from a folder of
 repositories. Closed, it is `declined`; if the app could not show it, `unavailable`, with why. If the user started the work and it outlasts the call,

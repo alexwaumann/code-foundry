@@ -2912,7 +2912,7 @@ declare module "@cf/view" {
           },
           NotificationsDismissed | null
       ];
-      /** Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it. The result waits for the page's watches of notification.list. */
+      /** Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it. A call may take up to a minute. The result waits for the page's watches of notification.list. */
       "notification.post": [
           {
               /** The title, one line of at most 120 characters (several words need no quotes) */
@@ -2923,7 +2923,7 @@ declare module "@cf/view" {
               level?: NotificationPostLevel;
               /** Identifies it: post the key again to update it, notification withdraw to take it back */
               key?: string;
-              /** The thread it asks the user to look at (or a unique suffix of 4+ characters) */
+              /** The thread it asks the user to look at; on a toast, the thread its Open button opens, on the user's click (or a unique suffix of 4+ characters) */
               thread?: string;
               /** Sort it first and count it in the Dock badge */
               timeSensitive?: boolean;
@@ -2931,6 +2931,8 @@ declare module "@cf/view" {
               showAt?: string;
               /** Only show it for a moment in the app's windows, and not in the bell */
               toast?: boolean;
+              /** With toast: the words of one button on it (at most 24 characters, such as Undo). The call waits until the user presses it or the toast goes, at most a minute, and says which (action: pressed or closed); the button goes when the caller does */
+              action?: string;
           },
           NotificationPosted | null
       ];
@@ -3259,7 +3261,7 @@ declare module "@cf/view" {
           },
           ReviewOutcome | null
       ];
-      /** Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). The result waits for the page's watches of mcp.list, pr.get, thread.list, thread.read. */
+      /** Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send. With new a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree. Without either they go where pr.get's work says, and a review that a thread already has of this head is not sent again: the answer names that thread (opened). A page's call clones nothing: a review starts with no project then, and a task that pushes is refused until the repository is a project. The result waits for the page's watches of mcp.list, pr.get, thread.list, thread.read. */
       "pr.task": [
           {
               /** GitHub repository, "owner/name" */
@@ -3268,15 +3270,19 @@ declare module "@cf/view" {
               number: number;
               /** ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base) */
               kind: PRTaskKind;
+              /** Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters) */
+              thread?: string;
+              /** Start a thread for it, wherever it would go otherwise; worktree, model, effort, focus and clone do too. Without thread or new it goes where pr.get's work says: into the thread that asks when that links the pull request (never an agent's own), to the review thread for a review, else to a new thread */
+              new?: boolean;
           },
           PullRequestTaskResult | null
       ];
-      /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With ask it opens the Add Project dialog in the app, on the tab that from names, waits until the user adds something there, and answers with what was added. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
+      /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With ask it opens the Add Project dialog in the app, on the tab that from names, waits until the user adds something there, and answers with what was added; with repo too, the GitHub tab shows that repository, and the clone waits for the user's click there. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
       "project.add": [
           {
               /** Project folder to add without the dialog (a git repository or any folder under home) */
               path?: string;
-              /** A repository to clone and add: owner/repo or https://github.com/owner/repo */
+              /** A repository to clone and add: owner/repo or https://github.com/owner/repo; with ask, the one the dialog's GitHub tab shows */
               repo?: string;
               /** With ask: the Add Project dialog's tab to open on, a folder on this Mac, a repository on GitHub, or a new project */
               from?: ProjectAddFrom;
@@ -3947,7 +3953,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app. The result waits for the page's watches of pr.get, thread.list. */
+      /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick. The result waits for the page's watches of pr.get, thread.list. */
       "thread.pr.link": [
           {
               /** GitHub repository, "owner/name" */
@@ -5993,6 +5999,8 @@ declare module "@cf/view" {
       reason?: string;
       /** With toast: the app windows that showed it. 0: nobody saw it. */
       windows?: number;
+      /** With action: pressed when the user pressed the toast's button, closed when it went without a press or nobody saw it. */
+      action?: string;
   }
   /**
    * NotificationPostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its

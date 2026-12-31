@@ -10,7 +10,7 @@
  * the send's end answers it. Registered with registerOwnDialog, so that a page's guarded question
  * waits for it.
  *
- * The draft outlives the dialog: Cancel, Escape, Open diff, Pick another and a refusal keep the
+ * The draft outlives the dialog: Cancel, Escape and a refusal keep the
  * text for the next open; only a posted one clears it, and only while the draft is still what was
  * sent. A refusal stays until the next try or until the pull request changes (reviewFacts). Closed
  * while its text is sent, the dialog lets it run, and a refusal that nothing shows then is toasted.
@@ -43,8 +43,6 @@ export interface PrTextDialogOpen {
   seq: number;
   /** The caller's ask that waits for this opening; null for none, and once it is answered. */
   asked: AskedDialog | null;
-  /** The palette opened it: it has Pick another (stores/prPick.ts). Never for a caller's ask. */
-  repick: boolean;
 }
 
 export interface PrTextDialogState<D extends PrTextDraft> {
@@ -68,8 +66,6 @@ export interface PrTextAsk<D extends PrTextDraft> {
   fill?: Partial<D>;
   /** The caller's ask that waits for the dialog. */
   asked?: AskedDialog | null;
-  /** The palette opens it: it has Pick another. */
-  repick?: boolean;
 }
 
 /** What one of the dialogs is: its command, and what it sends and says. */
@@ -112,8 +108,8 @@ export interface PrTextDialog<D extends PrTextDraft> {
   confirm: (sent: D, head: string, facts: string) => Promise<void>;
   /**
    * The palette's row: the dialog for the pull request in front of the user (the focused tab's, or
-   * the thread's one open pull request: stores/context.ts), which the row names, with Pick another.
-   * false with none, so that the palette asks for the arguments.
+   * the thread's one open pull request: stores/context.ts), which the row names. false with none,
+   * so that the palette asks for the arguments.
    */
   present: () => boolean;
   /** The command with ask (its ShowView): the dialog for the pull request that the call names, with what it gave filled in. */
@@ -172,7 +168,7 @@ export function createPrTextDialog<D extends PrTextDraft>(spec: PrTextDialogSpec
     const head = opts.head ?? pullRequestDetail(key)?.pullRequest.headSha ?? "";
     const asked = opts.asked ?? null;
     useStore.setState((s) => ({
-      open: { pr, head, seq, asked, repick: asked === null && opts.repick === true },
+      open: { pr, head, seq, asked },
       shown: true,
       refusal: null,
       drafts: { ...s.drafts, [key]: spec.fill(s.drafts[key] ?? spec.empty, opts.fill ?? {}) },
@@ -257,7 +253,7 @@ export function createPrTextDialog<D extends PrTextDraft>(spec: PrTextDialogSpec
     present: () => {
       const pr = prRefOf(getUiContext().activePullRequest ?? "");
       if (pr === null) return false;
-      open(pr, { repick: true });
+      open(pr);
       return true;
     },
     presentAsked: (params) => {

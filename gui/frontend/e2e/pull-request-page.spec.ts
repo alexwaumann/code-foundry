@@ -140,7 +140,7 @@ test("cmd+w in a pull request's page closes its tab, then in the Pull Requests p
   await expect(tabIn(page, "p-1", "t-prs")).toHaveCount(0);
 });
 
-test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay inside the page, and the review dialog fits the window", async ({ page }) => {
+test("at 280px nothing overflows, the ⋯ menu stays inside the page, and the app's dialogs it opens fit the window", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145, 280);
   expect(await problems(frame)).toEqual([]);
   const insidePage = (selector: string) => frame.locator(selector).last().evaluate((el) => {
@@ -154,23 +154,36 @@ test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay insi
   await page.keyboard.press("Escape");
   await expect(frame.getByRole("menu")).toHaveCount(0);
 
-  await frame.getByRole("button", { name: "Manage reviewers" }).click();
-  await expect(frame.getByRole("dialog")).toBeVisible();
-  expect(await insidePage('[role="dialog"]')).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(frame.getByRole("dialog")).toHaveCount(0);
-
-  // The review dialog is the app's, over the window.
-  await frame.getByRole("button", { name: "Review", exact: true }).click();
+  // Request a Review and the review dialog are the app's, over the window.
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  const fits = await dialog.evaluate((el) => {
-    const b = el.getBoundingClientRect();
-    return b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
-  });
-  expect(fits).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  for (const name of ["Request a review", "Review"]) {
+    await frame.getByRole("button", { name, exact: true }).click();
+    await expect(dialog).toBeVisible();
+    const fits = await dialog.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
+    });
+    expect(fits, name).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("a requested reviewer's ×, shown on hover, withdraws at once; the app's toast's Undo, the page's own button, asks them again", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  const row = frame.locator(".metadata .reviewer").filter({ hasText: "teammate-ana" });
+  const withdraw = row.getByRole("button", { name: "Withdraw the review request for teammate-ana" });
+  await expect(withdraw).toHaveCSS("opacity", "0");
+  await row.hover();
+  await expect(withdraw).toHaveCSS("opacity", "1");
+  await withdraw.click();
+  await expect(withdraw).toHaveCount(0);
+  const withdrawn = toast(page, "Review request withdrawn");
+  await expect(withdrawn).toContainText("teammate-ana on #145");
+  await withdrawn.getByRole("button", { name: "Undo" }).click();
+  await expect(withdrawn).toHaveCount(0);
+  await expect(withdraw).toHaveCount(1);
+  expect((await invocations()).filter((i) => i.name === "pr.request-review").map((i) => i.args.requested ?? "true")).toEqual(["false", "true"]);
 });
 
 test("long conversations and timelines draw only what is near the window, and reach their ends", async ({ page }) => {
@@ -267,20 +280,19 @@ test("a refresh that fails says so and keeps the pull request as its last known 
   await expect(refresh).not.toContainText("failed");
 });
 
-test("Explain this PR starts a thread and selects it; the pull request's tab stays where it was", async ({ page }) => {
+test("Explain this PR starts a thread at once: the page stays, and the toast's Open opens the thread", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145);
   await frame.getByRole("button", { name: "Pull request actions" }).click();
   await frame.getByRole("menuitem", { name: /Explain this PR/ }).click();
-  // A page's thread action is confirmed in the app's dialog, its answer armed after a pause.
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Explain this pull request");
-  await dialog.getByRole("button", { name: "Start thread" }).click();
-  const selected = page.locator('[data-row-kind="thread"][aria-selected="true"]');
-  await expect(selected).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
-  const id = String(await selected.getAttribute("data-row-key")).slice(2);
-  await expect(page.locator(`[data-testid="thread-pane"][data-thread-id="${id}"]`)).toBeVisible();
-  await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
-  await expect((await pageIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
+  const started = toast(page, "Started “Explain #145”");
+  await expect(started).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await invoked("pr.task")).args).toEqual({ repo: SLUG, number: "145", kind: "explain" });
+  // No thread was selected: the pull request's page is still where the user is.
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveCount(0);
+  await expect(frame.locator(".review-header h1")).toContainText("resize race");
+  await started.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
 });
 
 /** Pull request #145 in PR_PANE beside a pane whose tabs are the threads `ids`, in that order: its page drawn. */
@@ -304,12 +316,19 @@ async function linkRowsByKeyboard(page: Page, frame: FrameLocator): Promise<Loca
   return frame.locator(".link-threads").getByRole("menuitem");
 }
 
-test("Link to thread lists the space's threads in tab order, ticks those that link it, and links one from the keyboard", async ({ page }) => {
+test("Link to thread lists the space's threads in tab order, says Linked on those that link it, and links one from the keyboard", async ({ page }) => {
   const frame = await openPrBesideThreads(page, ["s-3", "s-1", "s-5"]);
   const rows = await linkRowsByKeyboard(page, frame);
   await expect(rows).toHaveText([/^Fix resize race/, /^Refactor sidebar tree/, /^Write thread docs/]);
   await expect(rows.first()).toBeFocused();
-  // s-3 works on #145's branch, so it links it already: ticked, and Enter there does nothing.
+  // Wide enough to read a name in a page too narrow for it beside the menu: it lies over the
+  // menu, inside the page, rather than squeezed into the room beside it.
+  const box = await frame.locator(".link-threads").evaluate((el) => {
+    const r = el.getBoundingClientRect(), menu = document.querySelector(".pr-actions")?.getBoundingClientRect();
+    return { width: Math.round(r.width), inside: r.left >= 0 && r.right <= innerWidth, over: !!menu && r.left < menu.right && r.right > menu.left, roomBeside: !!menu && Math.max(menu.left, innerWidth - menu.right) >= 288 };
+  });
+  expect(box).toEqual({ width: 280, inside: true, over: true, roomBeside: false });
+  // s-3 works on #145's branch, so it links it already: "Linked", and Enter there does nothing.
   await expect(rows.first()).toContainText("Linked");
   await expect(rows.first()).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Enter");
@@ -356,19 +375,22 @@ test("Link to thread with no thread open in the space says so and opens nothing"
   await expect(frame.locator(".link-threads")).toHaveCount(0);
 });
 
-test("a readiness task's dialog opens with the place its button names chosen", async ({ page }) => {
+test("a readiness task's button hands it over at once, and its menu to another thread", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145);
-  // The page's words and the window's choice both come from pr.get's work for the page's thread.
-  const button = frame.locator(".requirements button.control").first();
-  await expect(button).toHaveText("Fix in new thread");
+  // The page's words come from pr.get's work for the page's thread: no thread asks, so a new one.
+  const card = frame.locator(".requirement", { hasText: "checks failing" });
+  const button = card.getByRole("button", { name: "Fix in new thread" });
+  await expect(button).toBeVisible();
+  await card.getByRole("button", { name: "Choose where it goes" }).click();
+  const menu = frame.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText(["In “Fix resize race”", "In a new thread"]);
+  await menu.getByRole("menuitem", { name: "In “Fix resize race”" }).click();
+  await expect(toast(page, "Sent “Fix the checks of #145”")).toContainText("To “Fix resize race”.");
+  expect((await invoked("pr.task")).args).toEqual({ repo: SLUG, number: "145", kind: "checks", thread: "s-3" });
   await button.click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Fix the failing checks");
-  await expect(dialog.getByRole("radio", { name: "In a new thread" })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: "In Fix resize race" })).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Start thread" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
+  await expect(toast(page, "Started “Fix the checks of #145”")).toBeVisible();
+  expect((await invoked("pr.task")).args).toEqual({ repo: SLUG, number: "145", kind: "checks" });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("#142 merges from its page after one question, and the dashboard moves it to recently merged", async ({ page }) => {

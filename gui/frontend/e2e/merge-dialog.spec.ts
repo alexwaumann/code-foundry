@@ -5,9 +5,10 @@ import { openPrPageBeside, prRef } from "./prPages";
 /**
  * The app's merge dialog from the palette's Merge #N, only what needs the whole app: the window
  * says which pull request is in front, the daemon titles the row for it, and real keys reach the
- * dialog. The Enter that picked the row, pressed again at once, merges nothing; once the confirm
- * is on, Enter merges. What the dialog says of each pull request, its refusals and a push while
- * it is open are vitest (components/pr/MergeDialog.test.tsx, lib/pr/merge.test.ts).
+ * dialog. The Enter that picked the row, held down, merges nothing; once the confirm is on,
+ * cmd+Enter merges. What the dialog says of each pull request, its refusals and a push while it is
+ * open are vitest (components/pr/MergeDialog.test.tsx, lib/pr/merge.test.ts); the frame's keys are
+ * components/ui/dialog.test.tsx.
  */
 
 const palette = (page: Page) => page.getByTestId("palette");
@@ -37,10 +38,11 @@ async function mergeFromPalette(page: Page, n: number, title: RegExp, release = 
   return frame;
 }
 
-test("Merge #142 from the palette: the Enter that picked it, held down, merges nothing; once on, Enter merges and the page says merged", async ({ page }) => {
+test("Merge #142 from the palette: the Enter that picked it, held down, merges nothing; once on, cmd+Enter merges and the page says merged", async ({ page }) => {
   const frame = await mergeFromPalette(page, 142, /^Merge #142 “.+”/, false);
-  await expect(confirm(page)).toBeFocused();
-  // Held down, it repeats on the confirm, which stays off while a key is down.
+  // No field to type in: the dialog has the keyboard, and no button does.
+  await expect(dialog(page)).toBeFocused();
+  // Held down, it repeats on the dialog, whose confirm stays off while a key is down.
   await page.keyboard.down("Enter");
   await page.keyboard.down("Enter");
   await expect(dialog(page)).toBeVisible();
@@ -48,7 +50,7 @@ test("Merge #142 from the palette: the Enter that picked it, held down, merges n
   expect(await merges()).toEqual([]);
   await page.keyboard.up("Enter");
   await expect(confirm(page)).not.toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Meta+Enter");
   await expect(dialog(page)).toHaveCount(0);
   const inv = await invoked("pr.merge");
   expect(inv.args).toMatchObject({ number: "142", method: "squash", "delete-branch": "true" });
@@ -64,7 +66,7 @@ test("Merge #162 (behind) from the palette: the daemon's reason, and Merge when 
   await expect(page.getByTestId("pr-merge-dialog-reason")).toHaveText(/^Behind main/);
   await expect(confirm(page)).toHaveText("Merge when ready");
   await expect(confirm(page)).not.toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Meta+Enter");
   await expect(dialog(page)).toHaveCount(0);
   const inv = await invoked("pr.merge");
   expect(inv.args).toMatchObject({ number: "162", auto: "true", "delete-branch": "false" });

@@ -5011,6 +5011,12 @@
           "type": "number",
           "optional": true,
           "empty": true
+        },
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "empty": true
         }
       ]
     },

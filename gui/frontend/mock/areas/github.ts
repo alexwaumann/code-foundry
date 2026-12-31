@@ -79,6 +79,12 @@ function autoMergeConfirm(a: Args): string {
   return `Turn on auto-merge for #${a.number ?? ""} in ${a.repo ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
 }
 
+/** linkInFrontTitle (commands_thread_prlink.go): thread.pr.link's row for the pull request in front, "" for none. */
+function linkInFrontTitle(ctx: UiContext | undefined): string {
+  const m = /^\s*([^\s#]+\/[^\s#]+)#(\d+)\s*$/.exec(ctx?.activePullRequest ?? "");
+  return m ? `Link #${String(Number(m[2]))} to a Thread` : "";
+}
+
 /** inFrontTitle (commands_pr_merge.go): "Merge #142 “title”" for the pull request in front; "" for none. */
 function inFrontTitle(ctx: UiContext | undefined, verbWord: string, titleOf: (slug: string, n: number) => string): string {
   const m = /^\s*([^\s#]+\/[^\s#]+)#(\d+)\s*$/.exec(ctx?.activePullRequest ?? "");
@@ -114,6 +120,28 @@ appDialog("pr.merge", { view: "pr.merge", name: "the merge dialog", shows: "pr.g
 appDialog("pr.review", { view: "pr.review", name: "the review dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["head", "verdict", "body"]) });
 appDialog("pr.comment", { view: "pr.comment", name: "the comment dialog", shows: "pr.get", params: (_w, c, a) => prDialogParams(c, a, ["body"]) });
 
+/** andList (asks.go): "a", "a and b", "a, b and c". */
+const andList = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`);
+
+/**
+ * prRequestReviewDialog (commands_pr_dialogs.go): the Request a Review dialog, where the user picks
+ * several and the dialog asks each with a run of its own; it answers with whom it asked.
+ */
+appDialog("pr.request-review", {
+  view: "pr.request-review",
+  name: "the Request a Review dialog",
+  shows: "pr.get",
+  params: (_w, c, a) => {
+    if (givenArg(c, "requested") && a.requested === "false") throw new CommandError("invalid", 'argument "requested": the Request a Review dialog requests reviews: withdraw one without ask');
+    return prDialogParams(c, a, ["login", "kind"]);
+  },
+  resolve: (_w, value, params) => {
+    const logins = value.split(",").map((l) => l.trim()).filter((l) => l !== "");
+    if (logins.length === 0) throw new CommandError("invalid", 'argument "value": the Request a Review dialog answers with the logins it asked, comma-separated');
+    return Promise.resolve({ message: `the user requested reviews from ${andList(logins)} on #${params.number ?? ""} in the Request a Review dialog`, resultJson: "" });
+  },
+});
+
 const wait = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
 export const commands: AreaCommands = (world) => {
@@ -142,8 +170,9 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: "", resultJson: toJsonString(GetBranchesPullRequestsResponseSchema, create(GetBranchesPullRequestsResponseSchema, res)) });
       },
     }),
-    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge, review or comment on.
-    ...["pr.merge.pick", "pr.review.pick", "pr.comment.pick"].map((name) =>
+    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge, review, comment on, ask a
+    // review for or link to a thread.
+    ...["pr.merge.pick", "pr.review.pick", "pr.comment.pick", "pr.request-review.pick", "thread.pr.link.pick"].map((name) =>
       verb(name, { run: (ctx) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx) }),
     ),
     verb("pr.merge", {
@@ -195,6 +224,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.request-review", {
+      // pullRequestInFront and inFrontTitle (commands_pr.go): the palette row asks for reviews on the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: (ctx) => inFrontTitle(ctx, "Request a Review on", (slug, n) => d.knownTitle(slug, n)),
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const login = (a.login ?? "").trim();
@@ -279,6 +311,9 @@ export const commands: AreaCommands = (world) => {
     verb("pr.get", { run: (ctx, a) => prGet(world, a, ctx) }),
     verb("pr.list", { run: (_ctx, a) => prList(world, a) }),
     verb("thread.pr.link", {
+      // pullRequestInFront and linkInFrontTitle (commands_thread_prlink.go): the palette row links the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: linkInFrontTitle,
       run: (ctx, a) => {
         pageNamesThread(ctx, a, "thread.pr.link");
         const id = a.thread ?? "";
@@ -314,17 +349,17 @@ export const commands: AreaCommands = (world) => {
 export function pageNamesThread(ctx: UiContext | undefined, a: Record<string, string>, name: string): void {
   if (ctx?.origin !== CallOrigin.PAGE && ctx?.origin !== CallOrigin.PLUGIN) return;
   if (!afterClick(ctx)) throw new CommandError("unavailable", `${name} from a page takes the user's click: a plugin's backend does not call it`, true, { why: "gesture" });
-  if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's dialog, or the thread that the user picked in the page`);
+  if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's thread pick, or the thread that the user picked in the page`);
   const id = a.thread ?? "";
   if (id.length < 3 || !/^s-[^,\s]+$/.test(id)) throw new CommandError("invalid", `argument "thread": expected a thread's whole id`);
 }
 
-/** thread.pr.link's Link to thread dialog, which a call with ask opens (Guarded: a page asks). */
+/** thread.pr.link's thread pick, which a call with ask opens (Guarded: a page asks). */
 appDialog("thread.pr.link", {
-  view: "thread.pr.link", name: "the Link to thread dialog", shows: "thread.list", guarded: true,
+  view: "thread.pr.link", name: "the thread pick", shows: "thread.list", guarded: true,
   params: (_w, c, a) => {
     for (const name of ["thread", "linked"]) {
-      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the Link to thread dialog does not ask for ${name}: give it without ask`);
+      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the thread pick does not ask for ${name}: give it without ask`);
     }
     const [repo, n] = checkPullRequestArgs(a);
     return { repo: repo.trim(), number: String(n) };

@@ -51,7 +51,8 @@ when they differ, or **new** when nothing does it today.
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
   section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
   `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
-  `worktree.delete`, `worktree.cleanup`, `thread.pr.link`, `pr.task`, `pr.merge`, `pr.review` and `pr.comment`.
+  `worktree.delete`, `worktree.cleanup`, `thread.pr.link`, `pr.task` (for the question of its kind `ask`), `pr.merge`, `pr.review` and
+  `pr.comment`.
 - `pick`, on an action that the app has a picker for (`pick` in `command.list`: `thread.goto`, `file.goto` and `pr.goto`),
   answers with what the user picked there, or `declined`, and opens nothing: `{thread: {id, name}}`,
   `{pullRequest: {repo, number, title}}`, `{file: {path, worktree}}`. A file is picked in the checkouts of the page's thread.
@@ -101,7 +102,7 @@ What the app is for.
 | `thread.project.add` | **project**, thread | Add a project to a thread (in worktree mode a worktree on its branch). |  |
 | `thread.project.remove` | **project**, thread | Remove a project (not the cwd's) from a thread; its checkout stays. |  |
 | `thread.space.move` | **space**, thread (several) | Move a thread to another space with its linked tabs in its space. |  |
-| `thread.pr.link` | thread, *pr*, linked | Link a pull request to a thread: the one named, or with `ask` one that the user picks in the app's dialog. A page names only a thread that the user picked in it, or asks. `linked=false` takes it off, and it stays off; a page cannot. | `pr.thread.link` |
+| `thread.pr.link` | thread, *pr*, linked | Link a pull request to a thread: the one named, or with `ask` one that the user picks in the palette's Go to Thread. A page names only a thread that the user picked in it, or asks. `linked=false` takes it off, and it stays off; a page cannot. | `pr.thread.link` |
 | `thread.artifact.link` | thread, **artifact**, linked | Link an artifact to a thread by hand, the same way. It links itself when the thread attaches, edits or opens it, or the user tags it. | **new** |
 | `thread.visual.add` | **html**, title, thread | Add a visual to a reply. | `view.visual` |
 | `thread.archive` | thread (several), archived, descendants-of, include-root | Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. |  |
@@ -165,7 +166,7 @@ Projects, their checkouts, and what is in them.
 | `project.list` ᴿ | project | Projects, with their default branch, remotes, and what GitHub has of their repository (`activity`). A repository that is no project's is not in it. | `project.get`, `repo.activity` |
 | `project.open` | project, worktree (with its project), workspace, pane, focus | Open the Projects page, at a project, one of its worktrees, or a workspace. | `ui.focus.project`, `view.projects` |
 | `project.new` | **name** | Start an empty project. | `project.create` |
-| `project.add` | path or repo, from | Add a folder, or clone a repository first. With `ask`, the user adds one in the Add Project dialog, on the tab that `from` names. | `project.clone` |
+| `project.add` | path or repo, from | Add a folder, or clone a repository first. With `ask`, the user adds one in the Add Project dialog, on the tab that `from` names; with `repo` too, its GitHub tab shows that repository and the clone is the user's click. | `project.clone` |
 | `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. With `ask`, the user picks the owner and the visibility in the app's publish dialog. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
@@ -176,8 +177,9 @@ Projects, their checkouts, and what is in them.
 there: the window in front shows it, and the call answers with what the user added, the project as `project.list` has it
 or a `workspace` as `workspace.list` has it (a folder of repositories), or `declined` when they closed it. A clone may
 take longer than the call lives: the call then ends as `running`, the dialog goes on, and `project.list` shows the
-project once it is added. A window that closes or reloads ends the call as `unavailable`. Without `ask` and without a
-folder or a repository, the call is refused.
+project once it is added. A window that closes or reloads ends the call as `unavailable`. With `repo`, the dialog opens
+on its GitHub tab with that repository looked up, for a page that needs it as a project (it clones nothing itself);
+`path` with `ask` is refused. Without `ask` and without a folder or a repository, the call is refused.
 
 ### workspace
 
@@ -306,7 +308,7 @@ Pull requests.
 | `pr.open` | *pr* or worktree, browser, thread, pane, focus | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show`, and `pr.open` (now `browser`) |
 | `pr.dashboard.open` | pane, focus | Open the pull requests dashboard. | `view.pullrequests` |
 | `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
-| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A page always asks (`ask`), and the user picks the thread in the app's dialog. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
+| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, thread, new, worktree, clone, model, effort, focus | Give an agent something to do about a pull request: where `pr.get`'s `work` says, unless `thread` or `new` chooses. A page hands it over on the user's click, with no dialog: into `thread` (a whole id), a new thread with `new`, or neither, and gives nothing of how a thread runs; a thread it starts is not focused, so the page says where the task went. It clones nothing: a review of a repository that no project is a clone of starts with no project, and a task that needs a checkout is refused until the user adds the repository (`project.add` with `ask`). With `ask`, the app's dialog asks for the question of kind `ask`. A review a thread has of this head already is not sent again: that thread is the answer (`opened`). | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
 | `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
 | `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. It refuses what `pr.get` says blocks the merge; what GitHub has not said yet, GitHub decides. With `ask`, the merge dialog. |  |
 | `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |
@@ -494,7 +496,7 @@ The app itself.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `notification.list` ᴿ | notification, closed, after, all | The bell's notifications: those it shows, and those that are snoozed or wait for their time. | `notification.get` |
-| `notification.post` | **title**, body, level, key, thread, time-sensitive, show-at, toast | Tell the user something: in the bell, or with `toast` only for a moment. | `ui.notify`, `thread.look` |
+| `notification.post` | **title**, body, level, key, thread, time-sensitive, show-at, toast, action | Tell the user something: in the bell, or with `toast` only for a moment. A toast's `thread` gives it the app's Open button, which opens that thread when the user clicks it. A toast's `action` is the caller's own button instead (such as Undo): the call waits until the user presses it or the toast goes, at most a minute, and answers `action: pressed` or `closed`, to that caller alone; the button goes when the caller does. | `ui.notify`, `thread.look` |
 | `notification.dismiss` | notification (several) or all | Dismiss a notification. | `notification.clear` |
 | `notification.snooze` | **notification**, **until** | Hide a notification until a time, when it comes back to the bell as if it had just arrived. |  |
 | `notification.withdraw` | **key** | Take back a notification notification post put up with a key, once what it says no longer holds. |  |

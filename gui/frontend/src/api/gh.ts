@@ -18,6 +18,7 @@ import {
   PullRequestStatus,
   ReviewDecision,
   ReviewReason,
+  ReviewerKind,
   type ActivityStats,
   type CheckRollup,
   type CheckRun,
@@ -27,6 +28,7 @@ import {
   type PullRequest,
   type PullRequestComment,
   type PullRequestDetail,
+  type ReviewerCandidate,
 } from "@/gen/codefoundry/v1/gh_pb";
 import { GetBranchesPullRequestsResponseSchema } from "@/gen/codefoundry/v1/gh_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -843,6 +845,36 @@ export async function getPullRequestDetail(
 }
 
 const NOT_FOUND_PREFIX = "not found: ";
+
+export type ReviewerKindView = "user" | "team";
+
+/** Somebody who may be asked for a review (ListReviewerCandidates). */
+export interface ReviewerCandidateView {
+  kind: ReviewerKindView;
+  /** User login, or "org/team". */
+  login: string;
+  name: string;
+  /** A review request is pending. */
+  isRequested: boolean;
+}
+
+export interface ReviewerCandidatesView {
+  /** The pending requests, then (for a query) GitHub's matches; the author is left out. */
+  candidates: ReviewerCandidateView[];
+  /** More people match than are here. */
+  more: boolean;
+}
+
+function toReviewerCandidateView(c: ReviewerCandidate): ReviewerCandidateView {
+  return { kind: c.kind === ReviewerKind.TEAM ? "team" : "user", login: c.login, name: c.name, isRequested: c.isRequested };
+}
+
+/** ListReviewerCandidates: an empty query lists only the pending requests; else GitHub matches login and name. */
+export async function listReviewerCandidates(repoSlug: string, number: number, query: string, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<ReviewerCandidatesView> {
+  const c = await conn.client(GhService);
+  const r = await c.listReviewerCandidates({ repoSlug, number, query }, { signal });
+  return { candidates: r.candidates.map(toReviewerCandidateView), more: r.more };
+}
 
 /**
  * The thread id in pr.task's result JSON (threadId: the thread it started or sent to); null

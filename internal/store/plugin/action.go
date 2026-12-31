@@ -420,6 +420,9 @@ type actionCaller struct {
 	ask bool
 	// pick: the page has the user pick in the command's picker (command.Pick).
 	pick bool
+	// inDialog: the plugin hands the command's question to the user (confirm "ask"), which a
+	// command with a dialog of its own asks there (command.InDialog).
+	inDialog bool
 	// reask: a yes that no longer covers what the command would ask now is a new question, and
 	// not the command's refusal. Only the page acts of CommandService.Invoke ask again; the
 	// window's older ways of a page's act take the refusal.
