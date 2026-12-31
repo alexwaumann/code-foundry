@@ -273,7 +273,7 @@ stopped, so its question closed."); when the caller gave up itself, as the user'
 user closed, it says nothing. A user's yes long after the question still runs only what it asked about: the action checks
 what its yes was bound to again, and asks again when that changed.
 
-A page's `ask` of `thread.pr.link` or `pr.task` is checked again at the user's answer: when the page's trust, its document or
+A page's `ask` of `thread.pr.link` is checked again at the user's answer: when the page's trust, its document or
 mounted version or its thread has changed, or the page has gone, nothing runs and the call is `unavailable`. When the page
 goes first, its call hears `unavailable` at once, the window's place is free for the next call, and the dialog closes with
 a toast ("cleanup-plan.html closed, so its question closed."; "... changed, ..." when it changed). An answer after the daemon
@@ -285,7 +285,6 @@ the page went, that work goes on and the call is `running`.
 | `project.add`, also for a new project (`from`) | `ask`: answers with what was added |
 | `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
 | `thread.pr.link` | `ask`: the palette's thread pick (below), whose row links it; answers with what the action answers. A page's call asks, or names the thread that the user picked in it |
-| `pr.task` | `ask`: answers with what the action answers. Its dialog asks for the question of kind `ask` alone: a page hands the other kinds over on its click, with no dialog |
 | `thread.snooze`, `thread.move`, `space.remove` | `ask`: answers with what the action answers. `thread.snooze` asks for a date and a time, so an event, `save` or `snoozed=false` takes none |
 | `worktree.delete`, `worktree.cleanup` | `ask`: answers with what the action answers. The cleanup dialog shows the worktrees that `worktree` picks, else every one that would go; with none to go it does not open, and the call is `unavailable` |
 | `pr.merge`, `pr.review`, `pr.comment` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. The comment dialog does the same for an unsent comment, with Write and Preview, and with `ask` its `body` may be left out. Also opened from the palette for the pull request in front |

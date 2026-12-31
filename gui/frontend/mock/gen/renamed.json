@@ -131,7 +131,7 @@
   "pr.reopen": "`pr.reopen` is now `pr.close --closed=false`",
   "pr.review --head-sha": "`pr.review --head-sha` is now `pr.review --head`",
   "pr.review.request": "`pr.review.request` is now `pr.request-review`",
-  "pr.task --pick": "`pr.task --pick` is now `pr.task --ask`",
+  "pr.task --pick": "`pr.task --pick` is gone: the app no longer asks where a pull request's task goes: pr.task \u003crepo\u003e \u003cnumber\u003e \u003ckind\u003e sends it to --thread \u003cthread\u003e, starts a thread with --new, or goes where pr.get's work says",
   "project.add-workspace": "`project.add-workspace` is now `workspace.new --root \u003cfolder\u003e`",
   "project.branch.delete": "`project.branch.delete` is now `git.branch.delete \u003cbranch\u003e --project \u003cproject\u003e`",
   "project.clone": "`project.clone` is now `project.add --repo \u003crepo\u003e`",

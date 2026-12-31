@@ -1,10 +1,11 @@
 import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemContent as Content, DropdownMenuLabel as Label, DropdownMenuSeparator as Separator, DropdownMenuShortcut } from "@cf/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw, SearchX, TriangleAlert } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, copied, Empty, useActions, useClock } from "./common.js";
 import { useDetail, useRow, useWork } from "./data.js";
 import { handOver } from "./handOver.js";
+import { AskDialog } from "./ask.js";
 import { missingText, seedDetail, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
@@ -66,7 +67,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, withdraw,
   </div>;
 }
 
-/** The kinds of pr.task that start a thread of their own: at once, but ask, whose question the app's dialog asks. */
+/** The kinds of pr.task that start a thread of their own: at once, but ask, whose question the page's own dialog asks. */
 const threadActions = [["ask", "Ask a question"], ["explain", "Explain this PR"], ["findings", "Fix findings"]] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
@@ -85,6 +86,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const { run, busy } = actions;
   const pr = d?.pullRequest, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
+  const [asking, setAsking] = useState(false);
+  // Ask's dialog opens once the menu has given the keyboard back to ⋯: it takes it from there,
+  // and gives it back there as it closes.
+  const askNext = useRef(false);
   const timeline = useMemo(() => d && !missing && section === "activity" ? activity(d, oldest) : undefined, [d, missing, section, oldest]);
   function switchTab(next: typeof tab) {
     if (next !== section) window.scrollTo(0, 0);
@@ -166,8 +171,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const menu = (secondary: ReactNode, close: () => void) => <>
     {!!available.length && <Label>Start a thread</Label>}
     {available.map(([kind, label]) => <Item key={kind} disabled={!!busy || (kind === "findings" && !fresh)}
-      onSelect={() => kind === "ask" ? void actions.runAsked(kind, () => view.invoke("pr.task", { ...prTarget, kind }, { ask: true })) :
-        handOver(prTarget, actions, kind, work)}>
+      onSelect={() => { if (kind === "ask") askNext.current = true; else handOver(prTarget, actions, kind, work); }}>
       <Content title={label} />
     </Item>)}
     {!!available.length && <Separator />}
@@ -230,7 +234,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         <Button className="retry" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button>
       </Empty> : <Loading /> : <>
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted}
-        menu={menu} review={reviewButton} />
+        menu={menu} review={reviewButton} menuClosed={() => { if (askNext.current) { askNext.current = false; setAsking(true); } }} />
+      <AskDialog open={asking} onOpenChange={setAsking} target={prTarget} title={pr.title || "#" + pr.number} actions={actions} />
       <div className="detail-nav">
         <SegmentedTabs<typeof tab> {...tabs} />
         {timeline && <>

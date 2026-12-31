@@ -50,7 +50,7 @@ async function showPr(page: Page, n: number, paneId = PR_PANE): Promise<FrameLoc
 }
 
 /** The app's toast that says `text`: the page says what an action did there, as the app's commands do. */
-const toast = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
+const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
 /** What sticks out: of the page, of the header and cards, and a card's or the header's buttons out of them or over each other. */
 function problems(frame: FrameLocator): Promise<string[]> {
@@ -293,6 +293,70 @@ test("Explain this PR starts a thread at once: the page stays, and the toast's O
   await expect(frame.locator(".review-header h1")).toContainText("resize race");
   await started.getByRole("button", { name: "Open" }).click();
   await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
+});
+
+test("Ask a question is the page's own dialog: ⌘Enter starts a thread with the question, Escape keeps it for the next open", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  const ask = async () => {
+    await frame.getByRole("button", { name: "Pull request actions" }).click();
+    await frame.getByRole("menuitem", { name: /Ask a question/ }).click();
+    const dialog = frame.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  let dialog = await ask();
+  // Three lines: what it does, the pull request, its title; the question has the keyboard.
+  await expect(dialog.getByRole("heading")).toHaveText("Ask about this pull request");
+  await expect(dialog).toContainText(`${SLUG} #145`);
+  await expect(dialog).toContainText("resize race");
+  const question = dialog.getByRole("textbox", { name: "Question" });
+  await expect(question).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Ask in new thread" })).toBeDisabled();
+  await question.fill("Why does attach wait for the first output?");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect((await invocations()).filter((i) => i.name === "pr.task")).toHaveLength(0);
+
+  dialog = await ask();
+  await expect(dialog.getByRole("textbox", { name: "Question" })).toHaveValue("Why does attach wait for the first output?");
+  // Opened again with nothing typed, a page's dialog waits a moment before it takes a press.
+  await expect(dialog.getByRole("button", { name: "Ask in new thread" })).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Meta+Enter");
+  await expect(dialog).toBeHidden();
+  const started = toast(page, "Started “Ask about #145”");
+  await expect(started).toBeVisible();
+  expect((await invoked("pr.task")).args).toEqual({ repo: SLUG, number: "145", kind: "ask", text: "Why does attach wait for the first output?" });
+  // The page stays where the user is, and the question was used up.
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveCount(0);
+  dialog = await ask();
+  await expect(dialog.getByRole("textbox", { name: "Question" })).toHaveValue("");
+});
+
+test("Close acts at once, and the toast's Reopen, the page's own button, opens it again", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  await frame.getByRole("menuitem", { name: "Close pull request" }).click();
+  const closed = toast(page, "Closed #145");
+  await expect(closed).toBeVisible();
+  // No question: the page said yes itself, and the toast is the way back.
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect((await invoked("pr.close")).args).toEqual({ repo: SLUG, number: "145" });
+  await expect(frame.locator(".review-header .status")).toContainText("Closed");
+  await closed.getByRole("button", { name: "Reopen" }).click();
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "pr.close").map((i) => i.args.closed ?? "")).toEqual(["", "false"]);
+  await expect(frame.locator(".review-header .status")).not.toContainText("Closed");
+});
+
+test("Revert acts at once, the page stays, and the toast's Open shows the new pull request", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 138);
+  await frame.locator(".review-header .decisions").getByRole("button", { name: "Revert" }).click();
+  const opened = toast(page, /^Opened #\d+, which reverts #138/);
+  await expect(opened).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(frame.locator(".review-header .repo")).toContainText("#138");
+  const n = /#(\d+)/.exec((await opened.textContent()) ?? "")?.[1] ?? "";
+  await opened.getByRole("button", { name: "Open" }).click();
+  await expect.poll(async () => (await pageIn(page, PR_PANE)).locator(".review-header .repo").textContent().catch(() => "")).toContain(`#${n}`);
 });
 
 /** Pull request #145 in PR_PANE beside a pane whose tabs are the threads `ids`, in that order: its page drawn. */

@@ -40,7 +40,7 @@ var (
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.act --instance", "plugin.enable --consent-digest", "plugin.install --consent-digest", "plugin.update --asked-offers",
 		"pr.comment --dialog", "pr.comment --window", "pr.merge --auto", "pr.merge --dialog", "pr.merge --window", "pr.review --dialog", "pr.review --window",
-		"pr.task --dialog", "pr.task --window", "project.delete --untouched", "project.publish --dialog", "project.publish --window",
+		"project.delete --untouched", "project.publish --dialog", "project.publish --window",
 		"skill.install --asked-entry", "skill.setup --asked-setup", "skill.update --asked-offers",
 		"space.remove --dialog", "space.remove --window",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",

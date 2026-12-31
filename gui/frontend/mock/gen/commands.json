@@ -5670,18 +5670,6 @@
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
-        },
-        {
-          "name": "dialog",
-          "type": "ARG_TYPE_STRING",
-          "description": "The app's dialog that runs it: the ShowView's id",
-          "internal": true
-        },
-        {
-          "name": "window",
-          "type": "ARG_TYPE_STRING",
-          "description": "The window that shows that dialog: its events stream's client id",
-          "internal": true
         }
       ],
       "noPalette": true,
@@ -5720,8 +5708,7 @@
           "noPalette": true
         }
       ],
-      "answersForUser": true,
-      "dialog": true
+      "answersForUser": true
     },
     {
       "name": "thread.pr.link.pick",

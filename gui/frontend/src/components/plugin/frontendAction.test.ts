@@ -11,7 +11,7 @@ import { useHealthStore } from "@/stores/health";
 import { isUnheld, markUnheld } from "@/stores/pageUnheld";
 import { asks, did } from "@/test/pageActFake";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
-import { followRevert, runFrontendCall } from "./frontendAction";
+import { runFrontendCall } from "./frontendAction";
 import { PageGesture } from "./pageGesture";
 
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
@@ -255,29 +255,6 @@ it("reads with no question and no act", async () => {
 it("tells a command that ended with an exit code as a failure, with what it printed", async () => {
   act.mockResolvedValue(did("2 of 3 failed", { failed: 2 }, 2));
   expect(await runFrontendCall(req, new AbortController().signal)).toEqual({ ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } });
-});
-
-it("only follows the returned revert for the pinned PR, with a fresh pr.open check", async () => {
-  const signal = new AbortController().signal;
-  const reverted = { repo: "Org/Repo", number: 7 };
-  const shown = (scope: string) => ({ ...req, instance: "review/detail/" + scope });
-  const tab = shown("pr:0123456789ab:org/repo#7");
-  act.mockRejectedValue(new Error("grant lost"));
-  await followRevert(tab, { ...reverted, number: 42 }, { number: 8 }, signal);
-  await followRevert(tab, reverted, null, signal);
-  await followRevert(tab, reverted, { number: 8 }, AbortSignal.abort());
-  await followRevert(shown("thread:s-1"), reverted, { number: 8 }, signal);
-  expect(act).not.toHaveBeenCalled();
-  for (const at of [tab, shown("pr:org/repo#7")]) {
-    act.mockClear();
-    await followRevert(at, reverted, { repo: "other/repo", number: 8 }, signal);
-    const opened = { page: { case: "plugin", value: { instance: at.instance, binding: "bound", version: 2n, tabId: "" } } };
-    expect(act).toHaveBeenCalledExactlyOnceWith(opened, "pr.open", '{"repo":"org/repo","number":8}', { threadId: "", yes: false, signal });
-  }
-  // A question that nobody asked for is let go of at once.
-  act.mockReset().mockResolvedValue(asks({ ...question, id: "open" }));
-  await followRevert(tab, reverted, { number: 8 }, signal);
-  await vi.waitFor(() => { expect(answers()).toEqual([["open", false]]); });
 });
 
 it("names the page's watches, and hands on the number that the act's reply brought for them", async () => {

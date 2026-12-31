@@ -232,12 +232,12 @@ which fails for a private repository.
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone
-view. A click hands the task over at once; only "ask" opens the app's dialog, for the
-question. A link is the palette's Go to Thread as a pick, every thread there, the space on
+view. A click hands the task over at once; for "ask" the page asks the user for the
+question itself, in its own dialog, and gives it as `text`. A link is the palette's Go to Thread as a pick, every thread there, the space on
 screen's first:
 
 ```js
-ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask" }, { ask: true })
+ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask", text: question.value })
 explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" })
 fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" })
 link.onclick = () => cfView.invoke("thread.pr.link", pr, { ask: true })

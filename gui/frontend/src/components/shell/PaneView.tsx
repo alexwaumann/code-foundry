@@ -152,8 +152,6 @@ function OpenPane({ paneId, rect, focused, retained }: { paneId: string; rect: P
       data-focused={focused || undefined}
       data-fullscreen={full || undefined}
       data-dragging={dragged || undefined}
-      // Popups keep inside it, and a surface part that closes hands it the keyboard (shell/paneBox.ts).
-      data-pane-box={rect && true}
       onPointerDownCapture={takeFocus}
       onKeyDown={(e) => {
         surfaceKey(e, tab);

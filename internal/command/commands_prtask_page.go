@@ -23,15 +23,16 @@ import (
 //   - A thread that it starts and that would run looser than the page's thread asks first
 //     (prTaskAsk), as thread.new's does; a plugin's page asks nothing, as for thread.new.
 //   - It gives the pull request, the kind, the thread that the user picked in it (a whole id) or
-//     new, and nothing of how a thread runs: worktree, model, effort, focus, clone and text are
-//     the command line's. ask, whose question it does not give, opens the app's dialog. A thread
-//     that it starts is not focused: the page stays, and says where the task went.
+//     new, and for ask the question that the user typed in it (text), as thread.new takes a
+//     page's prompt. Nothing of how a thread runs: worktree, model, effort, focus and clone are
+//     the command line's. A thread that it starts is not focused: the page stays, and says where
+//     the task went.
 //   - It never clones a repository, as thread.new does not: that is the user's to do in the Add
 //     Project dialog. A review of a repository that no project is a clone of starts with no
 //     project, as --clone=false does, and a task that pushes is refused (pagePRTaskNoClone).
 
 // prTaskPageArgs are pr.task's arguments that a page gives.
-var prTaskPageArgs = []string{"repo", "number", "kind", "thread", "new"}
+var prTaskPageArgs = []string{"repo", "number", "kind", "text", "thread", "new"}
 
 // fromPage reports a page's call, a plugin's page's or an HTML page's.
 func fromPage(uctx Context) bool {

@@ -2,6 +2,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
 import { Button } from "@cf/ui";
 import { Plus, X } from "@cf/icons";
 import { view } from "@cf/view";
+import { offer } from "./common.js";
 /**
  * "+" by Reviewers: the app's Request a Review dialog for this pull request, where the user finds
  * and picks who to ask, several at once. The dialog says what it did; the page's watch then lists
@@ -22,8 +23,7 @@ export function Withdraw({ reviewer, target, actions, writable }) {
         const ok = await actions.run("withdraw:" + key, () => view.invoke("pr.request-review", { ...target, login, kind, requested: false }));
         if (!ok)
             return;
-        const posted = await view.invoke("notification.post", { title: "Review request withdrawn", body: login + " on #" + target.number, level: "success", toast: true, action: "Undo" });
-        if (posted.ok && posted.data?.action === "pressed") {
+        if (await offer("Review request withdrawn", "Undo", { body: login + " on #" + target.number })) {
             void actions.run("request:" + key, () => view.invoke("pr.request-review", { ...target, login, kind }));
         }
     }

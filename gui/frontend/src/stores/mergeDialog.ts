@@ -206,9 +206,12 @@ export async function confirmMerge(method: MergeMethodView, deleteBranch: boolea
   // takes the outcome; another pull request's is left alone.
   const here = showing(now, key);
   if (res) {
-    const message = res.message || `Merged #${String(open.pr.number)}`;
-    const [title = message, ...rest] = message.split("; ");
-    notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
+    if (autoMergeOn(res.resultJson)) notifyMergesWhenReady(open.pr);
+    else {
+      const message = res.message || `Merged #${String(open.pr.number)}`;
+      const [title = message, ...rest] = message.split("; ");
+      notify({ level: "success", title, ...(rest.length > 0 ? { description: rest.join("; ") } : {}) });
+    }
     // The daemon answered the caller with this run.
     if (mine && now.open && asked) useMergeDialogStore.setState({ open: { ...now.open, asked: null } });
     // Opened again for a later caller, which watched this run: the user closed nothing, and it
@@ -228,4 +231,22 @@ export async function confirmMerge(method: MergeMethodView, deleteBranch: boolea
     return;
   }
   if (failed.message !== null) notify({ level: "error", title: `Could not merge #${String(open.pr.number)}`, description: failed.message });
+}
+
+/** Whether pr.merge's result says that auto-merge was turned on (MergeOutcome.autoMerge), not that it merged. */
+function autoMergeOn(json: string): boolean {
+  try {
+    return (JSON.parse(json) as { autoMerge?: boolean }).autoMerge === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What Merge when ready says, wherever the dialog opened (the palette, a page's ask): no question
+ * before it, and Turn off in its toast, which turns auto-merge off as the user's own call.
+ */
+function notifyMergesWhenReady(pr: PrRef): void {
+  const off = () => void runCommandForResult("pr.auto-merge", { repo: pr.slug, number: String(pr.number), on: "false" }, { undo: true });
+  notify({ level: "success", title: `#${String(pr.number)} merges when it is ready`, action: { label: "Turn off", onClick: off } });
 }
