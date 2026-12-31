@@ -50,7 +50,7 @@ test("Edit shows on hover; a base edit saved and applied paints the window's com
   await expect(page.locator("html")).toHaveAttribute("data-theme", "github-dark");
   await page.getByTestId("themes-save").click();
   const dialog = page.getByTestId("theme-save-dialog");
-  await expect(dialog.getByTestId("theme-save-submit")).toHaveText("Save and apply");
+  await expect(dialog.getByTestId("theme-save-submit")).toHaveText("Save and use");
   await dialog.getByTestId("theme-save-submit").click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "ocean-dusk");

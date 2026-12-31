@@ -110,7 +110,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
   const background = pageSections(schema, page).find(sf => sf.section.id === "background");
   const [text, setText] = useState("");
   const [browse, setBrowse] = useState(false);
-  const [registries, setRegistries] = useState<{ focusField: boolean } | null>(null);
+  const [registries, setRegistries] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [secrets, setSecrets] = useState<ReadonlySet<string>>(new Set());
   const [logsOf, setLogsOf] = useState<string | null>(null);
@@ -178,15 +178,16 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
   const toggle = useCallback((key: string) => {
     setOpen((o) => flipped(o, key));
   }, []);
-  const openRegistries = (focusField: boolean) => {
-    setRegistries({ focusField });
+  // Its add field takes the keyboard when it opens, as a link to the setting wants.
+  const openRegistries = () => {
+    setRegistries(true);
   };
   const link = (words: string) => (
     <button
       type="button"
       className="text-link hover:underline"
       onClick={() => {
-        openRegistries(true);
+        openRegistries();
       }}
       data-testid="registry-none-link"
     >
@@ -200,7 +201,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
       label: "Registries",
       hint: registriesLine,
       onSelect: () => {
-        openRegistries(false);
+        openRegistries();
       },
       testId: "registry-open",
     },
@@ -349,11 +350,8 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
       {!browse && <DefaultViews schema={schema} page={page} />}
       {registries && (
         <RegistriesDialog
-          schema={schema}
-          page={page}
-          focusField={registries.focusField}
           onClose={() => {
-            setRegistries(null);
+            setRegistries(false);
           }}
         />
       )}

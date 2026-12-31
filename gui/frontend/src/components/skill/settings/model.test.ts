@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InstalledSkillView } from "@/api/skill";
 import type { OverflowItem } from "@/components/menus/OverflowMenu";
 import { catalogEntries } from "@/components/settings/catalog/model";
-import { RESTART_WARNING, type SkillFailure } from "@/stores/skill";
+import type { SkillFailure } from "@/stores/skill";
 import {
   ageWords,
   chipValue,
@@ -15,7 +15,7 @@ import {
   matchesInstalled,
   refreshHint,
   registriesSummary,
-  registryLine,
+  registryCounts,
   rowKeys,
   rowMain,
   searchedIds,
@@ -70,8 +70,8 @@ describe("skill settings model", () => {
   });
 
 
-  it("registryLine counts and dates a marketplace", () => {
-    expect(registryLine({ plugins: 1, skills: 39, readAtMs: now - 5 * 60_000 }, now)).toBe("1 plugin · 39 skills · read 5m ago");
+  it("registryCounts counts a marketplace", () => {
+    expect(registryCounts({ plugins: 1, skills: 39 })).toBe("1 plugin, 39 skills");
   });
 
   it("chips: none or both is any, one is its value; a press toggles", () => {
@@ -82,11 +82,13 @@ describe("skill settings model", () => {
     expect(toggleChip(["enterprise", "community"], "enterprise")).toEqual(["community"]);
   });
 
-  it("the confirm carries the restart warning", () => {
-    const skill = { kind: "skill" as const, name: "my-notes", dir: "/Users/dev/.claude/skills/my-notes" };
-    expect(confirmCopy("uninstall", skill)).toMatchObject({ title: "Uninstall my-notes?", label: "Uninstall" });
-    expect(confirmCopy("uninstall", skill).body).toContain(RESTART_WARNING);
-    expect(confirmCopy("uninstall", { ...skill, kind: "plugin", name: "enterprise-data" }).body).toContain("removes the plugin and its skills");
+  it.each([
+    ["a skill", { kind: "skill" as const, skills: [] }, "Its folder is deleted. Threads that are running keep it until they restart. You can install it again later."],
+    ["a plugin with no skill", { kind: "plugin" as const, skills: [] }, "Threads that are running keep it until they restart. You can install it again later."],
+    ["a plugin with one skill", { kind: "plugin" as const, skills: ["a"] }, "Its skill goes with it. Threads that are running keep it until they restart. You can install it again later."],
+    ["a plugin with four", { kind: "plugin" as const, skills: ["a", "b", "c", "d"] }, "Its 4 skills go with it. Threads that are running keep them until they restart. You can install it again later."],
+  ])("the uninstall question of %s says what goes and how long running threads keep it", (_name, r, body) => {
+    expect(confirmCopy("uninstall", { ...r, name: "enterprise-data" })).toEqual({ title: "Uninstall enterprise-data?", body, label: "Uninstall" });
   });
 });
 

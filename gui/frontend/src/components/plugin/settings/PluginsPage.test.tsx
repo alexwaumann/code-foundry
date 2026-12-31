@@ -26,7 +26,9 @@ const m = vi.hoisted(() => ({
   install: vi.fn(),
   load: vi.fn(),
   focusSetting: vi.fn(),
+  openInEditor: vi.fn(),
 }));
+vi.mock("@/components/viewer/fileActions", async (orig) => ({ ...(await orig<typeof import("@/components/viewer/fileActions")>()), openInEditor: m.openInEditor }));
 vi.mock("@/api/plugin", async (orig) => ({
   ...(await orig<typeof import("@/api/plugin")>()),
   pluginEnvironments: m.envs,
@@ -383,7 +385,7 @@ describe("Settings → Plugins: built-in packages", () => {
     show();
     expect(screen.getByTestId("plugin-bundled-pill").textContent).toBe("Built-in");
     await pick("sample", "plugin-menu-copy");
-    const id = await screen.findByLabelText<HTMLInputElement>("Plugin ID");
+    const id = await screen.findByLabelText<HTMLInputElement>("Name");
     const button = screen.getByTestId<HTMLButtonElement>("plugin-copy-create");
     expect(id.value).toBe("my-sample");
     for (const bad of ["", "../sample", "a--b", "sample"]) {
@@ -391,11 +393,11 @@ describe("Settings → Plugins: built-in packages", () => {
       expect(button.disabled).toBe(true);
     }
     fireEvent.change(id, { target: { value: "my-board" } });
-    const dir = screen.getByLabelText("Parent folder");
+    const dir = screen.getByLabelText("Folder");
     fireEvent.change(dir, { target: { value: "src" } });
     expect(button.disabled).toBe(true);
     fireEvent.change(dir, { target: { value: "~/src" } });
-    expect(screen.getByText("Creates ~/src/code-foundry-plugin-my-board")).toBeTruthy();
+    expect(screen.getByText("The copy goes in ~/src/code-foundry-plugin-my-board and starts turned off.")).toBeTruthy();
     fireEvent.click(button);
     await waitFor(() => { expect(screen.queryByTestId("plugin-copy-dialog")).toBeNull(); });
     expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.new", { name: "my-board", from: "sample", dir: "~/src" }, expect.objectContaining({ quiet: true }));
@@ -414,7 +416,7 @@ describe("Settings → Plugins: built-in packages", () => {
     await pick("sample", "plugin-menu-copy");
     fireEvent.click(await screen.findByTestId("plugin-copy-create"));
     expect((await screen.findByRole("alert")).textContent).toBe("Folder already exists");
-    fireEvent.change(screen.getByLabelText("Plugin ID"), { target: { value: "another" } });
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "another" } });
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(m.runCommandForResult).toHaveBeenCalledTimes(1);
@@ -450,12 +452,20 @@ describe("Settings → Plugins: a row's menu", () => {
       expect(screen.getByTestId("plugin-logs").textContent).toContain("hello is up");
     });
     expect(m.logs).toHaveBeenCalledWith("hello", 300, expect.anything());
-    // The dialog itself has focus, not the ×; the × closes it.
+    expect(screen.getByRole("heading").textContent).toBe("Log of Hello");
+    // The dialog itself has the keyboard, not a button; Close closes it.
     expect(document.activeElement).toBe(screen.getByTestId("plugin-logs"));
     fireEvent.click(within(screen.getByTestId("plugin-logs")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("plugin-logs")).toBeNull();
     });
+  });
+
+  it("Open the file opens the log in the editor: a File tab does not show the app's own folder", async () => {
+    show();
+    await pick("hello", "plugin-menu-logs");
+    fireEvent.click(await screen.findByTestId("plugin-logs-open"));
+    expect(m.openInEditor).toHaveBeenCalledWith({ project: "", dir: "/Users/dev/.code-foundry/logs/", file: "/Users/dev/.code-foundry/logs/hello.log" });
   });
 
   it("Open <surface> runs its show command", async () => {
@@ -616,8 +626,9 @@ describe("Settings → Plugins: searching and Browse all", () => {
     expect(screen.getByTestId("registry-none").textContent).toContain("No registry configured.");
     fireEvent.click(screen.getByTestId("registry-none-link"));
     expect(await screen.findByTestId("plugin-registries")).toBeTruthy();
+    // The field that adds one has the keyboard.
     await waitFor(() => {
-      expect(m.focusSetting).toHaveBeenCalledWith("plugins.registries");
+      expect(document.activeElement).toBe(screen.getByTestId("registry-add"));
     });
   });
 
@@ -695,25 +706,26 @@ describe("Settings → Plugins: the page menu", () => {
     }
   });
 
-  it("Registries lists each one, its failure in words, and the page's settings", async () => {
+  it("Registries lists each one with its failure in words, and Close closes it", async () => {
     usePluginRegistryStore.setState({ browse: { platform: "", entries: [], registries: [registry({ error: "HTTP 404", cached: true, issues: ["skipped one"] })] } });
-    const withField = {
-      groups: [],
-      pages: [{ id: "plugins", title: "Plugins", description: "", sections: [{ id: "registries", title: "Registries", description: "" }] }],
-      fields: [{ key: "plugins.registries", title: "Plugin registries", description: "", kind: "string", page: "plugins", section: "registries", dependsOn: "", defaultValue: "" }],
-    } as unknown as SettingsSchemaView;
-    render(<PluginsPage schema={withField} page={{ id: "plugins", title: "Plugins", description: "", sections: [] }} />);
-    openMenu();
-    fireEvent.click(await screen.findByTestId("registry-open"));
-    const dialog = await screen.findByTestId("plugin-registries");
-    const status = within(dialog).getByTestId("registry-status");
-    expect(status.dataset.error).toBe("true");
-    expect(status.textContent).toContain("Not found, or your gh login cannot read it. Showing what it listed last time.");
-    expect(status.textContent).toContain("skipped one");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    await waitFor(() => {
-      expect(screen.queryByTestId("plugin-registries")).toBeNull();
-    });
+    const prior = settings.useSettingsStore.getState().snapshot;
+    settings.useSettingsStore.setState({ snapshot: { values: { "plugins.registries": listSetting([FIXTURE]) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    try {
+      show();
+      openMenu();
+      fireEvent.click(await screen.findByTestId("registry-open"));
+      const dialog = await screen.findByTestId("plugin-registries");
+      const status = within(dialog).getByTestId("registry-status");
+      expect(status.dataset.error).toBe("true");
+      expect(status.textContent).toContain("Not found, or your gh login cannot read it. Showing what it listed last time.");
+      expect(status.textContent).toContain("skipped one");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+      await waitFor(() => {
+        expect(screen.queryByTestId("plugin-registries")).toBeNull();
+      });
+    } finally {
+      settings.useSettingsStore.setState({ snapshot: prior });
+    }
   });
 });
 
@@ -846,30 +858,41 @@ describe("Settings → Plugins: the uninstall dialog", () => {
     useThreadsStore.setState({ byId: { "s-hello-assistant": owned("s-hello-assistant", "plugin:hello"), "s-x": owned("s-x", "plugin:other") }, owned: ["s-hello-assistant", "s-x"] });
     show();
     await pick("hello", "plugin-menu-uninstall");
-    expect((await screen.findByTestId("uninstall-dialog")).textContent).toContain("It removes its 1 thread.");
+    await screen.findByTestId("uninstall-dialog");
+    const notice = dialog().getByTestId("uninstall-threads");
+    expect(notice.textContent).toBe("It removes its 1 thread.");
+    expect(notice.className).toContain("text-cf-warning-text");
     fireEvent.click(dialog().getByTestId("uninstall-cancel"));
     expect(screen.queryByTestId("uninstall-dialog")).toBeNull();
     expect(m.uninstall).not.toHaveBeenCalled();
   });
 
-  it("names what stays, drops that line with purge, and uninstalls with the choice", async () => {
+  it("can be installed again, deletes its data only with the switch, and uninstalls with the choice", async () => {
     show();
-    await waitFor(() => {
-      expect(usePluginsStore.getState().dirs).not.toBeNull();
-    });
     await pick("test-watcher", "plugin-menu-uninstall");
     await screen.findByTestId("uninstall-dialog");
     const text = () => screen.getByTestId("uninstall-dialog").textContent;
     expect(text()).toContain("Uninstall Test Watcher?");
     expect(text()).not.toContain("thread");
-    expect(text()).toContain("It stops and its package is removed from ~/.code-foundry/plugins.");
-    expect(text()).toContain("Its data (~/.code-foundry/plugin-data/test-watcher), secrets and the consent you gave stay for a reinstall.");
-    expect(dialog().getByTestId("uninstall-confirm").getAttribute("data-variant")).toBe("destructive");
-    fireEvent.click(dialog().getByTestId("uninstall-purge"));
-    expect(text()).not.toContain("stay for a reinstall");
+    expect(text()).toContain("You can install it again later.");
+    expect(text()).toContain("Its data, secrets and logs. This cannot be undone.");
+    expect(dialog().getByTestId("uninstall-confirm").hasAttribute("data-destructive")).toBe(true);
+    const purge = dialog().getByTestId("uninstall-purge");
+    expect(purge.getAttribute("role")).toBe("switch");
+    expect(purge.getAttribute("aria-checked")).toBe("false");
+    // Its words are its label: a click on them turns it on.
+    fireEvent.click(dialog().getByText("Also delete its data"));
+    expect(purge.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(dialog().getByTestId("uninstall-confirm"));
     expect(m.uninstall).toHaveBeenCalledWith("test-watcher", true);
     expect(screen.queryByTestId("uninstall-dialog")).toBeNull();
+  });
+
+  it("without the switch, it keeps the data", async () => {
+    show();
+    await pick("test-watcher", "plugin-menu-uninstall");
+    fireEvent.click(await screen.findByTestId("uninstall-confirm"));
+    expect(m.uninstall).toHaveBeenCalledWith("test-watcher", false);
   });
 
   it("an uninstalled plugin's row goes", () => {

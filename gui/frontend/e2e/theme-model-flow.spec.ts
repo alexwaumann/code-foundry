@@ -58,7 +58,7 @@ test("Ask the model: a No project composer filled in to ask, the keyboard at its
   await expect(page.getByTestId("thread-pane")).toBeVisible();
 });
 
-// The save modal's Also make a light pair: unit-tested in src/components/themes/ThemesPage.test.tsx.
+// The save modal's Also make a light one: unit-tested in src/components/themes/ThemesPage.test.tsx.
 // Apply (the slot set, the badge instead): src/components/thread/ThemeCard.test.tsx.
 // theme.save from a thread printing the contrast check, theme.list reading it again, and which saves toast: internal/command/commands_theme_check_test.go and commands_theme_card_test.go.
 // The Undo rules: src/components/thread/ThemeCard.test.tsx and src/stores/themeCards.test.ts.

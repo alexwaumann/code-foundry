@@ -1,14 +1,20 @@
-import { Trash2 } from "lucide-react";
 import type { InstalledSkillView } from "@/api/skill";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { runConfirmedSkill } from "@/stores/skillConfirm";
 import { confirmCopy, type ConfirmAction } from "./model";
 
 /**
- * Asks before Uninstall with the restart warning (the brief's words), then runs the command
- * without the daemon asking again (stores/skillConfirm.ts). Uninstall has focus: it can be
- * installed again.
+ * Asks before Uninstall with the restart warning, then runs the command without the daemon
+ * asking again (stores/skillConfirm.ts).
  */
 export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAction; row: InstalledSkillView; onClose: () => void }) {
   const copy = confirmCopy(action, row);
@@ -19,22 +25,18 @@ export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAc
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-md p-5" data-testid="skill-confirm" data-action={action}>
-        <div className="flex gap-3">
-          <Trash2 className="mt-0.5 size-5 shrink-0 text-cf-text-muted" aria-hidden />
-          <div className="min-w-0 flex-1 space-y-3">
-            <DialogTitle>{copy.title}</DialogTitle>
-            <DialogDescription className="break-words">{copy.body}</DialogDescription>
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="skill-confirm-cancel">
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            autoFocus
+      <DialogContent width={448} data-testid="skill-confirm" data-action={action}>
+        <DialogHeader>
+          <DialogTitle className="break-words">{copy.title}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <DialogDescription className="break-words">{copy.body}</DialogDescription>
+        </DialogBody>
+        <DialogButtons>
+          <DialogButton onClick={onClose} data-testid="skill-confirm-cancel">Cancel</DialogButton>
+          <DialogButton
+            main
+            destructive
             onClick={() => {
               onClose();
               void runConfirmedSkill(action, row);
@@ -42,8 +44,8 @@ export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAc
             data-testid="skill-confirm-ok"
           >
             {copy.label}
-          </Button>
-        </div>
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );
