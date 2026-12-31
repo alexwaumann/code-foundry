@@ -64,7 +64,8 @@ export type PageHandle = {
 };
 
 /** What the window says of a page's dialogs (pageview_darwin.m, browserPageViews.ts). */
-export type DialogPacket = { type: "dialog-opened" | "dialog-closed"; key: string };
+export type DialogPacket = { type: "dialog-opened" | "dialog-closed" | "dialog-escape"; key: string }
+  | { type: "dialog-chord"; key: string; press: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean } };
 
 type Packet = DialogPacket | { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean } | { type: "fullscreen"; on: boolean };
 
@@ -324,6 +325,11 @@ export function NativePage(props: ({
   blocked: boolean;
   backgrounded?: boolean | undefined;
   /**
+   * One of the page's dialogs is on screen over the app (stores/pageDialogs.ts): what the window says
+   * was pressed in it is the page's, also while its tab is behind another (backgrounded).
+   */
+  dialogShown?: boolean | undefined;
+  /**
    * The user going to the page's tab gives it the keyboard (shell/pageKeyboard.ts): a plugin's page,
    * which stands for a view of the app's that takes it. An HTML page's tab never did.
    */
@@ -408,7 +414,7 @@ export function NativePage(props: ({
       press: () => press,
       keyed: () => keyed,
       vouched: () => vouched,
-      sight: () => current.current.backgrounded ? "away" : current.current.blocked ? "covered" : "shown",
+      sight: () => current.current.backgrounded && !current.current.dialogShown ? "away" : current.current.blocked ? "covered" : "shown",
       focusShell: () => {
         write({ type: "shell" });
         if (present) keys.hold();
@@ -500,6 +506,8 @@ export function NativePage(props: ({
           break;
         case "dialog-opened":
         case "dialog-closed":
+        case "dialog-escape":
+        case "dialog-chord":
           current.current.onDialog?.(packet);
           break;
         case "failed":
@@ -513,7 +521,7 @@ export function NativePage(props: ({
         case "message":
           // Native focus is sampled for this delivery only, never cached for
           // the next request. Origin, nonce and command checks live in HtmlFrame.
-          present = delivery.present && !current.current.blocked && !current.current.backgrounded;
+          present = delivery.present && !current.current.blocked && (!current.current.backgrounded || !!current.current.dialogShown);
           press = present && delivery.press || 0;
           keyed = delivery.key === true;
           vouched = present && delivery.chord === true;

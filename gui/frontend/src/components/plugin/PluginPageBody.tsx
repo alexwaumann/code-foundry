@@ -30,6 +30,7 @@ import { focusOwnPane, forwardFrameChord } from "@/components/page/frameInput";
 import { PageErrors } from "@/components/page/PageErrors";
 import { pagePort, usePagePortAvailable } from "@/components/page/pagePort";
 import { closePageDialogs, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
+import { usePageDialogsStore } from "@/stores/pageDialogs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf, frameChordRuns, frameSaveChord } from "@/keys/frameKeys";
@@ -203,6 +204,9 @@ type DocumentProps = PageBodyProps & {
   onErrors: (change: (list: readonly PageError[]) => readonly PageError[]) => void;
 };
 
+/** The cache's eviction of a page it keeps, which never comes (shell/pageCache.ts). */
+const keptOnly = () => {};
+
 /** A page for one target. Another target, or the same one in another tab, is another body, also
  * when it goes on with the same document. So nothing that is known here of one is left for the next. */
 function DocumentBody({ page, version, opened = version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
@@ -210,7 +214,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const inHostTab = !!provider;
   const pane = useShellPane();
   const paneId = pane?.paneId ?? null;
-  const hidden = !!pane?.background;
+  // Its tab is behind another: the page's own frame is out of sight.
+  const behind = !!pane?.background;
   const capture = useContext(PageCaptureContext);
   const active = useActiveTheme();
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
@@ -223,6 +228,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const [unheld, setUnheld] = useState<PageHandle>();
   const [gesture] = useState(() => new PageGesture());
   const [ready, setReady] = useState<PageHandle | null>(null);
+  // A page with a dialog open is not gone when its tab goes behind another: under the dialog the user
+  // cannot switch tabs, so somebody else did, and the switch happens behind the dialog. Its dialog is
+  // on screen, and what is pressed and typed there is the page's, until the dialog closes. Not in a
+  // browser, whose dialog is drawn in the page's own frame, which goes with its tab.
+  const dialogOpen = usePageDialogsStore(s => !!ready && s.list.some(d => d.docId === ready.id && !d.inPane));
+  const hidden = behind && !dialogOpen;
   const [waiting, setWaiting] = useState(false);
   // A document from another tab still shows what that one had. It is covered until it has drawn
   // this target, so that is never seen here.
@@ -327,7 +338,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     return keepsText ? markUnheld(tabId, () => askHandIn(ready)) : undefined;
   }, [keepsText, tabId, ready, unmarkEarly]);
   useLayoutEffect(() => unmarkEarly, [unmarkEarly]);
-  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group, typedHeld || keepsText);
+  // A page with a dialog open stays mounted behind another tab, any page: kept, it is never evicted.
+  const background = useCacheablePage(tabId, cacheable ? ready?.evict : dialogOpen ? keptOnly : undefined, page.bundle?.backgroundOwner, group, typedHeld || keepsText || dialogOpen);
   // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
   // the last one once it is in view again.
   const [told, setTold] = useState(location);
@@ -563,11 +575,12 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
 
   // Behind the effects that give the page its target, which it must have first.
   const box = useRef<HTMLDivElement>(null);
-  const find = usePageFind({ id: tabId, fills: true, port: covered || !loaded || capture ? null : ready, box, paneId, on: !hidden });
+  const find = usePageFind({ id: tabId, fills: true, port: covered || !loaded || capture ? null : ready, box, paneId, on: !behind });
 
   // The document is the SDK's script and then the page's HTML.
   const source = (port: PageHandle) => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: memoryOf(port.document).missing });
-  // A page's dialogs go as it leaves the screen, or its document this tab (pageDialogHost.ts).
+  // A page's dialogs go as it leaves the screen, or its document this tab (pageDialogHost.ts): not as
+  // its tab goes behind another while one is open (dialogOpen), only once it has closed.
   useEffect(() => {
     if (!ready || hidden || capture) return;
     return () => { closePageDialogs(ready); };
@@ -1006,14 +1019,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         packageSession={!capture && id && !page.packaged ? session : undefined}
         fullscreen
         dialogs={!capture}
-        onDialog={packet => { if (handle.current) pageDialogSaid(packet, handle.current); }}
+        onDialog={packet => { if (handle.current) pageDialogSaid(packet, handle.current, { tabId, paneId }); }}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}
         testId="plugin-document"
         attach={attach}
         blocked={!ready || !loaded || covered}
-        backgrounded={hidden}
+        backgrounded={behind}
+        dialogShown={dialogOpen}
         takesKeyboard={!capture}
         onMessage={receive}
         onEnter={() => { find.entered(); focusOwnPane(paneId); }}

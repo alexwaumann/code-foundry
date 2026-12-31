@@ -362,6 +362,41 @@ it("lets a view behind another tab hand in its text, and goes on with one on its
   expect(pageCall.mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit"]);
 });
 
+// Under a page's dialog the user cannot switch tabs: a switch then is somebody else's, and happens
+// behind the dialog. The page is not gone until its dialog closes (pageDialogHost.ts).
+it("keeps a page's dialog, and what is run from it, when another tab comes in front", async () => {
+  const tab = await opened();
+  drawn(A);
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  const window_ = (op: string, key = "d1") => { receive(A, { type: "cf:view:window", op, key }); };
+  window_("open");
+  expect(posts("window").at(-1)).toMatchObject({ op: "ready", ok: true });
+  tab.rerender(view(A, { behind: true }));
+  await tick();
+  expect(posts("window").filter((m) => m.op === "gone")).toEqual([]);
+  expect(messages.filter((m) => m.type === "dialog-close")).toEqual([]);
+  // Kept: neither evicted nor on the cache's clock.
+  expect(vi.mocked(useCacheablePage).mock.lastCall?.[4]).toBe(true);
+  // Its dialog may open the next one, and its action runs.
+  window_("open", "d2");
+  expect(posts("window").at(-1)).toMatchObject({ key: "d2", op: "ready", ok: true });
+  window_("close", "d2");
+  pageCall.mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
+  const call = { version: 1, type: "cf:view:invoke", command: "file.write", args: { path: "/w/a.ts" } };
+  receive(A, { ...call, id: 1 });
+  await tick();
+  expect(answer(1)).toMatchObject({ ok: true });
+  // Its dialog closed, the page is behind another tab as any other.
+  window_("close");
+  await tick();
+  expect(vi.mocked(useCacheablePage).mock.lastCall?.[4]).toBe(false);
+  receive(A, { ...call, id: 2 });
+  window_("open", "d3");
+  await tick();
+  expect(answer(2)).toMatchObject({ ok: false, code: "unavailable" });
+  expect(posts("window").at(-1)).toMatchObject({ key: "d3", ok: false, error: "the page is not on screen" });
+});
+
 // The window hands what a page typed in again after a restart with its own rights, which the page
 // does not have: so only the text of the tab's own file, as the window gave it, and nothing that the
 // daemon refused (internal/command commands_file_unsaved.go mayHoldText).

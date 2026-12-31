@@ -846,7 +846,7 @@
       send("window", { op: "open", key });
     });
   }
-  /** @param {{key: string, op: string, ok?: boolean, error?: string, reason?: string, inPane?: boolean}} msg */
+  /** @param {{key: string, op: string, ok?: boolean, error?: string, reason?: string, inPane?: boolean, n?: number}} msg */
   function dialogWindowSaid(msg) {
     const at = dialogWindows.get(msg.key);
     if (!at) return;
@@ -870,8 +870,14 @@
         return;
       }
       ready?.({ ok: true, key: msg.key, window: opened });
-    } else if (msg.op === "request") {
-      at.request(msg.reason || "escape");
+    } else if (msg.op === "request" || msg.op === "probe") {
+      // The app waits for an answer, closed or kept, and closes the dialog of a page that gives
+      // none (a page that hangs could hold the whole window): the page answers once it has heard.
+      try {
+        if (msg.op === "request") at.request(msg.reason || "escape");
+      } finally {
+        if (typeof msg.n === "number") send("window", { op: "answer", key: msg.key, n: msg.n });
+      }
     } else if (msg.op === "gone") {
       dialogWindows.delete(msg.key);
       at.gone();

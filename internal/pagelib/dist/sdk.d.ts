@@ -163,8 +163,12 @@ declare module "@cf/ui" {
   /**
    * shadcn's Input (new-york) at the app's density: h-8, px-2.5, text-sm at every width
    * (the stock text-base below `md` is for phones; the window is a desktop app).
+   *
+   * A one-line field takes a name, a path, a branch or a search, so the Mac checks no spelling in it
+   * unless it asks to (`spellCheck`): a correction or prediction it showed would take the first Escape,
+   * and the dialog the field is in would not close on it. Prose goes in a Textarea, which keeps them.
    */
-  export function Input({ className, type, ...props }: React.ComponentProps<"input">): React.JSX.Element;
+  export function Input({ className, type, spellCheck, ...props }: React.ComponentProps<"input">): React.JSX.Element;
   /**
    * shadcn's Kbd (new-york), drawn as the app's key chip: a hairline border on a muted fill.
    * - `size`: `default` (text-caption-sm, 20px tall) for a chord beside a list row or in the shortcut
