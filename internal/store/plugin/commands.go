@@ -150,8 +150,12 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 	if conn == nil {
 		return command.Result{}, command.Failed(pluginDown(why))
 	}
-	if uctx.FromUser() && m.opts.UserRan != nil {
-		m.opts.UserRan(name)
+	if uctx.FromUser() {
+		if m.opts.UserRan != nil {
+			m.opts.UserRan(name)
+		}
+		// While it runs for the user, the plugin's backend may show them a pick (picker.show).
+		defer m.runsForUser(name)()
 	}
 	raw, err := m.prArgs(spec.Args, uctx, rawArgs(spec.Args, a))
 	if err != nil {
@@ -282,4 +286,45 @@ func UiContextOf(c command.Context) pluginsdk.UiContext {
 		ThreadID: c.ActiveThreadID, ProjectID: c.ActiveProjectID, WorktreePath: c.ActiveWorktreePath,
 		TerminalID: c.ActiveTerminalID, WorkspaceID: c.ActiveWorkspaceID,
 	}
+}
+
+// userRuns are the runs of a plugin's commands for the user now, by plugin: done closes as the
+// last one ends (command.DialogCaller.ForUser).
+type userRuns struct {
+	n    int
+	done chan struct{}
+}
+
+// runsForUser counts a run of one of plugin name's commands for the user, until the function it
+// gives is called.
+func (m *Manager) runsForUser(name string) func() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.forUser == nil {
+		m.forUser = map[string]*userRuns{}
+	}
+	r := m.forUser[name]
+	if r == nil {
+		r = &userRuns{done: make(chan struct{})}
+		m.forUser[name] = r
+	}
+	r.n++
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if r.n--; r.n == 0 {
+			close(r.done)
+			delete(m.forUser, name)
+		}
+	}
+}
+
+// userRun is what closes as plugin name's runs for the user end, nil when none runs now.
+func (m *Manager) userRun(name string) <-chan struct{} {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r := m.forUser[name]; r != nil {
+		return r.done
+	}
+	return nil
 }

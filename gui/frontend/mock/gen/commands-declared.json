@@ -1430,6 +1430,17 @@
         }
       }
     },
+    "picker.show": {
+      "noKeybinding": true,
+      "args": {
+        "items": {
+          "required": true
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
     "plugin.act": {
       "confirm": "Run {invoke}?",
       "confirmLabel": "Run",

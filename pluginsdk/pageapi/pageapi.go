@@ -339,13 +339,20 @@ func (o Operation) WaitsForUser() bool { return o.waits }
 // waitsForUser says that an action waits for the user (WaitsForUser).
 func waitsForUser(op *Operation) { op.waits = true }
 
+// sends says how many bytes of JSON a call of an action may send as its arguments (SentLimit), past
+// SharedArgs.
+func sends(n int) func(*Operation) {
+	return func(op *Operation) { op.sent = n }
+}
+
 // takes says how long an action takes (Takes).
 func takes(d time.Duration) func(*Operation) {
 	return func(op *Operation) { op.takes = d }
 }
 
-// SentLimit is, for an action that carries a file's contents, how many bytes of JSON its
-// arguments may have together as they are sent (CarriedArgs), and 0 for any other. Its texts have no Max: what
+// SentLimit is, for an action that carries a file's contents or many rows, how many bytes of JSON
+// its arguments may have together as they are sent (CarriedArgs, or SentArgs for picker.show's
+// rows), and 0 for any other. Its texts have no Max: what
 // counts is the call, and not the worst that JSON's escapes could make of each text, so that a
 // page writes as much plain text at once as the call carries. Outside the promise: only the app
 // uses it.

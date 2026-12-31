@@ -225,6 +225,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),
 		command.RegisterDialogAnswers(r),
 		command.RegisterDialogShow(r),
+		command.RegisterPickerShow(r),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
 		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),

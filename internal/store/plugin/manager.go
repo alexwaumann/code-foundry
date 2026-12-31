@@ -272,9 +272,11 @@ type Manager struct {
 	// Restart, Dev, Reload, Close); they may wait for a plugin to stop.
 	opMu sync.Mutex
 
-	// mu guards entries and closed; reads use snap.
+	// mu guards entries, forUser and closed; reads use snap.
 	mu      sync.Mutex
 	entries map[string]*entry
+	// forUser are the plugins' command runs for the user now (runsForUser).
+	forUser map[string]*userRuns
 	bundles map[string]*bundle           // immutable for the daemon lifetime
 	builtIn map[string]map[string]string // the built-ins' packages: surface → kind; immutable too
 	closed  bool

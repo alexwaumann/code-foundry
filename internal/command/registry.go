@@ -41,7 +41,10 @@ type Registry struct {
 	dialogs AppDialogs
 	// guards are the checks of the pages that wait for a Guarded dialog, by its id (dialog.go).
 	guards sync.Map
-	log    *slog.Logger
+	// shown are the dialogs that callers wait for, by id, which answer for what the window says
+	// was made there: a run's own (picker.show) as well as its command's (dialog.go).
+	shown sync.Map
+	log   *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it

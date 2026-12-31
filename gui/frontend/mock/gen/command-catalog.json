@@ -6464,6 +6464,39 @@
       ]
     },
     {
+      "name": "picker.show",
+      "title": "Have the User Pick",
+      "kind": "action",
+      "category": "Plugins",
+      "description": "Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.",
+      "args": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "What is picked, as the palette's chip says it: one line of at most 80 characters",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "What the search field says while it is empty, at most 80 characters",
+          "values": []
+        },
+        {
+          "name": "items",
+          "type": "json",
+          "description": "1 to 500 rows, in order: [{\"id\":\"main\",\"name\":\"main\",\"icon\":\"git-branch\",\"detail\":\"2 days ago\",\"group\":\"Local\"}]; \"disabled\": \"why\" greys a row that cannot be picked now",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": [
+        "item",
+        "closed"
+      ]
+    },
+    {
       "name": "plugin.act",
       "title": "Act on Plugin View",
       "kind": "action",

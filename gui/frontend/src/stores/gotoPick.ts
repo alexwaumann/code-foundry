@@ -3,17 +3,20 @@
  * click picks the row for whoever asked, and opens nothing. The window starts one for itself, such
  * as the palette's Merge with its own sections (pickPullRequest) or the thread that a pull request
  * is linked to (pickThread), and for a caller's pick
- * (thread.goto, pr.goto and file.goto with pick; internal/command's pickers), which hears the
- * row's name in dialog.answered. A pick leaves no trace in the user's own use of the page: no
+ * (thread.goto, pr.goto and file.goto with pick; internal/command's pickers), and a plugin's pick
+ * of its own rows (picker.show, components/palette/PluginPicker.tsx), which hears the row's name in
+ * dialog.answered. A pick leaves no trace in the user's own use of the page: no
  * recent file, no history, no query kept for the next open.
  */
 import { create } from "zustand";
 import type { KnownPr } from "@/lib/knownPrs";
+import { parsePickerItems, type PickerRow } from "@/lib/pickerItems";
 import { answerAsked, onAskedClose, type AskedDialog } from "./askedDialog";
+import { appDialogOpen } from "./confirm";
 import { canFindIn } from "./fileFinder";
 import { useUiStore } from "./ui";
 
-export type PickKind = "thread" | "pull request" | "file";
+export type PickKind = "thread" | "pull request" | "file" | "item";
 
 /** Go to Pull Request's sections in a pick: their titles in order, and the one a pull request is in ("" for none). */
 export interface PullRequestSections {
@@ -38,6 +41,9 @@ export interface GotoPick {
   openOnly?: boolean;
   /** Go to Thread only: why a thread is dimmed ("Linked"), "" when it is not. A dimmed row is still picked. */
   threadReason?: (id: string) => string;
+  /** A plugin's pick only: its rows, and what its empty search field says. */
+  items?: readonly PickerRow[];
+  placeholder?: string;
 }
 
 export const useGotoPickStore = create<{ pick: GotoPick | null }>()(() => ({ pick: null }));
@@ -134,15 +140,26 @@ export function pickThread(o: ThreadPick): void {
 /** Whether the user has the palette open, for anything: a caller's pick does not take it over. */
 export const paletteOpen = (): boolean => useUiStore.getState().palette.open;
 
+/** Whether the palette or a dialog is up: a plugin's pick (picker.show) takes over neither. */
+export const pickerBusy = (): boolean => paletteOpen() || appDialogOpen();
+
 /**
- * A caller's pick (thread.goto, pr.goto or file.goto with pick): the page in pick mode, whose row
- * answers the caller and whose close declines. The caller that goes closes it. Gives why the
- * window cannot show it, else null.
+ * A caller's pick (thread.goto, pr.goto or file.goto with pick, or a plugin's picker.show): the
+ * page in pick mode, whose row answers the caller and whose close declines. The caller that goes
+ * closes it. Gives why the window cannot show it, else null.
  */
 export function pickForCaller(kind: PickKind, params: Readonly<Record<string, string>>, asked: AskedDialog | null): string | null {
   if (!asked) return "a pick is for a caller that waits for it";
   let open: () => void;
+  let rows: PickerRow[] | null = null;
   switch (kind) {
+    case "item":
+      rows = parsePickerItems(params.items);
+      if (!rows) return "the pick's rows are not a list of rows with an id and a name";
+      open = () => {
+        useUiStore.getState().openPickerPalette();
+      };
+      break;
     case "thread":
       open = () => {
         useUiStore.getState().openThreadsPalette(params.query ?? "");
@@ -173,6 +190,7 @@ export function pickForCaller(kind: PickKind, params: Readonly<Record<string, st
       stop();
       answerAsked(asked, "declined");
     },
+    ...(rows && { items: rows, purpose: params.title ?? "", placeholder: params.placeholder ?? "" }),
   };
   const stop = onAskedClose(asked, () => {
     // The caller went: the page closes, and nobody is told of a cancel.

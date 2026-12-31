@@ -137,6 +137,11 @@ const ownDialogs = new Set<() => boolean>();
 const questionsWaitFor = new Set<() => boolean>();
 
 /** Opens the oldest guarded request that may open, if nothing else is open: a plugin's question waits behind a plugin's dialog too. */
+/** Whether a dialog is up: this one, or one of the app's own (registerOwnDialog). A plugin's pick does not take one over. */
+export function appDialogOpen(): boolean {
+  return useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open());
+}
+
 function showWaiting(): void {
   if (useConfirmStore.getState().pending !== null || [...ownDialogs].some((open) => open())) return;
   const held = [...questionsWaitFor].some((open) => open());

@@ -72,6 +72,10 @@ type DialogCaller struct {
 	// Backend: the plugin's backend asks, not one of its pages, which only a click lets ask. A
 	// question it asks just after the user closed its last is refused (closedQuiet).
 	Backend bool
+	// ForUser is, for a backend's call while one of its commands runs for the user, closed when
+	// the last such run ends; nil when none runs. A pick answers the user, so only such a call
+	// shows one, and it closes with the run (picker.show).
+	ForUser <-chan struct{}
 }
 
 // said is what the app tells the user when the caller's dialog closes because the caller went
@@ -124,6 +128,14 @@ func PluginDialogCaller(ctx context.Context, id, name string, stopped <-chan str
 	if c.Gone == nil {
 		c.Gone = stopped
 	}
+	return WithDialogCaller(ctx, c)
+}
+
+// ForUserRun is ctx for a backend's call while one of its commands runs for the user, until done
+// closes (DialogCaller.ForUser).
+func ForUserRun(ctx context.Context, done <-chan struct{}) context.Context {
+	c := dialogCallerOf(ctx)
+	c.ForUser = done
 	return WithDialogCaller(ctx, c)
 }
 
@@ -384,6 +396,7 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	ans, err := d.Waits.AskFor(ctx, c.Name, cmp.Or(d.Work, dialogWork(c)), func(id, window string) {
 		shown, in = id, window
 		params["id"], params["window"] = id, window
+		r.shown.Store(id, dlg)
 		if dlg.Guarded && caller.Still != nil {
 			r.guards.Store(id, caller)
 		}
@@ -391,6 +404,7 @@ func (r *Registry) waitDialog(ctx context.Context, c Command, uctx Context, para
 	})
 	if shown != "" {
 		defer r.guards.Delete(shown)
+		defer r.shown.Delete(shown)
 	}
 	if ctx.Err() != nil && shown != "" {
 		// The caller went or gave up before the user answered: the dialog closes, unless the user
@@ -655,14 +669,14 @@ func (r *Registry) dialogAnswered() Command {
 			case "shown":
 				ans.Value.Shown = true
 			default:
-				c, ok := r.Get(of)
-				if !ok || c.Dialog == nil || c.Dialog.Resolve == nil {
+				dlg, _ := r.shown.Load(id)
+				if d, _ := dlg.(*AppDialog); d == nil || d.Resolve == nil {
 					return Result{}, InvalidArg("answer", "the dialog of %s answers with its own run of %s", of, of)
 				}
 				if strings.TrimSpace(a.String("value")) == "" {
 					return Result{}, InvalidArg("value", "done names what the dialog made")
 				}
-				if err := r.stillThere(c.Dialog, id, window); err != nil {
+				if err := r.stillThere(dlg.(*AppDialog), id, window); err != nil {
 					return Result{}, err
 				}
 				ans.Value.Value = a.String("value")

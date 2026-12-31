@@ -71,7 +71,7 @@ export type FocusRegion = "sidebar" | "content" | "palette";
  * or Go to Pull Request (pr.goto, or a number typed in the command list;
  * components/palette/GotoPullRequest.tsx).
  */
-export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search" | "threads" | "pullrequests";
+export type PalettePage = "commands" | "projects" | "runin" | "prompts" | "files" | "search" | "threads" | "pullrequests" | "picker";
 
 /** The file finder's modes: file names (Go to File, cmd+P) or their text (Search in Files, cmd+shift+P). */
 export type FileFinderMode = "files" | "text";
@@ -199,6 +199,8 @@ interface UiState {
   openThreadsPalette: (query?: string) => void;
   /** Opens the palette on Go to Pull Request (pr.goto's presenter). */
   openPullRequestsPalette: () => void;
+  /** Opens the palette on a plugin's pick (picker.show), whose rows stores/gotoPick holds. */
+  openPickerPalette: () => void;
   /**
    * The open command list becomes Go to Pull Request with `query` (its first characters: a
    * number, or "#"); the context it was opened with is kept for the way back (backToCommands).
@@ -457,6 +459,10 @@ export const useUiStore = create<UiState>()(
       openPullRequestsPalette: () => {
         noteReturn(get().palette.open);
         set((s) => ({ palette: { open: true, query: "", commandName: null, page: "pullrequests", returnTo: returnRegion(s) } }));
+      },
+      openPickerPalette: () => {
+        noteReturn(get().palette.open);
+        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "picker", returnTo: returnRegion(s) } }));
       },
       jumpToPullRequests: (query) => {
         set((s) =>

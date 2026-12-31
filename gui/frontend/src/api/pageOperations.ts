@@ -843,6 +843,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["layout.get"],
   }],
+  ["picker.show", {
+    kind: "action", watch: false, pluginPagesOnly: true, waitsForUser: true, needs: "plugin", args: {
+      title: { type: "string", required: true },
+      placeholder: { type: "string", required: false },
+      items: { type: "objects", required: true, fields: { id: { type: "string", required: true }, name: { type: "string", required: true }, icon: { type: "string", required: false }, detail: { type: "string", required: false }, group: { type: "string", required: false }, disabled: { type: "string", required: false } } },
+    },
+    argsLimit: 401408,
+    sentLimit: 401408,
+    changes: [],
+  }],
   ["plugin.enable", {
     kind: "action", watch: false, takesMs: 360000, needs: "", args: {
       plugin: { type: "string", required: true },

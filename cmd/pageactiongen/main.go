@@ -332,6 +332,14 @@ func (g *gen) command(c command.Command) {
 	case c.Page.WaitsForUser:
 		more += ", waitsForUser"
 	}
+	switch {
+	case c.Page.Sends < 0 || c.Page.Sends > 0 && c.Page.Sends <= pageapi.SharedArgs || c.Page.Sends > pageapi.SentArgs:
+		g.fail("%s: it sends %d bytes, where the usual is %d and a bridge passes on %d at most: say Sends only of a command that sends more, up to that", c.Name, c.Page.Sends, pageapi.SharedArgs, pageapi.SentArgs)
+	case c.Page.Sends == pageapi.SentArgs:
+		more += ", sends(SentArgs)"
+	case c.Page.Sends > 0:
+		more += fmt.Sprintf(", sends(%d)", c.Page.Sends)
+	}
 	needs := "AnyPage"
 	if c.Page.PluginsOnly {
 		needs = "OwnPlugin"

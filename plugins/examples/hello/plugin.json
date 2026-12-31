@@ -15,6 +15,12 @@
       "args": [{ "name": "name", "positional": true, "description": "Who to greet", "default": "world" }]
     },
     {
+      "name": "greet-pick",
+      "title": "Say Hello to…",
+      "description": "Have the user pick who to greet, in the app's palette (picker.show).",
+      "timeoutSeconds": 300
+    },
+    {
       "name": "send",
       "title": "Send Hello to Thread",
       "description": "Send a message to a thread through Code Foundry (thread.send).",

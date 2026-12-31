@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/windowdialog"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
@@ -114,4 +115,63 @@ func TestABackendsQuestion(t *testing.T) {
 		t.Fatalf("closed with %v", closed)
 	}
 	<-asked
+}
+
+// A plugin's backend has the user pick (picker.show) only while one of its commands runs for the
+// user: run by the plugin itself, it is refused at once. The pick closes when that command ends.
+func TestABackendsPick(t *testing.T) {
+	e := newEnv(t, nil)
+	e.install(e.opts.Dir, "hello", "ok", testManifest("hello"))
+	m := e.start()
+	if _, err := m.Enable(t.Context(), "hello", true); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("hello", plugin.StateRunning)
+	seen := make(viewsSeen, 8)
+	e.reg.SetDialogs(command.AppDialogs{Emitter: seen, Waits: windowdialog.New[command.DialogAnswer](oneWindow{}, command.DialogWords)})
+	if err := errors.Join(command.RegisterDialogAnswers(e.reg), command.RegisterPickerShow(e.reg)); err != nil {
+		t.Fatal(err)
+	}
+	byUser, byPlugin := command.Context{Window: true, ActiveView: "projects"}, command.Context{Origin: command.OriginPlugin}
+	run := func(name string, args map[string]string, uctx command.Context) chan string {
+		out := make(chan string, 1)
+		go func() {
+			r, err := e.invoke(name, args, uctx)
+			if err != nil {
+				r.Message = err.Error()
+			}
+			out <- r.Message
+		}()
+		return out
+	}
+
+	picked := run("plugin.hello.pick", nil, byUser)
+	p := seen.next(t)
+	if p["view"] != command.ViewPickerShow || p["title"] != "Branch" || p["caller"] != "Test hello" {
+		t.Fatalf("shown %v", p)
+	}
+	if _, err := e.reg.Invoke(context.Background(), byUser, "dialog.answered",
+		map[string]string{"dialog": p["id"], "window": "w1", "answer": "done", "value": "main"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-picked; got != "the user picked main" {
+		t.Fatalf("picked: %q", got)
+	}
+
+	if got := <-run("plugin.hello.pick", nil, byPlugin); !strings.Contains(got, "only while one of its commands runs for the user") {
+		t.Fatalf("by the plugin: %q", got)
+	}
+
+	left := run("plugin.hello.pick", map[string]string{"leave": "1"}, byUser)
+	p = seen.next(t)
+	<-run("plugin.hello.release", nil, byPlugin)
+	if got := <-left; got != "left" {
+		t.Fatalf("left: %q", got)
+	}
+	if closed := seen.next(t); closed["view"] != command.ViewDialogClose || closed["id"] != p["id"] || closed["said"] != "" {
+		t.Fatalf("closed with %v", closed)
+	}
+	if got := <-run("plugin.hello.later", nil, byPlugin); !strings.Contains(got, "context canceled") {
+		t.Fatalf("the pick left behind: %q", got)
+	}
 }

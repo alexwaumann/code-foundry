@@ -71,6 +71,10 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   does. One question at a time: a second call fails while the first is open. Closed means no: do not ask again. A
   question within a minute of a close fails (-32002), unless the user has run one of your commands since. A button
   grants nothing: what you run after it asks what it asks.
+- `picker.show` has the user pick one of your rows in the palette (`questions.md`), but only from a command
+  the user runs: call it with that command's `req.Context`, before it returns. `res.JSON` is `{"item":"main"}` or
+  `{"closed":true}`. Outside such a command it fails (-32002, `gesture`), as it does at once with no window
+  or with the palette or a dialog open. The command's end closes the pick.
 
 Useful commands: `thread.send` (a message into a thread: `"Send failure to Claude"`; with a
 context thread and another `thread` it is that thread's message and needs `reply`:

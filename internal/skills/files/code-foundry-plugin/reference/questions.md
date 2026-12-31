@@ -23,3 +23,30 @@ too. Ask one at a time: a second while the first is open is `too-many`. Ending t
 a yes still asks what it asks. Inside your own `Dialog` a confirmation is a `DialogStep` (the
 code-foundry-pages skill), not a question, which would wait for that dialog to close. Closed means no:
 do not ask again. After a close your page can ask only after the user's next click in it.
+
+## A pick
+
+`picker.show` has the user pick one of your rows in the app's palette, drawn as Go to Thread lists
+threads: `{ title, placeholder?, items }`, up to 500 rows `{ id, name, icon?, detail?, group?, disabled? }`.
+The title is the chip before the search field; `icon` is a lucide name, as a command's; `detail` is muted
+text at the right; rows of a `group` go under its heading (rows without one first); `disabled` is why
+the row cannot be picked now, said beside the greyed row. The answer's `data` is `{ item }`, the id, or
+`{ closed: true }`.
+
+```js
+const r = await view.invoke("picker.show", {
+  title: "Switch branch",
+  placeholder: "Branch name…",
+  items: [
+    { id: "main", name: "main", icon: "git-branch", detail: "2 days ago", group: "Local" },
+    { id: "fix", name: "fix/login", group: "Local", disabled: "Checked out elsewhere" },
+  ],
+})
+if (r.ok && r.data.item) switchTo(r.data.item)
+```
+
+A pick answers the user and never waits: your page shows it in the click's handler, your backend only
+while one of its commands runs for the user (give that command a `timeoutSeconds` long enough to pick
+in), else it fails with `gesture`. With no window, or the palette or a dialog open, it fails at once:
+leave it, do not retry. When the call, the page or that command ends, the pick closes. Send every row
+at once; there is no search of your own and no paging yet.

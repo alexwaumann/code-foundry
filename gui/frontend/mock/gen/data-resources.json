@@ -4316,6 +4316,7 @@
     "pane.fullscreen": "pane.fullscreen is not a resource: it does something and returns no data",
     "pane.move": "pane.move is not a resource: it does something and returns no data",
     "pane.resize": "pane.resize is not a resource: it does something and returns no data",
+    "picker.show": "picker.show is not a resource: it does something and returns no data",
     "plugin.enable": "plugin.enable is not a resource: it does something and returns no data",
     "plugin.install": "plugin.install is not a resource: it does something and returns no data",
     "plugin.menu.run": "plugin.menu.run is not a resource: it does something and returns no data",

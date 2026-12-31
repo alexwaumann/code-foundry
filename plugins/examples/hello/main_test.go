@@ -50,6 +50,14 @@ func TestCommands(t *testing.T) {
 	h := plugintest.Start(t, plugin(), plugintest.Options{
 		Name: "hello",
 		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
+			if p.Command == "picker.show" {
+				// The user picks the second row offered.
+				var items []pageapi.PickerItem
+				if err := json.Unmarshal([]byte(p.Args["items"]), &items); err != nil || len(items) < 2 {
+					return pluginsdk.InvokeResult{}, fmt.Errorf("items %q: %w", p.Args["items"], err)
+				}
+				return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{JSON: json.RawMessage(`{"item":"` + items[1].ID + `"}`)}}, nil
+			}
 			return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}}, nil
 		},
 		Data: []plugintest.Data{plugintest.DataOf(pageapi.ThreadList, pageapi.ThreadFilter{}, pageapi.ThreadListResult{Total: 2})},
@@ -66,6 +74,7 @@ func TestCommands(t *testing.T) {
 	}{
 		{"greet", map[string]string{"name": "Ada"}, pluginsdk.UiContext{}, "Hello, Ada!"},
 		{"greet-pr", map[string]string{"pr": "octo/repo#12"}, pluginsdk.UiContext{}, "Hello, octo/repo#12!"},
+		{"greet-pick", nil, pluginsdk.UiContext{}, "Hello, Sam!"},
 		{"send", map[string]string{"text": "hi"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-1: hi"},
 		{"send", map[string]string{"text": "hi", "thread": "t-2"}, pluginsdk.UiContext{ThreadID: "t-1"}, "sent: to t-2: hi"},
 		{"recall", nil, pluginsdk.UiContext{}, "nothing remembered yet"},

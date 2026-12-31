@@ -88,6 +88,8 @@ var (
 	PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage, changes("layout.get", "thread.list"), "Move a whole pane: trade places with its neighbour in a direction, beside another pane (beside with edge), into another pane's strip (into, its tabs join at index), onto an edge of the whole pane area (outer), or to another space (space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move).")
 	// PaneResize is pane.resize.
 	PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage, changes("layout.get"), "Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` (layout.get has the ids and the shares).")
+	// PickerShow is picker.show.
+	PickerShow = action[PickerShowArgs, *PickerShowResult]("picker.show", OwnPlugin, changes(), "Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.", waitsForUser, sends(SentArgs))
 	// PluginEnable is plugin.enable.
 	PluginEnable = action[PluginEnableArgs, *PluginDetails]("plugin.enable", AnyPage, changes("command.list", "plugin.list", "plugin.logs", "settings.get"), "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(6*time.Minute))
 	// PluginInstall is plugin.install.
@@ -543,6 +545,13 @@ type PaneMoveArgs struct {
 type PaneResizeArgs struct {
 	Pane string `json:"pane" doc:"The pane, or a split (or a unique suffix of 4+ characters)"`
 	Size string `json:"size" doc:"A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1"`
+}
+
+// PickerShowArgs are the arguments of picker.show.
+type PickerShowArgs struct {
+	Title       string       `json:"title" doc:"What is picked, as the palette's chip says it: one line of at most 80 characters"`
+	Placeholder string       `json:"placeholder,omitempty" doc:"What the search field says while it is empty, at most 80 characters"`
+	Items       []PickerItem `json:"items" doc:"1 to 500 rows, in order: [{\"id\":\"main\",\"name\":\"main\",\"icon\":\"git-branch\",\"detail\":\"2 days ago\",\"group\":\"Local\"}]; \"disabled\": \"why\" greys a row that cannot be picked now"`
 }
 
 // PluginEnableArgs are the arguments of plugin.enable.

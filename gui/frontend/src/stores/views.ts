@@ -18,7 +18,7 @@ import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
-import { paletteOpen, pickForCaller } from "./gotoPick";
+import { paletteOpen, pickerBusy, pickForCaller } from "./gotoPick";
 import { presentPageFind } from "./pageFind";
 import { presentTerminalFind } from "@/stores/terminalFind";
 import { presentThreadFind } from "./threadFind";
@@ -293,6 +293,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "dialog.show":
       // A plugin's question, which this window shows when the daemon names it.
       showQuestion(params);
+      return true;
+    case "picker.show":
+      // A plugin's pick of its own rows, on the palette's go-to list. The user's palette or a
+      // dialog, open for anything, is busy: a pick never takes either over.
+      openAsked(params, pickerBusy, (asked) => pickForCaller("item", params ?? {}, asked));
       return true;
     case "thread.move": {
       // thread.move with ask: the move picker under that thread's crumb (the window selects it),
