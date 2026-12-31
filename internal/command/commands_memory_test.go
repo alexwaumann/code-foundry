@@ -110,7 +110,7 @@ func TestMemoryCommands(t *testing.T) {
 		{name: "remove by index", cmd: "memory.remove", args: map[string]string{"entry": "1"},
 			wantMsg: `Forgot: "Draft commit messages before committing".`},
 		{name: "all needs confirmation", cmd: "memory.remove", args: map[string]string{"all": "true"},
-			wantErr: func(err error) bool { return errors.As(err, new(*command.ConfirmError)) }, errHas: "Forget every remembered preference?"},
+			wantErr: func(err error) bool { return errors.As(err, new(*command.ConfirmError)) }, errHas: "Forget all your preferences?"},
 		{name: "all", cmd: "memory.remove", args: map[string]string{"all": "true"}, yes: true,
 			wantMsg: "Forgot 1 preference.", wantJSON: `{"items":[{"id":"always-open-prs-as-drafts","index":1,"text":"Always open PRs as drafts","file":"always-open-prs-as-drafts.md","createdAt":"2026-10-22T14:03:11.004Z","injected":true}]}`},
 		{name: "all of none", cmd: "memory.remove", args: map[string]string{"all": "true"}, yes: true, wantMsg: "No preferences to forget.", wantJSON: `{"items":[]}`},

@@ -486,7 +486,12 @@ function projectCommands(world: World): CommandEntry[] {
     verb("git.branch.delete", {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
-      confirm: (_ctx, a) => `Delete branch ${a.branch ?? ""} of project ${name(a.project ?? "")}${a.remote === "true" ? ", and on origin?" : "?"}`,
+      // Without force only a merged branch goes, which loses nothing: it asks nothing.
+      confirmIf: (_ctx, a) => a.force === "true",
+      confirm: (_ctx, a) =>
+        a.remote === "true"
+          ? [`Delete “${a.branch ?? ""}” here and on origin?`, "Its commits that are on no other branch are lost, and open pull requests based on it are closed."]
+          : [`Delete “${a.branch ?? ""}”?`, "Its commits that are on no other branch are lost."],
       run: (_ctx, a) => {
         const branch = a.branch ?? "";
         const res = deleteBranch(world, { projectId: a.project ?? "", branch, force: a.force === "true", remote: a.remote === "true" });

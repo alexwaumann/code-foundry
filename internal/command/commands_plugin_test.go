@@ -70,7 +70,7 @@ func TestPluginCommands(t *testing.T) {
 			wantMsg: "linked /src/hello as dev plugin hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true, Watch: new(true), Build: "make"}},
 		{name: "secrets list", cmd: "plugin.secrets.list", args: map[string]string{"plugin": "hello"}, wantMsg: "KEY    SET\ntoken  "},
 		{name: "secrets delete asks", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"},
-			wantErr: "Delete secret token of plugin hello from the Keychain?"},
+			wantErr: "Delete the secret “token”?\nhello uses it. To use it again you have to enter it again."},
 		{name: "secrets delete", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"}, confirmed: true,
 			wantMsg: "deleted secret token of plugin hello", want: commandtest.DeletePluginSecret{Name: "hello", Key: "token"}},
 		{name: "skill off", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "hello", "enabled": "false"},
@@ -95,8 +95,8 @@ func TestPluginCommands(t *testing.T) {
 			if tt.wantErr != "" {
 				var ce *command.ConfirmError
 				if errors.As(err, &ce) {
-					if ce.Message != tt.wantErr && !strings.HasPrefix(ce.Message, tt.wantErr) {
-						t.Fatalf("confirm %q, want %q", ce.Message, tt.wantErr)
+					if ce.Text() != tt.wantErr && !strings.HasPrefix(ce.Text(), tt.wantErr) {
+						t.Fatalf("confirm %q, want %q", ce.Text(), tt.wantErr)
 					}
 					return
 				}

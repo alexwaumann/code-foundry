@@ -53,8 +53,8 @@ func TestPluginTakeoverAsks(t *testing.T) {
 		want    any
 	}{
 		{"plugin.install", map[string]string{"ref": "hello"},
-			"Plugin hello came from the folder /a. The one from the registry r would take its name and start fresh.\n\n" +
-				"That deletes the consent you gave it and its 1 secret(s) in the Keychain for good. Replace it?",
+			"Replace hello?\nThe one you have came from the folder /a. The new one is from the registry r.\n\n" +
+				"This deletes what the one you have keeps: the consent you gave it and its 1 secret(s) in the Keychain. This cannot be undone.",
 			nil, command.InstallPluginParams{Ref: "hello", Force: true}},
 		{"plugin.install", map[string]string{"ref": "/src/hello", "enable": "true"}, consent, map[string]string{"consent-digest": command.ConfirmDigest(consent)},
 			command.DevPluginParams{Path: "/src/hello", Consent: true, Force: true, ConsentDigest: command.ConfirmDigest(consent)}},
@@ -69,7 +69,7 @@ func TestPluginTakeoverAsks(t *testing.T) {
 				}
 				_, err := reg.Invoke(t.Context(), command.Context{}, tt.cmd, tt.args, command.Confirmed(confirmed))
 				var ask *command.ConfirmError
-				if !errors.As(err, &ask) || ask.Title != "Replace Plugin" || ask.Message != tt.message ||
+				if !errors.As(err, &ask) || ask.Title != "Replace Plugin" || ask.Text() != tt.message ||
 					!maps.Equal(ask.Args, map[string]string{"force": "true"}) || !maps.EqualFunc(ask.Bind, tt.bind, func(sealed, v string) bool { return strings.HasPrefix(sealed, v+".") }) {
 					t.Fatalf("asked %+v (%v)", ask, err)
 				}

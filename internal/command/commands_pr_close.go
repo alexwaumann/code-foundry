@@ -10,8 +10,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// closeCommand is pr.close: --closed (the default) closes, confirmed and naming the pull
-// request; --closed=false opens it again, without a question, as GitHub's button does. The daemon
+// closeCommand is pr.close: --closed (the default) closes, confirmed by another caller than the
+// user and naming the pull request; --closed=false opens it again, without a question, as GitHub's button does. The daemon
 // refuses closing what is not open, reopening what is open or merged, and a viewer GitHub does
 // not let do it; this only shapes the request.
 func closeCommand(b GhBackend, slug, number ArgSpec) Command {
@@ -30,11 +30,11 @@ func closeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Rows:         []Row{{Args: map[string]string{"closed": "false"}, Title: "Reopen Pull Request", NoPalette: true, NoKeybinding: true}},
 		Confirm:      "Close #{number} in {repo} without merging it?",
 		ConfirmLabel: "Close pull request",
-		// Only closing asks, and a request Run would refuse for its args is refused without a
-		// question.
-		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+		// Only another caller's closing asks: the user's own is reopened from the app's message.
+		// A request Run would refuse for its args is refused without a question.
+		ConfirmIf: othersAsked(func(_ context.Context, _ Context, a Args) bool {
 			return a.Bool("closed") && checkPullRequestArgs(a) == nil
-		},
+		}),
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) { return closeConfirm(ctx, b, a), "" },
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {

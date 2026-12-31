@@ -29,6 +29,7 @@ import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { Hub } from "./hub";
 import type { World } from "./world";
+import { othersAsked } from "./othersAsked";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
 type SessionEventInit = MessageInitShape<typeof DictationSessionEventSchema>;
@@ -594,7 +595,7 @@ export class MockDictation {
         verb("dictation.model.remove", {
           when: () => this.downloaded || this.download !== null,
           whyUnavailable: () => "the model is not downloaded",
-          confirmIf: () => this.download === null,
+          confirmIf: othersAsked(() => this.download === null),
           run: () => {
             if (this.download !== null) {
               this.cancelDownload();

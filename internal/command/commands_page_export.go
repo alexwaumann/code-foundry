@@ -61,7 +61,8 @@ func RegisterPageExport(r *Registry, d PageExportDeps) error {
 			if err != nil {
 				return "", ""
 			}
-			return fmt.Sprintf("Replace %s? A file is there already (%s).", t.Path, byteSize(int(t.Size))), ""
+			return "Replace " + filepath.Base(t.Path) + "?",
+				fmt.Sprintf("There is already a file with this name in %s, %s.", tildePath(filepath.Dir(t.Path)), byteSize(int(t.Size)))
 		},
 		ConfirmBind: func(ctx context.Context, _ Context, a Args, _ string) string {
 			t, err := d.target(ctx, a)

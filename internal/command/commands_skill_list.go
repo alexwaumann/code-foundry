@@ -103,8 +103,9 @@ func formatFolderSkills(found []pageapi.CheckoutSkill) string {
 }
 
 // skillEnableCommand is skill.enable: a skill or a Claude Code plugin on or off, or with
-// --plugin one of a Code Foundry plugin's skills. Turning a marketplace one off asks first; a
-// plugin's skill is switched without a question, since its plugin can give it back at any time.
+// --plugin one of a Code Foundry plugin's skills. Turning a marketplace one off asks another caller
+// than the user first; a plugin's skill is switched without a question, since its plugin can give
+// it back at any time.
 func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 	return Command{
 		Name:      "skill.enable",
@@ -127,9 +128,10 @@ func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 		Asks:         enableSkillAsk(d.Skills),
 		Confirm:      "Disable {skill}? " + RestartWarning,
 		ConfirmLabel: "Disable",
-		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+		// The switch is the way back: the user's own is not asked.
+		ConfirmIf: othersAsked(func(_ context.Context, _ Context, a Args) bool {
 			return !a.Bool("enabled") && a.String("plugin") == ""
-		},
+		}),
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			name, on := a.String("skill"), a.Bool("enabled")
 			if plugin := a.String("plugin"); plugin != "" {

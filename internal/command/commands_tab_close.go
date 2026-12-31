@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -41,25 +42,24 @@ func (l layout) tabClose() Command {
 				Description: "Close the active thread's tab. Its linked tabs are remembered and come back when it opens again.",
 			},
 		},
-		Confirm:      "Close these tabs? Their terminals end.",
-		ConfirmLabel: "Close",
-		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool {
-			_, ending, err := l.closing(uctx, a)
-			return err == nil && ending > 0
+		Confirm:       "Close these tabs?",
+		ConfirmDetail: "A program is still running in one of them and ends.",
+		ConfirmLabel:  "Close tabs",
+		// An idle shell just closes: only a program that runs in one of them asks.
+		ConfirmIf: func(ctx context.Context, uctx Context, a Args) bool {
+			_, running, err := l.closing(ctx, uctx, a)
+			return err == nil && len(running) > 0
 		},
-		DynamicConfirm: func(_ context.Context, uctx Context, a Args) (string, string) {
-			tabs, ending, err := l.closing(uctx, a)
-			if err != nil || ending == 0 {
+		DynamicConfirm: func(ctx context.Context, uctx Context, a Args) (string, string) {
+			tabs, running, err := l.closing(ctx, uctx, a)
+			if err != nil || len(running) == 0 {
 				return "", ""
 			}
-			end, what := "ends", "tab"
-			if ending > 1 {
-				end = "end"
+			q := "Close " + plural(len(tabs), "tab") + "?"
+			if len(running) == 1 {
+				return q, running[0] + " is still running in one of them and ends."
 			}
-			if a.Bool("others") {
-				what = "other tab"
-			}
-			return fmt.Sprintf("Close %s? %s %s.", plural(len(tabs), what), plural(ending, "terminal"), end), ""
+			return q, andWords(running) + " are still running in them and end."
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			switch {
@@ -195,23 +195,23 @@ func (l layout) kept(st *core.State, uctx Context, a Args) (*core.Node, *core.Ta
 // tab closes with them is put away with that thread and keeps running, so it does not count.
 // (Ownership up a creator chain, which the layout store knows, is not followed: a terminal of a
 // child thread whose lead's tab is among them counts as ending.)
-func (l layout) closing(uctx Context, a Args) ([]*core.Tab, int, error) {
+func (l layout) closing(ctx context.Context, uctx Context, a Args) ([]*core.Tab, []string, error) {
 	if a.Has("thread") {
-		return nil, 0, nil
+		return nil, nil, nil
 	}
 	snap, err := l.state()
 	if err != nil {
-		return nil, 0, err
+		return nil, nil, err
 	}
 	var tabs []*core.Tab
 	if a.Bool("others") {
 		p, keep, err := l.kept(snap.State, uctx, a)
 		if err != nil {
-			return nil, 0, err
+			return nil, nil, err
 		}
 		tabs = slices.DeleteFunc(slices.Clone(p.Tabs), func(tb *core.Tab) bool { return tb.ID == keep.ID })
 	} else if tabs, err = l.namedTabs(snap.State, uctx, a); err != nil || len(tabs) < 2 {
-		return nil, 0, err
+		return nil, nil, err
 	}
 	var threads []string
 	for _, tb := range tabs {
@@ -219,11 +219,33 @@ func (l layout) closing(uctx Context, a Args) ([]*core.Tab, int, error) {
 			threads = append(threads, tb.Thread)
 		}
 	}
-	ending := 0
+	var ending []string
 	for _, tb := range tabs {
 		if tb.Kind == "terminal" && !(tb.IsLinked() && !tb.Stays && slices.Contains(threads, tb.Thread)) {
-			ending++
+			ending = append(ending, tb.Params["terminal"])
 		}
 	}
-	return tabs, ending, nil
+	return tabs, l.running(ctx, ending), nil
+}
+
+// running are the command lines that run in the terminals ids (RunningIn), each once, in order.
+func (l layout) running(ctx context.Context, ids []string) []string {
+	if len(ids) == 0 || l.terminal == nil {
+		return nil
+	}
+	all, err := l.terminal.List(ctx)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, id := range ids {
+		i := slices.IndexFunc(all, func(t *v1.Terminal) bool { return t.GetId() == id })
+		if i < 0 {
+			continue
+		}
+		if run := RunningIn(all[i], l.isShell == nil || l.isShell(id)); run != "" && !slices.Contains(out, run) {
+			out = append(out, run)
+		}
+	}
+	return out
 }

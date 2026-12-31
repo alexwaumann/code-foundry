@@ -84,7 +84,7 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 			switch {
 			case tt.wantAsk == "" && err != nil:
 				t.Fatalf("err = %v, want it to run", err)
-			case tt.wantAsk != "" && (!errors.As(err, &ce) || ce.Message != tt.wantAsk):
+			case tt.wantAsk != "" && (!errors.As(err, &ce) || ce.Text() != tt.wantAsk):
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
 			}
 			archived := slices.ContainsFunc(b.Requests(), func(m any) bool { _, ok := m.(commandtest.ArchiveThread); return ok })
@@ -111,9 +111,9 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 	askingKid := &v1.Thread{Id: "k2", CreatedBy: "s5", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, StatusReason: "permission: Bash ls"}
 	idleKid := &v1.Thread{Id: "k3", CreatedBy: "s5", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE}
 	busyGrand := &v1.Thread{Id: "g1", CreatedBy: "k3", State: connected, Status: busy}
-	const plain = "Remove thread s5? Claude stops if it runs; the thread is deleted with its conversation and terminals."
-	const keep1 = "To keep its work, fork it first (Fork Thread)."
-	const keepN = "To keep the work of one, fork it first (Fork Thread)."
+	const plain = "Remove s5?\nIts conversation and terminals are deleted. This cannot be undone."
+	const along = "Their conversations and terminals are deleted. This cannot be undone."
+	const keep = "\n\nTo keep one, fork it first."
 	tests := []struct {
 		name    string
 		args    map[string]string
@@ -122,17 +122,16 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 	}{
 		{name: "no hidden children", wantAsk: plain},
 		{name: "one idle child", cascade: map[string][]*v1.Thread{"s5": {idleKid}},
-			wantAsk: plain + " 1 hidden child thread below it is removed too. " + keep1},
+			wantAsk: "Remove s5 and 1 thread below it?\n" + along + keep},
 		{name: "idle child and a working grandchild", cascade: map[string][]*v1.Thread{"s5": {idleKid, busyGrand}},
-			wantAsk: plain + " 2 hidden child threads below it are (1 still working) removed too. " + keepN},
+			wantAsk: "Remove s5 and 2 threads below it?\n" + along + " 1 of them is still working." + keep},
 		{name: "one working child", cascade: map[string][]*v1.Thread{"s5": {busyKid}},
-			wantAsk: plain + " 1 hidden child thread below it is still working, and is removed too. " + keep1},
+			wantAsk: "Remove s5 and 1 thread below it?\n" + along + " 1 of them is still working." + keep},
 		{name: "two working children", cascade: map[string][]*v1.Thread{"s5": {busyKid, askingKid}},
-			wantAsk: plain + " 2 hidden child threads below it are still working, and are removed too. " + keepN},
+			wantAsk: "Remove s5 and 2 threads below it?\n" + along + " 2 of them are still working." + keep},
 		{name: "ids: a listed child is not counted", args: map[string]string{"thread": "s5,k1"},
 			cascade: map[string][]*v1.Thread{"s5": {busyKid, askingKid}},
-			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, k1. " +
-				"1 hidden child thread below it is still working, and is removed too. " + keep1},
+			wantAsk: "Remove 2 threads and 1 thread below them?\ns5, k1. " + along + " 1 of them is still working." + keep},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +143,7 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", args)
 			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
+			if !errors.As(err, &ce) || ce.Text() != tt.wantAsk {
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
 			}
 		})
@@ -155,7 +154,7 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 // says of pages that what the user saved in them goes as well.
 func TestThreadRemoveDeletesFiles(t *testing.T) {
 	plain := func(id string) string {
-		return "Remove thread " + id + "? Claude stops if it runs; the thread is deleted with its conversation and terminals."
+		return "Remove " + id + "?\nIts conversation and terminals are deleted. This cannot be undone."
 	}
 	kid := map[string][]*v1.Thread{"s7": {{Id: "k1", CreatedBy: "s7"}}}
 	tests := []struct {
@@ -178,10 +177,9 @@ func TestThreadRemoveDeletesFiles(t *testing.T) {
 		{name: "of several kinds", args: map[string]string{"thread": "s5"}, files: []string{"/p/a.md", "/p/b.md", "/p/c.html", "/p/d.md"},
 			wantAsk: plain("s5") + " 4 files are deleted too, with anything saved in them: a.md, b.md, c.html, d.md.", wantGone: "s5"},
 		{name: "a hidden child's", args: map[string]string{"thread": "s7"}, cascade: kid, files: []string{"/p/report.html"},
-			wantAsk: plain("s7") + " The page report.html is deleted too, with anything saved in it." +
-				" 1 hidden child thread below it is removed too. To keep its work, fork it first (Fork Thread).", wantGone: "s7 k1"},
+			wantAsk: "Remove s7 and 1 thread below it?\nTheir conversations and terminals are deleted. This cannot be undone. The page report.html is deleted too, with anything saved in it.\n\nTo keep one, fork it first.", wantGone: "s7 k1"},
 		{name: "several threads", args: map[string]string{"thread": "s5,s6"}, files: []string{"/p/a.html"},
-			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, s6." +
+			wantAsk: "Remove 2 threads?\ns5, s6. Their conversations and terminals are deleted. This cannot be undone." +
 				" The page a.html is deleted too, with anything saved in it.", wantGone: "s5 s6"},
 	}
 	for _, tt := range tests {
@@ -198,7 +196,7 @@ func TestThreadRemoveDeletesFiles(t *testing.T) {
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", tt.args)
 			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
+			if !errors.As(err, &ce) || ce.Text() != tt.wantAsk {
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
 			}
 			if gone != tt.wantGone {

@@ -564,22 +564,28 @@ function turnedOff(world: World, name: string): void {
 function takeoverConfirm(command: string, err: unknown, consent?: () => string): unknown {
   const t = takeoverOf(err);
   if (!t) return err;
-  const message = consent?.() ?? `Plugin ${t.name} came from ${t.from}. The one from ${t.to} would take its name and start fresh.\n\nThat deletes ${t.inherits} for good. Replace it?`;
-  return new ConfirmNeeded(command, "Replace Plugin", message, "Replace", { force: "true" }, "", consent ? { "consent-digest": confirmDigest(message) } : {});
+  if (consent) {
+    const message = consent();
+    return new ConfirmNeeded(command, "Replace Plugin", message, "Replace plugin", { force: "true" }, "", { "consent-digest": confirmDigest(message) });
+  }
+  const detail = `The one you have came from ${t.from}. The new one is from ${t.to}.\n\nThis deletes what the one you have keeps: ${t.inherits}. This cannot be undone.`;
+  return new ConfirmNeeded(command, "Replace Plugin", `Replace ${t.name}?`, "Replace plugin", { force: "true" }, "", {}, undefined, detail);
 }
 
-/** installConsent: what plugin install --enable asks: what is added, where it comes from, and that it may read files and run programs. */
-function installConsent(world: World, ref: string, force: boolean): string {
+/** installConsent: what plugin install --enable asks, what is added, and under it where it comes from and that it may read files and run programs. */
+function installConsent(world: World, ref: string, force: boolean): [string, string] {
   let what = ref;
+  let from = "";
   let runs = "It can read your files and run programs as you.";
   if (ref.startsWith("/") || ref.startsWith("~")) what = `the plugin in ${ref}`;
-  else if (ref.includes("/")) what += " from its GitHub releases";
+  else if (ref.includes("/")) from = "From its GitHub releases.";
   else {
     const [name = "", version = ""] = ref.split("@");
     try {
       const e = (world.plugins.registry.browse(false).entries ?? []).find((x) => x.name === name);
       if (e) {
-        what = `${e.displayName ?? ""} ${(version || (e.version ?? "")).replace(/^v/, "")} from ${e.registry ?? ""}`;
+        what = e.displayName ?? "";
+        from = `Version ${(version || (e.version ?? "")).replace(/^v/, "")} from ${e.registry ?? ""}.`;
         if (e.bundled) runs = "It adds pages that can read your files and use Code Foundry for you.";
       }
     } catch {
@@ -587,7 +593,7 @@ function installConsent(world: World, ref: string, force: boolean): string {
     }
   }
   const takes = force ? " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted." : "";
-  return `Install and enable ${what}? ${runs}${takes}`;
+  return [`Install ${what}?`, `${from ? `${from}\n\n` : ""}${runs}${takes}`];
 }
 
 /** DataService.Watch of a plugin's mounted page. The window's watches have the file that the user showed in the tab that they name. */

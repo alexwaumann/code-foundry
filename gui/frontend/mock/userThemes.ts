@@ -638,12 +638,12 @@ export class MockThemes {
         confirmIf: (_c, a) => this.issueOf(a) !== undefined || this.user.some((u) => u.id === a.theme),
         confirm: (_c, a) => {
           const issue = this.issueOf(a);
-          if (issue) return `Delete the file ${issue.file} from the themes directory? It did not load: ${issue.message}.`;
+          if (issue) return [`Delete the file ${issue.file} from the themes directory?`, `It did not load: ${issue.message.replace(/\.$/, "")}. This cannot be undone.`];
           const t = this.user.find((u) => u.id === a.theme);
-          if (!t) return `Delete the theme ${a.theme ?? ""}? Its file in the themes directory is removed.`;
-          let msg = `Delete the theme ${t.name}? Its file in the themes directory is removed.`;
-          if (this.deps.slot(t.scheme) === t.id) msg += ` It is your ${t.scheme} theme; the ${t.scheme} theme becomes ${this.fallbackOf(t).name}.`;
-          return msg;
+          if (!t) return [`Delete the theme “${a.theme ?? ""}”?`, "This cannot be undone."];
+          let detail = "This cannot be undone.";
+          if (this.deps.slot(t.scheme) === t.id) detail += ` It is your ${t.scheme} theme; “${this.fallbackOf(t).name}” takes its place.`;
+          return [`Delete the theme “${t.name}”?`, detail];
         },
         run: (_c, a) => {
           if (a.theme && a.file) throw new CommandError("invalid", "give a theme id or --file, not both");

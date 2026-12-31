@@ -15,8 +15,9 @@ it("a name another source's plugin left its data behind under is asked about, an
 
   const question: unknown = await run("plugin.install", { ref }).catch((e: unknown) => e);
   if (!(question instanceof ConfirmNeeded)) throw new Error(`not asked: ${String(question)}`);
-  expect(question).toMatchObject({ title: "Replace Plugin", args: { force: "true" } });
-  expect(question.message).toContain("would take its name and start fresh.\n\nThat deletes the consent you gave it for good. Replace it?");
+  expect(question).toMatchObject({ title: "Replace Plugin", confirmLabel: "Replace plugin", args: { force: "true" } });
+  expect(question.message).toBe("Replace test-watcher?");
+  expect(question.detail).toMatch(/^The one you have came from .+\. The new one is from .+\.\n\nThis deletes what the one you have keeps: the consent you gave it\. This cannot be undone\.$/);
   expect(world.plugins.pluginMsg("test-watcher")).toBeUndefined();
 
   await run("plugin.install", { ref, ...question.args });

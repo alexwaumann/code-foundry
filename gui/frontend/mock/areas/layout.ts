@@ -36,6 +36,8 @@ import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
 import { tildePath } from "../requests";
+import { runningIn } from "../terminalCommands";
+import { andList } from "../asksThread";
 import { goG, identify, layoutChange, layoutRpcError, panes, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, spaceOf, threadTabId, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
@@ -782,7 +784,7 @@ function keptTab(st: State, ctx: Ctx, a: Args): { pane: Node; tab: Tab } {
 }
 
 /** layout.closing: the tabs that tab.close closes when they are more than one the caller named, and the terminals among them that end. */
-function closing(world: World, ctx: Ctx, a: Args): { tabs: Tab[]; ending: number } {
+function closing(world: World, ctx: Ctx, a: Args): { tabs: Tab[]; running: string[] } {
   const st = world.layout.state();
   let tabs: Tab[] = [];
   if (a.others === "true") {
@@ -793,8 +795,10 @@ function closing(world: World, ctx: Ctx, a: Args): { tabs: Tab[]; ending: number
     if (tabs.length < 2) tabs = [];
   }
   const threads = tabs.filter((t) => t.kind === "thread").map((t) => t.thread ?? "");
-  const ending = tabs.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread))).length;
-  return { tabs, ending };
+  const ending = tabs.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread)));
+  // layout.running: what runs in them, each once, in order.
+  const running = [...new Set(ending.map((t) => runningIn(world, t.params?.terminal ?? "")).filter(Boolean))];
+  return { tabs, running };
 }
 
 /** remembered: how many linked tabs a close put away, "" for none. */
@@ -882,18 +886,21 @@ function tabCommands(world: World): CommandEntry[] {
     }),
     verb("tab.close", {
       rows: { "tab.close --thread active": { when: (ctx) => Boolean(ctx?.activeThreadId) } },
+      // An idle shell just closes: only a program that runs in one of them asks.
       confirmIf: (ctx, a) => {
         try {
-          return closing(world, ctx, a).ending > 0;
+          return closing(world, ctx, a).running.length > 0;
         } catch {
           return false;
         }
       },
       confirm: (ctx, a) => {
         try {
-          const { tabs, ending } = closing(world, ctx, a);
-          if (ending === 0) return "";
-          return `Close ${plural(tabs.length, a.others === "true" ? "other tab" : "tab")}? ${plural(ending, "terminal")} ${ending === 1 ? "ends" : "end"}.`;
+          const { tabs, running } = closing(world, ctx, a);
+          if (running.length === 0) return "";
+          const question = `Close ${plural(tabs.length, "tab")}?`;
+          if (running.length === 1) return [question, `${running[0] ?? ""} is still running in one of them and ends.`];
+          return [question, `${andList(running)} are still running in them and end.`];
         } catch {
           return "";
         }

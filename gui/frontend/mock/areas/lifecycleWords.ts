@@ -141,9 +141,17 @@ export function hiddenWorkingText(n: number): string {
   return `${String(n)} hidden child threads are still working; archiving ends their turns and archives them too. To keep the work of one, ${FORK_TO_KEEP}`;
 }
 
-/** removeOneWhat / removeManyWhat. */
-export const REMOVE_ONE_WHAT = "Claude stops if it runs; the thread is deleted with its conversation and terminals.";
-export const REMOVE_MANY_WHAT = "Claude stops in each that runs; they are deleted with their conversations and terminals";
+/** removeWhat. */
+export const REMOVE_WHAT = "Its conversation and terminals are deleted. This cannot be undone.";
+
+/** quoted: a name as a question has it. */
+export const quoted = (name: string): string => `“${name}”`;
+
+/** threadsCount: "1 thread", "8 threads". */
+export const threadsCount = (n: number): string => (n === 1 ? "1 thread" : `${String(n)} threads`);
+
+/** ofThemWorking. */
+export const ofThemWorking = (n: number): string => (n === 1 ? "1 of them is still working." : `${String(n)} of them are still working.`);
 
 /** deletedFilesText: the files of artifacts that go with the threads removed, by name; `list` lists them (some, or all for a card). */
 export function deletedFilesText(files: readonly string[], list: (items: readonly string[]) => string = listSome): string {
@@ -153,19 +161,6 @@ export function deletedFilesText(files: readonly string[], list: (items: readonl
   if (names.length === 1) return `The ${kinds[0] ?? ""} ${names[0] ?? ""} is deleted too${pages ? ", with anything saved in it" : ""}.`;
   const what = new Set(kinds).size === 1 ? kinds[0] ?? "" : "file";
   return `${String(names.length)} ${what}s are deleted too${pages ? ", with anything saved in them" : ""}: ${list(names)}.`;
-}
-
-/** removedAlongText. */
-export function removedAlongText(hidden: number, working: number): string {
-  if (hidden === 0) return "";
-  let what = hidden === 1 ? "1 hidden child thread below it is" : `${String(hidden)} hidden child threads below it are`;
-  if (working === 0) {
-    // nothing
-  } else if (working === hidden && hidden === 1) what += " still working, and is";
-  else if (working === hidden) what += " still working, and are";
-  else what += ` (${String(working)} still working)`;
-  const keep = hidden === 1 ? `To keep its work, ${FORK_TO_KEEP}` : `To keep the work of one, ${FORK_TO_KEEP}`;
-  return `${what} removed too. ${keep}`;
 }
 
 /** subtreeName: "Lead" at 0, "↳ Lead" at 1, "  ↳ Worker" at 2. */

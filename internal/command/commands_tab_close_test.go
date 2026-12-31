@@ -77,9 +77,11 @@ func TestCloseOtherTabs(t *testing.T) {
 		{name: "a thread's call names its tab", uctx: fromThread, refused: true},
 		{name: "an unknown tab", uctx: fromCLI, args: map[string]string{"tab": "t-nope"}, code: connect.CodeNotFound},
 		{name: "a terminal among the others asks first", extra: []*core.Tab{term("t-t1", ""), file("t-f", "/f")},
-			uctx: fromApp, args: map[string]string{"tab": "t-a"}, ask: "Close 3 other tabs? 1 terminal ends."},
+			uctx: fromApp, args: map[string]string{"tab": "t-a"}, ask: "Close 3 tabs?\nmake gui-e2e is still running in one of them and ends."},
 		{name: "two terminals", extra: []*core.Tab{term("t-t1", ""), term("t-t2", "")},
-			uctx: fromCLI, args: map[string]string{"tab": "t-prs"}, ask: "Close 3 other tabs? 2 terminals end."},
+			uctx: fromCLI, args: map[string]string{"tab": "t-prs"}, ask: "Close 3 tabs?\nmake gui-e2e and go test ./... are still running in them and end."},
+		{name: "an idle shell just closes", extra: []*core.Tab{term("t-t3", "")},
+			uctx: fromCLI, args: map[string]string{"tab": "t-prs"}, left: []string{"t-prs"}, history: 1},
 		{name: "a terminal put away with its thread does not ask", extra: []*core.Tab{term("t-t1", "s-aaaa00000001")},
 			uctx: fromCLI, args: map[string]string{"tab": "t-prs"}, left: []string{"t-prs"},
 			msg: "closed 1 other tab in pane p-left; 2 linked tabs remembered", history: 1},
@@ -104,7 +106,7 @@ func TestCloseOtherTabs(t *testing.T) {
 			}
 			if tt.ask != "" {
 				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || ce.Message != tt.ask || ce.Label != "Close" {
+				if !errors.As(err, &ce) || ce.Text() != tt.ask || ce.Label != "Close tabs" {
 					t.Fatalf("err %v, want the question %q", err, tt.ask)
 				}
 				if f.store.Snapshot().Rev != before {
@@ -210,7 +212,7 @@ func TestCloseSeveralTabs(t *testing.T) {
 	p.Tabs = append(p.Tabs, &core.Tab{ID: "t-t1", Kind: "terminal", Key: "terminal:x", Params: map[string]string{"terminal": "x"}})
 	f.store.Put(st)
 	_, err := f.run(t, fromCLI, "tab.close", map[string]string{"tab": "t-prs,t-t1"})
-	if ce, ok := errors.AsType[*command.ConfirmError](err); !ok || ce.Message != "Close 2 tabs? 1 terminal ends." {
+	if ce, ok := errors.AsType[*command.ConfirmError](err); !ok || ce.Text() != "Close 2 tabs?\nmake gui-e2e is still running in one of them and ends." {
 		t.Errorf("err %v, want the question", err)
 	}
 	// One terminal that is named closes at once, as before.

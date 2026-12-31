@@ -322,6 +322,14 @@ function resetPlace(world: World, old: { id: string; labels: Record<string, stri
 }
 
 /** killTerminalName: the terminal's title label, action name or foreground job, quoted; else its id. */
+/** command.RunningIn: what runs in terminal id, "" for none (exited, or a shell at its prompt). */
+export function runningIn(world: World, id: string): string {
+  const t = world.terms.get(id);
+  if (!t || t.state === TerminalState.EXITED) return "";
+  if (isShell(t.labels)) return t.foreground.trim();
+  return t.foreground.trim() || t.argv.join(" ");
+}
+
 function killTerminalName(world: World, id: string): string {
   const t = world.terms.get(id);
   const name = t ? (t.labels.title ?? "").trim() || (t.labels["action.name"] ?? "").trim() || t.foreground.trim() : "";
@@ -607,8 +615,11 @@ export function terminalCommands(world: World): CommandEntry[] {
         const t = world.terms.get(a.terminal ?? "");
         return t !== undefined && t.state !== TerminalState.EXITED && !isPanel(t.labels);
       },
-      confirm: (_ctx, a) => `Kill terminal ${killTerminalName(world, a.terminal ?? "")}? Its process is terminated.`,
-      confirmLabel: "Kill",
+      confirm: (_ctx, a) => {
+        const t = world.terms.get(a.terminal ?? "");
+        const running = t ? t.foreground.trim() || t.argv.join(" ") : "";
+        return [`End ${killTerminalName(world, a.terminal ?? "")}?`, `${running || "Its program"} is still running in it.`];
+      },
       run: async (_ctx, a) => {
         const id = a.terminal ?? "";
         const t = world.terms.get(id);

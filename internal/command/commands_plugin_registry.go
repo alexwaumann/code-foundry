@@ -283,14 +283,14 @@ func ThreadsWords(n int) string {
 	return fmt.Sprintf("its %d threads", n)
 }
 
-// installConsent is the confirm text of plugin.install --enable: what is added, where it
-// comes from, and that it may read files and run programs. force says what taking the name deletes.
-func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, force bool) string {
-	what, runs := ref, "It can read your files and run programs as you."
+// installConsent is the question of plugin.install --enable, what is added, and under it where it
+// comes from and that it may read files and run programs. force says what taking the name deletes.
+func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, force bool) (question, detail string) {
+	what, from, runs := ref, "", "It can read your files and run programs as you."
 	if strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~") {
 		what = "the plugin in " + ref
 	} else if strings.Contains(ref, "/") {
-		what += " from its GitHub releases"
+		from = "From its GitHub releases."
 	} else if res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{})); err == nil {
 		name, version, _ := strings.Cut(ref, "@")
 		for _, e := range res.Msg.GetEntries() {
@@ -300,18 +300,21 @@ func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, fo
 			if version == "" {
 				version = e.GetVersion()
 			}
-			what = fmt.Sprintf("%s %s from %s", e.GetDisplayName(), strings.TrimPrefix(version, "v"), e.GetRegistry())
+			what, from = e.GetDisplayName(), fmt.Sprintf("Version %s from %s.", strings.TrimPrefix(version, "v"), e.GetRegistry())
 			if e.GetBundled() {
 				runs = "It adds pages that can read your files and use Code Foundry for you."
 			}
 			break
 		}
 	}
-	text := "Install and enable " + what + "? " + runs
-	if force {
-		text += " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."
+	detail = runs
+	if from != "" {
+		detail = from + "\n\n" + runs
 	}
-	return text
+	if force {
+		detail += " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."
+	}
+	return "Install " + what + "?", detail
 }
 
 func installedMessage(r *InstallPluginResult, enable bool) string {

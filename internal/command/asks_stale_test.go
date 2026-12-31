@@ -80,12 +80,12 @@ func TestRestartAskedAgainForUnsavedTextSince(t *testing.T) {
 	if !errors.As(err, &ce) || ce.Bind["asked-unsaved"] == "" {
 		t.Fatalf("the user's question: %v", err)
 	}
-	if !strings.Contains(ce.Message, "will be cut off. Restart Code Foundry anyway?") {
-		t.Errorf("the user's question lost its words: %q", ce.Message)
+	if ce.Message != "Restart Code Foundry?" || ce.Detail != "This is cut off or lost:\n- 1 thread is working or waits for you\n- Unsaved text in a.go and b.go" {
+		t.Errorf("the user's question lost its words: %q", ce.Text())
 	}
 	edit("c.go")
 	_, err = reg.Invoke(ctx, command.Context{}, "app.restart", ce.Bind, command.Confirmed(true))
-	if !errors.As(err, &ce) || !strings.Contains(ce.Message, "~/src/c.go") || restarts.Load() != 1 {
+	if !errors.As(err, &ce) || !strings.Contains(ce.Detail, "Unsaved text in a.go, b.go and c.go") || restarts.Load() != 1 {
 		t.Fatalf("a yes to the dialog after c.go has unsaved text: %v, %d restarts", err, restarts.Load())
 	}
 	if _, err := reg.Invoke(ctx, command.Context{}, "app.restart", ce.Bind, command.Confirmed(true)); err != nil || restarts.Load() != 2 {
@@ -102,7 +102,7 @@ func TestRestartAskedAgainForUnsavedTextSince(t *testing.T) {
 	}
 	a = q.take()
 	if a.Title != "Stop the daemon?" || !strings.Contains(a.Note, "is lost, unless a window that shows it stays open until the daemon starts again: ~/src/a.go") ||
-		!strings.HasSuffix(a.Note, "It stays off until `code-foundry daemon start`, or Start in the app, starts it.") {
+		!strings.HasSuffix(a.Note, "It stays off until you press Start in the app.") {
 		t.Errorf("the stop's card: %q / %q", a.Title, a.Note)
 	}
 	edit("e.go")

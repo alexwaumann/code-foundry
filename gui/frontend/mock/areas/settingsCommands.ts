@@ -15,6 +15,7 @@ import { parseTyped, publicSetting, typed } from "../settingValue";
 import { conformPreview, parseMode } from "../layout";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { othersAsked } from "../othersAsked";
 
 type Field = Pick<SettingField, "key" | "title" | "description" | "type" | "defaultValue" | "userOnly" | "page" | "restartRequired" | "asks" | "placeholder">;
 
@@ -201,7 +202,7 @@ export function settingsCommands(world: World): CommandEntry[] {
       },
     }),
     verb("settings.set", {
-      confirmIf: (_ctx, a) => threadsOpenAsQuestion(world, a).message !== "",
+      confirmIf: othersAsked((_ctx, a) => threadsOpenAsQuestion(world, a).message !== ""),
       confirm: (_ctx, a) => threadsOpenAsQuestion(world, a).message,
       confirmLabel: (_ctx, a) => threadsOpenAsQuestion(world, a).label,
       asks: (ctx, a) => setSettingsAsk(world, ctx, a),

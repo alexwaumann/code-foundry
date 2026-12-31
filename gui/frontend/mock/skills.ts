@@ -44,6 +44,7 @@ import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
 import type { InvokeOut } from "./gitops";
 import { table } from "./tabwriter";
 import type { World } from "./world";
+import { othersAsked } from "./othersAsked";
 
 type EntryInit = MessageInitShape<typeof SkillEntrySchema>;
 type InstalledInit = MessageInitShape<typeof InstalledSkillSchema>;
@@ -831,7 +832,7 @@ export class MockSkills {
       }),
       verb("skill.enable", {
         asks: (_c, a) => this.enableAsk(a),
-        confirmIf: (_c, a) => a.enabled === "false" && !a.plugin,
+        confirmIf: othersAsked((_c, a) => a.enabled === "false" && !a.plugin),
         run: async (_c, a) => (a.plugin ? this.pluginSkill(world, a) : this.toggle("skill.enable", a, a.enabled !== "false")),
       }),
       verb("skill.update", {

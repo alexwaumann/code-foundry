@@ -114,7 +114,8 @@
       "noKeybinding": true
     },
     "app.restart": {
-      "confirm": "Restart Code Foundry? Threads keep their history; a message starts each again.",
+      "confirm": "Restart Code Foundry?",
+      "confirmDetail": "Threads keep their history; a message starts each again.",
       "confirmLabel": "Restart",
       "bindConfirm": "asked-unsaved",
       "speaksForUser": true,
@@ -159,8 +160,9 @@
       }
     },
     "artifact.delete": {
-      "confirm": "Delete artifact {artifact}?",
-      "confirmLabel": "Delete",
+      "confirm": "Delete “{artifact}”?",
+      "confirmDetail": "This cannot be undone.",
+      "confirmLabel": "Delete artifact",
       "noKeybinding": true,
       "computed": [
         "confirm"
@@ -211,8 +213,9 @@
       }
     },
     "artifact.save": {
-      "confirm": "Take artifact {artifact} out of the library? No thread links it, so it is deleted.",
-      "confirmLabel": "Delete",
+      "confirm": "Delete “{artifact}”?",
+      "confirmDetail": "No thread uses it, so taking it out of the library deletes it.",
+      "confirmLabel": "Delete artifact",
       "noKeybinding": true,
       "computed": [
         "confirm",
@@ -355,14 +358,16 @@
       "noKeybinding": true
     },
     "daemon.stop": {
-      "confirm": "Stop the daemon? Threads keep their history. It stays off until `code-foundry daemon start`, or Start in the app, starts it.",
-      "confirmLabel": "Stop",
+      "confirm": "Stop the daemon?",
+      "confirmDetail": "Threads keep their history. It stays off until you press Start in the app.",
+      "confirmLabel": "Stop daemon",
       "bindConfirm": "asked-unsaved",
       "speaksForUser": true,
       "computed": [
         "cardQuestion",
         "confirm",
-        "confirmBind"
+        "confirmBind",
+        "confirmIf"
       ],
       "args": {
         "asked-unsaved": {
@@ -967,10 +972,12 @@
       }
     },
     "git.branch.delete": {
-      "confirm": "Delete branch {branch} of project {project}?",
-      "confirmLabel": "Delete",
+      "confirm": "Delete “{branch}”?",
+      "confirmDetail": "Its commits that are on no other branch are lost.",
+      "confirmLabel": "Delete branch",
       "computed": [
         "confirm",
+        "confirmIf",
         "when",
         "whyUnavailable"
       ],
@@ -1130,7 +1137,8 @@
       "noKeybinding": true
     },
     "memory.remove": {
-      "confirm": "Forget every remembered preference? New threads get none.",
+      "confirm": "Forget all your preferences?",
+      "confirmDetail": "New threads start without them. This cannot be undone.",
       "confirmLabel": "Forget all",
       "noKeybinding": true,
       "computed": [
@@ -1517,8 +1525,9 @@
       "noKeybinding": true
     },
     "plugin.secrets.delete": {
-      "confirm": "Delete secret {key} of plugin {plugin} from the Keychain?",
-      "confirmLabel": "Delete",
+      "confirm": "Delete the secret “{key}”?",
+      "confirmDetail": "{plugin} uses it. To use it again you have to enter it again.",
+      "confirmLabel": "Delete secret",
       "computed": [
         "confirmIf"
       ],
@@ -1787,6 +1796,9 @@
     "pr.revert": {
       "confirm": "Open a pull request that reverts #{number} in {repo}?",
       "confirmLabel": "Revert",
+      "computed": [
+        "confirmIf"
+      ],
       "args": {
         "number": {
           "required": true
@@ -2053,7 +2065,8 @@
       }
     },
     "search.remove": {
-      "confirm": "Clear the search history? Every agent search's transcript is deleted too.",
+      "confirm": "Clear the search history?",
+      "confirmDetail": "Every search and what it found is deleted. This cannot be undone.",
       "confirmLabel": "Clear history",
       "noKeybinding": true,
       "computed": [
@@ -2255,8 +2268,9 @@
       }
     },
     "tab.close": {
-      "confirm": "Close these tabs? Their terminals end.",
-      "confirmLabel": "Close",
+      "confirm": "Close these tabs?",
+      "confirmDetail": "A program is still running in one of them and ends.",
+      "confirmLabel": "Close tabs",
       "computed": [
         "confirm",
         "confirmIf"
@@ -2404,8 +2418,9 @@
       }
     },
     "terminal.remove": {
-      "confirm": "Kill terminal {terminal}? Its process is terminated.",
-      "confirmLabel": "Kill",
+      "confirm": "End {terminal}?",
+      "confirmDetail": "Its program is still running in it.",
+      "confirmLabel": "End terminal",
       "computed": [
         "confirm",
         "confirmIf",
@@ -2441,8 +2456,9 @@
       }
     },
     "theme.delete": {
-      "confirm": "Delete the theme {theme}? Its file in the themes directory is removed.",
-      "confirmLabel": "Delete",
+      "confirm": "Delete the theme “{theme}”?",
+      "confirmDetail": "This cannot be undone.",
+      "confirmLabel": "Delete theme",
       "computed": [
         "confirm",
         "confirmIf"
@@ -2906,14 +2922,16 @@
       }
     },
     "thread.remove": {
-      "confirm": "Remove thread {thread}? Claude stops if it runs; the thread is deleted with its conversation and terminals.",
-      "confirmLabel": "Remove",
+      "confirm": "Remove “{thread}”?",
+      "confirmDetail": "Its conversation and terminals are deleted. This cannot be undone.",
+      "confirmLabel": "Remove thread",
       "speaksForUser": true,
       "computed": [
         "callersOwn",
         "cardQuestion",
         "confirm",
         "confirmIf",
+        "confirmLabel",
         "when"
       ],
       "args": {

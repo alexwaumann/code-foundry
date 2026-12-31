@@ -49,8 +49,9 @@ func draftCommand(b GhBackend, slug, number ArgSpec) Command {
 	}
 }
 
-// autoMergeCommand is pr.auto-merge: --method turns GitHub's auto-merge on (confirmed:
-// GitHub merges by itself once the requirements pass), --on=false turns it off.
+// autoMergeCommand is pr.auto-merge: --method turns GitHub's auto-merge on (confirmed by another
+// caller than the user: GitHub merges by itself once the requirements pass), --on=false turns it
+// off.
 func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 	return Command{
 		Name:        "pr.auto-merge",
@@ -68,11 +69,12 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		ConfirmLabel: "Turn on",
 		// A merge to come, asked like pr.merge: calmly.
 		ConfirmTone: ConfirmToneSuccess,
-		// Only a request Run would send asks: a bad one is refused without a question.
-		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool {
+		// Only another caller's request that Run would send asks: the user's own is turned off from
+		// the app's message, and a bad one is refused without a question.
+		ConfirmIf: othersAsked(func(_ context.Context, uctx Context, a Args) bool {
 			_, ok := mergeMethods[a.String("method")]
 			return ok && !turnedOff(a, "on") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
-		},
+		}),
 		DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) { return autoMergeConfirm(a), "" },
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {

@@ -80,7 +80,7 @@ async function answered(answer: true | Promise<boolean>, keepAt = -1): Promise<{
   }
 }
 
-const ask = (id: string) => `Discard the edits in ${id}.txt?`;
+const ask = (id: string) => `Discard your text in ${id}.txt?`;
 
 describe("snoozing a thread", () => {
   it("asks about its linked tabs that hold such text, not those that stay or another thread's; Keep editing stops it", async () => {

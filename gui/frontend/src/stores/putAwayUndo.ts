@@ -81,6 +81,8 @@ export interface PutAway extends PutAwayAction {
   reminders?: ReminderGroup[];
   /** A partial result replaces the usual title with both counts. */
   summary?: string;
+  /** An archive that ended Claude's turn while it worked: the title says that Claude stopped (the question that went, 61). */
+  stopped?: boolean;
 }
 
 interface ReminderGroup {
@@ -114,12 +116,12 @@ function isArchived(id: string): boolean {
 }
 
 /** "Snoozed until tomorrow, 9:00 AM", "Saved 3 threads for later", "Archived". */
-export function undoTitle(p: PutAwayAction, now: number): string {
+export function undoTitle(p: PutAwayAction & Pick<PutAway, "stopped">, now: number): string {
   const n = p.ids.length;
   const many = n > 1 ? ` ${String(n)} threads` : "";
   switch (p.kind) {
     case "archive":
-      return `Archived${many}`;
+      return `Archived${many}${p.stopped ? ", Claude stopped" : ""}`;
     case "save":
       return `Saved${many} for later`;
     case "snooze":
@@ -372,6 +374,8 @@ export function startPutAwayUndo(): () => void {
       if (!ids.length) return false;
       const p = snapshot({ ...a, ids }, byId, layout, a.ids, args.next);
       if (batch?.failed.length) p.summary = batch.summary;
+      // The archive no longer asks before it ends a turn that works: it says so instead.
+      if (a.kind === "archive" && ids.some((id) => byId[id]?.status === "busy")) p.stopped = true;
       showUndo(p);
       return true;
     };

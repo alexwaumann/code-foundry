@@ -75,8 +75,8 @@ export function handInFirst(tabIds: readonly string[]): Promise<ReadonlySet<stri
 /** Asked before a tab with such text closes: true to let the text go. */
 export function confirmDropUnheld(name: string): Promise<boolean> {
   return requestConfirm({
-    title: `Discard the edits in ${name || "this tab"}?`,
-    message: "Code Foundry does not hold them, as another tab's edits of the file are newer or they could not be handed in. They are lost if you discard them.",
+    title: `Discard your text in ${name || "this tab"}?`,
+    message: "Another tab has newer text for this file, or Code Foundry could not take yours in. What you typed here is lost.",
     confirmLabel: "Discard",
     cancelLabel: "Keep editing",
     centered: true,

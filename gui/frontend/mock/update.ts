@@ -12,6 +12,7 @@
  * /__mock/update/latest?version=v0.2.0 publishes a newer release for the next check.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
@@ -20,6 +21,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError, wrapError } from "./errors";
 import { goSeconds, MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
+import { byUser } from "./invoke";
 import { tildePath } from "./requests";
 import { unsavedCard, type UnsavedText } from "./unsaved";
 import type { World } from "./world";
@@ -92,23 +94,51 @@ function costText(c: RestartCost): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
 }
 
+/** The daemon's backgroundWork: "2 background agents and 1 shell", "1 background shell". */
+function backgroundWork(agents: number, shells: number): string {
+  if (agents > 0 && shells > 0) return `${plural(agents, "background agent")} and ${plural(shells, "shell")}`;
+  if (agents > 0) return plural(agents, "background agent");
+  if (shells > 0) return plural(shells, "background shell");
+  return "";
+}
+
+/** The daemon's RestartCost.Rows: what a restart or a stop cuts off, a row each for the question's list. */
+function costRows(c: RestartCost): string[] {
+  const rows: string[] = [];
+  if (c.midTurn === 1) rows.push("1 thread is working or waits for you");
+  else if (c.midTurn > 1) rows.push(`${String(c.midTurn)} threads are working or wait for you`);
+  const work = backgroundWork(c.agents, c.shells);
+  if (work) rows.push(`${work} ${c.agents + c.shells === 1 ? "is" : "are"} running`);
+  if (c.waking === 1) rows.push("1 thread is about to report finished background work");
+  else if (c.waking > 1) rows.push(`${String(c.waking)} threads are about to report finished background work`);
+  return rows;
+}
+
+/** The daemon's lostList: "This is cut off or lost:" and a "- " row each, "" for nothing. */
+function lostList(c: RestartCost, unsaved: string): string {
+  const rows = costRows(c);
+  if (unsaved) rows.push(unsaved);
+  return rows.length === 0 ? "" : `This is cut off or lost:\n- ${rows.join("\n- ")}`;
+}
+
 /** The daemon's keepHistory: what a restart or a stop leaves of the threads. */
 const KEEP_HISTORY = "Threads keep their history; a message starts each again.";
 /** The daemon's staysOff: how a stopped daemon starts again. */
-const STAYS_OFF = "It stays off until `code-foundry daemon start`, or Start in the app, starts it.";
+const STAYS_OFF = "It stays off until you press Start in the app.";
 /** The daemon's stopUnless: when the unsaved text that a stop ends is not lost. */
 const STOP_UNLESS = "unless a window that shows it stays open until the daemon starts again";
 
-/** The daemon's restartConfirm: "Restart the daemon? Threads keep their history; …". */
-function restartConfirm(what: string, c: RestartCost): string {
-  if (c.threads === 0) return `${what}? ${KEEP_HISTORY}`;
-  return `${costText(c)} will be cut off. ${what} anyway?`;
+/** The daemon's restartConfirm: "Restart Code Foundry?", and under it "This is cut off or lost: …". */
+function restartConfirm(what: string, c: RestartCost, unsaved: string): [string, string] {
+  return [`${what}?`, lostList(c, unsaved) || KEEP_HISTORY];
 }
 
-/** The daemon's stopConfirm: daemon.stop's question, naming what the stop cuts off. */
-function stopConfirm(c: RestartCost): string {
-  if (c.threads === 0) return `Stop the daemon? Threads keep their history. ${STAYS_OFF}`;
-  return `${costText(c)} will be cut off. Stop the daemon anyway? ${STAYS_OFF}`;
+/** The daemon's stopConfirm: daemon.stop's question, and under it the list of what the stop cuts off or loses. */
+function stopConfirm(c: RestartCost, unsaved: string): [string, string] {
+  let list = lostList(c, unsaved);
+  if (!list) return ["Stop the daemon?", `Threads keep their history. ${STAYS_OFF}`];
+  if (unsaved) list += "\n\nA window that shows unsaved text keeps it while it stays open.";
+  return ["Stop the daemon?", `${list}\n\n${STAYS_OFF}`];
 }
 
 /** The daemon's cutOffNote: what a card says a restart or a stop cuts off. */
@@ -171,8 +201,8 @@ export class MockUpdater {
     private readonly restartDaemon: () => void = () => {
       this.comeBack();
     },
-    /** command.UnsavedNote over the unsaved text the daemon holds, which ending it loses. */
-    private readonly unsavedNote: (unless: string) => string = () => "",
+    /** AppDeps.unsavedRow over the unsaved text the daemon holds, which ending it loses. */
+    private readonly unsavedRow: () => string = () => "",
     /** The files whose unsaved text the daemon holds, by path (unsaved.Store.List). */
     private readonly unsaved: () => readonly Pick<UnsavedText, "path">[] = () => [],
   ) {
@@ -498,6 +528,11 @@ export class MockUpdater {
     return target ? `Install ${target} and restart Code Foundry` : "Restart Code Foundry";
   }
 
+  /** AppDeps.loses: whether ending the daemon now cuts something off or loses text. The user's own call asks only then; a thread's, a page's or a plugin's always. */
+  private loses(ctx: UiContext | undefined): boolean {
+    return !byUser(ctx) || this.restartCost().threads > 0 || this.unsaved().length > 0;
+  }
+
   /** bindUnsaved: the files whose unsaved text the question names, as JSON (asked-unsaved). */
   private bindUnsaved(): string {
     return JSON.stringify(this.unsaved().map((f) => f.path));
@@ -648,9 +683,9 @@ export class MockUpdater {
           description: "",
           keybindings: [],
           args: [],
-          // The window alone cuts nothing off.
-          confirmIf: (_ctx, a) => a.window !== "true",
-          confirm: () => this.unsavedNote("") + restartConfirm(this.restartWhat(), this.restartCost()),
+          // The window alone cuts nothing off; the user's own call asks only when it loses something.
+          confirmIf: (ctx, a) => a.window !== "true" && this.loses(ctx),
+          confirm: () => restartConfirm(this.restartWhat(), this.restartCost(), this.unsavedRow()),
           confirmLabel: restartLabel,
           confirmBind: () => this.bindUnsaved(),
           // The card says the deed, and what it costs under it.
@@ -658,7 +693,8 @@ export class MockUpdater {
         }),
       },
       verb("daemon.stop", {
-        confirm: () => this.unsavedNote(STOP_UNLESS) + stopConfirm(this.restartCost()),
+        confirmIf: (ctx) => this.loses(ctx),
+        confirm: () => stopConfirm(this.restartCost(), this.unsavedRow()),
         confirmBind: () => this.bindUnsaved(),
         cardQuestion: () => ["Stop the daemon?", sentences(unsavedCard(this.unsaved(), STOP_UNLESS, tildePath), cutOffNote(this.restartCost()), STAYS_OFF)],
         askedAgain: (a) => this.unsavedSinceAsked(a),

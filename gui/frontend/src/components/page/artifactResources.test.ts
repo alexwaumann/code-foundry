@@ -165,7 +165,7 @@ it("asks before its act about text that only a page holds in a tab the act takes
     client.receive({ type: "cf:view:invoke", id: 2, version: 1, command: "tab.close", args: { tab: ["t-v"] } });
     await vi.waitFor(() => { expect(runArtifactAction).toHaveBeenCalledOnce(); });
     const asked = vi.mocked(runArtifactAction).mock.calls[0]?.[1].before?.();
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
     answerConfirm(false);
     expect(await asked).toBe(false);
     client.close();

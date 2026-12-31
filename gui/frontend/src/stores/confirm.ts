@@ -205,3 +205,38 @@ export function answerConfirm(yes: boolean): void {
   useConfirmStore.setState({ pending: null });
   p.resolve(yes);
 }
+
+/**
+ * A question's text in blocks: its paragraphs (an empty line between them), and the lines that start
+ * with "- " together as a list, drawn as rows (what a restart cuts off). The CLI prints them as they are.
+ */
+export function textBlocks(text: string): (string | string[])[] {
+  const blocks: (string | string[])[] = [];
+  for (const para of text.split(/\n\s*\n/)) {
+    let lines: string[] = [];
+    let rows: string[] = [];
+    const flush = () => {
+      if (lines.length > 0) blocks.push(lines.join("\n"));
+      if (rows.length > 0) blocks.push(rows);
+      lines = [];
+      rows = [];
+    };
+    for (const line of para.split("\n")) {
+      if (line.startsWith("- ")) {
+        if (lines.length > 0) {
+          blocks.push(lines.join("\n"));
+          lines = [];
+        }
+        rows.push(line.slice(2));
+      } else {
+        if (rows.length > 0) {
+          blocks.push(rows);
+          rows = [];
+        }
+        lines.push(line);
+      }
+    }
+    flush();
+  }
+  return blocks.filter((b) => b.length > 0);
+}

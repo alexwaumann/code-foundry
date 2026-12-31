@@ -170,7 +170,7 @@ test("Themes opens in the same sheet rect with the list focused; Escape hands th
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test("the theme editor: Save… stacks a dialog over the sheet; Escape there closes only it; Discard changes? stacks too", async ({ page }) => {
+test("the theme editor: Save… stacks a dialog over the sheet; Escape there closes only it; the question about discarding stacks too", async ({ page }) => {
   await openApp(page);
   await openSettings(page);
   await page.getByTestId("settings-nav-appearance").click();

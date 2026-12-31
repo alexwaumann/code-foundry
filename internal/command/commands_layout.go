@@ -58,6 +58,10 @@ type LayoutDeps struct {
 	// Whole is the layout as the window models it, for layout.window (api.LayoutMessage). Nil:
 	// layout.window fails with Unimplemented.
 	Whole func() *v1.Layout
+	// Terminal and IsShell say what runs in the terminals that closing tabs ends (RunningIn), which
+	// tab.close asks about. Nil Terminal: nothing is known to run, and closing asks nothing.
+	Terminal TerminalBackend
+	IsShell  func(id string) bool
 }
 
 // layout is what every layout command runs against.
@@ -69,6 +73,8 @@ type layout struct {
 	viewed     func(threadID string) bool
 	projects   ProjectLister
 	workspaces WorkspaceLister
+	terminal   TerminalBackend
+	isShell    func(id string) bool
 }
 
 // onScreen reports whether a window shows thread id now.
@@ -340,7 +346,8 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 // thread.open, thread.space.move, composer.open and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
-	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter, viewed: d.Viewed, projects: d.Projects, workspaces: d.Workspaces}
+	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter, viewed: d.Viewed, projects: d.Projects, workspaces: d.Workspaces,
+		terminal: d.Terminal, isShell: d.IsShell}
 	r.SetIDLister(TabID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
 			for _, tb := range n.Tabs {

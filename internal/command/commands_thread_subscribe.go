@@ -468,13 +468,14 @@ func threadUnsubscribe(b ThreadBackend) Command {
 			{Name: "plugin", Type: String, Description: "Remove the subscriptions to this wake source, <plugin>/<source> (whatever their args)"},
 			{Name: "timers", Type: Bool, Description: "Remove every timer (at, every) of the thread"},
 			{Name: "all", Type: Bool, Description: "Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it"},
-			{Name: "shells", Type: Bool, Description: "With all: also stop the thread's background shells (it asks first, naming them)"},
+			{Name: "shells", Type: Bool, Description: "With all: also stop the thread's background shells (another caller than the user is asked first, naming them)"},
 			shownArg,
 		},
 		Confirm:      "Stop this thread's background shells?",
 		ConfirmLabel: "Stop waiting",
 		BindConfirm:  shownArg.Name,
-		ConfirmIf:    func(ctx context.Context, _ Context, a Args) bool { return len(stopping(ctx, a)) > 0 },
+		// The user's own Stop waiting does what it says, unasked.
+		ConfirmIf: othersAsked(func(ctx context.Context, _ Context, a Args) bool { return len(stopping(ctx, a)) > 0 }),
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			return stopWaitingConfirm(stopping(ctx, a)), ""
 		},

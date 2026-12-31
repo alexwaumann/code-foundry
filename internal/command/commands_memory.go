@@ -136,8 +136,9 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 			},
 			Rows: []Row{{Args: map[string]string{"all": "true"}, Title: "Memory: Forget All Preferences", NoKeybinding: true,
 				Description: "Forget every remembered preference. New threads get none. Refused in a thread another thread started."}},
-			Confirm:      "Forget every remembered preference? New threads get none.",
-			ConfirmLabel: "Forget all",
+			Confirm:       "Forget all your preferences?",
+			ConfirmDetail: "New threads start without them. This cannot be undone.",
+			ConfirmLabel:  "Forget all",
 			// Only --all alone asks: with an entry too, the arguments are refused before anything is asked.
 			ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
 				return a.Bool("all") && strings.TrimSpace(a.String("entry")) == "" && strings.TrimSpace(a.String("id")) == ""

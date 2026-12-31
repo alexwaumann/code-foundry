@@ -131,7 +131,7 @@ var (
 	// SettingsReset is settings.reset.
 	SettingsReset = action[SettingsResetArgs, *Settings]("settings.reset", AnyPage, changes("dictation.status", "ember.status", "settings.get", "theme.list"), "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole).")
 	// SettingsSet is settings.set.
-	SettingsSet = action[SettingsSetArgs, *Settings]("settings.set", AnyPage, changes("dictation.status", "ember.status", "settings.get", "theme.list"), "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs.")
+	SettingsSet = action[SettingsSetArgs, *Settings]("settings.set", AnyPage, changes("dictation.status", "ember.status", "settings.get", "theme.list"), "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks a page, a plugin or a thread first when it would close or move tabs.")
 	// SkillEnable is skill.enable.
 	SkillEnable = action[SkillEnableArgs, *SkillChange]("skill.enable", AnyPage, changes("plugin.list", "plugin.logs", "skill.list", "skill.search"), "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.", takes(10*time.Minute))
 	// SkillInstall is skill.install.
@@ -1118,7 +1118,7 @@ type ThreadUnsubscribeArgs struct {
 	Plugin       string   `json:"plugin,omitempty" doc:"Remove the subscriptions to this wake source, <plugin>/<source> (whatever their args)"`
 	Timers       *bool    `json:"timers,omitempty" doc:"Remove every timer (at, every) of the thread"`
 	All          *bool    `json:"all,omitempty" doc:"Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it"`
-	Shells       *bool    `json:"shells,omitempty" doc:"With all: also stop the thread's background shells (it asks first, naming them)"`
+	Shells       *bool    `json:"shells,omitempty" doc:"With all: also stop the thread's background shells (another caller than the user is asked first, naming them)"`
 }
 
 // ThreadVisualAddArgs are the arguments of thread.visual.add.

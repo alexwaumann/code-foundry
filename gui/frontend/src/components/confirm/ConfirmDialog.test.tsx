@@ -23,7 +23,7 @@ const { runCommand, runCommandForResult } = await import("@/stores/commands");
 const { answerConfirm, requestChoice, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeView: "settings", activeWorkspaceId: "" };
-const clear = new NeedsConfirm({ command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget every remembered preference? New threads get none.", confirmLabel: "Forget all" });
+const clear = new NeedsConfirm({ command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget all your preferences?", detail: "New threads start without them. This cannot be undone.", confirmLabel: "Forget all" });
 const remove = new NeedsConfirm({ command: "thread.remove", title: "Thread: Remove", message: "Remove thread s-3?" });
 const confirmedFlags = () => invokeCommand.mock.calls.map((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed ?? false);
 
@@ -211,7 +211,7 @@ describe("ConfirmDialog", () => {
     const ask = () => {
       let done!: Promise<string>;
       act(() => {
-        done = requestChoice({ title: "Save changes to .env?", message: "Unsaved edits are lost if you discard them.", confirmLabel: "Save", alternateLabel: "Discard", cancelLabel: "Keep editing" });
+        done = requestChoice({ title: "Save changes to .env?", message: "This closes the file for good. Unsaved text is lost unless you save it.", confirmLabel: "Save", alternateLabel: "Discard", cancelLabel: "Keep editing" });
       });
       return { done };
     };
@@ -297,6 +297,20 @@ describe("ConfirmDialog", () => {
     expect(await done).toBe(false);
   });
 
+  it("draws the lines that start with - as a list of rows", async () => {
+    render(<ConfirmDialog />);
+    let done!: Promise<boolean>;
+    act(() => {
+      done = requestConfirm({ title: "Restart Code Foundry?", message: "This is cut off or lost:\n- 3 threads are working or wait for you\n- Unsaved text in sidebar.tsx and todo.md", confirmLabel: "Restart" });
+    });
+    await screen.findByTestId("confirm-dialog");
+    expect(screen.getByRole("heading").textContent).toBe("Restart Code Foundry?");
+    const rows = Array.from(screen.getByTestId("confirm-list").querySelectorAll("li"), (li) => li.textContent);
+    expect(rows).toEqual(["3 threads are working or wait for you", "Unsaved text in sidebar.tsx and todo.md"]);
+    fireEvent.click(screen.getByTestId("confirm-cancel"));
+    expect(await done).toBe(false);
+  });
+
   it("never names who asked, also when it was not the user (a page's or a plugin's call)", async () => {
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
@@ -317,8 +331,10 @@ describe("ConfirmDialog", () => {
     act(() => {
       done = runCommand("memory.remove", { all: "true" }, ctx);
     });
-    const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Forget every remembered preference? New threads get none.");
+    await screen.findByTestId("confirm-dialog");
+    // The question is the title, and the rest is under it.
+    expect(screen.getByRole("heading").textContent).toBe("Forget all your preferences?");
+    expect(screen.getByRole("dialog", { description: "New threads start without them. This cannot be undone." })).toBeTruthy();
     expect(screen.getByTestId("confirm-ok").textContent).toBe("Forget all");
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     expect(await done).toBe(false);

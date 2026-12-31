@@ -758,7 +758,7 @@
       "kind": "action",
       "category": "Artifacts",
       "confirm": true,
-      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays.",
+      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
       "args": [
         {
           "name": "artifact",
@@ -10074,7 +10074,7 @@
       "category": "Settings",
       "confirm": true,
       "asks": true,
-      "description": "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs.",
+      "description": "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks a page, a plugin or a thread first when it would close or move tabs.",
       "args": [
         {
           "name": "key",
@@ -17510,7 +17510,7 @@
         {
           "name": "shells",
           "type": "bool",
-          "description": "With all: also stop the thread's background shells (it asks first, naming them)",
+          "description": "With all: also stop the thread's background shells (another caller than the user is asked first, naming them)",
           "values": []
         }
       ],

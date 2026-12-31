@@ -219,27 +219,3 @@ func (d FileWriteDeps) listUnsaved(_ context.Context, _ Context, _ Args) (Result
 	}
 	return Result{Message: fmt.Sprintf("%d files", len(out.Files)), JSON: out}, nil
 }
-
-// UnsavedNote is what ending the daemon does to the user's unsaved text, as a sentence that ends
-// in a space: "The unsaved text of ~/a.go is lost. ", with unless before the full stop; "" for
-// none.
-func UnsavedNote(files []unsaved.Entry, unless string) string {
-	if len(files) == 0 {
-		return ""
-	}
-	names := make([]string, 0, 3)
-	for _, f := range files[:min(len(files), 3)] {
-		names = append(names, tildePath(f.Path))
-	}
-	list := strings.Join(names, ", ")
-	if len(files) > 3 {
-		list += fmt.Sprintf(" and %d more", len(files)-3)
-	}
-	if unless != "" {
-		unless = ", " + unless
-	}
-	if len(files) == 1 {
-		return "The unsaved text of " + list + " is lost" + unless + ". "
-	}
-	return fmt.Sprintf("The unsaved text of %d files (%s) is lost%s. ", len(files), list, unless)
-}

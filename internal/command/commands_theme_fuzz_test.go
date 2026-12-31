@@ -241,7 +241,7 @@ func TestThemeDeleteFiles(t *testing.T) {
 		_, err := e.reg.Invoke(context.Background(), command.Context{}, "theme.delete", args)
 		var ce *command.ConfirmError
 		if errors.As(err, &ce) {
-			return ce.Message
+			return ce.Text()
 		}
 		return ""
 	}
@@ -258,10 +258,10 @@ func TestThemeDeleteFiles(t *testing.T) {
 		{name: "neither", args: map[string]string{}, wantErr: "--file <name>"},
 		{name: "a file that is not listed", args: map[string]string{"file": "../settings.toml"}, wantErr: "no file \"../settings.toml\""},
 		{name: "a file by its name", args: map[string]string{"file": "ocean-dusk copy.json"},
-			wantConfirm: "Delete the file ocean-dusk copy.json from the themes directory? It did not load: its id",
+			wantConfirm: "Delete the file ocean-dusk copy.json from the themes directory?\nIt did not load: its id",
 			wantMsg:     "deleted the file ocean-dusk copy.json (it did not load: its id \"ocean-dusk\" is taken by ocean-dusk.json"},
 		{name: "a file by the id of its name", args: map[string]string{"theme": "broken"},
-			wantConfirm: "Delete the file broken.json from the themes directory? It did not load: not JSON", wantMsg: "deleted the file broken.json"},
+			wantConfirm: "Delete the file broken.json from the themes directory?\nIt did not load: not JSON", wantMsg: "deleted the file broken.json"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

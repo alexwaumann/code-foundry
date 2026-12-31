@@ -508,7 +508,9 @@ function pageExportCommand(world: World): CommandEntry {
     confirmIf: (_ctx, a) => tryTarget(a)?.t.notFound === false,
     confirm: (_ctx, a) => {
       const t = tryTarget(a)?.t;
-      return t ? `Replace ${t.path}? A file is there already (${byteSize(t.size)}).` : "";
+      if (!t) return "";
+      const cut = t.path.lastIndexOf("/");
+      return [`Replace ${t.path.slice(cut + 1)}?`, `There is already a file with this name in ${tildePath(t.path.slice(0, cut))}, ${byteSize(t.size)}.`];
     },
     confirmBind: (_ctx, a) => {
       const t = tryTarget(a)?.t;

@@ -1,7 +1,7 @@
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useReadableScope } from "@/lib/dialogReadable";
 import { cn } from "@/lib/utils";
-import { answerAlternate, answerConfirm, useConfirmStore } from "@/stores/confirm";
+import { answerAlternate, answerConfirm, textBlocks, useConfirmStore } from "@/stores/confirm";
 
 type Pending = NonNullable<ReturnType<typeof useConfirmStore.getState>["pending"]>;
 
@@ -16,7 +16,25 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
       </DialogHeader>
       {pending?.message && (
         <DialogBody>
-          <DialogDescription className="max-h-96 overflow-y-auto break-words whitespace-pre-wrap">{pending.message}</DialogDescription>
+          <DialogDescription asChild>
+            <div className="grid max-h-96 gap-3 overflow-y-auto break-words">
+              {textBlocks(pending.message).map((b, i) =>
+                typeof b === "string" ? (
+                  <p key={i} className="whitespace-pre-wrap">
+                    {b}
+                  </p>
+                ) : (
+                  <ul key={i} className="rounded-lg border border-cf-border text-body-sm text-cf-text" data-testid="confirm-list">
+                    {b.map((row, j) => (
+                      <li key={j} className="border-t border-cf-divider px-3 py-2 first:border-t-0">
+                        {row}
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              )}
+            </div>
+          </DialogDescription>
         </DialogBody>
       )}
       <DialogButtons
@@ -53,8 +71,8 @@ function ConfirmBody({ pending }: { pending: Pending | null }) {
 }
 
 /**
- * Asks before a destructive command runs (Command.requires_confirmation), in the dialog frame: the title,
- * the question's text, Cancel and the button that says what happens, filled at the right. Its tone sets
+ * Asks before a destructive command runs (Command.requires_confirmation), in the dialog frame: the question
+ * for its title (confirmWords), the text under it, Cancel and the button that says what happens, filled at the right. Its tone sets
  * that button's colour: the theme's destructive colour unless the command is a step forward ("success":
  * pr.merge) or the GUI asks about a change that loses nothing ("neutral"), both in the primary colour. A
  * three-way prompt (requestChoice) has its alternate at the left, as a text button in the error colour.

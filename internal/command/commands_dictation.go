@@ -344,8 +344,9 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			Category:     dictationCategory,
 			Confirm:      "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
 			ConfirmLabel: "Remove",
-			// A download that stops loses nothing: it resumes.
-			ConfirmIf: func(context.Context, Context, Args) bool { return !downloading() },
+			// A download that stops loses nothing: it resumes. The user's own removal is downloaded
+			// again from the app's message.
+			ConfirmIf: othersAsked(func(context.Context, Context, Args) bool { return !downloading() }),
 			When: func(Context) bool {
 				m := status().GetModel()
 				return m.GetDownloaded() || m.GetDownload() != nil
