@@ -11,7 +11,7 @@ var (
 	// ArtifactSave is artifact.save.
 	ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage, changes("artifact.list"), "Puts an artifact in the library, or takes it out. In the library it stays when no thread links it, and its versions are kept.")
 	// ArtifactDelete is artifact.delete.
-	ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage, changes("artifact.list"), "Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first.")
+	ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage, changes("artifact.list"), "Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays.")
 	// ThreadArtifactLink is thread.artifact.link.
 	ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage, changes("artifact.list"), "Links an artifact to a thread, or takes it off. It links itself when the thread attaches, edits or opens it. Once it was taken off, only an edit or the user does that.")
 

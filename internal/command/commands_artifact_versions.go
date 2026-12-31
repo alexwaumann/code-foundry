@@ -222,7 +222,7 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 		NoPalette: true,
 		Title:     "Delete Artifact",
 		Description: "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. " +
-			"A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
+			"A file elsewhere, such as in a checkout, is the user's and stays.",
 		Category:     artifactCategory,
 		NoKeybinding: true,
 		Args:         []ArgSpec{artifactArg},

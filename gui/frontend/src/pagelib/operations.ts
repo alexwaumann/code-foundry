@@ -833,7 +833,7 @@ export interface CommandTypes {
     /** Default: yours */
     thread?: string;
   }, ArtifactAttached | null];
-  /** Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first. The result waits for the page's watches of artifact.list. */
+  /** Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. The result waits for the page's watches of artifact.list. */
   "artifact.delete": [{
     /** The artifact's id. */
     artifact: string;

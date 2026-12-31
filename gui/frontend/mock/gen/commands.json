@@ -533,7 +533,7 @@
     {
       "name": "artifact.delete",
       "title": "Delete Artifact",
-      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
+      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays.",
       "category": "Artifacts",
       "args": [
         {
