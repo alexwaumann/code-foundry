@@ -59,11 +59,13 @@ export function visibilityOptions(owner: PublishOwnerView | undefined): Visibili
 }
 
 /**
- * The picker's default for owner: the most open allowed visibility, Public when the
- * policy is unknown. Never Private (an org that allows only Private gets no default, so
- * the choice is deliberate).
+ * The picker's default for owner: Internal where the owner's policy offers it (an
+ * enterprise's organization, whose work is seldom for everybody), else the most open
+ * allowed visibility, Public when the policy is unknown. Never Private (an org that allows
+ * only Private gets no default, so the choice is deliberate).
  */
 export function defaultVisibility(owner: PublishOwnerView | undefined): Visibility | null {
+  if (owner?.known && owner.allowed.includes("internal")) return "internal";
   const opts = visibilityOptions(owner);
   return opts.find((v) => v !== "private") ?? null;
 }

@@ -1,37 +1,39 @@
+import { useId } from "react";
 import { Building2, Check, ChevronDown, Globe, Loader2, Lock, User, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
-import { Tip } from "@/components/ui/tooltip";
-import { keepVisibility, visibilityLabels, visibilityOptions, type Visibility } from "@/lib/publish";
+import { defaultVisibility, keepVisibility, visibilityLabels, visibilityOptions, type Visibility } from "@/lib/publish";
 import type { OwnersState, PublishChoice } from "./usePublishOwners";
 
 const visibilityIcons: Record<Visibility, typeof Globe> = { public: Globe, internal: Users, private: Lock };
 
-/** A tooltip only where the label alone does not say who can see it (Public and Private do). */
-const visibilityHints: Partial<Record<Visibility, string>> = {
-  internal: "Members of the organization's enterprise can see it.",
+/** Under a visibility in its menu: who can see it, where the name alone does not say. */
+const visibilityLines: Partial<Record<Visibility, string>> = {
+  internal: "Members of the organization's enterprise",
 };
 
+/** A menu's button drawn as a field: what is picked, and the chevron at its right. */
+const triggerClass = "w-full justify-between font-normal";
+
 /**
- * Owner and visibility for a GitHub repository (shared by the New tab and the publish
- * dialog). Only the visibilities an owner allows are offered when GitHub tells us its
- * policy; all three, with a hint, when it does not (only org owners see it). error is
- * gh's refusal, shown verbatim under the picker.
+ * Owner and Who can see it for a GitHub repository, side by side (the New tab, a refused
+ * publish and the publish dialog). Only the visibilities an owner allows are offered when GitHub
+ * tells us its policy; all three, with a line under them, when it does not (only org owners see
+ * it). What GitHub refused is the caller's to show, above its buttons.
  */
 export function PublishPicker({
   owners,
   value,
   onChange,
   disabled = false,
-  error = null,
 }: {
   owners: OwnersState;
   value: PublishChoice;
   onChange: (next: PublishChoice) => void;
   disabled?: boolean;
-  error?: string | null;
 }) {
+  const ownerLabel = useId();
+  const visibilityLabel = useId();
   if (owners.state === "loading") {
     return (
       <p className="flex items-center gap-2 text-caption" data-testid="publish-owners-loading">
@@ -48,82 +50,100 @@ export function PublishPicker({
   }
   const owner = owners.owners.find((o) => o.login === value.owner);
   const options = visibilityOptions(owner);
+  const VisibilityIcon = value.visibility ? visibilityIcons[value.visibility] : Lock;
   return (
-    <div className="flex flex-col gap-2" data-testid="publish-picker">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-16 text-caption">Owner</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild disabled={disabled}>
-            <Button type="button" variant="outline" size="sm" className="min-w-40 justify-between" data-testid="publish-owner" data-owner={value.owner}>
-              <span className="flex items-center gap-1.5 truncate">
-                {owner?.kind === "org" ? <Building2 aria-hidden /> : <User aria-hidden />}
-                {value.owner || "Choose an owner"}
-              </span>
-              <ChevronDown className="opacity-50" aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-48" data-testid="publish-owner-menu">
-            {owners.owners.map((o) => (
-              <DropdownMenuItem
-                key={o.login}
-                data-testid="publish-owner-option"
-                data-login={o.login}
-                onSelect={() => {
-                  onChange({ owner: o.login, visibility: keepVisibility(value.visibility, o) });
-                }}
-              >
-                {o.kind === "org" ? <Building2 aria-hidden /> : <User aria-hidden />}
-                <span className="truncate">{o.login}</span>
-                <span className="ml-auto text-caption">{o.kind === "org" ? "organization" : "you"}</span>
-                {o.login === value.owner && <Check className="size-3.5" aria-hidden />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-16 text-caption" id="publish-visibility-label">
-          Visibility
-        </span>
-        {options.length === 0 ? (
-          <span className="text-caption text-cf-error-text" data-testid="publish-visibility-none">
-            {value.owner} does not let members create repositories.
+    <div className="grid gap-1.5" data-testid="publish-picker">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-w-0 gap-1.5">
+          <span className="text-label" id={ownerLabel}>
+            Owner
           </span>
-        ) : (
-          <RadioGroup
-            variant="segmented"
-            aria-labelledby="publish-visibility-label"
-            value={value.visibility ?? ""}
-            disabled={disabled}
-            onValueChange={(v) => {
-              onChange({ ...value, visibility: v as Visibility });
-            }}
-            data-testid="publish-visibility"
-            data-value={value.visibility ?? ""}
-          >
-            {options.map((v) => {
-              const Icon = visibilityIcons[v];
-              return (
-                <Tip key={v} label={visibilityHints[v]}>
-                  <RadioGroupChoice value={v} variant="segment" data-testid={`publish-visibility-${v}`}>
-                    <Icon aria-hidden />
-                    {visibilityLabels[v]}
-                  </RadioGroupChoice>
-                </Tip>
-              );
-            })}
-          </RadioGroup>
-        )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild disabled={disabled}>
+              <Button type="button" variant="outline" size="sm" className={triggerClass} aria-labelledby={ownerLabel} data-testid="publish-owner" data-owner={value.owner}>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {owner?.kind === "org" ? <Building2 aria-hidden /> : <User aria-hidden />}
+                  <span className="truncate">{value.owner || "Choose an owner"}</span>
+                </span>
+                <ChevronDown className="opacity-50" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-(--radix-dropdown-menu-trigger-width)" data-testid="publish-owner-menu">
+              {owners.owners.map((o) => (
+                <DropdownMenuItem
+                  key={o.login}
+                  data-testid="publish-owner-option"
+                  data-login={o.login}
+                  onSelect={() => {
+                    onChange({ ...value, owner: o.login, visibility: value.picked ? keepVisibility(value.visibility, o) : defaultVisibility(o) });
+                  }}
+                >
+                  {o.kind === "org" ? <Building2 aria-hidden /> : <User aria-hidden />}
+                  <span className="truncate">{o.login}</span>
+                  <span className="ml-auto text-caption">{o.kind === "org" ? "organization" : "you"}</span>
+                  {o.login === value.owner && <Check className="size-3.5" aria-hidden />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <div className="grid min-w-0 gap-1.5">
+          <span className="text-label" id={visibilityLabel}>
+            Who can see it
+          </span>
+          {options.length === 0 ? (
+            <span className="flex h-8 items-center text-caption text-cf-error-text" data-testid="publish-visibility-none">
+              {value.owner} lets members create none
+            </span>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild disabled={disabled}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={triggerClass}
+                  aria-labelledby={visibilityLabel}
+                  data-testid="publish-visibility"
+                  data-value={value.visibility ?? ""}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <VisibilityIcon aria-hidden />
+                    <span className="truncate">{value.visibility ? visibilityLabels[value.visibility] : "Choose"}</span>
+                  </span>
+                  <ChevronDown className="opacity-50" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-(--radix-dropdown-menu-trigger-width)" data-testid="publish-visibility-menu">
+                {options.map((v) => {
+                  const Icon = visibilityIcons[v];
+                  const line = visibilityLines[v];
+                  return (
+                    <DropdownMenuItem
+                      key={v}
+                      data-testid={`publish-visibility-${v}`}
+                      data-checked={v === value.visibility || undefined}
+                      onSelect={() => {
+                        onChange({ ...value, visibility: v, picked: true });
+                      }}
+                    >
+                      <Icon aria-hidden />
+                      <span className="flex min-w-0 flex-col">
+                        <span>{visibilityLabels[v]}</span>
+                        {line && <span className="text-caption">{line}</span>}
+                      </span>
+                      {v === value.visibility && <Check className="ml-auto size-3.5" aria-hidden />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
       {owner && !owner.known && (
         <p className="text-caption" data-testid="publish-visibility-hint">
-          GitHub does not show {owner.login}'s repository policy to members, so every visibility is offered. If it does not allow the one you pick, GitHub refuses
-          and you can pick another.
-        </p>
-      )}
-      {error && (
-        <p className="text-caption whitespace-pre-wrap text-cf-error-text" role="alert" data-testid="publish-error">
-          {error}
+          GitHub does not show {owner.login}'s repository policy to members, so every choice is offered. GitHub may refuse the one you pick.
         </p>
       )}
     </div>

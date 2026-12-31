@@ -1,71 +1,129 @@
-import { useEffect, useRef } from "react";
-import { FolderPlus, Layers, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useId, useState } from "react";
+import { errorMessage } from "@/api/stream";
+import { DialogBody, DialogButton, DialogButtons, DialogNotice, DialogSubtitle } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { folderChoiceHeading, projectChoiceLine, workspaceChoiceLine } from "@/lib/folderChoice";
 import { homeDisplay, HOME_PREFIX } from "@/palette/paths";
+import {
+  addFolderAsWorkspace,
+  closeAddProject,
+  finishAddProject,
+  noticeAdded,
+  registerFolder,
+  selectAddedProject,
+  setFolderChoice,
+  showAddedWorkspace,
+  useAddProjectStore,
+  type FolderChoiceAsk,
+} from "@/stores/addProject";
 
-export type FolderChoiceBusy = "workspace" | "project" | null;
+type As = "workspace" | "project";
 
 /**
- * The Local folder tab's two choices for a folder that is not a git repository but has git
- * repositories directly inside it: Add as workspace (focused, the default) or Add as
- * project (a plain folder, as before). Each button has one explanatory line beside it; the
- * labels stay short.
+ * The step after On this Mac for a folder that is no git repository but has git repositories
+ * directly inside it: as a workspace of those repositories (workspace.new --root, the default) or
+ * as one plain project. Back (or Escape) returns to the path as it was typed.
  */
-export function FolderChoice({
-  path,
-  repos,
-  busy,
-  error,
-  onWorkspace,
-  onProject,
-}: {
-  /** The folder as typed ("~/product/"). */
-  path: string;
-  repos: number;
-  busy: FolderChoiceBusy;
-  error: string | null;
-  onWorkspace: () => void;
-  onProject: () => void;
-}) {
-  const workspaceRef = useRef<HTMLButtonElement>(null);
-  // Focus the default when the choice appears (the path input had it).
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      workspaceRef.current?.focus();
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-    };
-  }, [path]);
+export function FolderChoiceStep() {
+  const ask = useAddProjectStore((s) => s.folderChoice);
+  // Mounted while it asks, so that each folder starts on the default.
+  return ask ? <FolderChoice ask={ask} /> : null;
+}
 
-  const shown = `${HOME_PREFIX}${homeDisplay(path).replace(/\/+$/, "")}`;
+function FolderChoice({ ask }: { ask: FolderChoiceAsk }) {
+  const [as, setAs] = useState<As>("workspace");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const shown = `${HOME_PREFIX}${homeDisplay(ask.typed).replace(/\/+$/, "")}`;
+
+  const add = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (as === "workspace") {
+        const w = await addFolderAsWorkspace(ask.typed);
+        noticeAdded({ title: `Added workspace ${w.name}` });
+        finishAddProject({ workspace: w.id });
+        showAddedWorkspace(w.id);
+      } else {
+        const project = await registerFolder(ask.typed);
+        noticeAdded({ title: `Added ${project.name}` });
+        finishAddProject({ project: project.id });
+        selectAddedProject(project.id);
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const choices: { value: As; label: string; line: string }[] = [
+    { value: "workspace", label: "As a workspace", line: workspaceChoiceLine(ask.repos) },
+    { value: "project", label: "As one project", line: projectChoiceLine(ask.repos) },
+  ];
   return (
-    <div className="flex flex-col gap-3" role="group" aria-label={`How to add ${shown}`} data-testid="add-project-choice" data-repos={repos}>
-      <p className="text-body-sm text-cf-text-muted" data-testid="add-project-choice-heading">
-        <span className="font-mono text-cf-text">{shown}</span> {folderChoiceHeading(repos)}
-      </p>
-      <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
-        <Button ref={workspaceRef} type="button" size="sm" disabled={busy !== null} onClick={onWorkspace} data-testid="add-project-as-workspace">
-          {busy === "workspace" ? <Loader2 className="animate-spin" aria-hidden /> : <Layers aria-hidden />}
-          Add as workspace
-        </Button>
-        <span className="text-caption text-cf-text-muted" data-testid="add-project-as-workspace-line">
-          {workspaceChoiceLine(repos)}
+    <div data-testid="add-project-choice" data-repos={ask.repos}>
+      <DialogSubtitle className="mt-1" data-testid="add-project-choice-heading">
+        <span>
+          <span className="font-mono text-cf-text">{shown}</span> {folderChoiceHeading(ask.repos)}
         </span>
-        <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={onProject} data-testid="add-project-as-project">
-          {busy === "project" ? <Loader2 className="animate-spin" aria-hidden /> : <FolderPlus aria-hidden />}
-          Add as project
-        </Button>
-        <span className="text-caption text-cf-text-muted" data-testid="add-project-as-project-line">
-          {projectChoiceLine}
-        </span>
-      </div>
+      </DialogSubtitle>
+      <DialogBody>
+        <RadioGroup
+          value={as}
+          onValueChange={(v) => {
+            setAs(v === "project" ? "project" : "workspace");
+          }}
+          disabled={busy}
+          aria-label={`How to add ${shown}`}
+          className="gap-3"
+        >
+          {choices.map((c) => (
+            <div key={c.value} className="flex items-start gap-2.5">
+              <RadioGroupItem
+                value={c.value}
+                id={`${id}-${c.value}`}
+                className="mt-0.5"
+                data-dialog-focus={c.value === "workspace" || undefined}
+                data-testid={`add-project-as-${c.value}`}
+              />
+              <label htmlFor={`${id}-${c.value}`} className="grid gap-0.5">
+                <span className="text-body">{c.label}</span>
+                <span className="text-caption" data-testid={`add-project-as-${c.value}-line`}>
+                  {c.line}
+                </span>
+              </label>
+            </div>
+          ))}
+        </RadioGroup>
+      </DialogBody>
       {error && (
-        <p className="text-caption whitespace-pre-wrap text-cf-error-text" role="alert" data-testid="add-project-choice-error">
+        <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid="add-project-choice-error">
           {error}
-        </p>
+        </DialogNotice>
       )}
+      <DialogButtons
+        start={
+          <DialogButton
+            disabled={busy}
+            onClick={() => {
+              setFolderChoice(null);
+            }}
+            data-testid="add-project-choice-back"
+          >
+            Back
+          </DialogButton>
+        }
+      >
+        <DialogButton disabled={busy} onClick={closeAddProject}>
+          Cancel
+        </DialogButton>
+        <DialogButton main disabled={busy} onClick={() => void add()} data-testid="add-project-choice-add">
+          {busy ? "Adding…" : "Add"}
+        </DialogButton>
+      </DialogButtons>
     </div>
   );
 }

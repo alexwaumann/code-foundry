@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderPlus, Loader2, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { errorMessage } from "@/api/stream";
 import { PathSuggestions, PickFolderButton } from "@/components/palette/pathCompletion";
 import { usePathCompletion } from "@/components/palette/usePathListing";
-import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { DialogButton, DialogButtons, DialogNotice } from "@/components/ui/dialog";
 import { descendInto, entryPath, HOME_PREFIX, homeDisplay, homeRelative } from "@/palette/paths";
-import type { FolderInfoView } from "@/api/addProject";
-import {
-  addFolderAsWorkspace,
-  finishAddProject,
-  noticeAdded,
-  folderOfRepos,
-  onAddProjectEscape,
-  registerFolder,
-  selectAddedProject,
-  showAddedWorkspace,
-} from "@/stores/addProject";
-import { FolderChoice, type FolderChoiceBusy } from "./FolderChoice";
+import { closeAddProject, finishAddProject, folderOfRepos, noticeAdded, registerFolder, selectAddedProject, setFolderChoice, useAddProjectStore } from "@/stores/addProject";
 
 /**
  * cmdk always highlights an item (the first, after each keystroke). This hidden one comes
@@ -26,26 +15,24 @@ import { FolderChoice, type FolderChoiceBusy } from "./FolderChoice";
 const TYPED = "__typed";
 
 /**
- * Local folder: a path under home with the palette's folder completion (Tab, `/`, the
+ * On this Mac: a path under home with the palette's folder completion (Tab, `/`, the
  * folder picker), added with project.add. The input's "~/" is permanent: what is
  * typed, pasted or picked is taken relative to home (homeRelative). A git repository adds
  * that repository, any other folder a project without git.
  *
- * A click on a folder (or Tab, or `/` on the highlighted one) opens it; only Enter and the
- * Add project button add. Enter adds the highlighted folder, else the typed path.
+ * A click on a folder (or Tab, or `/` on the highlighted one) opens it. Enter on a highlighted
+ * folder adds it, as a row of the palette is picked; with none highlighted only ⌘Enter and Add
+ * project add the typed path, as in every dialog.
  *
  * A folder that is not a git repository but has git repositories directly inside it is
- * not added at once: the tab asks how (FolderChoice), as a workspace of those
- * repositories (workspace.new --root) or as one plain project. Editing the path drops
- * the question.
+ * not added at once: the dialog's next step asks how (FolderChoice), as a workspace of those
+ * repositories (workspace.new --root) or as one plain project.
  */
 export function LocalFolderTab({ active }: { active: boolean }) {
   const [path, setPath] = useState(HOME_PREFIX);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** The folder of repos being asked about (with the path as typed), else null. */
-  const [choice, setChoice] = useState<{ typed: string; folder: FolderInfoView } | null>(null);
-  const [choiceBusy, setChoiceBusy] = useState<FolderChoiceBusy>(null);
+  const choosing = useAddProjectStore((s) => s.folderChoice !== null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Focus the path when the tab is shown (a click on the tab, or the dialog opening,
@@ -63,16 +50,14 @@ export function LocalFolderTab({ active }: { active: boolean }) {
   const change = (v: string) => {
     setPath(homeRelative(v));
     setError(null);
-    setChoice(null);
   };
   const { paths, host, handleKey, chooseFolder } = usePathCompletion({
     query: path,
-    enabled: !busy && !choice,
+    enabled: !busy && !choosing,
     rootRef,
     replace: (from, next) => {
       setPath((cur) => (cur === from ? homeRelative(next) : cur));
       setError(null);
-      setChoice(null);
     },
   });
 
@@ -87,7 +72,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     const folder = await folderOfRepos(p);
     if (folder) {
       setPath(p);
-      setChoice({ typed: p, folder });
+      setFolderChoice({ typed: p, repos: folder.childRepos.length });
       setBusy(false);
       return;
     }
@@ -102,42 +87,9 @@ export function LocalFolderTab({ active }: { active: boolean }) {
     }
   };
 
-  const addChosen = async (as: "workspace" | "project") => {
-    if (!choice || choiceBusy) return;
-    setChoiceBusy(as);
-    setError(null);
-    try {
-      if (as === "workspace") {
-        const w = await addFolderAsWorkspace(choice.typed);
-        noticeAdded({ title: `Added workspace ${w.name}` });
-        finishAddProject({ workspace: w.id });
-        showAddedWorkspace(w.id);
-      } else {
-        const project = await registerFolder(choice.typed);
-        noticeAdded({ title: `Added ${project.name}` });
-        finishAddProject({ project: project.id });
-        selectAddedProject(project.id);
-      }
-    } catch (err) {
-      setError(errorMessage(err));
-      setChoiceBusy(null);
-    }
-  };
-
   const focusInput = () => {
     rootRef.current?.querySelector("input")?.focus();
   };
-
-  // Escape on the two choices goes back to the path (as typed), not out of the dialog.
-  const asking = choice !== null && choiceBusy === null;
-  useEffect(() => {
-    if (!asking) return;
-    return onAddProjectEscape(() => {
-      setChoice(null);
-      setError(null);
-      rootRef.current?.querySelector("input")?.focus();
-    });
-  }, [asking]);
 
   const open = (name: string) => {
     setPath(homeRelative(descendInto(path, name)));
@@ -156,11 +108,10 @@ export function LocalFolderTab({ active }: { active: boolean }) {
   };
 
   const typed = homeDisplay(path);
+  /** The value of the row cmdk highlights: TYPED when no folder is. */
+  const highlighted = () => rootRef.current?.querySelector("[cmdk-item][data-selected=true]")?.getAttribute("data-value") ?? TYPED;
   return (
-    <div className="flex flex-col gap-3" data-testid="add-project-local">
-      <p className="text-caption">
-        A folder under your home directory. A git repository is added with its worktrees; any other folder becomes a project without git.
-      </p>
+    <div data-testid="add-project-local">
       <Command
         ref={rootRef}
         shouldFilter={false}
@@ -169,12 +120,14 @@ export function LocalFolderTab({ active }: { active: boolean }) {
         className="rounded-md border"
         onKeyDown={(e) => {
           handleKey(e);
+          // Plain Enter with no folder highlighted adds nothing: ⌘Enter does, or Add project.
+          if (e.key === "Enter" && !e.metaKey && !e.defaultPrevented && highlighted() === TYPED) e.preventDefault();
         }}
       >
         <CommandInput
           value={typed}
           onValueChange={change}
-          disabled={busy || choiceBusy !== null}
+          disabled={busy}
           placeholder="path/to/folder"
           aria-label="Folder path under your home directory"
           className="-ml-2 font-mono"
@@ -198,7 +151,7 @@ export function LocalFolderTab({ active }: { active: boolean }) {
             ) : undefined
           }
         />
-        <CommandList className={choice ? "hidden" : "max-h-64"}>
+        <CommandList className="max-h-64">
           <CommandItem
             value={TYPED}
             className="hidden"
@@ -216,26 +169,19 @@ export function LocalFolderTab({ active }: { active: boolean }) {
           />
         </CommandList>
       </Command>
-      {choice ? (
-        <FolderChoice
-          path={choice.typed}
-          repos={choice.folder.childRepos.length}
-          busy={choiceBusy}
-          error={error}
-          onWorkspace={() => void addChosen("workspace")}
-          onProject={() => void addChosen("project")}
-        />
-      ) : (
-        <div className="flex items-center justify-between gap-3">
-          <span className={`text-caption ${error ? "text-cf-error-text" : "text-cf-text-muted"}`} role={error ? "alert" : undefined} data-testid="add-project-local-message">
-            {error ?? "Click or Tab opens a folder · Enter adds"}
-          </span>
-          <Button type="button" size="sm" disabled={busy || typed === ""} onClick={() => void submit(path)} data-testid="add-project-local-submit">
-            {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FolderPlus aria-hidden />}
-            Add project
-          </Button>
-        </div>
+      {error && (
+        <DialogNotice tone="error" className="whitespace-pre-wrap" data-testid="add-project-local-message">
+          {error}
+        </DialogNotice>
       )}
+      <DialogButtons>
+        <DialogButton disabled={busy} onClick={closeAddProject} data-testid="add-project-local-cancel">
+          Cancel
+        </DialogButton>
+        <DialogButton main disabled={busy || typed === ""} onClick={() => void submit(path)} data-testid="add-project-local-submit">
+          {busy ? "Adding…" : "Add project"}
+        </DialogButton>
+      </DialogButtons>
     </div>
   );
 }

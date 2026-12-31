@@ -26,8 +26,8 @@ const { useUiStore } = await import("@/stores/ui");
 const { useWorkspacesStore } = await import("@/stores/workspaces");
 
 /**
- * The Add Project dialog (project.add's presenter: New, Local folder with the folder-of-repos
- * choice, GitHub) and the Publish to GitHub dialog, against fakes of the mock daemon's folder
+ * The Add Project dialog (project.add's presenter: New with the refused publish's step, On this
+ * Mac with the folder-of-repos step, GitHub) and the Publish to GitHub dialog, against fakes of the mock daemon's folder
  * tree, GitHub and owners (src/test/addProjectFakes.ts). e2e keeps the palette entry points
  * and the chevron's hover CSS.
  */
@@ -75,7 +75,7 @@ async function open(tab: "new" | "local" | "github" = "local") {
   await nextFrame();
 }
 
-/** Types into the Local folder input (what follows "~/") and waits for its listing. */
+/** Types into the On this Mac input (what follows "~/") and waits for its listing. */
 async function typePath(text: string) {
   fireEvent.change(localInput(), { target: { value: text } });
   await settle(200);
@@ -94,6 +94,11 @@ function enter(el: HTMLElement) {
   fireEvent.keyDown(el, { key: "Enter" });
 }
 
+/** ⌘Enter: the dialog's main button, or in the path's list the row it highlights. */
+function cmdEnter(el: HTMLElement) {
+  fireEvent.keyDown(el, { key: "Enter", metaKey: true });
+}
+
 /** The page shows the project just added, by name (e2e's expectProjectRevealed). */
 async function expectRevealed(name: string) {
   await waitFor(() => {
@@ -110,12 +115,30 @@ async function pickOwner(login: string) {
   expect(screen.getByTestId("publish-owner").getAttribute("data-owner")).toBe(login);
 }
 
-/** The offered visibilities, in order, and the selected one. */
-function expectVisibilities(offered: string[], selected: string) {
-  const group = screen.getByTestId("publish-visibility");
-  expect(within(group).getAllByRole("radio").map((r) => r.textContent)).toEqual(offered);
-  expect(group.getAttribute("data-value")).toBe(selected);
-  expect(screen.getByTestId(`publish-visibility-${selected}`).getAttribute("aria-checked")).toBe("true");
+/** Opens the Who can see it menu. */
+async function openVisibilities() {
+  fireEvent.pointerDown(screen.getByTestId("publish-visibility"), { button: 0, ctrlKey: false, pointerType: "mouse" });
+  await settle();
+  return screen.getByTestId("publish-visibility-menu");
+}
+
+/** The offered visibilities, in order (their names), and the selected one. */
+async function expectVisibilities(offered: string[], selected: string) {
+  expect(screen.getByTestId("publish-visibility").getAttribute("data-value")).toBe(selected);
+  const menu = await openVisibilities();
+  const items = within(menu).getAllByRole("menuitem");
+  expect(items.map((r) => r.querySelector("span > span")?.textContent)).toEqual(offered);
+  expect(items.filter((r) => r.hasAttribute("data-checked")).map((r) => r.getAttribute("data-testid"))).toEqual([`publish-visibility-${selected}`]);
+  fireEvent.keyDown(menu, { key: "Escape" });
+  await settle();
+}
+
+/** Picks a visibility from the Who can see it menu. */
+async function pickVisibility(v: string) {
+  const menu = await openVisibilities();
+  fireEvent.click(within(menu).getByTestId(`publish-visibility-${v}`));
+  await settle();
+  expect(screen.getByTestId("publish-visibility").getAttribute("data-value")).toBe(v);
 }
 
 /** The daemon's project.new, project.publish, project.delete and workspace.new (mock/create.ts, mock/world.ts). */
@@ -133,6 +156,7 @@ function fakeProjectCommands() {
     return { message: `Published to ${inv.args.owner ?? ""}/${inv.args.name ?? ""}`, resultJson: "" };
   });
   daemon.handlers.set("project.delete", (inv) => {
+    if (inv.args.untouched === "true" && inv.args.project === "repo-touched") throw new ConnectError(`${PROJECTS}/touched holds notes.md, so it stays where it is`, Code.FailedPrecondition);
     removeProject(inv.args.project ?? "");
     return { message: "", resultJson: "" };
   });
@@ -160,7 +184,7 @@ beforeEach(() => {
       useProjectsStore.setState((s) => ({ byId: { ...s.byId, [p.id]: p }, order: [...s.order, p.id] }));
     });
   };
-  useAddProjectStore.setState({ open: false, created: null, busy: null, stay: false });
+  useAddProjectStore.setState({ open: false, created: null, busy: null, refused: null, folderChoice: null, stay: false });
   usePublishDialogStore.setState({ open: false, busy: false });
 });
 afterEach(() => {
@@ -169,11 +193,14 @@ afterEach(() => {
 });
 
 describe("the Add Project dialog", () => {
-  it("its tabs are New, Local folder, GitHub; it opens on Local folder with the path focused; Escape closes it", async () => {
+  it("its tabs are New, On this Mac, GitHub; it opens on On this Mac with the path focused; Escape closes it", async () => {
     await open();
-    expect(within(screen.getByTestId("add-project-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["New", "Local folder", "GitHub"]);
+    expect(within(screen.getByTestId("add-project-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["New", "On this Mac", "GitHub"]);
     expect(dialog().getAttribute("data-tab")).toBe("local");
-    expect(within(dialog()).getByRole("tab", { selected: true }).textContent).toContain("Local");
+    expect(within(dialog()).getByRole("tab", { selected: true }).textContent).toContain("On this Mac");
+    // No × where there are buttons, and no key hints.
+    expect(within(dialog()).queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.queryByTestId("add-project-local-message")).toBeNull();
     expect(document.activeElement).toBe(localInput());
     // No Wails host: no folder picker.
     expect(screen.queryByTestId("pick-directory")).toBeNull();
@@ -199,10 +226,10 @@ describe("the Add Project dialog", () => {
   });
 });
 
-describe("the Local folder tab", () => {
-  it("Enter with nothing typed asks for a path; Tab completes; Enter adds with project.add, and the new project opens", async () => {
+describe("the On this Mac tab", () => {
+  it("⌘Enter with nothing typed asks for a path; Tab completes; plain Enter adds nothing, ⌘Enter adds with project.add, and the new project opens", async () => {
     await open();
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(message().textContent).toContain("Type a folder path");
     expect(dialog()).toBeTruthy();
@@ -215,6 +242,9 @@ describe("the Local folder tab", () => {
     expect(screen.getAllByTestId("path-entry")[0]?.getAttribute("data-entry-name")).toBe("api");
     enter(localInput());
     await settle();
+    expect(register()).toEqual([]);
+    cmdEnter(localInput());
+    await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     // project.add with the path (registerProject), the trailing slash dropped, and no other command.
     expect(register()).toEqual(["register ~/src/new-app"]);
@@ -226,21 +256,20 @@ describe("the Local folder tab", () => {
     await open();
     await settle(200);
     expect(entry("src")).not.toBeNull();
-    expect(message().textContent).toBe("Click or Tab opens a folder · Enter adds");
     // No "Add ~/..." row, and no folder highlighted until the keyboard or the mouse moves there.
     expect(within(dialog()).queryByText(/^Add ~\//)).toBeNull();
     expect(screen.getByTestId("add-project-local-typed").className).toContain("hidden");
     expect(document.querySelector('[data-testid="path-entry"][data-selected="true"]')).toBeNull();
 
     // A click opens the folder (clearing an error), and adds nothing.
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(message().textContent).toContain("Type a folder path");
     await clickEntry("src");
     expect(localInput().value).toBe("src/");
     expect(localInput().getAttribute("data-path")).toBe("~/src/");
     expect(document.activeElement).toBe(localInput());
-    expect(message().textContent).toBe("Click or Tab opens a folder · Enter adds");
+    expect(screen.queryByTestId("add-project-local-message")).toBeNull();
     expect(entry("new-app")).not.toBeNull();
 
     // An already added folder opens the same way.
@@ -288,14 +317,14 @@ describe("the Local folder tab", () => {
     await expectRevealed("side-project");
   });
 
-  it("after a click, Enter adds the typed path (not a folder in its listing), and so does the button", async () => {
+  it("after a click, ⌘Enter adds the typed path (not a folder in its listing), and so does the button", async () => {
     await open();
     await settle(200);
     await clickEntry("Documents");
     expect(localInput().value).toBe("Documents/");
     expect(entry("Projects")).not.toBeNull();
     expect(document.querySelector('[data-testid="path-entry"][data-selected="true"]')).toBeNull();
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/Documents"]);
@@ -317,7 +346,7 @@ describe("the Local folder tab", () => {
   it("a folder that does not exist is refused in place; a folder inside a project opens that project", async () => {
     await open();
     await typePath("src/Notebook");
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     await expectRevealed("Notebook");
@@ -327,14 +356,14 @@ describe("the Local folder tab", () => {
     });
     await settle();
     await typePath("src/nope");
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(message().textContent).toContain("/Users/dev/src/nope: no such file or directory");
     expect(dialog()).toBeTruthy();
 
     // Inside an added repository: the daemon answers that repository.
     await typePath("src/code-foundry/src");
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register().at(-1)).toBe("register ~/src/code-foundry/src");
@@ -342,34 +371,38 @@ describe("the Local folder tab", () => {
   });
 });
 
-describe("the Local folder tab: a folder of repos", () => {
+describe("On this Mac: a folder of repos", () => {
+  const step = () => screen.getByTestId("add-project-choice-step");
+  const add = () => screen.getByTestId<HTMLButtonElement>("add-project-choice-add");
+
   async function askAbout(path: string) {
     await open();
     await typePath(path);
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     await nextFrame();
     return screen.getByTestId("add-project-choice");
   }
 
-  it("asks how to add it; Add as workspace is the default and has the focus; Enter takes it and the workspace's page shows", async () => {
+  it("asks in a step of its own; As a workspace is picked and has the focus; Add takes it and the workspace's page shows", async () => {
     const choice = await askAbout("product");
-    expect(screen.getByTestId("add-project-choice-heading").textContent).toBe("~/product has 3 git repositories inside.");
+    expect(dialog().getAttribute("data-step")).toBe("folder");
+    expect(step().getAttribute("data-shown")).toBe("true");
+    expect(screen.getByTestId("add-project-choice-heading").textContent).toBe("~/product has 3 repositories inside");
     const asWorkspace = screen.getByTestId("add-project-as-workspace");
-    const asProject = screen.getByTestId("add-project-as-project");
-    expect(asWorkspace.textContent).toBe("Add as workspace");
-    expect(asProject.textContent).toBe("Add as project");
-    expect(screen.getByTestId("add-project-as-workspace-line").textContent).toBe("The 3 repos inside become projects; this folder is their shared root for instructions and skills.");
-    expect(screen.getByTestId("add-project-as-project-line").textContent).toBe("One folder. No git features for the repos inside.");
+    expect(asWorkspace.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("add-project-as-project").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByTestId("add-project-as-workspace-line").textContent).toBe("The 3 repositories become projects. This folder holds their shared instructions and skills.");
+    expect(screen.getByTestId("add-project-as-project-line").textContent).toBe("No git features for the repositories inside.");
     expect(document.activeElement).toBe(asWorkspace);
-    // The folder list and the plain Add project button make way; nothing is added yet.
-    expect(screen.queryByTestId("add-project-local-submit")).toBeNull();
-    expect(screen.queryAllByTestId("path-entry").every((e) => e.closest(".hidden") !== null)).toBe(true);
+    expect([...step().querySelectorAll("[data-slot=dialog-button]")].map((b) => b.textContent)).toEqual(["Back", "Cancel", "Add"]);
+    // The tabs make way; nothing is added yet.
+    expect(localInput().closest("[inert]")).not.toBeNull();
     expect(choice.getAttribute("data-repos")).toBe("3");
     expect(register()).toEqual([]);
 
-    // Enter takes the default (the focused button).
-    fireEvent.click(asWorkspace);
+    // ⌘Enter on the picked choice presses Add.
+    cmdEnter(asWorkspace);
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }]);
@@ -392,9 +425,9 @@ describe("the Local folder tab: a folder of repos", () => {
     });
     await settle();
     await typePath("product/");
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
-    fireEvent.click(screen.getByTestId("add-project-as-workspace"));
+    fireEvent.click(add());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }, { root: "~/product" }]);
@@ -403,9 +436,10 @@ describe("the Local folder tab: a folder of repos", () => {
     });
   });
 
-  it("Add as project adds the folder as one plain project", async () => {
+  it("As one project adds the folder as one plain project", async () => {
     await askAbout("product");
     fireEvent.click(screen.getByTestId("add-project-as-project"));
+    fireEvent.click(add());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/product"]);
@@ -413,12 +447,15 @@ describe("the Local folder tab: a folder of repos", () => {
     await expectRevealed("product");
   });
 
-  it("editing the path drops the question; a plain folder and a repository add at once", async () => {
+  it("Back returns to the path as typed; a plain folder and a repository add at once", async () => {
     await askAbout("product");
+    fireEvent.click(screen.getByTestId("add-project-choice-back"));
+    await settle();
+    expect(dialog().getAttribute("data-step")).toBe("tabs");
+    expect(localInput().value).toBe("product");
+    expect(document.activeElement).toBe(localInput());
     await typePath("product/notes");
-    expect(screen.queryByTestId("add-project-choice")).toBeNull();
-    expect(screen.getByTestId("add-project-local-submit")).toBeTruthy();
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/product/notes"]);
@@ -428,33 +465,33 @@ describe("the Local folder tab: a folder of repos", () => {
     });
     await settle();
     await typePath("src/new-app");
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/product/notes", "register ~/src/new-app"]);
     expect(invocationsOf("workspace.new")).toEqual([]);
   });
 
-  it("a repository that cannot be added shows the daemon's error in place", async () => {
+  it("a repository that cannot be added shows the daemon's error above the buttons", async () => {
     await askAbout("mixed");
-    expect(screen.getByTestId("add-project-choice-heading").textContent).toBe("~/mixed has 2 git repositories inside.");
-    fireEvent.click(screen.getByTestId("add-project-as-workspace"));
+    expect(screen.getByTestId("add-project-choice-heading").textContent).toBe("~/mixed has 2 repositories inside");
+    fireEvent.click(add());
     await settle();
     expect(screen.getByTestId("add-project-choice-error").textContent).toContain("could not add 1 of 2 repositories in /Users/dev/mixed (broken: permission denied)");
     expect(dialog()).toBeTruthy();
-    expect(screen.getByTestId<HTMLButtonElement>("add-project-as-workspace").disabled).toBe(false);
+    expect(add().disabled).toBe(false);
   });
 
-  it("Escape on the two choices goes back to the path as typed; Enter asks again; Escape twice closes the dialog", async () => {
+  it("Escape goes back to the path as typed; ⌘Enter asks again; Escape twice closes the dialog", async () => {
     await askAbout("product");
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await settle();
     expect(dialog()).toBeTruthy();
+    expect(dialog().getAttribute("data-step")).toBe("tabs");
     expect(screen.queryByTestId("add-project-choice")).toBeNull();
     expect(localInput().value).toBe("product");
     expect(document.activeElement).toBe(localInput());
-    expect(screen.getByTestId("add-project-local-submit")).toBeTruthy();
-    enter(localInput());
+    cmdEnter(localInput());
     await settle();
     await nextFrame();
     expect(screen.getByTestId("add-project-choice")).toBeTruthy();
@@ -471,33 +508,39 @@ describe("the GitHub tab", () => {
   const input = () => screen.getByTestId<HTMLInputElement>("add-project-github-input");
   const go = (text: string) => {
     fireEvent.change(input(), { target: { value: text } });
-    fireEvent.submit(input().form as HTMLFormElement);
+    enter(input());
   };
-  const card = () => screen.getByTestId("add-project-github-selected");
+  const results = () => within(screen.getByTestId("add-project-github-results")).getAllByTestId("add-project-github-result");
+  const result = (slug: string) => results().find((r) => r.getAttribute("data-slug") === slug) as HTMLElement;
+  const picked = () => results().filter((r) => r.hasAttribute("data-picked")).map((r) => r.getAttribute("data-slug"));
+  const clone = () => screen.getByTestId<HTMLButtonElement>("add-project-clone");
+  const dest = () => screen.getByTestId("add-project-clone-dest").textContent;
 
-  it("Enter looks up owner/repo and URLs; bad input is refused without a request", async () => {
+  it("Enter looks up owner/repo and URLs, which come picked; bad input is refused without a request", async () => {
     await open("github");
-    // Typing sends nothing.
+    expect(within(dialog()).getByRole("tab", { selected: true }).querySelector("svg")).not.toBeNull();
+    // Typing sends nothing; nothing picked, nothing to clone.
     fireEvent.change(input(), { target: { value: "alexwaumann/dotfiles" } });
-    expect(screen.getByTestId("add-project-github-go").textContent).toBe("Look up");
-    expect(screen.queryByTestId("add-project-github-selected")).toBeNull();
+    expect(screen.queryByTestId("add-project-github-results")).toBeNull();
+    expect(clone().disabled).toBe(true);
     expect(github()).toEqual([]);
-    fireEvent.submit(input().form as HTMLFormElement);
+    enter(input());
     await settle();
-    expect(card().getAttribute("data-slug")).toBe("alexwaumann/dotfiles");
+    expect(picked()).toEqual(["alexwaumann/dotfiles"]);
     expect(github()).toEqual(["lookup alexwaumann/dotfiles"]);
-    expect(within(card()).getByTestId("add-project-clone-dest").textContent).toBe("~/.code-foundry/projects/alexwaumann/dotfiles");
-    expect(within(card()).getByTestId<HTMLButtonElement>("add-project-clone").disabled).toBe(false);
-    expect(within(card()).queryByTestId("add-project-github-back")).toBeNull();
+    expect(dest()).toBe("Goes in ~/.code-foundry/projects/alexwaumann/dotfiles");
+    expect(clone().disabled).toBe(false);
+    expect(clone().textContent).toBe("Clone");
 
     // A URL in any case comes back in GitHub's spelling.
     go("https://github.com/OCTO-ORG/hello-world.git");
     await settle();
-    expect(card().getAttribute("data-slug")).toBe("octo-org/Hello-World");
+    expect(picked()).toEqual(["octo-org/Hello-World"]);
 
     go("octo-org/nope");
     await settle();
     expect(screen.getByTestId("add-project-github-message").textContent).toBe("No repository octo-org/nope on GitHub, or you cannot see it.");
+    expect(clone().disabled).toBe(true);
 
     for (const [text, msg] of [
       ["git@github.com:alexwaumann/dotfiles.git", "SSH URLs are not supported"],
@@ -510,33 +553,28 @@ describe("the GitHub tab", () => {
     expect(github()).toEqual(["lookup alexwaumann/dotfiles", "lookup OCTO-ORG/hello-world", "lookup octo-org/nope"]);
   });
 
-  it("search, pick a result and back, clone with progress (the input locked meanwhile), and open the new project; cloned once, a lookup offers the folder", async () => {
+  it("search, pick a result, clone with progress (the input locked meanwhile), and open the new project; cloned once, a lookup offers the folder", async () => {
     await open("github");
-    fireEvent.change(input(), { target: { value: "octo" } });
-    expect(screen.getByTestId("add-project-github-go").textContent).toBe("Search");
-    fireEvent.submit(input().form as HTMLFormElement);
+    go("octo");
     await settle();
     expect(github()).toEqual(["search octo"]);
-    const results = () => within(screen.getByTestId("add-project-github-results")).getAllByTestId("add-project-github-result");
-    const result = (slug: string) => results().find((r) => r.getAttribute("data-slug") === slug) as HTMLElement;
     expect(results()).toHaveLength(4);
+    expect(picked()).toEqual([]);
     expect(result("octo-org/legacy-api").textContent).toContain("archived");
     expect(result("octo-org/already-here").textContent).toContain("already cloned");
 
-    // A result's card, and back to the list.
+    // A click picks a result; another click picks another.
     fireEvent.click(result("octo-org/legacy-api"));
-    expect(card().getAttribute("data-slug")).toBe("octo-org/legacy-api");
-    fireEvent.click(screen.getByTestId("add-project-github-back"));
-    expect(results()).toHaveLength(4);
-
+    expect(picked()).toEqual(["octo-org/legacy-api"]);
     fireEvent.click(result("octo-org/Hello-World"));
-    expect(within(card()).getByTestId("add-project-clone-dest").textContent).toBe("~/.code-foundry/projects/octo-org/Hello-World");
-    fireEvent.click(within(card()).getByTestId("add-project-clone"));
+    expect(picked()).toEqual(["octo-org/Hello-World"]);
+    expect(dest()).toBe("Goes in ~/.code-foundry/projects/octo-org/Hello-World");
+    fireEvent.click(clone());
     await settle();
-    expect(within(card()).getByTestId("add-project-clone").textContent).toBe("Cloning…");
+    expect(clone().textContent).toBe("Cloning…");
     // A new lookup would cancel the clone: the input is locked while it runs.
     expect(input().disabled).toBe(true);
-    expect(within(card()).getAllByTestId("add-project-clone-line")[0]?.textContent).toBe("Cloning into '/Users/dev/.code-foundry/projects/octo-org/Hello-World'...");
+    expect(screen.getAllByTestId("add-project-clone-line")[0]?.textContent).toBe("Cloning into '/Users/dev/.code-foundry/projects/octo-org/Hello-World'...");
     await waitFor(() => {
       expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     });
@@ -550,23 +588,22 @@ describe("the GitHub tab", () => {
     go("octo-org/hello-world");
     await settle();
     expect(screen.getByTestId("add-project-clone-exists")).toBeTruthy();
-    expect(screen.queryByTestId("add-project-clone")).toBeNull();
-    expect(screen.getByTestId("add-project-add-existing")).toBeTruthy();
+    expect(clone().textContent).toBe("Add folder");
   });
 
-  it("a failed clone shows its progress and gh's error, and can be retried", async () => {
+  it("a failed clone shows its progress and gh's error, and can be cloned again", async () => {
     await open("github");
     go("octo-org/fail");
     await settle();
-    fireEvent.click(within(card()).getByTestId("add-project-clone"));
+    fireEvent.click(clone());
     await waitFor(() => {
-      expect(within(card()).getByTestId("add-project-clone-error").textContent).toContain("fatal: early EOF");
+      expect(screen.getByTestId("add-project-clone-error").textContent).toContain("fatal: early EOF");
     });
-    const lines = within(within(card()).getByTestId("add-project-clone-progress")).getAllByTestId("add-project-clone-line");
+    const lines = within(screen.getByTestId("add-project-clone-progress")).getAllByTestId("add-project-clone-line");
     expect(lines.map((l) => l.textContent)).toEqual(["Cloning into '/Users/dev/.code-foundry/projects/octo-org/fail'...", "remote: Enumerating objects: 128, done.", "Receiving objects:  46% (59/128)"]);
     expect(lines.at(-1)?.getAttribute("data-transient")).toBe("true");
     await waitFor(() => {
-      expect(within(card()).getByTestId("add-project-clone").textContent).toBe("Retry clone");
+      expect(clone().textContent).toBe("Clone again");
       expect(input().disabled).toBe(false);
     });
     expect(dialog()).toBeTruthy();
@@ -577,7 +614,7 @@ describe("the GitHub tab", () => {
     go("octo-org/already-here");
     await settle();
     expect(screen.getByTestId("add-project-clone-exists")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("add-project-add-existing"));
+    cmdEnter(input());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual([`register ${PROJECTS}/octo-org/already-here`]);
@@ -596,7 +633,7 @@ describe("the New tab", () => {
     expect(document.activeElement).toBe(name());
   }
 
-  it("the name is checked as typed, a refused one never reaches the daemon; Create makes the project and opens it; the same name again is refused under it", async () => {
+  it("the name is checked as typed, a refused one never reaches the daemon; Create makes the project and opens it; the same name again is refused", async () => {
     await openNew();
     expect(create().disabled).toBe(true);
     expect(screen.getByTestId("add-project-new-dest").textContent).toBe("~/.code-foundry/projects/<name>");
@@ -609,7 +646,9 @@ describe("the New tab", () => {
       fireEvent.change(name(), { target: { value: bad } });
       expect(screen.getByTestId("add-project-new-error").textContent).toContain(why);
     }
-    fireEvent.submit(name().form as HTMLFormElement);
+    // Plain Enter in the name sends nothing; ⌘Enter presses Create, which the bad name stops.
+    enter(name());
+    cmdEnter(name());
     await settle();
     expect(screen.getByTestId("add-project-new-error")).toBeTruthy();
     expect(invocationsOf("project.new")).toEqual([]);
@@ -630,233 +669,153 @@ describe("the New tab", () => {
     });
     await settle();
     fireEvent.change(name(), { target: { value: "my-app" } });
-    fireEvent.submit(name().form as HTMLFormElement);
+    cmdEnter(name());
     await settle();
     expect(screen.getByTestId("add-project-new-error").textContent).toContain(`${PROJECTS}/my-app already exists`);
     expect(dialog()).toBeTruthy();
   });
 
-  it("with publish to octo-org: the viewer's account first with Public and Private; octo-org offers Public and Internal", async () => {
+  it("with publish: the viewer's account first with Public and Private; octo-org offers Public and Internal and starts on Internal", async () => {
     await openNew();
     fireEvent.change(name(), { target: { value: "octo-app" } });
     fireEvent.click(publishBox());
     await settle();
     expect(screen.getByTestId("publish-owner").getAttribute("data-owner")).toBe("dev");
-    expectVisibilities(["Public", "Private"], "public");
+    await expectVisibilities(["Public", "Private"], "public");
     expect(screen.queryByTestId("publish-visibility-hint")).toBeNull();
     await pickOwner("octo-org");
-    expectVisibilities(["Public", "Internal"], "public");
-    expect(screen.queryByTestId("publish-visibility-private")).toBeNull();
+    await expectVisibilities(["Public", "Internal"], "internal");
     expect(screen.queryByTestId("publish-visibility-hint")).toBeNull();
     expect(create().textContent).toBe("Create and publish");
     fireEvent.click(create());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     await expectRevealed("octo-app");
-    expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-octo-app", owner: "octo-org", name: "octo-app", visibility: "public" });
+    expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-octo-app", owner: "octo-org", name: "octo-app", visibility: "internal" });
     expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.new", "project.publish"]);
   });
 
-  it("an organization whose policy is unknown offers all three; a choice the next owner allows survives, one it does not falls back", async () => {
+  it("an organization whose policy is unknown offers all three on Public; a choice the next owner allows survives, one it does not falls back", async () => {
     await openNew();
     fireEvent.change(name(), { target: { value: "acme-tool" } });
     fireEvent.click(publishBox());
     await settle();
     await pickOwner("acme");
-    expectVisibilities(["Public", "Internal", "Private"], "public");
+    await expectVisibilities(["Public", "Internal", "Private"], "public");
     expect(screen.getByTestId("publish-visibility-hint").textContent).toContain("does not show acme's repository policy");
-    fireEvent.click(screen.getByTestId("publish-visibility-private"));
-    expectVisibilities(["Public", "Internal", "Private"], "private");
+    await pickVisibility("private");
     await pickOwner("octo-org");
-    expectVisibilities(["Public", "Internal"], "public");
+    await expectVisibilities(["Public", "Internal"], "internal");
+    await pickVisibility("public");
     await pickOwner("acme");
-    fireEvent.click(screen.getByTestId("publish-visibility-internal"));
+    expect(screen.getByTestId("publish-visibility").getAttribute("data-value")).toBe("public");
+    await pickVisibility("internal");
     fireEvent.click(create());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(lastInvocation("project.publish")?.args).toMatchObject({ owner: "acme", visibility: "internal" });
   });
 
-  it("a refused publish keeps the project and picker for retry, and Keep local closes on it", async () => {
+  /** Opens New with the publish step, creates `project` and lets its publish be refused (the project exists, not kept yet). */
+  async function refusedPublish(project = "taken") {
     await openNew();
-    fireEvent.change(name(), { target: { value: "taken" } });
+    fireEvent.change(name(), { target: { value: project } });
     fireEvent.click(publishBox());
     await settle();
-    expect(screen.getByTestId("publish-owner").getAttribute("data-owner")).toBe("dev");
+    // The project's own name is what GitHub refuses ("taken"): "touched" tries "taken" on GitHub.
+    if (project !== "taken") {
+      daemon.handlers.set("project.publish", () => {
+        throw new ConnectError(GH_NAME_TAKEN, Code.Unknown);
+      });
+    }
     fireEvent.click(create());
     await settle();
-    expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
-    expect(dialog()).toBeTruthy();
-    expect(screen.getByTestId("publish-picker")).toBeTruthy();
-    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
-    expect(screen.getByTestId("add-project-new-created").textContent).toBe("Created locally");
-    expect(screen.getByTestId("add-project-keep-local").textContent).toBe("Keep local");
-    expect(name().disabled).toBe(true);
-    expect(create().textContent).toBe("Publish");
+    await nextFrame();
+    expect(dialog().getAttribute("data-step")).toBe("refused");
+    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe(`repo-${project}`);
+  }
 
-    fireEvent.click(create());
+  it("a refused publish is a step of its own: another name can be tried, and Keep it on this Mac closes on the project", async () => {
+    await refusedPublish();
+    expect(screen.getByTestId("add-project-refused-step").getAttribute("data-shown")).toBe("true");
+    expect(screen.getByTestId("publish-error").textContent).toBe(`Not published: ${GH_NAME_TAKEN}`);
+    expect(screen.getByTestId("add-project-refused-path").textContent).toBe("~/.code-foundry/projects/taken");
+    expect(screen.getByTestId<HTMLInputElement>("add-project-refused-name").value).toBe("taken");
+    expect(document.activeElement).toBe(screen.getByTestId("add-project-refused-name"));
+    // What was tried comes along.
+    expect(within(screen.getByTestId("add-project-refused-step")).getByTestId("publish-owner").getAttribute("data-owner")).toBe("dev");
+    expect([...screen.getByTestId("add-project-refused-step").querySelectorAll("[data-slot=dialog-button]")].map((b) => b.textContent)).toEqual([
+      "Delete folder",
+      "Keep it on this Mac",
+      "Publish",
+    ]);
+
+    cmdEnter(screen.getByTestId("add-project-refused-name"));
     await settle();
-    expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
+    expect(screen.getByTestId("publish-error").textContent).toBe(`Not published: ${GH_NAME_TAKEN}`);
     expect(invocationsOf("project.new")).toHaveLength(1);
     expect(invocationsOf("project.publish")).toHaveLength(2);
+
     fireEvent.click(screen.getByTestId("add-project-keep-local"));
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("project.delete")).toEqual([]);
     await expectRevealed("taken");
-  });
 
-  it("only an explicit confirmation of the folder path deletes a created project", async () => {
-    render(<Toaster />);
-    await openNew();
-    fireEvent.change(name(), { target: { value: "taken" } });
-    // Without the publish step there is no Keep local, and Create project has an icon.
-    expect(screen.queryByTestId("add-project-keep-local")).toBeNull();
-    expect(create().querySelectorAll("svg")).toHaveLength(1);
-    fireEvent.click(publishBox());
-    await settle();
-    fireEvent.click(create());
-    await settle();
-    expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
-    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
-    expect(screen.getByTestId("add-project-keep-local")).toBeTruthy();
-
-    // Unchecking the publish step hides Keep local; the primary becomes a bare Done.
-    fireEvent.click(publishBox());
-    expect(screen.queryByTestId("add-project-keep-local")).toBeNull();
-    expect(create().textContent).toBe("Done");
-    expect(create().querySelectorAll("svg")).toHaveLength(0);
-    fireEvent.click(publishBox());
-    await settle();
-    expect(create().textContent).toBe("Publish");
-    expect(create().querySelectorAll("svg")).toHaveLength(1);
-
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-    await settle();
-    expect(screen.getByTestId("confirm-alternate").textContent).toBe("Delete folder…");
-    fireEvent.click(screen.getByTestId("confirm-alternate"));
-    await settle();
-    expect(screen.getByTestId("confirm-dialog").textContent).toContain(`${PROJECTS}/taken`);
-    expect(screen.getByTestId("confirm-ok").textContent).toBe("Delete folder");
-    expect(invocationsOf("project.delete")).toEqual([]);
-    fireEvent.click(screen.getByTestId("confirm-ok"));
-    await settle();
-    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.new", "project.publish", "project.delete"]);
-    expect(lastInvocation("project.delete")).toMatchObject({ args: { project: "repo-taken" }, confirmed: true });
-    expect(useProjectsStore.getState().byId["repo-taken"]).toBeUndefined();
-    expect(await screen.findByText("Deleted taken")).toBeTruthy();
-
-    // A new opening has nothing to delete.
+    // A new opening starts with nothing made.
     act(() => {
       openAddProject("new");
     });
     await settle();
-    fireEvent.click(screen.getByTestId("add-project-close"));
-    await settle();
-    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(invocationsOf("project.delete")).toHaveLength(1);
+    expect(dialog().getAttribute("data-step")).toBe("tabs");
+    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
+    expect(useAddProjectStore.getState()).toMatchObject({ created: null, refused: null });
   });
 
-  /** Opens New with the publish step, creates "taken" and lets its publish be refused (the project exists, not kept yet). */
-  async function refusedPublish() {
-    await openNew();
-    fireEvent.change(name(), { target: { value: "taken" } });
-    fireEvent.click(publishBox());
-    await settle();
-    fireEvent.click(create());
-    await settle();
-    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("repo-taken");
-  }
-
-  it.each(["new", "local", "github"])("closing on %s asks before leaving and neither dismissal deletes anything", async (tab) => {
+  it("published under another name, the dialog closes on the project", async () => {
     await refusedPublish();
-    fireEvent.mouseDown(screen.getByTestId(`add-project-tab-${tab}`));
+    fireEvent.change(screen.getByTestId("add-project-refused-name"), { target: { value: "taken-2" } });
+    fireEvent.click(screen.getByTestId("add-project-republish"));
     await settle();
-    await nextFrame();
-    const esc = () => { fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }); };
-    expect(dialog().getAttribute("data-tab")).toBe(tab);
-    esc();
-    await settle();
-    expect(screen.getByText("Keep this project on your Mac?")).toBeTruthy();
-    expect(screen.getByTestId("confirm-ok").textContent).toBe("Keep local");
-    esc();
+    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
+    expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-taken", owner: "dev", name: "taken-2", visibility: "public" });
+    await expectRevealed("taken");
+  });
+
+  it("Delete folder deletes at once, only what the dialog made, and says so", async () => {
+    render(<Toaster />);
+    await refusedPublish();
+    fireEvent.click(screen.getByTestId("add-project-delete-folder"));
     await settle();
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
-    expect(dialog().getAttribute("data-tab")).toBe(tab);
-    fireEvent.click(screen.getByTestId("add-project-close"));
-    fireEvent.click(screen.getByTestId("confirm-alternate"));
-    await settle();
-    fireEvent.click(screen.getByTestId("confirm-cancel"));
-    await settle();
-    expect(useProjectsStore.getState().byId["repo-taken"]).toBeTruthy();
-    clickBackdrop();
-    fireEvent.click(screen.getByTestId("confirm-ok"));
-    await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(invocationsOf("project.delete")).toEqual([]);
-    await expectRevealed("taken");
+    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.new", "project.publish", "project.delete"]);
+    expect(lastInvocation("project.delete")).toMatchObject({ args: { project: "repo-taken", untouched: "true" }, confirmed: true });
+    expect(useProjectsStore.getState().byId["repo-taken"]).toBeUndefined();
+    expect(await screen.findByText("Deleted taken")).toBeTruthy();
   });
 
-  it("offers only Keep local and Go back if the daemon omitted the folder path", async () => {
-    await refusedPublish();
-    act(() => { useAddProjectStore.setState({ created: { id: "repo-taken", name: "taken", path: "" } }); });
-    fireEvent.click(screen.getByTestId("add-project-close"));
-    expect(screen.queryByTestId("confirm-alternate")).toBeNull();
-    fireEvent.click(screen.getByTestId("confirm-ok"));
+  it("a folder with more in it than the dialog made stays, and the step says why", async () => {
+    await refusedPublish("touched");
+    fireEvent.click(screen.getByTestId("add-project-delete-folder"));
     await settle();
-    expect(invocationsOf("project.delete")).toEqual([]);
-    await expectRevealed("taken");
-  });
-
-  it("a late deletion confirmation cannot act on a different opening", async () => {
-    await refusedPublish();
-    fireEvent.click(screen.getByTestId("add-project-close"));
-    fireEvent.click(screen.getByTestId("confirm-alternate"));
-    await settle();
-    act(() => { openAddProject("github"); });
-    await settle();
-    fireEvent.click(screen.getByTestId("confirm-ok"));
-    await settle();
-    expect(dialog().getAttribute("data-tab")).toBe("github");
-    expect(invocationsOf("project.delete")).toEqual([]);
+    expect(screen.getByTestId("add-project-delete-error").textContent).toBe(`The folder stays: ${PROJECTS}/touched holds notes.md, so it stays where it is`);
+    expect(dialog()).toBeTruthy();
+    expect(useProjectsStore.getState().byId["repo-touched"]).toBeTruthy();
+    expect(screen.getByTestId<HTMLButtonElement>("add-project-keep-local").disabled).toBe(false);
   });
 
   it.each([
-    [
-      "Keep local",
-      async () => {
-        fireEvent.click(screen.getByTestId("add-project-keep-local"));
-        await settle();
-      },
-    ],
-    [
-      "a folder added on the Local folder tab",
-      async () => {
-        fireEvent.mouseDown(screen.getByTestId("add-project-tab-local"));
-        await settle();
-        await nextFrame();
-        await typePath("src/new-app");
-        enter(localInput());
-        await settle();
-      },
-    ],
-  ])("after %s, the dialog closes keeping the project; a fresh New tab cancelled deletes nothing", async (_how, close) => {
+    ["Escape", () => { fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" }); }],
+    ["a click outside", clickBackdrop],
+  ])("%s after a refused publish keeps the project, with no question", async (_how, close) => {
     await refusedPublish();
-    await close();
-    expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    act(() => {
-      openAddProject("new");
-    });
+    close();
     await settle();
-    expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
-    expect(screen.queryByTestId("add-project-new-created")).toBeNull();
-    expect(useAddProjectStore.getState().created).toBeNull();
-    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-    await settle();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(invocationsOf("project.delete")).toEqual([]);
-    expect(useProjectsStore.getState().byId["repo-taken"]).toBeTruthy();
+    await expectRevealed("taken");
   });
 
   it("reopened while a create runs, the new dialog starts fresh and closable; the earlier create's answer does not reach it", async () => {
@@ -871,6 +830,7 @@ describe("the New tab", () => {
           };
         }),
     );
+    const cancel = () => screen.getByTestId<HTMLButtonElement>("add-project-new-cancel");
     await openNew();
     fireEvent.change(name(), { target: { value: "taken" } });
     fireEvent.click(publishBox());
@@ -878,23 +838,23 @@ describe("the New tab", () => {
     fireEvent.click(create());
     await settle();
     expect(create().textContent).toBe("Creating…");
-    expect(screen.getByTestId<HTMLButtonElement>("add-project-close").disabled).toBe(true);
+    expect(cancel().disabled).toBe(true);
 
     act(() => {
       openAddProject("new");
     });
     await settle();
     expect(create().textContent).toBe("Create project");
-    expect(screen.getByTestId<HTMLButtonElement>("add-project-close").disabled).toBe(false);
+    expect(cancel().disabled).toBe(false);
 
     // The earlier tab's create answers, and its publish is refused: none of it shows here.
     answer();
     await settle();
     expect(invocationsOf("project.publish")).toHaveLength(1);
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
-    expect(screen.queryByTestId("add-project-new-created")).toBeNull();
-    expect(useAddProjectStore.getState()).toMatchObject({ created: null, busy: null });
-    expect(screen.getByTestId<HTMLButtonElement>("add-project-close").disabled).toBe(false);
+    expect(useAddProjectStore.getState()).toMatchObject({ created: null, busy: null, refused: null });
+    expect(dialog().getAttribute("data-step")).toBe("tabs");
+    expect(cancel().disabled).toBe(false);
   });
 });
 
@@ -952,8 +912,8 @@ describe("the Publish to GitHub dialog", () => {
     expect(pub.getAttribute("data-project")).toBe("repo-sk");
     expect(screen.getByTestId<HTMLInputElement>("publish-name").value).toBe("sketches");
     expect(screen.getByTestId("publish-owner").getAttribute("data-owner")).toBe("dev");
-    expectVisibilities(["Public", "Private"], "public");
-    expect(screen.getByTestId("publish-slug").textContent).toBe("dev/sketches");
+    await expectVisibilities(["Public", "Private"], "public");
+    expect(screen.getByTestId("publish-project").textContent).toBe("sketches");
 
     // A refusal (the name is taken on GitHub) shows gh's words and keeps the dialog.
     fireEvent.change(screen.getByTestId("publish-name"), { target: { value: "taken" } });
@@ -961,11 +921,11 @@ describe("the Publish to GitHub dialog", () => {
     await settle();
     expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
     expect(screen.getByTestId("publish-dialog")).toBeTruthy();
-    expect(screen.getByTestId("publish-submit").textContent).toBe("Try again");
+    expect(screen.getByTestId("publish-submit").textContent).toBe("Publish");
 
     fireEvent.change(screen.getByTestId("publish-name"), { target: { value: "sketchbook" } });
     await pickOwner("acme");
-    fireEvent.click(screen.getByTestId("publish-visibility-private"));
+    await pickVisibility("private");
     fireEvent.click(screen.getByTestId("publish-submit"));
     await settle();
     expect(screen.queryByTestId("publish-dialog")).toBeNull();
@@ -982,7 +942,7 @@ describe("the Publish to GitHub dialog", () => {
     });
     await settle();
     expect(screen.getByTestId("publish-dialog").getAttribute("data-project")).toBe("repo-sk");
-    expect(texts(document, "publish-slug")).toEqual(["dev/sketches"]);
+    expect(texts(document, "publish-project")).toEqual(["sketches"]);
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await settle();
     expect(screen.queryByTestId("publish-dialog")).toBeNull();

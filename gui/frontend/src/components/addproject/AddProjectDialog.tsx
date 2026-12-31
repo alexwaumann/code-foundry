@@ -1,28 +1,33 @@
-import { CloudDownload, FolderOpen, FolderPlus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { FolderOpen, FolderPlus } from "lucide-react";
+import { GithubMark } from "@/components/icons/GithubMark";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogStep, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addProjectEscapeBack, closeAddProject, setAddProjectTab, useAddProjectStore, type AddProjectTab } from "@/stores/addProject";
+import { closeAddProject, setAddProjectTab, setFolderChoice, useAddProjectStore, type AddProjectTab } from "@/stores/addProject";
+import { FolderChoiceStep } from "./FolderChoice";
 import { GitHubTab } from "./GitHubTab";
 import { LocalFolderTab } from "./LocalFolderTab";
 import { NewTab } from "./NewTab";
+import { RefusedPublishStep } from "./RefusedPublishStep";
 
 const tabs: { id: AddProjectTab; label: string; icon: typeof FolderPlus }[] = [
   { id: "new", label: "New", icon: FolderPlus },
-  { id: "local", label: "Local folder", icon: FolderOpen },
-  { id: "github", label: "GitHub", icon: CloudDownload },
+  { id: "local", label: "On this Mac", icon: FolderOpen },
+  { id: "github", label: "GitHub", icon: GithubMark as typeof FolderPlus },
 ];
 
 /**
- * The Add Project dialog (project.add's presenter): New, Local folder, GitHub. Each opening
- * starts fresh. Closing it cancels a clone in flight and asks about a project the New
- * tab created. It is not possible while the New tab is creating or publishing.
+ * The Add Project dialog (project.add's presenter): New, On this Mac, GitHub, and the two
+ * questions that can follow, as steps of the same dialog: a publish that GitHub refused, and how
+ * to add a folder that holds repositories. Each opening starts fresh. Closing it cancels a clone
+ * in flight and keeps a project the New tab made. It cannot close while the New tab creates,
+ * publishes or deletes.
  */
 export function AddProjectDialog() {
   const open = useAddProjectStore((s) => s.open);
   const tab = useAddProjectStore((s) => s.tab);
   const seq = useAddProjectStore((s) => s.seq);
-  const busy = useAddProjectStore((s) => s.busy !== null);
+  const refused = useAddProjectStore((s) => s.refused !== null);
+  const choosing = useAddProjectStore((s) => s.folderChoice !== null);
   return (
     <Dialog
       open={open}
@@ -30,50 +35,53 @@ export function AddProjectDialog() {
         if (!o) closeAddProject();
       }}
     >
-      <DialogContent
-        className="max-w-xl p-4"
-        data-testid="add-project-dialog"
-        data-tab={tab}
-        onEscapeKeyDown={(e) => {
-          // A step inside the tab (the Local folder tab's two choices) goes back first.
-          if (addProjectEscapeBack()) e.preventDefault();
-        }}
-      >
-        <DialogTitle>Add project</DialogTitle>
-        <DialogDescription className="sr-only">Start a new project, add a folder on this Mac, or clone a repository from GitHub.</DialogDescription>
-        <DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon-sm" className="absolute top-2.5 right-2.5" aria-label="Close" disabled={busy} data-testid="add-project-close">
-            <X aria-hidden />
-          </Button>
-        </DialogClose>
-        <Tabs
-          key={seq}
-          value={tab}
-          onValueChange={(v) => {
-            setAddProjectTab(v as AddProjectTab);
+      <DialogContent width={560} data-testid="add-project-dialog" data-tab={tab} data-step={refused ? "refused" : choosing ? "folder" : "tabs"}>
+        <DialogHeader>
+          <DialogTitle>Add project</DialogTitle>
+          <DialogDescription className="sr-only">Start a new project, add a folder on this Mac, or clone a repository from GitHub.</DialogDescription>
+        </DialogHeader>
+        <DialogStep shown={!refused && !choosing}>
+          <Tabs
+            key={seq}
+            value={tab}
+            onValueChange={(v) => {
+              setAddProjectTab(v as AddProjectTab);
+            }}
+            className="mt-4 gap-4"
+          >
+            <TabsList className="w-full" data-testid="add-project-tabs">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <TabsTrigger key={id} value={id} data-testid={`add-project-tab-${id}`}>
+                  <Icon aria-hidden />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {/* Kept mounted when hidden, so what was typed survives a tab switch; inert, so that ⌘Enter finds the main button that shows. */}
+            <TabsContent value="new" forceMount inert={tab !== "new"} className="data-[state=inactive]:hidden">
+              <NewTab active={open && tab === "new"} />
+            </TabsContent>
+            <TabsContent value="local">
+              <LocalFolderTab active={open && tab === "local"} />
+            </TabsContent>
+            {/* Kept mounted when hidden, so switching tabs does not cancel a clone. */}
+            <TabsContent value="github" forceMount inert={tab !== "github"} className="data-[state=inactive]:hidden">
+              <GitHubTab active={open && tab === "github"} />
+            </TabsContent>
+          </Tabs>
+        </DialogStep>
+        <DialogStep shown={refused} data-testid="add-project-refused-step">
+          <RefusedPublishStep key={seq} />
+        </DialogStep>
+        <DialogStep
+          shown={choosing}
+          onBack={() => {
+            setFolderChoice(null);
           }}
-          className="mt-3 gap-4"
+          data-testid="add-project-choice-step"
         >
-          <TabsList className="w-full" data-testid="add-project-tabs">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} data-testid={`add-project-tab-${id}`}>
-                <Icon aria-hidden />
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {/* Kept mounted when hidden, so a created project and a refused publish survive a tab switch. */}
-          <TabsContent value="new" forceMount className="data-[state=inactive]:hidden">
-            <NewTab active={tab === "new"} />
-          </TabsContent>
-          <TabsContent value="local">
-            <LocalFolderTab active={tab === "local"} />
-          </TabsContent>
-          {/* Kept mounted when hidden, so switching tabs does not cancel a clone. */}
-          <TabsContent value="github" forceMount className="data-[state=inactive]:hidden">
-            <GitHubTab active={tab === "github"} />
-          </TabsContent>
-        </Tabs>
+          <FolderChoiceStep key={seq} />
+        </DialogStep>
       </DialogContent>
     </Dialog>
   );

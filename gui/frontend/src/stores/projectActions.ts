@@ -89,7 +89,7 @@ export async function refreshProject(projectId: string): Promise<void> {
 
 /**
  * project.add: the Add Project dialog. Opened directly when the daemon does not list
- * project.add (one older than the dialog): its Local folder tab still works there.
+ * project.add (one older than the dialog): its On this Mac tab still works there.
  */
 export function addProject(): void {
   if (!startCommandNamed("project.add")) openAddProject();

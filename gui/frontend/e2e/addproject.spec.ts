@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openAddProjectDialog, openApp, resetMock } from "./fixtures";
 
 // The Add Project dialog (project.add): its entry points (the palette, New thread's project
-// picker, the Projects page) and the Local folder tab's mouse and hover behaviour. The tabs'
+// picker, the Projects page) and the On this Mac tab's mouse and hover behaviour. The tabs'
 // logic is unit-tested in src/components/addproject/AddProjectDialog.test.tsx.
 
 test.beforeEach(async () => {
@@ -58,7 +58,7 @@ test("the palette and New thread's picker open the dialog, its input focused", a
 
 // A click opening a folder (an added one too), the message, no row highlighted at first, and Enter on a
 // highlighted folder adding it: AddProjectDialog.test.tsx. Left: the chevron's opacity (computed CSS).
-test("Local folder: the chevron shows on the highlighted row only", async ({ page }) => {
+test("On this Mac: the chevron shows on the highlighted row only", async ({ page }) => {
   await openApp(page);
   await openAddProjectDialog(page);
   await expect(page.getByTestId("path-entry").nth(1)).toBeVisible();
@@ -68,30 +68,4 @@ test("Local folder: the chevron shows on the highlighted row only", async ({ pag
   await expect(first).toHaveAttribute("data-selected", "true");
   await expect(first.getByTestId("path-entry-open")).toHaveCSS("opacity", "1");
   await expect(page.getByTestId("path-entry").nth(1).getByTestId("path-entry-open")).toHaveCSS("opacity", "0");
-});
-
-test("the failed publish choice takes focus from the Local folder tab and a held Enter cannot delete", async ({ page }) => {
-  await openApp(page);
-  await openAddProjectDialog(page);
-  await page.getByTestId("add-project-tab-new").click();
-  await page.getByTestId("add-project-new-name").fill("taken");
-  await page.getByTestId("add-project-new-publish").click();
-  await page.getByTestId("add-project-create").click();
-  await expect(page.getByTestId("publish-error")).toBeVisible();
-  await page.getByTestId("add-project-tab-local").click();
-  await expect(page.getByTestId("add-project-local-input")).toBeFocused();
-  await page.keyboard.press("Escape");
-  // No button has the keyboard: the question itself does.
-  await expect(page.getByTestId("confirm-dialog")).toBeFocused();
-  await page.getByTestId("confirm-alternate").focus();
-  await page.keyboard.down("Enter");
-  // The next question has the keyboard on itself too, so the held Enter answers nothing.
-  await expect(page.getByTestId("confirm-dialog")).toContainText("Delete this local folder?");
-  await expect(page.getByTestId("confirm-dialog")).toBeFocused();
-  await page.keyboard.down("Enter");
-  await page.keyboard.up("Enter");
-  await expect(page.getByTestId("confirm-dialog")).toContainText("Delete this local folder?");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
-  await expect(dialog(page)).toBeVisible();
 });

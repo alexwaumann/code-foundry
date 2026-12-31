@@ -129,7 +129,7 @@ describe("ProjectPicker", () => {
     });
   });
 
-  it("a click on Add a project… closes the picker and opens the dialog on Local folder", async () => {
+  it("a click on Add a project… closes the picker and opens the dialog on On this Mac", async () => {
     useAddProjectStore.setState({ open: false });
     const close = vi.fn();
     render(<ProjectPicker close={close} />);

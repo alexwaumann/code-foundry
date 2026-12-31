@@ -6269,7 +6269,7 @@ export class World {
   }
 
   /**
-   * ProjectService.Register (the Add Project dialog's Local folder tab and an existing clone
+   * ProjectService.Register (the Add Project dialog's On this Mac tab and an existing clone
    * destination), with the daemon's rules: "~" expands, the path must be absolute and
    * under home, a folder inside a git repository adds that repository, any other folder
    * a project without git, and an already registered project is returned unchanged.

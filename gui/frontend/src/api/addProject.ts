@@ -7,7 +7,7 @@ import { toProjectView, type ProjectView } from "./project";
 import { read, WINDOW } from "./reads";
 
 /**
- * The Add Project dialog's Local folder tab (project.add, project.inspect) and GitHub tab
+ * The Add Project dialog's On this Mac tab (project.add, project.inspect) and GitHub tab
  * (repo.search, repo.get and ProjectService.Clone, which streams the clone's progress).
  */
 

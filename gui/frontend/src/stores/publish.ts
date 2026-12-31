@@ -11,8 +11,8 @@ import { useProjectsStore } from "./projects";
  * Creating a project (project.new, the Add Project dialog's New tab), publishing one to
  * GitHub (project.publish: the New tab's second step, and the publish dialog the
  * project page's Publish to GitHub button, the projects index row's link, the project
- * menus and the palette open) and explicitly deleting one the New tab made
- * (project.delete). Errors reject with the daemon's message,
+ * menus and the palette open) and deleting one the New tab made when its publish was
+ * refused (project.delete). Errors reject with the daemon's message,
  * which for a refused publish is gh's own words; nothing is toasted here (the dialogs
  * show errors in place).
  */
@@ -140,13 +140,14 @@ export async function publishProject(req: PublishRequest): Promise<string> {
 }
 
 /**
- * project.delete for a project the New tab created: unregisters it and moves its folder to the Trash.
- * Only after the user confirms deletion of the displayed folder.
+ * project.delete for the project the Add Project dialog made, when its publish was refused: the
+ * folder goes to the Trash, and only while it holds nothing but what the dialog made (untouched);
+ * otherwise the daemon refuses and the project stays as it is.
  */
-export async function deleteProject(projectId: string): Promise<void> {
+export async function deleteCreatedProject(projectId: string): Promise<void> {
   const ctx = { ...getUiContext(), activeProjectId: projectId, activeWorktreePath: "", activeThreadId: "", activeTerminalId: "", activeWorkspaceId: "" };
   try {
-    await invokeCommand("project.delete", ctx, { project: projectId }, undefined, { confirmed: true });
+    await invokeCommand("project.delete", ctx, { project: projectId, untouched: "true" }, undefined, { confirmed: true });
   } finally {
     void refreshCommands();
   }

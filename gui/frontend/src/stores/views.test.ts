@@ -68,7 +68,7 @@ describe("showView", () => {
     }
   });
 
-  it("\"project.add\" opens the Add Project dialog on Local folder, to stay where the window is", async () => {
+  it("\"project.add\" opens the Add Project dialog on On this Mac, to stay where the window is", async () => {
     useAddProjectStore.setState({ open: false, tab: "github", stay: false });
     expect(showView("project.add")).toBe(true);
     await vi.waitFor(() => {
