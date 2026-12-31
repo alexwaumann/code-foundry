@@ -52,14 +52,18 @@ const callFromPage = (page: Page) =>
       void (window as unknown as { cf: { invoke: (name: string, args: object) => Promise<unknown> } }).cf.invoke("thread.archive", { thread: "s-1" });
     });
 
-test("the question opens on Cancel with Change off, so a key meant for the page says no", async ({ page }) => {
+test("the question opens with no button focused and Change off, so a key meant for the page answers nothing", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("#archive").click();
-  await expect(dialog(page).getByTestId("confirm-cancel")).toBeFocused();
+  await expect(dialog(page)).toBeFocused();
   await expect(dialog(page).getByTestId("confirm-ok")).toBeDisabled();
+  // The theme reads, so the question is in its colours, as every dialog is.
+  await expect(dialog(page)).not.toHaveAttribute("data-readable", "fallback");
   await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
-  await page.waitForTimeout(200);
   expect(await ranConfirmed()).toBe(false);
 });
 
@@ -123,6 +127,7 @@ test("the question stays readable under any theme", async ({ page }) => {
   await doc(page).locator("#archive").click();
   const ok = dialog(page).getByTestId("confirm-ok");
   await expect(ok).toBeEnabled();
+  await expect(dialog(page)).toHaveAttribute("data-readable", "fallback");
   const colours = await dialog(page).evaluate((d) => {
     const style = (slot: string) => getComputedStyle(d.querySelector(slot) ?? d);
     const background = getComputedStyle(d).backgroundColor;

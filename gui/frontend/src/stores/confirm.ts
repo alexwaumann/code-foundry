@@ -17,18 +17,16 @@ export interface ConfirmRequest {
   confirmLabel: string;
   /** The way out, when "Cancel" does not say what it keeps. */
   cancelLabel?: string;
-  /** Explicit keyboard default for a choice over another dialog. */
-  initialFocus?: "confirm" | "cancel";
   /**
-   * A third answer between the two (requestChoice), drawn destructive; the confirm button
-   * then is the plain default, since Enter on it is the safe answer.
+   * A third answer (requestChoice), the one that destroys (Discard): a text button in the error
+   * colour at the left. The confirm button then is the answer that keeps (Save), in the primary colour.
    */
   alternateLabel?: string;
   /**
-   * The command's look (ConfirmationRequired.tone): absent, a warning (red icon, destructive
-   * button); "success", a step forward the user takes (a merge), asked in the success tone so
-   * it never reads like an error; "neutral", a change that loses nothing (switching how threads
-   * open): an info icon and the plain primary button. The daemon sends only "success".
+   * The command's look (ConfirmationRequired.tone), which is its main button's colour: absent, it
+   * ends or deletes something, in the theme's destructive colour; "success", a step forward the user
+   * takes (a merge), and "neutral", a change that loses nothing (switching how threads open), in the
+   * primary colour. The daemon sends only "success".
    */
   tone?: ConfirmLookTone;
   /** Centered in the window instead of near the top (questions about the content under it). */
@@ -36,14 +34,17 @@ export interface ConfirmRequest {
   /** The command being confirmed and its args, when a command asks (runCommand). */
   command?: string;
   args?: Readonly<Record<string, string>>;
-  /** Who asked to run it, when not the user ("Hello", a plugin's InvokeCommand). */
+  /**
+   * Who asked to run it, when not the user ("Hello", a plugin's InvokeCommand). ConfirmDialog does
+   * not show it: a dialog never names who asks, its title says what is acted on.
+   */
   caller?: string;
-  /** Names under `caller` that its asker can choose, quoted, so they do not read as the app's words. */
+  /** Names under `caller` that its asker can choose (the page and its thread); not shown either. */
   callerDetail?: string;
   /**
    * Asked by something that is not the user, which can time the question to land under a
-   * press meant for something else: it queues, Cancel has the focus, and Confirm stays off
-   * for a moment each time the dialog's content changes (ConfirmDialog).
+   * press meant for something else: it queues, and Confirm takes no press for a moment each
+   * time the dialog's content changes (DialogContent `guarded`).
    */
   guarded?: boolean;
 }

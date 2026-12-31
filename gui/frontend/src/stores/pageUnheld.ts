@@ -79,7 +79,6 @@ export function confirmDropUnheld(name: string): Promise<boolean> {
     message: "Code Foundry does not hold them, as another tab's edits of the file are newer or they could not be handed in. They are lost if you discard them.",
     confirmLabel: "Discard",
     cancelLabel: "Keep editing",
-    initialFocus: "cancel",
     centered: true,
   });
 }

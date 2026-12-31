@@ -94,7 +94,6 @@ async function askAboutCreated(seq: number, project: CreatedProject): Promise<vo
     tone: "neutral",
     confirmLabel: "Keep local",
     cancelLabel: "Go back",
-    initialFocus: "confirm",
   } as const;
   // Never offer deletion if we cannot show the folder the daemon created.
   if (!project.path) {
@@ -111,7 +110,6 @@ async function askAboutCreated(seq: number, project: CreatedProject): Promise<vo
     title: "Delete this local folder?",
     message: `The folder goes to the Trash with everything in it.\n\n${project.path}`,
     confirmLabel: "Delete folder",
-    initialFocus: "cancel",
   });
   if (!confirmed || !stillChoosing(seq, project)) return;
   finishAddProject();

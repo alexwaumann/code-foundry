@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, CircleX, Eye, MessageSquare } from "lucide-react";
 import { DEFAULT_DARK, DEFAULT_LIGHT, themeById } from "@/themes";
-import { useArmed } from "@/components/confirm/useArmed";
+import { useArmed } from "@/lib/useArmed";
 import { PanelComposer } from "@/components/compose/PanelComposer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";

@@ -120,8 +120,8 @@ declare module "@cf/ui" {
   export function Dialog({ open, defaultOpen, ...props }: React.ComponentProps<typeof DialogPrimitive.Root>): React.JSX.Element;
   export function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>): React.JSX.Element;
   /**
-   * The sizes a dialog comes in. "default": the dialog's own width (its className), its top
-   * 14% down the window. "sheet": an app-level page in a modal (Settings, Themes, Usage),
+   * The sizes a dialog comes in. "default": the dialog's own width (its className, or `width`), its
+   * top 14% down the window. "sheet": an app-level page in a modal (Settings, Themes, Usage),
    * centred, at most 1280 by 1280 and never closer than 48px to a window edge, so it
    * shrinks with the window. The sheet is a flex column that clips: its body lays out its
    * own scrolling regions.
@@ -130,17 +130,90 @@ declare module "@cf/ui" {
       readonly default: "top-[14vh] w-full max-w-[calc(100%-2rem)]";
       readonly sheet: "top-1/2 flex h-[min(1280px,calc(100vh-96px))] w-[min(1280px,calc(100vw-96px))] max-w-none -translate-y-1/2 flex-col overflow-hidden";
   };
+  /** The frame's two widths: 448 for a question or a short form, 560 for a form with more in it. */
+  const frameWidths: {
+      readonly 448: "max-w-[min(448px,calc(100%-2rem))]";
+      readonly 560: "max-w-[min(560px,calc(100%-2rem))]";
+  };
   type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> & {
       overlayClassName?: string;
       size?: keyof typeof dialogSizes;
+      /**
+       * Draws it in the frame that every dialog of the app has (DialogHeader, DialogBody, DialogNotice,
+       * DialogButtons, DialogStep inside it): its padding, and its keys. ⌘Enter presses the main button
+       * (DialogButton `main`); plain Enter presses nothing, also not from a field, so that a form is never
+       * sent by a key meant for its text; a button that the user reached with Tab still takes Enter and
+       * Space. No button has the keyboard when it opens: its first field has it, otherwise the dialog itself.
+       */
+      width?: keyof typeof frameWidths;
+      /** The × in its corner. Only for a dialog with no button row: one with buttons is closed by them, or Escape. */
+      closeButton?: boolean;
+      /**
+       * Asked by something that is not the user (a page, a plugin, a thread), which can time it to land under
+       * a press meant for something else: its main and destructive buttons take no press, click or ⌘Enter, for
+       * a moment after it shows and after each press (useArmed). They look the same meanwhile.
+       */
+      guarded?: boolean;
+      /** A new value starts the guard's wait over: what its buttons do has changed (the next request, a push). */
+      guardKey?: unknown;
   };
   export function DialogContent(live: DialogContentProps): React.JSX.Element;
   export function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>): React.JSX.Element;
-  /** The title and description's stack, shadcn's names; the app's dialogs lay out their own. */
+  /** The title and the muted lines under it (DialogTitle, then DialogSubtitle), stacked. */
   export function DialogHeader({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
-  /** The buttons' row, at the end. */
+  /**
+   * The muted lines under the title: what the dialog is about, a name that could be read as part of the
+   * title (a thread's under "Snooze until"). Each child is a line: a pull request's `owner/repo #142`, then
+   * its title. No dot between two things: a line each, or `project @ branch`.
+   */
+  export function DialogSubtitle({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
+  /** What the dialog shows or asks for, under its header: fields, a list, its text (DialogDescription, muted). */
+  export function DialogBody({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
+  /**
+   * A line above the buttons in the theme's warning or error colour, with no icon: what keeps the main
+   * button from going ahead, what will be lost, why it was refused.
+   */
+  export function DialogNotice({ tone, className, ...props }: React.ComponentProps<"p"> & {
+      tone?: "warning" | "error";
+  }): React.JSX.Element;
+  /**
+   * The buttons' row, at the end: the main button at the right, the others to its left, and `start`, a
+   * group at the left (Show diff, Open pull request, a step's way to delete). Only DialogButtons in it.
+   */
+  export function DialogButtons({ start, className, children, ...props }: React.ComponentProps<"div"> & {
+      start?: React.ReactNode;
+  }): React.JSX.Element;
+  type DialogButtonProps = Omit<React.ComponentProps<"button">, "children" | "autoFocus" | "type"> & {
+      /** Words alone: a dialog's buttons have no icons. It says what happens ("Remove worktree", not "OK"). */
+      children: string;
+      /** The one filled button, at the right, in the theme's primary colour; ⌘Enter presses it. */
+      main?: boolean;
+      /** It destroys: as the main button filled in the theme's destructive colour, otherwise its text in the error colour. */
+      destructive?: boolean;
+  };
+  /**
+   * A button of a dialog's row: a text button, or the main one. None takes the keyboard when the dialog
+   * opens (no autoFocus). In a guarded dialog the main and destructive ones take no press until it is
+   * armed, and look as they will then: nothing dims.
+   */
+  export function DialogButton({ main, destructive, className, onClick, ...props }: DialogButtonProps): React.JSX.Element;
+  type DialogStepProps = React.ComponentProps<"div"> & {
+      /** Whether this step is the one on screen. The others stay as they were: their fields, scroll and cursor. */
+      shown: boolean;
+      /** The way back to the step before it: its Back button calls this, and Escape does while it shows. */
+      onBack?: () => void;
+  };
+  /**
+   * One step of a dialog that asks a second question in itself (delete in the edit dialog, the follow-up
+   * of Add project): the steps sit side by side in DialogContent and one shows. A step that is not shown
+   * stays mounted, out of sight and out of reach, so going back finds its text, scroll and cursor where
+   * they were; the step that shows gets the keyboard on its first field, or the dialog, never a button.
+   */
+  export function DialogStep({ shown, onBack, className, children, onFocus, ...props }: DialogStepProps): React.JSX.Element;
+  /** The buttons' row of a dialog that is not in the frame (no `width`); the frame's is DialogButtons. */
   export function DialogFooter({ className, ...props }: React.ComponentProps<"div">): React.JSX.Element;
   export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>): React.JSX.Element;
+  /** Muted text: under the title of a dialog that is not in the frame, a question's text in its body (DialogBody). */
   export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>): React.JSX.Element;
   export function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>): React.JSX.Element;
   export function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>): React.JSX.Element;

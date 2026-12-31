@@ -1,7 +1,7 @@
 import { Send } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useArmed } from "@/components/confirm/useArmed";
+import { useArmed } from "@/lib/useArmed";
 import { PanelComposer } from "@/components/compose/PanelComposer";
 import { detailFresh, type TaskKind } from "@/lib/pr/readiness";
 import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";

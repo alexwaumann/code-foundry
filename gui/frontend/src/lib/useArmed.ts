@@ -11,10 +11,18 @@ const ANSWER = "[data-confirm-answer]";
  * once CONFIRM_ARM_MS have passed with no key or pointer pressed or let go and nothing still
  * down, so neither a press begun on something else nor a run of presses can end on it. Once
  * on, a pointer press anywhere but the answers starts the wait again. Keys do not: Tab
- * has to reach Confirm, and the focus starts on Cancel. A change of `again` starts it again too.
+ * has to reach Confirm, and ⌘Enter press it. A change of `again` starts it again too.
+ * Here rather than in components/confirm: the dialog frame (components/ui/dialog.tsx) uses it.
  */
 export function useArmed(guarded: boolean, again?: unknown): boolean {
   const [armed, setArmed] = useState(!guarded);
+  // A content that becomes guarded, or whose `again` changes, is off from its first render: an
+  // effect would leave one frame in which it takes a press.
+  const [seen, setSeen] = useState({ guarded, again });
+  if (seen.guarded !== guarded || !Object.is(seen.again, again)) {
+    setSeen({ guarded, again });
+    setArmed(!guarded);
+  }
   useEffect(() => {
     if (!guarded) return;
     const held = new Set<string>();
