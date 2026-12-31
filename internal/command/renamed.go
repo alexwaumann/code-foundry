@@ -210,7 +210,6 @@ var renamed = map[string]string{
 	"pr.reopen":                "pr.close --closed=false",
 	"pr.review --head-sha":     "pr.review --head",
 	"pr.review.request":        "pr.request-review",
-	"pr.task --pick":           "pr.task --ask",
 	"thread.pr.link --id":      "thread.pr.link --thread",
 	"thread.pr.link --pick":    "thread.pr.link --ask",
 	"thread.pr.link --pr":      "thread.pr.link <repo> <number>",
@@ -364,6 +363,8 @@ var gone = map[string]string{
 	"thread.attachment": "the read file.read has an attachment, by its path",
 
 	// GitHub: pr.
+	"pr.task --pick": "the app no longer asks where a pull request's task goes: pr.task <repo> <number> <kind> sends it to --thread <thread>, " +
+		"starts a thread with --new, or goes where pr.get's work says",
 
 	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
 	"plugin.installs": "only the app's window showed the installs that run, and it has them already",

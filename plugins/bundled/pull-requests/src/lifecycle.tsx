@@ -22,7 +22,7 @@ const off: Partial<Record<keyof typeof commands, { draft: false } | { closed: fa
 interface Outcome { text: string; revert?: number; pending?: boolean; warning?: boolean }
 type Recorded = Outcome & { operation: Change | Operation; fetchedAt?: string };
 
-export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hosted: boolean; menu: (secondary: ReactNode, close: () => void) => ReactNode; review: ReactNode }) {
+export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hosted: boolean; menu: (secondary: ReactNode, close: () => void) => ReactNode; menuClosed?: () => void; review: ReactNode }) {
   const { target, detail, login, writable, actions, now, hosted } = props;
   const snapshot = useView();
   const grants = snapshot?.commands;
@@ -84,7 +84,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   return <header className={"review-header wash-" + status.tone}>
     <div className="headline">
       <span className="repo text-caption muted">{pr.repo} <span>#{pr.number}</span></span>
-      <ActionMenu label="Pull request actions" icon={<Ellipsis />} open={menuOpen} onOpenChange={setMenuOpen}>
+      <ActionMenu label="Pull request actions" icon={<Ellipsis />} open={menuOpen} onOpenChange={setMenuOpen} onClosed={props.menuClosed}>
         {props.menu(status.secondary.map(key => control(key, true)), () => setMenuOpen(false))}
       </ActionMenu>
     </div>

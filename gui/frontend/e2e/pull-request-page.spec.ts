@@ -295,6 +295,43 @@ test("Explain this PR starts a thread at once: the page stays, and the toast's O
   await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
 });
 
+test("Ask a question is the page's own dialog: ⌘Enter starts a thread with the question, Escape keeps it for the next open", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  const ask = async () => {
+    await frame.getByRole("button", { name: "Pull request actions" }).click();
+    await frame.getByRole("menuitem", { name: /Ask a question/ }).click();
+    const dialog = frame.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  let dialog = await ask();
+  // Three lines: what it does, the pull request, its title; the question has the keyboard.
+  await expect(dialog.getByRole("heading")).toHaveText("Ask about this pull request");
+  await expect(dialog).toContainText(`${SLUG} #145`);
+  await expect(dialog).toContainText("resize race");
+  const question = dialog.getByRole("textbox", { name: "Question" });
+  await expect(question).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Ask in new thread" })).toBeDisabled();
+  await question.fill("Why does attach wait for the first output?");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect((await invocations()).filter((i) => i.name === "pr.task")).toHaveLength(0);
+
+  dialog = await ask();
+  await expect(dialog.getByRole("textbox", { name: "Question" })).toHaveValue("Why does attach wait for the first output?");
+  // Opened again with nothing typed, a page's dialog waits a moment before it takes a press.
+  await expect(dialog.getByRole("button", { name: "Ask in new thread" })).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Meta+Enter");
+  await expect(dialog).toBeHidden();
+  const started = toast(page, "Started “Ask about #145”");
+  await expect(started).toBeVisible();
+  expect((await invoked("pr.task")).args).toEqual({ repo: SLUG, number: "145", kind: "ask", text: "Why does attach wait for the first output?" });
+  // The page stays where the user is, and the question was used up.
+  await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveCount(0);
+  dialog = await ask();
+  await expect(dialog.getByRole("textbox", { name: "Question" })).toHaveValue("");
+});
+
 /** Pull request #145 in PR_PANE beside a pane whose tabs are the threads `ids`, in that order: its page drawn. */
 async function openPrBesideThreads(page: Page, ids: readonly string[]): Promise<FrameLocator> {
   await nativePages(page);

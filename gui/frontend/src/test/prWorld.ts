@@ -496,7 +496,6 @@ class PrWorld {
   private readonly memos = new Map<string, ConnectError | true>();
   private readonly reverts = new Map<string, number>();
   private nextNumber = 151;
-  private nextThread = 1;
   /** Detail keys whose next read fails with this error (a poll error). */
   readonly readErrors = new Map<string, Error>();
 
@@ -755,15 +754,6 @@ class PrWorld {
       const added = comment(this.t0, n, "issue_comment", `IC_mock_${String(n)}_${String(d.comments.length + 1)}`, VIEWER, body, this.t0 - now);
       this.details.set(key(slug, n), { ...d, comments: [...d.comments, added], fetchedAtMs: now });
       return { message: `Commented on #${String(n)}`, resultJson: "" };
-    });
-    // pr.task: the window runs ask alone (stores/prThreads.ts), which starts a thread of its own.
-    h.set("pr.task", async (inv) => {
-      const [, n] = this.target(inv);
-      await this.gate("pr.task");
-      if (inv.args.kind !== "ask") throw new ConnectError(`the window runs pr.task's ask alone, not ${inv.args.kind ?? ""}`, Code.InvalidArgument);
-      if (this.failNext.delete("pr.task")) throw new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
-      const id = `s-new-${String(this.nextThread++)}`;
-      return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
     });
     // pr.draft, and --draft=false to mark it ready.
     {

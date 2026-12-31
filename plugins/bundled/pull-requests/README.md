@@ -33,8 +33,7 @@ pull request. You can also tick tasks in the description. **Comment**
 opens the app's comment dialog, the one the palette's Comment on opens:
 write, preview the Markdown, and post with ⌘Enter. It keeps your unsent
 comment for each pull request too, so Escape loses nothing. Use the
-microphone to dictate at the caret in a dialog. A failed start keeps the question
-available for retry while the dialog remains open.
+microphone to dictate at the caret in a dialog.
 
 Use **+** under **Reviewers** to open the app's Request a Review dialog
 (`pr.request-review` with `ask`): find people by name, a team as
@@ -55,7 +54,9 @@ Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**
 lists them, "Linked" beside those linked already. The palette's **Link #142 to a
 Thread** lists every thread instead. Explain and Fix findings start a thread
-at once; Ask takes your question in the app's dialog. The status rows offer
+at once; Ask takes your question in this page's own dialog (`src/ask.tsx`,
+the SDK's `Dialog`), which keeps it until a thread starts with it, and stays
+open with it when the start fails. The status rows offer
 an agent task for a specific issue or a read-only review: the button hands
 it over at once, and the arrow beside it picks another thread. A toast says
 where the task went, with Open. For a repository that is not a project yet,

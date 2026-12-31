@@ -44,8 +44,7 @@ import { originPathOf } from "./areas/projectRules";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
-import { afterClick, callerThread, given, givenArg } from "./invoke";
-import { appDialog } from "./appDialogs";
+import { afterClick, callerThread, given } from "./invoke";
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { COMMIT_SHA, PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
 import { OWN_KINDS, startOwnPrThread } from "./prThreads";
@@ -276,26 +275,6 @@ const forkRefusal = (n: number, slug: string): ConnectError =>
 
 /** The daemon's refusal of a push task without a head branch (pickPRWorktree). */
 const noHeadRefusal = (n: number): ConnectError => new ConnectError(`#${String(n)} has no head branch to check out: pass --worktree`, Code.FailedPrecondition);
-
-/** pr.task's dialog, for ask alone: its question (Guarded: a page asks). */
-appDialog("pr.task", {
-  view: "pr.task",
-  name: "the dialog of the pull request's question",
-  shows: "thread.list",
-  guarded: true,
-  params: (_w, c, a) => {
-    for (const name of ["thread", "text", ...NEW_THREAD_ARGS]) {
-      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the dialog of the pull request's question does not ask for ${name}: give it without ask`);
-    }
-    if (a.kind !== "ask") throw new CommandError("invalid", `argument "kind": with ask, pr.task asks for the question of ask alone; give the other kinds without ask: into thread, a new thread with new, or neither for where pr.get's work says`);
-    const n = Number(a.number ?? "0");
-    if (!(n > 0)) throw new CommandError("invalid", "number must be a positive pull request number");
-    if ((a.repo ?? "").trim() === "") throw new CommandError("invalid", "repo is required");
-    const p: Record<string, string> = { repo: (a.repo ?? "").trim(), number: String(n), kind: a.kind };
-    if (c.activeThreadId) p.thread = c.activeThreadId;
-    return p;
-  },
-});
 
 /**
  * A page's call (commands_prtask_page.go): only the one that the user's click started, a thread by

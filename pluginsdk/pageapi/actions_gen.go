@@ -606,6 +606,7 @@ type PRTaskArgs struct {
 	Repo   string     `json:"repo" doc:"GitHub repository, \"owner/name\""`
 	Number int        `json:"number" doc:"Pull request number"`
 	Kind   PRTaskKind `json:"kind" doc:"ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base)"`
+	Text   string     `json:"text,omitempty" doc:"The question, for ask"`
 	Thread string     `json:"thread,omitempty" doc:"Send the task into this thread (as thread.send: mid-turn while it works); not for ask, explain and findings. When its link to the pull request came from a thread it created, the task goes to that thread instead, and this one gets a note and one wake when that thread settles (or a unique suffix of 4+ characters)"`
 	New    *bool      `json:"new,omitempty" doc:"Start a thread for it, wherever it would go otherwise; worktree, model, effort, focus and clone do too. Without thread or new it goes where pr.get's work says: into the thread that asks when that links the pull request (never an agent's own), to the review thread for a review, else to a new thread"`
 }

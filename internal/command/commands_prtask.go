@@ -7,7 +7,6 @@ import (
 	"math"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -107,7 +106,6 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 		Page:           &PageAction{Changes: []string{"mcp.list", "pr.get", "thread.list", "thread.read"}},
 		AnswersForUser: true,
 		Asks:           prTaskAsk(d),
-		Dialog:         prTaskDialog(),
 		JSON:           reflect.TypeFor[PRTaskResult](),
 		NoPalette:      true,
 		Title:          "Hand Pull Request Task to Thread",
@@ -173,34 +171,6 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			return d.startPRTask(ctx, uctx, a, s, n, task, detail)
 		},
 	}
-}
-
-// ViewPRTask is the window's dialog of pr.task, which asks for ask's question.
-const ViewPRTask = "pr.task"
-
-// prTaskDialog is pr.task's dialog, for ask alone: its question. The other kinds have nothing to
-// ask: they go into the thread given, a new thread with new, or where pr.get's work says. Its
-// params are the pull request, the kind, and the thread of the caller's context.
-func prTaskDialog() *AppDialog {
-	dlg := &AppDialog{View: ViewPRTask, Name: "the dialog of the pull request's question", Shows: "thread.list", Guarded: true}
-	dlg.Params = func(_ context.Context, uctx Context, a Args) (map[string]string, error) {
-		if err := notInDialog(a, dlg, append([]string{"thread", "text"}, prTaskNewThreadArgs...)...); err != nil {
-			return nil, err
-		}
-		if a.String("kind") != "ask" {
-			return nil, InvalidArg("kind", "with ask, pr.task asks for the question of ask alone; give the other kinds without ask: into thread, a new thread with new, or neither for where pr.get's work says")
-		}
-		slug, n, err := prTarget(a)
-		if err != nil {
-			return nil, err
-		}
-		p := map[string]string{"repo": slug, "number": strconv.Itoa(n), "kind": a.String("kind")}
-		if uctx.ActiveThreadID != "" {
-			p["thread"] = uctx.ActiveThreadID
-		}
-		return p, nil
-	}
-	return dlg
 }
 
 // prTaskNewThreadArgs are pr.task's args that only a new thread uses: given, the task starts one.

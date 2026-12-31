@@ -1896,9 +1896,6 @@
     },
     "pr.task": {
       "args": {
-        "dialog": {
-          "internal": "window"
-        },
         "kind": {
           "required": true
         },
@@ -1910,9 +1907,6 @@
         },
         "thread": {
           "id": "thread"
-        },
-        "window": {
-          "internal": "window"
         }
       },
       "rows": {

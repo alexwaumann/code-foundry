@@ -330,3 +330,6 @@ button.commit { width: 100%; text-align: left }
 .link-threads .thread-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .link-threads [data-linked] { color: var(--cf-text-muted) }
 .link-threads .linked { flex: none; padding-left: 12px }
+/* A pull request's three lines in a dialog: its number a step brighter, its title in the text's colour. */
+[data-slot="dialog-subtitle"] .number { color: var(--cf-text-secondary) }
+[data-slot="dialog-subtitle"] .named { color: var(--cf-text) }
