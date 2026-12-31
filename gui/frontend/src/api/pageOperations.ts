@@ -1990,6 +1990,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["worktree.cleanup", {
     kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       project: { type: "string", required: true },
+      worktree: { type: "strings", required: false },
     },
     argsLimit: 8192,
     changes: ["worktree.list"],

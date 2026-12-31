@@ -4229,11 +4229,13 @@ declare module "@cf/view" {
           },
           WorkspaceSummary | null
       ];
-      /** Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete. A call may take up to 10 minutes. The result waits for the page's watches of worktree.list. */
+      /** Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. With worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete. A call may take up to 10 minutes. The result waits for the page's watches of worktree.list. */
       "worktree.cleanup": [
           {
               /** Project id, name, or a path inside it */
               project: string;
+              /** Only these of the worktrees that would go (repeat the flag for more); the others stay */
+              worktree?: string[];
           },
           CleanedWorktrees | null
       ];

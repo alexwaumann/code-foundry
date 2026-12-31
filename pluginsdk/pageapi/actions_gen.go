@@ -243,7 +243,7 @@ var (
 	// WorkspaceRename is workspace.rename.
 	WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage, changes("workspace.list"), "Rename a workspace (names are unique, whatever their case).")
 	// WorktreeCleanupOp is worktree.cleanup.
-	WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage, changes("worktree.list"), "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.", takes(10*time.Minute))
+	WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage, changes("worktree.list"), "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. With worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.", takes(10*time.Minute))
 	// WorktreeDelete is worktree.delete.
 	WorktreeDelete = action[WorktreeDeleteArgs, None]("worktree.delete", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; yes does not answer that question (the command fails as without it), force does.", takes(6*time.Minute))
 	// WorktreeNew is worktree.new.
@@ -1163,7 +1163,8 @@ type WorkspaceRenameArgs struct {
 
 // WorktreeCleanupArgs are the arguments of worktree.cleanup.
 type WorktreeCleanupArgs struct {
-	Project string `json:"project" doc:"Project id, name, or a path inside it"`
+	Project  string   `json:"project" doc:"Project id, name, or a path inside it"`
+	Worktree []string `json:"worktree,omitempty" doc:"Only these of the worktrees that would go (repeat the flag for more); the others stay"`
 }
 
 // WorktreeDeleteArgs are the arguments of worktree.delete.

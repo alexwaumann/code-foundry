@@ -4130,6 +4130,7 @@ WorktreeCleanup.Reason string `json:"reason,omitempty"`
 WorktreeCleanup.Removable bool `json:"removable"`
 type WorktreeCleanupArgs struct
 WorktreeCleanupArgs.Project string `json:"project"`
+WorktreeCleanupArgs.Worktree []string `json:"worktree,omitempty"`
 type WorktreeDeleteArgs struct
 WorktreeDeleteArgs.DeleteBranch *bool `json:"deleteBranch,omitempty"`
 WorktreeDeleteArgs.Force *bool `json:"force,omitempty"`

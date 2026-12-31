@@ -282,6 +282,24 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				return "Remove worktree " + a.Path("worktree") + " and delete its branch? This deletes files on disk. " +
 					"A branch with commits not in the default branch is kept."
 			},
+			// With ask: the window's Remove Worktree dialog, as its own Remove worktree opens it, on
+			// what the call gives. The dialog is the question, so its own run answers it yes.
+			Dialog: &AppDialog{
+				View: ViewWorktreeDelete, Name: "the Remove Worktree dialog", Shows: "worktree.list",
+				Params: func(ctx context.Context, _ Context, a Args) (map[string]string, error) {
+					project, path, err := removableWorktree(ctx, b, a.Path("worktree"))
+					if err != nil {
+						return nil, err
+					}
+					params := map[string]string{"project": project, "worktree": path}
+					for _, name := range []string{"delete-branch", "force"} {
+						if a.Bool(name) {
+							params[name] = "true"
+						}
+					}
+					return params, nil
+				},
+			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				path := a.Path("worktree")
 				project, err := worktreeProject(ctx, b, "", path)
@@ -308,4 +326,31 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		editCommand(r, b, projectArg),
 		worktreeDetailCommand(b, projectArg),
 	)...)
+}
+
+// ViewWorktreeDelete is the ShowView of worktree.delete with ask: the Remove Worktree dialog for
+// the "worktree" of the "project", which deletes its branch too with "delete-branch" and removes it
+// while something holds it with "force", as the call gave them.
+const ViewWorktreeDelete = "worktree.delete"
+
+// removableWorktree is the project of the worktree at path and the path as the project has it, a
+// worktree that worktree.delete may remove: not the project's main checkout, which only Remove
+// Project lets go of.
+func removableWorktree(ctx context.Context, b ProjectLister, path string) (project, worktree string, err error) {
+	res, err := b.List(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	id, at, ok := ownerWorktree(res, "", realPath(path), "")
+	if !ok {
+		return "", "", InvalidArg("worktree", "%s is not a worktree of a registered project (code-foundry worktree list)", path)
+	}
+	for _, r := range res {
+		for _, w := range r.GetWorktrees() {
+			if r.GetId() == id && w.GetPath() == at && w.GetIsMain() {
+				return "", "", InvalidArg("worktree", "%s is the main checkout of %s, which worktree.delete does not remove: project.remove stops tracking the project", path, r.GetName())
+			}
+		}
+	}
+	return id, at, nil
 }

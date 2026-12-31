@@ -34,6 +34,8 @@ import { ACTION_ICONS } from "@/api/actions";
 import { moveQuery, openThreadPicker, threadPickerOpen, whyNoThreadPicker } from "./movePicker";
 import { openSnoozeDialogFor, useSnoozeDialogStore } from "./snoozeDialog";
 import { openRemoveSpaceDialog, useRemoveSpaceDialogStore } from "./removeSpaceDialog";
+import { openAskedRemoveWorktree, useRemoveWorktreeStore } from "./removeWorktree";
+import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
 import { presentAskedMerge } from "./mergeDialog";
 import { presentAskedReview } from "./reviewDialog";
 import { presentAskedComment } from "./commentDialog";
@@ -336,6 +338,23 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       );
       return true;
     }
+    case "worktree.delete":
+      // worktree.delete with ask: the Remove Worktree dialog, on the worktree the call gave.
+      openAsked(params, () => useRemoveWorktreeStore.getState().pending !== null, (asked) =>
+        openAskedRemoveWorktree(
+          { projectId: params?.project ?? "", path: params?.worktree ?? "", deleteBranch: params?.["delete-branch"] === "true", force: params?.force === "true" },
+          asked,
+        )
+          ? null
+          : "the window does not have that worktree yet",
+      );
+      return true;
+    case "worktree.cleanup":
+      // worktree.cleanup with ask: the Clean Up Worktrees dialog, on the worktrees the call picked.
+      openAsked(params, () => useCleanupWorktreesStore.getState().pending !== null, (asked) =>
+        openAskedCleanup(params?.project ?? "", (params?.worktree ?? "").split("\n").filter(Boolean), asked) ? null : "the window does not have those worktrees yet",
+      );
+      return true;
     case "dictation.toggle":
       // dictation.toggle from the CLI: the focused composer's dictation, else the content pane's.
       return presentDictationToggle();

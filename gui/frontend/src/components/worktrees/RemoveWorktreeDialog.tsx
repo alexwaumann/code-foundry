@@ -50,9 +50,15 @@ function Loss({ projectId, path, count }: { projectId: string; path: string; cou
   );
 }
 
+/** What becomes of the branch: it stays, unless the call deletes it (when merged; with force, always). */
+function branchFate(p: { deleteBranch?: boolean; force?: boolean } | null): string {
+  if (!p?.deleteBranch) return "stays";
+  return p.force ? "is deleted too" : "is deleted too when it is merged";
+}
+
 /**
  * worktree.delete's confirm (stores/removeWorktree.ts): "Remove the worktree on
- * <branch>?", "<path> is deleted. The branch <branch> stays.", and while it has uncommitted
+ * <branch>?", "<path> is deleted. The branch <branch> stays." (or is deleted too, with delete-branch), and while it has uncommitted
  * entries a warning naming them. Remove has focus, so Enter removes and Escape cancels; with
  * uncommitted files to lose Cancel has it, so Enter never deletes work.
  */
@@ -81,7 +87,7 @@ export function RemoveWorktreeDialog() {
             {branch && (
               <>
                 {" "}
-                The branch <span className="text-code">{branch}</span> stays.
+                The branch <span className="text-code">{branch}</span> {branchFate(pending)}.
               </>
             )}
           </DialogDescription>

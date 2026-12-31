@@ -51,7 +51,7 @@ when they differ, or **new** when nothing does it today.
   filled in, and answers with what the action answers, or `declined` when the user closed it ([PLUGIN-VIEWS.md](PLUGIN-VIEWS.md),
   section 7). What it asks for need not be given, also where it is required without `ask`. Built for `project.add`,
   `workspace.new`, `project.publish`, `action.add`, `action.edit`, `thread.snooze`, `thread.move`, `space.remove`,
-  `thread.pr.link`, `pr.task`, `pr.merge`, `pr.review` and `pr.comment`.
+  `worktree.delete`, `worktree.cleanup`, `thread.pr.link`, `pr.task`, `pr.merge`, `pr.review` and `pr.comment`.
 - `pick`, on an action that the app has a picker for (`pick` in `command.list`: `thread.goto`, `file.goto` and `pr.goto`),
   answers with what the user picked there, or `declined`, and opens nothing: `{thread: {id, name}}`,
   `{pullRequest: {repo, number, title}}`, `{file: {path, worktree}}`. A file is picked in the checkouts of the page's thread.
@@ -196,7 +196,7 @@ folder or a repository, the call is refused.
 | `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, and the fetch, pull or push that runs or ran last, with what it printed; whether cleanup may remove each, and what of the app holds it. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
 | `worktree.new` | project, **branch**, base, base-from-origin | Create a worktree for a branch, creating the branch from base when it does not exist. | `project.worktree.new` |
 | `worktree.delete` | worktree, delete-branch, force | Delete a worktree's folder, and its branch if asked. | `project.worktree.remove` |
-| `worktree.cleanup` | project | Remove the worktrees whose work is merged and that nobody uses. Branches stay. | `project.worktree.cleanup` |
+| `worktree.cleanup` | project, worktree | Remove the worktrees whose work is merged and that nobody uses, or only the ones given of them. Branches stay. | `project.worktree.cleanup` |
 
 ### git
 

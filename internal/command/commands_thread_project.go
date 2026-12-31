@@ -1,10 +1,8 @@
 package command
 
 import (
-	"cmp"
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -85,8 +83,7 @@ func threadProjectAdd(b ThreadBackend) Command {
 }
 
 // threadProjectRemove is thread.project.remove: a member that is not the cwd's leaves
-// the set; its checkout stays on disk. A checkout with uncommitted changes asks first:
-// the thread no longer sees that work.
+// the set; its checkout stays on disk, uncommitted work and all.
 func threadProjectRemove(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.remove",
@@ -100,21 +97,9 @@ func threadProjectRemove(b ThreadBackend) Command {
 			threadArg(),
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
-		When:         hasThread,
-		Confirm:      "Remove {project} from the thread?",
-		ConfirmLabel: "Remove",
-		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
-			return dirtyMember(ctx, b, a.String("thread"), a.String("project")) != nil
-		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			c := dirtyMember(ctx, b, a.String("thread"), a.String("project"))
-			if c == nil {
-				return ""
-			}
-			name := cmp.Or(c.GetProjectName(), c.GetProjectId())
-			return fmt.Sprintf("%s's checkout at %s has uncommitted work: %s.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove %s from the thread?",
-				name, c.GetPath(), changeCounts(c.GetStatus()), name)
-		},
+		// Asks nothing: the checkout stays on disk with its work, and thread.project.add puts the
+		// project back on the same checkout.
+		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			before := threadWorkspaceOf(ctx, b, a.String("thread"))
 			s, err := b.RemoveProject(ctx, a.String("thread"), a.String("project"))
@@ -125,24 +110,4 @@ func threadProjectRemove(b ThreadBackend) Command {
 			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
-}
-
-// dirtyMember is thread id's checkout of member ref (an id or a name) when it has
-// uncommitted changes; nil otherwise, and when the checkouts cannot be read (the daemon
-// then answers the removal itself).
-func dirtyMember(ctx context.Context, b CheckoutsBackend, id, ref string) *v1.ThreadCheckout {
-	ref = strings.TrimSpace(ref)
-	if id == "" || ref == "" {
-		return nil
-	}
-	res, err := b.Checkouts(ctx, id, "")
-	if err != nil {
-		return nil
-	}
-	for _, c := range res.Checkouts {
-		if (c.GetProjectId() == ref || c.GetProjectName() == ref) && !c.GetPrimary() && c.GetStatus().GetDirty() {
-			return c
-		}
-	}
-	return nil
 }

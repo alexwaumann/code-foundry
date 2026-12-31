@@ -43,7 +43,6 @@ import { checkNotify, notifyCreator } from "./conversation/subscriptions";
 import {
   afterCount,
   archiveInterrupts,
-  changeCounts,
   createdMessage,
   eachThread,
   oneThread,
@@ -625,17 +624,6 @@ function restartConfirm(w: World, a: Args): string {
   return why ? `${q}, but ${why}; restarting ${ends}.` : "";
 }
 
-/** thread.project.remove's: a member checkout with uncommitted work. */
-function projectRemoveConfirm(w: World, a: Args): string {
-  const t = w.threads.get(a.thread ?? "");
-  if (!t) return "";
-  const c = w.dirtyMember(t, a.project ?? "");
-  if (!c) return "";
-  const st = w.projects.get(c.projectId)?.worktrees.find((x) => x.path === c.path)?.status;
-  const counts = st ? changeCounts({ staged: st.staged, modified: st.modified, untracked: st.untracked, conflicted: st.conflicted }) : "uncommitted changes";
-  return `${c.projectName}'s checkout at ${c.path} has uncommitted work: ${counts}.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove ${c.projectName} from the thread?`;
-}
-
 // ---- Bulk put-aways ----------------------------------------------------------------------------
 
 /** withNext: the window's put-away goes first, so the next thread takes the tab's place. */
@@ -1056,8 +1044,6 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.project.remove", {
       when: hasThread,
-      confirmIf: (_c, a) => projectRemoveConfirm(w, a) !== "",
-      confirm: (_c, a) => projectRemoveConfirm(w, a),
       run: (_c, a) => {
         const before = w.thread(a.thread ?? "");
         const ws = before.workspaceId ? `${w.workspaces.get(before.workspaceId)?.name ?? before.workspaceId} (${before.workspaceId})` : "";

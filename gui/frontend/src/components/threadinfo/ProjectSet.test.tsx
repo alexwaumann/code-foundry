@@ -8,8 +8,8 @@ import { SaveWorkspaceDialog } from "@/components/thread/SaveWorkspaceDialog";
 import { ThreadCrumb } from "@/components/thread/ThreadParts";
 import { useThreadsStore } from "@/stores/threads";
 import { card } from "@/test/cardFakes";
-import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { addThreads, addWorkspace, addWorktrees, HOME, thread, worktree } from "@/test/projectsWorld";
+import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
+import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, worktree } from "@/test/projectsWorld";
 import { resetCard, selectThread, updateThread } from "@/test/threadInfoWorld";
 import { tooltipText } from "@/test/tooltip";
 import { PlaceGroup } from "./PlaceGroup";
@@ -217,7 +217,7 @@ describe("the card's project set", () => {
     expect(screen.getByTestId("ti-workspace").textContent).toContain("login");
   });
 
-  it("Remove from this thread: a × on every member but the cwd's, no Run in; a checkout the daemon asks about goes once confirmed", async () => {
+  it("Remove from this thread: a × on every member but the cwd's, no Run in; it goes at once, with a toast and Undo", async () => {
     seedMulti(["repo-cf", "repo-gp", "repo-sk"], "repo-gp");
     await renderPlace();
     const menu = await openProjectMenu();
@@ -229,29 +229,29 @@ describe("the card's project set", () => {
     expect(tooltipText(x)).toBe("Remove project");
     fireEvent.click(x);
     await tick();
-    expect(invocationsOf("thread.project.remove").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ project: "repo-sk" }, ID]]);
+    expect(invocationsOf("thread.project.remove").map((i) => [i.args, i.context.activeThreadId, i.confirmed])).toEqual([[{ project: "repo-sk" }, ID, false]]);
     // The × is only a removal: the thread did not run in sketches (the item's own select).
     expect(invocationsOf("thread.move")).toEqual([]);
-
-    // The daemon asks first (uncommitted work, its words); confirmed, it goes.
-    const remove = daemon.handlers.get("thread.project.remove");
-    confirmFirst("thread.project.remove", "code-foundry's checkout has uncommitted work; this thread no longer sees it once removed.", (inv) => (remove ? remove(inv) : { message: "", resultJson: "" }));
-    const again = await openProjectMenu();
-    expect(within(again).getAllByTestId("ti-runin-item")).toHaveLength(2);
-    fireEvent.click(within(runIn(again, "repo-cf")).getByTestId("ti-runin-remove"));
-    const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("has uncommitted work");
-    fireEvent.click(within(dialog).getByTestId("confirm-ok"));
-    await waitFor(() => {
-      expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(await screen.findByText("sketches is out of this thread")).toBeTruthy();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    // Undo adds it back.
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await tick();
+    expect(invocationsOf("thread.project.add").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ project: "repo-sk" }, ID]]);
+    act(() => {
+      dismissNotice();
     });
+
+    // A checkout with uncommitted changes goes as well, and the toast says that they stay on disk.
+    addWorktrees("repo-cf", worktree("repo-cf", worktreeOf(SLUGS["repo-cf"] ?? "repo-cf", "feat/x"), "feat/x", { status: status({ modified: 2, dirty: true }) }));
+    const again = await openProjectMenu();
+    fireEvent.click(within(runIn(again, "repo-cf")).getByTestId("ti-runin-remove"));
+    expect(await screen.findByText("code-foundry is out of this thread, its changes stay on disk")).toBeTruthy();
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     expect(invocationsOf("thread.project.remove").map((i) => [i.args.project, i.confirmed])).toEqual([
       ["repo-sk", false],
       ["repo-cf", false],
-      ["repo-cf", true],
     ]);
-    // One project left: the menu has no Run in.
-    expect(within(await openProjectMenu()).queryByTestId("ti-runin-item")).toBeNull();
   });
 
   it("a member whose worktree moved is greyed in Run in with the move in plain words, and still runs there", async () => {

@@ -685,17 +685,6 @@ export function setChangeNote(before: string, s: Thread): string {
   return msg;
 }
 
-/** changeCounts. */
-export function changeCounts(st: { staged: number; modified: number; untracked: number; conflicted?: number }): string {
-  const parts = [
-    [st.staged, "staged"],
-    [st.modified, "modified"],
-    [st.untracked, "untracked"],
-    [st.conflicted ?? 0, "conflicted"],
-  ].flatMap(([n, what]) => ((n as number) > 0 ? [`${String(n)} ${String(what)}`] : []));
-  return parts.length === 0 ? "uncommitted changes" : parts.join(", ");
-}
-
 /** keptClause. */
 export function keptClause(kept: readonly string[]): string {
   return kept.length === 0 ? "" : `; kept for the work in them: ${kept.join(", ")}`;

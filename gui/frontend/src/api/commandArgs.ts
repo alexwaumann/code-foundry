@@ -293,8 +293,8 @@ export interface CommandArgNames {
   "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
   "worktree.cleanable": "project" | "select";
-  "worktree.cleanup": "project";
-  "worktree.delete": "delete-branch" | "force" | "worktree";
+  "worktree.cleanup": "dialog" | "project" | "window" | "worktree";
+  "worktree.delete": "delete-branch" | "dialog" | "force" | "window" | "worktree";
   "worktree.detail": "project" | "worktree";
   "worktree.list": "cwd" | "project" | "select" | "thread" | "watch" | "worktree";
   "worktree.new": "base" | "base-from-origin" | "branch" | "project";
