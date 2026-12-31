@@ -139,7 +139,7 @@ test("the popup holds one WatchThread while open, shared with a pane showing the
   await expect(page.getByTestId("needs-popup")).toBeVisible();
   await expect(page.getByTestId("needs-popup").getByTestId("thread-question")).toBeVisible();
   await expect.poll(watches).toBe(2);
-  await page.getByTestId("needs-popup-close").click();
+  await page.getByTestId("needs-popup-not-now").click();
   await expect(page.getByTestId("needs-popup")).toHaveCount(0);
   await expect.poll(watches).toBe(1);
   // The pane's own thread: the popup shares its stream.
@@ -151,7 +151,7 @@ test("the popup holds one WatchThread while open, shared with a pane showing the
   await expect.poll(watches).toBe(1);
 });
 
-test("in a 550x360 window (1100x720 at 200%) the card stays in the window and the popup's header is never covered", async ({ page }) => {
+test("in a 550x360 window (1100x720 at 200%) the card stays in the window and the popup's buttons are never covered", async ({ page }) => {
   await seed(pane("p-1", [threadTab("s-1")]), "p-1");
   await openShell(page);
   // A 1100x720 window at 200% zoom: 550x360 CSS px.
@@ -163,11 +163,11 @@ test("in a 550x360 window (1100x720 at 200%) the card stays in the window and th
   const box = await card(page).boundingBox();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(550);
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(360);
-  // The popup: its thread's ask and composer are taller than its body; the header stays on top.
+  // The popup: its thread's ask is taller than its body; the request scrolls, its buttons stay on top of it.
   await rowEl(page, "s-ny-badge").getByTestId("thread-name").click();
   await expect(page.getByTestId("needs-popup").getByTestId("thread-permission")).toBeVisible();
   await still(page);
-  for (const id of ["needs-popup-close", "needs-popup-go"]) {
+  for (const id of ["needs-popup-not-now", "needs-popup-go"]) {
     const on = await page.getByTestId(id).evaluate((el) => {
       const r = el.getBoundingClientRect();
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -281,7 +281,7 @@ test("in a short pane a longer request scrolls without hiding or moving the dots
   await expect(paneDock.getByTestId("ask-strip")).toHaveCount(0);
 });
 
-test("one fixed footer as the request grows up and the conversation grows down", async ({ page }) => {
+test("the dots and the popup's buttons stay put as a longer request grows upwards", async ({ page }) => {
   await seed(pane("p-1", [threadTab(MULTI)]), "p-1");
   await openShell(page);
   const paneDock = page.getByTestId("thread-pane");
@@ -302,18 +302,18 @@ test("one fixed footer as the request grows up and the conversation grows down",
   const initial = await centre(popup);
   expect(Math.abs(initial.y - 450)).toBeLessThan(1);
   const first = await popup.boundingBox();
-  const dot = popup.getByTestId("needs-stepper-dot").nth(2);
-  const position = await centre(dot);
-  await dot.click();
+  // The buttons stay where the first request put them: a taller request grows the popup upwards.
+  // Go to thread, alone at the start, keeps its place across the row; the others follow the request's own.
+  const go = popup.getByTestId("needs-popup-go");
+  const position = await centre(go);
+  await expect(popup.getByTestId("needs-stepper-count")).toHaveText("1 of 3");
+  await popup.getByTestId("needs-stepper-next").click();
+  await popup.getByTestId("needs-stepper-next").click();
   await expect(popup.getByTestId("thread-question")).toBeFocused();
+  await expect(popup.getByTestId("needs-stepper-count")).toHaveText("3 of 3");
   const taller = await popup.boundingBox();
   expect(taller?.y).toBeLessThan(first?.y ?? 0);
-  expect(await centre(dot)).toEqual(position);
-  await popup.getByTestId("needs-recent-toggle").click();
-  const expanded = await popup.boundingBox();
-  expect(expanded?.y).toBe(taller?.y);
-  expect(expanded?.height).toBeGreaterThan(taller?.height ?? 0);
-  expect(await centre(dot)).toEqual(position);
+  expect(await centre(go)).toEqual(position);
   await page.keyboard.press("3");
   const custom = popup.getByLabel("Other answer");
   await expect(custom).toBeFocused();

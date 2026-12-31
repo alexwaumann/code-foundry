@@ -1,3 +1,4 @@
+import type { ElementType, ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 import type { AppTerminalView, ThreadRequestView } from "@/api/thread";
 import { Tip } from "@/components/ui/tooltip";
@@ -73,13 +74,24 @@ function Terminal({ t, preview }: { t: AppTerminalView; preview: boolean }) {
   );
 }
 
-/** A forwarded request uses its worker's project, permission mode and reason. */
-export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
+/**
+ * A forwarded request uses its worker's project, permission mode and reason.
+ *
+ * The hover card (`preview`) heads it with a glyph and the tool. A card that asks (the thread's,
+ * the popup's) is titled by its question alone: the tool is in the title where it is not Bash,
+ * and a request of the app's would name the app as the asker. `Title` is the title's element (the
+ * popup's is its dialog's title), `sub` the line under it. A second step (`step`) has its own
+ * title and shows only what it is about: the command, the terminal or the change.
+ */
+export function RequestDetails({ r, threadId, cwd, preview = false, more, Title = "span", sub, step }: {
   r: ThreadRequestView;
   threadId: string;
   cwd: string;
   preview?: boolean;
-  more?: React.ReactNode;
+  more?: ReactNode;
+  Title?: ElementType;
+  sub?: ReactNode;
+  step?: { title: string };
 }) {
   const passed = r.passedUp;
   const source = passed?.threadId || threadId;
@@ -99,15 +111,18 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
   return (
     <>
       <div className="pend-h">
-        <ShieldAlert aria-hidden />
-        <span className="min-w-0 flex-1">{permissionTitle(r, input, base)}</span>
+        {preview && <ShieldAlert aria-hidden />}
+        <Title className="min-w-0 flex-1" data-testid={step ? "thread-session-title" : undefined}>{step?.title ?? permissionTitle(r, input, base)}</Title>
         {r.agentId && <AskingAgent threadId={source} toolUseId={r.toolUseId} />}
-        <span className="request-meta" data-testid={preview ? "needs-card-tool" : undefined}>
-          {r.displayName || r.toolName}{lines > 1 && ` · ${String(lines)} lines`}
-        </span>
+        {preview && (
+          <span className="request-meta" data-testid="needs-card-tool">
+            {r.displayName || r.toolName}{lines > 1 && ` · ${String(lines)} lines`}
+          </span>
+        )}
         {more}
       </div>
-      {passed && (
+      {sub}
+      {passed && !step && (
         <p className="pend-sub text-body-sm text-cf-text-muted" data-testid={preview ? "needs-card-passed-up" : "thread-permission-passed-up"}>
           {passedUpPermissionLine(askerName(source, name, passed.name), passed, !!app)}
         </p>
@@ -119,9 +134,9 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
       )}
       {app?.terminal && <Terminal t={app.terminal} preview={preview} />}
       <PromptDiff r={r} cwd={base} />
-      {description && (!preview || app) && <p className="desc selectable" data-testid={app ? "thread-request-reason" : undefined}>{description}</p>}
-      {app?.note && <p className="desc" data-testid="thread-request-note">{app.note}</p>}
-      {(hint || why) && (
+      {!step && description && (!preview || app) && <p className="desc selectable" data-testid={app ? "thread-request-reason" : undefined}>{description}</p>}
+      {!step && app?.note && <p className="desc" data-testid="thread-request-note">{app.note}</p>}
+      {!step && (hint || why) && (
         <div className="desc">
           {hint && <span data-testid="thread-permission-hint">{mode === "auto" && why ? "Auto" : hint}</span>}
           {hint && why && " · "}

@@ -1,7 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, MessageCircleQuestionMark } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type ElementType, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import type { ThreadPendingView, ThreadRequestView } from "@/api/thread";
-import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { askerName, passedUpLine } from "@/lib/passUp";
 import { answerOf, answersOf, NO_PICK, pickOption, promptKey, questionsOf, sessionChanges, type PermissionDecision, type QuestionPick } from "@/lib/threadRequest";
@@ -11,17 +10,44 @@ import { respondThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { useThreadCtx } from "./context";
 import { AskingAgent, RequestDetails } from "./RequestDetails";
-import { RequestDots } from "./RequestDots";
+import { RequestCount, RequestDots } from "./RequestDots";
 import { useRequestSteps, type RequestSteps } from "./useRequestSteps";
+
+/**
+ * What the Needs you popup puts in the panel: its dialog's title as the title's element, the line
+ * under the title (the thread; RequestPanel adds which request of several), Go to thread alone at
+ * the start of the buttons and Not now before the panel's own.
+ */
+export interface RequestFrame {
+  Title: ElementType;
+  sub: ReactNode;
+  start: ReactNode;
+  notNow: ReactNode;
+}
 
 interface PromptProps {
   r: ThreadRequestView;
   back: () => void;
   respond: (decision: PermissionDecision, options?: { answers?: Record<string, string>; message?: string }) => void;
+  /** The popup's parts; none in a thread, whose card is no dialog. */
+  frame?: RequestFrame | undefined;
 }
 
-function Key({ children }: { children: ReactNode }) {
-  return <Kbd variant="inherit" size="sm">{children}</Kbd>;
+/**
+ * The buttons: the popup's Go to thread alone at the start, then together at the end the popup's
+ * Not now and the step's own, the main one last and the only one filled. No keys as text: digits
+ * and Enter work as before, but the card does not spell them out.
+ */
+function Acts({ frame, children }: { frame: RequestFrame | undefined; children: ReactNode }) {
+  return (
+    <div className="acts">
+      {frame?.start}
+      <div className="acts-end">
+        {frame?.notNow}
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** Scroll the evidence and options only. Longer requests leave the actions and dots in place. */
@@ -74,7 +100,7 @@ function takesKey(e: KeyboardEvent) {
   return !(e.key === "Enter" && e.target instanceof HTMLButtonElement);
 }
 
-function PermissionPrompt({ r, respond, back }: PromptProps) {
+function PermissionPrompt({ r, respond, back, frame }: PromptProps) {
   const { threadId, cwd } = useThreadCtx();
   const [draft, update] = useRequestDraft(threadId, r.requestId);
   const [reviewing, setReviewing] = useState(false);
@@ -90,6 +116,18 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
   const sessionRule = app ? app.inThread : changes.length > 0;
   const worker = useThreadsStore((s) => r.passedUp && s.byId[r.passedUp.threadId]?.name);
   const owner = r.passedUp ? askerName(r.passedUp.threadId, worker, r.passedUp.name) : "this thread";
+  const who = r.passedUp ? owner : "This thread";
+  // "Allow in this thread…" asks its second question in the same card, in place of the first.
+  const session = app?.terminal ? {
+    title: `Let ${owner} read this terminal until it is archived?`,
+    body: <p className="desc" data-testid="thread-session-scope">{who} can then read this terminal again, and follow it, without asking. Your other terminals still ask.</p>,
+  } : app ? {
+    title: r.passedUp ? `Allow this until ${owner} is archived?` : "Allow this until the thread is archived?",
+    body: <p className="desc" data-testid="thread-session-scope">{who} can then do exactly this again here without asking. Anything else still asks.</p>,
+  } : {
+    title: `Allow this action and update permissions for ${owner} for this session?`,
+    body: <ul className="desc request-changes" data-testid="thread-session-scope">{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>,
+  };
   useLayoutEffect(() => {
     // A popup and a dock may share this draft. Only the initiating view takes focus.
     if (panel === "deny" && focusReason.current) reason.current?.focus();
@@ -128,30 +166,9 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
   return (
     <div className="pend perm" ref={root} tabIndex={-1} role="group" aria-label={`Permission request: ${r.displayName || r.toolName}`}
       data-keys-local="" data-compose-stop={draft.editing ? undefined : ""} data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
-      <RequestBody>
-        {panel === "session" && (app?.terminal ? (
-          <div className="request-scope" data-testid="thread-session-scope">
-            <b>Let {owner} read this terminal until it is archived?</b>
-            <ul>
-              <li>{r.passedUp ? owner : "This thread"} can read this terminal again, and follow it, without asking you.</li>
-              <li>Your other terminals still ask.</li>
-            </ul>
-          </div>
-        ) : app ? (
-          <div className="request-scope" data-testid="thread-session-scope">
-            <b>Allow this command for {owner} until it is archived?</b>
-            <ul>
-              <li>{r.passedUp ? owner : "This thread"} can do exactly this again without asking you: the same command, in the same place.</li>
-              <li>Anything else still asks.</li>
-            </ul>
-          </div>
-        ) : (
-          <div className="request-scope" data-testid="thread-session-scope">
-            <b>Allow this action and update permissions for {owner} for this session?</b>
-            <ul>{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>
-          </div>
-        ))}
-        <RequestDetails r={r} threadId={threadId} cwd={cwd} />
+      <RequestBody key={panel === "session" ? "session" : "request"}>
+        <RequestDetails r={r} threadId={threadId} cwd={cwd} Title={frame?.Title} sub={frame?.sub} step={panel === "session" ? { title: session.title } : undefined} />
+        {panel === "session" && session.body}
       </RequestBody>
       {panel === "deny" ? (
         <form onSubmit={(e) => { e.preventDefault(); respond("deny", { message: draft.reason }); }}>
@@ -167,40 +184,40 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
                 cancel();
               }
             }} />
-          <div className="acts">
-            <button type="button" className="btn outline" onClick={cancel}>Cancel <Key>Esc</Key></button>
-            <button type="submit" className="btn outline ml-auto text-cf-error-text" data-testid="thread-deny-submit">Send denial <Key>↵</Key></button>
-          </div>
+          <Acts frame={frame}>
+            <button type="button" className="btn ghost" data-testid="thread-deny-back" onClick={cancel}>Back</button>
+            <button type="submit" className="btn primary" data-testid="thread-deny-submit">Send denial</button>
+          </Acts>
         </form>
       ) : panel === "session" ? (
-        <div className="acts">
-          <button type="button" className="btn outline" onClick={cancel}>Cancel <Key>Esc</Key></button>
-          <button type="button" className="btn primary ml-auto" data-testid="thread-session-confirm" disabled={!sessionRule} onClick={() => { respond("allow-session"); }}>
-            {app ? "Allow in this thread" : "Apply and allow"} <Key>↵</Key>
+        <Acts frame={frame}>
+          <button type="button" className="btn ghost" data-testid="thread-session-back" onClick={cancel}>Back</button>
+          <button type="button" className="btn primary" data-testid="thread-session-confirm" disabled={!sessionRule} onClick={() => { respond("allow-session"); }}>
+            {app ? "Allow in this thread" : "Apply and allow"}
           </button>
-        </div>
+        </Acts>
       ) : (
-        <div className="acts">
-          <button type="button" className="btn outline" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>{app?.denyLabel || "Deny"}… <Key>3</Key></button>
+        <Acts frame={frame}>
+          <button type="button" className="btn ghost" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>{app?.denyLabel || "Deny"}…</button>
           {sessionRule && (app ? (
-            <button type="button" className="btn outline ml-auto" aria-label="Allow in this thread" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
-              <span className="session-label"><span>Allow in this </span>thread…</span> <Key>2</Key>
+            <button type="button" className="btn ghost" aria-label="Allow in this thread" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
+              <span className="session-label"><span>Allow in this </span>thread…</span>
             </button>
           ) : (
-            <button type="button" className="btn outline ml-auto" aria-label="Allow for session" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
-              <span className="session-label"><span>Allow for </span>session…</span> <Key>2</Key>
+            <button type="button" className="btn ghost" aria-label="Allow for session" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
+              <span className="session-label"><span>Allow for </span>session…</span>
             </button>
           ))}
-          <button type="button" className={cn("btn", app?.danger ? "danger" : "primary", !sessionRule && "ml-auto")} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
-            {app?.allowLabel || "Allow once"} <Key>1</Key>
+          <button type="button" className={cn("btn", app?.danger ? "danger" : "primary")} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
+            {app?.allowLabel || "Allow once"}
           </button>
-        </div>
+        </Acts>
       )}
     </div>
   );
 }
 
-function QuestionPrompt({ r, respond, back }: PromptProps) {
+function QuestionPrompt({ r, respond, back, frame }: PromptProps) {
   const { threadId } = useThreadCtx();
   const questions = useMemo(() => questionsOf(r.inputJson), [r.inputJson]);
   const [{ page, picks, editing }, update] = useRequestDraft(threadId, r.requestId);
@@ -254,20 +271,21 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
     else if (action.kind === "editor") back();
   };
   const role = q?.multiSelect ? "checkbox" : "radio";
+  const Title = frame?.Title ?? "span";
   return (
     <div className="pend ask" ref={root} tabIndex={-1} role="group" aria-label={asker ? `Question from ${asker}` : "Claude's question"}
       data-keys-local="" data-compose-stop={editing ? undefined : ""} data-testid="thread-question" data-request-id={r.requestId} onKeyDown={onKeyDown}>
       <RequestBody key={page}>
         <div className="pend-h">
-          <MessageCircleQuestionMark aria-hidden />
-          <span className="min-w-0 flex-1 selectable">
+          <Title className="min-w-0 flex-1 selectable">
             {q?.question || "The question could not be read."}
             {q?.multiSelect && <span className="q-multi"> Select all that apply.</span>}
-          </span>
+          </Title>
           {r.agentId && <AskingAgent threadId={threadId} toolUseId={r.toolUseId} />}
           {questions.length > 1 && <span className="request-meta">Question {page + 1} of {questions.length}</span>}
         </div>
-        {passed && <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-question-passed-up">{asker} · {passedUpLine(passed)}</p>}
+        {frame?.sub}
+        {passed && <p className="pend-sub text-body-sm text-cf-text-muted" data-testid="thread-question-passed-up">{asker} asks. {passedUpLine(passed)}</p>}
         {q && (
           <div className={q.multiSelect ? "opts multi" : "opts"} role={q.multiSelect ? "group" : "radiogroup"} aria-label={q.question}>
             {q.options.map((o, i) => {
@@ -279,7 +297,6 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
                     <b>{o.label}</b>
                     {o.description && o.description !== o.label && <small>{o.description}</small>}
                   </span>
-                  <Key>{i + 1}</Key>
                 </button>
               );
             })}
@@ -311,34 +328,52 @@ function QuestionPrompt({ r, respond, back }: PromptProps) {
                     }
                   }} />
               ) : <b>Write my own answer</b>}
-              <Key>{q.options.length + 1}</Key>
             </div>
           </div>
         )}
       </RequestBody>
-      <div className="acts">
+      <Acts frame={frame}>
         {page > 0 && (
-          <button type="button" className="btn" data-testid="thread-question-back" aria-label="Previous question" onClick={() => { changePage(page - 1); }}>
-            <ArrowLeft aria-hidden /> Back
+          <button type="button" className="btn ghost" data-testid="thread-question-back" aria-label="Previous question" onClick={() => { changePage(page - 1); }}>
+            Back
           </button>
         )}
-        <button type="button" className="btn" data-testid="thread-question-skip" onClick={() => { respond("deny"); }}>
-          {questions.length > 1 ? `Skip all ${String(questions.length)}` : "Skip question"}
+        <button type="button" className="btn ghost" data-testid="thread-question-skip" onClick={() => { respond("deny"); }}>
+          {questions.length > 1 ? `Skip all ${String(questions.length)}` : "Skip"}
         </button>
-        <button type="button" className="btn primary ml-auto" data-testid="thread-question-next" disabled={!answered} onClick={submit}>
-          {last ? (questions.length === 1 ? "Send answer" : "Send answers") : "Next question"} <Key>↵</Key>
+        <button type="button" className="btn primary" data-testid="thread-question-next" disabled={!answered} onClick={submit}>
+          {last ? (questions.length === 1 ? "Send answer" : "Send answers") : "Next question"}
         </button>
-      </div>
+      </Acts>
     </div>
   );
 }
 
-/** One shared decision surface. Only the selected, still-pending item can send a response. */
-export function RequestPanel({ steps, back, left, right }: {
+/** The popup while its request loads: a title already, the thread under it, and the way out. */
+function Loading({ frame }: { frame: RequestFrame }) {
+  const Title = frame.Title;
+  return (
+    <div className="pend">
+      <RequestBody>
+        <div className="pend-h">
+          <Title className="min-w-0 flex-1 text-cf-text-muted" role="status">Loading request…</Title>
+        </div>
+        {frame.sub}
+      </RequestBody>
+      <Acts frame={frame}>{null}</Acts>
+    </div>
+  );
+}
+
+/**
+ * One shared decision surface. Only the selected, still-pending item can send a response. In a
+ * thread, several requests step by the dots under the card; in the popup (`frame`), by "1 of 3"
+ * at the end of the line under the title.
+ */
+export function RequestPanel({ steps, back, frame }: {
   steps: RequestSteps;
   back: () => void;
-  left?: ReactNode;
-  right?: ReactNode;
+  frame?: RequestFrame;
 }) {
   const { threadId } = useThreadCtx();
   const { current, pending, ids } = steps;
@@ -351,16 +386,25 @@ export function RequestPanel({ steps, back, left, right }: {
   useLayoutEffect(() => {
     const root = panel.current;
     if (!root) return;
-    if (previous.current !== current && (right || root.contains(document.activeElement))) follow.current = true;
+    if (previous.current !== current && (frame || root.contains(document.activeElement))) follow.current = true;
     previous.current = current;
     if (r && follow.current && !answering) {
       follow.current = false;
       root.querySelector<HTMLElement>("[data-compose-stop]")?.focus({ preventScroll: true });
     }
-  }, [current, r, right, answering]);
+  }, [current, r, frame, answering]);
+  const framed = frame && {
+    ...frame,
+    sub: (
+      <div className="request-sub">
+        {frame.sub}
+        <RequestCount steps={steps} />
+      </div>
+    ),
+  };
   const respond: PromptProps["respond"] = (decision, options) => {
     if (!r || !requestOpen(threadId, r.requestId)) return;
-    if (ids.length > 1 || right) follow.current = true;
+    if (ids.length > 1 || frame) follow.current = true;
     else back();
     void respondThread(threadId, r.requestId, decision, options);
   };
@@ -372,19 +416,19 @@ export function RequestPanel({ steps, back, left, right }: {
         if (e.defaultPrevented && (e.key === "ArrowLeft" || e.key === "ArrowRight")) follow.current = true;
       }}
       onClickCapture={(e) => {
-        if ((e.target as Element).closest(".request-steps")) follow.current = true;
+        if ((e.target as Element).closest(".request-steps, .request-count")) follow.current = true;
         if (e.detail > 1 && (e.target as Element).closest(".acts")) {
           e.preventDefault();
           e.stopPropagation();
         }
       }}>
       <span className="sr-only" role="status">{steps.slots.filter((slot) => !ids.includes(slot.requestId)).map((slot) => `Resolved: ${slot.summary}`).join(". ")}</span>
-      {!r ? <div role="status" className="p-4 text-body-sm text-cf-text-muted">Loading request…</div> :
-        item?.kind === "question" ? <QuestionPrompt key={r.requestId} r={r} back={back} respond={respond} /> :
-        <PermissionPrompt key={r.requestId} r={r} back={back} respond={respond} />}
-      {(left || right || steps.slots.length > 1) && (
+      {!r ? (framed ? <Loading frame={framed} /> : <div role="status" className="p-4 text-body-sm text-cf-text-muted">Loading request…</div>) :
+        item?.kind === "question" ? <QuestionPrompt key={r.requestId} r={r} back={back} respond={respond} frame={framed} /> :
+        <PermissionPrompt key={r.requestId} r={r} back={back} respond={respond} frame={framed} />}
+      {!frame && steps.slots.length > 1 && (
         <div className="request-footer">
-          {left}<RequestDots steps={steps} />{right}
+          <RequestDots steps={steps} />
         </div>
       )}
     </div>

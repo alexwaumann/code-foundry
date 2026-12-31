@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, Check, Loader2, MessageCircleQuestionMark, ShieldAlert } from "lucide-react";
+import { Loader2, MessageCircleQuestionMark, ShieldAlert } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { PlaceIcon } from "@/components/sidebar/SidebarRow";
@@ -44,7 +44,7 @@ function GoToThread({ threadId, anchor, requestId }: { threadId: string; anchor:
   return (
     <button
       type="button"
-      className="btn outline"
+      className="btn ghost"
       data-testid="needs-card-go"
       onClick={() => {
         dismissNeedsCard(anchor);
@@ -52,7 +52,6 @@ function GoToThread({ threadId, anchor, requestId }: { threadId: string; anchor:
       }}
     >
       Go to thread
-      <ArrowUpRight className="size-3.5" aria-hidden />
     </button>
   );
 }
@@ -107,6 +106,8 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
     openNeedsPopup(threadId, anchor, pending?.requestId ?? null, deny);
   };
 
+  // Not read yet: the button says "questions", as a question may come with more.
+  const questionCount = question && request ? questionsOf(request.inputJson).length : 0;
   let head: ReactNode;
   let body: ReactNode;
   if (pending && question) {
@@ -204,16 +205,16 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
           <GoToThread threadId={threadId} anchor={anchor} requestId={pending?.requestId} />
           {quick ? (
             <>
-              <button type="button" className="btn outline ml-auto" data-testid="needs-card-open" onClick={() => { review(false); }}>Review…</button>
-              <button type="button" className="btn outline" data-testid="needs-card-deny" onClick={() => { review(true); }}>Deny…</button>
+              <button type="button" className="btn ghost ml-auto" data-testid="needs-card-open" onClick={() => { review(false); }}>Review…</button>
+              <button type="button" className="btn ghost" data-testid="needs-card-deny" onClick={() => { review(true); }}>Deny…</button>
               {/* Keep its footprint so hiding the action cannot make the card fit and re-enable it. */}
               <button type="button" className={cn("btn primary", clipped && "invisible")} disabled={clipped} data-testid="needs-card-allow" onClick={allow}>
-                <Check aria-hidden />Allow once
+                Allow once
               </button>
             </>
           ) : (
             <button type="button" className="btn primary ml-auto" data-testid="needs-card-open" onClick={() => { review(false); }}>
-              {question ? "Answer questions" : !request ? "Open…" : request.toolName === "Bash" ? "Review full command" : "Review request"}<ArrowRight aria-hidden />
+              {question ? (questionCount === 1 ? "Answer question" : "Answer questions") : !request ? "Open…" : request.toolName === "Bash" ? "Review full command" : "Review request"}
             </button>
           )}
         </div>

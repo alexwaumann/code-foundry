@@ -51,3 +51,28 @@ export function RequestDots({ steps }: { steps: RequestSteps }) {
     </div>
   );
 }
+
+/**
+ * Which of the open requests this is, for the popup's line under its title: "‹ 1 of 3 ›". The
+ * arrows step as ← and → do; one answered leaves the count.
+ */
+export function RequestCount({ steps }: { steps: RequestSteps }) {
+  const { ids, current, move } = steps;
+  const at = current ? ids.indexOf(current) : -1;
+  if (ids.length < 2 || at < 0) return null;
+  return (
+    <div className="request-count" role="group" aria-label="Requests" data-testid="needs-stepper">
+      <Tip label="Previous request">
+        <button type="button" aria-label="Previous request" data-testid="needs-stepper-prev" disabled={at === 0} onClick={() => { move(-1); }}>
+          <ChevronLeft aria-hidden />
+        </button>
+      </Tip>
+      <span className="tabular-nums" data-testid="needs-stepper-count">{at + 1} of {ids.length}</span>
+      <Tip label="Next request">
+        <button type="button" aria-label="Next request" data-testid="needs-stepper-next" disabled={at === ids.length - 1} onClick={() => { move(1); }}>
+          <ChevronRight aria-hidden />
+        </button>
+      </Tip>
+    </div>
+  );
+}
