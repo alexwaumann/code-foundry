@@ -163,9 +163,10 @@ test("the sidebar's Pull Requests row gives the page it shows the keyboard, its 
   const frame = await pageIn(page, "p-1");
   await expect(rows(frame).first()).toBeVisible();
   await expect.poll(() => frame.locator("body").evaluate(() => document.hasFocus())).toBe(true);
-  // The page had the keyboard before its rows were drawn: the first arrow puts its cursor on the first.
+  // The cursor's row has the keyboard, or would have had it had the row taken it that early (drawn
+  // yet, and WebKit letting the frame's focus() through): either way the first arrow goes on from it.
   await page.keyboard.press("ArrowDown");
-  await expect(rows(frame).first()).toBeFocused();
+  await expect(rows(frame).nth(1)).toBeFocused();
 });
 
 test("a plugin chosen for the Pull Requests page draws it in place of the app's own", async ({ page }) => {

@@ -12,6 +12,8 @@
 #                                 internal/store/gh/try.go): read while the try runs, too
 #   claude_next CAPTURE...        what the next thread's Claude plays (internal/claudestream/
 #                                 testdata/CAPTURE.jsonl, then a reply to each later message)
+#   claude_stall CAPTURE          the next thread's Claude works on and on: its first turn
+#                                 plays all but its end, at each start of the try
 #   new_thread ARGS...            thread.new, after which the next thread's capture has been
 #                                 taken; prints the thread's id
 #   thread_id NAME                the id of the thread named NAME, if there is one
@@ -58,13 +60,18 @@ claude_next() {
 	mv "$t/claude/next.jsonl.tmp" "$t/claude/next.jsonl"
 }
 
+claude_stall() {
+	claude_next "$@"
+	: >"$t/claude/next.stall"
+}
+
 new_thread() {
 	local id i
 	# Its warnings (another thread is open in the same checkout) are what a seed means to make.
 	id=$(cf thread new --focus=false --json "$@" 2> >(grep -v '^warning: ' >&2) | /usr/bin/jq -r '.thread.id // empty')
 	[ -n "$id" ] || { echo "thread.new $* made no thread" >&2; return 1; }
 	# Its Claude takes next.jsonl as it starts: the next thread's must wait until then.
-	for ((i = 0; i < 100; i++)); do [ -e "$t/claude/next.jsonl" ] || break; sleep 0.1; done
+	for ((i = 0; i < 100; i++)); do [ -e "$t/claude/next.jsonl" ] || [ -e "$t/claude/next.stall" ] || break; sleep 0.1; done
 	echo "$id"
 }
 
