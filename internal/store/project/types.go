@@ -437,6 +437,8 @@ type GitReader interface {
 	// CompareFile returns both sides of one file of a comparison, read now, with
 	// CompareWorktree's refusals.
 	CompareFile(ctx context.Context, req CompareFileRequest) (CompareSides, error)
+	// LostCommits counts the commits that deleting a branch would lose (branch_restore.go).
+	LostCommits(ctx context.Context, projectID, branch string, remote bool) (int, error)
 }
 
 // GitChanges changes a project's repository at a user's request. It knows what git refuses,
@@ -447,6 +449,9 @@ type GitChanges interface {
 	RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error
 	// DeleteBranch deletes a branch no worktree has checked out (branch_delete.go).
 	DeleteBranch(ctx context.Context, opts DeleteBranchOptions) (DeleteBranchResult, error)
+	// RestoreBranch makes a deleted branch again at the commits DeleteBranch gave
+	// (branch_restore.go).
+	RestoreBranch(ctx context.Context, opts RestoreBranchOptions) (RestoreBranchResult, error)
 	// InitGit makes a project without git a git repository (`git init -b <default>`
 	// and an empty "chore: initial commit") and refreshes it, returning the git project.
 	// ErrFailedPrecondition when it already is one.

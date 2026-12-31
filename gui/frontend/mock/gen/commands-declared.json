@@ -1001,6 +1001,22 @@
         }
       }
     },
+    "git.branch.restore": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "git.fetch": {
       "computed": [
         "when",

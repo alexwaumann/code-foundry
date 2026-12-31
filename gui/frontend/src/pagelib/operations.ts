@@ -1026,6 +1026,17 @@ export interface CommandTypes {
     /** Also delete the branch on origin */
     remote?: boolean;
   }, DeletedBranch | null];
+  /** Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
+  "git.branch.restore": [{
+    /** Branch name */
+    branch: string;
+    /** Project id, name, or a path inside it */
+    project: string;
+    /** The commit to make the branch again at here (git.branch.delete's commit) */
+    commit?: string;
+    /** The commit to make origin's branch again at (git.branch.delete's originCommit) */
+    originCommit?: string;
+  }, RestoredBranch | null];
   /** Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git). A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "git.fetch": [{
     /** Worktree path (CLI default: the working directory) */
@@ -3563,6 +3574,10 @@ export interface DeletedBranch {
   local: boolean;
   /** With remote: origin had it, and it is deleted there. */
   remote: boolean;
+  /** The commit the branch was at here, which git.branch.restore makes it again at. */
+  commit?: string;
+  /** The commit origin's branch was at, which git.branch.restore makes it again at there. Left out when force went on without reading it. */
+  originCommit?: string;
 }
 
 /**
@@ -3592,6 +3607,15 @@ export interface GitRef {
   remote: boolean;
   /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
   committedAt?: string;
+}
+
+/** RestoredBranch is where git.branch.restore made a deleted branch again. */
+export interface RestoredBranch {
+  branch: string;
+  /** The branch is here again. */
+  local: boolean;
+  /** The branch is on origin again. */
+  remote: boolean;
 }
 
 /**

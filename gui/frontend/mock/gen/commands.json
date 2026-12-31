@@ -5250,6 +5250,39 @@
       ]
     },
     {
+      "name": "git.branch.restore",
+      "title": "Restore Branch",
+      "description": "Make a deleted branch again at the commits git.branch.delete's result gives: commit for the branch here, origin-commit for origin's. When a branch of that name exists again, here or on origin, nothing changes and the error says so. The open pull requests that the delete moved to the default branch stay there.",
+      "category": "Project",
+      "args": [
+        {
+          "name": "branch",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Branch name",
+          "positional": true
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Project id, name, or a path inside it (default: the active project)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "commit",
+          "type": "ARG_TYPE_STRING",
+          "description": "The commit to make the branch again at here (git.branch.delete's commit)"
+        },
+        {
+          "name": "origin-commit",
+          "type": "ARG_TYPE_STRING",
+          "description": "The commit to make origin's branch again at (git.branch.delete's originCommit)"
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "repo.search",
       "title": "Search Repositories",
       "description": "The repositories of GitHub that match best, the first 20. Each call is a search on GitHub.",

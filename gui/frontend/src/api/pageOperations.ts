@@ -600,6 +600,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["git.branch.restore", {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
+      branch: { type: "string", required: true },
+      project: { type: "string", required: true },
+      commit: { type: "string", required: false },
+      originCommit: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list"],
+  }],
   ["git.fetch", {
     kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       worktree: { type: "string", required: false },

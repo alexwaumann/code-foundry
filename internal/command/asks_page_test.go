@@ -398,6 +398,7 @@ var pageCalls = map[string]map[string]string{
 	"file.goto":                   {"query": "a.txt"},
 	"file.write":                  {"path": actFeat + "/a.txt", "text": "one"},
 	"git.branch.delete":           {"project": "r1", "branch": "old", "force": "true"},
+	"git.branch.restore":          {"project": "r1", "branch": "old", "commit": "0123456789abcdef0123456789abcdef01234567"},
 	"git.fetch":                   {"project": "r1"},
 	"git.init":                    {"project": "r3"},
 	"git.pull":                    {"worktree": actFeat},
