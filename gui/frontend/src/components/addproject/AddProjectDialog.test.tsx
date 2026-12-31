@@ -755,6 +755,8 @@ describe("the New tab", () => {
     expect(screen.getByTestId("add-project-refused-step").getAttribute("data-shown")).toBe("true");
     expect(screen.getByTestId("publish-error").textContent).toBe(`Not published: ${GH_NAME_TAKEN}`);
     expect(screen.getByTestId("add-project-refused-path").textContent).toBe("~/.code-foundry/projects/taken");
+    // On a line of its own: the folders before the name give way when it does not fit, the name stays.
+    expect([...screen.getByTestId("add-project-refused-path").children].map((c) => c.textContent)).toEqual(["~/.code-foundry/projects/", "taken"]);
     expect(screen.getByTestId<HTMLInputElement>("add-project-refused-name").value).toBe("taken");
     expect(document.activeElement).toBe(screen.getByTestId("add-project-refused-name"));
     // What was tried comes along.

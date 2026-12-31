@@ -5,7 +5,8 @@ import { usePublishOwners, type PublishChoice } from "@/components/publish/usePu
 import { DialogBody, DialogButton, DialogButtons, DialogNotice } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { tildify } from "@/lib/path";
+import { Tip } from "@/components/ui/tooltip";
+import { splitPathTail, tildify } from "@/lib/path";
 import { projectNameError, type PublishOwnerView } from "@/lib/publish";
 import { askedWork, deleteCreated, finishNewProject, setNewProjectStep, useAddProjectStore, type RefusedPublish } from "@/stores/addProject";
 import type { CreatedProject } from "@/stores/publish";
@@ -22,6 +23,22 @@ export function RefusedPublishStep() {
   const refused = useAddProjectStore((s) => s.refused);
   // Mounted once the publish was refused, so that the step starts with what was tried.
   return created && refused ? <Refused project={created} refused={refused} /> : null;
+}
+
+/**
+ * A path on a line of its own, cut in the middle when it does not fit: the folders before its
+ * last name give way, and the name stays. The whole path is the tooltip then.
+ */
+function MiddlePath({ path, testId }: { path: string; testId: string }) {
+  const { head, tail } = splitPathTail(path);
+  return (
+    <Tip label={path} whenTruncated align="start">
+      <p className="flex min-w-0 font-mono text-caption text-cf-text" data-testid={testId}>
+        <span className="min-w-0 truncate">{head}</span>
+        <span className="max-w-full shrink-0 truncate">{tail}</span>
+      </p>
+    </Tip>
+  );
 }
 
 function Refused({ project, refused }: { project: CreatedProject; refused: RefusedPublish }) {
@@ -68,12 +85,10 @@ function Refused({ project, refused }: { project: CreatedProject; refused: Refus
   return (
     <div data-testid="add-project-refused">
       <DialogBody>
-        <p className="text-caption">
-          The project is on this Mac:{" "}
-          <span className="font-mono text-cf-text" data-testid="add-project-refused-path">
-            {tildify(project.path)}
-          </span>
-        </p>
+        <div className="grid gap-0.5">
+          <p className="text-caption">The project is on this Mac:</p>
+          <MiddlePath path={tildify(project.path)} testId="add-project-refused-path" />
+        </div>
         <div className="grid gap-1.5">
           <Label htmlFor={nameId} className="text-label">
             Name on GitHub
