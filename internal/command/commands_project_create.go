@@ -188,8 +188,8 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			Confirm:      deleteConfirm("{project}"),
 			ConfirmLabel: "Delete project",
 			// The GUI passes the id: the question names the project.
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return deleteConfirm(r.projectNamer(ctx)(a.String("project")))
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+				return deleteConfirm(r.projectNamer(ctx)(a.String("project"))), ""
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

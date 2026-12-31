@@ -115,10 +115,10 @@ func TestAPageActs(t *testing.T) {
 	}, command.Command{
 		// What it asks names what it would revert now, which can change before the yes.
 		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		DynamicConfirm: func(context.Context, command.Context, command.Args) string {
+		DynamicConfirm: func(context.Context, command.Context, command.Args) (string, string) {
 			subject.Lock()
 			defer subject.Unlock()
-			return "Revert #" + number + "?"
+			return "Revert #" + number + "?", ""
 		},
 		AskedAgain: func(a command.Args) bool {
 			subject.Lock()

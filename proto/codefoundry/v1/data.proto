@@ -65,8 +65,11 @@ message PageQuestion {
   string id = 1;
   // What the user knows the page by.
   string caller = 2;
+  // The command's title, the question alone (the dialog's title) and the text under it
+  // (ConfirmationRequired's message and detail).
   string title = 3;
   string message = 4;
+  string detail = 9;
   // The words on the button that says yes, and how it is drawn: "success", "neutral", or "" for
   // a warning.
   string label = 5;

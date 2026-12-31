@@ -142,14 +142,14 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			rec, err := savedArtifact(ctx, artifactsFor(ctx, b), a, false)
 			return err == nil && rec != nil && !a.Bool("saved") && goesWhenUnsaved(b, rec)
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			b := artifactsFor(ctx, b)
 			rec, err := savedArtifact(ctx, b, a, false)
 			if err != nil || rec == nil {
-				return ""
+				return "", ""
 			}
 			what, left := deletingWhat(b, rec.ID)
-			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.%s", rec.Title(), what, left)
+			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.%s", rec.Title(), what, left), ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			k := artifactsFor(ctx, b)
@@ -228,14 +228,14 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 		Args:         []ArgSpec{artifactArg},
 		Confirm:      "Delete artifact {artifact}?",
 		ConfirmLabel: "Delete",
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			b := artifactsFor(ctx, b)
 			rec, err := b.Get(a.String("artifact"))
 			if err != nil {
-				return ""
+				return "", ""
 			}
 			what, left := deletingWhat(b, rec.ID)
-			return fmt.Sprintf("Delete %s%s?%s", rec.Title(), what, left)
+			return fmt.Sprintf("Delete %s%s?%s", rec.Title(), what, left), ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			d, err := artifactsFor(ctx, b).Delete(ctx, a.String("artifact"))

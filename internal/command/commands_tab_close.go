@@ -47,10 +47,10 @@ func (l layout) tabClose() Command {
 			_, ending, err := l.closing(uctx, a)
 			return err == nil && ending > 0
 		},
-		DynamicConfirm: func(_ context.Context, uctx Context, a Args) string {
+		DynamicConfirm: func(_ context.Context, uctx Context, a Args) (string, string) {
 			tabs, ending, err := l.closing(uctx, a)
 			if err != nil || ending == 0 {
-				return ""
+				return "", ""
 			}
 			end, what := "ends", "tab"
 			if ending > 1 {
@@ -59,7 +59,7 @@ func (l layout) tabClose() Command {
 			if a.Bool("others") {
 				what = "other tab"
 			}
-			return fmt.Sprintf("Close %s? %s %s.", plural(len(tabs), what), plural(ending, "terminal"), end)
+			return fmt.Sprintf("Close %s? %s %s.", plural(len(tabs), what), plural(ending, "terminal"), end), ""
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			switch {

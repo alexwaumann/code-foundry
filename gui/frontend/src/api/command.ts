@@ -62,8 +62,12 @@ export interface CommandView {
 /** A destructive command waiting for the user's yes (ConfirmationRequired detail). */
 export interface ConfirmationView {
   command: string;
+  /** The command's title, for the confirm button's words when it names none. */
   title: string;
+  /** The question alone ("Remove “Fix resize race”?"), the dialog's title. */
   message: string;
+  /** The text under the question; absent or "" for none. Paragraphs are a blank line apart, and "- " lines a list. */
+  detail?: string;
   /**
    * A second-stage confirmation's args (deleting uncommitted work: { force: "true" }):
    * on yes, invoke again with them merged over the original args. Absent on a
@@ -199,12 +203,22 @@ export function toCommandView(c: Command): CommandView {
   };
 }
 
+/**
+ * The dialog's words for a daemon's question: the question is the title and its detail the text
+ * under it (ConfirmationRequired.detail). A question not yet written with a detail keeps the
+ * command's title over its words, as before, so that it does not become a title of many lines.
+ */
+export function confirmWords(commandTitle: string, message: string, detail: string | undefined): { title: string; message: string } {
+  return detail ? { title: message, message: detail } : { title: commandTitle, message };
+}
+
 /** The confirmation an Invoke error asks for, or null for any other error. */
 export function confirmationOf(err: unknown): ConfirmationView | null {
   if (!(err instanceof ConnectError)) return null;
   const [d] = err.findDetails(ConfirmationRequiredSchema);
   if (!d) return null;
   const view: ConfirmationView = { command: d.command, title: d.title, message: d.message };
+  if (d.detail) view.detail = d.detail;
   if (Object.keys(d.args).length > 0) view.args = { ...d.args };
   if (Object.keys(d.bind).length > 0) view.bind = { ...d.bind };
   if (d.declined) view.declined = { message: d.declined.message, resultJson: d.declined.resultJson };

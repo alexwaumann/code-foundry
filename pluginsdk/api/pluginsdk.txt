@@ -39,7 +39,7 @@ const CloseShutdown CloseReason = "shutdown"
 const CloseUnavailable CloseReason = "unavailable"
 	CloseUnavailable: its when clause stopped holding while it was open (the pull request's checks went away, a context fact changed).
 const CodeConfirmationRequired = -32003
-	CodeConfirmationRequired: the command asks the user first; Error.Data is {"message": …}, with "args" when only those arguments answer the question (InvokeParams.Confirm).
+	CodeConfirmationRequired: the command asks the user first; Error.Data is {"message": …}, the question, with "detail", the text under it, when it has one, and "args" when only those arguments answer the question (InvokeParams.Confirm).
 const CodeInternal = -32603
 	CodeInternal: anything that has no code of its own, also what a handler's plain error gets.
 const CodeInvalidParams = -32602

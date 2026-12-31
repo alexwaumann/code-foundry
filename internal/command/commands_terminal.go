@@ -290,8 +290,8 @@ func removeTerminalCommand(d TerminalDeps) Command {
 			t, err := findTerminal(ctx, d.Terminal, a.String("terminal"))
 			return err == nil && t.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED && !closable(d, t)
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			return "Kill terminal " + killTerminalName(ctx, d.Terminal, a.String("terminal")) + "? Its process is terminated."
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+			return "Kill terminal " + killTerminalName(ctx, d.Terminal, a.String("terminal")) + "? Its process is terminated.", ""
 		},
 		ConfirmLabel: "Kill",
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

@@ -56,12 +56,12 @@ func RegisterPageExport(r *Registry, d PageExportDeps) error {
 			t, err := d.target(ctx, a)
 			return err == nil && t.Exists
 		},
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			t, err := d.target(ctx, a)
 			if err != nil {
-				return ""
+				return "", ""
 			}
-			return fmt.Sprintf("Replace %s? A file is there already (%s).", t.Path, byteSize(int(t.Size)))
+			return fmt.Sprintf("Replace %s? A file is there already (%s).", t.Path, byteSize(int(t.Size))), ""
 		},
 		ConfirmBind: func(ctx context.Context, _ Context, a Args, _ string) string {
 			t, err := d.target(ctx, a)

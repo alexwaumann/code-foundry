@@ -17,7 +17,8 @@ const (
 	// CodeUnavailable: the command is not available in that context (its message says why).
 	CodeUnavailable = hostkit.CodeUnavailable
 	// CodeConfirmationRequired: the command asks the user first; Error.Data is {"message": …},
-	// with "args" when only those arguments answer the question (InvokeParams.Confirm).
+	// the question, with "detail", the text under it, when it has one, and "args" when only
+	// those arguments answer the question (InvokeParams.Confirm).
 	CodeConfirmationRequired = hostkit.CodeConfirmationRequired
 	// CodeNotFound: what the call names does not exist (any more).
 	CodeNotFound = hostkit.CodeNotFound

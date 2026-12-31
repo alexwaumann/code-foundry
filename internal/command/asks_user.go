@@ -23,22 +23,22 @@ import (
 
 // question is c's own question for the call (Confirm), as the user is asked it.
 func (c *Command) question(ctx context.Context, eff Context, args Args) *ConfirmError {
-	msg := renderConfirm(c.Confirm, c.Args, args)
+	msg, detail := renderConfirm(c.Confirm, c.Args, args), renderConfirm(c.ConfirmDetail, c.Args, args)
 	if c.DynamicConfirm != nil {
-		if m := c.DynamicConfirm(ctx, eff, args); m != "" {
-			msg = m
+		if q, d := c.DynamicConfirm(ctx, eff, args); q != "" {
+			msg, detail = q, d
 		}
 	}
-	ce := &ConfirmError{Command: c.Name, Title: c.titleFor(args), Message: msg, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
+	ce := &ConfirmError{Command: c.Name, Title: c.titleFor(args), Message: msg, Detail: detail, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
 	if c.DynamicConfirmLabel != nil {
 		if l := c.DynamicConfirmLabel(ctx, eff, args); l != "" {
 			ce.Label = l
 		}
 	}
 	if c.BindConfirm != "" {
-		bind := ConfirmDigest(msg)
+		bind := ConfirmDigest(ce.Text())
 		if c.ConfirmBind != nil {
-			bind = c.ConfirmBind(ctx, eff, args, msg)
+			bind = c.ConfirmBind(ctx, eff, args, ce.Text())
 		}
 		ce.Bind = map[string]string{c.BindConfirm: bind}
 	}
@@ -52,7 +52,11 @@ func userAsk(c Command) func(context.Context, Context, Args) (*request.Ask, erro
 			return nil, nil
 		}
 		ce := c.question(ctx, uctx, a)
-		title, note := splitQuestion(ce.Message)
+		title, note := ce.Message, ce.Detail
+		if ce.Detail == "" {
+			// A question not yet written as a question and its detail: cut at its first "?".
+			title, note = splitQuestion(ce.Message)
+		}
 		if c.CardQuestion != nil {
 			if t, n := c.CardQuestion(ctx, uctx, a); t != "" {
 				title, note = t, n
@@ -86,7 +90,8 @@ func (r *Registry) askAgain(ctx context.Context, c Command, eff Context, args Ar
 	return c.question(ctx, eff, args)
 }
 
-// splitQuestion is a question's first sentence, which the card has for its title, and the rest.
+// splitQuestion is a message's first sentence, which the card has for its title, and the rest:
+// how a card reads a question that has no ConfirmDetail yet.
 func splitQuestion(msg string) (title, rest string) {
 	if i := strings.Index(msg, "? "); i >= 0 {
 		return msg[:i+1], strings.TrimSpace(msg[i+2:])

@@ -475,8 +475,8 @@ func threadUnsubscribe(b ThreadBackend) Command {
 		ConfirmLabel: "Stop waiting",
 		BindConfirm:  shownArg.Name,
 		ConfirmIf:    func(ctx context.Context, _ Context, a Args) bool { return len(stopping(ctx, a)) > 0 },
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			return stopWaitingConfirm(stopping(ctx, a))
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+			return stopWaitingConfirm(stopping(ctx, a)), ""
 		},
 		ConfirmBind: func(ctx context.Context, _ Context, a Args, asked string) string {
 			now := stopping(ctx, a)

@@ -59,6 +59,21 @@ describe("invokeConfirmed second-stage confirmation", () => {
     expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: "/w/a", "delete-branch": "true", force: "true" }, undefined, { confirmed: true });
   });
 
+  it("makes a question with its detail the title, the detail under it; one with none stays under the command's title", async () => {
+    const detailed = new NeedsConfirm({ command: "thread.remove", title: "Remove Thread", message: "Remove “Fix resize race”?", detail: "Its conversation and terminals are deleted." });
+    invokeCommand.mockRejectedValueOnce(detailed).mockRejectedValueOnce(first).mockResolvedValue(ok);
+    const done = invokeConfirmed("thread.remove", { thread: "s-1" }, ctx);
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove “Fix resize race”?", message: "Its conversation and terminals are deleted.", confirmLabel: "Remove Thread" });
+    });
+    answerConfirm(true);
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove Worktree", message: first.confirm.message });
+    });
+    answerConfirm(true);
+    expect(await done).toEqual(ok);
+  });
+
   it("shows the second stage under its own title", async () => {
     invokeCommand.mockRejectedValueOnce(second).mockResolvedValue(ok);
     const done = invokeConfirmed("worktree.delete", { worktree: "/w/a" }, ctx);

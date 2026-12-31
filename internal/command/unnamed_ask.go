@@ -48,18 +48,19 @@ func (c *Command) unnamedQuestion(ctx context.Context, uctx Context, a Args) err
 // unnamedConfirm is a Confirm command's question to an unnamed caller: its own words, in
 // which a value that would draw lines of its own shows quoted, and then the call, since
 // the words alone need not say what its flags do.
-func (c *Command) unnamedConfirm(msg string, a Args) (string, error) {
+func (c *Command) unnamedConfirm(ce *ConfirmError, a Args) error {
 	for _, s := range c.Args {
 		v, ok := a.vals[s.Name].(string)
 		if !ok || v == "" {
 			continue
 		}
 		if q := strconv.Quote(v); q[1:len(q)-1] != v {
-			msg = strings.ReplaceAll(msg, v, q)
+			ce.Message = strings.ReplaceAll(ce.Message, v, q)
+			ce.Detail = strings.ReplaceAll(ce.Detail, v, q)
 		}
 	}
-	msg += "\n" + c.callLine(a)
-	return msg, c.unnamedAskFits(msg)
+	ce.Detail = strings.TrimPrefix(ce.Detail+"\n"+c.callLine(a), "\n")
+	return c.unnamedAskFits(ce.Text())
 }
 
 // unnamedAskFits refuses a question too long to show whole (unnamedAskMax).

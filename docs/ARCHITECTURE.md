@@ -204,7 +204,7 @@ checks itself against them.
 What both have in common:
 
 - **Asking first is an answer, not a dialog.** A command that needs a confirmation fails with the
-  question, and the caller asks and calls again. So the daemon needs no window to ask. Consent to
+  question and the text under it (`Confirm`, `ConfirmDetail`), and the caller asks and calls again. So the daemon needs no window to ask. Consent to
   run somebody's code can be given only by the user, not by a page or a plugin.
 - **What only the user may allow waits for them, and nobody else answers it.** A command declares
   what it asks (`Asks`); a sandboxed thread's call then becomes a request on the thread's card, or on

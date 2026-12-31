@@ -199,8 +199,8 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			Confirm:      unregisterConfirm("{project}"),
 			ConfirmLabel: "Remove",
 			// The GUI passes the id: the question names the project.
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return unregisterConfirm(r.projectNamer(ctx)(a.String("project")))
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+				return unregisterConfirm(r.projectNamer(ctx)(a.String("project"))), ""
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -275,12 +275,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			WhyUnavailable: whyNoWorktree(notGit),
 			Confirm:        "Remove worktree {worktree}? This deletes files on disk.",
 			ConfirmLabel:   "Remove",
-			DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
+			DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) {
 				if !a.Bool("delete-branch") || a.Bool("force") {
-					return ""
+					return "", ""
 				}
 				return "Remove worktree " + a.Path("worktree") + " and delete its branch? This deletes files on disk. " +
-					"A branch with commits not in the default branch is kept."
+					"A branch with commits not in the default branch is kept.", ""
 			},
 			// With ask: the window's Remove Worktree dialog, as its own Remove worktree opens it, on
 			// what the call gives. The dialog is the question, so its own run answers it yes.

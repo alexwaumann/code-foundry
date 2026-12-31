@@ -65,6 +65,10 @@ describe("confirmationOf", () => {
       { desc: ConfirmationRequiredSchema, value: { command: "thread.remove", title: "Remove Thread", message: "Remove thread s1?" } },
     ]);
     expect(confirmationOf(err)).toEqual({ command: "thread.remove", title: "Remove Thread", message: "Remove thread s1?" });
+    const detailed = new ConnectError("Remove “Fix”?", Code.FailedPrecondition, undefined, [
+      { desc: ConfirmationRequiredSchema, value: { command: "thread.remove", title: "Remove Thread", message: "Remove “Fix”?", detail: "It is deleted." } },
+    ]);
+    expect(confirmationOf(detailed)).toEqual({ command: "thread.remove", title: "Remove Thread", message: "Remove “Fix”?", detail: "It is deleted." });
     expect(confirmationOf(new ConnectError("nope", Code.FailedPrecondition))).toBeNull();
     expect(confirmationOf(new Error("x"))).toBeNull();
   });

@@ -260,8 +260,11 @@ func invokeError(err error) error {
 	var ce *command.ConfirmError
 	switch {
 	case errors.As(err, &ce):
-		e := pluginsdk.NewError(pluginsdk.CodeConfirmationRequired, "%s asks the user first: %s", ce.Command, ce.Message)
+		e := pluginsdk.NewError(pluginsdk.CodeConfirmationRequired, "%s asks the user first: %s", ce.Command, strings.ReplaceAll(ce.Text(), "\n", " "))
 		data := map[string]any{"message": ce.Message}
+		if ce.Detail != "" {
+			data["detail"] = ce.Detail
+		}
 		if len(ce.Args) > 0 {
 			// A second question, that only these arguments answer.
 			e.Message += fmt.Sprintf(" (yes does not answer this; the arguments %s do)", argWords(ce.Args))

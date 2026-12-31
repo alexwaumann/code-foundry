@@ -49,8 +49,8 @@ func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 		ConfirmIf: func(ctx context.Context, c Context, a Args) bool {
 			return notSelf(c, a, "archiving") == nil && archiveConfirm(ctx, b, c, a) != ""
 		},
-		DynamicConfirm: func(ctx context.Context, c Context, a Args) string {
-			return archiveConfirm(ctx, b, c, a)
+		DynamicConfirm: func(ctx context.Context, c Context, a Args) (string, string) {
+			return archiveConfirm(ctx, b, c, a), ""
 		},
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			if err := notSelf(c, a, "archiving"); err != nil {

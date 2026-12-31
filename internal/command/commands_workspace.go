@@ -169,7 +169,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			ConfirmLabel: "Remove",
 			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.String("remove-project") != "" },
 			// The GUI names the project by its id: the prompt says its name, and the workspace's.
-			DynamicConfirm: func(ctx context.Context, c Context, a Args) string {
+			DynamicConfirm: func(ctx context.Context, c Context, a Args) (string, string) {
 				w, _ := ws(c, a)
 				name := r.projectNamer(ctx)
 				q := removeProjectConfirm(ctx, b, name(a.String("remove-project")), w)
@@ -188,7 +188,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				if q != "" && len(also) > 0 {
 					q += " The same call also " + andList(also) + "."
 				}
-				return q
+				return q, ""
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
@@ -270,8 +270,8 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			Confirm:      "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
 			ConfirmLabel: "Remove",
 			// Says which: a synthetic workspace's files go, a rooted one's root stays.
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return removeWorkspaceConfirm(ctx, b, a.String("workspace"))
+			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
+				return removeWorkspaceConfirm(ctx, b, a.String("workspace")), ""
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

@@ -289,7 +289,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if asks && o.yes == "" {
 		ce := c.question(ctx, eff, args)
 		if eff.Unnamed() {
-			if ce.Message, err = c.unnamedConfirm(ce.Message, args); err != nil {
+			if err := c.unnamedConfirm(ce, args); err != nil {
 				return Result{}, err
 			}
 		}

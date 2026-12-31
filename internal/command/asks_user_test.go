@@ -154,7 +154,8 @@ func TestWhatIsAskedForTheUser(t *testing.T) {
 			if a == nil {
 				t.Fatalf("nothing asked: %q", res.Message)
 			}
-			if a.Action != tt.command || !strings.HasPrefix(a.Title, tt.title) || !strings.Contains(a.Note, tt.note) || a.Allow != tt.allow ||
+			// The card's title is the question, and its note the text under it (ConfirmDetail).
+			if a.Action != tt.command || !strings.HasPrefix(a.Title, tt.title) || !strings.Contains(a.Title+"\n"+a.Note, tt.note) || a.Allow != tt.allow ||
 				!a.Danger || a.InThread || a.Reason != "The work is done." || a.Summary != strings.TrimSuffix(a.Title, "?") {
 				t.Errorf("asked %+v", a)
 			}
@@ -217,7 +218,10 @@ func TestUserCardNamesAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := f.queue.take()
-	if a == nil || a.Title != "Remove 12 threads?" || !strings.Contains(a.Note, "job 0, job 1") || !strings.Contains(a.Note, "job 10, job 11.") || strings.Contains(a.Note, "more") {
+	if a == nil {
+		t.Fatal("nothing asked")
+	}
+	if card := a.Title + "\n" + a.Note; !strings.HasPrefix(a.Title, "Remove 12 threads?") || !strings.Contains(card, "job 0, job 1") || !strings.Contains(card, "job 10, job 11.") || strings.Contains(card, "more") {
 		t.Errorf("the card: %+v", a)
 	}
 	_, err := f.reg.Invoke(t.Context(), command.Context{}, "thread.remove", map[string]string{"thread": strings.Join(ids, ",")})
@@ -236,7 +240,7 @@ func TestUserCardNamesAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "The same call also adds the project r3, sets where new threads start to r2 and points its root at "
-	if a := q.take(); a == nil || !strings.Contains(a.Note, want) {
+	if a := q.take(); a == nil || !strings.Contains(a.Title+"\n"+a.Note, want) {
 		t.Errorf("the card of workspace.edit: %+v, want %q", a, want)
 	}
 	// A name that the card looks up has each character that the user would not see written out.

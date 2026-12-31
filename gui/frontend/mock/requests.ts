@@ -239,13 +239,14 @@ export class MockRequests {
     if (!thread && !page || page && call.answer === true) return undefined;
     if (page) {
       const q = question();
-      throw this.world.confirmNeeded(name, q.title, q.message, q.confirmLabel, q.bind);
+      throw this.world.confirmNeeded(name, q.title, q.message, q.confirmLabel, q.bind, q.detail);
     }
-    // userAsk: the card's own title and note (Command.CardQuestion), else the user's question split.
+    // userAsk: the card's own title and note (Command.CardQuestion), else the user's question and its
+    // detail, or one with no detail yet cut at its first "?".
     const asked = (): MockAsk => {
       const q = question();
       const own = card?.();
-      const [title, note] = own?.[0] ? own : splitQuestion(q.message);
+      const [title, note] = own?.[0] ? own : q.detail ? [q.message, q.detail] : splitQuestion(q.message);
       return {
         title, summary: title.replace(/\?$/, ""), command: "", note, allow: q.confirmLabel || "Allow", deny: DENY_LABEL, danger: q.tone === "", inThread: false,
         call: { command: name, args: { ...held, ...q.bind } },
@@ -559,7 +560,7 @@ export class MockRequests {
   }
 }
 
-/** asks_user.go splitQuestion: a question's first sentence, which the card has for its title, and the rest. */
+/** asks_user.go splitQuestion: a message's first sentence, the card's title, and the rest, for a question with no detail yet. */
 export function splitQuestion(msg: string): [string, string] {
   const i = msg.indexOf("? ");
   return i < 0 ? [msg, ""] : [msg.slice(0, i + 1), msg.slice(i + 2).trim()];

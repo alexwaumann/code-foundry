@@ -57,11 +57,11 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		ConfirmTone: ConfirmToneSuccess,
 		// A commit that Run refuses, or none from a page, is refused without a question.
 		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool { return checkHeadSHA(uctx, a) == nil },
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			if a.Bool("auto") {
-				return autoMergeConfirm(a)
+				return autoMergeConfirm(a), ""
 			}
-			return mergeConfirm(ctx, b, a)
+			return mergeConfirm(ctx, b, a), ""
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {

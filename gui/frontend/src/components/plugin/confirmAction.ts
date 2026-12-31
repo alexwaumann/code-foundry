@@ -1,4 +1,4 @@
-import { confirmButtonLabel } from "@/api/command";
+import { confirmButtonLabel, confirmWords } from "@/api/command";
 import { cancelled, declined, failed } from "@/api/pageFailure";
 import { onQuestionClose } from "@/stores/askedDialog";
 import { confirmShown, requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
@@ -29,11 +29,11 @@ async function confirm(pending: ConfirmRequest, signal: AbortSignal, id: string)
   return null;
 }
 
-type Question = { id: string; caller: string; title: string; message: string; label: string; tone: string };
+type Question = { id: string; caller: string; title: string; message: string; detail: string; label: string; tone: string };
 
 export function confirmAction(command: string, question: Question, signal: AbortSignal) {
   const pending: ConfirmRequest = {
-    guarded: true, caller: question.caller, title: question.title, message: question.message,
+    guarded: true, caller: question.caller, ...confirmWords(question.title, question.message, question.detail),
     command, confirmLabel: confirmButtonLabel(question.title, question.label),
     ...(question.tone === "success" || question.tone === "neutral" ? { tone: question.tone } : {}),
   };

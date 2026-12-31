@@ -171,10 +171,10 @@ function byCommand(world: World, name: string, args: Args, by: By, said: Upfront
       if (!(error instanceof ConfirmNeeded)) throw error;
       // A command may ask again about what it has done in part, which no action has an answer for.
       if (yes || error.command !== name || error.declined || Object.keys(error.args).length) {
-        throw pageReadFailed(`${error.command} asks the user first: ${error.message}`);
+        throw pageReadFailed(`${error.command} asks the user first: ${error.text().replaceAll("\n", " ")}`);
       }
       Object.assign(given, error.bind);
-      return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
+      return { question: { title: error.title, message: error.message, detail: error.detail, label: error.confirmLabel, tone: error.tone } };
     }
   };
 }
@@ -194,9 +194,9 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
     } catch (error) {
       if (!(error instanceof ConfirmNeeded)) throw error;
       if (yes || error.command !== command || error.declined || Object.keys(error.args).length) {
-        throw pageReadFailed(`${error.command} asks the user first: ${error.message}`);
+        throw pageReadFailed(`${error.command} asks the user first: ${error.text().replaceAll("\n", " ")}`);
       }
-      return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
+      return { question: { title: error.title, message: error.message, detail: error.detail, label: error.confirmLabel, tone: error.tone } };
     }
   };
 }

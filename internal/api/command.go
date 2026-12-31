@@ -205,7 +205,7 @@ func commandError(name string, err error) error {
 	case errors.As(err, &confirm):
 		out := connect.NewError(connect.CodeFailedPrecondition, err)
 		cr := &v1.ConfirmationRequired{
-			Command: confirm.Command, Message: confirm.Message, Title: confirm.Title, Args: confirm.Args, Bind: confirm.Bind,
+			Command: confirm.Command, Message: confirm.Message, Detail: confirm.Detail, Title: confirm.Title, Args: confirm.Args, Bind: confirm.Bind,
 			ConfirmLabel: confirm.Label, Tone: confirm.Tone,
 		}
 		if res := confirm.Declined; res != nil {

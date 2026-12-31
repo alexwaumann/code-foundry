@@ -590,15 +590,17 @@ export function unnamedQuestion(command: string, specs: ArgDef[], declared: Decl
 }
 
 /** unnamedConfirm: a Confirm command's own words to an unnamed caller, values that would draw lines quoted, then the call. */
-export function unnamedConfirm(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, message: string): string {
+export function unnamedConfirm(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, message: string, detail = ""): [message: string, detail: string] {
   let msg = message;
+  let under = detail;
   for (const s of specs) {
     const v = args.values[s.name];
     if (s.type === ArgType.BOOL || s.type === ArgType.INT || v === undefined || v === "") continue;
     const q = goQuote(v);
-    if (q.slice(1, -1) !== v) msg = msg.replaceAll(v, q);
+    if (q.slice(1, -1) !== v) [msg, under] = [msg.replaceAll(v, q), under.replaceAll(v, q)];
   }
-  msg += `\n${callLine(command, specs, declared, args)}`;
-  unnamedAskFits(command, msg);
-  return msg;
+  // The call goes under the question, with its text.
+  under = under ? `${under}\n${callLine(command, specs, declared, args)}` : callLine(command, specs, declared, args);
+  unnamedAskFits(command, `${msg}\n${under}`);
+  return [msg, under];
 }

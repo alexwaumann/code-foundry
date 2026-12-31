@@ -44,12 +44,12 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 		Confirm:        "Delete branch {branch} of project {project}?",
 		ConfirmLabel:   "Delete",
 		// The GUI passes the project's id: the question names it.
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			q := "Delete branch " + a.String("branch") + " of project " + r.projectNamer(ctx)(a.String("project"))
 			if a.Bool("remote") {
-				return q + ", and on origin?"
+				return q + ", and on origin?", ""
 			}
-			return q + "?"
+			return q + "?", ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id, err := resolveProjectRef(ctx, b, a.String("project"))
