@@ -55,7 +55,7 @@ func TestProjectCreateAndPublish(t *testing.T) {
 			wantErr:  "GraphQL: Name already exists on this account (createRepository)",
 			wantCall: "{r1 me REPOSITORY_VISIBILITY_PRIVATE}"},
 		{name: "delete a project in the projects directory", cmd: "project.delete", uctx: command.Context{ActiveProjectID: "r-made"},
-			wantMsg: "deleted r-made", wantCall: "{r-made}"},
+			wantMsg: "deleted r-made: its folder is in the Trash", wantCall: "{r-made}"},
 		{name: "delete is unavailable elsewhere", cmd: "project.delete", uctx: command.Context{ActiveProjectID: "r1"},
 			wantErr: "not in the projects directory"},
 		{name: "delete needs a project", cmd: "project.delete", wantErr: "missing --project (default: the active project; there is none)"},

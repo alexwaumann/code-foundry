@@ -8944,7 +8944,7 @@
       "category": "Project",
       "confirm": true,
       "asks": true,
-      "description": "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. Only projects there can be deleted; a repository on GitHub is not touched.",
+      "description": "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. Its worktrees stay where they are, and a repository on GitHub is not touched.",
       "args": [
         {
           "name": "project",

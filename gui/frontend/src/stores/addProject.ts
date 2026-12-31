@@ -109,7 +109,7 @@ async function askAboutCreated(seq: number, project: CreatedProject): Promise<vo
   }
   const confirmed = await requestConfirm({
     title: "Delete this local folder?",
-    message: `This permanently deletes the folder and everything in it. This cannot be undone.\n\n${project.path}`,
+    message: `The folder goes to the Trash with everything in it.\n\n${project.path}`,
     confirmLabel: "Delete folder",
     initialFocus: "cancel",
   });

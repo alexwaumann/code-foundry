@@ -166,8 +166,9 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			Page:  &PageAction{Changes: []string{"pr.get", "project.list", "worktree.list"}},
 			JSON:  NoJSON,
 			Title: "Delete Project",
-			Description: "Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. " +
-				"Only projects there can be deleted; a repository on GitHub is not touched.",
+			Description: "Stop tracking a project made by New Project and move its folder in ~/.code-foundry/projects to the Trash. " +
+				"Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. " +
+				"Its worktrees stay where they are, and a repository on GitHub is not touched.",
 			Category: "Project",
 			Args:     []ArgSpec{{Name: "project", Type: String, Required: true, Positional: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp}},
 			When:     func(c Context) bool { return hasProject(c) && deletable(c) },
@@ -177,20 +178,26 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				}
 				return ""
 			},
-			Confirm:      "Delete project {project} and its folder on disk? This cannot be undone.",
-			ConfirmLabel: "Delete",
+			Confirm:      deleteConfirm("{project}"),
+			ConfirmLabel: "Delete project",
 			// The GUI passes the id: the question names the project.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return "Delete project " + r.projectNamer(ctx)(a.String("project")) + " and its folder on disk? This cannot be undone."
+				return deleteConfirm(r.projectNamer(ctx)(a.String("project")))
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
+				name := r.projectNamer(ctx)(id)
 				if err := b.Delete(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "deleted " + id}, nil
+				return Result{Message: "deleted " + name + ": its folder is in the Trash"}, nil
 			},
 		},
 	)...)
+}
+
+// deleteConfirm is project.delete's question for the project called name.
+func deleteConfirm(name string) string {
+	return "Delete project " + name + " and its folder? The folder goes to the Trash with everything in it. GitHub is not touched."
 }

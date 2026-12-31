@@ -29,6 +29,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/trash"
 )
 
 // DefaultPublishTimeout bounds one `gh repo create`, push included.
@@ -108,8 +109,8 @@ type Service interface {
 	// Publish creates the project's GitHub repository, pushes, and returns the
 	// refreshed project.
 	Publish(ctx context.Context, opts PublishOptions) (project.Project, error)
-	// Delete unregisters a project directly inside the projects directory and removes
-	// its folder. ErrFailedPrecondition for any other project.
+	// Delete unregisters a project directly inside the projects directory and moves its
+	// folder to the Trash. ErrFailedPrecondition for any other project.
 	Delete(ctx context.Context, id string) error
 }
 
@@ -143,6 +144,9 @@ type Options struct {
 	// Repos makes a publish take turns with the other commands that write the
 	// repository's .git/config. Defaults to Locks of the store's own.
 	Repos *repolock.Locks
+	// Trash moves a deleted project's folder to the Trash and says where it went; trash.Move
+	// when nil, which a test may not use.
+	Trash func(path string) (string, error)
 	Log   *slog.Logger
 }
 
@@ -175,6 +179,9 @@ func New(opts Options) (*Store, error) {
 	}
 	if opts.Repos == nil {
 		opts.Repos = repolock.New()
+	}
+	if opts.Trash == nil {
+		opts.Trash = trash.Move
 	}
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.DiscardHandler)
@@ -343,8 +350,11 @@ func (s *Store) publish(ctx context.Context, r project.Project, slug string, vis
 
 // Delete implements Service. Only a project whose folder is directly inside the
 // projects directory (what Create makes) can be deleted; anything else, including a
-// project being published, is refused. The project is unregistered first, so a failed
-// removal leaves a folder but no project; nothing on GitHub is touched.
+// project being published, is refused. The folder goes to the Trash first, so that where
+// the Trash refuses it nothing is deleted and the project stays; then the project is
+// unregistered, and should that fail the folder comes back. Nothing on GitHub is touched,
+// and nothing outside the folder: the worktrees made for it stay where they are, and git
+// knows them again if the user puts the folder back.
 func (s *Store) Delete(ctx context.Context, id string) error {
 	r, ok := s.opts.Projects.Snapshot().Project(id)
 	if !ok {
@@ -361,14 +371,19 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	}
 	defer s.release(r.ID)
 	log := s.opts.Log.With("project", r.ID, "path", r.Path)
+	went, err := s.opts.Trash(r.Path)
+	if err != nil {
+		log.Warn("delete: the Trash refused the folder", "err", err)
+		return fmt.Errorf("%w: the folder of %s could not go to the Trash, so nothing was deleted: %w", ErrFailed, r.Name, err)
+	}
 	if err := s.opts.Projects.Unregister(ctx, r.ID); err != nil {
-		return fmt.Errorf("unregister %s: %w", r.Name, err)
+		if backErr := os.Rename(went, r.Path); backErr != nil {
+			log.Warn("delete: the folder stays in the Trash", "trash", went, "err", backErr)
+			return fmt.Errorf("unregister %s: %w; its folder is in the Trash at %s", r.Name, err, went)
+		}
+		return fmt.Errorf("unregister %s: %w; its folder is back", r.Name, err)
 	}
-	if err := os.RemoveAll(r.Path); err != nil {
-		log.Warn("delete: remove failed", "err", err)
-		return fmt.Errorf("%w: removed the project %s but not its folder: %w", ErrFailed, r.Name, err)
-	}
-	log.Info("project deleted")
+	log.Info("project deleted: its folder is in the Trash", "trash", went)
 	return nil
 }
 

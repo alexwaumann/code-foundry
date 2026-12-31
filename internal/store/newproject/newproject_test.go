@@ -528,9 +528,11 @@ func TestDelete(t *testing.T) {
 		err          error
 		errText      string
 		wantDir      bool // the folder still exists afterwards
+		inTrash      bool // and the Trash has it
+		trashErr     error
 		unregistered []string
 	}{
-		{name: "deletes a created project", id: "p", unregistered: []string{"p"},
+		{name: "deletes a created project", id: "p", unregistered: []string{"p"}, inTrash: true,
 			projects: func(t *testing.T) *fakeProjects {
 				return newFakeProjects(project.Project{ID: "p", Name: "demo", Path: mk(t, "demo"), Git: true})
 			}},
@@ -562,7 +564,12 @@ func TestDelete(t *testing.T) {
 				return newFakeProjects(project.Project{ID: "a", Name: "acme", Path: mk(t, "acme"), Git: true},
 					project.Project{ID: "f", Name: "far", Path: t.TempDir(), Git: true, Worktrees: []project.Worktree{{Path: filepath.Join(root, "acme", "wt")}}})
 			}},
-		{name: "unregister fails: the folder stays", id: "u", unregErr: errors.New("boom"), errText: "unregister demo: boom", wantDir: true,
+		{name: "the Trash refuses: nothing is deleted", id: "t", trashErr: errors.New("its volume has no Trash"), err: ErrFailed,
+			errText: "could not go to the Trash, so nothing was deleted: its volume has no Trash", wantDir: true,
+			projects: func(t *testing.T) *fakeProjects {
+				return newFakeProjects(project.Project{ID: "t", Name: "demo", Path: mk(t, "demo"), Git: true})
+			}},
+		{name: "unregister fails: the folder comes back", id: "u", unregErr: errors.New("boom"), errText: "unregister demo: boom; its folder is back", wantDir: true,
 			unregistered: []string{"u"},
 			projects: func(t *testing.T) *fakeProjects {
 				return newFakeProjects(project.Project{ID: "u", Name: "demo", Path: mk(t, "demo"), Git: true})
@@ -575,7 +582,14 @@ func TestDelete(t *testing.T) {
 			}
 			projects := tt.projects(t)
 			projects.unregErr = tt.unregErr
-			s, err := New(Options{Root: root, Projects: projects})
+			bin := t.TempDir()
+			s, err := New(Options{Root: root, Projects: projects, Trash: func(p string) (string, error) {
+				if tt.trashErr != nil {
+					return "", tt.trashErr
+				}
+				went := filepath.Join(bin, filepath.Base(p))
+				return went, os.Rename(p, went)
+			}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -596,6 +610,12 @@ func TestDelete(t *testing.T) {
 				_, statErr := os.Lstat(path)
 				if exists := statErr == nil; exists != tt.wantDir {
 					t.Errorf("folder exists = %t, want %t", exists, tt.wantDir)
+				}
+			}
+			if path != "" {
+				_, statErr := os.Lstat(filepath.Join(bin, filepath.Base(path)))
+				if inTrash := statErr == nil; inTrash != tt.inTrash {
+					t.Errorf("in the Trash = %t, want %t", inTrash, tt.inTrash)
 				}
 			}
 			if fmt.Sprint(projects.unregistered) != fmt.Sprint(tt.unregistered) {

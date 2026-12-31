@@ -105,6 +105,9 @@ type Options struct {
 	// Reads is given what the commands of the reads read, for a test that reads a resource as
 	// the user does with no command's flags in between (internal/daemon/daemontest).
 	Reads func(api.DataSource)
+	// Trash moves what the user deletes to the Trash, for a test: a Trash of its own. Nil is
+	// the user's (internal/trash), which a test may not use.
+	Trash func(path string) (string, error)
 }
 
 // Run starts the daemon and blocks until ctx is cancelled or the process receives
@@ -213,7 +216,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
-	st, err := openStores(ctx, log, p, children, loopbackURL(port), caps, pres, opts.GitHub)
+	st, err := openStores(ctx, log, p, children, loopbackURL(port), caps, pres, opts.GitHub, opts.Trash)
 	if err != nil {
 		return err
 	}

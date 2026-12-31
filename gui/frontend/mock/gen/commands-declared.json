@@ -1883,8 +1883,8 @@
     },
     "project.add": {},
     "project.delete": {
-      "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
-      "confirmLabel": "Delete",
+      "confirm": "Delete project {project} and its folder? The folder goes to the Trash with everything in it. GitHub is not touched.",
+      "confirmLabel": "Delete project",
       "speaksForUser": true,
       "computed": [
         "confirm",
