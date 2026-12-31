@@ -3369,10 +3369,16 @@
         "whyUnavailable"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
         "project": {
           "context": "project",
           "required": true,
           "id": "project"
+        },
+        "window": {
+          "internal": "window"
         }
       }
     },
@@ -3385,6 +3391,12 @@
         "whyUnavailable"
       ],
       "args": {
+        "dialog": {
+          "internal": "window"
+        },
+        "window": {
+          "internal": "window"
+        },
         "worktree": {
           "context": "worktree",
           "required": true

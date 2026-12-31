@@ -10,13 +10,15 @@ class NeedsConfirm extends Error {
     super(confirm.message);
   }
 }
+// This window's events stream, which an asked dialog answers from.
+vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand,
   confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
 const { invokeConfirmed } = await import("./commands");
-const { answerRemoveWorktree, useRemoveWorktreeStore } = await import("./removeWorktree");
+const { answerRemoveWorktree, openAskedRemoveWorktree, useRemoveWorktreeStore } = await import("./removeWorktree");
 
 const P = "/src/app";
 const W = "/wt/app/cf-a";
@@ -92,5 +94,61 @@ describe("worktree.delete's own dialog", () => {
     useConfirmStore.getState().pending?.resolve(false);
     useConfirmStore.setState({ pending: null });
     expect(await done).toBeNull();
+  });
+
+  it("delete-branch asks in the dialog too, which says the branch goes", async () => {
+    seed(0);
+    invokeCommand.mockRejectedValueOnce(first).mockResolvedValue(ok);
+    const done = invokeConfirmed("worktree.delete", { worktree: W, "delete-branch": "true" }, ctx);
+    await dialogOpen();
+    expect(useRemoveWorktreeStore.getState().pending).toMatchObject({ deleteBranch: true, force: false });
+    expect(useConfirmStore.getState().pending).toBeNull();
+    answerRemoveWorktree(true);
+    expect(await done).toEqual(ok);
+  });
+});
+
+describe("worktree.delete with ask", () => {
+  const asked = { id: "d1", window: "w1" };
+  const answers = () => invokeCommand.mock.calls.filter((c) => c[0] === "dialog.answered").map((c) => (c[2] as Record<string, string>).answer);
+
+  beforeEach(() => {
+    invokeCommand.mockReset();
+    invokeCommand.mockResolvedValue(ok);
+  });
+
+  it("Remove runs worktree.delete with the call's arguments and the dialog's, confirmed: that run answers the caller", async () => {
+    seed(0);
+    expect(openAskedRemoveWorktree({ projectId: "p1", path: W, deleteBranch: true }, asked)).toBe(true);
+    await dialogOpen();
+    answerRemoveWorktree(true);
+    await vi.waitFor(() => {
+      expect(invokeCommand).toHaveBeenCalledWith("worktree.delete", expect.anything(), { worktree: W, "delete-branch": "true", dialog: "d1", window: "w1" }, undefined, { confirmed: true });
+    });
+    expect(answers()).toEqual([]);
+  });
+
+  it("Cancel declines; a worktree the window does not have opens nothing", async () => {
+    seed(0);
+    expect(openAskedRemoveWorktree({ projectId: "p1", path: "/wt/app/gone" }, asked)).toBe(false);
+    expect(useRemoveWorktreeStore.getState().pending).toBeNull();
+    expect(openAskedRemoveWorktree({ projectId: "p1", path: W }, asked)).toBe(true);
+    await dialogOpen();
+    answerRemoveWorktree(false);
+    await vi.waitFor(() => {
+      expect(answers()).toEqual(["declined"]);
+    });
+    expect(invokeCommand.mock.calls.some((c) => c[0] === "worktree.delete")).toBe(false);
+  });
+
+  it("a refusal closes nothing more and tells the caller what the user saw", async () => {
+    seed(0);
+    invokeCommand.mockImplementation((name: string) => (name === "worktree.delete" ? Promise.reject(new Error("a thread is on it")) : Promise.resolve(ok)));
+    openAskedRemoveWorktree({ projectId: "p1", path: W }, asked);
+    await dialogOpen();
+    answerRemoveWorktree(true);
+    await vi.waitFor(() => {
+      expect(answers()).toEqual(["refused"]);
+    });
   });
 });

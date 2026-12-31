@@ -6,13 +6,19 @@
  * as the command's confirm presenter, so every caller (the project menu, the "Remove the N
  * that are clean" button, the palette) gets it; without a project, or when the dry run fails,
  * the generic confirm asks with the daemon's words.
+ *
+ * worktree.cleanup with ask opens it too (stores/views.ts), on the worktrees the call picked:
+ * the user's Remove runs worktree.cleanup with those, and that run answers the caller.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
+import { errorMessage } from "@/api/stream";
 import { previewCleanup, removedByCleanup, type CleanupRowView } from "@/api/project";
-import type { CommandSource } from "./commands";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
+import { invokeConfirmed, type CommandSource } from "./commands";
 import { registerConfirmPresenter, registerOwnDialog, requestConfirm, type ConfirmRequest } from "./confirm";
-import { getUiContext } from "./context";
+import { getUiContext, projectContext } from "./context";
+import { findWorktree, useProjectsStore } from "./projects";
 
 export const CLEANUP_COMMAND = "worktree.cleanup";
 
@@ -48,6 +54,57 @@ async function present(req: ConfirmRequest): Promise<boolean> {
     return requestConfirm(req);
   }
   return requestCleanupWorktrees(rows);
+}
+
+/**
+ * worktree.cleanup with ask: the dialog on the worktrees the call picked (the daemon's dry run
+ * found them), false when this window has none of them. Their rows come from the window's
+ * worktrees and take their kind from worktree.cleanable once it answers. Remove runs
+ * worktree.cleanup on those, which answers the caller; Cancel declines; a caller that goes
+ * closes the dialog.
+ */
+export function openAskedCleanup(project: string, picks: readonly string[], asked: AskedDialog | null): boolean {
+  const data = useProjectsStore.getState();
+  const rows = picks.flatMap((path): CleanupRowView[] => {
+    const w = findWorktree(data, project, path);
+    return w ? [{ path, branch: w.branch || path.slice(path.lastIndexOf("/") + 1), kind: "", baseRef: w.status.baseRef ?? "" }] : [];
+  });
+  if (rows.length === 0) return false;
+  let gone = false;
+  const unregister = onAskedClose(asked, () => {
+    gone = true;
+    answerCleanupWorktrees(false);
+  });
+  const done = requestCleanupWorktrees(rows);
+  const shown = useCleanupWorktreesStore.getState().pending;
+  void previewCleanup(project).then(
+    (preview) => {
+      // Still the dialog these rows opened: each takes its kind, as the window's own Clean up shows it.
+      const p = useCleanupWorktreesStore.getState().pending;
+      if (p !== shown || !p) return;
+      const byPath = new Map(preview.map((r) => [r.path, r]));
+      useCleanupWorktreesStore.setState({ pending: { ...p, rows: rows.map((r) => byPath.get(r.path) ?? r) } });
+    },
+    () => {},
+  );
+  void done.then(async (yes) => {
+    unregister();
+    if (gone) return;
+    if (!yes) {
+      answerAsked(asked, "declined");
+      return;
+    }
+    try {
+      const res = await invokeConfirmed(CLEANUP_COMMAND, { project, worktree: picks.join("\n"), ...askedArgs(asked) }, projectContext(project), undefined, { asked: true });
+      if (res === null) answerAsked(asked, "declined");
+      else toastCleanupResult(res.resultJson);
+    } catch (err) {
+      // The dialog has closed: the caller hears the refusal that the user saw.
+      notify({ level: "error", title: "Clean Up Worktrees failed", description: errorMessage(err) });
+      answerAsked(asked, "refused", errorMessage(err));
+    }
+  });
+  return true;
 }
 
 registerConfirmPresenter(CLEANUP_COMMAND, present);

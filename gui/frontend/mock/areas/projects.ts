@@ -7,6 +7,7 @@
  * ./projectGitOps.ts; workspaces in ./projectWorkspaces.ts; the stores' rules and words in
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
+import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
@@ -373,6 +374,18 @@ const deletablePath = (path: string) => path.slice(0, path.lastIndexOf("/")) ===
 
 // ---- commands -----------------------------------------------------------------------
 
+/** worktree.cleanup's --worktree: the picked worktrees, a path a line (pickedWorktrees). */
+function pickedWorktrees(a: Record<string, string>): string[] {
+  return (a.worktree ?? "").split("\n").map((p) => p.trim()).filter(Boolean);
+}
+
+/** picksGo: refuses a picked worktree that the cleanup would not remove (dry, its dry run). */
+function picksGo(dry: { removed: { worktree: { path?: string } }[] }, picked: readonly string[]): void {
+  for (const p of picked)
+    if (!dry.removed.some((r) => r.worktree.path === p))
+      throw new CommandError("invalid", `invalid argument: worktree: ${p} is not one that the cleanup removes now: worktree.list says why it stays, and worktree.delete removes it`);
+}
+
 function projectCommands(world: World): CommandEntry[] {
   const hasProject = (ctx: UiContext | undefined) => (ctx?.activeProjectId ?? "") !== "";
   const hasWorktree = (ctx: UiContext | undefined) => (ctx?.activeWorktreePath ?? "") !== "";
@@ -380,6 +393,32 @@ function projectCommands(world: World): CommandEntry[] {
   const git = (ctx: UiContext | undefined) => hasProject(ctx) && !notGit(world, ctx);
   const ctxProject = (ctx: UiContext | undefined) => world.projects.get(ctx?.activeProjectId ?? "");
   addProjectDialog(projectOut);
+  // worktree.delete with ask: the window's Remove Worktree dialog, on the worktree as its project has
+  // it and what the call says of its branch and holds (commands_project.go removableWorktree).
+  appDialog("worktree.delete", {
+    view: "worktree.delete", name: "the Remove Worktree dialog", shows: "worktree.list",
+    params: (_w, _c, a) => {
+      const path = a.worktree ?? "";
+      const project = [...world.projects.values()].find((p) => p.worktrees.some((w) => w.path === path));
+      if (!project) throw new CommandError("invalid", `invalid argument: worktree: ${path} is not a worktree of a registered project (code-foundry worktree list)`);
+      if (project.worktrees.some((w) => w.path === path && w.isMain))
+        throw new CommandError("invalid", `invalid argument: worktree: ${path} is the main checkout of ${project.name}, which worktree.delete does not remove: project.remove stops tracking the project`);
+      return { project: project.id, worktree: path, ...(a["delete-branch"] === "true" && { "delete-branch": "true" }), ...(a.force === "true" && { force: "true" }) };
+    },
+  });
+  // worktree.cleanup with ask: the window's Clean Up Worktrees dialog on the project, with the picks;
+  // with nothing that would go, no dialog (commands_worktree_cleanup.go).
+  appDialog("worktree.cleanup", {
+    view: "worktree.cleanup", name: "the Clean Up Worktrees dialog", shows: "worktree.list",
+    params: (_w, _c, a) => {
+      const dry = world.cleanupWorktreesMsg(a.project ?? "", "", true);
+      if (dry.removed.length === 0)
+        throw new CommandError("unavailable", `no worktree of ${name(dry.projectId)} would go now, so the Clean Up Worktrees dialog does not open: git.fetch, then ask again`, true, { why: "unavailable" });
+      const picked = pickedWorktrees(a);
+      picksGo(dry, picked);
+      return { project: dry.projectId, ...(picked.length > 0 && { worktree: picked.join("\n") }) };
+    },
+  });
   appDialog("project.publish", {
     view: "project.publish",
     name: "the publish dialog",
@@ -488,14 +527,31 @@ function projectCommands(world: World): CommandEntry[] {
       },
       run: async (_ctx, a) => {
         const dry = world.cleanupWorktreesMsg(a.project ?? "", "", true);
+        const picked = pickedWorktrees(a);
+        picksGo(dry, picked);
         const project = projectOf(world, dry.projectId);
         if (project.remotes.includes("origin")) {
           const main = project.worktrees.find((w) => w.isMain)?.path ?? project.path;
           gitOpResult(await fetchOp(world, main));
         }
-        const res = world.cleanupWorktreesMsg(a.project ?? "", "", false);
+        let res = world.cleanupWorktreesMsg(a.project ?? "", "", false);
+        const kept: string[] = [];
+        if (picked.length > 0) {
+          // Each picked one again, as the rule has it after the fetch: one that it keeps now stays.
+          const removed: typeof res.removed = [];
+          for (const path of picked) {
+            try {
+              removed.push(...world.cleanupWorktreesMsg(dry.projectId, path, false).removed);
+            } catch (err) {
+              if (!(err instanceof ConnectError) || err.code !== Code.FailedPrecondition) throw err;
+              kept.push(err.rawMessage);
+            }
+          }
+          res = { projectId: dry.projectId, removed };
+        }
         const names = res.removed.map((r) => r.worktree.branch || base(r.worktree.path ?? ""));
-        const message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${plural(names.length, "worktree")}: ${names.join(", ")}`;
+        let message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${plural(names.length, "worktree")}: ${names.join(", ")}`;
+        if (kept.length > 0) message += `; kept ${kept.join("; ")}`;
         return { message, resultJson: JSON.stringify({ projectId: res.projectId, removed: cleanedWorktrees(res) }) };
       },
     }),

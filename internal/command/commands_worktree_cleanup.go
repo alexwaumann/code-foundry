@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -75,12 +76,13 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		Description: "Fetch, then remove the project's worktrees whose work is in origin/<default>: " +
 			"made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), " +
 			"no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. " +
-			"Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted " +
-			"work is never cleaned up: remove it with worktree.delete.",
+			"Without --yes: lists what goes. With --worktree, only those of them go. Reports only what it removed. Branches are kept. " +
+			"A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
 		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Positional: true, Description: ProjectRefHelp},
+			{Name: "worktree", Type: Path, Repeatable: true, Description: "Only these of the worktrees that would go (repeat the flag for more); the others stay"},
 		},
 		When:           func(c Context) bool { return hasProject(c) && !notGit(c) },
 		WhyUnavailable: notGit.whyNotGit,
@@ -89,17 +91,46 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		// Without a dry run's list, the question names the project rather than its id.
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 			if res, err := cleanup(ctx, a, true); err == nil {
-				if p := cleanupPrompt(res); p != "" {
+				if p := cleanupPrompt(onlyPicked(res, pickedWorktrees(a))); p != "" {
 					return p
 				}
 			}
 			return strings.ReplaceAll(cleanupConfirm, "{project}", r.projectNamer(ctx)(a.String("project")))
+		},
+		// With ask: the window's Clean Up Worktrees dialog, as the project menu opens it, where the user
+		// picks which go. The dialog is the question, so its own run answers it yes. With nothing that
+		// would go there is nothing to ask, and no dialog opens.
+		Dialog: &AppDialog{
+			View: ViewWorktreeCleanup, Name: "the Clean Up Worktrees dialog", Shows: "worktree.list",
+			Params: func(ctx context.Context, _ Context, a Args) (map[string]string, error) {
+				dry, err := cleanup(ctx, a, true)
+				if err != nil {
+					return nil, err
+				}
+				if len(dry.GetRemoved()) == 0 {
+					return nil, Failed(pageapi.Errorf(pageapi.Unavailable,
+						"no worktree of %s would go now, so %s does not open: git.fetch, then ask again", r.projectNamer(ctx)(dry.GetProjectId()), "the Clean Up Worktrees dialog"))
+				}
+				picked := pickedWorktrees(a)
+				if err := picksGo(dry, picked); err != nil {
+					return nil, err
+				}
+				params := map[string]string{"project": dry.GetProjectId()}
+				if len(picked) > 0 {
+					params["worktree"] = strings.Join(picked, "\n")
+				}
+				return params, nil
+			},
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			// The dry run resolves the repository (name or id) and fails early for an
 			// unknown one, before anything is fetched.
 			dry, err := cleanup(ctx, a, true)
 			if err != nil {
+				return Result{}, err
+			}
+			picked := pickedWorktrees(a)
+			if err := picksGo(dry, picked); err != nil {
 				return Result{}, err
 			}
 			main, hasOrigin, err := fetchTarget(ctx, projectB, dry.GetProjectId())
@@ -113,13 +144,75 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 					return Result{}, err
 				}
 			}
-			res, err := cleanup(ctx, a, false)
-			if err != nil {
-				return Result{}, err
+			if len(picked) == 0 {
+				res, err := cleanup(ctx, a, false)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: cleanupMessage(res), JSON: worktreeCleanupOf(res)}, nil
 			}
-			return Result{Message: cleanupMessage(res), JSON: worktreeCleanupOf(res)}, nil
+			// Each picked one again, as the rule has it after the fetch: one that it keeps now stays,
+			// and the message says why.
+			res := &v1.CleanupWorktreesResponse{ProjectId: dry.GetProjectId()}
+			var kept []string
+			for _, path := range picked {
+				one, err := projectB.CleanupWorktrees(ctx, connect.NewRequest(&v1.CleanupWorktreesRequest{Project: dry.GetProjectId(), Path: path}))
+				if ce := (*connect.Error)(nil); errors.As(err, &ce) && ce.Code() == connect.CodeFailedPrecondition {
+					kept = append(kept, ce.Message())
+					continue
+				}
+				if err != nil {
+					return Result{}, err
+				}
+				res.Removed = append(res.Removed, one.Msg.GetRemoved()...)
+			}
+			msg := cleanupMessage(res)
+			if len(kept) > 0 {
+				msg += "; kept " + strings.Join(kept, "; ")
+			}
+			return Result{Message: msg, JSON: worktreeCleanupOf(res)}, nil
 		},
 	})...)...)
+}
+
+// ViewWorktreeCleanup is the ShowView of worktree.cleanup with ask: the Clean Up Worktrees dialog for
+// the "project", on the worktrees that the call picked ("worktree", a line each) when it did.
+const ViewWorktreeCleanup = "worktree.cleanup"
+
+// pickedWorktrees are the worktrees that worktree.cleanup's --worktree picks, in the order given: a
+// path is a line each, as the repeated flag sends them.
+func pickedWorktrees(a Args) []string {
+	var out []string
+	for p := range strings.SplitSeq(a.Path("worktree"), "\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// picksGo refuses a picked worktree that the cleanup would not remove (dry, its dry run).
+func picksGo(dry *v1.CleanupWorktreesResponse, picked []string) error {
+	for _, p := range picked {
+		if !slices.ContainsFunc(dry.GetRemoved(), func(r *v1.RemovedWorktree) bool { return r.GetWorktree().GetPath() == p }) {
+			return InvalidArg("worktree", "%s is not one that the cleanup removes now: worktree.list says why it stays, and worktree.delete removes it", p)
+		}
+	}
+	return nil
+}
+
+// onlyPicked is the dry run res with only the picked worktrees, all of them without picks.
+func onlyPicked(res *v1.CleanupWorktreesResponse, picked []string) *v1.CleanupWorktreesResponse {
+	if len(picked) == 0 {
+		return res
+	}
+	out := &v1.CleanupWorktreesResponse{ProjectId: res.GetProjectId()}
+	for _, r := range res.GetRemoved() {
+		if slices.Contains(picked, r.GetWorktree().GetPath()) {
+			out.Removed = append(out.Removed, r)
+		}
+	}
+	return out
 }
 
 // fetchTarget returns the main worktree of the repository with id and whether it has

@@ -18125,7 +18125,8 @@
       "kind": "action",
       "category": "Project",
       "confirm": true,
-      "description": "Fetch, then remove the project's worktrees whose work is in origin/\u003cdefault\u003e: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
+      "dialog": true,
+      "description": "Fetch, then remove the project's worktrees whose work is in origin/\u003cdefault\u003e: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. With --worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
       "args": [
         {
           "name": "project",
@@ -18133,6 +18134,13 @@
           "description": "Project id, name, or a path inside it",
           "required": true,
           "positional": true,
+          "values": []
+        },
+        {
+          "name": "worktree",
+          "type": "path",
+          "description": "Only these of the worktrees that would go (repeat the flag for more); the others stay",
+          "repeatable": true,
           "values": []
         }
       ],
@@ -18152,6 +18160,7 @@
       "kind": "action",
       "category": "Project",
       "confirm": true,
+      "dialog": true,
       "description": "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
       "args": [
         {

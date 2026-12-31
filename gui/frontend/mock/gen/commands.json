@@ -4808,7 +4808,7 @@
     {
       "name": "worktree.cleanup",
       "title": "Clean Up Merged Worktrees",
-      "description": "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
+      "description": "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. With --worktree, only those of them go. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
       "category": "Project",
       "args": [
         {
@@ -4818,9 +4818,28 @@
           "positional": true,
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Only these of the worktrees that would go (repeat the flag for more); the others stay",
+          "repeatable": true
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "requiresConfirmation": true
+      "requiresConfirmation": true,
+      "dialog": true
     },
     {
       "name": "git.branch.delete",
@@ -5203,9 +5222,22 @@
           "name": "force",
           "type": "ARG_TYPE_BOOL",
           "description": "Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with --delete-branch, delete an unmerged branch too"
+        },
+        {
+          "name": "dialog",
+          "type": "ARG_TYPE_STRING",
+          "description": "The app's dialog that runs it: the ShowView's id",
+          "internal": true
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window that shows that dialog: its events stream's client id",
+          "internal": true
         }
       ],
-      "requiresConfirmation": true
+      "requiresConfirmation": true,
+      "dialog": true
     },
     {
       "name": "project.rename",

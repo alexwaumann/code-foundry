@@ -10,10 +10,18 @@
  * uncommitted work. A yes in this dialog while it showed the loss answers that too (the
  * user saw what goes); otherwise (the files appeared after it opened) the dialog opens
  * again, now with the warning.
+ *
+ * worktree.delete with ask opens it too (stores/views.ts), on what the call gave: the user's
+ * Remove runs worktree.delete, and that run answers the caller (stores/askedDialog).
  */
 import { create } from "zustand";
 import { uncommittedCount } from "@/lib/leftovers";
+import { notify } from "@/lib/notify";
+import { errorMessage } from "@/api/stream";
+import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
+import { invokeConfirmed } from "./commands";
 import { registerConfirmPresenter, registerOwnDialog, registerSecondStagePresenter, requestConfirm, type ConfirmRequest } from "./confirm";
+import { getUiContext } from "./context";
 import { useProjectsStore } from "./projects";
 
 export const REMOVE_WORKTREE_COMMAND = "worktree.delete";
@@ -21,6 +29,10 @@ export const REMOVE_WORKTREE_COMMAND = "worktree.delete";
 export interface RemoveWorktreeRequest {
   projectId: string;
   path: string;
+  /** A call's delete-branch: its branch goes too, when merged (with force, always). */
+  deleteBranch?: boolean;
+  /** A call's force: removed while something holds it. */
+  force?: boolean;
 }
 
 interface RemoveWorktreeState {
@@ -71,10 +83,8 @@ function targetOf(req: ConfirmRequest): RemoveWorktreeRequest | null {
 function present(req: ConfirmRequest): Promise<boolean> {
   // A new removal: nothing accepted before it carries over.
   accepted.delete(req.args?.worktree ?? "");
-  // delete-branch and force change what goes: the daemon's own words say it.
-  if (req.args?.["delete-branch"] === "true" || req.args?.force === "true") return requestConfirm(req);
   const t = targetOf(req);
-  return t ? requestRemoveWorktree(t) : requestConfirm(req);
+  return t ? requestRemoveWorktree({ ...t, deleteBranch: req.args?.["delete-branch"] === "true", force: req.args?.force === "true" }) : requestConfirm(req);
 }
 
 function presentSecond(req: ConfirmRequest): Promise<boolean> {
@@ -82,6 +92,39 @@ function presentSecond(req: ConfirmRequest): Promise<boolean> {
   if (!t) return requestConfirm(req);
   if (accepted.delete(t.path)) return Promise.resolve(true);
   return requestRemoveWorktree(t).finally(() => accepted.delete(t.path));
+}
+
+/**
+ * worktree.delete with ask: the dialog on the worktree the call named, false for one this window
+ * does not have. Remove runs worktree.delete with the call's arguments, which answers the caller;
+ * Cancel declines; a caller that goes closes the dialog.
+ */
+export function openAskedRemoveWorktree(req: RemoveWorktreeRequest, asked: AskedDialog | null): boolean {
+  if (!worktreeOf(req.projectId, req.path)) return false;
+  let gone = false;
+  const unregister = onAskedClose(asked, () => {
+    gone = true;
+    answerRemoveWorktree(false);
+  });
+  void requestRemoveWorktree(req).then(async (yes) => {
+    unregister();
+    if (gone) return;
+    if (!yes) {
+      answerAsked(asked, "declined");
+      return;
+    }
+    const args = { worktree: req.path, ...(req.deleteBranch && { "delete-branch": "true" }), ...(req.force && { force: "true" }), ...askedArgs(asked) };
+    try {
+      // The dialog was the question, so the first invoke goes confirmed; uncommitted work asks again
+      // unless this dialog showed it (presentSecond). A no there is the user's no.
+      if ((await invokeConfirmed(REMOVE_WORKTREE_COMMAND, args, getUiContext(), undefined, { asked: true })) === null) answerAsked(asked, "declined");
+    } catch (err) {
+      // The dialog has closed: the caller hears the refusal that the user saw.
+      notify({ level: "error", title: "Remove Worktree failed", description: errorMessage(err) });
+      answerAsked(asked, "refused", errorMessage(err));
+    }
+  });
+  return true;
 }
 
 registerConfirmPresenter(REMOVE_WORKTREE_COMMAND, present);

@@ -110,6 +110,8 @@ describe("showView", () => {
     ["thread.move", { thread: "s-nowhere" }, "the window does not list that thread yet"],
     ["thread.snooze", { thread: "" }, "the call named no thread to snooze"],
     ["space.remove", { space: "sp-nowhere" }, "the window does not have that space yet"],
+    ["worktree.delete", { project: "r-nowhere", worktree: "/w/nowhere" }, "the window does not have that worktree yet"],
+    ["worktree.cleanup", { project: "r-nowhere", worktree: "/w/nowhere" }, "the window does not have those worktrees yet"],
     ["project.publish", { project: "r-nowhere" }, "the window does not list that project yet"],
     ["action.edit", { project: "r1" }, "the call named no project or action for the editor"],
     ["pr.merge", { repo: "o/r" }, "the call named no pull request"],
