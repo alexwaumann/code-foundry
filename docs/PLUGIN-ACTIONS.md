@@ -436,7 +436,8 @@ Where things are and what is focused.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `dialog.show` | **title**, text, buttons (several) | Ask the user a question in a dialog of the app, and get the button. For plugins. A form is a dialog that the plugin draws itself. | **new** |
+| `dialog.show` | **title**, text, **buttons** (one to three) | Ask the user a question in the app's own dialog, and get the button that they pressed, or `closed`. It waits for a window, and behind other dialogs, as long as the user takes. For a plugin's backend and its own pages. A form is a dialog that the plugin draws itself. | **new** |
+| `picker.show` | **title**, **items** (several) | Have the user pick one of the plugin's things in the app's picker, and get the pick, or nothing. A pick answers a click: with no window open, or the palette open already, it is refused. For plugins. Not built yet. | **new** |
 
 ### request
 
@@ -598,7 +599,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 | Change | Size | Needed for |
 | --- | --- | --- |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
-| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is not built | large | plugins |
+| One queue of requests to the user, for ⚿, answered in the app or in the user's own terminal. Done: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is no request, since only the app's window draws it: its questions wait in a line of their own, which the daemon hands to the window in front one at a time (PLUGIN-VIEWS.md, section 7) | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
 

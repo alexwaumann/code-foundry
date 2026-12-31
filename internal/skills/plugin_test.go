@@ -18,7 +18,7 @@ var pluginSkillFiles = []string{
 	"code-foundry-plugin/SKILL.md",
 	"code-foundry-plugin/reference/manifest.md", "code-foundry-plugin/reference/operations.md", "code-foundry-plugin/reference/protocol.md",
 	"code-foundry-plugin/reference/pages.md", "code-foundry-plugin/reference/reads.md", "code-foundry-plugin/reference/threads.md", "code-foundry-plugin/reference/navigation.md", "code-foundry-plugin/reference/files.md", "code-foundry-plugin/reference/own-data.md", "code-foundry-plugin/reference/views.md", "code-foundry-plugin/reference/network.md", "code-foundry-plugin/reference/git.md", "code-foundry-plugin/reference/app.md", "code-foundry-plugin/reference/host-api.md",
-	"code-foundry-plugin/reference/wakes.md", "code-foundry-plugin/reference/owned.md", "code-foundry-plugin/reference/icons.md",
+	"code-foundry-plugin/reference/wakes.md", "code-foundry-plugin/reference/owned.md", "code-foundry-plugin/reference/questions.md", "code-foundry-plugin/reference/icons.md",
 	"code-foundry-plugin/reference/testing.md", "code-foundry-plugin/reference/publishing.md",
 	"code-foundry-plugin/reference/cli.md", "code-foundry-plugin/reference/host-commands.md",
 	"code-foundry-plugin/reference/host-commands-thread-view.md",

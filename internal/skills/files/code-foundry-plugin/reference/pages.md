@@ -338,56 +338,10 @@ app. Keep React external so your code and the SDK use the same React runtime.
 For releases package the manifest and public assets. Keep `node_modules` outside
 the release directory.
 
-## Window dialogs
+## Dialogs
 
-Use the dialogs API on `cfView` (or the React SDK view) for a window-wide
-confirmation or composer. The user sees the caller, and the host manages
-focus, keyboard input and dictation. Keep pickers anchored in the page with
-`@cf/ui` Popover and Command. A document-local dialog stays inside its pane.
-
-Call `dialogs.open(spec, initial)` directly
-from a click, key or tab menu action. Pass `{ signal }` as the third
-argument if the subject can change. The first continuation of a successful
-answer can immediately start one operation. Check the result and
-recheck the target. The usual host confirmations still apply.
-
-```js
-const dialogs = cfView.dialogs
-if (dialogs) {
-  rename.onclick = async () => {
-    const result = await dialogs.open({
-      id: "rename", kind: "compose", title: "Rename item", confirm: "Rename",
-      placeholder: "New name", draftContext: item.id
-    }, { text: item.name })
-    if (result.ok) updateName(result.data.text)
-    // Cancel or Escape, or the page went away: not an error.
-    else if (result.code !== "declined" && result.code !== "cancelled") showError(result.error)
-  }
-}
-```
-
-Use plain text. Supply a title (80 characters), confirm label (40),
-optional subject, description and note. Both `confirm` and `compose`
-accept up to five choices with distinct IDs, labels and optional hints,
-confirm labels, disabled flags and a neutral, success or danger tone.
-Use `checkbox` for a single independent option. The result returns
-`choice`, `checked` and `text`. Compose supports Markdown preview
-(`markdown: true`) and text up to 65,536 characters. Set `optionalText`
-on a choice to permit a blank response.
-
-Cancel and Escape answer `declined`. `cancelled` is for a dialog that went
-with its page or `signal`. Neither is an error to show, and neither has the text.
-
-With `draftContext`, which needs an `id` (the draft's name in the page), the host keeps edits in the tab when the dialog closes, also
-over a restart of the plugin or of Code Foundry's daemon.
-The answer then has `draftSaved: true`, so the page can offer to resume.
-The user can discard the draft: `declined` with `discarded: true`. Drop any
-copy that the page kept.
-Changing the context requires acknowledgement. For a retry after a failed
-operation supply the previous value and `initialContext`. A confirmed
-dialog releases its draft, so retain the submitted text until success.
-A hidden or detached view loses its prompt. Captures and artifacts cannot
-open one. `dialogs` is there only in an installed plugin's page.
+A form or a confirmation of the page's own is a `Dialog` of `@cf/ui` (the code-foundry-pages skill),
+and a question in the app's own dialog is `dialog.show` (`questions.md`). `cfView.dialogs` is gone.
 
 ## Pair a packaged frontend with a Go backend
 

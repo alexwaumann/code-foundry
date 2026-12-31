@@ -45,8 +45,8 @@ interface PanelComposerTestIds {
 }
 
 /**
- * The composer in the pull request's Ask dialog (ThreadDialog) and a page's window prompt (WindowPrompt): a
- * label, a textarea of 3 rows growing to 6, then a hint, a quiet Cancel and the submit button.
+ * The composer in the pull request's Ask dialog (ThreadDialog): a label, a textarea of 3 rows
+ * growing to 6, then a hint, a quiet Cancel and the submit button.
  *
  * Keys (composerKeyAction): `submitKey` "enter" sends on Enter, "cmd-enter" only on
  * cmd+Enter; Escape cancels unless `locked`. Both are kept from the panel's keys.

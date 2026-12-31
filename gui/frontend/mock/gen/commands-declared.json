@@ -390,6 +390,17 @@
         }
       }
     },
+    "dialog.show": {
+      "noKeybinding": true,
+      "args": {
+        "buttons": {
+          "required": true
+        },
+        "title": {
+          "required": true
+        }
+      }
+    },
     "dictation.allow": {
       "internal": "window",
       "computed": [

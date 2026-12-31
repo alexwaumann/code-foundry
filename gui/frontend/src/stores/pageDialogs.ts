@@ -6,6 +6,7 @@
  * it. In the order they opened: the last is on top.
  */
 import { create } from "zustand";
+import { registerOwnDialog } from "./confirm";
 
 /** Why the app asks the page to close its dialog: the page may keep it open (unsaved text). */
 export type PageDialogCloseReason = "escape" | "outside";
@@ -32,6 +33,9 @@ interface PageDialogsState {
 }
 
 export const usePageDialogsStore = create<PageDialogsState>()(() => ({ list: [] }));
+
+// A plugin's question (dialog.show) never comes over the user's work in one: it waits for it to close.
+registerOwnDialog(usePageDialogsStore, (s) => s.list.length > 0, { questionsOnly: true });
 
 /** The most a page may have open at once: a dialog, one opened from it, and one more (pageview_darwin.m). */
 export const MAX_PAGE_DIALOGS = 3;

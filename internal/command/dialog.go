@@ -66,6 +66,12 @@ type DialogCaller struct {
 	// Still checks again, as the user answers, that the page is the one that asked: its trust,
 	// its document or mounted version and its thread. It reads them then.
 	Still func() error
+	// Plugin is the plugin that asks, by its id, from its backend or one of its pages: "" for
+	// another caller. A plugin has one question open at a time (dialog.show).
+	Plugin string
+	// Backend: the plugin's backend asks, not one of its pages, which only a click lets ask. A
+	// question it asks just after the user closed its last is refused (closedQuiet).
+	Backend bool
 }
 
 // said is what the app tells the user when the caller's dialog closes because the caller went
@@ -109,6 +115,18 @@ func NamedDialogCaller(ctx context.Context, name string) context.Context {
 	return WithDialogCaller(ctx, c)
 }
 
+// PluginDialogCaller is ctx for a call of the plugin id, shown as name where it is "" so far, from
+// its backend or not. Its backend's question closes when stopped does; a page's goes with the page
+// (WithDialogCaller).
+func PluginDialogCaller(ctx context.Context, id, name string, stopped <-chan struct{}, backend bool) context.Context {
+	c := dialogCallerOf(ctx)
+	c.Plugin, c.Name, c.Backend = id, cmp.Or(c.Name, name), backend
+	if c.Gone == nil {
+		c.Gone = stopped
+	}
+	return WithDialogCaller(ctx, c)
+}
+
 func dialogCallerOf(ctx context.Context) DialogCaller {
 	c, _ := ctx.Value(dialogCallerKey{}).(DialogCaller)
 	return c
@@ -129,6 +147,9 @@ type AppDialogs struct {
 	// Work is how long a caller waits for the work that the user started in a dialog before it
 	// hears that the work goes on (pageapi.Running). Zero: the command's own (dialogWork).
 	Work time.Duration
+	// Questions are the plugins' questions (dialog.show), which dialog.answered answers too.
+	// Nil: a plugin's question is unavailable.
+	Questions *Questions
 }
 
 // DialogAnswer is how a dialog ended, in its window's answer: the result of the run of its
@@ -588,7 +609,8 @@ func (r *Registry) dialogAnswered() Command {
 		NoPalette:    true,
 		NoKeybinding: true,
 		Title:        "Answer the App's Dialog",
-		Description: "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, " +
+		Description: "The window's answer to the dialog that a call with ask had it show, or to a plugin's question (dialog.show), which is done with the id of the button that the user pressed, or declined: " +
+			"the user closed it (declined; with a value, " +
 			"the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), " +
 			"started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). " +
 			"busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
@@ -601,11 +623,16 @@ func (r *Registry) dialogAnswered() Command {
 			{Name: "value", Type: String, Description: "With done: what the dialog made, as its command takes it; with declined: why the window could not show the dialog; with refused: the refusal the user saw"},
 		},
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
+			id, window := a.String("dialog"), a.String("window")
+			if q := r.appDialogs().Questions; q != nil {
+				if ok, err := q.answered(id, window, a.String("answer"), a.String("value")); ok {
+					return Result{}, err
+				}
+			}
 			waits := r.appDialogs().Waits
 			if waits == nil {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, DialogWords.Err(windowdialog.ErrNotAsked))
 			}
-			id, window := a.String("dialog"), a.String("window")
 			of, in, open := waits.Of(id)
 			if !open || in != window {
 				return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w: its caller stopped waiting", DialogWords.Err(windowdialog.ErrNotAsked)))

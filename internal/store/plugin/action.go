@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"maps"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -347,7 +348,7 @@ func CommandArg(name string) string {
 // commandArgs are an action's arguments as the registry takes them. What the declaration
 // leaves out when it has no value is left to the command. A list of strings is a repeatable
 // argument, given once for each (a value on two lines would be two); an object's members are
-// arguments of their own (CommandArg).
+// arguments of their own (CommandArg); a list of objects is one argument, its JSON.
 func commandArgs(args any) (map[string]string, error) {
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -375,6 +376,16 @@ func commandArg(out map[string]string, name string, v any, nested bool) error {
 	case string, json.Number, bool:
 		out[name] = fmt.Sprint(v)
 	case []any:
+		if slices.ContainsFunc(v, func(item any) bool { _, ok := item.(map[string]any); return ok }) && nested {
+			// A list of objects is an Object arg (command.ArgSpec.Shape), which the command
+			// takes as JSON: the page's own, which checkArg held to the declared shape.
+			raw, err := json.Marshal(v)
+			if err != nil {
+				return err
+			}
+			out[name] = string(raw)
+			return nil
+		}
 		values := make([]string, len(v))
 		for i, item := range v {
 			s, ok := item.(string)
@@ -423,6 +434,8 @@ type actionCaller struct {
 	// inDialog: the plugin hands the command's question to the user (confirm "ask"), which a
 	// command with a dialog of its own asks there (command.InDialog).
 	inDialog bool
+	// backend: the plugin's backend asks (host/invoke), not one of its pages.
+	backend bool
 	// reask: a yes that no longer covers what the command would ask now is a new question, and
 	// not the command's refusal. Only the page acts of CommandService.Invoke ask again; the
 	// window's older ways of a page's act take the refusal.
@@ -435,9 +448,9 @@ type PageAction struct {
 	step actionStep
 	by   actionCaller
 	log  *slog.Logger
-	// limit bounds one run (Manager.callLimit), 0 for none: a call with ask or pick waits for the
-	// user in the app's dialog as long as they take, and the dialog bounds the work after their
-	// answer (command.dialogWork). The user's answer to a question has its own time.
+	// limit bounds one run (Manager.callLimit), 0 for none: a call with ask or pick, or one that
+	// waits for the user (pageapi.Operation.WaitsForUser), waits in the app's dialog as long as
+	// they take, and the dialog bounds the work after their answer (command.dialogWork). The user's answer to a question has its own time.
 	limit time.Duration
 }
 
@@ -482,7 +495,7 @@ func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (
 		return nil, err
 	}
 	a.by, a.log = by, log
-	if !by.ask && !by.pick {
+	if !by.ask && !by.pick && !op.WaitsForUser() {
 		a.limit = m.callLimit(op)
 	}
 	return a, nil

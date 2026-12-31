@@ -2,7 +2,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/component
 import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { FileNotShownSchema, PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
@@ -349,11 +349,6 @@ describe("a plugin's intents", () => {
 });
 
 describe("custom plugin pages", () => {
-  // A window dialog is lazy (PluginPageBody's WindowPrompt). Imported here, its module is
-  // loaded before a test asks for one, which then shows at once instead of after the import.
-  beforeAll(async () => {
-    await import("./WindowPrompt");
-  });
   const messages: Record<string, unknown>[] = [];
   const html = "<p>Custom content</p>";
   const update = (version: number, document = html) => pageAt(version, { html: document, model: { data: "</script>" } });
@@ -918,61 +913,6 @@ describe("custom plugin pages", () => {
     expect(await unheld).toEqual(new Set([tab.id]));
   });
 
-  it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {
-    enable();
-    await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
-      bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
-    await send(pageAt(2, page));
-    const doc = mount();
-    receive(doc, { type: "cf:view:ready" });
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    // What one click allows ends 2 s after an action, and a page that answers no ping is given up
-    // after 9 s: neither is what this is about.
-    const now = performance.now();
-    const clock = vi.spyOn(performance, "now").mockReturnValue(now);
-    onTestFinished(() => { clock.mockRestore(); });
-    // By the call, since the app's ping can come after any answer.
-    const answer = (id: number) => messages.map(m => m.data as { type: string; id: number; result: unknown } | undefined)
-      .find(data => data?.type === "cf:view:response" && data.id === id)?.result;
-    const dialog = { type: "cf:view:dialog", version: 2, command: "pin",
-      args: { spec: { kind: "confirm", title: "Pin this thread?", confirm: "Pin" }, initial: {} } };
-    receive(doc, { ...dialog, id: 1 });
-    expect(answer(1)).toMatchObject({ ok: false });
-    receive(doc, { ...dialog, id: 2, version: 1 }, true);
-    expect(answer(2)).toMatchObject({ ok: false });
-    receive(doc, { ...dialog, id: 3 }, true);
-    const prompt = await screen.findByTestId("plugin-window-dialog");
-    expect(prompt.textContent).toContain("Pin this thread?");
-    expect(prompt.dataset.theme).toMatch(/^github-(light|dark)$/);
-    expect(prompt.style.getPropertyValue("--cf-surface")).toBeTruthy();
-    const confirm = within(prompt).getByRole("button", { name: "Pin" });
-    expect(confirm.hasAttribute("disabled")).toBe(true);
-    await waitFor(() => { expect(confirm.hasAttribute("disabled")).toBe(false); });
-    fireEvent.click(confirm);
-    await waitFor(() => { expect(answer(3)).toMatchObject({ ok: true }); });
-    const api = pageCall;
-    api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
-    const invoke = { type: "cf:view:invoke", version: 2, command: "thread.pin", args: { pinned: true } };
-    receive(doc, { ...invoke, id: 4 });
-    receive(doc, { ...invoke, id: 5 });
-    expect(api).toHaveBeenCalledTimes(2);
-    await tick();
-    receive(doc, { ...dialog, id: 6 }, true);
-    await screen.findByTestId("plugin-window-dialog");
-    receive(doc, { type: "cf:view:cancelInvoke", id: 6 });
-    expect(screen.queryByTestId("plugin-window-dialog")).toBeNull();
-    // The user's no ends what the click allowed, the page's own cancel does not.
-    receive(doc, { ...dialog, id: 7 });
-    fireEvent.click(within(await screen.findByTestId("plugin-window-dialog")).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => { expect(answer(7)).toMatchObject({ code: "declined" }); });
-    await tick();
-    receive(doc, { ...invoke, id: 8 });
-    expect(answer(8)).toMatchObject({ code: "gesture" });
-    expect(api).toHaveBeenCalledTimes(2);
-  });
-
   it("runs several actions from one click, together and one after another, and none of a hidden page", async () => {
     enable();
     await openDemo();
@@ -1212,31 +1152,6 @@ describe("custom plugin pages", () => {
     expect(screen.getByText("Original list")).toBeTruthy();
     unmount();
     useSettingsStore.setState({ snapshot: null });
-  });
-
-  it("keeps a dialog's draft over a new run of its plugin", async () => {
-    vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
-    enable();
-    await openDemo();
-    const dialog = { type: "cf:view:dialog", command: "dialogs.open",
-      args: { spec: { id: "review", kind: "compose", title: "Review", confirm: "Submit", draftContext: "PR #42" }, initial: {} } };
-    const box = async () => await screen.findByRole<HTMLTextAreaElement>("textbox");
-    const review = async (run: string, id: number) => {
-      await send(pageOfRun(run, 1));
-      receive(mount(), { type: "cf:view:ready" });
-      await tick();
-      receive(mount(), { ...dialog, id, version: 1 }, true);
-      return box();
-    };
-    const text = await review("1", 1);
-    expect(text.value).toBe("");
-    fireEvent.change(text, { target: { value: "Half a review" } });
-    const old = mount();
-    // A restart of the plugin alone: the stream stays, and the page is of another run.
-    await send(state("plugin-down", "crashed"), state("live"));
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect((await review("2", 2)).value).toBe("Half a review");
-    expect(mount()).not.toBe(old);
   });
 
   it("shows Details on hosts without a dedicated view", async () => {

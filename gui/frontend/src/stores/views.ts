@@ -28,6 +28,7 @@ import { openAddProject, useAddProjectStore, type AddProjectTab } from "./addPro
 import { openNewWorkspaceDialog, useNewWorkspaceDialogStore } from "./workspaceActions";
 import { openActionEditor, useActionDialogStore, type GivenAction } from "./actionDialog";
 import { closeAsked, openAsked } from "./askedDialog";
+import { showQuestion } from "./pluginQuestion";
 import { openPrThreadDialog, prThreadIntent, usePrThreadDialogStore } from "./prThreadDialog";
 import { givenVisibility, openPublishDialog, usePublishDialogStore } from "./publish";
 import { ACTION_ICONS } from "@/api/actions";
@@ -298,8 +299,12 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return true;
     }
     case "dialog.close":
-      // The caller of an ask went before the user answered: its dialog closes.
+      // The caller of an ask or a question went before the user answered: its dialog closes.
       closeAsked(params);
+      return true;
+    case "dialog.show":
+      // A plugin's question, which this window shows when the daemon names it.
+      showQuestion(params);
       return true;
     case "thread.move": {
       // thread.move with ask: the move picker under that thread's crumb (the window selects it),

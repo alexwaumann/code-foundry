@@ -27,7 +27,7 @@ export interface FileTarget { path: string; line?: number; endLine?: number; wor
 export interface Served {
   model: object;
   location: object;
-  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "diff.file a.ts 2". A name that is not here is refused. For an action: why it is refused, as text. "dialogs.open": what the user wrote in the dialog, which is otherwise declined. */
+  /** The data of a read or a watch by its name, or by its name with the path and the etag it is asked for: "diff.file a.ts 2". A name that is not here is refused. For an action: why it is refused, as text. */
   answers: Record<string, unknown>;
 }
 
@@ -135,10 +135,6 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
         // A command that `holdInvokes` named answers once the test lets it.
         if (self.held.includes(command)) self.release = answer;
         else answer();
-      }
-      if (data.type === "cf:view:dialog") {
-        const wrote = served?.answers["dialogs.open"];
-        port.postMessage({ type: "cf:view:response", id, result: wrote ? { ...ok, data: wrote } : { ok: false, error: "The user closed the dialog", code: "declined" } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {

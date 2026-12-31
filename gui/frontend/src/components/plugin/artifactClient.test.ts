@@ -126,21 +126,3 @@ it("answers a credential's request with what fetch answers", async () => {
   await expect(sdk.credentials?.fetch("tracker", "not a url")).resolves.toMatchObject({ ok: false, code: "invalid" });
   await expect(sdk.credentials?.configure("tracker", { origin: 5 } as never)).resolves.toMatchObject({ ok: false, code: "invalid" });
 });
-
-it("opens dialogs only for plugins, and an action can follow one", async () => {
-  expect(load(true).sdk.dialogs).toBeUndefined();
-  const { sdk, post, receive } = load(false);
-  if (!sdk.dialogs) throw new Error("Missing dialog client");
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, commands: ["pr.revert"], scheme: "light" });
-  const spec = { kind: "confirm", title: "Sync", confirm: "Continue" } as const;
-  const answer = sdk.dialogs.open(spec);
-  expect(post).toHaveBeenCalledWith({ type: "cf:view:dialog", id: 1, version: 1, command: "dialogs.open", args: { spec, initial: {} } });
-  const action = answer.then(result => {
-    if (!result.ok) throw new Error("Expected confirmation");
-    void sdk.invoke("pr.revert", { repo: "owner/repo", number: 1 });
-  });
-  receive("response", { id: 1, result: { ok: true, data: {} } });
-  await action;
-  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:invoke", id: 2, command: "pr.revert" });
-  receive("response", { id: 2, result: { ok: true } });
-});

@@ -155,6 +155,15 @@ func matches(cmd command.Command, name string, t reflect.Type) error {
 	if list {
 		t = t.Elem()
 	}
+	if list && t.Kind() == reflect.Struct {
+		// A list of objects is one Object argument, its JSON (command.ArgSpec.Shape).
+		for _, a := range cmd.Args {
+			if a.Name == name && (a.Type != command.Object || a.Shape == nil || a.Shape.Elem() != t) {
+				return fmt.Errorf("--%s is a %s, declared a list of %s: an Object with that Shape", name, a.Type, t)
+			}
+		}
+		return nil
+	}
 	for _, a := range cmd.Args {
 		if a.Name != name {
 			continue

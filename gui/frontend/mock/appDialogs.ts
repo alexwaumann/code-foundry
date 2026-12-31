@@ -329,6 +329,8 @@ export function dialogAnswered(world: World): CommandEntry {
   return verb("dialog.answered", {
     run: (_ctx, a) => {
       const id = a.dialog ?? "", window = a.window ?? "";
+      // A plugin's question (questions.ts) is answered here too.
+      if (world.questions.answered(id, window, a.answer ?? "", a.value ?? "")) return Promise.resolve({ message: "", resultJson: "" });
       const open = world.appDialogs.of(id);
       if (open?.window !== window) throw new ConnectError("no dialog of the app waits for that answer: its caller stopped waiting", Code.FailedPrecondition);
       switch (a.answer) {

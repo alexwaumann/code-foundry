@@ -170,6 +170,9 @@ type Deps struct {
 	// Dialogs show the app's dialog for an action in the window in front, for a call with ask, and
 	// wait for what the user does there. Nil: such a call is told that no window can show it.
 	Dialogs *windowdialog.Dialogs[command.DialogAnswer]
+	// Questions are the plugins' questions to the user (dialog.show), one at a time in the window
+	// in front, each waiting for a window as long as it takes.
+	Questions *command.Questions
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
@@ -212,7 +215,7 @@ func Register(r *command.Registry, d Deps) error {
 		d.GitOps.Projects = d.Project
 	}
 	dialog := command.AddProjectDialog{Projects: d.Project, Workspaces: d.Workspace}
-	r.SetDialogs(command.AppDialogs{Emitter: d.Emitter, Viewed: d.Presence.Viewed, Waits: d.Dialogs})
+	r.SetDialogs(command.AppDialogs{Emitter: d.Emitter, Viewed: d.Presence.Viewed, Waits: d.Dialogs, Questions: d.Questions})
 	r.SetData(d.Data)
 	err := errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
@@ -221,6 +224,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterProject(r, d.Project, d.NotGit),
 		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),
 		command.RegisterDialogAnswers(r),
+		command.RegisterDialogShow(r),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
 		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),

@@ -1640,7 +1640,7 @@
       "kind": "action",
       "category": "Window",
       "internal": "window",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show, or to a plugin's question (dialog.show), which is done with the id of the button that the user pressed, or declined: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "args": [
         {
           "name": "dialog",
@@ -1679,6 +1679,39 @@
         }
       ],
       "result": []
+    },
+    {
+      "name": "dialog.show",
+      "title": "Ask the User a Question",
+      "kind": "action",
+      "category": "Plugins",
+      "description": "Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks.",
+      "args": [
+        {
+          "name": "title",
+          "type": "string",
+          "description": "The question, one line of at most 80 characters",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click",
+          "values": []
+        },
+        {
+          "name": "buttons",
+          "type": "json",
+          "description": "1 to 3 buttons, left to right, the last the main one: [{\"id\":\"save\",\"label\":\"Save\"}]; \"destructive\": true draws one in the error colour. Cancel, which closes the dialog, is the app's own",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": [
+        "button",
+        "closed"
+      ]
     },
     {
       "name": "dictation.allow",

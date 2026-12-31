@@ -129,6 +129,9 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 // takesLong tells an author how long a call of an action may take, where that is longer than
 // the usual seconds.
 func takesLong(op pageapi.Operation) string {
+	if op.WaitsForUser() {
+		return " A call waits for the user's answer as long as they take."
+	}
 	t := op.Takes()
 	if t == 0 {
 		return ""
@@ -284,7 +287,7 @@ func table(ops []pageapi.Operation) string {
 	b.WriteString(header)
 	b.WriteString(`
 export interface PageArg {
-  type: "string" | "number" | "boolean" | "strings" | "object";
+  type: "string" | "number" | "boolean" | "strings" | "object" | "objects";
   required: boolean;
   values?: readonly string[];
   /** The smallest a number may be. */
@@ -293,7 +296,7 @@ export interface PageArg {
   max?: number;
   /** A thread's id. One that is left out is the thread of the plugin's tab, and there has to be one. */
   thread?: true;
-  /** An object's members. */
+  /** An object's members, or each object's of a list of objects. */
   fields?: Readonly<Record<string, PageArg>>;
 }
 
@@ -311,6 +314,8 @@ export interface PageOperation {
   pluginPagesOnly?: true;
   /** How long a call of the action may take, where that is longer than callMs: the most that its own work is given, such as a clone's, with its wait for a turn. */
   takesMs?: number;
+  /** A call waits for the user's answer as long as they take, and has no time of its own. */
+  waitsForUser?: true;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -341,6 +346,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		}
 		if op.PluginPagesOnly() {
 			also += "pluginPagesOnly: true, "
+		}
+		if op.WaitsForUser() {
+			also += "waitsForUser: true, "
 		}
 		if t := op.Takes(); t > 0 {
 			also += "takesMs: " + strconv.FormatInt(t.Milliseconds(), 10) + ", "
@@ -392,9 +400,12 @@ func arg(f pageapi.Field) string {
 	if f.Max > 0 {
 		more += fmt.Sprintf(", max: %d", f.Max)
 	}
-	if t.Kind() == reflect.Struct {
+	if el := t; el.Kind() == reflect.Struct || el.Kind() == reflect.Slice && el.Elem().Kind() == reflect.Struct {
+		if el.Kind() == reflect.Slice {
+			el = el.Elem() // a list of objects: the members of each
+		}
 		var members []string
-		for _, m := range pageapi.Fields(t) {
+		for _, m := range pageapi.Fields(el) {
 			members = append(members, arg(m))
 		}
 		more = ", fields: { " + strings.Join(members, ", ") + " }"
@@ -405,6 +416,9 @@ func arg(f pageapi.Field) string {
 func argType(t reflect.Type) string {
 	switch t.Kind() {
 	case reflect.Slice:
+		if t.Elem().Kind() == reflect.Struct {
+			return "objects"
+		}
 		return "strings"
 	case reflect.Struct:
 		return "object"

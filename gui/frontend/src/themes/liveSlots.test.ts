@@ -6,7 +6,8 @@ import { COMPONENT_ALIASES, SLOT_NAMES } from "./slots";
 /**
  * docs/THEMES.md's "Live slots" (what an override editor and a model are told has effect in
  * the app) against the code: the two lists partition the --cf-* slots, every live slot is
- * read somewhere under src outside the theme engine and index.css's defining blocks, and no
+ * read somewhere under src outside the theme engine and index.css's defining blocks, or by a
+ * built-in view (plugins/bundled: the Merge button of the pull request view), and no
  * pages-only slot is.
  */
 
@@ -16,7 +17,10 @@ const names = (s: string) => [...s.matchAll(/`(--cf-[a-z0-9-]+)`/g)].map((m) => 
 const live = names(section.slice(0, pagesAt));
 const pagesOnly = names(section.slice(pagesAt));
 
-const sources = import.meta.glob<string>(["/src/**/*.{ts,tsx,css}", "!/src/gen/**", "!/src/themes/**", "!/src/**/*.test.{ts,tsx}", "!/src/design/**"], { query: "?raw", import: "default", eager: true });
+const sources = {
+  ...import.meta.glob<string>(["/src/**/*.{ts,tsx,css}", "!/src/gen/**", "!/src/themes/**", "!/src/**/*.test.{ts,tsx}", "!/src/design/**"], { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob<string>(["../../../../plugins/bundled/*/ui/**/*.{js,jsx,ts,tsx,css,html}"], { query: "?raw", import: "default", eager: true }),
+};
 
 /** The sources with index.css's two defining blocks (@theme and the alias block) blanked. */
 const code = Object.entries(sources).map(([file, src]) => {

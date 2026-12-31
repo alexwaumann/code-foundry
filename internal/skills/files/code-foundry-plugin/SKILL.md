@@ -27,6 +27,7 @@ linked (`thread`) surfaces can coexist. Read `reference/pages.md` before buildin
 | Commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page | `pages.md`, data, Go too: `reads.md` |
+| Ask the user a question (`dialog.show`) | `questions.md` |
 | Read, find, show or open files | `files.md` |
 | File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |

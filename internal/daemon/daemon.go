@@ -213,6 +213,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	defer clients.OnChange(dialogs.Prune)()
 	appDialogs := windowdialog.New[command.DialogAnswer](clients, command.DialogWords)
 	defer clients.OnChange(appDialogs.Prune)()
+	// The plugins' questions wait for a window, and go back in line when theirs goes.
+	questions := command.NewQuestions(clients)
+	defer clients.OnChange(questions.Changed)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
@@ -389,6 +392,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
 		SkillsChanged: st.thread.PluginSkillsChanged,
 		TurnedOff:     st.settings.ForgetPluginViews,
+		UserRan:       questions.UserRan,
 	})
 	if err != nil {
 		return err
@@ -422,6 +426,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Sidebar:     orders,
 		SaveDialogs: dialogs,
 		Dialogs:     appDialogs,
+		Questions:   questions,
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},

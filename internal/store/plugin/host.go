@@ -177,7 +177,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 		return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
 	}
 	by := a.caller(p.Context)
-	by.yes = p.Confirm == pluginsdk.ConfirmYes
+	by.yes, by.backend = p.Confirm == pluginsdk.ConfirmYes, true
 	if by.inDialog = p.Confirm == pluginsdk.ConfirmAsk; by.inDialog {
 		// A command with a dialog of its own asks there, and the call waits for the user: the
 		// plugin that stops first closes it, and the app says so.
@@ -230,7 +230,12 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 	if by.inDialog {
 		opts = append(opts, command.InDialog())
 	}
-	if by.ask || by.pick {
+	// Who asks the user, in the app's dialogs and in a question (dialog.show): the plugin, which
+	// has one question open at a time, and whose backend's question closes when it stops.
+	switch {
+	case by.actor != nil:
+		ctx = command.PluginDialogCaller(ctx, by.actor.name, cmp.Or(by.name, m.shownName(by.actor.name)), by.actor.stopCh, by.backend)
+	case by.ask || by.pick:
 		ctx = command.NamedDialogCaller(ctx, by.name)
 	}
 	// Only the act that the user's click started may open the app's dialogs.
@@ -250,6 +255,16 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 		by.actor.hostDebug("host/invoke %s", name)
 	}
 	return res, nil
+}
+
+// shownName is the plugin's name as the user knows it, its id if it has no other.
+func (m *Manager) shownName(id string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e := m.entries[id]; e != nil {
+		return cmp.Or(displayName(e.manifest), id)
+	}
+	return id
 }
 
 // invokeFailed logs an error of invoke that was not a question for the user after all.

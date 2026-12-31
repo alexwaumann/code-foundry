@@ -99,6 +99,7 @@ func testManifest(name string) pluginsdk.Manifest {
 			{Name: "env", Title: "Env"},
 			{Name: "send", Title: "Send", Args: []pluginsdk.ArgSpec{{Name: "text", Required: true}}},
 			{Name: "archive", Title: "Archive"},
+			{Name: "ask", Title: "Ask"},
 			{Name: "manage", Title: "Manage"},
 			{Name: "yes", Title: "Yes", Args: []pluginsdk.ArgSpec{{Name: "command", Required: true}, {Name: "force"}}},
 			{Name: "unopened", Title: "Unopened"},

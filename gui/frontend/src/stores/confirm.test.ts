@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "zustand";
-import { answerConfirm, registerOwnDialog, requestChoice, requestConfirm, textBlocks, useConfirmStore, withdrawConfirm } from "./confirm";
+import { answerButton, answerConfirm, confirmShown, registerOwnDialog, requestChoice, requestConfirm, requestQuestion, textBlocks, useConfirmStore, withdrawConfirm } from "./confirm";
 
 const app = { title: "Remove", message: "Remove it?", confirmLabel: "Remove" };
 const guarded = (message: string) => ({ title: "Change", message, confirmLabel: "Change", guarded: true });
@@ -121,5 +121,69 @@ describe("textBlocks", () => {
 
   it("keeps a paragraph's own line breaks", () => {
     expect(textBlocks("One\nTwo")).toEqual(["One\nTwo"]);
+  });
+});
+
+describe("a plugin's question", () => {
+  const question = (title: string) => ({ title, message: "Save the **notes**?", confirmLabel: "", guarded: true as const, buttons: [{ id: "discard", label: "Discard", destructive: true }, { id: "save", label: "Save" }] });
+
+  it("answers with the button pressed, or null when closed", async () => {
+    const pressed = requestQuestion(question("one"));
+    const closed = requestQuestion(question("two"));
+    expect(useConfirmStore.getState().pending?.title).toBe("one");
+    answerButton("save");
+    await expect(pressed).resolves.toBe("save");
+    expect(useConfirmStore.getState().pending?.title).toBe("two");
+    answerConfirm(false);
+    await expect(closed).resolves.toBeNull();
+  });
+
+  it("waits behind the app's dialog, and is not dropped by the user's own request", async () => {
+    void requestConfirm(app);
+    const asked = question("one");
+    const answer = requestQuestion(asked);
+    expect(confirmShown(asked)).toBe(false);
+    answerConfirm(false);
+    expect(confirmShown(asked)).toBe(true);
+    const mine = requestConfirm(app);
+    expect(shown()).toBe("Remove it?");
+    expect(confirmShown(asked)).toBe(false);
+    answerConfirm(true);
+    await expect(mine).resolves.toBe(true);
+    expect(confirmShown(asked)).toBe(true);
+    answerButton("discard");
+    await expect(answer).resolves.toBe("discard");
+  });
+
+  it("is taken back as null, open or waiting", async () => {
+    const open = question("one");
+    const waits = question("two");
+    const a = requestQuestion(open);
+    const b = requestQuestion(waits);
+    withdrawConfirm(waits);
+    await expect(b).resolves.toBeNull();
+    withdrawConfirm(open);
+    await expect(a).resolves.toBeNull();
+    expect(shown()).toBeUndefined();
+  });
+});
+
+describe("a plugin's dialog", () => {
+  const question = { title: "Publish?", message: "", confirmLabel: "", guarded: true as const, buttons: [{ id: "publish", label: "Publish" }] };
+
+  it("holds a plugin's question back, and lets a page's own question come over it", async () => {
+    const plugin = create<{ open: boolean }>()(() => ({ open: true }));
+    const stop = registerOwnDialog(plugin, (s) => s.open, { questionsOnly: true });
+    const asked = requestQuestion(question);
+    void requestConfirm(guarded("its action asks"));
+    expect(shown()).toBe("its action asks");
+    answerConfirm(false);
+    expect(shown()).toBeUndefined();
+    plugin.setState({ open: false });
+    await settled();
+    expect(useConfirmStore.getState().pending?.title).toBe("Publish?");
+    answerButton("publish");
+    await expect(asked).resolves.toBe("publish");
+    stop();
   });
 });

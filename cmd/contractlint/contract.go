@@ -84,6 +84,8 @@ type member struct {
 	// values are those of a oneOf, and typ the name of its type.
 	values []string
 	typ    string
+	// objects: a list of objects, which a command takes as one JSON flag (command.ArgSpec.Shape).
+	objects bool
 }
 
 type operation struct {
@@ -299,6 +301,7 @@ func (l *loader) member(at decl, f pageapi.Field, arg bool) member {
 	}
 	t := bare(f.Type)
 	m.values, m.typ = pageapi.Values(t), t.Name()
+	m.objects = t.Kind() == reflect.Slice && bare(t.Elem()).Kind() == reflect.Struct
 	return m
 }
 

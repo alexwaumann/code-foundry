@@ -4757,6 +4757,33 @@
       ]
     },
     {
+      "name": "dialog.show",
+      "title": "Ask the User a Question",
+      "description": "Ask the user a question in the app's own dialog: a title, a text in Markdown, Cancel and the buttons given. The answer is the button that the user pressed, or closed when they closed the dialog. It waits for the user as long as they take: with no window open, for a window, and behind another dialog, until that one is closed. A plugin has one question open at a time; a call that ends takes its question back. Closed means no: a page asks again only after the user's next click in it, and a backend not within a minute unless the user runs one of its commands. For a plugin's backend and its own pages. A button grants nothing: an action run after it asks what it asks.",
+      "category": "Plugins",
+      "args": [
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The question, one line of at most 80 characters"
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "description": "What it is about, in Markdown, at most 2000 characters: no images, and a link opens only on the user's click"
+        },
+        {
+          "name": "buttons",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "1 to 3 buttons, left to right, the last the main one: [{\"id\":\"save\",\"label\":\"Save\"}]; \"destructive\": true draws one in the error colour. Cancel, which closes the dialog, is the app's own"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "project.add",
       "title": "Add Project",
       "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added; with --repo too, the GitHub tab shows that repository, and the clone waits for the user's click there. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",
@@ -10762,7 +10789,7 @@
     {
       "name": "dialog.answered",
       "title": "Answer the App's Dialog",
-      "description": "The window's answer to the dialog that a call with ask had it show: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
+      "description": "The window's answer to the dialog that a call with ask had it show, or to a plugin's question (dialog.show), which is done with the id of the button that the user pressed, or declined: the user closed it (declined; with a value, the window could not show it, for the reason that the value gives; refused: after the refusal of its last run, which the value gives), started the work that it asks for or saw it stop (started, stopped), or the dialog made what the value names (done). busy: the window shows that dialog already and leaves it; shown: it opened it for a thread's ask, which does not wait.",
       "category": "Window",
       "args": [
         {

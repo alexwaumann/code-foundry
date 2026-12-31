@@ -37,6 +37,12 @@ type PageAction struct {
 	// HTML page may, as its thread can (plugin.ForHTMLPages). The window says which page is a
 	// plugin's, never the page.
 	HTMLPages string
+	// PluginsOnly: a plugin's page calls it for its plugin, as the plugin's backend does, and an
+	// HTML page does not (pageapi.OwnPlugin), such as a question in the plugin's name.
+	PluginsOnly bool
+	// WaitsForUser: a page's call waits as long as the user takes to answer, with no time of its
+	// own (pageapi.Operation.WaitsForUser).
+	WaitsForUser bool
 }
 
 // Why a plugin's page does not call an action that an HTML page may (PageAction.HTMLPages).

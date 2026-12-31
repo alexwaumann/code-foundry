@@ -105,7 +105,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cfView.rememberShared(change)` returned false | The result: `too-large` |
 | `cfView.credentials.connect(key, origin)` | `cfView.credentials.configure(key, {origin})` |
 | `credentials.fetch`'s `body` in `data` | `data.json()` or `data.text()`, with `status`, `statusText`, `url` and `headers`, as `cf.fetch` answers |
-| `cfView.dialogs.register(name, spec)`, then `open(name, initial)` | `cfView.dialogs.open({id: name, ...spec}, initial)` |
+| `cfView.dialogs.register(name, spec)`, `cfView.dialogs.open(spec, initial)` | A question: `cfView.invoke("dialog.show", {title, text, buttons})`. A form: a `Dialog` of `@cf/ui` |
 | `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {thread})`, `cfView.invoke("terminal.new", {thread})` |
 | `useResource(name, args, [paths])` | `useResource(name, args, {select: [paths]})` |
 | `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.list", {thread: [id]}, {select})` |

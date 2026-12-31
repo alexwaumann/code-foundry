@@ -460,7 +460,7 @@ describe("the plugin SDK and injected client", () => {
     expect(await b).toMatchObject({ ok: false, error: "Out of range" });
   });
 
-  it("takes the signal of a request, a credential call and a dialog in the options, and refuses one alone", async () => {
+  it("takes the signal of a request and a credential call in the options, and refuses one alone", async () => {
     const { view, deliver, counts } = await loadSDK();
     deliver("snapshot", { instance: "counter", version: 2, reads: [], actions: [], commands: [], requests: ["set-count"], theme: {} });
     const alone = new AbortController().signal as never;
@@ -468,9 +468,8 @@ describe("the plugin SDK and injected client", () => {
     expect(await Promise.all([
       view.request("set-count", { count: 1 }, alone), view.credentials?.status("tracker", alone), view.credentials?.configure("tracker", alone),
       view.credentials?.fetch("tracker", "https://a.test/x", alone),
-      view.dialogs?.open({ kind: "confirm", title: "Sure?", confirm: "Yes" }, {}, alone),
-    ])).toEqual(Array(5).fill(refused));
-    expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch") + counts("dialog")).toBe(0);
+    ])).toEqual(Array(4).fill(refused));
+    expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch")).toBe(0);
     const stop = new AbortController();
     const asked = view.request("set-count", { count: 1 }, { signal: stop.signal });
     expect(counts("request")).toBe(1);
@@ -594,9 +593,8 @@ describe("the plugin SDK and injected client", () => {
   it("shows only what a page may count on", async () => {
     const { view } = await loadSDK();
     const names = Object.keys(view);
-    for (const gone of ["open", "observe", "watchKey", "watched", "valuesOf"]) expect(names).not.toContain(gone);
+    for (const gone of ["open", "observe", "watchKey", "watched", "valuesOf", "dialogs"]) expect(names).not.toContain(gone);
     expect(Object.keys(view.credentials ?? {})).toEqual(["status", "configure", "fetch"]);
-    expect(Object.keys(view.dialogs ?? {})).toEqual(["open"]);
   });
 
   it("keeps preferences local to the view", async () => {

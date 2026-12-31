@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PageGesture } from "./pageGesture";
+import { PageGesture, questionAnswer } from "./pageGesture";
 
 let gesture: PageGesture;
 beforeEach(() => {
@@ -122,4 +122,15 @@ it("lets reads hold the press no longer than a minute after the click, and a no 
   expect(gesture.hold(8)).toBeDefined();
   gesture.start().end(true);
   expect(gesture.hold(0)).toBeUndefined();
+});
+
+it("takes a question's button as a click and its close as the end", () => {
+  expect(questionAnswer({ button: "publish" })).toBe("agreed");
+  expect(questionAnswer({ closed: true })).toBe("declined");
+  expect(gesture.allows(7)).toBe(true);
+  const asked = gesture.start();
+  asked.end(questionAnswer({ closed: true }) === "declined");
+  // A page that asks again after the close: refused until the next click.
+  expect(gesture.allows(0)).toBe(false);
+  expect(gesture.allows(8)).toBe(true);
 });

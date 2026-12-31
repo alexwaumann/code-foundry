@@ -19,7 +19,7 @@
   const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields, documentURL }); };
   // The messages that the window gives the input they came just after: what may act, and the
   // one-shot reads and fetches that keep that while they run (pageGesture.ts).
-  const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dialog", "cf:chord",
+  const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:chord",
     "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
   // A read ahead that the page sends as the pointer presses (a button's pointerdown handler) comes
   // with that press, so that the window loads what the press opens (pagePrefetches.ts). The SDK's
@@ -67,7 +67,6 @@
     // Room for the largest action: file.edit's and file.write's 1 MiB of text, however JSON
     // escapes it (pageapi.CarriedArgs). The page's client and the daemon know what each one may have.
     if (data.type === "cf:view:invoke") return 6 * 1024 * 1024 + 16 * 1024;
-    if (data.type === "cf:view:dialog") return 400 * 1024;
     if (data.type === "cf:view:draft") return 808 * 1024;
     // A 1 MiB body grows when its control characters are escaped.
     if (data.type === "cf:view:fetch") return 8 * 1024 * 1024;

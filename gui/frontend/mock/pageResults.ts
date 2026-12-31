@@ -47,8 +47,13 @@ function onlyDeclared(what: string, given: object, args: Readonly<Record<string,
   for (const key of Object.keys(given)) if (!Object.hasOwn(args, key)) throw pageReadRefused(`${what} does not accept ${goQuote(key)}`);
 }
 
-/** The manager's checkArg: a plain value, a list of strings, or an object of plain values. */
+/** The manager's checkArg: a plain value, a list of strings, an object of plain values, or a list of such objects. */
 function checkArg(op: string, name: string, value: unknown, arg: PageArg) {
+  if (arg.type === "objects") {
+    if (!Array.isArray(value)) throw pageReadRefused(`invalid ${op} argument ${goQuote(name)}`);
+    value.forEach((item: unknown, i) => { checkArg(op, `${name}[${String(i)}]`, item, { ...arg, type: "object" }); });
+    return;
+  }
   if (arg.values && !arg.required && value === "") return; // a form's empty choice: none
   if (!isType(value, arg)) throw pageReadRefused(`invalid ${op} argument ${goQuote(name)}`);
   if (arg.values && !arg.values.includes(value as string)) {

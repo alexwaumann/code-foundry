@@ -591,6 +591,17 @@ type DeletedBranch struct
 DeletedBranch.Branch string `json:"branch"`
 DeletedBranch.Local bool `json:"local"`
 DeletedBranch.Remote bool `json:"remote"`
+type DialogButton struct
+DialogButton.Destructive bool `json:"destructive,omitempty"`
+DialogButton.ID string `json:"id"`
+DialogButton.Label string `json:"label"`
+type DialogShowArgs struct
+DialogShowArgs.Buttons []DialogButton `json:"buttons"`
+DialogShowArgs.Text string `json:"text,omitempty"`
+DialogShowArgs.Title string `json:"title"`
+type DialogShowResult struct
+DialogShowResult.Button string `json:"button,omitempty"`
+DialogShowResult.Closed bool `json:"closed,omitempty"`
 type DictationDownload struct
 DictationDownload.BytesPerSecond int `json:"bytesPerSecond,omitempty"`
 DictationDownload.ReceivedBytes int `json:"receivedBytes"`
@@ -4218,6 +4229,7 @@ var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DaemonStop = action[DaemonStopArgs, *DaemonStopped]("daemon.stop", AnyPage)
+var DialogShow = action[DialogShowArgs, *DialogShowResult]("dialog.show", OwnPlugin)
 var DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage)
 var DictationModelRemove = action[DictationModelRemoveArgs, *DictationSummary]("dictation.model.remove", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
@@ -4439,6 +4451,7 @@ NewWatch
 Operation
 Operations
 OwnFile
+OwnPlugin
 Read
 Resource
 Resources

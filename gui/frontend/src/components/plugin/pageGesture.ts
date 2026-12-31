@@ -5,7 +5,8 @@
  * while it runs and for a moment after, so one can follow another. A page that goes on like that
  * has to stop a minute after the click. The user's yes in a dialog that an action opened is as
  * good as a click, and so is their answer in the app's own dialog or picker that it opened (ask,
- * pick), which may take them longer than the minute; a no ends it all. A call that only reads (a read, a fetch, a credential's
+ * pick), which may take them longer than the minute; a no ends it all. A question's button
+ * (dialog.show) is such an answer, and closing it such a no (questionAnswer). A call that only reads (a read, a fetch, a credential's
  * status) and came while the page could act holds that too, so that a page can read what it acts
  * on: it gains nothing that the minute does not bound. A watch holds nothing, as it never ends.
  */
@@ -21,6 +22,15 @@ export type PageSight = "shown" | "covered" | "away";
 const followMs = 2000;
 /** How long after a click it is over, whatever still follows. */
 const mostMs = 60_000;
+
+/**
+ * What the user's answer to a question (an operation that waits for the user, dialog.show) is
+ * for the click: a button agrees, closing it declines, so that a page that asks again after each
+ * answer stops at the first close and the user is not held in a row of them.
+ */
+export function questionAnswer(data: unknown): "agreed" | "declined" {
+  return typeof data === "object" && data !== null && "closed" in data && data.closed === true ? "declined" : "agreed";
+}
 
 /** An action that has started. */
 export interface GestureAction {
