@@ -61,5 +61,5 @@ own memory is "ember.memory.list".
 | "dictation.status" | `{}` | yes | `enabled`, `state`, `error`, `micDenied`, `model` and its `download`, and the open `session`. |
 
 `session` says that the user dictates, and since when. What they say is in no read, as it may go
-to any other app. For words in a field of your own page, see
-[dictating text](navigation.md#dictating-text).
+to any other app. A field of your own page takes what the user dictates with the hold key
+as a paste, as any app's field does: there is nothing to call for it.

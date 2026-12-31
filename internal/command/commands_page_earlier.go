@@ -27,6 +27,8 @@ var removedCalls = []removedCall{
 	{regexp.MustCompile(`\buseThreads?\b`), "useThreads", `useResource("thread.list", {}, { select }), and of one thread useResource("thread.list", { thread: [id] }, { select })`},
 	{regexp.MustCompile(`\bparsePatch\b`), "parsePatch", `Diff draws a patch, and usePullRequestDiff gives a pull request's files`},
 	{regexp.MustCompile(`\breadPullRequest(?:Diff|File)\b`), "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("diff.get", …) and cfView.read("diff.file", …) elsewhere`},
+	// The user dictates with the hold key into whatever field has the keyboard, a page's too, as a paste.
+	{regexp.MustCompile(`\b(?:cfView|view)\??\.dictate\s*\(`), "cfView.dictate", `a page asks for no dictated text: its own field takes what the user dictates with the hold key as a paste`},
 }
 
 func init() {

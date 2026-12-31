@@ -190,15 +190,6 @@ user stays where they are. `result.data` is `{ existing, focused }`.
 ask.onclick = () => cfView.invoke("composer.open", { project: projectId, text: "Look into the failing check" })
 ```
 
-### Dictating text
-
-In an installed page, show a voice control when
-`view.getSnapshot()?.controls?.dictation` and "view.dictate" are present.
-Call `await view.dictate({ signal })` from a gesture. Code Foundry owns the
-microphone and editable transcript. Insert `result.data.text` when `ok`, with a
-space before or after it where the text around the caret has none.
-Cancel on unmount. The page receives no audio or partial transcript.
-
 ### Repository preferences
 
 Keep what a page remembers of a repository, such as the merge method it chose last or the

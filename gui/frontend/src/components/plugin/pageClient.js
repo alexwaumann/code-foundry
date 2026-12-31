@@ -11,7 +11,7 @@
   const parts = /** @type {{__cfFind?: import("./pageCalls").PageFind}} */ (/** @type {unknown} */ (window));
   const find = /** @type {import("./pageCalls").PageFind} */ (parts.__cfFind)({ send: (type, fields) => { send(type, fields); }, chord: e => { chord(e); }, nextTask: common.nextTask });
   delete parts.__cfFind;
-  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[]}} Snapshot */
+  /** @typedef {{instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   // What each target that this document has shown keeps of its own. The shell has all of it,
@@ -182,7 +182,7 @@
     const wrong = common.wrongOptions(options);
     return wrong ? Promise.resolve(wrong) : run();
   }
-  /** @param {"read"|"invoke"|"act"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, pick?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"act"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, pick?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
   function call(type, command, args, signal, { yes, ask, pick, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
@@ -193,7 +193,6 @@
     const available = () => {
       const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : type === "act" ? snapshot?.actions : snapshot?.commands;
       return type === "dialog" ? !artifact && !capture
-        : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
         : credential ? artifact || !capture
         : !snapshot || allowed?.includes(command);
     };
@@ -293,7 +292,7 @@
         // The host bounds each of its calls to the daemon by itself, and has the result of an act or a
         // request wait for the watches after that (PageWatches.settled). An action has no limit here:
         // it may wait for the user's answer, which takes as long as they take.
-        const ms = type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
+        const ms = type === "credential" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
         timer = type === "dialog" || type === "invoke" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         // What the page does may change what came with the mount: a read changes nothing.
@@ -901,8 +900,6 @@
         const of = typeof instance === "string" ? instance : snapshot?.instance;
         if (of !== undefined && kept.has(of)) send("location", { change: asked, instance: of });
       },
-      /** @param {import("../../pagelib/view").CallOptions} [options] */
-      dictate(options) { return optioned(options, () => call("dictate", "dictate", {}, options?.signal)); },
       // The tab's title changes once the tab has it. A target that the page has left names its own tab.
       /** @param {string} text @param {string} [instance] */
       setTitle(text, instance) {
@@ -1226,7 +1223,7 @@
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
     const same = common.same(snapshot?.location, msg.location);
     const moved = !!snapshot && snapshot.instance !== msg.instance;
-    if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
+    if (!moved && same && snapshot?.version === msg.version) return;
     const initial = !snapshot;
     capture = !!msg.capture;
     // Before the calls that waited for the snapshot go.
@@ -1256,7 +1253,7 @@
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : msg.location;
-    snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
+    snapshot = { instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
     if (initial) {
       publishMenu();
       publishSave();

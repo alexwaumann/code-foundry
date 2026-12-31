@@ -468,9 +468,9 @@ describe("the plugin SDK and injected client", () => {
     expect(await Promise.all([
       view.request("set-count", { count: 1 }, alone), view.credentials?.status("tracker", alone), view.credentials?.configure("tracker", alone),
       view.credentials?.fetch("tracker", "https://a.test/x", alone),
-      view.dictate?.(alone), view.dialogs?.open({ kind: "confirm", title: "Sure?", confirm: "Yes" }, {}, alone),
-    ])).toEqual(Array(6).fill(refused));
-    expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch") + counts("dictate") + counts("dialog")).toBe(0);
+      view.dialogs?.open({ kind: "confirm", title: "Sure?", confirm: "Yes" }, {}, alone),
+    ])).toEqual(Array(5).fill(refused));
+    expect(counts("request") + counts("credential") + counts("credentialStatus") + counts("credentialFetch") + counts("dialog")).toBe(0);
     const stop = new AbortController();
     const asked = view.request("set-count", { count: 1 }, { signal: stop.signal });
     expect(counts("request")).toBe(1);

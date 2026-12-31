@@ -69,7 +69,7 @@ Both need a click or a key press. A page types nothing into the shell.
 **Details** shows package information, reads and available actions even if the page fails.
 
 Every call gives one result and never rejects: `{ ok: true, data, message? }`, or
-`{ ok: false, code, error }`, `act`, `dictate`, `remember` and `credentials` too. The result
+`{ ok: false, code, error }`, `act`, `remember` and `credentials` too. The result
 itself is always true in an `if`, so look at its `ok`.
 For background work or custom commands use an executable.
 
@@ -136,7 +136,7 @@ Call `view.invoke(name, args)` from a click or key press. It lets the page start
 for as long as one of them runs and for 2 seconds after that, up to a minute in all; the user's yes in a
 dialog that one of them opens counts as a click, and a no ends it. So several can start together
 (`Promise.all`) or one after another (`await`), and anything later fails with `gesture`. `request`, `act`,
-dialogs, dictation and `credentials` follow the same rule.
+dialogs and `credentials` follow the same rule.
 The host supplies the linked thread. A page cannot set the linked thread ID or pass extra CLI flags.
 
 | Command | Arguments |
@@ -180,7 +180,7 @@ calling what a newer app added, check that the snapshot's `reads` or `commands` 
 
 ## Acting on a pull request
 
-See [dictation and PR preferences](navigation.md#dictating-text).
+See [repository preferences](navigation.md#repository-preferences).
 
 A linked thread is optional. Always pass `{ repo, number }` of the PR shown,
 with the additional fields in the same object. To refresh, read "pr.get" with `fresh: true`.

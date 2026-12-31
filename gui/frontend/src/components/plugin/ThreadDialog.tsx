@@ -1,6 +1,8 @@
+import { Send } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useArmed } from "@/components/confirm/useArmed";
+import { PanelComposer } from "@/components/compose/PanelComposer";
 import { detailFresh, type TaskKind } from "@/lib/pr/readiness";
 import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";
 import { pushes, taskVerb, type TaskTarget } from "@/lib/pr/taskRouting";
@@ -9,7 +11,6 @@ import { links, useSpaceThreads } from "@/lib/pr/useSpaceThreads";
 import { useTaskRouting, type RowRouting } from "@/lib/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import ComposeDialog from "./ComposeDialog";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { linkPullRequestToThread } from "@/stores/prPanel";
 import { runPrTask } from "@/stores/prTasks";
@@ -171,18 +172,52 @@ const starts = {
   fix: ["Fix findings", "Start a new thread to edit code for review findings and failed checks. This may create a worktree on the PR branch."],
 } as const;
 
-/** pr.task's ask: the question, kept as the pull request's unsent one until a thread starts with it. */
+/**
+ * pr.task's ask: the question, kept as the pull request's unsent one until a thread starts with it.
+ * The question goes straight to the new thread; a start that fails leaves the dialog open with the
+ * text, and says why when it is known.
+ */
 function Ask({ request, caller, pr }: { request: ThreadRequest; caller: string; pr: PrRef }) {
   const text = usePrThreadDialogStore(s => prQuestion(s, pr));
-  return <ComposeDialog caller={caller} questionFor={pr.slug + " #" + String(pr.number)}
-    draft={{ text, change: next => { setPrQuestion(pr, next); } }}
-    cancel={request.cancel} insert={(sent, retry) => {
-      request.accept(async (r) => {
-        const started = await startPrThread("ask", pr, sent.trim(), r) !== null;
-        if (started) clearPrQuestion(pr, sent);
-        return started;
-      }, retry);
-    }} />;
+  const [busy, lock] = useState(false);
+  // Why the last start failed: "" when it is not known, null when it did not fail.
+  const [failed, retry] = useState<string | null>(null);
+  const armed = useArmed(true);
+  const disabled = !armed || !text.trim() || busy;
+  function close() {
+    if (!busy) request.cancel();
+  }
+  return <Dialog open onOpenChange={open => { if (!open) close(); }}>
+    <DialogContent className="cf-guarded max-w-lg p-5" data-tone="success" onOpenAutoFocus={event => {
+      if (!(event.currentTarget instanceof HTMLElement)) return;
+      event.preventDefault();
+      event.currentTarget.querySelector("textarea")?.focus();
+    }}>
+      <DialogTitle>Ask a question</DialogTitle>
+      <DialogDescription className="mt-2 mb-3 break-words">
+        Start a new thread about <strong>{pr.slug + " #" + String(pr.number)}</strong>{caller && <> · Requested by <bdi>{caller}</bdi></>}
+      </DialogDescription>
+      {failed !== null && <p role="alert" className="mb-2 select-text text-body break-words">{failed ? `Couldn’t start the thread: ${failed}. Your question is still here.` : "Couldn’t start the thread. Your question is still here. Try again."}</p>}
+      <PanelComposer ariaLabel="Question" label="Question" text={text} onTextChange={next => { setPrQuestion(pr, next); }}
+        placeholder="What would you like to know?" hint="Enter to ask · Shift+Enter for a new line" submitKey="enter"
+        submit={{ label: "Ask in new thread", icon: Send, armed, className: "bg-cf-accent text-cf-accent-foreground enabled:hover:bg-cf-accent/90", disabled, busy }}
+        onSubmit={() => {
+          if (!disabled) {
+            lock(true);
+            retry(null);
+            const sent = text;
+            request.accept(async (r) => {
+              const started = await startPrThread("ask", pr, sent.trim(), r) !== null;
+              if (started) clearPrQuestion(pr, sent);
+              return started;
+            }, (why) => { lock(false); retry(why ?? ""); });
+          }
+          // The dialog closes once the thread started (finishPrThreadDialog).
+          return Promise.resolve(false);
+        }} locked={busy} focusRequest={0} onClose={close}
+        testIds={{ root: "page-composer", input: "page-text", hint: "page-hint", cancel: "page-cancel", submit: "page-submit" }} />
+    </DialogContent>
+  </Dialog>;
 }
 
 /** The dialog that a call of thread.pr.link or pr.task with ask opens (stores/prThreadDialog.ts). */
