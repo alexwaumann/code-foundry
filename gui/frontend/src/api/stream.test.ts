@@ -303,6 +303,11 @@ describe("transport failures", () => {
     ["a store's refusal", new ConnectError("failed precondition: pull request #9 is merged", Code.FailedPrecondition), false, "pull request #9 is merged"],
     ["a store's bad input", new ConnectError("invalid argument: name is required", Code.InvalidArgument), false, "name is required"],
     ["the words inside a message", new ConnectError("gh said failed precondition: no", Code.Unknown), false, "gh said failed precondition: no"],
+    ["GitHub's refusal", new ConnectError("permission denied on github: Commits must have verified signatures.", Code.PermissionDenied), false, "Commits must have verified signatures."],
+    ["GitHub's not found, lower case", new ConnectError("not found on github: could not resolve to a Repository", Code.NotFound), false, "Could not resolve to a Repository"],
+    ["a clone's not found", new ConnectError("repository not found on github: Could not resolve to a Repository with the name 'o/r'.", Code.NotFound), false, "Could not resolve to a Repository with the name 'o/r'."],
+    ["the sentinel alone", new ConnectError("not found on github", Code.NotFound), false, "not found on github"],
+    ["GitHub's words inside a message", new ConnectError("kept origin/b: permission denied on github: Must have admin rights", Code.Unknown), false, "kept origin/b: permission denied on github: Must have admin rights"],
     ["a plain error", new Error("boom"), false, "boom"],
   ])("%s", (_, err, unreachable, message) => {
     expect(isUnreachable(err)).toBe(unreachable);

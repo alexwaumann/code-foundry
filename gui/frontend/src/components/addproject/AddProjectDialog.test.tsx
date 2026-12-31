@@ -930,7 +930,7 @@ describe("the Publish to GitHub dialog", () => {
     await expectVisibilities(["Public", "Private"], "public");
     expect(screen.getByTestId("publish-project").textContent).toBe("sketches");
 
-    // A refusal (the name is taken on GitHub) shows gh's words and keeps the dialog.
+    // A refusal (the name is taken on GitHub) shows the daemon's words and keeps the dialog.
     fireEvent.change(screen.getByTestId("publish-name"), { target: { value: "taken" } });
     fireEvent.click(screen.getByTestId("publish-submit"));
     await settle();
