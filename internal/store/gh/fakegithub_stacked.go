@@ -3,7 +3,6 @@ package gh
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // deleteBranch deletes a branch as GitHub does: the open pull requests based on it are closed.
@@ -80,15 +79,6 @@ func (g *fakeGitHub) stackedOp(op string, vars map[string]any, data map[string]a
 		p.BaseRef, p.BaseSHA = vars["base"].(string), "tip-of-"+vars["base"].(string)
 		data["updatePullRequest"] = map[string]any{"pullRequest": map[string]any{"baseRefName": p.BaseRef, "baseRefOid": p.BaseSHA, "updatedAt": g.moved(p)}}
 	default:
-		panic(fmt.Sprintf("stackedOp: %s", op))
+		*errs = append(*errs, map[string]any{"type": "INVALID", "message": fmt.Sprintf("fake: stackedOp has no %s", op)})
 	}
-}
-
-// deletesBranches has w's branch deletes happen on g.
-func (w *fakeWriter) deletesBranches(g *fakeGitHub) {
-	w.setAnswer(func(_, path string) error {
-		slug, branch, _ := strings.Cut(strings.TrimPrefix(path, "repos/"), "/git/refs/heads/")
-		g.deleteBranch(slug, branch)
-		return nil
-	})
 }

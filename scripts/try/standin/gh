@@ -1,0 +1,6 @@
+#!/bin/sh
+# A try build's gh (scripts/try). The app's GitHub is the cftry build's stand-in, which needs no
+# gh: what is left (clone, publish, a pull request opened from a worktree, a release download)
+# fails here, saying so, rather than reach GitHub.
+echo "gh: this is a try build, which does not reach GitHub" >&2
+exit 1

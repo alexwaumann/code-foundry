@@ -81,7 +81,7 @@ plugins:
 	done
 
 .PHONY: all gen build check check-unlocked attest go-check go-lint go-test frontend-check frontend-test frontend-deps bun-version gui-dist-stub pagelib pagelib-check \
-        dev drive gui-build gui-drive gui-dev gui-e2e gui-mock icons mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
+        dev drive try try-list try-remove gui-build gui-drive gui-dev gui-e2e gui-mock icons mockgen mockgen-check ghostty-vt whisper-cpp ripgrep package release promote clean fuzz \
         guide-eval guide-eval-compare sweep-install sweep-uninstall sweep-status starve
 
 all: build
@@ -247,6 +247,7 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 	go vet ./...
 	go tool staticcheck ./...
 	go vet -tags mcp ./gui
+	go vet -tags cftry ./internal/daemon ./internal/store/gh
 	go run ./cmd/contractlint
 	go run ./cmd/codelint
 	go run ./cmd/namelint
@@ -350,9 +351,27 @@ gui-e2e: frontend-deps
 
 ## drive: serve the GUI for an agent to drive with `playwright cli` (.claude/skills/drive-app):
 ## the mock daemon + Vite on free loopback ports, or DAEMON=dev for a real `daemon --dev` on a
-## scratch home (DRIVE_HOME, else a new /tmp dir). Foreground; prints the URL and writes gui/frontend/.playwright/drive.env.
+## scratch home (DRIVE_HOME, else a new /tmp dir), or TRY=<name> for a try build's own daemon (make try).
+## Foreground; prints the URL and writes gui/frontend/.playwright/drive.env.
 drive: frontend-deps $(if $(filter dev,$(DAEMON)),build)
-	scripts/drive.sh $(or $(DAEMON),mock)
+	$(if $(TRY),DRIVE_TRY="$(TRY)" )scripts/drive.sh $(or $(DAEMON),$(if $(TRY),try),mock)
+
+## try: build what is checked out into a try build, an app of its own to hand to the user beside
+## theirs, in ~/Code Foundry Builds/NAME, filled by seeds (scripts/try/try.sh; the skill
+## try-build): NAME=... [SEED=a,b|all] [SEED_FILE=my-seed.sh] [FRESH=1] [CLAUDE=real] [PR=N]. A NAME
+## that exists gets the new build and keeps its data, unless FRESH=1.
+try: ghostty-vt whisper-cpp ripgrep frontend-deps
+	TRY_LDFLAGS="$(LDFLAGS)" RIPGREP_BIN="$(RIPGREP_BIN)" WAILS3="$(WAILS3)" scripts/try/try.sh make "$(NAME)" \
+		$(if $(SEED),--seed "$(SEED)") $(if $(SEED_FILE),--seed-file "$(SEED_FILE)") $(if $(FRESH),--fresh) \
+		$(if $(CLAUDE),--claude "$(CLAUDE)") $(if $(PR),--pr "$(PR)")
+
+## try-list: the try builds, each with its size, branch, age and whether it runs.
+try-list:
+	@scripts/try/try.sh list
+
+## try-remove: remove try builds and all they keep on this Mac: NAME='a b'.
+try-remove:
+	scripts/try/try.sh remove $(NAME)
 
 ## gui-mock: run the mock daemon on :7788 (token dev-mock-token); pair with `bun run dev:mock`.
 gui-mock: frontend-deps

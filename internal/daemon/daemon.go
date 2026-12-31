@@ -216,7 +216,15 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
-	st, err := openStores(ctx, log, p, children, loopbackURL(port), caps, pres, opts.GitHub, opts.Trash)
+	github := opts.GitHub
+	if github == nil && tryGitHub != nil {
+		github = tryGitHub(p)
+	}
+	trash := opts.Trash
+	if trash == nil && tryTrash != nil {
+		trash = tryTrash(p)
+	}
+	st, err := openStores(ctx, log, p, children, loopbackURL(port), caps, pres, github, trash)
 	if err != nil {
 		return err
 	}
@@ -295,7 +303,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// a file the preview refuses never gets an owner or an answer.
 	pages, err := page.New(ctx, page.Options{
 		Services:    pageFetch,
-		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
+		Credentials: pluginSecrets(p, pluginKeychainService(p)+"-artifact"), CredentialMaxBytes: plugin.MaxSecretBytes,
 		DB: st.db, Home: st.home, PagesRoot: p.Artifacts(), StorageRoot: p.PageFileStorage(), Guarded: grants.Guarded,
 		ThreadExists: func(id string) bool { _, ok := st.thread.Snapshot().Thread(id); return ok },
 		Log:          log.With("store", "page"), Bus: events,
@@ -376,7 +384,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Notifications: pluginNotifications{store: st.notification},
 		Threads:       pluginThreads{threads: st.thread, settings: st.settings}, Terminals: pluginTerminals{terminals: st.terminal},
 		Registry: pluginRegistryClient(p, st.settings.Settings(), log.With("component", "plugin-registry")),
-		Secrets:  plugin.Keychain{Service: pluginKeychainService(p)},
+		Secrets:  pluginSecrets(p, pluginKeychainService(p)),
 		// The enabled plugins' skills go beside the daemon's own (skills.go).
 		SkillsDir: filepath.Join(p.Claude(), skills.SkillsDir), SkillChoices: p.PluginSkills(),
 		SkillsChanged: st.thread.PluginSkillsChanged,

@@ -3,6 +3,8 @@
 #
 #   scripts/drive.sh          the mock daemon (scripted data, no real state) + the Vite dev server
 #   scripts/drive.sh dev      a real `daemon --dev` on a scratch CODE_FOUNDRY_HOME + Vite
+#   scripts/drive.sh try      the try build DRIVE_TRY (scripts/try), its daemon started without a
+#                             window for this Vite, and stopped with the drive
 #
 # Both run on free loopback ports, so several worktrees can drive at once. It stays in the
 # foreground until interrupted, then stops everything it started and closes this checkout's
@@ -19,6 +21,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 fe="$root/gui/frontend"
 state="$fe/.playwright/drive.env"
 pids=()
+try_run=""
 
 free_port() {
   bun -e 'const s = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } }); console.log(s.port); s.stop(true)'
@@ -50,6 +53,7 @@ cleanup() {
   trap - EXIT INT TERM
   for pid in ${pids[@]+"${pids[@]}"}; do kill "$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
+  if [ -n "$try_run" ]; then "$try_run" stop >/dev/null || true; fi
   if [ "$started" = 1 ]; then
     (cd "$fe" && ./node_modules/.bin/playwright cli close-all >/dev/null 2>&1) || true
     rm -f "$state"
@@ -95,8 +99,23 @@ case "$mode" in
     daemon_port="$(tr -d '[:space:]' <"$home/daemon.port")"
     token="$(tr -d '[:space:]' <"$home/daemon.token")"
     ;;
+  try)
+    # The try's own daemon, with this Vite's origin: the page draws this checkout's frontend,
+    # so drive a try from the checkout it was made from.
+    try_dir="${CODE_FOUNDRY_TRIES:-$HOME/Code Foundry Builds}/${DRIVE_TRY:?DRIVE_TRY names the try}"
+    [ -x "$try_dir/.try/run.sh" ] || { echo "drive: no try build at $try_dir" >&2; exit 1; }
+    if [ "$("$try_dir/.try/run.sh" status)" != stopped ]; then
+      echo "drive: $DRIVE_TRY runs; stop it first ($try_dir/.try/run.sh stop)" >&2
+      exit 1
+    fi
+    try_run="$try_dir/.try/run.sh"
+    "$try_run" start --origins "$vite_port"
+    home="$try_dir/.try/home"
+    daemon_port="$(tr -d '[:space:]' <"$home/daemon.port")"
+    token="$(tr -d '[:space:]' <"$home/daemon.token")"
+    ;;
   *)
-    echo "usage: scripts/drive.sh [mock|dev]" >&2
+    echo "usage: scripts/drive.sh [mock|dev|try]" >&2
     exit 2
     ;;
 esac

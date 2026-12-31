@@ -1,10 +1,7 @@
 package gh
 
 import (
-	"context"
-	"encoding/json"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -52,7 +49,7 @@ func (g *fakeGitHub) mergeSettings(repo map[string]any) {
 	repo["autoMergeAllowed"] = !g.detail.state.autoMergeOff
 	if pr, ok := repo["pullRequest"].(map[string]any); ok {
 		id, _ := pr["id"].(string)
-		pr["autoMergeRequest"] = g.autoMergeJSON(id) // fakegithub_draft_test.go
+		pr["autoMergeRequest"] = g.autoMergeJSON(id) // fakegithub_draft.go
 	}
 }
 
@@ -100,49 +97,4 @@ func (g *fakeGitHub) mergeOp(vars map[string]any, data map[string]any, errs *[]m
 }
 
 // mergeSHA is the commit of every merge.
-var mergeSHA = "5e1f" + strings.Repeat("0", 36)
-
-// restCall is one REST write a fakeWriter received.
-type restCall struct {
-	method, path string
-	body         any
-}
-
-// fakeWriter is a fakeRunner that also sends REST writes (RESTWriter): it records them
-// and answers with answer (nil: 204 No Content).
-type fakeWriter struct {
-	*fakeRunner
-	mu     sync.Mutex
-	writes []restCall
-	answer func(method, path string) error
-	// body, when set, is what GitHub answers a write that answer let through.
-	body func(method, path string, body any) any
-}
-
-func (w *fakeWriter) RESTWrite(_ context.Context, method, path string, body any) (json.RawMessage, error) {
-	w.mu.Lock()
-	w.writes = append(w.writes, restCall{method, path, body})
-	answer, respond := w.answer, w.body
-	w.mu.Unlock()
-	if answer != nil {
-		if err := answer(method, path); err != nil {
-			return nil, err
-		}
-	}
-	if respond != nil {
-		return json.Marshal(respond(method, path, body))
-	}
-	return nil, nil
-}
-
-func (w *fakeWriter) calls() []restCall {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return append([]restCall(nil), w.writes...)
-}
-
-func (w *fakeWriter) setAnswer(f func(method, path string) error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.answer = f
-}
+const mergeSHA = "5e1f000000000000000000000000000000000000"

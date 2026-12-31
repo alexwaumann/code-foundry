@@ -15,7 +15,9 @@ import (
 // PollProjects, PullRequestDetails and DefaultBranchChecks, plus the detail, write and
 // repository search operations) from in-memory state, in GitHub's JSON shapes, so store
 // tests can change one thing and see what the next poll does. Fixture-based decode
-// tests (poll_decode_test.go) pin the shapes against real responses.
+// tests (poll_decode_test.go) pin the shapes against real responses. It is not in a test
+// file because a try build's stand-in GitHub is this one (try.go, -tags cftry); no other
+// build refers to it, so the linker leaves it out of them.
 type fakeGitHub struct {
 	mu       sync.Mutex
 	viewer   Viewer
@@ -37,12 +39,13 @@ type fakeGitHub struct {
 	cost        int
 	// fail makes the next request of an operation fail with err (then clears).
 	fail map[string]error
-	// detail is the detail panel's extra state (fakegithub_detail_test.go).
+	// detail is the detail panel's extra state (fakegithub_detail.go).
 	detail fakeDetail
-	// review is what reviews and comments were sent (fakegithub_review_test.go).
+	// review is what reviews and comments were sent (fakegithub_review.go).
 	review fakeReview
-	// cards are the repositories search and lookup find (fakegithub_search_test.go).
+	// cards are the repositories search and lookup find (fakegithub_search.go).
 	cards []Repository
+	re    fakePatterns
 }
 
 type fakeRepo struct {
@@ -69,8 +72,9 @@ type fakeStatsAsk struct {
 }
 
 // mergedCount answers a stats count search: "[repo:o/n ]is:pr is:merged author:x
-// merged:<start>..<end>".
-func (g *fakeGitHub) mergedCount(q string) (int, string) {
+// merged:<start>..<end>". A range it cannot read is an error, as GitHub's would be: the fake
+// is a try build's GitHub too, where a panic would end the daemon.
+func (g *fakeGitHub) mergedCount(q string) (int, string, error) {
 	repo := ""
 	if r, ok := strings.CutPrefix(q, "repo:"); ok {
 		repo, _, _ = strings.Cut(r, " ")
@@ -80,7 +84,7 @@ func (g *fakeGitHub) mergedCount(q string) (int, string) {
 	start, err1 := time.Parse(searchTimeLayout, from)
 	end, err2 := time.Parse(searchTimeLayout, to)
 	if err1 != nil || err2 != nil {
-		panic("fake: bad merged range " + rng)
+		return 0, "", fmt.Errorf("fake: bad merged range %q", rng)
 	}
 	n := 0
 	for _, m := range g.merged {
@@ -88,7 +92,7 @@ func (g *fakeGitHub) mergedCount(q string) (int, string) {
 			n++
 		}
 	}
-	return n, start.Format("2006-01")
+	return n, start.Format("2006-01"), nil
 }
 
 func newFakeGitHub() *fakeGitHub {
@@ -100,6 +104,7 @@ func newFakeGitHub() *fakeGitHub {
 		branches: map[string][]string{},
 		cost:     1,
 		fail:     map[string]error{},
+		re:       newFakePatterns(),
 	}
 }
 
@@ -164,14 +169,24 @@ func (g *fakeGitHub) takeFail(op string) error {
 	return err
 }
 
-var (
-	repoBlockRE = regexp.MustCompile(`(?m)^  (r\d+): repository\(owner: \$\w+, name: \$\w+\) \{\n((?:    .*\n)*)  \}`)
-	branchRE    = regexp.MustCompile(`(b\d+): pullRequests\(headRefName: \$(\w+)`)
-	historyRE   = regexp.MustCompile(`(h\d+): history\(author: \{id: \$author\}, since: \$(\w+)`)
-	contribRE   = regexp.MustCompile(`(c\d+): contributionsCollection\(from: \$(\w+)`)
-	// statsCountRE matches the stats count variables: m<k> (global) and r<i>_m<k>.
-	statsCountRE = regexp.MustCompile(`^(?:(r\d+)_)?m\d+$`)
-)
+// fakePatterns are the parts of the poll's document the fake reads. They are made with the fake,
+// not at package init, so that a binary that never makes one (any but a try build's,
+// gh/try.go) carries none of it.
+type fakePatterns struct {
+	repoBlock, branch, history, contrib *regexp.Regexp
+	// statsCount matches the stats count variables: m<k> (global) and r<i>_m<k>.
+	statsCount *regexp.Regexp
+}
+
+func newFakePatterns() fakePatterns {
+	return fakePatterns{
+		repoBlock:  regexp.MustCompile(`(?m)^  (r\d+): repository\(owner: \$\w+, name: \$\w+\) \{\n((?:    .*\n)*)  \}`),
+		branch:     regexp.MustCompile(`(b\d+): pullRequests\(headRefName: \$(\w+)`),
+		history:    regexp.MustCompile(`(h\d+): history\(author: \{id: \$author\}, since: \$(\w+)`),
+		contrib:    regexp.MustCompile(`(c\d+): contributionsCollection\(from: \$(\w+)`),
+		statsCount: regexp.MustCompile(`^(?:(r\d+)_)?m\d+$`),
+	}
+}
 
 // respond is a fakeRunner handler. It needs the document: Poll and DefaultBranchChecks
 // are built per request, and their aliases say what was asked.
@@ -234,21 +249,21 @@ func (g *fakeGitHub) respond(op, doc string, vars map[string]any) (json.RawMessa
 				"statusCheckRollup": map[string]any{"state": string(r.rollup.State), "contexts": ctx}}}
 		}
 	case "PullRequest", "PullRequestFull", "ReviewerCandidates", "RevertPullRequest", "Checks":
-		g.detailOp(op, vars, data, &errs) // fakegithub_detail_test.go
+		g.detailOp(op, vars, data, &errs) // fakegithub_detail.go
 	case "MergePullRequest":
-		g.mergeOp(vars, data, &errs) // fakegithub_merge_test.go
+		g.mergeOp(vars, data, &errs) // fakegithub_merge.go
 	case "PullRequestBody", "UpdatePullRequestBody":
-		g.bodyOp(op, vars, data, &errs) // fakegithub_checkbox_test.go
+		g.bodyOp(op, vars, data, &errs) // fakegithub_checkbox.go
 	case "MarkReadyForReview", "ConvertToDraft", "EnableAutoMerge", "DisableAutoMerge":
-		g.stateOp(op, vars, data, &errs) // fakegithub_draft_test.go
+		g.stateOp(op, vars, data, &errs) // fakegithub_draft.go
 	case "ClosePullRequest", "ReopenPullRequest":
-		g.closeOp(op, vars, data, &errs) // fakegithub_close_test.go
+		g.closeOp(op, vars, data, &errs) // fakegithub_close.go
 	case "StackedPullRequests", "ChangePullRequestBase", "PullRequestBranches":
-		g.stackedOp(op, vars, data, &errs) // fakegithub_stacked_test.go
+		g.stackedOp(op, vars, data, &errs) // fakegithub_stacked.go
 	case "AddPullRequestReview", "AddComment":
-		g.reviewOp(op, vars, data, &errs) // fakegithub_review_test.go
+		g.reviewOp(op, vars, data, &errs) // fakegithub_review.go
 	case "SearchRepositories", "LookupRepository":
-		g.searchOp(op, vars, data, &errs) // fakegithub_search_test.go
+		g.searchOp(op, vars, data, &errs) // fakegithub_search.go
 	default:
 		return nil, fmt.Errorf("fakeGitHub: unexpected op %s", op)
 	}
@@ -292,7 +307,7 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 		}
 		data[followedAlias] = nodes
 	}
-	for _, m := range repoBlockRE.FindAllStringSubmatch(doc, -1) {
+	for _, m := range g.re.repoBlock.FindAllStringSubmatch(doc, -1) {
 		alias, block := m[1], m[2]
 		slug := vars[alias+"o"].(string) + "/" + vars[alias+"n"].(string)
 		r, ok := g.repos[slug]
@@ -311,7 +326,7 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 				"oid": r.sha, "committedDate": "2026-10-08T12:00:00Z", "messageHeadline": "head of " + r.branch,
 				"statusCheckRollup": rollupOrNil(r.rollup)}}
 		}
-		for _, bm := range branchRE.FindAllStringSubmatch(block, -1) {
+		for _, bm := range g.re.branch.FindAllStringSubmatch(block, -1) {
 			nodes := []any{}
 			for _, id := range g.branches[slug+"\x00"+vars[bm[2]].(string)] {
 				nodes = append(nodes, prJSON(g.prs[id]))
@@ -320,7 +335,7 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 		}
 		if strings.Contains(block, "history:") {
 			target := map[string]any{}
-			for _, hm := range historyRE.FindAllStringSubmatch(block, -1) {
+			for _, hm := range g.re.history.FindAllStringSubmatch(block, -1) {
 				target[hm[1]] = map[string]any{"totalCount": r.history[vars[hm[2]].(string)[:7]]}
 			}
 			out["history"] = map[string]any{"target": target}
@@ -329,11 +344,15 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 	}
 	ask := fakeStatsAsk{repos: map[string][]string{}}
 	for _, name := range slices.Sorted(maps.Keys(vars)) {
-		m := statsCountRE.FindStringSubmatch(name)
+		m := g.re.statsCount.FindStringSubmatch(name)
 		if m == nil {
 			continue
 		}
-		n, label := g.mergedCount(vars[name].(string))
+		n, label, err := g.mergedCount(vars[name].(string))
+		if err != nil {
+			*errs = append(*errs, map[string]any{"type": "INVALID", "path": []any{name}, "message": err.Error()})
+			continue
+		}
 		data[name] = map[string]any{"issueCount": n}
 		if m[1] == "" {
 			ask.global = append(ask.global, label)
@@ -349,7 +368,7 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 	}
 	if _, ok := vars["statsLogin"]; ok {
 		out := map[string]any{}
-		for _, cm := range contribRE.FindAllStringSubmatch(doc, -1) {
+		for _, cm := range g.re.contrib.FindAllStringSubmatch(doc, -1) {
 			out[cm[1]] = map[string]any{"totalCommitContributions": g.contrib[vars[cm[2]].(string)[:7]]}
 		}
 		data["contributions"] = out

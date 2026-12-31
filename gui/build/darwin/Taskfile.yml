@@ -46,7 +46,7 @@ tasks:
         {{if ne .DEV "true"}}
         v="{{.VERSION}}"; short="${v#v}"; short="${short%%-*}"
         case "$short" in [0-9]*.[0-9]*.[0-9]*) ;; *) short=0.0.0 ;; esac
-        sed -e "s/@VERSION@/$v/g" -e "s/@SHORT_VERSION@/$short/g" build/darwin/Info.embedded.plist >"{{.INFO_PLIST}}"
+        sed -e "s/@VERSION@/$v/g" -e "s/@SHORT_VERSION@/$short/g" -e "s/>dev\.alexwaumann\.codefoundry</>{{.BUNDLE_ID}}</" build/darwin/Info.embedded.plist >"{{.INFO_PLIST}}"
         plutil -lint -s "{{.INFO_PLIST}}"
         rm -f "{{.OUTPUT}}"
         {{end}}
@@ -54,6 +54,9 @@ tasks:
     vars:
       # The release tag (scripts/package.sh passes VERSION=vX.Y.Z); dev otherwise.
       VERSION: '{{.VERSION | default "dev"}}'
+      # A try build (scripts/try/try.sh) has a bundle id of its own, so that what macOS and
+      # WebKit keep for it under ~/Library is apart from the app's and goes with it.
+      BUNDLE_ID: '{{.BUNDLE_ID | default "dev.alexwaumann.codefoundry"}}'
       # Relative to gui/, where go build (and so the external linker) runs. No quotes or
       # spaces: BUILD_FLAGS is also passed single-quoted to `wails3 generate bindings -f`.
       INFO_PLIST: '{{.BIN_DIR}}/Info.embedded.plist'

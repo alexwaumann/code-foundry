@@ -25,6 +25,7 @@ make mockgen    # after a change to a command, a setting or a page operation
 make sdk-api    # after exporting a new name from pluginsdk
 make drive      # the app in a browser on the mock daemon, for an agent to drive (skill drive-app)
 make gui-drive  # the real window on a scratch home, for what only the native host shows (same skill)
+make try NAME=… # what is checked out, as an app of its own to hand to the user to try (skill try-build)
 ```
 
 What `gen`, `mockgen` and `sdk-api` write is committed. The comments in the Makefile have the rest.
