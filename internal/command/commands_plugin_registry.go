@@ -217,10 +217,11 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 				pluginArg,
 				{Name: "purge", Type: Bool, Description: "Also delete its data directory, its secrets in the Keychain, its logs and the consent given"},
 			},
-			Confirm:      "Uninstall plugin {plugin}?",
+			Confirm:      "Uninstall {plugin}?",
 			ConfirmLabel: "Uninstall",
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return uninstallConfirm(a.String("plugin"), a.Bool("purge"), pluginThreadCount(ctx, threads, a.String("plugin"))), ""
+				name := a.String("plugin")
+				return uninstallConfirm(installedPlugin(ctx, r, name), name, a.Bool("purge"), pluginThreadCount(ctx, threads, name))
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -248,18 +249,45 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 	)...)
 }
 
-// uninstallConfirm is plugin.uninstall's confirm text; n is how many threads the plugin
-// has (they are removed), 0 when it has none or that is unknown.
-func uninstallConfirm(name string, purge bool, n int) string {
-	switch {
-	case purge && n > 0:
-		return "Uninstall plugin " + name + "? It removes " + ThreadsWords(n) + " and deletes its data, its secrets in the Keychain, its logs and the consent given."
-	case purge:
-		return "Uninstall plugin " + name + " and delete its data, its secrets in the Keychain, its logs and the consent given?"
-	case n > 0:
-		return "Uninstall plugin " + name + "? It removes " + ThreadsWords(n) + "; its data, secrets and consent stay (--purge deletes them)."
+// uninstallConfirm is plugin.uninstall's question, in the words of the Uninstall dialog that the
+// Plugins page shows, so that a page or a thread is asked as the window asks: what stays or goes,
+// and the threads it removes (n; 0 when it has none or that is unknown). p is the plugin as
+// plugin.list has it, nil when that cannot be read.
+func uninstallConfirm(p *pageapi.PluginDetails, name string, purge bool, n int) (question, detail string) {
+	shown, again, kept := name, "You can install it again later.", "Its data, secrets and logs"
+	if p != nil {
+		if p.DisplayName != "" {
+			shown = p.DisplayName
+		}
+		switch {
+		case p.Install != nil && p.Install.Kind == "bundled":
+			again, kept = "It stays removed across app updates. You can restore it from Browse all.", "Its data and logs"
+		case p.Dev:
+			again = "Your folder stays: you can link it again later."
+		}
 	}
-	return "Uninstall plugin " + name + "? Its data, secrets and consent stay (--purge deletes them)."
+	detail = again
+	if purge {
+		detail += " " + kept + " are deleted too, which cannot be undone."
+	}
+	if n > 0 {
+		detail += " It removes " + ThreadsWords(n) + "."
+	}
+	return "Uninstall " + shown + "?", detail
+}
+
+// installedPlugin is plugin name as plugin.list has it; nil when it has none or cannot be read.
+func installedPlugin(ctx context.Context, r *Registry, name string) *pageapi.PluginDetails {
+	list, err := readOperation[pageapi.Plugins](ctx, r, "plugin.list", nil)
+	if err != nil {
+		return nil
+	}
+	for i := range list.Items {
+		if list.Items[i].Name == name {
+			return &list.Items[i]
+		}
+	}
+	return nil
 }
 
 // pluginThreadCount counts plugin name's threads, archived ones too; 0 when that cannot

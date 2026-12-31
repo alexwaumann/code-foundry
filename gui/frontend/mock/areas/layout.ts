@@ -46,6 +46,7 @@ import { NO_WINDOW, type Among, type Where } from "../sidebarOrders";
 import type { AreaCommands } from "./area";
 import { gitHubRefusal, gitOpResult, openBranchPullRequest, openUrlOp } from "./projectGitOps";
 import * as B from "./lifecycleBackend";
+import { quoted } from "./lifecycleWords";
 // The pickers of thread.goto, pr.goto and file.goto register themselves.
 import "./pickers";
 
@@ -541,20 +542,16 @@ function removal(world: World, ctx: Ctx, a: Args): Removal {
   return { space: sp, to, tabs, threads };
 }
 
-function removalQuestion(rm: Removal): string {
+function removalQuestion(rm: Removal): [string, string] {
   const its = (n: number, noun: string, one: string, many: string) => (n === 1 ? `its ${noun} ${one}` : `its ${String(n)} ${noun}s ${many}`);
   const parts: string[] = [];
   if (rm.tabs > 0) parts.push(its(rm.tabs, "tab", "closes", "close"));
   const n = rm.threads.length;
-  if (n > 0) parts.push(rm.to ? its(n, "thread", `moves to ${goQuote(rm.to.name)}`, `move to ${goQuote(rm.to.name)}`) : its(n, "thread", "is archived", "are archived"));
-  let q = `Remove space ${goQuote(rm.space.name)}?`;
+  if (n > 0) parts.push(rm.to ? its(n, "thread", `moves to ${quoted(rm.to.name)}`, `move to ${quoted(rm.to.name)}`) : its(n, "thread", "is archived", "are archived"));
   const [first, second] = parts;
-  if (first) {
-    q += ` ${first.charAt(0).toUpperCase()}${first.slice(1)}`;
-    if (second) q += `, and ${second}`;
-    q += ".";
-  }
-  return q;
+  if (!first) return [`Remove the space ${quoted(rm.space.name)}?`, ""];
+  const detail = `${first.charAt(0).toUpperCase()}${first.slice(1)}${second ? `, and ${second}` : ""}.`;
+  return [`Remove the space ${quoted(rm.space.name)}?`, detail];
 }
 
 function spaceCommands(world: World): CommandEntry[] {

@@ -228,9 +228,13 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Description: "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from " +
 				"~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is " +
 				"the user's own folder, which it leaves alone. " + RestartWarning,
-			Category:     "Skill",
-			Args:         []ArgSpec{nameArg, kindArg},
-			Confirm:      "Uninstall {skill}? " + RestartWarning,
+			Category:      "Skill",
+			Args:          []ArgSpec{nameArg, kindArg},
+			Confirm:       "Uninstall {skill}?",
+			ConfirmDetail: uninstallGoes(nil) + " You can install it again later.",
+			DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) {
+				return skillUninstallConfirm(d.Skills.Snapshot(), a.String("skill"), kindOf(a))
+			},
 			ConfirmLabel: "Uninstall",
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				ch, err := d.Skills.Uninstall(ctx, a.String("skill"), kindOf(a))
@@ -542,4 +546,39 @@ func (noSkills) UpdateAsked(context.Context, string, marketplace.Kind, map[strin
 }
 func (noSkills) Uninstall(context.Context, string, marketplace.Kind) (skill.Change, error) {
 	return skill.Change{}, errNoSkills
+}
+
+// skillUninstallConfirm is skill.uninstall's question, in the words of the Skills page's Uninstall
+// dialog, so that a page or a thread is asked as the window asks: what goes with it, and how long a
+// running thread keeps it. ref is the call's name (<name>@<marketplace> for a plugin).
+func skillUninstallConfirm(snap *skill.Snapshot, ref string, kind marketplace.Kind) (question, detail string) {
+	name, registry, _ := strings.Cut(ref, "@")
+	var in *skill.Installed
+	if snap != nil {
+		for i := range snap.Installed {
+			e := &snap.Installed[i]
+			if e.Name == name && (kind == "" || e.Kind == kind) && (registry == "" || e.Registry == registry) {
+				in = e
+				break
+			}
+		}
+	}
+	return "Uninstall " + name + "?", uninstallGoes(in) + " You can install it again later."
+}
+
+// uninstallGoes is what goes with an uninstall, and how long a running thread keeps it; in is nil
+// when it is not known what is uninstalled.
+func uninstallGoes(in *skill.Installed) string {
+	const keeps = "Threads that are running keep it until they restart."
+	switch {
+	case in == nil:
+		return keeps
+	case in.Kind != marketplace.KindPlugin:
+		return "Its folder is deleted. " + keeps
+	case len(in.Skills) == 0:
+		return keeps
+	case len(in.Skills) == 1:
+		return "Its skill goes with it. " + keeps
+	}
+	return fmt.Sprintf("Its %d skills go with it. Threads that are running keep them until they restart.", len(in.Skills))
 }

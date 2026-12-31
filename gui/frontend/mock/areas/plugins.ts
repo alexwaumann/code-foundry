@@ -551,7 +551,7 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.uninstall", {
-      confirm: (_ctx, a) => uninstallConfirm(a.plugin ?? "", yes(a, "purge"), plugins.threadCount(a.plugin ?? "")),
+      confirm: (_ctx, a) => uninstallConfirm(plugins.uninstallFacts(a.plugin ?? ""), a.plugin ?? "", yes(a, "purge"), plugins.threadCount(a.plugin ?? "")),
       run: (_ctx, a) => {
         const name = a.plugin ?? "";
         const res = plugins.uninstall(name, yes(a, "purge"));

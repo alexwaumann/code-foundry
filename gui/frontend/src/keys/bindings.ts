@@ -13,6 +13,7 @@ import { composeLike, openNewThreadPicker } from "@/stores/compose";
 import { canMoveThread, openThreadPicker } from "@/stores/movePicker";
 import { openPublishDialog } from "@/stores/publish";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
+import { presentRemoveSpace } from "@/stores/removeSpaceDialog";
 import { openActionEditor } from "@/stores/actionDialog";
 import { allSurfaces } from "@/stores/plugins";
 import { presentPromptHistory } from "@/stores/historyComposers";
@@ -518,6 +519,8 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
     openAddProject("new");
     return true;
   },
+  // The Remove Space dialog, as the space tab's menu opens it; it invokes space.remove.
+  "space.remove": (args) => presentRemoveSpace(args),
   // The publish dialog (owner and visibility pickers) for the active project; it
   // invokes project.publish.
   "project.publish": () => openPublishDialog(getUiContext().activeProjectId),

@@ -220,7 +220,7 @@ func (l layout) removal(ctx context.Context, uctx Context, a Args) (spaceRemoval
 }
 
 // question is the confirmation's text.
-func (rm spaceRemoval) question() string {
+func (rm spaceRemoval) question() (question, detail string) {
 	// its, plus "its tab closes" or "its 2 tabs close".
 	its := func(n int, noun, one, many string) string {
 		if n == 1 {
@@ -236,18 +236,19 @@ func (rm spaceRemoval) question() string {
 		if rm.to == nil {
 			parts = append(parts, its(n, "thread", "is archived", "are archived"))
 		} else {
-			parts = append(parts, its(n, "thread", fmt.Sprintf("moves to %q", rm.to.Name), fmt.Sprintf("move to %q", rm.to.Name)))
+			parts = append(parts, its(n, "thread", "moves to "+quoted(rm.to.Name), "move to "+quoted(rm.to.Name)))
 		}
 	}
-	q := fmt.Sprintf("Remove space %q?", rm.space.Name)
-	if len(parts) > 0 {
-		q += " " + strings.ToUpper(parts[0][:1]) + parts[0][1:]
-		if len(parts) > 1 {
-			q += ", and " + parts[1]
-		}
-		q += "."
+	// The Remove Space dialog's words, so that a page or a thread is asked as the window asks.
+	question = "Remove the space " + quoted(rm.space.Name) + "?"
+	if len(parts) == 0 {
+		return question, ""
 	}
-	return q
+	detail = strings.ToUpper(parts[0][:1]) + parts[0][1:]
+	if len(parts) > 1 {
+		detail += ", and " + parts[1]
+	}
+	return question, detail + "."
 }
 
 // spaceRemove is space.remove: removing a space drops its tabs and panes, and its
@@ -264,21 +265,21 @@ func (l layout) spaceRemove() Command {
 			{Name: "to", Type: String, ID: SpaceID, Description: "The space its threads move to (default: the one on its left)"},
 			{Name: "archive", Type: Bool, Description: "Archive its threads instead of moving them"},
 		},
-		Confirm: "Remove space {space}?",
+		Confirm: "Remove the space {space}?",
 		DynamicConfirm: func(ctx context.Context, uctx Context, a Args) (string, string) {
 			rm, err := l.removal(ctx, uctx, a)
 			if err != nil {
 				return "", ""
 			}
-			return rm.question(), ""
+			return rm.question()
 		},
 		// A removal Run would refuse (the last space, an unknown space, a bad --to) is not asked
-		// about: Run refuses it at once with its own error, never "Remove space (none)?".
+		// about: Run refuses it at once with its own error, never "Remove the space (none)?".
 		ConfirmIf: func(ctx context.Context, uctx Context, a Args) bool {
 			rm, err := l.removal(ctx, uctx, a)
 			return err == nil && (rm.tabs > 0 || len(rm.threads) > 0)
 		},
-		ConfirmLabel: "Remove",
+		ConfirmLabel: "Remove space",
 		// With ask: the window's Remove Space dialog, as its own Remove… opens it, on what the
 		// call gives. The dialog is the question, so its own run answers the confirmation yes.
 		Dialog: &AppDialog{
