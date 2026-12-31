@@ -1,7 +1,7 @@
 /**
  * worktree.delete confirms in its own dialog (components/worktrees/RemoveWorktreeDialog):
- * "Remove the worktree on <branch>?", the path that goes and the branch that stays, and
- * when the worktree has uncommitted entries the files that are lost. Registered as the
+ * "Remove this worktree?", `project @ branch` under it, that its folder goes and its branch
+ * stays, and when the worktree has uncommitted entries the files that are lost. Registered as the
  * command's confirm presenter, so every caller (the Projects page's leftover rows and
  * checkout menu, the palette) gets it once the path is known; without one (the palette's
  * context-only invoke) the generic confirm asks.

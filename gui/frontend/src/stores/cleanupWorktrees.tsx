@@ -1,50 +1,87 @@
 /**
  * worktree.cleanup confirms in its own dialog (components/worktrees/CleanupWorktreesDialog):
- * "Remove N merged worktrees?" and one row per worktree that goes (branch, and why in a few
- * words), from the daemon's dry run. Nothing about the worktrees that stay: one with
- * uncommitted work is never cleaned up (Remove worktree deletes it, asking first). Registered
- * as the command's confirm presenter, so every caller (the project menu, the "Remove the N
- * that are clean" button, the palette) gets it; without a project, or when the dry run fails,
- * the generic confirm asks with the daemon's words.
+ * one row per worktree that would go (branch, and why in a few words), from the daemon's dry run,
+ * each ticked, and the user picks which go: the confirmed call carries them (--worktree). Nothing
+ * about the worktrees that stay: one with uncommitted work is never cleaned up (Remove worktree
+ * deletes it, asking first). With nothing to remove no dialog opens: a toast says so, with a fetch
+ * and a look again. Registered as the command's confirm presenter, so every caller (the project
+ * menu, the "Remove the N that are clean" button, the palette) gets it; without a project, or when
+ * the dry run fails, the generic confirm asks with the daemon's words.
  *
  * worktree.cleanup with ask opens it too (stores/views.ts), on the worktrees the call picked:
- * the user's Remove runs worktree.cleanup with those, and that run answers the caller.
+ * the user's Remove runs worktree.cleanup with those still ticked, and that run answers the caller.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
 import { errorMessage } from "@/api/stream";
 import { previewCleanup, removedByCleanup, type CleanupRowView } from "@/api/project";
 import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
-import { invokeConfirmed, type CommandSource } from "./commands";
-import { registerConfirmPresenter, registerOwnDialog, requestConfirm, type ConfirmRequest } from "./confirm";
+import { invokeConfirmed, runCommandForResult, type CommandSource } from "./commands";
+import { registerConfirmPresenter, registerOwnDialog, requestConfirm, type ConfirmAnswer, type ConfirmRequest } from "./confirm";
 import { getUiContext, projectContext } from "./context";
 import { findWorktree, useProjectsStore } from "./projects";
 
 export const CLEANUP_COMMAND = "worktree.cleanup";
 
 interface CleanupWorktreesState {
-  pending: { rows: readonly CleanupRowView[]; resolve: (yes: boolean) => void } | null;
+  pending: {
+    project: string;
+    rows: readonly CleanupRowView[];
+    /** The paths of the rows ticked: all of them at first. */
+    picked: readonly string[];
+    resolve: (picked: readonly string[] | null) => void;
+  } | null;
 }
 
 export const useCleanupWorktreesStore = create<CleanupWorktreesState>()(() => ({ pending: null }));
 
-/** Opens the dialog on these rows; resolves true when the user removes. A second request cancels the first. */
-export function requestCleanupWorktrees(rows: readonly CleanupRowView[]): Promise<boolean> {
-  useCleanupWorktreesStore.getState().pending?.resolve(false);
+/** Opens the dialog on these rows of the project; resolves with the paths the user removes, null when they do not. A second request cancels the first. */
+export function requestCleanupWorktrees(project: string, rows: readonly CleanupRowView[]): Promise<readonly string[] | null> {
+  useCleanupWorktreesStore.getState().pending?.resolve(null);
   return new Promise((resolve) => {
-    useCleanupWorktreesStore.setState({ pending: { rows, resolve } });
+    useCleanupWorktreesStore.setState({ pending: { project, rows, picked: rows.map((r) => r.path), resolve } });
   });
 }
 
-/** Answers the open dialog. */
+/** Ticks or unticks the row at path. */
+export function toggleCleanupPick(path: string): void {
+  const p = useCleanupWorktreesStore.getState().pending;
+  if (!p) return;
+  const picked = p.picked.includes(path) ? p.picked.filter((x) => x !== path) : p.rows.map((r) => r.path).filter((x) => x === path || p.picked.includes(x));
+  useCleanupWorktreesStore.setState({ pending: { ...p, picked } });
+}
+
+/** Answers the open dialog: a yes removes the rows ticked (none ticked is no yes). */
 export function answerCleanupWorktrees(yes: boolean): void {
   const p = useCleanupWorktreesStore.getState().pending;
   if (!p) return;
   useCleanupWorktreesStore.setState({ pending: null });
-  p.resolve(yes);
+  p.resolve(yes && p.picked.length > 0 ? p.picked : null);
 }
 
-async function present(req: ConfirmRequest): Promise<boolean> {
+/** "No merged worktrees", with a fetch and a look again: no dialog for nothing to remove. */
+function toastNothingToRemove(project: string): void {
+  notify({
+    level: "info",
+    title: "No merged worktrees",
+    action: {
+      label: "Fetch and look again",
+      onClick: () => {
+        void lookAgain(project);
+      },
+    },
+  });
+}
+
+/** Fetches, then cleans up as the menu does: the dialog when something would go now, the toast again otherwise. */
+async function lookAgain(project: string): Promise<void> {
+  const ctx = projectContext(project);
+  if ((await runCommandForResult("git.fetch", { project }, { ctx, quiet: true })) === null) return;
+  const res = await runCommandForResult(CLEANUP_COMMAND, { project }, { ctx, quiet: true });
+  if (res) toastCleanupResult(res.resultJson);
+}
+
+async function present(req: ConfirmRequest): Promise<ConfirmAnswer> {
   const project = req.args?.project || getUiContext().activeProjectId;
   if (!project) return requestConfirm(req);
   let rows: CleanupRowView[];
@@ -53,7 +90,15 @@ async function present(req: ConfirmRequest): Promise<boolean> {
   } catch {
     return requestConfirm(req);
   }
-  return requestCleanupWorktrees(rows);
+  // A call that named its worktrees is asked about those alone: the picks only ever narrow it.
+  const named = (req.args?.worktree ?? "").split("\n").filter(Boolean);
+  if (named.length > 0) rows = rows.filter((r) => named.includes(r.path));
+  if (rows.length === 0) {
+    toastNothingToRemove(project);
+    return false;
+  }
+  const picked = await requestCleanupWorktrees(project, rows);
+  return picked ? { args: { worktree: picked.join("\n") } } : false;
 }
 
 /**
@@ -75,7 +120,7 @@ export function openAskedCleanup(project: string, picks: readonly string[], aske
     gone = true;
     answerCleanupWorktrees(false);
   });
-  const done = requestCleanupWorktrees(rows);
+  const done = requestCleanupWorktrees(project, rows);
   const shown = useCleanupWorktreesStore.getState().pending;
   void previewCleanup(project).then(
     (preview) => {
@@ -87,15 +132,15 @@ export function openAskedCleanup(project: string, picks: readonly string[], aske
     },
     () => {},
   );
-  void done.then(async (yes) => {
+  void done.then(async (picked) => {
     unregister();
     if (gone) return;
-    if (!yes) {
+    if (!picked) {
       answerAsked(asked, "declined");
       return;
     }
     try {
-      const res = await invokeConfirmed(CLEANUP_COMMAND, { project, worktree: picks.join("\n"), ...askedArgs(asked) }, projectContext(project), undefined, { asked: true });
+      const res = await invokeConfirmed(CLEANUP_COMMAND, { project, worktree: picked.join("\n"), ...askedArgs(asked) }, projectContext(project), undefined, { asked: true });
       if (res === null) answerAsked(asked, "declined");
       else toastCleanupResult(res.resultJson);
     } catch (err) {

@@ -228,7 +228,8 @@ describe("a project's page", () => {
     expect(pagePanel()).toEqual({ open: true, kind: "diff", title: "Diff · code-foundry", params: { project: "repo-cf", worktree: FEAT } });
 
     await pick(openRowMenu(FIX), "checkout-menu-remove");
-    expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove the worktree on fix/resize?");
+    expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove this worktree?");
+    expect(screen.getByTestId("remove-worktree-place").textContent).toBe("code-foundry @ fix/resize");
     fireEvent.click(screen.getByTestId("remove-worktree-ok"));
     await settle();
     const removes = invocationsOf("worktree.delete");
@@ -433,7 +434,7 @@ describe("Clean up merged worktrees", () => {
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await settle();
     expect(invocationsOf("worktree.cleanup").map((i) => i.confirmed)).toEqual([false, true]);
-    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
+    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf", worktree: `${MERGED}\n${MERGED}-docs` });
     expect(texts(document, "worktree-branch")).toHaveLength(3);
     toIndex();
     await settle();
@@ -559,15 +560,21 @@ describe("Worktrees without threads", () => {
     await settle();
     expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();
 
-    // Dirty: the warning, the first three files and how many more; Show diff closes it.
+    // Dirty: the warning, the files (eight at most, then how many more); Show diff closes it.
     fireEvent.click(inEl(leftover(COPY), "leftover-remove") as HTMLElement);
-    expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove the worktree on cf/old-copy?");
-    expect(screen.getByTestId("remove-worktree-body").textContent).toBe("~/.code-foundry/worktrees/alexwaumann/code-foundry/cf-old-copy is deleted. The branch cf/old-copy stays.");
-    expect(screen.getByTestId("remove-worktree-loss-count").textContent).toBe("4 uncommitted files are lost.");
-    // Work to lose: Cancel has focus, so Enter never deletes it.
-    expect(document.activeElement).toBe(screen.getByTestId("remove-worktree-cancel"));
+    expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove this worktree?");
+    expect(screen.getByTestId("remove-worktree-place").textContent).toBe("code-foundry @ cf/old-copy");
+    expect(screen.getByTestId("remove-worktree-body").textContent).toBe("Its folder is deleted. The branch stays.");
+    expect(screen.getByTestId("remove-worktree-loss-count").textContent).toBe("4 uncommitted files are lost for good.");
+    // No button has the keyboard: plain Enter never deletes work.
+    expect(document.activeElement?.tagName).not.toBe("BUTTON");
     await settle();
-    expect(screen.getByTestId("remove-worktree-loss-files").textContent).toBe("gui/frontend/src/lib/tree.ts, docs/notes/sidebar.md, scratch.txt and 1 more · Show diff");
+    expect([...screen.getByTestId("remove-worktree-loss-files").querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "gui/frontend/src/lib/tree.ts",
+      "docs/notes/sidebar.md",
+      "scratch.txt",
+      "notes/todo.md",
+    ]);
     fireEvent.click(screen.getByTestId("remove-worktree-show-diff"));
     await settle();
     expect(screen.queryByTestId("remove-worktree-dialog")).toBeNull();
@@ -579,9 +586,9 @@ describe("Worktrees without threads", () => {
     // Cancel keeps it.
     fireEvent.click(inEl(leftover(SPIKE), "leftover-remove") as HTMLElement);
     await screen.findByTestId("remove-worktree-dialog");
-    expect(screen.queryByTestId("remove-worktree-loss")).toBeNull();
-    // Nothing to lose: Remove has focus.
-    expect(document.activeElement).toBe(screen.getByTestId("remove-worktree-ok"));
+    expect(screen.queryByTestId("remove-worktree-loss-count")).toBeNull();
+    expect(screen.queryByTestId("remove-worktree-show-diff")).toBeNull();
+    expect(document.activeElement?.tagName).not.toBe("BUTTON");
     fireEvent.click(screen.getByTestId("remove-worktree-cancel"));
     await settle();
     expect(screen.queryByTestId("remove-worktree-dialog")).toBeNull();
@@ -600,8 +607,8 @@ describe("Worktrees without threads", () => {
 
     // Clean, from the menu: no warning, no force.
     await pick(openLeftoverMenu(SHADERS), "leftover-menu-remove");
-    expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove the worktree on exp/shaders?");
-    expect(screen.queryByTestId("remove-worktree-loss")).toBeNull();
+    expect((await screen.findByTestId("remove-worktree-place")).textContent).toBe("code-foundry @ exp/shaders");
+    expect(screen.queryByTestId("remove-worktree-loss-count")).toBeNull();
     fireEvent.click(screen.getByTestId("remove-worktree-ok"));
     await settle();
     expect(lastInvocation("worktree.delete")?.args).toEqual({ worktree: SHADERS });
@@ -620,7 +627,7 @@ describe("Worktrees without threads", () => {
     expect(within(dialog).getAllByTestId("cleanup-branch").map((b) => b.textContent)).toEqual(["cf/usage-polish"]);
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await settle();
-    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
+    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf", worktree: MERGED });
     expect(lastInvocation("worktree.cleanup")?.confirmed).toBe(true);
     expect(leftover(MERGED)).toBeNull();
     expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();

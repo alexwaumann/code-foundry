@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { confirmPresenter } from "@/stores/confirm";
+import { confirmPresenter, type ConfirmAnswer } from "@/stores/confirm";
 import { requestConsent, useConsentStore } from "@/stores/pluginConsent";
 import { usePluginsStore } from "@/stores/plugins";
 import { ConsentDialog } from "./ConsentDialog";
@@ -9,10 +9,10 @@ import { ConsentDialog } from "./ConsentDialog";
 const ACME = "Enable Acme Data 1.2.0? It comes from the registry https://plugins.acme.dev/index.json. It can read your files and runs programs as you (bin/acme-data).";
 
 /** plugin.enable's daemon confirm, as runCommand hands it to the command's presenter. */
-function askEnable(text: string, name = "acme-data"): Promise<boolean> {
+function askEnable(text: string, name = "acme-data"): Promise<ConfirmAnswer> {
   const present = confirmPresenter("plugin.enable");
   if (!present) throw new Error("plugin.enable has no presenter");
-  let out: Promise<boolean> = Promise.resolve(false);
+  let out: Promise<ConfirmAnswer> = Promise.resolve(false);
   act(() => {
     out = present({ title: "Enable", message: text, confirmLabel: "", command: "plugin.enable", args: { name } });
   });

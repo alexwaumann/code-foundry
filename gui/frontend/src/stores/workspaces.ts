@@ -59,3 +59,8 @@ export function useWorkspace(id: string): WorkspaceView | undefined {
   return useWorkspacesStore((s) => s.byId[id]);
 }
 
+/** Every workspace by id, for code outside React. */
+export function getWorkspacesById(): WorkspacesData["byId"] {
+  return useWorkspacesStore.getState().byId;
+}
+

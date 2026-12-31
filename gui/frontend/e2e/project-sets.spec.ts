@@ -69,8 +69,8 @@ test("Save as workspace: the name takes the keyboard as the menu closes", async 
   // The thread header's one menu (the shell's title menu).
   const menu = await openHeaderMenu(page);
   await menu.getByTestId("menu-save-workspace").click();
-  await expect(page.getByTestId("save-workspace-dialog")).toBeVisible();
-  await expect(page.getByTestId("save-workspace-name")).toBeFocused();
+  await expect(page.getByTestId("new-workspace-dialog")).toBeVisible();
+  await expect(page.getByTestId("new-workspace-name")).toBeFocused();
 });
 
 // The like composer's read-only set, mode, banner, primary and thread.new --like, the title and row

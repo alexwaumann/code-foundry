@@ -681,6 +681,20 @@ func TestDeleteUntouched(t *testing.T) {
 		{name: "with origin added by a refused publish", touch: func(t *testing.T, dir string) {
 			git(t, dir, "remote", "add", "origin", "https://github.com/someone/demo.git")
 		}},
+		{name: "opened in the Finder", touch: func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, ".DS_Store"))
+		}},
+		{name: "a folder named .DS_Store", errText: "holds .DS_Store", touch: func(t *testing.T, dir string) {
+			if err := os.Mkdir(filepath.Join(dir, ".DS_Store"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "only a .DS_Store", errText: "has no git repository", touch: func(t *testing.T, dir string) {
+			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(dir, ".DS_Store"))
+		}},
 		{name: "a file in the folder", errText: "holds notes.md", touch: func(t *testing.T, dir string) {
 			write(t, filepath.Join(dir, "notes.md"))
 		}},

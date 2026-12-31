@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogHeader, DialogNotice, DialogStep, DialogTitle } from "./dialog";
+import { RadioGroup, RadioGroupChoice } from "./radio-group";
 
 // jsdom runs no animations: with a name for the closed content's, Radix keeps it until it ends.
 beforeEach(() => {
@@ -146,6 +147,29 @@ describe("the frame (DialogContent width)", () => {
     render(<Form onMain={main} disabled />);
     fireEvent.keyDown(screen.getByTestId("content"), { key: "Enter", metaKey: true });
     expect(main).not.toHaveBeenCalled();
+  });
+
+  it("⌘Enter on a radio presses the main button; plain Enter there does not", () => {
+    const main = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent width={448} data-testid="content" aria-describedby={undefined}>
+          <DialogTitle>Edit action</DialogTitle>
+          <RadioGroup defaultValue="play" aria-label="Icon">
+            <RadioGroupChoice value="play">Play</RadioGroupChoice>
+            <RadioGroupChoice value="box">Box</RadioGroupChoice>
+          </RadioGroup>
+          <DialogButtons>
+            <DialogButton main onClick={main}>Save</DialogButton>
+          </DialogButtons>
+        </DialogContent>
+      </Dialog>,
+    );
+    const radio = screen.getByRole("radio", { name: "Play" });
+    fireEvent.keyDown(radio, { key: "Enter" });
+    expect(main).not.toHaveBeenCalled();
+    fireEvent.keyDown(radio, { key: "Enter", metaKey: true });
+    expect(main).toHaveBeenCalledOnce();
   });
 
   it("leaves a button's own Enter to it", () => {

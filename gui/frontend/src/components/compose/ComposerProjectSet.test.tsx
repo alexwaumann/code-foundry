@@ -13,7 +13,7 @@ import { addThreads, addWorkspace, addWorktrees, HOME, removeWorkspace, seedWorl
 import { ThreadHeader } from "@/components/thread/ThreadHeader";
 import { resetLayout } from "@/stores/layout";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
-import { SaveWorkspaceDialog } from "@/components/thread/SaveWorkspaceDialog";
+import { NewWorkspaceDialog } from "@/components/workspaces/NewWorkspaceDialog";
 import { RowMenu } from "@/components/sidebar/RowMenu";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { useCommandsStore } from "@/stores/commands";
@@ -460,7 +460,7 @@ async function renderThreadChrome(id: string): Promise<void> {
     <>
       <ThreadHeader threadId={id} paneId="p-1" />
       <ComposeHost />
-      <SaveWorkspaceDialog />
+      <NewWorkspaceDialog />
       <Toaster />
     </>,
   );
@@ -486,14 +486,20 @@ describe("Save as workspace and New thread on this branch", () => {
     const menu = openTitleMenu();
     expect(setItems(menu)).toEqual(["New thread on this branch", "Save as workspace"]);
     fireEvent.click(within(menu).getByTestId("menu-save-workspace"));
-    const dialog = await screen.findByTestId("save-workspace-dialog");
-    expect(within(dialog).getByTestId("save-workspace-projects").textContent).toBe("code-foundry, ghostty-playground");
+    const dialog = await screen.findByTestId("new-workspace-dialog");
+    // The New workspace dialog, with the thread's projects picked and no name.
+    const picked = within(dialog)
+      .getAllByTestId("new-workspace-project")
+      .filter((row) => row.querySelector('[data-state="checked"]'))
+      .map((row) => row.dataset.project);
+    expect(picked).toEqual(["repo-cf", "repo-gp"]);
     // That the name takes the keyboard as the menu closes is real focus: e2e/project-sets.spec.ts.
-    const name = within(dialog).getByTestId("save-workspace-name");
+    const name = within(dialog).getByTestId("new-workspace-name");
+    expect((name as HTMLInputElement).value).toBe("");
     fireEvent.change(name, { target: { value: "parser pair" } });
-    fireEvent.submit(name.closest("form") as HTMLFormElement);
+    fireEvent.click(within(dialog).getByTestId("new-workspace-submit"));
     await waitFor(() => {
-      expect(screen.queryByTestId("save-workspace-dialog")).toBeNull();
+      expect(screen.queryByTestId("new-workspace-dialog")).toBeNull();
     });
     expect(lastInvocation("workspace.new")?.args).toEqual({ name: "parser pair", projects: "repo-cf,repo-gp", primary: "repo-gp" });
     expect(lastInvocation("thread.edit")?.args).toEqual({ workspace: "w-000000000001" });
@@ -508,11 +514,11 @@ describe("Save as workspace and New thread on this branch", () => {
     });
     await renderThreadChrome("s-pair");
     fireEvent.click(within(openTitleMenu()).getByTestId("menu-save-workspace"));
-    const dialog = await screen.findByTestId("save-workspace-dialog");
-    fireEvent.change(within(dialog).getByTestId("save-workspace-name"), { target: { value: "Taken" } });
-    fireEvent.click(within(dialog).getByTestId("save-workspace-submit"));
-    expect((await within(dialog).findByTestId("save-workspace-error")).textContent).toContain('a workspace named "taken" exists');
-    expect(screen.getByTestId("save-workspace-dialog")).toBeTruthy();
+    const dialog = await screen.findByTestId("new-workspace-dialog");
+    fireEvent.change(within(dialog).getByTestId("new-workspace-name"), { target: { value: "Taken" } });
+    fireEvent.click(within(dialog).getByTestId("new-workspace-submit"));
+    expect((await within(dialog).findByTestId("new-workspace-error")).textContent).toContain('a workspace named "taken" exists');
+    expect(screen.getByTestId("new-workspace-dialog")).toBeTruthy();
   });
 
   it("New thread on this branch from the row menu: the composer shows what the daemon copies, read-only; only the prompt and primary change", async () => {

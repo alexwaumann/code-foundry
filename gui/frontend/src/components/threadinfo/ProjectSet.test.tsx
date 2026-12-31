@@ -4,12 +4,12 @@ import { dismissNotice } from "@/lib/notify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
-import { SaveWorkspaceDialog } from "@/components/thread/SaveWorkspaceDialog";
+import { NewWorkspaceDialog } from "@/components/workspaces/NewWorkspaceDialog";
 import { ThreadCrumb } from "@/components/thread/ThreadParts";
 import { useThreadsStore } from "@/stores/threads";
 import { card } from "@/test/cardFakes";
 import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, worktree } from "@/test/projectsWorld";
+import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, updateWorkspace, worktree } from "@/test/projectsWorld";
 import { resetCard, selectThread, updateThread } from "@/test/threadInfoWorld";
 import { tooltipText } from "@/test/tooltip";
 import { PlaceGroup } from "./PlaceGroup";
@@ -85,7 +85,7 @@ async function renderPlace(): Promise<void> {
     <>
       <ThreadCrumb id={ID} />
       <PlaceGroup threadId={ID} />
-      <SaveWorkspaceDialog />
+      <NewWorkspaceDialog />
       <ConfirmDialog />
       <Toaster />
     </>,
@@ -181,11 +181,11 @@ describe("the card's project set", () => {
       return { message: "", resultJson: JSON.stringify({ id: w.id }) };
     });
     await pick(within(await openProjectMenu()).getByTestId("ti-save-workspace"));
-    const dialog = await screen.findByTestId("save-workspace-dialog");
-    fireEvent.change(within(dialog).getByTestId("save-workspace-name"), { target: { value: "quad" } });
-    fireEvent.click(within(dialog).getByTestId("save-workspace-submit"));
+    const dialog = await screen.findByTestId("new-workspace-dialog");
+    fireEvent.change(within(dialog).getByTestId("new-workspace-name"), { target: { value: "quad" } });
+    fireEvent.click(within(dialog).getByTestId("new-workspace-submit"));
     await waitFor(() => {
-      expect(screen.queryByTestId("save-workspace-dialog")).toBeNull();
+      expect(screen.queryByTestId("new-workspace-dialog")).toBeNull();
     });
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ name: "quad", projects: "repo-cf,repo-dot,repo-gp,repo-sk,repo-wr", primary: "repo-gp" }]);
     expect(invocationsOf("thread.edit").map((i) => i.args)).toEqual([{ workspace: "w-quad" }]);
@@ -252,6 +252,33 @@ describe("the card's project set", () => {
       ["repo-sk", false],
       ["repo-cf", false],
     ]);
+  });
+
+  it("Undo puts back what was there: the project, and the workspace the thread followed while its projects are that workspace's", async () => {
+    addWorkspace("login", ["repo-cf", "repo-gp", "repo-sk"], { id: "w-login" });
+    seedMulti(["repo-cf", "repo-gp", "repo-sk"], "repo-gp", "w-login");
+    await renderPlace();
+    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
+    await tick();
+    expect(t().workspaceId).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await tick();
+    expect(invocationsOf("thread.project.add").map((i) => i.args)).toEqual([{ project: "repo-sk" }]);
+    expect(invocationsOf("thread.edit").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ workspace: "w-login" }, ID]]);
+    expect(t().workspaceId).toBe("w-login");
+    act(() => {
+      dismissNotice();
+    });
+
+    // A workspace that changed meanwhile is not followed again: the thread keeps its own set.
+    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
+    await tick();
+    updateWorkspace("w-login", (w) => ({ ...w, members: w.members.filter((m) => m.projectId !== "repo-cf") }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await tick();
+    expect(invocationsOf("thread.project.add")).toHaveLength(2);
+    expect(invocationsOf("thread.edit")).toHaveLength(1);
+    expect(t().workspaceId).toBe("");
   });
 
   it("a member whose worktree moved is greyed in Run in with the move in plain words, and still runs there", async () => {

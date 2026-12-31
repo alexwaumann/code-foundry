@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstalledSkillView, SkillEntryView } from "@/api/skill";
 import { skillItemKey } from "@/api/skill";
-import { confirmPresenter } from "@/stores/confirm";
+import { confirmPresenter, type ConfirmAnswer } from "@/stores/confirm";
 import { useSkillMarketplaceStore } from "@/stores/skill";
 import { HOME, useUiStore } from "@/stores/ui";
 import { resetUpdateRuns, useUpdateRunStore } from "@/stores/updateRun";
@@ -321,7 +321,7 @@ describe("the switch", () => {
 
 describe("a row's menu", () => {
   it("Uninstall asks with the restart warning, then runs without the daemon asking again", async () => {
-    let answered: boolean | undefined;
+    let answered: ConfirmAnswer | undefined;
     m.uninstall.mockImplementation(async () => {
       answered = await confirmPresenter("skill.uninstall")?.({ name: "skill.uninstall", args: { skill: "pr-review" }, message: "" } as never);
       return true;

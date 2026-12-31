@@ -174,7 +174,7 @@ describe("a checkout row's Run action submenu", () => {
     fireEvent.click(screen.getByTestId("details-add-action"));
     await settle();
     expect(dialog()?.dataset.mode).toBe("new");
-    expect(dialog()?.textContent).toContain("Saved for every thread in ghostty-playground.");
+    expect(dialog()?.textContent).toContain("For every thread in ghostty-playground");
     expect(document.activeElement).toBe(field("action-name"));
   });
 
@@ -200,7 +200,8 @@ describe("a checkout row's Run action submenu", () => {
     fireEvent.pointerDown(screen.getByTestId("details-edit-actions"), { button: 0, ctrlKey: false, pointerType: "mouse" });
     await pickItem(screen.getByTestId("details-new-action"));
     expect(dialog()?.dataset.mode).toBe("new");
-    expect(dialog()?.textContent).toContain("Saved for every thread in code-foundry. Runs in the worktree's checkout");
+    expect(dialog()?.textContent).toContain("For every thread in code-foundry");
+    expect(dialog()?.textContent).toContain("Runs in the checkout's root, line by line.");
     fireEvent.change(field("action-name"), { target: { value: "Zig build" } });
     fireEvent.change(field("action-command"), { target: { value: "zig build" } });
     fireEvent.click(field("action-save"));
@@ -283,17 +284,14 @@ describe("add, then edit (gear by pointer and by keyboard), then delete an actio
     expect(field("action-command").value).toBe("make lint");
     expect(invocationsOf("action.run")).toHaveLength(0);
 
-    // Delete asks in the footer, Save gone; the project's name does not break; Keep goes
-    // back (the keyboard with it), Delete deletes.
+    // Delete asks in a step of the same dialog; Back goes back to the form, Delete deletes.
     fireEvent.click(field("action-delete"));
     const confirm = field("action-delete-confirm");
-    expect(confirm.textContent).toContain("Delete Lint for every thread in code-foundry?");
-    expect(within(confirm).getByTestId("action-delete-project").classList.contains("truncate")).toBe(true);
-    expect(within(dialog() as HTMLElement).queryByTestId("action-save")).toBeNull();
-    expect(document.activeElement).toBe(within(confirm).getByTestId("action-delete-keep"));
-    fireEvent.click(within(confirm).getByTestId("action-delete-keep"));
-    expect(within(dialog() as HTMLElement).queryByTestId("action-delete-confirm")).toBeNull();
-    expect(document.activeElement).toBe(field("action-delete"));
+    expect(confirm.dataset.shown).toBe("true");
+    expect(confirm.textContent).toContain("Delete “Lint”?");
+    expect(confirm.textContent).toContain("It is gone for every thread in code-foundry");
+    fireEvent.click(within(confirm).getByTestId("action-delete-back"));
+    expect(confirm.dataset.shown).toBe("false");
     fireEvent.click(field("action-delete"));
     fireEvent.click(field("action-delete-yes"));
     await settle();

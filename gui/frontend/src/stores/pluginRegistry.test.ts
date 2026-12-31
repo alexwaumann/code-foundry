@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InstallProgressView } from "@/api/plugin";
-import { confirmPresenter, useConfirmStore } from "./confirm";
+import { confirmPresenter, useConfirmStore, type ConfirmAnswer } from "./confirm";
 
 const m = vi.hoisted(() => ({ browse: vi.fn(), runCommand: vi.fn(), runCommandForResult: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), browsePlugins: m.browse }));
@@ -132,7 +132,7 @@ describe("uninstallPlugin", () => {
   const ask = (purge: string) => confirmPresenter("plugin.uninstall")?.({ title: "", message: "Uninstall?", confirmLabel: "", command: "plugin.uninstall", args: { plugin: "test-watcher", purge } });
 
   it("runs plugin.uninstall with the purge choice and answers its daemon confirm itself: no second dialog", async () => {
-    let answered: boolean | undefined;
+    let answered: ConfirmAnswer | undefined;
     m.runCommandForResult.mockImplementation(async () => {
       answered = await ask("true");
       return { message: "", resultJson: "" };

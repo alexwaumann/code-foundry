@@ -49,16 +49,29 @@ export interface ConfirmRequest {
   guarded?: boolean;
 }
 
-/** Asks for a command's confirmation in a dialog of its own (resolves the user's answer). */
+/** Asks for a confirmation and resolves the user's yes or no: the generic dialog, a page's question, a second stage. */
 export type ConfirmPresenter = (req: ConfirmRequest) => Promise<boolean>;
 
-const presenters = new Map<string, ConfirmPresenter>();
+/**
+ * The user's answer in a command's own dialog: yes or no, or a yes that narrows what was asked, whose
+ * args go into the confirmed invoke (the worktrees the user left ticked in Clean up, of those listed).
+ * Only a command's own presenter answers this way, at its first question: a page asks with its own
+ * presenter (invokeConfirmed `ask`), which answers yes or no, and the CLI's --yes carries no args. The
+ * daemon checks the args of the confirmed call as it checks any call's (worktree.cleanup refuses a
+ * worktree that would not go).
+ */
+export type ConfirmAnswer = boolean | { args: Readonly<Record<string, string>> };
+
+/** A command's own dialog for its confirmation (registerConfirmPresenter). */
+export type OwnConfirmPresenter = (req: ConfirmRequest) => Promise<ConfirmAnswer>;
+
+const presenters = new Map<string, OwnConfirmPresenter>();
 
 /**
  * Lets a command confirm in its own dialog instead of the generic one (the plugin
  * consent dialog for plugin.enable and plugin.install). Returns the unregister function.
  */
-export function registerConfirmPresenter(command: string, p: ConfirmPresenter): () => void {
+export function registerConfirmPresenter(command: string, p: OwnConfirmPresenter): () => void {
   presenters.set(command, p);
   return () => {
     if (presenters.get(command) === p) presenters.delete(command);
@@ -66,7 +79,7 @@ export function registerConfirmPresenter(command: string, p: ConfirmPresenter): 
 }
 
 /** A command's own confirm presenter, if one is registered. */
-export function confirmPresenter(command: string): ConfirmPresenter | undefined {
+export function confirmPresenter(command: string): OwnConfirmPresenter | undefined {
   return presenters.get(command);
 }
 
