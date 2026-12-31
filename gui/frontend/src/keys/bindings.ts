@@ -28,6 +28,7 @@ import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
 import { presentMerge } from "@/stores/mergeDialog";
 import { presentComment } from "@/stores/commentDialog";
 import { pickToComment, pickToMerge, pickToReview, presentPick } from "@/stores/prPick";
+import { presentLink, pickToLink } from "@/stores/prLink";
 import { presentReview } from "@/stores/reviewDialog";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
@@ -243,7 +244,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge", "pr.review", "pr.comment"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", "thread.move", "thread.snooze", "project.add", "project.new", "project.publish", "workspace.new", "action.add", "theme.open", "file.write", "pr.merge", "pr.review", "pr.comment", "thread.pr.link"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -630,6 +631,11 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "pr.merge.pick": () => presentPick(pickToMerge),
   "pr.review.pick": () => presentPick(pickToReview),
   "pr.comment.pick": () => presentPick(pickToComment),
+  // The palette's Link #142 to a Thread, for the pull request in front, and Link Pull Request to
+  // Thread…, which picks the pull request first: Go to Thread as the pick of the thread to link
+  // it to (stores/prLink.ts). With none in front, the palette asks for the arguments.
+  "thread.pr.link": () => presentLink(),
+  "thread.pr.link.pick": () => presentPick(pickToLink),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

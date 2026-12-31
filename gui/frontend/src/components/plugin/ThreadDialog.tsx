@@ -1,23 +1,19 @@
 import { Send } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { useArmed } from "@/lib/useArmed";
 import { PanelComposer } from "@/components/compose/PanelComposer";
 import { detailFresh, type TaskKind } from "@/lib/pr/readiness";
 import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";
 import { pushes, taskVerb, type TaskTarget } from "@/lib/pr/taskRouting";
 import { useReadiness } from "@/lib/pr/useReadiness";
-import { links, useSpaceThreads } from "@/lib/pr/useSpaceThreads";
 import { useTaskRouting, type RowRouting } from "@/lib/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
-import { linkPullRequestToThread } from "@/stores/prPanel";
 import { runPrTask } from "@/stores/prTasks";
 import { askedRun, clearPrQuestion, closePrThreadDialog, finishPrThreadDialog, prQuestion, setPrQuestion, usePrThreadDialogStore, type AskedRun, type PrThreadIntent } from "@/stores/prThreadDialog";
 import { startPrThread } from "@/stores/prThreads";
 import { useResource } from "@/stores/resource";
-import { useThreadsStore } from "@/stores/threads";
 import type { PullRequestDetailView } from "@/api/gh";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 
@@ -51,7 +47,7 @@ function Prompt({ request, heading, description, choices, warn, pick }: {
   request: ThreadRequest; heading: string; description: string; choices: Choice[]; warn?: boolean; pick?: Pick;
 }) {
   const armed = useArmed(true);
-  const [own, setOwn] = useState(request.intent.operation === "link" ? undefined : choices[0]?.id);
+  const [own, setOwn] = useState(choices[0]?.id);
   const { selected, select } = pick ?? { selected: own, select: setOwn };
   const [busy, setBusy] = useState(false);
   const { pr, caller } = request.intent;
@@ -101,19 +97,6 @@ function Prompt({ request, heading, description, choices, warn, pick }: {
       </DialogFooter>
     </DialogContent>
   </Dialog>;
-}
-
-function Link({ request }: { request: ThreadRequest }) {
-  const { pr } = request.intent;
-  const ids = useSpaceThreads();
-  const threads = useThreadsStore(useShallow(s => ids.map(id => s.byId[id])));
-  const linked = useThreadsStore(useShallow(s => ids.map(id => links(s.byId, id, pr))));
-  const choices = ids.map((id, i) => ({
-    id, label: threads[i]?.name || id, hint: linked[i] ? "Already linked" : "", disabled: linked[i] || !threads[i],
-    submit: "Link thread", run: (r: AskedRun) => linkPullRequestToThread(id, pr, r),
-  }));
-  return <Prompt request={request} heading="Link to thread" choices={choices}
-    description={ids.length ? "Choose a thread in this space. The link is permanent." : "Open a thread in this space first."} />;
 }
 
 /** A task's choice: the head it is offered for and the place, so that a new head or another place is another choice. */
@@ -220,10 +203,9 @@ function Ask({ request, caller, pr }: { request: ThreadRequest; caller: string; 
   </Dialog>;
 }
 
-/** The dialog that a call of thread.pr.link or pr.task with ask opens (stores/prThreadDialog.ts). */
+/** The dialog that a call of pr.task with ask opens (stores/prThreadDialog.ts). */
 function ThreadDialog({ request, thread }: { request: ThreadRequest; thread: string | null }) {
   const { intent } = request;
-  if (intent.operation === "link") return <Link request={request} />;
   if (intent.operation === "task") return <TaskRequest request={request} kind={intent.kind} thread={thread} />;
   const { operation, pr } = intent;
   const [title, description] = starts[operation];

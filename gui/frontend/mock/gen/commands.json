@@ -5626,6 +5626,14 @@
       "dialog": true
     },
     {
+      "name": "thread.pr.link.pick",
+      "title": "Link Pull Request to Thread…",
+      "description": "Pick a pull request, then the thread to link it to, the threads of the space on screen first.",
+      "category": "Pull Request",
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "pr.reviewers",
       "title": "List Possible Reviewers",
       "description": "Who can be asked to review a pull request, narrowed by a search.",
@@ -8107,7 +8115,7 @@
     {
       "name": "thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.",
       "category": "Thread",
       "args": [
         {
@@ -8150,7 +8158,6 @@
           "internal": true
         }
       ],
-      "noPalette": true,
       "dialog": true
     },
     {

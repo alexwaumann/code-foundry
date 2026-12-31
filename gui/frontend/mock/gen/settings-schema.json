@@ -2006,6 +2006,16 @@
       "section": "pull-request"
     },
     {
+      "key": "keybindings.thread.pr.link.pick",
+      "title": "Link Pull Request to Thread…",
+      "description": "Pick a pull request, then the thread to link it to, the threads of the space on screen first.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.pr.link.pick",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
       "key": "keybindings.pr.merge",
       "title": "Merge Pull Request",
       "description": "Merge an open pull request with a merge commit, squash, or rebase (GitHub's merge button); --delete-branch deletes its branch on GitHub afterwards (never local branches or worktrees).",
@@ -2393,7 +2403,7 @@
     {
       "key": "keybindings.thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.pr.link",

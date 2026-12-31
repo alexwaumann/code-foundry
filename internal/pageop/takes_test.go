@@ -157,7 +157,7 @@ var takes = map[string]struct {
 	"pr.goto":            {0, "a switcher in the window; with pick, the user's pick there"},
 	"pr.open":            {0, "a tab"},
 	"pr.task":            {0, "the window runs it from its dialog, which a page always asks for: past the usual time the page hears that it runs on"},
-	"thread.pr.link":     {0, "a record; with ask, the user's pick in the Link to thread dialog first"},
+	"thread.pr.link":     {0, "a record; with ask, the user's pick in the app's thread pick first"},
 	"project.add":        {clone.DefaultTimeout + 30*time.Second, "a clone, then the project is registered"},
 	"project.publish":    {newproject.DefaultPublishTimeout + 30*time.Second, "gh repo create, then the project is read again"},
 	"project.delete":     {0, "a record, and a folder of a new project's deleted"},

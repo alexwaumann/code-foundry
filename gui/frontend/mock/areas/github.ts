@@ -79,6 +79,12 @@ function autoMergeConfirm(a: Args): string {
   return `Turn on auto-merge for #${a.number ?? ""} in ${a.repo ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
 }
 
+/** linkInFrontTitle (commands_thread_prlink.go): thread.pr.link's row for the pull request in front, "" for none. */
+function linkInFrontTitle(ctx: UiContext | undefined): string {
+  const m = /^\s*([^\s#]+\/[^\s#]+)#(\d+)\s*$/.exec(ctx?.activePullRequest ?? "");
+  return m ? `Link #${String(Number(m[2]))} to a Thread` : "";
+}
+
 /** inFrontTitle (commands_pr_merge.go): "Merge #142 “title”" for the pull request in front; "" for none. */
 function inFrontTitle(ctx: UiContext | undefined, verbWord: string, titleOf: (slug: string, n: number) => string): string {
   const m = /^\s*([^\s#]+\/[^\s#]+)#(\d+)\s*$/.exec(ctx?.activePullRequest ?? "");
@@ -142,8 +148,8 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: "", resultJson: toJsonString(GetBranchesPullRequestsResponseSchema, create(GetBranchesPullRequestsResponseSchema, res)) });
       },
     }),
-    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge, review or comment on.
-    ...["pr.merge.pick", "pr.review.pick", "pr.comment.pick"].map((name) =>
+    // The window's own (commands_view_pr_pick.go): the palette's pick of a pull request to merge, review, comment on or link to a thread.
+    ...["pr.merge.pick", "pr.review.pick", "pr.comment.pick", "thread.pr.link.pick"].map((name) =>
       verb(name, { run: (ctx) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx) }),
     ),
     verb("pr.merge", {
@@ -279,6 +285,9 @@ export const commands: AreaCommands = (world) => {
     verb("pr.get", { run: (ctx, a) => prGet(world, a, ctx) }),
     verb("pr.list", { run: (_ctx, a) => prList(world, a) }),
     verb("thread.pr.link", {
+      // pullRequestInFront and linkInFrontTitle (commands_thread_prlink.go): the palette row links the pull request in front.
+      callWhen: (ctx) => (ctx?.activePullRequest ?? "") !== "",
+      dynamicTitle: linkInFrontTitle,
       run: (ctx, a) => {
         pageNamesThread(ctx, a, "thread.pr.link");
         const id = a.thread ?? "";
@@ -314,17 +323,17 @@ export const commands: AreaCommands = (world) => {
 export function pageNamesThread(ctx: UiContext | undefined, a: Record<string, string>, name: string): void {
   if (ctx?.origin !== CallOrigin.PAGE && ctx?.origin !== CallOrigin.PLUGIN) return;
   if (!afterClick(ctx)) throw new CommandError("unavailable", `${name} from a page takes the user's click: a plugin's backend does not call it`, true, { why: "gesture" });
-  if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's dialog, or the thread that the user picked in the page`);
+  if (!givenArg(ctx, "thread")) throw new CommandError("invalid", `argument "thread": from a page, pass { ask: true } for the app's thread pick, or the thread that the user picked in the page`);
   const id = a.thread ?? "";
   if (id.length < 3 || !/^s-[^,\s]+$/.test(id)) throw new CommandError("invalid", `argument "thread": expected a thread's whole id`);
 }
 
-/** thread.pr.link's Link to thread dialog, which a call with ask opens (Guarded: a page asks). */
+/** thread.pr.link's thread pick, which a call with ask opens (Guarded: a page asks). */
 appDialog("thread.pr.link", {
-  view: "thread.pr.link", name: "the Link to thread dialog", shows: "thread.list", guarded: true,
+  view: "thread.pr.link", name: "the thread pick", shows: "thread.list", guarded: true,
   params: (_w, c, a) => {
     for (const name of ["thread", "linked"]) {
-      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the Link to thread dialog does not ask for ${name}: give it without ask`);
+      if (givenArg(c, name)) throw new CommandError("invalid", `argument "${name}": the thread pick does not ask for ${name}: give it without ask`);
     }
     const [repo, n] = checkPullRequestArgs(a);
     return { repo: repo.trim(), number: String(n) };

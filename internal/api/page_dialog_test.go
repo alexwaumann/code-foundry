@@ -33,7 +33,7 @@ func (w oneWindow) Emit(i *v1.UiIntent) int {
 }
 func (oneWindow) Windows() int { return 1 }
 
-// An HTML page's ask of the Link to thread dialog is checked again at the user's answer, against
+// An HTML page's ask of the thread pick is checked again at the user's answer, against
 // the page as it is then: one whose trust was taken back, whose document changed, or that acts for
 // another thread since runs nothing. The same page runs it.
 func TestAPagesThreadDialogChecksThePageAtTheAnswer(t *testing.T) {
@@ -50,7 +50,7 @@ func TestAPagesThreadDialogChecksThePageAtTheAnswer(t *testing.T) {
 			var runs atomic.Int32
 			reg := command.NewRegistry()
 			if err := reg.Register(command.Command{Name: "thread.pr.link", Title: "Link", Category: "Test",
-				Dialog: &command.AppDialog{View: "thread.pr.link", Name: "the Link to thread dialog", Guarded: true},
+				Dialog: &command.AppDialog{View: "thread.pr.link", Name: "the thread pick", Guarded: true},
 				Args:   []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "thread", Type: command.String}},
 				Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
 					runs.Add(1)
@@ -101,7 +101,7 @@ func TestAPagesThreadDialogChecksThePageAtTheAnswer(t *testing.T) {
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), "the page that asked for the Link to thread dialog has gone or changed") || asked == nil || runs.Load() != 0 {
+			if err == nil || !strings.Contains(err.Error(), "the page that asked for the thread pick has gone or changed") || asked == nil || runs.Load() != 0 {
 				t.Fatalf("the window's run: %v, the page's call: %v, ran %d", err, asked, runs.Load())
 			}
 		})

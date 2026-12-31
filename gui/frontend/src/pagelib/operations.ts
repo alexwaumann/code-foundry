@@ -1880,7 +1880,7 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, null];
-  /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app. The result waits for the page's watches of pr.get, thread.list. */
+  /** Link a pull request to a thread by hand. linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick. The result waits for the page's watches of pr.get, thread.list. */
   "thread.pr.link": [{
     /** GitHub repository, "owner/name" */
     repo: string;

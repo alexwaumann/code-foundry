@@ -52,7 +52,8 @@ GitHub's requirements pass, as the pull request allows by then. The tab follows 
 
 Under **⋯**, choose a thread action. Ask a question, get an explanation,
 fix findings, or link the pull request to a thread open in this space: **Link to thread**
-lists them, with a tick beside those linked already. The status rows can
+lists them, "Linked" beside those linked already. The palette's **Link #142 to a
+Thread** lists every thread instead. The status rows can
 also offer an agent task for a specific issue or a read-only review.
 Code Foundry collects questions and destinations and checks the request
 when you confirm.

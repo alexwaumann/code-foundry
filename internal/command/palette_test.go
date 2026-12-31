@@ -43,7 +43,7 @@ var noPalette = []string{
 	"theme.list", "theme.report", "theme.restore", "theme.save", "thread.artifact.link",
 	"thread.agents", "thread.ask", "thread.pass-up",
 	"thread.list",
-	"thread.message.cancel", "thread.message.resend", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.search", "thread.read", "thread.report",
+	"thread.message.cancel", "thread.message.resend", "thread.project.add", "thread.project.remove", "thread.search", "thread.read", "thread.report",
 	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
 	"usage.get",

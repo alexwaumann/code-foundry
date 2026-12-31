@@ -259,6 +259,7 @@ export interface CommandArgNames {
   "thread.pin": "pinned" | "thread";
   "thread.placement": "branch" | "checkout" | "projects" | "select";
   "thread.pr.link": "dialog" | "linked" | "number" | "repo" | "thread" | "window";
+  "thread.pr.link.pick": never;
   "thread.project.add": "project" | "thread";
   "thread.project.remove": "project" | "thread";
   "thread.read": "after" | "agent" | "before" | "full" | "item" | "kinds" | "limit" | "select" | "thread" | "watch";

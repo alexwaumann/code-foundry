@@ -284,7 +284,8 @@ the page went, that work goes on and the call is `running`.
 | --- | --- |
 | `project.add`, also for a new project (`from`) | `ask`: answers with what was added |
 | `workspace.new`, `project.publish`, `action.add`, `action.edit` | `ask`: answers with what the action answers |
-| `thread.pr.link`, `pr.task` | `ask`: answers with what the action answers. A page's `pr.task` always asks, and a page's `thread.pr.link` asks or names the thread that the user picked in it |
+| `thread.pr.link` | `ask`: the palette's thread pick (below), whose row links it; answers with what the action answers. A page's call asks, or names the thread that the user picked in it |
+| `pr.task` | `ask`: answers with what the action answers. A page's `pr.task` always asks |
 | `thread.snooze`, `thread.move`, `space.remove` | `ask`: answers with what the action answers. `thread.snooze` asks for a date and a time, so an event, `save` or `snoozed=false` takes none |
 | `worktree.delete`, `worktree.cleanup` | `ask`: answers with what the action answers. The cleanup dialog shows the worktrees that `worktree` picks, else every one that would go; with none to go it does not open, and the call is `unavailable` |
 | `pr.merge`, `pr.review`, `pr.comment` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. The comment dialog does the same for an unsent comment, with Write and Preview, and with `ask` its `body` may be left out. Also opened from the palette for the pull request in front |
@@ -301,14 +302,19 @@ may pick as may ask, a thread not: it reads the list itself. A user who has the 
 the caller hears `too-many`. The pick waits as long as the user takes, and is Guarded: when the page goes or changes, the
 picker closes and the caller is told nothing of a pick. It leaves no trace in the user's own use of the page: no recent file, no query
 kept. The window's own pick (stores/gotoPick.ts `pickPullRequest`) opens Go to Pull Request with sections and dimmed rows
-that say why, for the palette's Merge and Review.
+that say why, for the palette's Merge and Review; `pickThread` opens Go to Thread, ranked as ever, for a link.
 
 **Picking a pull request in the palette (settled).** To merge or review, the user has to be sure which pull request it is.
 
 - With a pull request or its diff in front, or in a thread with exactly one open linked pull request, `pr.merge`'s row names it:
   "Merge #142" and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another, and is there with
   none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review and comment have the
-  same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142", `pr.comment.pick`).
+  same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142", `pr.comment.pick`), and so has a link to a
+  thread (`thread.pr.link` as "Link #142 to a Thread", `thread.pr.link.pick`).
+- A link is two picks and no dialog: the pull request, when none is in front, then Go to Thread, its chip saying "Link #142 to
+  a thread". Every thread is there, the space on screen's first, as Go to Thread ranks them. One that links the pull request
+  already is dimmed with "Linked"; picking it changes nothing and a toast says so. `thread.pr.link` with `ask` opens the same
+  thread pick. The page's own ⋯ menu lists only the threads with a tab in the space on screen.
 - The pick is `pr.goto`'s list of the open pull requests, its chip saying what it is for ("Merge a pull request"), in groups. A
   pull request is in the first group that fits, a group with none has no title, and outside a thread there is no thread group.
   For a merge: "This thread's", "Ready to merge", then "Other open pull requests". For a review: "Waiting for your review", "This

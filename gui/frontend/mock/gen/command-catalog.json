@@ -14641,7 +14641,7 @@
       "kind": "action",
       "category": "Thread",
       "dialog": true,
-      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app.",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back. With ask the user picks the thread in the app's thread pick.",
       "args": [
         {
           "name": "repo",
@@ -14829,6 +14829,16 @@
         "pullRequest.reviewHeadSha",
         "pullRequest.reviewedAt"
       ]
+    },
+    {
+      "name": "thread.pr.link.pick",
+      "title": "Link Pull Request to Thread…",
+      "kind": "action",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "Pick a pull request, then the thread to link it to, the threads of the space on screen first.",
+      "args": [],
+      "result": []
     },
     {
       "name": "thread.project.add",

@@ -9,8 +9,8 @@ import { pullRequestKey } from "./gh";
 
 /**
  * The dialog that asks which thread a pull request is for (components/plugin/ThreadDialog.tsx):
- * thread.pr.link's Link to thread, and pr.task's, which asks where a task goes or, for ask, the
- * question. A call with ask opens it (stores/views.ts), mostly a page's of the pull request: the
+ * pr.task's, which asks where a task goes or, for ask, the question. (thread.pr.link with ask is
+ * the palette's thread pick, stores/prLink.ts.) A call with ask opens it (stores/views.ts), mostly a page's of the pull request: the
  * daemon checks that page again at the user's answer, and closes the dialog when it goes
  * (internal/command/dialog.go, Guarded). The question that the user typed for ask outlives the
  * dialog, as the review and comment dialogs keep their drafts (stores/prTextDialog.ts): closed
@@ -18,7 +18,7 @@ import { pullRequestKey } from "./gh";
  * with it clears it, and only while it is still what was sent.
  */
 export type PrThreadIntent = { caller: string; pr: PrRef } & (
-  | { operation: "ask" | "explain" | "fix" | "link" }
+  | { operation: "ask" | "explain" | "fix" }
   | { operation: "task"; kind: TaskKind }
 );
 
@@ -50,13 +50,12 @@ const taskKinds: readonly string[] = ["review", "checks", "changes", "conversati
 /** pr.task's kinds that start a thread of their own, and the dialog that asks for each. */
 const ownThread: Readonly<Record<string, "ask" | "explain" | "fix">> = { ask: "ask", explain: "explain", findings: "fix" };
 
-/** What a ShowView of thread.pr.link or pr.task asks, null for params that name no pull request or kind. */
-export function prThreadIntent(view: string, params: Readonly<Record<string, string>> | undefined): PrThreadIntent | null {
+/** What a ShowView of pr.task asks, null for params that name no pull request or kind. */
+export function prThreadIntent(params: Readonly<Record<string, string>> | undefined): PrThreadIntent | null {
   const number = Number(params?.number ?? "");
   const slug = params?.repo ?? "";
   if (!slug || !Number.isSafeInteger(number) || number <= 0) return null;
   const pr = { slug, number }, caller = params?.caller ?? "";
-  if (view === "thread.pr.link") return { pr, caller, operation: "link" };
   const kind = params?.kind ?? "";
   if (taskKinds.includes(kind)) return { pr, caller, operation: "task", kind: kind as TaskKind };
   const own = ownThread[kind];

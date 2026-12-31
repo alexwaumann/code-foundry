@@ -8,7 +8,7 @@ const services = vi.hoisted(() => {
   // A fix goes to a new thread, listed after the other thread that links the pull request.
   const tasks: { default: object; targets: object[] } = { default: fresh, targets: [{ kind: "other", threadId: "old", name: "Fix resize race" }, fresh] };
   return {
-    start: vi.fn(), link: vi.fn(), task: vi.fn(), ids: ["old", "new"], asked: [] as (string | null)[],
+    start: vi.fn(), task: vi.fn(), asked: [] as (string | null)[],
     review: { state: "current", thread: { id: "old", name: "Current review" },
       default: { kind: "open", threadId: "old", name: "Current review" },
       targets: [{ kind: "open", threadId: "old", name: "Current review" }, fresh] },
@@ -18,7 +18,6 @@ const services = vi.hoisted(() => {
   };
 });
 vi.mock("@/stores/prThreads", () => ({ startPrThread: services.start }));
-vi.mock("@/stores/prPanel", () => ({ linkPullRequestToThread: services.link }));
 vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), currentClientId: () => "w1" }));
@@ -32,13 +31,6 @@ vi.mock("@/lib/pr/useTaskRouting", () => ({
   },
 }));
 vi.mock("@/lib/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }, { task: "checks" }] }) }));
-vi.mock("@/lib/pr/useSpaceThreads", () => ({
-  useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
-}));
-vi.mock("@/stores/threads", async (orig) => {
-  const state = { ...(await orig<typeof import("@/stores/threads")>()).useThreadsStore.getState(), byId: { old: { name: "Linked" }, new: { name: "Another" } } };
-  return { ...(await orig<typeof import("@/stores/threads")>()), useThreadsStore: Object.assign((select: (s: unknown) => unknown) => select(state), { getState: () => state, subscribe: () => () => {} }) };
-});
 const { PrThreadDialog } = await import("./ThreadDialog");
 const { closeAsked } = await import("@/stores/askedDialog");
 const { openPrThreadDialog, prQuestion, usePrThreadDialogStore } = await import("@/stores/prThreadDialog");
@@ -128,29 +120,14 @@ it("keeps the question the user typed for the pull request's next open when its 
   expect(prQuestion(usePrThreadDialogStore.getState(), pr)).toBe("");
 });
 
-it("requires a destination, and keeps the dialog open to try again when the run fails", async () => {
-  services.link.mockResolvedValueOnce(false);
-  const { arm, submit } = mount({ ...ask, operation: "link" });
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Linked/ }).disabled).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Link thread" }).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("radio", { name: "Another" }));
+it("keeps the dialog open to try again when the run fails", async () => {
+  services.task.mockResolvedValueOnce(null);
+  const { arm, submit } = mount({ ...ask, operation: "task", kind: "checks" });
   arm();
-  await act(async () => { submit("Link thread"); await Promise.resolve(); });
-  expect(services.link).toHaveBeenCalledOnce();
+  await act(async () => { submit("Start thread"); await Promise.resolve(); });
+  expect(services.task).toHaveBeenCalledOnce();
   expect(isOpen()).toBe(true);
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Link thread" }).disabled).toBe(false);
-});
-
-it("links only the chosen thread, as the ask's answer, and keeps agent commands out of a manual link", async () => {
-  services.link.mockResolvedValue(true);
-  const { arm, submit } = mount({ ...ask, operation: "link" });
-  fireEvent.click(screen.getByRole("radio", { name: "Another" }));
-  arm();
-  await act(async () => { submit("Link thread"); await Promise.resolve(); });
-  expect(services.link).toHaveBeenCalledExactlyOnceWith("new", pr, answering());
-  expect(services.task).not.toHaveBeenCalled();
-  expect(services.start).not.toHaveBeenCalled();
-  expect(isOpen()).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start thread" }).disabled).toBe(false);
 });
 
 // The daemon answers with the review thread that this head has (opened), and sends nothing.
@@ -212,13 +189,13 @@ it("sends a new review only after explicitly choosing it", async () => {
 
 // The user's Cancel is the ask's declined; the daemon's dialog.close, for a caller that went, is not.
 it("declines on Cancel, and closes quietly when the caller went", async () => {
-  mount({ ...ask, operation: "link" });
+  mount({ ...ask, operation: "explain" });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await act(async () => { await vi.runAllTimersAsync(); });
   expect(isOpen()).toBe(false);
   expect(declines()).toBe(1);
   cleanup();
-  mount({ ...ask, operation: "link" });
+  mount({ ...ask, operation: "explain" });
   act(() => { closeAsked({ id: asked.id, window: asked.window }); });
   await act(async () => { await vi.runAllTimersAsync(); });
   expect(isOpen()).toBe(false);

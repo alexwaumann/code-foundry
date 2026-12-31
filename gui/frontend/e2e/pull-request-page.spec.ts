@@ -304,12 +304,19 @@ async function linkRowsByKeyboard(page: Page, frame: FrameLocator): Promise<Loca
   return frame.locator(".link-threads").getByRole("menuitem");
 }
 
-test("Link to thread lists the space's threads in tab order, ticks those that link it, and links one from the keyboard", async ({ page }) => {
+test("Link to thread lists the space's threads in tab order, says Linked on those that link it, and links one from the keyboard", async ({ page }) => {
   const frame = await openPrBesideThreads(page, ["s-3", "s-1", "s-5"]);
   const rows = await linkRowsByKeyboard(page, frame);
   await expect(rows).toHaveText([/^Fix resize race/, /^Refactor sidebar tree/, /^Write thread docs/]);
   await expect(rows.first()).toBeFocused();
-  // s-3 works on #145's branch, so it links it already: ticked, and Enter there does nothing.
+  // Wide enough to read a name in a page too narrow for it beside the menu: it lies over the
+  // menu, inside the page, rather than squeezed into the room beside it.
+  const box = await frame.locator(".link-threads").evaluate((el) => {
+    const r = el.getBoundingClientRect(), menu = document.querySelector(".pr-actions")?.getBoundingClientRect();
+    return { width: Math.round(r.width), inside: r.left >= 0 && r.right <= innerWidth, over: !!menu && r.left < menu.right && r.right > menu.left, roomBeside: !!menu && Math.max(menu.left, innerWidth - menu.right) >= 288 };
+  });
+  expect(box).toEqual({ width: 280, inside: true, over: true, roomBeside: false });
+  // s-3 works on #145's branch, so it links it already: "Linked", and Enter there does nothing.
   await expect(rows.first()).toContainText("Linked");
   await expect(rows.first()).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Enter");

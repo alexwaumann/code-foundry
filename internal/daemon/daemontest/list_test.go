@@ -33,7 +33,7 @@ var nothing = map[reason]string{
 		plugin.open pr.comment.pick pr.dashboard.open pr.goto pr.merge.pick pr.review.pick
 		terminal.cycle terminal.open
 		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
-		thread.goto thread.info thread.next thread.open
+		thread.goto thread.info thread.next thread.open thread.pr.link.pick
 		project.open
 		thread.space.move
 		app.open palette.open usage.open

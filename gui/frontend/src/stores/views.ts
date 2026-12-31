@@ -40,6 +40,8 @@ import { presentAskedMerge } from "./mergeDialog";
 import { presentAskedReview } from "./reviewDialog";
 import { presentAskedComment } from "./commentDialog";
 import { pickToComment, pickToMerge, pickToReview, presentPick } from "./prPick";
+import { pickThreadToLink, pickToLink } from "./prLink";
+import { prRefOf } from "@/surfaces/pullrequestTarget";
 import { isActingWindow } from "./windowFocus";
 import { previewTheme, resetThemePicker, setPickerQuery, setPickerSlot, useThemePickerStore, whenTheme, type ThemeSlot } from "./themePicker";
 import { afterLeavingEditor, editorBack, editorDirty, leaveEditor, startEditing, stopEditing, syncFromDisk, useThemeEditorStore } from "./themeEditor";
@@ -277,11 +279,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       });
       return true;
     }
-    case "pr.task":
-    case "thread.pr.link": {
-      // pr.task or thread.pr.link with ask: the dialog that asks which thread the pull request is
-      // for, or for ask the question, for the thread of the caller's context.
-      const intent = prThreadIntent(name, params);
+    case "pr.task": {
+      // pr.task with ask: the dialog that asks which thread the pull request is for, or for ask
+      // the question, for the thread of the caller's context.
+      const intent = prThreadIntent(params);
       openAsked(params, () => usePrThreadDialogStore.getState().intent !== null, (asked) => {
         if (!intent) return "the call named no pull request or kind for the dialog";
         openPrThreadDialog(intent, params?.thread || null, asked);
@@ -328,6 +329,19 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return presentPick(pickToReview);
     case "pr.comment.pick":
       return presentPick(pickToComment);
+    case "thread.pr.link": {
+      // thread.pr.link with ask: Go to Thread as the pick of the thread to link the pull request
+      // to, as the palette's row has. The user's palette, open for anything, is busy.
+      const pr = prRefOf(`${params?.repo ?? ""}#${params?.number ?? ""}`);
+      openAsked(params, paletteOpen, (asked) => {
+        if (!pr) return "the call named no pull request to link";
+        pickThreadToLink(pr, asked);
+        return null;
+      });
+      return true;
+    }
+    case "thread.pr.link.pick":
+      return presentPick(pickToLink);
     case "space.remove": {
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
       const spaceId = params?.space ?? "";

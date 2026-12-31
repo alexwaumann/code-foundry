@@ -2861,6 +2861,9 @@
       }
     },
     "thread.pr.link": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "dialog": {
           "internal": "window"
@@ -2879,6 +2882,9 @@
           "internal": "window"
         }
       }
+    },
+    "thread.pr.link.pick": {
+      "internal": "window"
     },
     "thread.project.add": {
       "computed": [

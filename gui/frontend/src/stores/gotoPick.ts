@@ -1,7 +1,8 @@
 /**
  * A pick in the palette's go-to pages (Go to Thread, Go to Pull Request, Go to File): Enter or a
  * click picks the row for whoever asked, and opens nothing. The window starts one for itself, such
- * as the palette's Merge with its own sections (pickPullRequest), and for a caller's pick
+ * as the palette's Merge with its own sections (pickPullRequest) or the thread that a pull request
+ * is linked to (pickThread), and for a caller's pick
  * (thread.goto, pr.goto and file.goto with pick; internal/command's pickers), which hears the
  * row's name in dialog.answered. A pick leaves no trace in the user's own use of the page: no
  * recent file, no history, no query kept for the next open.
@@ -35,6 +36,8 @@ export interface GotoPick {
   reason?: (k: KnownPr, viewer: string) => string;
   /** Go to Pull Request only: no merged or closed pull request (lib/pr/palettePick stillOpen). */
   openOnly?: boolean;
+  /** Go to Thread only: why a thread is dimmed ("Linked"), "" when it is not. A dimmed row is still picked. */
+  threadReason?: (id: string) => string;
 }
 
 export const useGotoPickStore = create<{ pick: GotoPick | null }>()(() => ({ pick: null }));
@@ -98,6 +101,32 @@ export function pickPullRequest(o: PullRequestPick): void {
     },
     () => {
       useUiStore.getState().openPullRequestsPalette();
+    },
+  );
+}
+
+/** What the window's own pick of a thread gives Go to Thread (GotoPick's), and what it does with the pick. */
+export interface ThreadPick extends Pick<GotoPick, "purpose" | "threadReason"> {
+  onPick: (id: string) => void;
+  onCancel?: () => void;
+}
+
+/**
+ * The window's own pick of a thread in Go to Thread, which ranks every thread as it always does
+ * (the space on screen's first): `onPick` gets the one picked, which the window then acts on.
+ */
+export function pickThread(o: ThreadPick): void {
+  startPick(
+    {
+      kind: "thread",
+      caller: "",
+      pick: o.onPick,
+      cancel: () => o.onCancel?.(),
+      ...(o.purpose && { purpose: o.purpose }),
+      ...(o.threadReason && { threadReason: o.threadReason }),
+    },
+    () => {
+      useUiStore.getState().openThreadsPalette("");
     },
   );
 }
