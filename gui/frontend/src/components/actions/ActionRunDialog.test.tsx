@@ -9,6 +9,7 @@ const runs = vi.hoisted(() => new Map<string, ActionRunOutputView>());
 vi.mock("@/api/actions", async (orig) => ({ ...(await orig<typeof import("@/api/actions")>()), getActionRun: (runId: string) => Promise.resolve(runs.get(runId) ?? null) }));
 
 const { ActionRunDialog } = await import("./ActionRunDialog");
+const { exitLine } = await import("@/lib/actions");
 const { Toaster } = await import("@/components/ui/sonner");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { layoutOf, pane, row: split, seedLayout, space, tab } = await import("@/test/shellLayout");
@@ -24,8 +25,8 @@ const { useUiStore } = await import("@/stores/ui");
 /**
  * A failed worktree-create run: its toast from the action source's run_finished (stores/events.ts),
  * Open selecting the thread and showing the run's captured output (ActionRunDialog), and Run in
- * terminal running it again (the keyboard into its tab). e2e/actions.spec.ts keeps the dialog's meta
- * line at a 360px window (one line, the path giving way in the middle).
+ * terminal running it again (the keyboard into its tab). e2e/actions.spec.ts keeps the dialog's lines
+ * and buttons in a 360px window.
  */
 
 const toasts = () => [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];
@@ -84,6 +85,16 @@ afterEach(() => {
   cleanup();
 });
 
+describe("exitLine", () => {
+  it.each([
+    [1, 1_000, 1_600, "Exited with code 1 after 0.6s"],
+    [2, 0, 4_000, "Exited with code 2 after 4.0s"],
+    [127, null, null, "Exited with code 127"],
+  ])("code %i from %s to %s: %s", (code, start, end, line) => {
+    expect(exitLine(code, start, end)).toBe(line);
+  });
+});
+
 describe("a failed worktree-create run", () => {
   it("toasts; Open selects its thread and shows the run's output; Run in terminal runs it again for the thread, the keyboard in its tab", async () => {
     fakeActionCommands((threadId) => (threadId === "s-2" ? { projectId: "repo-gp", worktree: GP } : { projectId: "repo-cf", worktree: CF }));
@@ -104,14 +115,15 @@ describe("a failed worktree-create run", () => {
     await settle();
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
     const out = screen.getByTestId("action-run-dialog");
-    expect(within(out).getByRole("heading").textContent).toBe("Setup action “Install deps” failed");
+    expect(within(out).getByRole("heading").textContent).toBe("“Install deps” failed");
+    expect(within(out).getByTestId("action-run-place").textContent).toBe("code-foundry @ main");
+    // How it ended, in the error colour, above the command; no dot, no icon.
     const meta = within(out).getByTestId("action-run-meta");
-    expect(meta.textContent).toContain("Exited with code 1");
-    expect(meta.textContent).toContain("1.2s");
-    // The path's last folder (the worktree's) is its own span, so it stays whole when the line narrows.
-    const parts = [...within(out).getByTestId("action-run-path").querySelectorAll("span")].map((s) => s.textContent);
-    expect(parts).toEqual(["~/src/", "code-foundry"]);
-    expect(within(out).getByTestId("action-run-output").textContent).toBe("npm ERR! missing script: install\n");
+    expect(meta.textContent).toBe("Exited with code 1 after 1.2s");
+    expect(meta.className).toContain("text-cf-error-text");
+    expect(within(out).getByTestId("action-run-output").textContent).toBe("$ pnpm install\nnpm ERR! missing script: install\n");
+    expect(within(out).queryByRole("button", { name: "Close" })).not.toBeNull();
+    expect(out.querySelector("[data-slot=dialog-x]")).toBeNull();
 
     fireEvent.click(within(out).getByTestId("action-run-again"));
     await settle();

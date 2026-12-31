@@ -5,7 +5,7 @@
  */
 import type { ActionIconName, ActionView } from "@/api/actions";
 import type { CommandArgNames } from "@/api/commandArgs";
-import type { DurationUnits } from "./duration";
+import { formatDuration, type DurationUnits } from "./duration";
 
 export type ActionTabStatus = "running" | "stopping" | "ok" | "stopped" | "failed";
 
@@ -97,4 +97,10 @@ export function editArgs(a: ActionView, d: ActionDraft): Record<string, string> 
   if (d.onWorktreeCreate !== a.onWorktreeCreate) out["on-worktree-create"] = String(d.onWorktreeCreate);
   if (Object.keys(out).length === 0) return null;
   return { action: a.id, ...out, project: a.projectId };
+}
+
+/** How a failed run ended, for the setup-failed dialog: "Exited with code 1 after 0.6s", or without the time when the run did not record it. */
+export function exitLine(exitCode: number, startedAtMs: number | null, finishedAtMs: number | null): string {
+  const took = startedAtMs !== null && finishedAtMs !== null ? ` after ${formatDuration(finishedAtMs - startedAtMs, RUN_DURATION)}` : "";
+  return `Exited with code ${String(exitCode)}${took}`;
 }

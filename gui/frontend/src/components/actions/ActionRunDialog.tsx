@@ -1,24 +1,85 @@
 import { useEffect, useState } from "react";
-import { CircleX, Loader2, Play, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { getActionRun, type ActionRunOutputView } from "@/api/actions";
 import { errorMessage } from "@/api/stream";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogButton, DialogButtons, DialogContent, DialogDescription, DialogHeader, DialogNotice, DialogSubtitle, DialogTitle } from "@/components/ui/dialog";
 import { Tip } from "@/components/ui/tooltip";
-import { RUN_DURATION } from "@/lib/actions";
-import { formatDuration } from "@/lib/duration";
-import { splitPathTail, tildify } from "@/lib/path";
+import { exitLine } from "@/lib/actions";
+import { tildify } from "@/lib/path";
 import { runAction } from "@/stores/actionActions";
 import { closeActionRunOutput, useActionDialogStore } from "@/stores/actionDialog";
+import { findWorktree, useProjectsStore } from "@/stores/projects";
 
 type Load = { phase: "loading" } | { phase: "loaded"; data: ActionRunOutputView } | { phase: "error"; message: string };
+
+/** Where the run was: `project @ branch`, the project alone off a branch, else the folder. */
+function useRunPlace(projectId: string, path: string): string {
+  const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
+  const branch = useProjectsStore((s) => findWorktree(s, projectId, path)?.branch ?? "");
+  if (!project) return tildify(path);
+  return branch ? `${project} @ ${branch}` : project;
+}
+
+/** The title: the action's name, quoted, and that it failed. */
+function Title({ name }: { name: string }) {
+  return <DialogTitle className="break-words">“{name}” failed</DialogTitle>;
+}
+
+function Loaded({ name, data }: { name: string; data: ActionRunOutputView }) {
+  const { run, output, truncated } = data;
+  const place = useRunPlace(run.projectId, run.worktreePath);
+  const owner = run.threadId ? ({ kind: "thread", threadId: run.threadId } as const) : ({ kind: "worktree", projectId: run.projectId, path: run.worktreePath } as const);
+  return (
+    <>
+      <DialogHeader>
+        <Title name={name} />
+        <DialogSubtitle>
+          {/* The folder itself when the line names its project. */}
+          <Tip label={run.worktreePath} align="start">
+            <DialogDescription className="truncate" data-testid="action-run-place">
+              {place}
+            </DialogDescription>
+          </Tip>
+        </DialogSubtitle>
+      </DialogHeader>
+      <DialogBody>
+        <DialogNotice tone="error" className="mt-0" data-testid="action-run-meta">
+          {exitLine(run.exitCode, run.startedAtMs, run.finishedAtMs)}
+        </DialogNotice>
+        {/* The command, every line of it, and what it printed. */}
+        <pre className="max-h-72 overflow-auto rounded-lg border bg-cf-surface p-3 text-body-sm font-mono whitespace-pre-wrap" data-testid="action-run-output">
+          {run.command
+            .split("\n")
+            .map((line) => `$ ${line}\n`)
+            .join("")}
+          {truncated && <span className="text-cf-text-muted">…{"\n"}</span>}
+          {output || <span className="text-cf-text-muted">(no output)</span>}
+        </pre>
+      </DialogBody>
+      <DialogButtons>
+        <DialogButton onClick={closeActionRunOutput}>Close</DialogButton>
+        <DialogButton
+          main
+          data-testid="action-run-again"
+          onClick={() => {
+            closeActionRunOutput();
+            void runAction(run.actionId, owner);
+          }}
+        >
+          Run in terminal
+        </DialogButton>
+      </DialogButtons>
+    </>
+  );
+}
 
 /**
  * A finished background run's captured output (action.runs and action.output), for the
  * failed-setup toast's Open: the daemon runs worktree-create actions in the background, so
- * there is no tab to show. "Run in terminal" runs the action again for the thread, as a tab.
+ * there is no tab to show. Under the title where it ran, then how it ended in the error colour,
+ * the command and its output. "Run in terminal" runs the action again for the thread, as a tab.
  */
-function RunOutput({ runId }: { runId: string }) {
+function RunOutput({ runId, name }: { runId: string; name: string }) {
   const [load, setLoad] = useState<Load>({ phase: "loading" });
   useEffect(() => {
     const ac = new AbortController();
@@ -35,72 +96,22 @@ function RunOutput({ runId }: { runId: string }) {
     };
   }, [runId]);
 
-  if (load.phase === "loading")
-    return (
-      <p className="mt-3 flex items-center gap-2 text-body text-cf-text-muted">
-        <Loader2 className="size-4 animate-spin" aria-hidden /> Loading the output…
-      </p>
-    );
-  if (load.phase === "error")
-    return (
-      <p className="mt-3 text-body text-cf-error-text" role="alert">
-        {load.message}
-      </p>
-    );
-  const { run, output, truncated } = load.data;
-  const took = run.startedAtMs !== null && run.finishedAtMs !== null ? formatDuration(run.finishedAtMs - run.startedAtMs, RUN_DURATION) : null;
-  const path = splitPathTail(tildify(run.worktreePath));
-  const owner = run.threadId ? ({ kind: "thread", threadId: run.threadId } as const) : ({ kind: "worktree", projectId: run.projectId, path: run.worktreePath } as const);
+  if (load.phase === "loaded") return <Loaded name={name} data={load.data} />;
   return (
     <>
-      {/* One line: only the path gives way, its directory first (a middle ellipsis), so the
-          branch folder at its end stays readable. */}
-      <DialogDescription className="mt-1 flex items-center gap-1.5 pr-7 text-caption whitespace-nowrap" data-testid="action-run-meta">
-        <CircleX className="size-3.5 shrink-0 text-cf-error-text" aria-hidden />
-        <span className="shrink-0 text-cf-error-text">Exited with code {run.exitCode}</span>
-        {took && (
-          <span aria-hidden className="shrink-0 opacity-50">
-            ·
-          </span>
-        )}
-        {took && <span className="shrink-0 tabular-nums">{took}</span>}
-        <span aria-hidden className="shrink-0 opacity-50">
-          ·
-        </span>
-        <Tip label={run.worktreePath} whenTruncated>
-          <span className="flex min-w-0 font-mono" data-testid="action-run-path">
-            <span className="min-w-0 shrink-[1000] truncate">{path.head}</span>
-            <span className="min-w-0 truncate">{path.tail}</span>
-          </span>
-        </Tip>
-      </DialogDescription>
-      {/* The whole command when the line cuts it short or it has more lines. */}
-      <Tip label={run.command} whenTruncated={!run.command.includes("\n")} align="start">
-        <p className="mt-3 truncate text-caption font-mono">$ {run.command.split("\n")[0]}</p>
-      </Tip>
-      <pre className="mt-1 max-h-72 overflow-auto rounded-md border bg-cf-surface p-2.5 text-body-sm font-mono whitespace-pre-wrap" data-testid="action-run-output">
-        {truncated && <span className="text-cf-text-muted">…{"\n"}</span>}
-        {output || <span className="text-cf-text-muted">(no output)</span>}
-      </pre>
-      <div className="mt-4 flex items-center justify-end gap-2">
-        <DialogClose asChild>
-          <Button type="button" size="sm" variant="outline">
-            Close
-          </Button>
-        </DialogClose>
-        <Button
-          type="button"
-          size="sm"
-          data-testid="action-run-again"
-          onClick={() => {
-            closeActionRunOutput();
-            void runAction(run.actionId, owner);
-          }}
-        >
-          <Play aria-hidden />
-          Run in terminal
-        </Button>
-      </div>
+      <DialogHeader>
+        <Title name={name} />
+      </DialogHeader>
+      {load.phase === "loading" ? (
+        <p className="mt-4 flex items-center gap-2 text-body-sm text-cf-text-muted">
+          <Loader2 className="size-4 animate-spin" aria-hidden /> Loading the output…
+        </p>
+      ) : (
+        <DialogNotice tone="error">{load.message}</DialogNotice>
+      )}
+      <DialogButtons>
+        <DialogButton onClick={closeActionRunOutput}>Close</DialogButton>
+      </DialogButtons>
     </>
   );
 }
@@ -117,15 +128,8 @@ export function ActionRunDialog() {
         if (!o) closeActionRunOutput();
       }}
     >
-      <DialogContent className="max-w-2xl p-4" data-testid="action-run-dialog">
-        <DialogTitle>Setup action “{name}” failed</DialogTitle>
-        {runId !== null && <RunOutput key={seq} runId={runId} />}
-        <DialogClose
-          className="absolute top-2.5 right-2.5 flex size-8 items-center justify-center rounded-md text-cf-text-muted outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:ring-[3px] focus-visible:ring-cf-focus/50"
-          aria-label="Close"
-        >
-          <X className="size-4" aria-hidden />
-        </DialogClose>
+      <DialogContent width={560} data-testid="action-run-dialog">
+        {runId !== null && <RunOutput key={seq} runId={runId} name={name} />}
       </DialogContent>
     </Dialog>
   );

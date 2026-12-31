@@ -108,3 +108,10 @@ export function reorderIndex(order: readonly string[], id: string, overId: strin
   if (from < 0 || to < 0 || from === to) return null;
   return to + 1;
 }
+
+/** Remove space's words for what closes and what lives in it (components/shell/RemoveSpaceDialog.tsx): "Its tab closes. One thread lives in it:". */
+export function removeSpaceSummary(tabs: number, threads: number): string {
+  const closes = tabs === 0 ? "" : tabs === 1 ? "Its tab closes. " : `Its ${String(tabs)} tabs close. `;
+  const lives = threads === 0 ? "No thread lives in it." : threads === 1 ? "One thread lives in it:" : `${String(threads)} threads live in it:`;
+  return closes + lives;
+}

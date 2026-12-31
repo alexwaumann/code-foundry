@@ -23,6 +23,7 @@ vi.mock("@/keys/bindings", async (orig) => {
 const { TopBar } = await import("./TopBar");
 const { tooltipText } = await import("@/test/tooltip");
 const { RemoveSpaceDialog } = await import("./RemoveSpaceDialog");
+const { removeSpaceSummary } = await import("@/shell/spaces");
 const { openRemoveSpaceDialog } = await import("@/stores/removeSpaceDialog");
 const { resetLayout } = await import("@/stores/layout");
 const { useCommandsStore } = await import("@/stores/commands");
@@ -393,9 +394,11 @@ describe("the remove space dialog", () => {
 
   it("says what closes and how many threads it holds, and moves them to the space on its left by default", async () => {
     const dialog = await openFor("sp-b");
-    expect(within(dialog).getByText("Remove space “Release 0.22”?")).toBeTruthy();
+    expect(within(dialog).getByText("Remove the space “Release 0.22”?")).toBeTruthy();
     // s-2 and s-3 are the user's; s-4 was started by a thread.
-    expect(within(dialog).getByTestId("remove-space-summary").textContent).toBe("Its 1 tab and panes close. It holds 2 threads.");
+    expect(within(dialog).getByTestId("remove-space-summary").textContent).toBe("Its tab closes. 2 threads live in it:");
+    expect(within(dialog).getByText("Move the threads to")).toBeTruthy();
+    expect(within(dialog).getByText("Archive the threads")).toBeTruthy();
     expect(within(dialog).getByTestId("remove-space-target").textContent).toBe("Main");
     fireEvent.click(within(dialog).getByTestId("remove-space-submit"));
     await settle();
@@ -455,9 +458,28 @@ describe("the remove space dialog", () => {
     expect(runs).toEqual([{ name: "dialog.answered", args: { dialog: "d2", window: "w1", answer: "declined" } }]);
   });
 
+  it("⌘Enter removes it; plain Enter does not", async () => {
+    const dialog = await openFor("sp-b");
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    await settle();
+    expect(runs).toEqual([]);
+    fireEvent.keyDown(dialog, { key: "Enter", metaKey: true });
+    await settle();
+    expect(runs).toEqual([{ name: "space.remove", args: { space: "sp-b", to: "sp-a" } }]);
+  });
+
+  it.each([
+    [1, 1, "Its tab closes. One thread lives in it:"],
+    [3, 2, "Its 3 tabs close. 2 threads live in it:"],
+    [0, 1, "One thread lives in it:"],
+    [2, 0, "Its 2 tabs close. No thread lives in it."],
+  ])("%i tabs and %i threads: %s", (tabs, threads, words) => {
+    expect(removeSpaceSummary(tabs, threads)).toBe(words);
+  });
+
   it("asks nothing about threads for a space without any", async () => {
     const dialog = await openFor("sp-c");
-    expect(within(dialog).getByTestId("remove-space-summary").textContent).toBe("It holds no threads.");
+    expect(within(dialog).getByTestId("remove-space-summary").textContent).toBe("No thread lives in it.");
     expect(within(dialog).queryByTestId("remove-space-choice")).toBeNull();
     fireEvent.click(within(dialog).getByTestId("remove-space-submit"));
     await settle();
