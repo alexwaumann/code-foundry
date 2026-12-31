@@ -301,7 +301,14 @@ func installSource(ctx context.Context, b PluginRegistryBackend, ref string, fre
 		s.what, s.from = "in "+ref, "It is linked from that folder. "
 		return s, nil
 	case strings.Contains(ref, "/"):
-		s.from = "It comes from the GitHub releases of " + strings.SplitN(ref, "@", 2)[0] + ". "
+		// The title names the repository; where it comes from and which release, the line under it.
+		repo, version, _ := strings.Cut(ref, "@")
+		s.what = repo[strings.LastIndex(repo, "/")+1:]
+		if version != "" {
+			s.from = "It comes from the GitHub release " + version + " of " + repo + ". "
+		} else {
+			s.from = "It comes from the GitHub releases of " + repo + ". "
+		}
 		return s, nil
 	}
 	name, version, _ := strings.Cut(ref, "@")

@@ -49,7 +49,14 @@ export function offersArg(offers: Record<string, string>): string {
 function installSource(world: World, ref: string): { ref: string; what: string; from: string; runs: string } {
   const s = { ref, what: ref, from: "", runs: "It can read your files and run programs as you." };
   if (ref.startsWith("/") || ref.startsWith("~")) return { ...s, what: `in ${ref}`, from: "It is linked from that folder. " };
-  if (ref.includes("/")) return { ...s, from: `It comes from the GitHub releases of ${ref.split("@")[0] ?? ""}. ` };
+  if (ref.includes("/")) {
+    // The title names the repository; where it comes from and which release, the line under it.
+    const at = ref.indexOf("@");
+    const repo = at < 0 ? ref : ref.slice(0, at);
+    const version = at < 0 ? "" : ref.slice(at + 1);
+    const what = repo.slice(repo.lastIndexOf("/") + 1);
+    return { ...s, what, from: version ? `It comes from the GitHub release ${version} of ${repo}. ` : `It comes from the GitHub releases of ${repo}. ` };
+  }
   let entries: { name?: string; displayName?: string; version?: string; registry?: string; bundled?: boolean }[];
   try {
     entries = world.plugins.registry.browse(false).entries ?? [];

@@ -270,7 +270,7 @@ func TestWhatIsAsked(t *testing.T) {
 			if a == nil || f.ran() > 0 {
 				t.Fatalf("asked %+v, %d calls", a, f.ran())
 			}
-			if a.Thread != "s-1" || a.Action != tt.command || a.Command != tt.shows || a.Reason != "to see whether it works" || !strings.Contains(a.Note, tt.note) {
+			if a.Thread != "s-1" || a.Action != tt.command || a.Command != tt.shows || a.Reason != "To see whether it works." || !strings.Contains(a.Note, tt.note) {
 				t.Errorf("asked %+v", a)
 			}
 			if a.Title == "" || a.Summary == "" || a.Allow == "" || a.Deny == "" {
@@ -290,6 +290,27 @@ func TestWhatIsAsked(t *testing.T) {
 				if _, err := f.reg.CarryOut(t.Context(), "s-1", *a.Call); err != nil || f.ran() == 0 {
 					t.Errorf("carried out: %v, %d calls", err, f.ran())
 				}
+			}
+		})
+	}
+}
+
+// The thread's reason is a sentence on the card, as the lines around it are.
+func TestReasonIsASentence(t *testing.T) {
+	for _, tt := range []struct{ reason, want string }{
+		{"to read the JSON that the build prints", "To read the JSON that the build prints."},
+		{"iOS builds need it", "iOS builds need it."},
+		{"Done already?", "Done already?"},
+		{"x", "X."},
+		{"", ""},
+	} {
+		t.Run(tt.reason, func(t *testing.T) {
+			f := newAskingFixture(t)
+			if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), "action.edit", map[string]string{"action": "test", "command": "make ship", "reason": tt.reason}, command.Confirmed(true)); err != nil {
+				t.Fatal(err)
+			}
+			if a := f.queue.take(); a == nil || a.Reason != tt.want {
+				t.Errorf("asked %+v, want the reason %q", a, tt.want)
 			}
 		})
 	}

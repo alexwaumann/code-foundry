@@ -181,6 +181,42 @@ const MULTI = "s-ny-multi";
 const req = (n: number) => `req-ask-${MULTI}${n === 1 ? "" : `-${String(n)}`}`;
 const lines = (page: Page) => rowEl(page, MULTI).getByTestId("needs-line");
 
+/** Where an element's text starts, not its box: a text button's tint reaches past its words. */
+const textLeft = (l: Locator) =>
+  l.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect().left;
+  });
+
+test("a text button at the start of a row lines up with the text above it, and the count leaves the popup's line as tall", async ({ page }) => {
+  await seed(pane("p-1", [threadTab("s-1")]), "p-1");
+  await openShell(page);
+  const row = rowEl(page, "s-ny-badge").getByTestId("thread-name");
+  await row.hover();
+  await expect(card(page)).toBeVisible();
+  await still(page);
+  const cardText = await card(page).locator(".pend").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return el.getBoundingClientRect().left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft);
+  });
+  expect(await textLeft(card(page).getByTestId("needs-card-go"))).toBeCloseTo(cardText, 0);
+  await row.click();
+  const popup = page.getByTestId("needs-popup");
+  await expect(popup.getByTestId("thread-permission")).toBeVisible();
+  await still(page);
+  const thread = popup.getByTestId("needs-popup-thread");
+  expect(await textLeft(popup.getByTestId("needs-popup-go"))).toBeCloseTo(await textLeft(thread), 0);
+  const one = (await thread.boundingBox())?.height;
+  await popup.getByTestId("needs-popup-not-now").click();
+  await expect(popup).toHaveCount(0);
+  await lines(page).nth(0).click();
+  await expect(popup.getByTestId("needs-stepper-count")).toHaveText("1 of 3");
+  await still(page);
+  const several = await popup.getByTestId("needs-stepper").evaluate((el) => el.parentElement?.getBoundingClientRect().height);
+  expect(several).toBe(one);
+});
+
 
 test("a thread with three requests: its row grows by its lines in the list, and the pointer goes from a line into that request's card", async ({ page }) => {
   await seed(pane("p-1", [threadTab("s-1")]), "p-1");

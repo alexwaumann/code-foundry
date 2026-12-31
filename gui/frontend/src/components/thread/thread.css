@@ -1621,12 +1621,13 @@ html[data-thread-width="full"] {
   flex-wrap: wrap;
 }
 .cf-thread .btn {
+  --btn-pad: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--btn-pad);
   border-radius: 6px;
   font-size: 12px;
   font-weight: 500;
@@ -1666,6 +1667,10 @@ html[data-thread-width="full"] {
 /* A button that is not the main one: its text, with a tint under the pointer (the dialogs' text buttons). */
 .cf-thread .btn.ghost:hover {
   background: var(--cf-control-hover);
+}
+/* At the start of a row its text, not its tint, lines up with the text above, as in a dialog's row. */
+.cf-thread .acts > .btn.ghost:first-child {
+  margin-left: calc(-1 * var(--btn-pad));
 }
 .cf-thread .q-text {
   font-size: 13px;
@@ -1969,14 +1974,15 @@ html[data-thread-width="full"] {
 .cf-thread.needs-dialog[data-loading] { bottom: 50vh; translate: -50% 50%; }
 .cf-thread.needs-dialog .pend-stack { margin: 0; border: 0; border-radius: 0; max-height: none; }
 .cf-thread.needs-dialog .request-scroll > div { padding: 20px 20px 3px; }
-/* Go to thread's text, not its tint, lines up with the title. */
-.cf-thread.needs-dialog .pend-stack .acts { padding: 12px 20px 16px 10px; }
+.cf-thread.needs-dialog .pend-stack .acts { padding: 12px 20px 16px; }
 /* The line under the popup's title: the thread, and at its end which request of several. */
 .cf-thread .request-sub { display: flex; align-items: center; gap: 12px; margin-top: 2px; min-width: 0; }
 .cf-thread .request-count {
   display: flex;
   flex: none;
   align-items: center;
+  /* The line's own height (text-body-sm): the arrows reach past it, so that the line is as tall as with one request. */
+  height: 18px;
   margin-left: auto;
   color: var(--cf-text-muted);
   font-size: 12px;
@@ -1997,18 +2003,19 @@ html[data-thread-width="full"] {
 @container (max-width: 490px) {
   .cf-thread .opt small { display: block; margin-left: 0; }
   .cf-thread .pend-stack .acts { padding-inline: 10px; gap: 5px; }
-  .cf-thread .pend .btn { padding-inline: 7px; gap: 4px; }
+  .cf-thread .pend .btn { --btn-pad: 7px; gap: 4px; }
 }
 @container (max-width: 410px) {
   .cf-thread .pend .session-label { text-transform: capitalize; }
   .cf-thread .pend .session-label span { display: none; }
-  .cf-thread .pend .btn { font-size: 11px; padding-inline: 5px; }
+  .cf-thread .pend .btn { font-size: 11px; --btn-pad: 5px; }
   .cf-thread .pend .btn svg { display: none; }
   .cf-thread .request-scroll > div { padding: 10px 10px 2px; }
 }
 @container (max-width: 350px) {
   .cf-thread .pend-stack .acts { padding-inline: 6px; gap: 3px; }
-  .cf-thread .pend .btn { gap: 3px; padding-inline: 4px; }
+  .cf-thread .pend .btn { gap: 3px; --btn-pad: 4px; }
   .cf-thread.cf-needs-card .acts { display: grid; grid-template-columns: 1fr 1fr; }
-  .cf-thread.cf-needs-card .acts .btn { margin-left: 0; white-space: normal; text-align: center; }
+  .cf-thread.cf-needs-card .acts .btn,
+  .cf-thread.cf-needs-card .acts > .btn.ghost:first-child { margin-left: 0; white-space: normal; text-align: center; }
 }

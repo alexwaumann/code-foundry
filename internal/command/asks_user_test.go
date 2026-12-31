@@ -155,7 +155,7 @@ func TestWhatIsAskedForTheUser(t *testing.T) {
 				t.Fatalf("nothing asked: %q", res.Message)
 			}
 			if a.Action != tt.command || !strings.HasPrefix(a.Title, tt.title) || !strings.Contains(a.Note, tt.note) || a.Allow != tt.allow ||
-				!a.Danger || a.InThread || a.Reason != "the work is done" || a.Summary != strings.TrimSuffix(a.Title, "?") {
+				!a.Danger || a.InThread || a.Reason != "The work is done." || a.Summary != strings.TrimSuffix(a.Title, "?") {
 				t.Errorf("asked %+v", a)
 			}
 			if a.Call == nil || a.Call.Command != tt.command || !maps.Equal(a.Call.Args, tt.call) {

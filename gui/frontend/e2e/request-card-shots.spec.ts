@@ -42,7 +42,7 @@ async function call(id: string, command: string, args: Record<string, string>, r
 
 /** The installs and links that ask (mock/pluginAsks.ts), each with the title its card has. */
 const INSTALLS = [
-  { name: "install", command: "plugin.install", args: { ref: "octo-tools/deps-radar@v1.1.0", enable: "true" }, reason: "to flag the advisory in the new dependency", title: "Install the plugin octo-tools/deps-radar@v1.1.0?" },
+  { name: "install", command: "plugin.install", args: { ref: "octo-tools/deps-radar@v1.1.0", enable: "true" }, reason: "to flag the advisory in the new dependency", title: "Install the plugin deps-radar?" },
   { name: "enable", command: "plugin.enable", args: { plugin: "acme-data" }, reason: "to query the warehouse for the report", title: "Enable the plugin Acme Data 1.2.0?" },
   { name: "dev-build", command: "plugin.install", args: { ref: "/Users/dev/src/code-foundry/plugins/examples/hello", enable: "true", watch: "true" }, reason: "to rebuild the plugin as I change it", title: "Run the build of the plugin Hello 0.1.0 outside the sandbox?" },
   { name: "skill", command: "skill.install", args: { skill: "dbt-model" }, reason: "to scaffold the model the right way", title: "Install the skill dbt-model?" },
