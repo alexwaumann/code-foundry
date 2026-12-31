@@ -8,7 +8,7 @@ import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { errorMessage, isAbort } from "@/api/stream";
 import { beforeRestart, isRestart } from "./beforeRestart";
 import { guardCommand } from "./commandGuards";
-import { confirmPresenter, requestConfirm, secondStagePresenter, type ConfirmPresenter } from "./confirm";
+import { confirmPresenter, requestConfirm, secondStagePresenter, type ConfirmPresenter, type OwnConfirmPresenter } from "./confirm";
 import { contextKey, getUiContext } from "./context";
 import { useLayoutStore } from "./layout";
 import { useProjectsStore } from "./projects";
@@ -154,12 +154,16 @@ export async function invokeConfirmed(
       // A second stage applies only to the command invoked (not one plugin.act ran for it).
       if (confirm.args && confirm.command !== name) throw err;
       const title = confirm.title || commandTitle(name, args);
-      const ask = opts.ask ?? (confirm.args ? secondStagePresenter(name) : confirmPresenter(name)) ?? requestConfirm;
+      // The command's own dialog only for its own question (not a page's, not a second stage): only
+      // that one may answer with args, which narrow the call (OwnConfirmPresenter).
+      const own = opts.ask || confirm.args ? undefined : confirmPresenter(name);
+      const ask: OwnConfirmPresenter = opts.ask ?? own ?? (confirm.args ? secondStagePresenter(name) : undefined) ?? requestConfirm;
       const confirmLabel = confirmButtonLabel(title, confirm.confirmLabel);
       const req = { ...confirmWords(title, confirm.message, confirm.detail), confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}) };
       const yes = await ask(req);
       if (!yes) return confirm.declined ?? null;
       confirmed = true;
+      if (typeof yes === "object" && own) callArgs = { ...callArgs, ...yes.args };
       if (confirm.args) callArgs = { ...callArgs, ...confirm.args };
       // Binds the yes to what was shown (plugin consent), for the command invoked only.
       if (confirm.bind && confirm.command === name) callArgs = { ...callArgs, ...confirm.bind };

@@ -165,6 +165,35 @@ describe("invokeConfirmed bind args", () => {
   });
 });
 
+describe("invokeConfirmed: a yes that narrows the call", () => {
+  beforeEach(() => {
+    invokeCommand.mockReset();
+  });
+  const asked = new NeedsConfirm({ command: "test.narrow", title: "Narrow", message: "Remove a and b?" });
+
+  it("the command's own presenter may answer with args, which go into the confirmed call", async () => {
+    const { registerConfirmPresenter } = await import("./confirm");
+    const off = registerConfirmPresenter("test.narrow", () => Promise.resolve({ args: { worktree: "/w/a" } }));
+    invokeCommand.mockRejectedValueOnce(asked).mockResolvedValue(ok);
+    await invokeConfirmed("test.narrow", { project: "p1" }, ctx);
+    off();
+    expect(invokeCommand).toHaveBeenLastCalledWith("test.narrow", ctx, { project: "p1", worktree: "/w/a" }, undefined, { confirmed: true });
+  });
+
+  it("a page's question (ask) answers yes or no: args in its answer are not sent, and the command's own dialog is not used", async () => {
+    const { registerConfirmPresenter } = await import("./confirm");
+    const own = vi.fn(() => Promise.resolve({ args: { worktree: "/w/a" } }));
+    const off = registerConfirmPresenter("test.narrow", own);
+    invokeCommand.mockRejectedValueOnce(asked).mockResolvedValue(ok);
+    // As a page's presenter would have to cheat to: its type only answers yes or no.
+    const ask = (() => Promise.resolve({ args: { worktree: "/elsewhere" } })) as unknown as () => Promise<boolean>;
+    await invokeConfirmed("test.narrow", { project: "p1" }, ctx, undefined, { ask });
+    off();
+    expect(own).not.toHaveBeenCalled();
+    expect(invokeCommand).toHaveBeenLastCalledWith("test.narrow", ctx, { project: "p1" }, undefined, { confirmed: true });
+  });
+});
+
 describe("runCommand toasts", () => {
   beforeEach(() => {
     invokeCommand.mockReset();

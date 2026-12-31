@@ -1,6 +1,12 @@
-/** The cleanup dialog's words (components/worktrees/CleanupWorktreesDialog) for n worktrees whose work is in base. */
-export function cleanupWords(n: number, base: string): { title: string; body: string; confirm: string } {
-  if (n === 0) return { title: "No merged worktrees right now", body: "Fetch and check again? Branches are kept.", confirm: "Fetch and check" };
-  if (n === 1) return { title: "Remove 1 merged worktree?", body: `Its work is already in ${base}. The branch is kept.`, confirm: "Remove 1 worktree" };
-  return { title: `Remove ${String(n)} merged worktrees?`, body: `Their work is already in ${base}. Branches are kept.`, confirm: `Remove ${String(n)} worktrees` };
+/**
+ * The cleanup dialog's words (components/worktrees/CleanupWorktreesDialog): `rows` worktrees offered,
+ * `picked` of them ticked, their work in `base` ("origin/main" reads "main").
+ */
+export function cleanupWords(rows: number, picked: number, base: string): { about: string; body: string; confirm: string } {
+  const where = base.replace(/^origin\//, "") || "the default branch";
+  return {
+    about: `${rows === 1 ? "its" : "their"} work is already in ${where}`,
+    body: picked === 1 ? "Its folder is deleted. The branch stays." : "The folders are deleted. The branches stay.",
+    confirm: picked === 1 ? "Remove 1 worktree" : `Remove ${String(picked)} worktrees`,
+  };
 }

@@ -1,10 +1,18 @@
 import { useMemo } from "react";
-import { TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogButton,
+  DialogButtons,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogNotice,
+  DialogSubtitle,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useDrawnValue } from "@/lib/dialogDrawn";
 import { lossFiles, lossLine, uncommittedCount } from "@/lib/leftovers";
-import { tildify } from "@/lib/path";
 import { openCheckoutDiff } from "@/stores/filePanel";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 import { answerRemoveWorktree, useRemoveWorktreeStore } from "@/stores/removeWorktree";
@@ -13,65 +21,64 @@ import { detailKey, worktreeDetailResource } from "@/stores/worktreeDetail";
 
 /**
  * The uncommitted files that go, from the worktree's detail (what the Diff tab watches for changes):
- * the first three paths, "and N more", and Show diff (the Diff tab; the dialog closes).
+ * the first eight paths, a line each, then "and N more". Until the detail answers, as many blank lines
+ * as git's count asks for, so that the dialog opens at its size and the names fill it in.
  */
-function Loss({ projectId, path, count }: { projectId: string; path: string; count: number }) {
+function LostFiles({ projectId, path, count }: { projectId: string; path: string; count: number }) {
   const entry = useResource(worktreeDetailResource, detailKey(projectId, path));
   // The worktree goes as the dialog closes: its files as they were asked about until then.
-  const files = useDrawnValue(useMemo(() => (entry?.data?.files ?? []).filter((f) => f.uncommitted).map((f) => f.path), [entry?.data]));
+  const data = entry?.data;
+  const files = useDrawnValue(useMemo(() => (data ? data.files.filter((f) => f.uncommitted).map((f) => f.path) : null), [data]));
+  if (files === null) {
+    const { names, more } = lossFiles(Array.from({ length: count }, (_, i) => String(i)), count);
+    return (
+      <ul className="invisible text-code" aria-hidden data-testid="remove-worktree-loss-files-waiting">
+        {names.map((k) => (
+          <li key={k}>&nbsp;</li>
+        ))}
+        {more > 0 && <li className="text-body-sm">&nbsp;</li>}
+      </ul>
+    );
+  }
   const { names, more } = lossFiles(files, Math.max(count, files.length));
+  if (names.length === 0 && more === 0) return null;
   return (
-    <div className="flex gap-2.5 rounded-lg border bg-cf-surface px-3 py-2.5" data-testid="remove-worktree-loss">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-cf-warning-text" aria-hidden />
-      <div className="min-w-0 text-body-sm">
-        <p data-testid="remove-worktree-loss-count">{lossLine(count)}</p>
-        <p className="mt-0.5 break-words text-cf-text-muted" data-testid="remove-worktree-loss-files">
-          {names && (
-            <>
-              {names}
-              {more > 0 && ` and ${String(more)} more`}
-              {" · "}
-            </>
-          )}
-          <button
-            type="button"
-            className="text-link hover:underline"
-            data-testid="remove-worktree-show-diff"
-            onClick={() => {
-              answerRemoveWorktree(false);
-              openCheckoutDiff("current", projectId, path);
-            }}
-          >
-            Show diff
-          </button>
-        </p>
-      </div>
-    </div>
+    <ul className="min-w-0 text-code text-cf-text-secondary" data-testid="remove-worktree-loss-files">
+      {names.map((n) => (
+        <li key={n} className="truncate">
+          {n}
+        </li>
+      ))}
+      {more > 0 && <li className="text-body-sm text-cf-text-muted">and {String(more)} more</li>}
+    </ul>
   );
 }
 
-/** What becomes of the branch: it stays, unless the call deletes it (when merged; with force, always). */
-function branchFate(p: { deleteBranch?: boolean; force?: boolean } | null): string {
-  if (!p?.deleteBranch) return "stays";
-  return p.force ? "is deleted too" : "is deleted too when it is merged";
+/** What becomes of the folder and the branch: the branch stays, unless the call deletes it (when merged; with force, always). */
+function fate(p: { deleteBranch?: boolean; force?: boolean } | null, branch: string): string {
+  if (!branch) return "Its folder is deleted.";
+  if (!p?.deleteBranch) return "Its folder is deleted. The branch stays.";
+  return p.force ? "Its folder and its branch are deleted." : "Its folder is deleted, and its branch too when it is merged.";
 }
 
 /**
- * worktree.delete's confirm (stores/removeWorktree.ts): "Remove the worktree on
- * <branch>?", "<path> is deleted. The branch <branch> stays." (or is deleted too, with delete-branch), and while it has uncommitted
- * entries a warning naming them. Remove has focus, so Enter removes and Escape cancels; with
- * uncommitted files to lose Cancel has it, so Enter never deletes work.
+ * worktree.delete's question (stores/removeWorktree.ts): "Remove this worktree?", `project @ branch`
+ * under it, and what goes. With uncommitted entries, the files that are lost, the warning above the
+ * buttons and Show diff (the Diff tab; the dialog closes). No button has the keyboard: ⌘Enter or a
+ * click removes, Escape cancels.
  */
 export function RemoveWorktreeDialog() {
   const pending = useRemoveWorktreeStore((s) => s.pending);
   const projectId = pending?.projectId ?? "";
   const path = pending?.path ?? "";
+  const project = useProjectsStore((s) => s.byId[projectId]?.name ?? "");
   const branch = useProjectsStore((s) => (pending ? (findWorktree(s, projectId, path)?.branch ?? "") : ""));
   const count = useProjectsStore((s) => {
     const w = pending ? findWorktree(s, projectId, path) : undefined;
     return w ? uncommittedCount(w.status) : 0;
   });
   const name = path.slice(path.lastIndexOf("/") + 1);
+  const dirty = pending !== null && count > 0;
   return (
     <Dialog
       open={pending !== null}
@@ -79,44 +86,56 @@ export function RemoveWorktreeDialog() {
         if (!open) answerRemoveWorktree(false);
       }}
     >
-      <DialogContent className="max-w-md p-5" data-testid="remove-worktree-dialog" data-dirty={count > 0 || undefined}>
-        <div className="min-w-0 space-y-3">
-          <DialogTitle data-testid="remove-worktree-title">{branch ? `Remove the worktree on ${branch}?` : `Remove the worktree ${name}?`}</DialogTitle>
+      <DialogContent width={448} data-testid="remove-worktree-dialog" data-dirty={dirty || undefined}>
+        <DialogHeader>
+          <DialogTitle data-testid="remove-worktree-title">Remove this worktree?</DialogTitle>
+          <DialogSubtitle>
+            <span className="truncate" data-testid="remove-worktree-place">
+              {project ? `${project} @ ${branch || name}` : branch || name}
+            </span>
+          </DialogSubtitle>
+        </DialogHeader>
+        <DialogBody>
           <DialogDescription className="break-words" data-testid="remove-worktree-body">
-            {tildify(path)} is deleted.
-            {branch && (
-              <>
-                {" "}
-                The branch <span className="text-code">{branch}</span> {branchFate(pending)}.
-              </>
-            )}
+            {fate(pending, branch)}
           </DialogDescription>
-          {pending && count > 0 && <Loss projectId={projectId} path={path} count={count} />}
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            autoFocus={count > 0}
+          {dirty && <LostFiles projectId={projectId} path={path} count={count} />}
+        </DialogBody>
+        {dirty && <DialogNotice data-testid="remove-worktree-loss-count">{lossLine(count)}</DialogNotice>}
+        <DialogButtons
+          start={
+            dirty && (
+              <DialogButton
+                data-testid="remove-worktree-show-diff"
+                onClick={() => {
+                  answerRemoveWorktree(false);
+                  openCheckoutDiff("current", projectId, path);
+                }}
+              >
+                Show diff
+              </DialogButton>
+            )
+          }
+        >
+          <DialogButton
             data-testid="remove-worktree-cancel"
             onClick={() => {
               answerRemoveWorktree(false);
             }}
           >
             Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            autoFocus={count === 0}
+          </DialogButton>
+          <DialogButton
+            main
+            destructive
             data-testid="remove-worktree-ok"
             onClick={() => {
               answerRemoveWorktree(true);
             }}
           >
             Remove worktree
-          </Button>
-        </div>
+          </DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

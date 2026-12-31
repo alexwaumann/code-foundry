@@ -123,13 +123,13 @@ export function removeCleanLabel(n: number): string {
   return `Remove the ${String(n)} that ${n === 1 ? "is" : "are"} clean`;
 }
 
-/** The remove dialog's warning: "4 uncommitted files are lost." */
+/** The remove dialog's warning: "4 uncommitted files are lost for good." */
 export function lossLine(n: number): string {
-  return `${plural(n, "uncommitted file")} ${n === 1 ? "is" : "are"} lost.`;
+  return `${plural(n, "uncommitted file")} ${n === 1 ? "is" : "are"} lost for good.`;
 }
 
-/** The remove dialog's file list: the first three names, then "and N more" (null when nothing more). */
-export function lossFiles(paths: readonly string[], total: number, shown = 3): { names: string; more: number } {
+/** The remove dialog's file list: the first eight paths, then how many more ("and 3 more"; 0 when none). */
+export function lossFiles(paths: readonly string[], total: number, shown = 8): { names: readonly string[]; more: number } {
   const first = paths.slice(0, shown);
-  return { names: first.join(", "), more: Math.max(0, total - first.length) };
+  return { names: first, more: Math.max(0, total - first.length) };
 }
