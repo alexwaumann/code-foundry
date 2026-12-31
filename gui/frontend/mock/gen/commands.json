@@ -4820,6 +4820,12 @@
           "contextBound": true
         },
         {
+          "name": "untouched",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Only while the folder holds nothing but what project.new made; otherwise it stays and the call is refused",
+          "internal": true
+        },
+        {
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"

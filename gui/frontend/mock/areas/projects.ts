@@ -543,7 +543,7 @@ function projectCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const id = a.project ?? "";
         const named = name(id);
-        deleteProject(world, id, (path) => nestedIn(world, id, path));
+        deleteProject(world, id, (path) => nestedIn(world, id, path), a.untouched === "true");
         return `deleted ${named}: its folder is in the Trash`;
       },
     }),

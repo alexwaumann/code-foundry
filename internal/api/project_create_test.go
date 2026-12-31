@@ -128,7 +128,7 @@ func TestDeleteProject(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := h.Delete(ctx, tt.id)
+			err := h.Delete(ctx, tt.id, false)
 			if (err == nil) != (tt.code == 0) || (err != nil && connect.CodeOf(err) != tt.code) {
 				t.Fatalf("err = %v, want %v", err, tt.code)
 			}
@@ -201,7 +201,7 @@ func TestNewProjectsNotConfigured(t *testing.T) {
 	if _, err := h.Publish(ctx, command.PublishProjectParams{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("publish: %v", err)
 	}
-	if err := h.Delete(ctx, "x"); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if err := h.Delete(ctx, "x", false); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("delete: %v", err)
 	}
 }

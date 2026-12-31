@@ -111,7 +111,16 @@ type Service interface {
 	Publish(ctx context.Context, opts PublishOptions) (project.Project, error)
 	// Delete unregisters a project directly inside the projects directory and moves its
 	// folder to the Trash. ErrFailedPrecondition for any other project.
-	Delete(ctx context.Context, id string) error
+	Delete(ctx context.Context, id string, opts DeleteOptions) error
+}
+
+// DeleteOptions are Delete's conditions.
+type DeleteOptions struct {
+	// Untouched deletes only while the folder holds nothing but what Create made: its .git, with
+	// the one empty commit and nothing staged. Otherwise, or when that cannot be told, the project
+	// and its folder stay (ErrFailedPrecondition). The Add Project dialog deletes a project whose
+	// publish was refused without a question, so it may take away only what it made itself.
+	Untouched bool
 }
 
 var _ Service = (*Store)(nil)
@@ -355,7 +364,7 @@ func (s *Store) publish(ctx context.Context, r project.Project, slug string, vis
 // unregistered, and should that fail the folder comes back. Nothing on GitHub is touched,
 // and nothing outside the folder: the worktrees made for it stay where they are, and git
 // knows them again if the user puts the folder back.
-func (s *Store) Delete(ctx context.Context, id string) error {
+func (s *Store) Delete(ctx context.Context, id string, opts DeleteOptions) error {
 	r, ok := s.opts.Projects.Snapshot().Project(id)
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNotFound, id)
@@ -371,6 +380,12 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	}
 	defer s.release(r.ID)
 	log := s.opts.Log.With("project", r.ID, "path", r.Path)
+	if opts.Untouched {
+		if why := s.touched(ctx, r.Path); why != "" {
+			log.Info("delete: the folder stays", "why", why)
+			return fmt.Errorf("%w: %s %s, so it stays where it is", ErrFailedPrecondition, r.Path, why)
+		}
+	}
 	went, err := s.opts.Trash(r.Path)
 	if err != nil {
 		log.Warn("delete: the Trash refused the folder", "err", err)
@@ -385,6 +400,41 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 	}
 	log.Info("project deleted: its folder is in the Trash", "trash", went)
 	return nil
+}
+
+// emptyTree is git's id of the tree with nothing in it, the tree of Create's commit.
+const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+// touched says how the folder at dir holds more than Create made ("holds notes.md"), or why
+// that cannot be told; "" when it holds only that. Strict on purpose: what it deletes goes
+// without a question.
+func (s *Store) touched(ctx context.Context, dir string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "cannot be read (" + err.Error() + ")"
+	}
+	for _, e := range entries {
+		if e.Name() != ".git" {
+			return "holds " + e.Name()
+		}
+	}
+	if len(entries) == 0 || !entries[0].IsDir() {
+		return "has no git repository"
+	}
+	git := func(args ...string) (string, bool) {
+		out, err := s.opts.Git.Run(ctx, dir, args...)
+		return strings.TrimSpace(string(out)), err == nil
+	}
+	if n, ok := git("rev-list", "--all", "--count"); !ok || n != "1" {
+		return "has commits of its own"
+	}
+	if tree, ok := git("rev-parse", "HEAD^{tree}"); !ok || tree != emptyTree {
+		return "has files in its first commit"
+	}
+	if staged, ok := git("ls-files", "--cached"); !ok || staged != "" {
+		return "has files staged"
+	}
+	return ""
 }
 
 // nestedIn names another registered project, or a worktree of one, inside r's folder
