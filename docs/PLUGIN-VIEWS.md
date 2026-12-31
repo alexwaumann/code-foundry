@@ -325,6 +325,9 @@ that say why, for the palette's Merge and Review; `pickThread` opens Go to Threa
 - The dialog names the pull request in three lines: what it does ("Merge pull request"), the repository and number, and the
   pull request's title. To pick another the user closes it and picks again. One that is not ready says what is missing, in the
   warning colour, and offers to merge when it is ready or to open it. A review names the commit it is for under its text.
+- A plugin's `pr.merge` without its yes (host/invoke with confirm `ask`) opens the merge dialog in place of a plain question, with
+  what the call gave filled in, and waits for the user as `ask` does: the plugin hears the merge's result, or `declined`. A merge
+  has one dialog wherever it starts, and the user sees there what they merge.
 
 **A plugin's own dialog.** `Dialog` of the page library (pagelib/dialog.tsx) shows over the whole window, with the plugin's own
 React content in it and the page's state at hand. Inside are the parts of the app's frame (components/ui/dialog-frame.tsx), so that

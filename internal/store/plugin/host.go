@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pluginproto"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
@@ -159,7 +161,9 @@ func managementVerb(name string) bool {
 
 // hostInvoke runs a command for the plugin through the registry, as caller plugin:<name>.
 // With confirm "yes" the plugin answers the command's question itself; what that leaves to ask
-// fails as with "never".
+// fails as with "never". With "ask", a command that has a dialog of its own in the app (pr.merge's
+// merge dialog) asks there, and the call answers with what the user did; any other question goes to
+// the window's confirm dialog (askUser), and the call answers at once.
 func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, error) {
 	p, err := decodeParams[pluginsdk.InvokeParams](hostkit.MethodHostInvoke, params)
 	if err != nil {
@@ -174,6 +178,12 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	}
 	by := a.caller(p.Context)
 	by.yes = p.Confirm == pluginsdk.ConfirmYes
+	if by.inDialog = p.Confirm == pluginsdk.ConfirmAsk; by.inDialog {
+		// A command with a dialog of its own asks there, and the call waits for the user: the
+		// plugin that stops first closes it, and the app says so.
+		pl, _ := a.m.Snapshot().Plugin(a.name)
+		ctx = command.WithDialogCaller(ctx, command.DialogCaller{Name: cmp.Or(pl.DisplayName(), a.name), Gone: a.stopCh})
+	}
 	res, err := a.m.invoke(ctx, by, p.Command, p.Args, false)
 	if err != nil {
 		asked, ok := a.askUser(err, p)
@@ -216,6 +226,9 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 	}
 	if by.pick {
 		opts = append(opts, command.Pick())
+	}
+	if by.inDialog {
+		opts = append(opts, command.InDialog())
 	}
 	if by.ask || by.pick {
 		ctx = command.NamedDialogCaller(ctx, by.name)
@@ -278,6 +291,10 @@ func invokeError(err error) error {
 		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "%v", err)
 	case errors.Is(err, command.ErrUnavailable):
 		return pluginsdk.NewError(pluginsdk.CodeUnavailable, "%v", err)
+	case errors.As(err, new(*pageapi.Error)):
+		// The page's code goes in the data, as a read's does: "declined" when the user closed the
+		// dialog that the call opened (confirm "ask" of a command with a dialog of its own).
+		return hostkit.DataError(CommandErrorCode(err), err.Error())
 	default:
 		return pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}

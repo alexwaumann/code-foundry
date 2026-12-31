@@ -104,7 +104,10 @@ const (
 	// ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog,
 	// and answers at once with InvokeResult.Asked (still CodeConfirmationRequired when no GUI
 	// is connected). The command runs once the user says yes. A plugin that has to know follows
-	// what the command changes with Watch: nothing tells it of a user who says no.
+	// what the command changes with Watch: nothing tells it of a user who says no. A command
+	// with a dialog of its own in the app (pr.merge's merge dialog) asks there instead, filled
+	// in with the call, and the call waits for the user: it answers with the command's result,
+	// or fails with the data code "declined" when the user closed the dialog.
 	ConfirmAsk Confirm = "ask"
 	// ConfirmYes: the plugin answers it, as the CLI's --yes does, and the command runs without
 	// a question. A second question, about uncommitted work that a removal would delete, still
