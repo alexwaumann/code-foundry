@@ -45,6 +45,9 @@ type NewProjectDeps struct {
 	HasOrigin HasOriginFunc
 	// Deletable gates project.delete.
 	Deletable DeletableFunc
+	// Folder is the folder of the project with id, which project.delete's question names; ""
+	// when it is not known (nil, too), and the question says "Its folder".
+	Folder func(ctx context.Context, id string) string
 }
 
 // ViewProjectPublish is the ShowView name that opens the publish dialog for the project in its
@@ -185,11 +188,17 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				}
 				return ""
 			},
-			Confirm:      deleteConfirm("{project}"),
-			ConfirmLabel: "Delete project",
-			// The GUI passes the id: the question names the project.
+			Confirm:       deleteConfirm("{project}"),
+			ConfirmDetail: deleteDetail(""),
+			ConfirmLabel:  "Delete project",
+			// The GUI passes the id: the question names the project and its folder.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return deleteConfirm(r.projectNamer(ctx)(a.String("project"))), ""
+				id := a.String("project")
+				folder := ""
+				if d.Folder != nil {
+					folder = d.Folder(ctx, id)
+				}
+				return deleteConfirm(legible(r.projectNamer(ctx)(id))), deleteDetail(folder)
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -206,5 +215,15 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 
 // deleteConfirm is project.delete's question for the project called name.
 func deleteConfirm(name string) string {
-	return "Delete project " + name + " and its folder? The folder goes to the Trash with everything in it. GitHub is not touched."
+	return "Delete “" + name + "” and its folder?"
+}
+
+// deleteDetail is the text under project.delete's question, for the project's folder ("" when
+// it is not known).
+func deleteDetail(folder string) string {
+	what := "Its folder"
+	if folder != "" {
+		what = legible(tildePath(folder))
+	}
+	return what + " goes to the Trash with everything in it. GitHub is not touched."
 }

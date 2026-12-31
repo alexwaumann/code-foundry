@@ -451,7 +451,7 @@ describe("a project row's context menu", () => {
   });
 
   it("Remove project asks first: Escape keeps it, a yes removes it", async () => {
-    confirmFirst("project.remove", "Stop tracking project repo-wr?", (inv) => {
+    confirmFirst("project.remove", ["Remove “writing” from Code Foundry?", "Its actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree."], (inv) => {
       removeProject(inv.context.activeProjectId);
       return { message: "", resultJson: "" };
     });
@@ -459,7 +459,8 @@ describe("a project row's context menu", () => {
     await settle();
     await pick(openRowMenu(projectRow("repo-wr"), "project-row-menu"), "project-unregister");
     const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Stop tracking project repo-wr?");
+    expect(dialog.textContent).toContain("Remove “writing” from Code Foundry?");
+    expect(dialog.textContent).toContain("The folder stays where it is.");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await settle();
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
@@ -490,7 +491,7 @@ describe("a workspace row's context menu", () => {
       updateWorkspace(shop.id, (w) => ({ ...w, name: inv.args.name ?? w.name }));
       return { message: "", resultJson: "" };
     });
-    confirmFirst("workspace.remove", "Remove workspace store? Its instructions and skills are deleted too.", () => {
+    confirmFirst("workspace.remove", ["Remove the workspace “store”?", "Its instructions and skills are deleted. This cannot be undone. The projects stay."], () => {
       removeWorkspace(shop.id);
       return { message: "", resultJson: "" };
     });
@@ -528,7 +529,7 @@ describe("a workspace row's context menu", () => {
     // Remove workspace asks first.
     await pick(openRowMenu(wsRow(shop.id), "workspace-row-menu"), "workspace-menu-remove");
     const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Remove workspace store?");
+    expect(dialog.textContent).toContain("Remove the workspace “store”?");
     fireEvent.click(within(dialog).getByTestId("confirm-ok"));
     await settle();
     expect(invocationsOf("workspace.remove").map((i) => i.confirmed)).toEqual([false, true]);

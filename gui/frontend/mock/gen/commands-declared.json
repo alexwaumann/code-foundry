@@ -1870,7 +1870,8 @@
     },
     "project.add": {},
     "project.delete": {
-      "confirm": "Delete project {project} and its folder? The folder goes to the Trash with everything in it. GitHub is not touched.",
+      "confirm": "Delete “{project}” and its folder?",
+      "confirmDetail": "Its folder goes to the Trash with everything in it. GitHub is not touched.",
       "confirmLabel": "Delete project",
       "speaksForUser": true,
       "computed": [
@@ -1964,8 +1965,9 @@
       "internal": "window"
     },
     "project.remove": {
-      "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
-      "confirmLabel": "Remove",
+      "confirm": "Remove “{project}” from Code Foundry?",
+      "confirmDetail": "Its actions and settings are deleted. Adding it again does not bring them back. The folder stays where it is. Threads in it lose their worktree.",
+      "confirmLabel": "Remove project",
       "speaksForUser": true,
       "computed": [
         "confirm",
@@ -3317,8 +3319,9 @@
       }
     },
     "workspace.remove": {
-      "confirm": "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
-      "confirmLabel": "Remove",
+      "confirm": "Remove the workspace “{workspace}”?",
+      "confirmDetail": "Its instructions and skills are deleted, unless it has a root folder: that stays with everything in it. The projects stay.",
+      "confirmLabel": "Remove workspace",
       "speaksForUser": true,
       "computed": [
         "confirm"

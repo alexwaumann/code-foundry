@@ -450,6 +450,13 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 				r, ok := st.project.Snapshot().Owner(c.ActiveProjectID, c.ActiveWorktreePath)
 				return ok && st.newProjects.Deletable(r.Path)
 			},
+			Folder: func(_ context.Context, id string) string {
+				r, ok := st.project.Snapshot().Owner(id, "")
+				if !ok {
+					return ""
+				}
+				return r.Path
+			},
 		},
 		// Resolved like GitHubSlug and LocalOnly (the longest worktree containing the path),
 		// so a git or pr command run from a subdirectory of a non-git project says it is not

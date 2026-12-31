@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -92,6 +94,43 @@ func TestProjectCreateAndPublish(t *testing.T) {
 			}
 			if call != tt.wantCall {
 				t.Errorf("request = %q, want %q", call, tt.wantCall)
+			}
+		})
+	}
+}
+
+// project.delete asks with the project's folder under the question, written from the home
+// folder; where the folder is not known, it says "Its folder".
+func TestProjectDeleteConfirm(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home folder")
+	}
+	tests := []struct {
+		name   string
+		folder func(context.Context, string) string
+		detail string
+	}{
+		{name: "the folder known", folder: func(context.Context, string) string { return filepath.Join(home, "src", "standup-bot") },
+			detail: "~/src/standup-bot goes to the Trash with everything in it. GitHub is not touched."},
+		{name: "the folder not known", folder: func(context.Context, string) string { return "" },
+			detail: "Its folder goes to the Trash with everything in it. GitHub is not touched."},
+		{name: "no Folder", detail: "Its folder goes to the Trash with everything in it. GitHub is not touched."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := newRegistry()
+			deps := command.NewProjectDeps{Backend: &commandtest.NewProjects{}, Folder: tt.folder, Deletable: func(command.Context) bool { return true }}
+			if err := command.RegisterNewProjects(reg, deps); err != nil {
+				t.Fatal(err)
+			}
+			_, err := reg.Invoke(t.Context(), command.Context{}, "project.delete", map[string]string{"project": "standup-bot"})
+			var ce *command.ConfirmError
+			if !errors.As(err, &ce) {
+				t.Fatalf("err = %v, want a ConfirmError", err)
+			}
+			if ce.Message != "Delete “standup-bot” and its folder?" || ce.Detail != tt.detail || ce.Label != "Delete project" {
+				t.Errorf("asked %q / %q / %q, want the question, %q and Delete project", ce.Message, ce.Detail, ce.Label, tt.detail)
 			}
 		})
 	}

@@ -140,8 +140,9 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       confirm: (_ctx, a) => {
         const w = [...world.workspaces.values()].find((x) => x.id === a.workspace || x.name.toLowerCase() === (a.workspace ?? "").toLowerCase());
         if (!w) return "";
-        if (w.rootPath) return `Remove workspace ${w.name}? Its root folder ${w.rootPath} and everything in it stay; only the workspace and its links go.`;
-        return `Remove workspace ${w.name}? Its instructions and skills are deleted too.`;
+        const question = `Remove the workspace “${w.name}”?`;
+        if (w.rootPath) return [question, `Its root folder ${tildePath(w.rootPath)} stays with everything in it. The projects stay.`];
+        return [question, "Its instructions and skills are deleted. This cannot be undone. The projects stay."];
       },
       run: (_ctx, a) => {
         world.removeWorkspace(a.workspace ?? "");

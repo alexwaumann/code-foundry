@@ -131,10 +131,13 @@ func (f NotGitFunc) whyNotGit(c Context) string {
 
 // unregisterConfirm is project.remove's question about the project named name.
 func unregisterConfirm(name string) string {
-	return "Remove project " + name + " from Code Foundry? Its actions, display name, include patterns and workspace " +
-		"memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry " +
-		"made that no thread uses are deleted (branches stay). Its threads lose their worktree."
+	return "Remove “" + name + "” from Code Foundry?"
 }
+
+// unregisterDetail is the text under project.remove's question. The clean worktrees that the app
+// made and no thread uses go too: they hold nothing that is not on a branch, and the branches stay.
+const unregisterDetail = "Its actions and settings are deleted. Adding it again does not bring them back. " +
+	"The folder stays where it is. Threads in it lose their worktree."
 
 // RegisterProject registers project.list, project.remove, worktree.new, worktree.delete,
 // git.branch.delete, git.init, project.rename and project.edit. Adding a project is project.add
@@ -189,18 +192,19 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		Command{
 			Name: "project.remove",
 			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
-			Page:         &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"}},
-			JSON:         NoJSON,
-			Title:        "Remove Project",
-			Description:  "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
-			Category:     "Project",
-			Args:         []ArgSpec{positional(projectArg)},
-			When:         hasProject,
-			Confirm:      unregisterConfirm("{project}"),
-			ConfirmLabel: "Remove",
+			Page:          &PageAction{Changes: []string{"action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"}},
+			JSON:          NoJSON,
+			Title:         "Remove Project",
+			Description:   "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
+			Category:      "Project",
+			Args:          []ArgSpec{positional(projectArg)},
+			When:          hasProject,
+			Confirm:       unregisterConfirm("{project}"),
+			ConfirmDetail: unregisterDetail,
+			ConfirmLabel:  "Remove project",
 			// The GUI passes the id: the question names the project.
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return unregisterConfirm(r.projectNamer(ctx)(a.String("project"))), ""
+				return unregisterConfirm(legible(r.projectNamer(ctx)(a.String("project")))), unregisterDetail
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {

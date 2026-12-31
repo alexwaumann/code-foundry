@@ -71,14 +71,15 @@ export function lastInvocation(name: string): Invocation | undefined {
 }
 
 /** How the daemon asks for a confirmation: FailedPrecondition with a ConfirmationRequired detail. */
-export function needsConfirm(c: { command: string; title?: string; message: string; args?: Record<string, string>; confirmLabel?: string; tone?: string }): ConnectError {
+export function needsConfirm(c: { command: string; title?: string; message: string; detail?: string; args?: Record<string, string>; confirmLabel?: string; tone?: string }): ConnectError {
   return confirmationRequiredError(c);
 }
 
-/** A command that asks once (the daemon's confirm), then runs `after` once confirmed. */
-export function confirmFirst(command: string, message: string, after: Handler = () => OK): void {
+/** A command that asks once (the daemon's confirm: the question, or the question and the text under it), then runs `after` once confirmed. */
+export function confirmFirst(command: string, asked: string | readonly [question: string, detail: string], after: Handler = () => OK): void {
+  const [message, detail] = typeof asked === "string" ? [asked, ""] : asked;
   daemon.handlers.set(command, (inv) => {
-    if (!inv.confirmed) throw needsConfirm({ command, message });
+    if (!inv.confirmed) throw needsConfirm({ command, message, detail });
     return after(inv);
   });
 }
