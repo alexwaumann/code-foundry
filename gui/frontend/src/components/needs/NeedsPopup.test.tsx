@@ -58,16 +58,42 @@ afterEach(() => {
 });
 
 describe("the Needs-you popup", () => {
-  it("shows the thread named by the store: its place, name and request without a second composer", () => {
+  it("is the request's card as a dialog: the question its title, the thread and project under it, no second composer", () => {
     render(<NeedsPopup />);
     expect(screen.queryByTestId("needs-popup")).toBeNull();
     act(() => {
       openNeedsPopup("s-1");
     });
-    expect(screen.getByTestId("needs-popup").getAttribute("data-thread-id")).toBe("s-1");
-    expect(screen.getByTestId("needs-popup-title").textContent).toBe("Fix stale PR badge");
-    expect(screen.getByTestId("needs-popup").textContent).toContain("code-foundry");
+    const popup = screen.getByTestId("needs-popup");
+    expect(popup.getAttribute("data-thread-id")).toBe("s-1");
+    expect(screen.getByRole("dialog", { name: "Allow Claude to run this command?" })).toBe(popup);
+    expect(screen.getByTestId("needs-popup-thread").textContent).toBe("Fix stale PR badge in code-foundry");
     expect(screen.queryByTestId("inline-thread")).toBeNull();
+    // No ×, no recent messages: Go to thread at the start, then Not now and the card's own, the main one last and filled.
+    expect(screen.queryByTestId("needs-popup-close")).toBeNull();
+    expect(screen.queryByTestId("needs-recent-toggle")).toBeNull();
+    expect([...popup.querySelectorAll(".acts button")].map((b) => [b.textContent, b.className.includes("primary")])).toEqual([
+      ["Go to thread", false], ["Not now", false], ["Deny…", false], ["Allow once", true],
+    ]);
+  });
+
+  it("names the thread alone when it has no project", () => {
+    useThreadsStore.setState({ byId: { "s-1": thread("s-1", { name: "Fix stale PR badge", status: "attention", projectId: "", worktreePath: "", projectIds: [] }) } });
+    render(<NeedsPopup />);
+    act(() => {
+      openNeedsPopup("s-1");
+    });
+    expect(screen.getByTestId("needs-popup-thread").textContent).toBe("Fix stale PR badge");
+  });
+
+  it("Not now closes it and leaves the request waiting", () => {
+    render(<NeedsPopup />);
+    act(() => {
+      openNeedsPopup("s-1");
+    });
+    fireEvent.click(screen.getByTestId("needs-popup-not-now"));
+    expect(useNeedsStore.getState().popup).toBeNull();
+    expect(useThreadStore.getState().logs["s-1"]?.pending).toEqual([PENDING]);
   });
 
   it("opens nothing for a thread the list does not have", () => {
@@ -132,7 +158,7 @@ describe("the stepper over several open requests", () => {
     });
   };
   const shown = () => screen.getByTestId("needs-popup").getAttribute("data-request-id");
-  const dots = () => screen.getAllByTestId("needs-stepper-dot").map((d) => `${d.getAttribute("data-request-id") ?? ""}${d.hasAttribute("aria-current") ? "*" : ""}`);
+  const count = () => screen.queryByTestId("needs-stepper-count")?.textContent ?? null;
 
   const open = (requestId: string | null = null) => {
     render(<NeedsPopup />);
@@ -151,10 +177,10 @@ describe("the stepper over several open requests", () => {
     expect(shown()).toBe("req-1");
   });
 
-  it("opens on the oldest from the title: a dot per request, the current one marked, only that ask docked", () => {
+  it("opens on the oldest from the title, its place in the count beside the thread, only that ask docked", () => {
     open();
-    expect(dots()).toEqual(["req-1*", "req-2", "req-3"]);
-    expect(screen.queryByTestId("needs-stepper-count")).toBeNull();
+    expect(count()).toBe("1 of 3");
+    expect(screen.queryByTestId("needs-stepper-dot")).toBeNull();
     expect(shown()).toBe("req-1");
     expect(screen.getByTestId("needs-stepper-prev").hasAttribute("disabled")).toBe(true);
     expect(screen.getByTestId("needs-stepper-next").hasAttribute("disabled")).toBe(false);
@@ -166,13 +192,15 @@ describe("the stepper over several open requests", () => {
     expect(screen.getByTestId("needs-stepper-next").hasAttribute("disabled")).toBe(true);
   });
 
-  it("the arrows, a dot and the left and right keys switch; the thread stays the same", () => {
+  it("the arrows and the left and right keys switch; the thread stays the same", () => {
     open();
     fireEvent.click(screen.getByTestId("needs-stepper-next"));
     expect(shown()).toBe("req-2");
+    expect(count()).toBe("2 of 3");
     fireEvent.click(screen.getByTestId("needs-stepper-prev"));
     expect(shown()).toBe("req-1");
-    fireEvent.click(screen.getAllByTestId("needs-stepper-dot")[2] as HTMLElement);
+    fireEvent.click(screen.getByTestId("needs-stepper-next"));
+    fireEvent.click(screen.getByTestId("needs-stepper-next"));
     expect(shown()).toBe("req-3");
     const dialog = screen.getByTestId("needs-popup");
     fireEvent.keyDown(dialog, { key: "ArrowLeft" });
@@ -228,10 +256,11 @@ describe("the stepper over several open requests", () => {
     open();
     set(2, 3);
     expect(shown()).toBe("req-2");
+    expect(count()).toBe("1 of 2");
     set(3);
     expect(shown()).toBe("req-3");
-    expect(dots()).toEqual(["req-1", "req-2", "req-3*"]);
-    expect(screen.getAllByTestId("needs-stepper-dot")[1]).toHaveProperty("disabled", true);
+    // One left: nothing to count.
+    expect(count()).toBeNull();
     set();
     expect(useNeedsStore.getState().popup).toBeNull();
   });
@@ -240,35 +269,29 @@ describe("the stepper over several open requests", () => {
     open("req-3");
     set(1, 2);
     expect(shown()).toBe("req-1");
-    expect(dots()).toEqual(["req-1*", "req-2", "req-3"]);
+    expect(count()).toBe("1 of 2");
   });
 
-  it("answered elsewhere: another one leaves a check and keeps the current; the current one moves to the next", () => {
+  it("answered elsewhere: another one leaves the count and keeps the current; the current one moves to the next", () => {
     open("req-2");
     set(2, 3);
-    expect(dots()).toEqual(["req-1", "req-2*", "req-3"]);
+    expect(count()).toBe("1 of 2");
     expect(shown()).toBe("req-2");
     set(1, 3);
     expect(shown()).toBe("req-3");
   });
 
-  it("a request that arrives adds a dot without moving off the current one", () => {
+  it("a request that arrives adds to the count without moving off the current one", () => {
     open("req-2");
     set(1, 2, 3, 4);
-    expect(dots()).toEqual(["req-1", "req-2*", "req-3", "req-4"]);
+    expect(count()).toBe("2 of 4");
     expect(shown()).toBe("req-2");
   });
 
-  it("a dot names its request for the screen reader, and no count is shown", () => {
+  it("the arrows say what they do: the screen reader hears the count between them", () => {
     open();
-    expect(screen.getAllByTestId("needs-stepper-dot").map((d) => d.getAttribute("aria-label"))).toEqual(["1 of 3 · Permission: cmd 1", "2 of 3 · Permission: cmd 2", "3 of 3 · Question: Which base branch?"]);
-    expect(screen.queryByTestId("needs-stepper-count")).toBeNull();
-  });
-
-  it("a dot's tooltip names its request, except the current one's, which the popup shows", () => {
-    open();
-    const [first, second] = screen.getAllByTestId("needs-stepper-dot") as [HTMLElement, HTMLElement];
-    expect(tooltipText(second)).toBe("Permission: cmd 2");
-    expect(tooltipText(first)).toBeNull();
+    expect(screen.getByTestId("needs-stepper").getAttribute("aria-label")).toBe("Requests");
+    expect(screen.getByTestId("needs-stepper-prev").getAttribute("aria-label")).toBe("Previous request");
+    expect(tooltipText(screen.getByTestId("needs-stepper-next"))).toBe("Next request");
   });
 });

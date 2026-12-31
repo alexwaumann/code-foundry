@@ -187,7 +187,19 @@ describe("the hover card's contents", () => {
     expect(within(body).queryAllByRole("radio")).toHaveLength(0);
     expect(within(body).queryAllByRole("checkbox")).toHaveLength(0);
     expect(body.querySelector("input, textarea")).toBeNull();
-    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Answer questions"]);
+    // One question: "question"; only the main button is filled, and none has an icon.
+    expect(within(body).getAllByRole("button").map((b) => [b.textContent, b.className.includes("primary")])).toEqual([["Go to thread", false], ["Answer question", true]]);
+    expect(body.querySelector(".acts svg")).toBeNull();
+  });
+
+  it("two questions: Answer questions", async () => {
+    const two = { questions: [...QUESTION.questions, { question: "Which branch?", header: "", multiSelect: false, options: [] }] };
+    waiting("s-2", ASK, [questionItem({ requestId: "req-q", inputJson: JSON.stringify(two) })]);
+    render(<NeedsCardBody threadId="s-2" anchor="sidebar:s-2" />);
+    await waitFor(() => {
+      expect(screen.getAllByTestId("needs-card-question")).toHaveLength(2);
+    });
+    expect(screen.getByTestId("needs-card-open").textContent).toBe("Answer questions");
   });
 
   it("a worker's question passed up: titled with the worker's name, a line saying it was passed up and what the worker assumes", async () => {
@@ -202,7 +214,7 @@ describe("the hover card's contents", () => {
     const body = screen.getByTestId("needs-card-body");
     expect(body.querySelector(".pend-h")?.textContent).toBe("Resize across collapsed panes has a question");
     expect(screen.getByTestId("needs-card-question").textContent).toContain("Should the body drag too?");
-    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Answer questions"]);
+    expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Answer question"]);
   });
 
   it("a passed-up question-tool prompt: the line says only who passed it up", async () => {

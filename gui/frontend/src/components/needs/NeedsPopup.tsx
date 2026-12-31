@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react";
-import { useShallow } from "zustand/react/shallow";
+import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Tip } from "@/components/ui/tooltip";
 import { PlaceIcon } from "@/components/sidebar/SidebarRow";
 import { InlineThread } from "@/components/thread/InlineThread";
-import { RequestPanel } from "@/components/thread/PendingPrompt";
+import { RequestPanel, type RequestFrame } from "@/components/thread/PendingPrompt";
 import { useRequestSteps } from "@/components/thread/useRequestSteps";
 import { ThreadContext } from "@/components/thread/context";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
@@ -32,7 +31,7 @@ export function NeedsPopup() {
   );
 }
 
-/** The popup's crumb: the place and the project, then the thread's name as the dialog's title. */
+/** The thread sheet's crumb (a thread with nothing to ask): the place and the project, then the thread's name as the dialog's title. */
 function Crumb({ threadId }: { threadId: string }) {
   const { project, noProject, set, inFolder } = useThreadPlace(threadId);
   const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
@@ -52,73 +51,50 @@ function Crumb({ threadId }: { threadId: string }) {
   );
 }
 
-/** Context shares the visible thread's watch. Skip tool output and private agent transcripts. */
-function RecentMessages({ threadId }: { threadId: string }) {
-  const messages = useThreadStore(useShallow((s) => {
-    const log = s.logs[threadId];
-    if (!log) return [];
-    const lines = [];
-    for (let i = log.order.length - 1; i >= 0 && lines.length < 4; i--) {
-      const item = log.byId[log.order[i] ?? ""];
-      if (!item || item.parentToolUseId) continue;
-      if ((item.kind === "text" && !item.apiError) || (item.kind === "user" && !item.wake && !item.resumeNote)) {
-        if (item.text.trim()) lines.push(item);
-      }
-    }
-    return lines.reverse();
-  }));
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, []);
+/**
+ * The line under a request's title: the thread's name, and its project. The popup comes up over
+ * anything, so both say where the request is from; a long name gives way, never the project.
+ */
+function ThreadLine({ threadId }: { threadId: string }) {
+  const { project, noProject, set, inFolder } = useThreadPlace(threadId);
+  const name = useThreadsStore((s) => s.byId[threadId]?.name ?? "");
+  const where = noProject ? "" : inFolder ? set : project;
   return (
-    <div className="needs-recent selectable text-body-sm" data-testid="needs-recent" ref={ref} role="region" aria-label="Recent messages" tabIndex={0}>
-      {messages.length === 0 && <p>No recent messages.</p>}
-      {messages.map((m) => (
-        <p key={m.id}>
-          <b>{m.kind === "text" ? "Claude" : m.from ? "Thread" : "You"}</b>
-          <span>{m.text}</span>
-        </p>
-      ))}
-    </div>
+    <p className="flex min-w-0 flex-1 text-body-sm text-cf-text-muted" data-testid="needs-popup-thread">
+      <Tip label={name || threadId} whenTruncated>
+        <span className="min-w-0 truncate">{name || threadId}</span>
+      </Tip>
+      {where && <span className="shrink-0 whitespace-pre">{` in ${where}`}</span>}
+    </p>
   );
 }
 
-/** Center the first loaded request. The footer then stays at that y coordinate:
- * the body can grow above it and the optional conversation grows below it. */
-function useDialogPosition(root: HTMLDivElement | null, ready: boolean, recent: boolean) {
+/** Center the first loaded request. Its buttons then stay at that y coordinate: the body can grow above them. */
+function useDialogPosition(root: HTMLDivElement | null, ready: boolean) {
   const gap = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (!root || !ready) return;
-    const messages = root.querySelector<HTMLElement>(".needs-recent");
     const place = () => {
       if (gap.current === null) {
         root.style.removeProperty("--request-gap");
-        const height = root.offsetHeight - (messages?.offsetHeight ?? 0);
-        gap.current = (window.innerHeight - height) / 2;
+        gap.current = (window.innerHeight - root.offsetHeight) / 2;
       }
       root.style.setProperty("--request-gap", `${String(gap.current)}px`);
-      root.style.setProperty("--recent-height", `${String(messages?.offsetHeight ?? 0)}px`);
     };
     const resize = () => {
       gap.current = null;
       place();
     };
     place();
-    const observer = new ResizeObserver(place);
-    if (messages) observer.observe(messages);
     window.addEventListener("resize", resize);
     return () => {
       window.removeEventListener("resize", resize);
-      observer.disconnect();
     };
-  }, [root, ready, recent]);
+  }, [root, ready]);
 }
 
 function PopupContent({ threadId }: { threadId: string }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
-  const [recent, setRecent] = useState(false);
   const { remember, onCloseAutoFocus } = useKeyboardReturn();
   const leaving = useRef(false);
   // Wait for the daemon's pending list, including the final response in flight.
@@ -137,29 +113,32 @@ function PopupContent({ threadId }: { threadId: string }) {
   const ctx = useMemo(() => ({ threadId, cwd }), [threadId, cwd]);
   const ready = useThreadStore((s) => !!steps.pending && !!s.logs[threadId]?.byId[steps.pending.itemId]);
   const { error } = useThreadWatch(threadId);
-  useDialogPosition(root, ready, recent);
+  useDialogPosition(root, ready);
   useLayoutEffect(() => {
     if (!root || !ready) return;
     if (document.activeElement !== root && document.activeElement !== document.body && root.contains(document.activeElement)) return;
     root.querySelector<HTMLElement>(".pend-stack [data-compose-stop]")?.focus({ preventScroll: true });
   }, [root, ready]);
-  const go = (
-    <Button variant="outline" size="sm" className="needs-go" data-testid="needs-popup-go" onClick={() => {
-      leaving.current = true;
-      goToNeedsThread(threadId, current ?? undefined);
-    }}>
-      Go to thread <ArrowUpRight aria-hidden />
-    </Button>
-  );
-  const Chevron = recent ? ChevronUp : ChevronDown;
-  const toggle = (
-    <button type="button" className="needs-toggle text-body-sm" data-testid="needs-recent-toggle" aria-expanded={recent} onClick={() => {
-      setRecent(!recent);
-      root?.querySelector<HTMLElement>(".pend")?.focus({ preventScroll: true });
-    }}>
-      <Chevron className="size-3.5" aria-hidden />Recent messages
-    </button>
-  );
+  const goTo = () => {
+    leaving.current = true;
+    goToNeedsThread(threadId, current ?? undefined);
+  };
+  // The request's own card, as a dialog: the question is the title, the thread the line under it,
+  // Go to thread at the start of the buttons and Not now (the request stays) before the card's own.
+  const frame: RequestFrame = {
+    Title: DialogTitle,
+    sub: <ThreadLine threadId={threadId} />,
+    start: (
+      <button type="button" className="btn ghost" data-testid="needs-popup-go" onClick={goTo}>
+        Go to thread
+      </button>
+    ),
+    notNow: (
+      <button type="button" className="btn ghost" data-testid="needs-popup-not-now" onClick={dismissNeedsPopup}>
+        Not now
+      </button>
+    ),
+  };
   return (
     <DialogContent ref={setRoot} aria-describedby={undefined} size="sheet"
       className={hasAsk ? "cf-thread needs-dialog" : "h-[min(900px,calc(100vh-80px))] w-[min(980px,calc(100vw-96px))]"}
@@ -179,25 +158,28 @@ function PopupContent({ threadId }: { threadId: string }) {
       onEscapeKeyDown={(e) => {
         if (e.target instanceof HTMLInputElement || root?.querySelector("[data-review]")) e.preventDefault();
       }}>
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4">
-        <Crumb threadId={threadId} />
-        {!hasAsk && go}
-        <Tip label="Close" side="bottom">
-          <DialogClose asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Close" data-testid="needs-popup-close"><X /></Button>
-          </DialogClose>
-        </Tip>
-      </div>
       {hasAsk ? (
         <ThreadContext.Provider value={ctx}>
           {!ready && error && <p role="alert" className="px-4 pt-2 text-body-sm text-cf-error-text">{error}</p>}
-          <RequestPanel steps={steps} back={dismissNeedsPopup} left={toggle} right={go} />
-          {recent && <RecentMessages threadId={threadId} />}
+          <RequestPanel steps={steps} back={dismissNeedsPopup} frame={frame} />
         </ThreadContext.Provider>
       ) : (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <InlineThread threadId={threadId} />
-        </div>
+        <>
+          <div className="flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4">
+            <Crumb threadId={threadId} />
+            <Button variant="outline" size="sm" data-testid="needs-popup-go" onClick={goTo}>
+              Go to thread <ArrowUpRight aria-hidden />
+            </Button>
+            <Tip label="Close" side="bottom">
+              <DialogClose asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Close" data-testid="needs-popup-close"><X /></Button>
+              </DialogClose>
+            </Tip>
+          </div>
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            <InlineThread threadId={threadId} />
+          </div>
+        </>
       )}
     </DialogContent>
   );

@@ -1584,9 +1584,12 @@ html[data-thread-width="full"] {
   color: var(--t-amber);
   flex: none;
 }
-/* The line under a passed-up question's title, aligned with the title's text. */
+/* The line under a passed-up request's title; in the hover card, aligned with the title's text after its glyph. */
 .cf-thread .pend-sub {
-  margin: 2px 0 0 23px;
+  margin: 2px 0 0;
+}
+.cf-thread.cf-needs-card .pend-sub {
+  margin-left: 23px;
 }
 .cf-thread .pend .cmdbox {
   margin: 10px 0 6px;
@@ -1658,6 +1661,10 @@ html[data-thread-width="full"] {
   background: color-mix(in oklab, var(--cf-text) 4.5%, transparent);
 }
 .cf-thread .btn.outline:hover {
+  background: var(--cf-control-hover);
+}
+/* A button that is not the main one: its text, with a tint under the pointer (the dialogs' text buttons). */
+.cf-thread .btn.ghost:hover {
   background: var(--cf-control-hover);
 }
 .cf-thread .q-text {
@@ -1871,14 +1878,7 @@ html[data-thread-width="full"] {
   border-radius: 999px;
   font-size: 11px;
 }
-.cf-thread .request-scope {
-  padding: 10px 12px;
-  background: var(--t-hover);
-  margin-bottom: 10px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-.cf-thread .request-scope ul { list-style: disc; padding-left: 18px; margin-top: 4px; white-space: pre-wrap; }
+.cf-thread .request-changes { list-style: disc; padding-left: 18px; white-space: pre-wrap; }
 .cf-thread .pend-stack .acts {
   flex: none;
   min-height: 52px;
@@ -1886,6 +1886,8 @@ html[data-thread-width="full"] {
   gap: 8px;
 }
 .cf-thread .pend .btn { height: 31px; }
+/* The step's buttons stand together at the end; the popup's Go to thread alone at the start. */
+.cf-thread .acts-end { display: flex; align-items: center; gap: inherit; margin-left: auto; min-width: 0; }
 .cf-thread .pend-stack[aria-busy] .acts { opacity: .55; pointer-events: none; }
 .cf-thread .pend .reason-in {
   display: block;
@@ -1898,7 +1900,6 @@ html[data-thread-width="full"] {
 }
 .cf-thread .reason-in:focus,
 .cf-thread .opt:has(input:focus) { outline: 1px solid var(--cf-focus); }
-.cf-thread .opt kbd { margin-left: auto; flex-shrink: 0; }
 .cf-thread .opt:not(.sel):hover { background: var(--t-hover); }
 .cf-thread .opt small { display: inline; margin-left: 8px; }
 .cf-thread .request-footer {
@@ -1944,58 +1945,57 @@ html[data-thread-width="full"] {
   border-radius: 50%;
 }
 .cf-thread .request-dots button[aria-current] span { width: 9px; height: 9px; background: var(--t-amber); }
-.cf-thread .pend:focus-visible + .request-footer [aria-current] span,
-.cf-thread .pend-stack:not(:has(.request-steps)) .pend:focus-visible .pend-h > svg {
+.cf-thread .pend:focus-visible + .request-footer [aria-current] span {
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--t-amber) 22%, transparent);
   border-radius: 50%;
 }
+/* A card in a thread with the keyboard, its title having no glyph to ring: the card's edge says so. */
+.cf-thread:not(.needs-dialog) .pend-stack:not(:has(.request-steps)):has(> .pend:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--t-amber) 22%, transparent);
+}
 .cf-thread .request-dots svg { width: 14px; height: 14px; color: var(--t-emerald); }
 
-/* The dialog's bottom edge sits below its anchored footer by the height of recent messages. */
+/* The dialog's bottom edge stays where the first request put it: a longer one grows upwards. */
 .cf-thread.needs-dialog {
   --space-below: clamp(56px, 14vh, 104px);
   top: auto;
-  bottom: calc(var(--request-gap, 50vh) - var(--recent-height, 0px));
+  bottom: var(--request-gap, 50vh);
   translate: -50% 0;
-  width: min(608px, 100vw - 24px);
+  width: min(560px, 100vw - 24px);
   height: auto;
-  max-height: calc(100vh - max(2 * var(--space-below), var(--request-gap, 0px) + 12px) + var(--recent-height, 0px));
+  max-height: calc(100vh - max(2 * var(--space-below), var(--request-gap, 0px) + 12px));
   background: var(--cf-surface-raised);
 }
 .cf-thread.needs-dialog[data-loading] { bottom: 50vh; translate: -50% 50%; }
 .cf-thread.needs-dialog .pend-stack { margin: 0; border: 0; border-radius: 0; max-height: none; }
-.cf-thread.needs-dialog .request-footer { padding: 8px 14px; }
-.cf-thread.needs-dialog .request-steps { max-width: min(220px, 100cqi - 310px); }
-.cf-thread .needs-go { grid-column: 3; justify-self: end; }
-.cf-thread .needs-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  justify-self: start;
-  color: var(--cf-text-muted);
-}
-.cf-thread .needs-toggle:hover { color: var(--cf-text); }
-.cf-thread .needs-recent {
+.cf-thread.needs-dialog .request-scroll > div { padding: 20px 20px 3px; }
+/* Go to thread's text, not its tint, lines up with the title. */
+.cf-thread.needs-dialog .pend-stack .acts { padding: 12px 20px 16px 10px; }
+/* The line under the popup's title: the thread, and at its end which request of several. */
+.cf-thread .request-sub { display: flex; align-items: center; gap: 12px; margin-top: 2px; min-width: 0; }
+.cf-thread .request-count {
+  display: flex;
   flex: none;
-  max-height: min(260px, var(--request-gap, var(--space-below)) - 12px);
-  background: var(--cf-surface);
-  border-top: 1px solid var(--cf-border);
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 10px 16px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  align-items: center;
+  margin-left: auto;
+  color: var(--cf-text-muted);
+  font-size: 12px;
 }
-.cf-thread .needs-recent p { display: grid; grid-template-columns: 50px 1fr; gap: 8px; }
-.cf-thread .needs-recent b { font-weight: 500; color: var(--cf-text-muted); }
-.cf-thread .needs-recent p + p { margin-top: 7px; }
+.cf-thread .request-count button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.cf-thread .request-count button:enabled:hover { background: var(--cf-control-hover); color: var(--cf-text); }
+.cf-thread .request-count button:disabled { opacity: .4; }
+.cf-thread .request-count svg { width: 14px; height: 14px; }
 .cf-thread.cf-needs-card { container-type: inline-size; }
 .cf-thread.cf-needs-card .pend { padding: 12px 14px; }
 .cf-thread.cf-needs-card .q-text { margin-bottom: 0; }
 @container (max-width: 490px) {
   .cf-thread .opt small { display: block; margin-left: 0; }
-  .cf-thread.needs-dialog .request-footer { grid-template-columns: 1fr 0 1fr; row-gap: 4px; }
-  .cf-thread.needs-dialog .request-steps { grid-column: 1 / -1; grid-row: 1; max-width: min(90cqi, 260px); }
   .cf-thread .pend-stack .acts { padding-inline: 10px; gap: 5px; }
   .cf-thread .pend .btn { padding-inline: 7px; gap: 4px; }
 }
@@ -2009,7 +2009,6 @@ html[data-thread-width="full"] {
 @container (max-width: 350px) {
   .cf-thread .pend-stack .acts { padding-inline: 6px; gap: 3px; }
   .cf-thread .pend .btn { gap: 3px; padding-inline: 4px; }
-  .cf-thread .pend .btn kbd { min-width: 13px; padding-inline: 2px; }
   .cf-thread.cf-needs-card .acts { display: grid; grid-template-columns: 1fr 1fr; }
   .cf-thread.cf-needs-card .acts .btn { margin-left: 0; white-space: normal; text-align: center; }
 }

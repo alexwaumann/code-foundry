@@ -108,6 +108,8 @@ for (const scheme of ["dark", "light"] as const) {
       await shot(page, "card");
       await card.getByTestId("thread-permission-allow-session").click();
       await expect(card.getByTestId("thread-session-confirm")).toBeVisible();
+      // Off the step's Back, which takes the place of the button pressed.
+      await page.mouse.move(0, 0);
       await shot(page, "confirm");
     });
 
