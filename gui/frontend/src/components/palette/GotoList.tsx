@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The palette's go-to pages' shell: a query field, one flat virtualized list of one-line
- * rows, and a footer with the keys. A page (Go to Thread,
+ * rows, and a footer with the keys (or, in a dialog of its own, the page's footer). A page (Go to Thread,
  * components/palette/GotoThread.tsx) owns the query and supplies its rows, how each draws
  * (GotoRow) and what Enter does; the shell owns the highlight, the keys and the scrolling.
  *
@@ -121,9 +121,16 @@ export interface GotoListProps<T> {
    * that reads what its shown rows lack (Go to Pull Request's untitled rows). Renders nothing visible.
    */
   onScreen?: (shown: readonly T[]) => ReactNode;
+  /**
+   * In place of the key hints: the row a picker in a dialog of its own ends with (its Cancel).
+   * Such a dialog says no keys as text, and Enter taking the highlighted row needs no saying.
+   */
+  footer?: ReactNode;
+  /** The list is as tall as its rows, up to its usual height, rather than always that tall: a dialog of its own with a few rows. */
+  fit?: boolean;
 }
 
-export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page, lead, groupOf, enter = "open", back, onScreen }: GotoListProps<T>) {
+export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryChange, placeholder, label, empty, page, lead, groupOf, enter = "open", back, onScreen, footer, fit = false }: GotoListProps<T>) {
   const keys = items.map(keyOf);
   const lines = gotoLines(items, groupOf);
   const lineOf = new Map(lines.flatMap((l, at) => ("index" in l ? [[l.index, at] as const] : [])));
@@ -217,7 +224,7 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
           data-testid="goto-input"
         />
       </div>
-      <div ref={scrollRef} id={listId} className="h-[min(420px,60vh)] overflow-y-auto px-1" role="listbox" aria-label={label} data-testid="goto-list">
+      <div ref={scrollRef} id={listId} className={cn(fit ? "max-h-[min(420px,60vh)]" : "h-[min(420px,60vh)]", "overflow-y-auto px-1")} role="listbox" aria-label={label} data-testid="goto-list">
         {items.length === 0 ? (
           <p className="py-6 text-center text-body-sm text-cf-text-muted" data-testid="goto-empty">
             {empty}
@@ -282,22 +289,24 @@ export function GotoList<T>({ items, keyOf, renderItem, onOpen, query, onQueryCh
           </div>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-4 border-t px-3 py-1.5 text-caption text-cf-text-muted" data-testid="goto-hints">
-        <span className="flex items-center gap-1.5">
-          <Kbd size="sm">⏎</Kbd>
-          {enter}
-        </span>
-        {back && (
+      {footer ?? (
+        <div className="flex shrink-0 items-center gap-4 border-t px-3 py-1.5 text-caption text-cf-text-muted" data-testid="goto-hints">
           <span className="flex items-center gap-1.5">
-            <Kbd size="sm">⌫</Kbd>
-            {back.label}
+            <Kbd size="sm">⏎</Kbd>
+            {enter}
           </span>
-        )}
-        <span className="flex items-center gap-1.5">
-          <Kbd size="sm">esc</Kbd>
-          close
-        </span>
-      </div>
+          {back && (
+            <span className="flex items-center gap-1.5">
+              <Kbd size="sm">⌫</Kbd>
+              {back.label}
+            </span>
+          )}
+          <span className="flex items-center gap-1.5">
+            <Kbd size="sm">esc</Kbd>
+            close
+          </span>
+        </div>
+      )}
       {onScreen?.(shown)}
     </div>
   );

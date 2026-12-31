@@ -36,12 +36,13 @@ test("More events: the filter has the keyboard, typing narrows, Enter snoozes un
   await setup(page);
   await openUntilEvent(page);
   await page.getByTestId("snooze-more-events").click();
-  const filter = page.getByTestId("snooze-event-filter");
+  const dialog = page.getByTestId("snooze-event-dialog");
+  const filter = dialog.getByTestId("goto-input");
   await expect(filter).toBeFocused();
   await page.keyboard.type("1088 merged");
-  await expect(page.getByTestId("snooze-event-row")).toHaveCount(1);
+  await expect(dialog.getByTestId("goto-row")).toHaveCount(1);
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("snooze-event-dialog")).toBeHidden();
+  await expect(dialog).toBeHidden();
   // Every snooze's Undo toast sits in the bottom-left corner over the Snoozed header
   // (stores/putAwayUndo.ts) and stays while the pointer is on it: closed first.
   const undo = page.locator("[data-sonner-toast]").filter({ hasText: "Undo" });
