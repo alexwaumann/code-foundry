@@ -101,8 +101,10 @@ describe("the hover card's contents", () => {
     expect(body.textContent).toContain("Allow Claude to run this command?");
     expect(screen.getByTestId("needs-card-tool").textContent).toBe("Bash · 4 lines");
     expect(screen.getByTestId("needs-card-target").textContent).toBe(`$ ${LONG.split("\n").slice(0, 3).join("\n")}… 1 more line`);
-    expect(screen.getByTestId("needs-card-thread").textContent).toContain("code-foundry");
-    expect(screen.getByTestId("needs-card-thread").textContent).toContain("Fix stale PR badge");
+    // The project muted on its own line, the thread's name under it: no dot between them.
+    expect(screen.getByTestId("needs-card-place").textContent).toBe("code-foundry");
+    expect(screen.getByTestId("needs-card-name").textContent).toBe("Fix stale PR badge");
+    expect(screen.getByTestId("needs-card-thread").textContent).not.toContain("·");
     expect(screen.getByTestId("needs-card-context").textContent).toBe("“The fingerprint now includes the head SHA.”");
     expect(within(body).getAllByRole("button").map((b) => b.textContent)).toEqual(["Go to thread", "Review full command"]);
     expect(readAskItems).toHaveBeenCalledWith("s-1", "perm-1");
