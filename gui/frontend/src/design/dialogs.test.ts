@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 import { FRONTEND } from "./scan";
 
 /**
- * The dialog frame's rules that a source can show (components/ui/dialog.tsx): a dialog's button row
- * (DialogButtons) holds DialogButtons alone, so no icon and no button of another look gets into it
- * (DialogButton's label is a string, which TypeScript holds); and a dialog with a button row has no ×
- * (closeButton), since Cancel or Close is in the row and Escape does the same.
+ * The dialog frame's rules that a source can show (components/ui/dialog.tsx and dialog-frame.tsx): a
+ * dialog's button row (DialogButtons) holds DialogButtons alone, so no icon and no button of another
+ * look gets into it (DialogButton's label is a string, which TypeScript holds); and a dialog with a
+ * button row has no × (closeButton), since Cancel or Close is in the row and Escape does the same.
  */
 
-const raw = import.meta.glob<string>(["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/ui/dialog.tsx"], { query: "?raw", import: "default", eager: true });
+// The frame's own files are left out: they define the row and the ×, and their comments show them.
+const raw = import.meta.glob<string>(
+  ["/src/**/*.tsx", "!/src/**/*.test.tsx", "!/src/components/ui/dialog.tsx", "!/src/components/ui/dialog-frame.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
 
 /** Each `<DialogButtons …>…</DialogButtons>` in source, with the line it starts on. */
 function buttonRows(source: string): { line: number; text: string }[] {
