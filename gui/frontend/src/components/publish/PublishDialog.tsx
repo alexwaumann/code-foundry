@@ -66,7 +66,7 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
           <span data-testid="publish-project">
             {project}
           </span>
-          <span>adds it as origin and pushes</span>
+          <span>Adds it as origin and pushes</span>
         </DialogSubtitle>
         <DialogDescription className="sr-only">Pick the name, the owner and who can see the new GitHub repository.</DialogDescription>
       </DialogHeader>
