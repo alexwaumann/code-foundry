@@ -1,7 +1,7 @@
 import { GitMerge, Zap } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { MergeMethodView, PullRequestDetailView } from "@/api/gh";
-import { useArmed } from "@/components/confirm/useArmed";
+import { useArmed } from "@/lib/useArmed";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";

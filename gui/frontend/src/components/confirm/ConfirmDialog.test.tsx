@@ -17,7 +17,7 @@ vi.mock("@/api/command", async (orig) => ({
 }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn(), notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 
-const { CONFIRM_ARM_MS } = await import("./useArmed");
+const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { ConfirmDialog } = await import("./ConfirmDialog");
 const { runCommand, runCommandForResult } = await import("@/stores/commands");
 const { answerConfirm, requestChoice, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
@@ -37,6 +37,8 @@ describe("ConfirmDialog", () => {
   describe("a guarded request", () => {
     const question = { title: "Change Setting", message: "Change it?", confirmLabel: "Change", guarded: true };
     const ok = () => screen.getByTestId<HTMLButtonElement>("confirm-ok");
+    /** Whether Change takes a press: it looks the same either way (aria-disabled only). */
+    const on = () => ok().getAttribute("aria-disabled") !== "true";
     const wait = (ms: number) => {
       act(() => {
         vi.advanceTimersByTime(ms);
@@ -59,16 +61,34 @@ describe("ConfirmDialog", () => {
       vi.useRealTimers();
     });
 
-    it("has Cancel focused and Change off for a moment, then on", () => {
+    it("has no button focused and Change off for a moment, then on, looking the same throughout", () => {
       render(<ConfirmDialog />);
       void ask();
-      expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
-      expect(ok().disabled).toBe(true);
-      wait(CONFIRM_ARM_MS - 1);
-      expect(ok().disabled).toBe(true);
-      wait(60);
+      expect(document.activeElement).toBe(screen.getByTestId("confirm-dialog"));
+      expect(on()).toBe(false);
+      const look = ok().className;
       expect(ok().disabled).toBe(false);
-      expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
+      wait(CONFIRM_ARM_MS - 1);
+      expect(on()).toBe(false);
+      wait(60);
+      expect(on()).toBe(true);
+      expect(ok().className).toBe(look);
+      expect(document.activeElement).toBe(screen.getByTestId("confirm-dialog"));
+    });
+
+    it("⌘Enter while Change is off answers nothing, and once on answers yes", async () => {
+      render(<ConfirmDialog />);
+      const done = ask();
+      const dialog = screen.getByTestId("confirm-dialog");
+      const press = () => {
+        fireEvent.keyDown(dialog, { key: "Enter", code: "Enter", metaKey: true });
+        fireEvent.keyUp(dialog, { key: "Enter", code: "Enter", metaKey: true });
+      };
+      press();
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+      wait(CONFIRM_ARM_MS + 60);
+      press();
+      await expect(done).resolves.toBe(true);
     });
 
     it("a press on Change while it is off answers nothing", () => {
@@ -88,12 +108,12 @@ describe("ConfirmDialog", () => {
       void ask();
       press();
       wait(CONFIRM_ARM_MS * 3);
-      expect(ok().disabled).toBe(true);
+      expect(on()).toBe(false);
       release();
       wait(CONFIRM_ARM_MS - 1);
-      expect(ok().disabled).toBe(true);
+      expect(on()).toBe(false);
       wait(1);
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
     });
 
     it.each([
@@ -108,9 +128,9 @@ describe("ConfirmDialog", () => {
         release();
       }
       wait(CONFIRM_ARM_MS - 1);
-      expect(ok().disabled).toBe(true);
+      expect(on()).toBe(false);
       wait(1);
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
     });
 
     it("once on, a press elsewhere starts the wait again, and a press on Change does not", () => {
@@ -119,9 +139,9 @@ describe("ConfirmDialog", () => {
       wait(CONFIRM_ARM_MS);
       fireEvent.pointerDown(ok());
       fireEvent.pointerUp(ok());
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
       fireEvent.pointerDown(screen.getByTestId("confirm-dialog"));
-      expect(ok().disabled).toBe(true);
+      expect(on()).toBe(false);
     });
 
     it("once on, a key leaves it on, so Tab can reach Change", () => {
@@ -130,7 +150,7 @@ describe("ConfirmDialog", () => {
       wait(CONFIRM_ARM_MS);
       fireEvent.keyDown(window, { code: "Tab" });
       fireEvent.keyUp(window, { code: "Tab" });
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
     });
 
     it("a key that lost its keyup under Command does not keep Change off", () => {
@@ -140,7 +160,7 @@ describe("ConfirmDialog", () => {
       fireEvent.keyDown(window, { code: "MetaLeft", key: "Meta" });
       fireEvent.keyUp(window, { code: "MetaLeft", key: "Meta" });
       wait(CONFIRM_ARM_MS + 60);
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
     });
 
     it("starts over on the next request, whatever was on screen", () => {
@@ -148,24 +168,43 @@ describe("ConfirmDialog", () => {
       void ask();
       void ask({ ...question, message: "The next one" });
       wait(CONFIRM_ARM_MS + 60);
-      expect(ok().disabled).toBe(false);
+      expect(on()).toBe(true);
       act(() => {
         answerConfirm(false);
       });
       expect(screen.getByTestId("confirm-dialog").textContent).toContain("The next one");
-      expect(ok().disabled).toBe(true);
-      expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
+      expect(on()).toBe(false);
+      expect(screen.getByTestId("confirm-dialog").contains(document.activeElement)).toBe(true);
+      expect(document.activeElement?.tagName).not.toBe("BUTTON");
     });
   });
 
-  it("the app's own request has Confirm focused and on at once", () => {
+  it("the app's own request has Confirm on at once, and no button focused: Enter answers nothing, ⌘Enter yes", async () => {
+    render(<ConfirmDialog />);
+    let done!: Promise<boolean>;
+    act(() => {
+      done = requestConfirm({ title: "Remove", message: "Remove it?", confirmLabel: "Remove" });
+    });
+    const dialog = screen.getByTestId("confirm-dialog");
+    expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBeNull();
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: "Enter" });
+    expect(useConfirmStore.getState().pending).not.toBeNull();
+    fireEvent.keyDown(dialog, { key: "Enter", metaKey: true });
+    await expect(done).resolves.toBe(true);
+  });
+
+  it("draws no icon, and the main button last, filled, at the right", () => {
     render(<ConfirmDialog />);
     act(() => {
       void requestConfirm({ title: "Remove", message: "Remove it?", confirmLabel: "Remove" });
     });
-    const ok = screen.getByTestId<HTMLButtonElement>("confirm-ok");
-    expect(ok.disabled).toBe(false);
-    expect(document.activeElement).toBe(ok);
+    const dialog = screen.getByTestId("confirm-dialog");
+    expect(dialog.querySelector("svg")).toBeNull();
+    expect(dialog.dataset.width).toBe("448");
+    const buttons = [...dialog.querySelectorAll("button")];
+    expect(buttons.at(-1)).toBe(screen.getByTestId("confirm-ok"));
+    expect(buttons.at(-1)?.hasAttribute("data-dialog-main")).toBe(true);
   });
 
   describe("a three-way prompt", () => {
@@ -177,13 +216,18 @@ describe("ConfirmDialog", () => {
       return { done };
     };
 
-    it("Enter's answer is the safe one, and the destructive one is the alternate", () => {
+    it("the main button is the safe answer, and the one that destroys a text button at the left", () => {
       render(<ConfirmDialog />);
       ask();
-      expect(screen.getByTestId("confirm-ok").textContent).toBe("Save");
-      expect(document.activeElement).toBe(screen.getByTestId("confirm-ok"));
-      expect(screen.getByTestId("confirm-ok").getAttribute("data-variant")).toBe("default");
-      expect(screen.getByTestId("confirm-alternate").textContent).toBe("Discard");
+      const ok = screen.getByTestId("confirm-ok");
+      const alternate = screen.getByTestId("confirm-alternate");
+      expect(ok.textContent).toBe("Save");
+      expect(ok.hasAttribute("data-dialog-main")).toBe(true);
+      expect(ok.hasAttribute("data-destructive")).toBe(false);
+      expect(alternate.textContent).toBe("Discard");
+      expect(alternate.hasAttribute("data-dialog-main")).toBe(false);
+      expect(alternate.hasAttribute("data-destructive")).toBe(true);
+      expect(alternate.closest("[data-slot=dialog-buttons-start]")).not.toBeNull();
       expect(screen.getByTestId("confirm-cancel").textContent).toBe("Keep editing");
     });
 
@@ -206,10 +250,18 @@ describe("ConfirmDialog", () => {
     });
     expect(screen.queryByTestId("confirm-alternate")).toBeNull();
     expect(screen.getByTestId("confirm-cancel").textContent).toBe("Cancel");
-    expect(screen.getByTestId("confirm-ok").getAttribute("data-variant")).toBe("destructive");
+    expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(true);
   });
 
-  it("a guarded success-toned question keeps the guard: fixed colours, Cancel focused, Confirm off until armed", () => {
+  it.each([["success"], ["neutral"]] as const)("a %s question goes ahead in the primary colour", (tone) => {
+    render(<ConfirmDialog />);
+    act(() => {
+      void requestConfirm({ title: "Merge pull request", message: "Merge #142 into main?", confirmLabel: "Merge", tone });
+    });
+    expect(screen.getByTestId("confirm-ok").hasAttribute("data-destructive")).toBe(false);
+  });
+
+  it("a guarded success-toned question keeps the guard: no button focused, Confirm off until armed", () => {
     vi.useFakeTimers();
     try {
       render(<ConfirmDialog />);
@@ -217,14 +269,14 @@ describe("ConfirmDialog", () => {
         void requestConfirm({ title: "Merge Pull Request", message: "Merge #142 into main?", confirmLabel: "Merge Pull Request", tone: "success", guarded: true, caller: "a page" });
       });
       const dialog = screen.getByTestId("confirm-dialog");
-      expect(dialog.classList.contains("cf-guarded")).toBe(true);
       expect(dialog.dataset.tone).toBe("success");
-      expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
-      expect(screen.getByTestId<HTMLButtonElement>("confirm-ok").disabled).toBe(true);
+      expect(dialog.dataset.guarded).toBe("true");
+      expect(document.activeElement).toBe(dialog);
+      expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBe("true");
       act(() => {
         vi.advanceTimersByTime(CONFIRM_ARM_MS);
       });
-      expect(screen.getByTestId<HTMLButtonElement>("confirm-ok").disabled).toBe(false);
+      expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBeNull();
       act(() => {
         answerConfirm(false);
       });
@@ -245,13 +297,15 @@ describe("ConfirmDialog", () => {
     expect(await done).toBe(false);
   });
 
-  it("names who asked when it was not the user (a page's or a plugin's call)", async () => {
+  it("never names who asked, also when it was not the user (a page's or a plugin's call)", async () => {
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
     act(() => {
-      done = requestConfirm({ title: "Thread: Archive", message: "Archive thread s-3?", confirmLabel: "Archive", caller: "Hello" });
+      done = requestConfirm({ title: "Thread: Archive", message: "Archive thread s-3?", confirmLabel: "Archive", caller: "Hello", callerDetail: 'Page "board.html"' });
     });
-    expect((await screen.findByTestId("confirm-caller")).textContent).toBe("Asked by Hello");
+    const dialog = await screen.findByTestId("confirm-dialog");
+    expect(dialog.textContent).not.toContain("Hello");
+    expect(dialog.textContent).not.toContain("board.html");
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     expect(await done).toBe(false);
   });

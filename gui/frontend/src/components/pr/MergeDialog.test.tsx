@@ -19,7 +19,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>()), ...(await import("@/test/prWorld")).prGhFakes }));
 
 const { MergeDialogHost } = await import("./MergeDialog");
-const { CONFIRM_ARM_MS } = await import("@/components/confirm/useArmed");
+const { CONFIRM_ARM_MS } = await import("@/lib/useArmed");
 const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 const { HEAD_142, PR_COMMANDS, seedPrWorld, SLUG } = await import("@/test/prWorld");
 const { closeMergeDialog, openMergeDialog, presentAskedMerge, presentMerge, useMergeDialogStore } = await import("@/stores/mergeDialog");

@@ -191,7 +191,7 @@ describe("before a log out, a restart or a shutdown", () => {
     marks.push(markUnheld("f-1", handIn));
     await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
     expect(daemon.reads).toBe(1);
-    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out", initialFocus: "cancel" });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out" });
     expect(host.front).toHaveBeenCalledTimes(1);
   });
 

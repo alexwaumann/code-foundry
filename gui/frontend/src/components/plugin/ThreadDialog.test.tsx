@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CONFIRM_ARM_MS } from "@/components/confirm/useArmed";
+import { CONFIRM_ARM_MS } from "@/lib/useArmed";
 import type { PrThreadIntent } from "@/stores/prThreadDialog";
 
 const services = vi.hoisted(() => {

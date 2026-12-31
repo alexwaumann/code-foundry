@@ -85,12 +85,18 @@ These draw inside the page's viewer, never over the app: give the page room for 
 
 - `Dialog`: `open` + `onOpenChange`, or a `DialogTrigger` inside it.
 - `DialogTrigger`: what opens it (`asChild` around a `Button`).
-- `DialogContent`: the panel, no padding of its own: `className="max-w-md p-5 flex flex-col gap-4"`. In a page it stops at the viewer's bottom edge and scrolls, so a long one keeps its buttons in reach.
-- `DialogHeader`: title and description, stacked.
-- `DialogTitle`: required for accessibility.
-- `DialogDescription`: muted text under the title.
-- `DialogFooter`: the buttons' row, at the end.
-- `DialogClose`: closes it (`asChild` around a `Button`).
+- `DialogContent`: the panel. `width={448}` (a question, a short form) or `width={560}` puts it in the app's dialog frame, with its padding and keys: ⌘Enter presses the main button, plain Enter does not, and its first field (or the dialog) has the keyboard when it opens, never a button. Without `width` it has no padding of its own: `className="max-w-md p-5"`. `closeButton` adds a ×, only where there is no button row. In a page it stops at the viewer's bottom edge and scrolls, so a long one keeps its buttons in reach.
+- `DialogHeader`: the title and the lines under it, stacked.
+- `DialogTitle`: required for accessibility; it names the thing and the action ("Remove this worktree?").
+- `DialogSubtitle`: muted lines under the title, one per child (a pull request's `owner/repo #142`, then its title).
+- `DialogBody`: what the dialog shows or asks for, under the header.
+- `DialogDescription`: muted text, a question's text in `DialogBody`.
+- `DialogNotice`: a line above the buttons in the theme's warning colour, or `tone="error"`; no icon.
+- `DialogButtons`: the frame's button row; `start` is a group at its left.
+- `DialogButton`: a button of the row, words alone: a text button, or with `main` the one filled button at the right; `destructive` for one that deletes.
+- `DialogStep`: one step of a dialog that asks a second question in itself: `shown`, and `onBack`, which Escape calls too; a step that is not shown keeps its fields as they were.
+- `DialogFooter`: the buttons' row of a dialog that is not in the frame.
+- `DialogClose`: closes it (`asChild` around a `Button` or a `DialogButton`).
 - `Popover`: `open` + `onOpenChange` or uncontrolled. It closes on a click outside it, in the page or elsewhere in the app, and when its tab is left; going to another app closes nothing. One that holds the user's own words (a comment, a note) keeps itself open: `onInteractOutside={(e) => e.preventDefault()}` on its content, so that only Escape or its own buttons close it.
 - `PopoverTrigger`: what opens it (`asChild`).
 - `PopoverAnchor`: positions it against another element.

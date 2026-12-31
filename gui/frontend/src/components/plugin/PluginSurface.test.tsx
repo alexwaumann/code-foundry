@@ -329,7 +329,7 @@ describe("a plugin's intents", () => {
     expect(shownTab(place)?.kind ?? place.tabs.at(-1)?.kind).toBe("plugin.hello.demo");
   });
 
-  it("InvokeCommand runs the command through the confirm dialog, naming the plugin; OK runs it confirmed", async () => {
+  it("InvokeCommand runs the command through the confirm dialog, which names no asker; OK runs it confirmed", async () => {
     render(<ConfirmDialog />);
     confirmFirst("plugin.hello.forget", "Forget the remembered word?");
     act(() => {
@@ -337,7 +337,7 @@ describe("a plugin's intents", () => {
     });
     const dialog = await screen.findByTestId("confirm-dialog");
     expect(dialog.textContent).toContain("Forget the remembered word?");
-    expect(within(dialog).getByTestId("confirm-caller").textContent).toBe("Asked by Hello");
+    expect(dialog.textContent).not.toContain("Hello");
     fireEvent.click(within(dialog).getByTestId("confirm-ok"));
     await waitFor(() => {
       expect(invocationsOf("plugin.hello.forget").map((i) => [i.confirmed, i.context.activeThreadId])).toEqual([

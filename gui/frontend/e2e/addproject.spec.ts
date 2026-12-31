@@ -70,7 +70,7 @@ test("Local folder: the chevron shows on the highlighted row only", async ({ pag
   await expect(page.getByTestId("path-entry").nth(1).getByTestId("path-entry-open")).toHaveCSS("opacity", "0");
 });
 
-test("the failed publish choice takes focus from the Local folder tab and a second Enter cannot delete", async ({ page }) => {
+test("the failed publish choice takes focus from the Local folder tab and a held Enter cannot delete", async ({ page }) => {
   await openApp(page);
   await openAddProjectDialog(page);
   await page.getByTestId("add-project-tab-new").click();
@@ -81,12 +81,17 @@ test("the failed publish choice takes focus from the Local folder tab and a seco
   await page.getByTestId("add-project-tab-local").click();
   await expect(page.getByTestId("add-project-local-input")).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("confirm-ok")).toBeFocused();
+  // No button has the keyboard: the question itself does.
+  await expect(page.getByTestId("confirm-dialog")).toBeFocused();
   await page.getByTestId("confirm-alternate").focus();
   await page.keyboard.down("Enter");
-  await expect(page.getByTestId("confirm-cancel")).toBeFocused();
+  // The next question has the keyboard on itself too, so the held Enter answers nothing.
+  await expect(page.getByTestId("confirm-dialog")).toContainText("Delete this local folder?");
+  await expect(page.getByTestId("confirm-dialog")).toBeFocused();
   await page.keyboard.down("Enter");
   await page.keyboard.up("Enter");
+  await expect(page.getByTestId("confirm-dialog")).toContainText("Delete this local folder?");
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
   await expect(dialog(page)).toBeVisible();
 });

@@ -48,19 +48,18 @@ function page(callArgs: Record<string, string> = args) {
 }
 
 describe("a page's call of a command that asks", () => {
-  it("shows the command's own words and button, and who asks; nothing runs before the yes", async () => {
+  it("shows the command's own words and button, and nobody as the asker; nothing runs before the yes", async () => {
     render(<ConfirmDialog />);
     const posts = page();
     const dialog = await screen.findByTestId("confirm-dialog");
     expect(dialog.textContent).toContain(question);
-    expect(screen.getByTestId("confirm-caller").textContent).toBe("Asked by a page");
-    expect(screen.getByTestId("confirm-caller-detail").textContent).toBe('Page "board.html" in thread "Fix stale badge"');
+    expect(dialog.textContent).not.toContain("board.html");
     const ok = screen.getByTestId<HTMLButtonElement>("confirm-ok");
     expect(ok.textContent).toBe("Ship");
     expect(yeses()).toEqual([]);
     await vi.waitFor(
       () => {
-        expect(ok.disabled).toBe(false);
+        expect(ok.getAttribute("aria-disabled")).toBeNull();
       });
     fireEvent.click(ok);
     await vi.waitFor(() => {
@@ -72,13 +71,13 @@ describe("a page's call of a command that asks", () => {
 
   // The host's check is that the user is in the page, which a page's own timer also passes, so
   // the question can come up under their hands: it is the guarded one every time.
-  it("always reaches the guarded dialog: Cancel focused, the yes off, nothing run", async () => {
+  it("always reaches the guarded dialog: no button focused, the yes off, nothing run", async () => {
     render(<ConfirmDialog />);
     page();
-    await screen.findByTestId("confirm-dialog");
+    const dialog = await screen.findByTestId("confirm-dialog");
     expect(useConfirmStore.getState().pending?.guarded).toBe(true);
-    expect(document.activeElement).toBe(screen.getByTestId("confirm-cancel"));
-    expect(screen.getByTestId<HTMLButtonElement>("confirm-ok").disabled).toBe(true);
+    expect(document.activeElement).toBe(dialog);
+    expect(screen.getByTestId("confirm-ok").getAttribute("aria-disabled")).toBe("true");
     expect(yeses()).toEqual([]);
   });
 

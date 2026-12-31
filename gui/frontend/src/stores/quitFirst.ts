@@ -128,7 +128,7 @@ export async function beforeEnd(ends: Exclude<QuitEnds, "">, front: () => Promis
   if (lost.size === 0 && known) return true;
   if (!(await front())) return false;
   const { title, confirmLabel } = END_QUESTIONS[ends];
-  return requestConfirm({ title, message: heldNote([...lost.values()], !known), confirmLabel, initialFocus: "cancel", centered: true });
+  return requestConfirm({ title, message: heldNote([...lost.values()], !known), confirmLabel, centered: true });
 }
 
 /** Tells the host whether the window has text of its own and whether the daemon holds some, and answers its question before a quit. Returns the stop. */

@@ -241,9 +241,12 @@
 }
 
 /*
- * A question something other than the user asked (ConfirmDialog, guarded). What asked may be
- * able to change the theme and the question has to stay readable, so its colours are plain
- * values: no slot reaches them, and being unlayered they beat every utility on its elements.
+ * A plugin's compose and thread dialogs (components/plugin), asked by something other than the
+ * user. What asked may be able to change the theme and the question has to stay readable, so its
+ * colours are plain values: no slot reaches them, and being unlayered they beat every utility on
+ * its elements. A dialog in the frame does it the frame's way instead (lib/dialogReadable.ts: the
+ * theme's colours, the default theme only where those would not read); this goes once these two
+ * are in the frame.
  */
 .cf-guarded {
     background-color: #1f2328;

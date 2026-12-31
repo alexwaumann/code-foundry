@@ -336,13 +336,22 @@ the plugin stops.
 
 - One that is opened from a dialog comes on top of it, and the one below waits. Any other waits until those are closed. The
   question before a log out, a restart or a quit never waits.
-- A button takes no click or Enter in the first moment, since that was meant for what was under it.
-- Where something would be deleted, the button that has the keyboard is the one that keeps it.
+- No button has the keyboard when it opens: its first field has it, otherwise the dialog itself. ⌘Enter or a click presses
+  the main button, and plain Enter does not, also not from a field. A button that the user reached with Tab takes Enter and
+  Space, and in a list or picker Enter takes the highlighted row.
+- One that something other than the user asked takes no press on its main or destructive button in the first moment, since that
+  was meant for what was under it. They look the same meanwhile.
 - Typed text does not go without a question.
 - An error is shown in place, and may bring other buttons.
 
-**How they look** is drawn (small ones without a title bar, forms with one) and is confirmed with the prototype. The app's own
-dialogs use the frame first. Today's `confirm` and `compose` dialogs of `cfView` go once the built-in views have moved off them.
+**How they look (settled).** One frame, `width` on `DialogContent` (components/ui/dialog.tsx), 448 or 560 wide: a title that
+names the thing and the action, muted lines under it, what it shows or asks for, a line in the theme's warning or error colour
+above the buttons, and the button row. The row has one filled main button at the right, in the theme's primary colour, or its
+destructive colour where it destroys; the others are text buttons, with an optional group at the left. No icons in the buttons
+or beside the title, no key hints in the text, and no × where there is a button row. A second question comes in the same dialog,
+with Back (`DialogStep`). The colours are the user's theme's; a question that something else asked is drawn in the default theme
+only where the theme in effect would make it unreadable. Nobody is named as the one who asks. The app's own dialogs use the frame
+first. Today's `confirm` and `compose` dialogs of `cfView` go once the built-in views have moved off them.
 
 ## 8. Artifacts and names
 

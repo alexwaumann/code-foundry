@@ -68,7 +68,7 @@ describe("a side panel surface as a shell tab", () => {
     expect(result.current).toBe(true);
     // A page that cannot hand the text in: it is asked about as only the page's.
     const kept = s.beforeClose?.(tab);
-    await vi.waitFor(() => { expect(asked()).toMatchObject({ title: "Discard the edits in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing", initialFocus: "cancel" }); });
+    await vi.waitFor(() => { expect(asked()).toMatchObject({ title: "Discard the edits in Changes?", confirmLabel: "Discard", cancelLabel: "Keep editing" }); });
     act(() => { answerConfirm(false); });
     await expect(kept).resolves.toBe(false);
     const closed = s.beforeClose?.(tab);
