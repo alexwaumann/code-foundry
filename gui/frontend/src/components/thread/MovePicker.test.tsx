@@ -94,7 +94,12 @@ function openPicker(): HTMLElement {
   return picker();
 }
 
-/** Picks a row of step 1 (a project id, or "platform" for the workspace) with a click. */
+/** ⌘Enter in the filter, where the keyboard is: Move, not the list's pick. */
+function moveNow(): void {
+  fireEvent.keyDown(screen.getByTestId("move-filter"), { key: "Enter", metaKey: true });
+}
+
+/** Picks a row (a project id, or "platform" for the workspace) with a click: it takes the check. */
 function pick(id: string): HTMLElement {
   const row = picker().querySelector(id === "platform" ? '[data-workspace="w-1"]' : `[data-project="${id}"]`);
   if (!row) throw new Error(`no row ${id}`);
@@ -117,31 +122,31 @@ describe("the crumb as the move picker's trigger", () => {
     expect(screen.queryByTestId("thread-crumb-move")).toBeNull();
   });
 
-  it("step 1: the filter, workspaces (N projects) above projects (No git for a plain folder), and the footer", () => {
+  it("one dialog: the title, the thread's name, the filter, workspaces above projects, the check on the first project, and where it works", () => {
     const p = openPicker();
-    expect(p.dataset.step).toBe("1");
-    expect(within(p).getByTestId("move-filter").getAttribute("placeholder")).toBe("Move to a project or workspace…");
+    expect(within(p).getByRole("heading").textContent).toBe("Move to another project");
+    expect(within(p).getByTestId("move-thread").textContent).toBe("Plan the week");
+    expect(within(p).getByTestId("move-filter").getAttribute("placeholder")).toBe("Find a project");
     const groups = [...p.querySelectorAll("[cmdk-group-heading]")].map((g) => g.textContent);
     expect(groups).toEqual(["Workspaces", "Projects"]);
     expect(p.querySelector('[data-workspace="w-1"]')?.textContent).toBe("platform2 projects");
     expect(p.querySelector('[data-project="notes"]')?.textContent).toBe("NOnotesNo git");
     expect(p.querySelector('[data-project="web"]')?.textContent).toBe("WEweb");
-    expect(within(p).getByTestId("move-footer").textContent).toBe("Claude keeps the conversation and carries on there.");
+    expect([...p.querySelectorAll("[data-picked]")].map((r) => r.getAttribute("data-project"))).toEqual(["web"]);
+    expect(within(p).getByTestId("move-placement").dataset.target).toBe("web");
+    // The filter has the keyboard, no button.
+    expect(document.activeElement).toBe(within(p).getByTestId("move-filter"));
   });
 });
 
-describe("step 2: where it works there", () => {
-  it("a project: back, its name and path, the composer's Work in with the setting's default, Branch from, the line, and Move", () => {
+describe("where it works there", () => {
+  it("a project: the composer's Work in with the setting's default, Branch from, and the line", () => {
     openPicker();
     const step = pick("web");
-    expect(picker().dataset.step).toBe("2");
-    expect(within(step).getByTestId("move-name").textContent).toBe("web");
-    expect(within(step).getByTestId("move-detail").textContent).toBe("~/src/web");
     expect(within(step).getByTestId("move-worktree").textContent).toContain("Fresh copy");
     expect(within(step).getByTestId("move-base")).toBeTruthy();
     expect(within(step).queryByTestId("move-primary")).toBeNull();
-    expect(within(step).getByTestId("move-line").textContent).toBe("New branch, named from the conversation when it moves.");
-    expect(within(step).getByTestId("move-note").textContent).toBe("The thread is renamed and Claude carries on there.");
+    expect(within(step).getByTestId("move-line").textContent).toBe("New branch, named from the conversation when it moves. Claude keeps the conversation and carries on there.");
   });
 
   it("threads.default_worktree current: Project folder, no Branch from", () => {
@@ -150,10 +155,10 @@ describe("step 2: where it works there", () => {
     const step = pick("web");
     expect(within(step).getByTestId("move-worktree").textContent).toContain("Project folder");
     expect(within(step).queryByTestId("move-base")).toBeNull();
-    expect(within(step).getByTestId("move-line").textContent).toBe("Works in the project's folder, on its current branch.");
+    expect(within(step).getByTestId("move-line").textContent).toContain("Works in the project's folder, on its current branch.");
   });
 
-  it("the filter narrows the list and Enter picks; a project without git: no Work in, the No git badge", () => {
+  it("the filter narrows the list and Enter picks the row, not Move; a project without git: no Work in, the No git badge", () => {
     openPicker();
     const input = screen.getByTestId("move-filter");
     // A workspace matches on its name only: "web" is the project, not platform (which has web).
@@ -162,36 +167,40 @@ describe("step 2: where it works there", () => {
     fireEvent.change(input, { target: { value: "note" } });
     expect([...picker().querySelectorAll("[cmdk-item]")].map((r) => r.textContent)).toEqual(["NOnotesNo git"]);
     fireEvent.keyDown(input, { key: "Enter" });
+    expect(invocationsOf("thread.move")).toEqual([]);
     const step = screen.getByTestId("move-placement");
+    expect(step.dataset.target).toBe("notes");
     expect(within(step).queryByTestId("move-worktree")).toBeNull();
     expect(within(step).getByTestId("no-git-badge")).toBeTruthy();
-    expect(within(step).getByTestId("move-line").textContent).toBe("Works in the project's folder.");
+    expect(within(step).getByTestId("move-line").textContent).toContain("Works in the project's folder.");
   });
 
-  it("a workspace: its members on the right and Run in", () => {
+  it("a workspace: Run in", () => {
     openPicker();
     const step = pick("platform");
-    expect(within(step).getByTestId("move-name").textContent).toBe("platform");
-    expect(within(step).getByTestId("move-detail").textContent).toBe("api, web");
     expect(within(step).getByTestId("move-worktree").textContent).toContain("Fresh copies");
     expect(within(step).getByTestId("move-primary").textContent).toContain("api");
   });
 
-  it("Backspace and ← go back to the list; so does the back button", () => {
+  it("another row takes the check and starts its choices over", () => {
+    setWorkIn("current");
     openPicker();
-    fireEvent.keyDown(pick("web"), { key: "Backspace" });
-    expect(picker().dataset.step).toBe("1");
-    fireEvent.keyDown(pick("web"), { key: "ArrowLeft" });
-    expect(picker().dataset.step).toBe("1");
-    pick("web");
-    fireEvent.click(screen.getByTestId("move-back"));
-    expect(picker().dataset.step).toBe("1");
+    pick("api");
+    expect([...picker().querySelectorAll("[data-picked]")].map((r) => r.getAttribute("data-project"))).toEqual(["api"]);
+    expect(screen.getByTestId("move-placement").dataset.target).toBe("api");
   });
 
   it("Enter on a pill is the pill's, not Move", () => {
     openPicker();
     pick("web");
     fireEvent.keyDown(screen.getByTestId("move-worktree"), { key: "Enter" });
+    expect(invocationsOf("thread.move")).toEqual([]);
+  });
+
+  it("Cancel closes it without a move", () => {
+    openPicker();
+    fireEvent.click(screen.getByTestId("move-cancel"));
+    expect(useMovePickerStore.getState().open).toBeNull();
     expect(invocationsOf("thread.move")).toEqual([]);
   });
 });
@@ -217,7 +226,7 @@ describe("Move", () => {
     expect(screen.queryByTestId("thread-header-moving")).toBeNull();
   });
 
-  it("Enter moves: thread.move with the choice, the picker closes, the crumb says Moving to … until the daemon answers", async () => {
+  it("⌘Enter moves: thread.move with the choice, the dialog closes, the crumb says Moving to … until the daemon answers", async () => {
     let answer: () => void = () => undefined;
     daemon.handlers.set(
       "thread.move",
@@ -229,7 +238,8 @@ describe("Move", () => {
         }),
     );
     openPicker();
-    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    pick("web");
+    moveNow();
     expect(invocationsOf("thread.move").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ thread: "s-1", project: "web", "new-worktree": "true" }, "s-1"]]);
     await waitFor(() => {
       expect(useMovePickerStore.getState().open).toBeNull();
@@ -252,7 +262,8 @@ describe("Move", () => {
 
   it("a workspace sends its id and the primary from Run in", () => {
     openPicker();
-    fireEvent.click(within(pick("platform")).getByTestId("move-submit"));
+    pick("platform");
+    fireEvent.click(screen.getByTestId("move-submit"));
     expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }]);
   });
 
@@ -261,7 +272,8 @@ describe("Move", () => {
       throw refuse("thread s-1 is already moving");
     });
     openPicker();
-    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    pick("web");
+    moveNow();
     await waitFor(() => {
       expect(notify).toHaveBeenCalledWith(expect.objectContaining({ level: "error" }));
     });
@@ -292,7 +304,8 @@ describe("between Move and the daemon's pending_move", () => {
     openPicker();
     render(<CanMove />);
     expect(screen.getByTestId("can-move").textContent).toBe("true");
-    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    pick("web");
+    moveNow();
     await waitFor(() => {
       expect(useMovePickerStore.getState().sending).toEqual({ "s-1": "web" });
     });
@@ -323,7 +336,8 @@ describe("the keyboard when the crumb's trigger unmounts", () => {
   it("Move asks the thread's prompt for it", () => {
     openPicker();
     const before = seq();
-    fireEvent.click(within(pick("web")).getByTestId("move-submit"));
+    pick("web");
+    fireEvent.click(screen.getByTestId("move-submit"));
     expect(seq()).toBeGreaterThan(before);
   });
 
@@ -416,7 +430,8 @@ describe("the picker for a caller's ask", () => {
   it("filters on the project given, and its Move is the answer", async () => {
     const p = await openAsked();
     expect(within(p).getByTestId<HTMLInputElement>("move-filter").value).toBe("we");
-    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    pick("web");
+    moveNow();
     expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", project: "web", "new-worktree": "true", dialog: "d1", window: "w1" }]);
     await waitFor(() => {
       expect(useMovePickerStore.getState().sending).toEqual({});
@@ -437,7 +452,8 @@ describe("the picker for a caller's ask", () => {
       throw refuse("thread s-1 is already moving");
     });
     await openAsked();
-    fireEvent.keyDown(pick("web"), { key: "Enter" });
+    pick("web");
+    moveNow();
     await waitFor(() => {
       expect(useMovePickerStore.getState()).toMatchObject({ open: "s-1", asked, askedThread: "s-1" });
     });

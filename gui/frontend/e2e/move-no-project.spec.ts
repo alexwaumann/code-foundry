@@ -5,7 +5,7 @@ import { openHeaderMenu } from "./shell-threads";
 // Moving a No project thread into a project, against the mock's thread.move. The steps, the request
 // each choice builds, the menu items, the moving crumb, the refusal and Enter:
 // src/components/thread/MovePicker.test.tsx, src/lib/move.test.ts and ThreadMenuItems.test.tsx. What
-// is left: the popover under the crumb, the keyboard surviving a closing menu or palette, and a whole
+// is left: the dialog from the crumb, the keyboard surviving a closing menu or palette, and a whole
 // move over the mock's streams, and where the keyboard goes when the crumb's trigger unmounts. In the
 // shell the crumb's place is the thread header's No project chip (ThreadHeader PlaceChip) and the
 // title menu is the header's one menu.
@@ -21,28 +21,22 @@ async function homeThread(): Promise<string> {
   return id;
 }
 
-/** The picker under the header's No project chip (the shell's place for the crumb), then a whole move. */
+/** The move dialog from the header's No project chip (the shell's place for the crumb), then a whole move. */
 async function moveFromPicker(page: Page, id: string): Promise<void> {
   const picker = page.getByTestId("move-picker");
   await expect(picker).toBeVisible();
-  // Under the chip, its left edge with the chip's.
   await expect(page.getByTestId("thread-header-place")).toContainText("No project");
-  const place = await page.getByTestId("thread-crumb-move").boundingBox();
-  const box = await picker.boundingBox();
-  if (!place || !box) throw new Error("no layout");
-  expect(box.y).toBeGreaterThan(place.y + place.height);
-  expect(box.y).toBeLessThan(place.y + place.height + 16);
-  expect(Math.abs(box.x - place.x)).toBeLessThan(12);
   await expect(page.getByTestId("move-filter")).toBeFocused();
 
-  // Filter, Enter picks; Enter again moves (the setting's default: the project folder).
+  // Filter, Enter picks the row; ⌘Enter moves (the setting's default: the project folder).
   await page.keyboard.type("code-f");
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("move-placement")).toBeFocused();
+  await expect(picker.locator("[data-picked]")).toContainText("code-foundry");
+  await expect(picker).toBeVisible();
   await mockPost("thread/move-delay?ms=1500");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Meta+Enter");
   await expect(picker).toHaveCount(0);
-  // The trigger went with the popover: the thread's prompt has the keyboard, and typing lands there.
+  // The trigger went with the dialog: the thread's prompt has the keyboard, and typing lands there.
   await expect(threadPrompt(page)).toBeFocused();
 
   // Landed: renamed (its tab is the title), the header shows the branch, the row names the
@@ -54,7 +48,7 @@ async function moveFromPicker(page: Page, id: string): Promise<void> {
   await expect(page.getByText(/Moved this thread to code-foundry/)).toBeVisible();
 }
 
-test("the sidebar row's Move to project… opens the thread and the picker under its crumb; a move lands over the streams", async ({ page }) => {
+test("the sidebar row's Move to project… opens the thread and the move dialog; a move lands over the streams", async ({ page }) => {
   const id = await homeThread();
   await openApp(page);
   await row(page, `s:${id}`).click({ button: "right" });
@@ -92,7 +86,7 @@ test("a refused move leaves the keyboard in the thread's prompt", async ({ page 
   await page.keyboard.press("Enter");
   await mockPost("thread/move-delay?ms=300");
   await mockPost("thread/move-fail?message=set_cwd refused");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Meta+Enter");
   await expect(page.getByTestId("move-picker")).toHaveCount(0);
   await expect(page.getByTestId("thread-header-place")).toContainText("No project");
   await expect(threadPrompt(page)).toBeFocused();
