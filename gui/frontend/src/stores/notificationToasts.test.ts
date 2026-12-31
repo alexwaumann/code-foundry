@@ -8,7 +8,7 @@ const runCommandForResult = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promi
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 
 const { applyNotificationEvent, resetNotifications, setBellOpen, useNotificationsStore } = await import("./notifications");
-const { ARRIVAL_TOAST_MS, arrivalToastId, MORE_TOAST_ID, raiseArrivalToasts, resetArrivalToasts } = await import("./notificationToasts");
+const { arrivalToastId, MORE_TOAST_ID, raiseArrivalToasts, resetArrivalToasts } = await import("./notificationToasts");
 import { isValidElement } from "react";
 import type { Notice } from "@/lib/notify";
 import type { NotificationCornerProps } from "@/components/notifications/NotificationCorner";
@@ -48,7 +48,9 @@ describe("arrival toasts", () => {
     const n = note("a", { level: "warning", title: "Waiting to deploy", body: "Stage Promote", actions: [{ label: "Continue", kind: "command", resolves: true, url: "" }, { label: "Open build", kind: "open", resolves: false, url: "https://x" }] });
     deliver(noteEvent([n], ["a"]));
     const [t] = notices();
-    expect(t).toMatchObject({ id: arrivalToastId("a"), level: "warning", title: "Waiting to deploy", description: "Stage Promote", duration: ARRIVAL_TOAST_MS });
+    // The time of every toast with a button (lib/notify): none of its own.
+    expect(t).toMatchObject({ id: arrivalToastId("a"), level: "warning", title: "Waiting to deploy", description: "Stage Promote" });
+    expect(t?.duration).toBeUndefined();
     expect(t?.sticky ?? false).toBe(false);
     expect(t?.closable ?? false).toBe(false);
     expect(t?.buttons?.map((b) => b.label)).toEqual(["Continue", "Open build"]);
@@ -57,7 +59,8 @@ describe("arrival toasts", () => {
 
   it("a time-sensitive arrival times out like any other; no body is no description", () => {
     deliver(noteEvent([note("a", { timeSensitive: true })], ["a"]));
-    expect(notices()[0]).toMatchObject({ description: undefined, duration: ARRIVAL_TOAST_MS });
+    expect(notices()[0]).toMatchObject({ description: undefined });
+    expect(notices()[0]?.duration).toBeUndefined();
     expect(notices()[0]?.sticky ?? false).toBe(false);
   });
 
@@ -73,7 +76,8 @@ describe("arrival toasts", () => {
     corner.onMenuOpenChange?.(true);
     expect(notices().at(-1)).toMatchObject({ id: arrivalToastId("a"), duration: Infinity });
     corner.onMenuOpenChange?.(false);
-    expect(notices().at(-1)).toMatchObject({ id: arrivalToastId("a"), duration: ARRIVAL_TOAST_MS });
+    expect(notices().at(-1)).toMatchObject({ id: arrivalToastId("a") });
+    expect(notices().at(-1)?.duration).toBeUndefined();
   });
 
   it("a menu shutting never raises a toast that is down: closed by its time, or by a preset", () => {

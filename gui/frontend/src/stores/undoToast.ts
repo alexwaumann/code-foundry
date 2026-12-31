@@ -9,8 +9,6 @@ import { dismissNotice, notify, type NoticeLevel } from "@/lib/notify";
 
 /** The one id every undo toast has: a newer one replaces the one showing. */
 export const UNDO_TOAST_ID = "put-away-undo";
-/** How long it shows (sonner pauses the timer while the pointer is over it). */
-export const UNDO_MS = 5000;
 /** The key that runs its Undo while it shows (keys/bindings.ts). */
 export const UNDO_CHORD = "cmd+z";
 
@@ -66,7 +64,6 @@ export function showUndoToast(t: UndoToast): () => void {
       },
     },
     closable: true,
-    duration: UNDO_MS,
     onClose: () => {
       if (showing === t) showing = null;
       t.onClose?.();

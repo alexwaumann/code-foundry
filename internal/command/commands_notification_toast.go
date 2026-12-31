@@ -23,8 +23,9 @@ import (
 const (
 	// maxToastAction is the most characters of a toast's button: a word or two ("Undo", "Reopen").
 	maxToastAction = 24
-	// toastActionWait is the longest that a post waits for the press. A toast goes after a few
-	// seconds, but not while the pointer rests on it, and a window that goes says nothing.
+	// toastActionWait is the longest that a post waits for the press. A toast with a button goes
+	// after 8 s, but not while the pointer or the keyboard is on it, and a window that goes says
+	// nothing.
 	toastActionWait = time.Minute
 	// toastPressed and toastClosed are what the call says (pageapi.NotificationPosted.Action).
 	toastPressed = "pressed"
