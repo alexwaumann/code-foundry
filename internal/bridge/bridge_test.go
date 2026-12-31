@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A page's client lets the actions that carry a file's contents carry what the daemon takes of
-// them: the script names each, after what they take.
+// A page's client lets the actions that carry a file's contents, or a plugin's rows, carry what
+// the daemon takes of them: the script names each, after what they take.
 func TestScriptCarriesWhatFilesTake(t *testing.T) {
 	head, _, ok := strings.Cut(string(Script()), ";\n")
 	object, found := strings.CutPrefix(head, "window.__cfCarries = ")
@@ -24,7 +24,7 @@ func TestScriptCarriesWhatFilesTake(t *testing.T) {
 	if err := json.Unmarshal([]byte(object), &got); err != nil {
 		t.Fatalf("window.__cfCarries: %v", err)
 	}
-	want := map[string]int{"file.edit": pageapi.CarriedArgs, "file.write": pageapi.CarriedArgs}
+	want := map[string]int{"file.edit": pageapi.CarriedArgs, "file.write": pageapi.CarriedArgs, "picker.show": pageapi.SentArgs}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("window.__cfCarries = %v, want %v", got, want)
 	}

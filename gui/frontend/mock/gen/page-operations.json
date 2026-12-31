@@ -261,6 +261,9 @@
     "pane.resize": {
       "result": "LayoutChange"
     },
+    "picker.show": {
+      "result": "PickerShowResult"
+    },
     "plugin.enable": {
       "result": "PluginDetails"
     },
@@ -5434,6 +5437,20 @@
         {
           "name": "name",
           "type": "string"
+        }
+      ]
+    },
+    "PickerShowResult": {
+      "fields": [
+        {
+          "name": "item",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "closed",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

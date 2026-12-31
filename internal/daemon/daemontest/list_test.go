@@ -24,7 +24,7 @@ const (
 // nothing are the actions that change no public data.
 var nothing = map[reason]string{
 	windows: `
-		diff.open dialog.show ember.open help.open
+		diff.open dialog.show ember.open help.open picker.show
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.open composer.stage composer.take
 		file.goto

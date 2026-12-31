@@ -86,6 +86,7 @@ func plugin() pluginsdk.Plugin {
 		Commands: map[string]pluginsdk.CommandFunc{
 			"greet":      greet,
 			"greet-pr":   greetPR,
+			"greet-pick": greetPick,
 			"send":       send,
 			"remember":   remember,
 			"recall":     recall,
@@ -118,6 +119,40 @@ func greet(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (
 	h.Log().Debug("greeting", "name", name)
 	js, _ := json.Marshal(map[string]string{"greeting": "Hello, " + name + "!"})
 	return pluginsdk.CommandResult{Message: "Hello, " + name + "!", JSON: js}, nil
+}
+
+// people are who greetPick offers, in their groups; one is away and cannot be picked now.
+var people = []pageapi.PickerItem{
+	{ID: "ada", Name: "Ada", Icon: "user", Detail: "Engines", Group: "Team"},
+	{ID: "sam", Name: "Sam", Icon: "user", Detail: "Compilers", Group: "Team"},
+	{ID: "kim", Name: "Kim", Icon: "user", Group: "Team", Disabled: "Away today"},
+	{ID: "world", Name: "The world", Icon: "globe", Group: "Everyone"},
+}
+
+// greetPick has the user pick who to greet in the app's palette (picker.show). A pick answers
+// the user, so it is shown from a command the user runs, with that command's context, and it
+// closes when the command ends: its timeoutSeconds is the time the user has to pick.
+func greetPick(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+	items, err := json.Marshal(people)
+	if err != nil {
+		return pluginsdk.CommandResult{}, err
+	}
+	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
+		Command: "picker.show", Args: map[string]string{"title": "Say hello to", "placeholder": "Name…", "items": string(items)}, Context: req.Context,
+	})
+	if err != nil {
+		return pluginsdk.CommandResult{}, fmt.Errorf("picker.show: %w", err)
+	}
+	var picked pageapi.PickerShowResult
+	if err := json.Unmarshal(res.JSON, &picked); err != nil {
+		return pluginsdk.CommandResult{}, fmt.Errorf("picker.show's answer: %w", err)
+	}
+	for _, p := range people {
+		if p.ID == picked.Item {
+			return greet(ctx, h, pluginsdk.CommandRequest{Args: map[string]string{"name": p.Name}})
+		}
+	}
+	return pluginsdk.CommandResult{Message: "nobody greeted"}, nil
 }
 
 // greetPR greets the pull request its menu ran it for: the host fills the pr arg

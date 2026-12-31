@@ -246,6 +246,7 @@ plugin's views with the clicked thing. That is one more field on the item, and n
 | The app's dialog for an action | the app | what a user can start from the palette, and what guards trust or unsaved work |
 | A plugin's own dialog | the plugin, in the app's frame | everything else, and a plugin's own way of asking for one of the app's actions |
 | A question, `dialog.show` | the app | a title, a text and buttons, also when the plugin has no page open |
+| A pick, `picker.show` | the app | one of up to 500 rows that the plugin gives, in the palette |
 
 **The daemon does the act, whoever draws the dialog (settled).** The app has a dialog of its own for each action that a user can
 start from the palette, so that none needs a plugin's view to be open. A plugin opens that dialog, or draws its own and
@@ -362,10 +363,18 @@ closed.") only when the user had it on screen. Closing a question means no: a pa
 it, and a backend's next question within a minute is `unavailable`, unless the user runs one of the plugin's commands first, so
 that a plugin that asks after every answer leaves the user the time to turn it off.
 
-**A pick, `picker.show` (to build after the question).** A title, and items, each with an icon, a name, muted text, a group,
-and greyed with the reason where it cannot be picked now. The answer is the item picked, or nothing when the user closed it. A
-pick answers a click, so it has none of a question's waiting: with no window open, or the palette open already, the call is
-refused.
+**A pick, `picker.show` (built).** A title, a placeholder for the search, and up to 500 rows, each with an id and a name, and
+where given an icon (a lucide name, as a command's), muted text at the right, a group, and `disabled` with the reason, which
+greys the row and says why at its right. It is the palette's go-to list, as Go to Thread and Go to Pull Request draw theirs
+(components/palette/GotoList.tsx): the title in the chip before the field, the rows under their groups' titles, filtered by name
+as Go to Thread is, then by a word of the muted text or the group; Enter or a click takes the highlighted row, and a greyed one is not
+taken; Escape closes it. The answer is the row's id, or `closed`. Its text is checked as a question's is. A pick answers the
+user, so it never comes up by itself and none of a question's waiting: a page shows it after the user's click in it, a backend
+only while one of its commands runs for the user (that command's `timeoutSeconds` bounds it), else `gesture`. With no window
+open, or the palette or a dialog open already, it is refused at once (`unavailable`, `too-many`), and nothing waits. The pick
+closes when the call that showed it ends, its page goes, or the command it answers for the user ends. A pick grants nothing.
+The plugin sends every row at once: a search of the plugin's own, asked as the user types, and pages of rows may come later. A
+command in the manifest with a list of rows and no code, so that a plugin without a backend can offer a pick, is planned.
 
 **What every dialog does (settled).**
 

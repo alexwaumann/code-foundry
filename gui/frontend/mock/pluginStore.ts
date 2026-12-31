@@ -2443,6 +2443,22 @@ export class MockPlugins {
     }));
   }
 
+  /** hello's greet-pick (plugins/examples/hello/main.go greetPick): the user picks who to greet. */
+  private async greetPick(ctx: UiContext | undefined): Promise<InvokeOut> {
+    const people = [
+      { id: "ada", name: "Ada", icon: "user", detail: "Engines", group: "Team" },
+      { id: "sam", name: "Sam", icon: "user", detail: "Compilers", group: "Team" },
+      { id: "kim", name: "Kim", icon: "user", group: "Team", disabled: "Away today" },
+      { id: "world", name: "The world", icon: "globe", group: "Everyone" },
+    ];
+    const call = { ...ctx, origin: CallOrigin.PLUGIN, dialogCaller: { name: "Hello", forUser: true } } as UiContext;
+    const out = await this.deps.invoke?.("picker.show", { title: "Say hello to", placeholder: "Name…", items: JSON.stringify(people) }, call);
+    const picked = typeof out === "object" ? (JSON.parse(out.resultJson || "{}") as { item?: string }).item : undefined;
+    const who = people.find((p) => p.id === picked);
+    if (!who) return { message: "nobody greeted", resultJson: "" };
+    return { message: `Hello, ${who.name}!`, resultJson: JSON.stringify({ greeting: `Hello, ${who.name}!` }) };
+  }
+
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */
   private runCommand(name: string, cmd: string, ctx: UiContext | undefined, given: Record<string, string>): string | Promise<InvokeOut> {
     const p = this.plugins.get(name);
@@ -2462,6 +2478,9 @@ export class MockPlugins {
         const said = `Hello, ${a.pr}!`;
         return Promise.resolve({ message: said, resultJson: JSON.stringify({ greeting: said, pr: a.pr }) });
       }
+      case "greet-pick":
+        // Who to greet, picked in the palette (picker.show) while the command runs for the user.
+        return this.greetPick(ctx);
       case "send":
         this.deps.sendToThread(thread, a.text || "Hello from the hello plugin.");
         return `sent: sent to thread ${thread}`;

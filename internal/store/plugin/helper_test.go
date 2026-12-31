@@ -73,6 +73,7 @@ func okPlugin() pluginsdk.Plugin {
 			return res.CommandResult, nil
 		}
 	}
+	release, pickedLater := make(chan struct{}, 1), make(chan string, 1)
 	var changed atomic.Value // the last secret/changed, "key deleted=true"
 	changed.Store("")
 	return pluginsdk.Plugin{
@@ -107,6 +108,33 @@ func okPlugin() pluginsdk.Plugin {
 					return msg(err.Error())
 				}
 				return res.CommandResult, nil
+			},
+			// A pick (picker.show); with leave, the command returns once release runs and leaves
+			// the pick to a goroutine, whose answer later says.
+			"pick": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				pick := func(ctx context.Context) (pluginsdk.CommandResult, error) {
+					res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "picker.show", Args: map[string]string{"title": "Branch", "items": `[{"id":"main","name":"main"}]`}, Context: req.Context})
+					if err != nil {
+						return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
+					}
+					return res.CommandResult, nil
+				}
+				if req.Arg("leave") == "" {
+					return pick(ctx)
+				}
+				go func() {
+					r, _ := pick(context.Background())
+					pickedLater <- r.Message
+				}()
+				<-release
+				return msg("left")
+			},
+			"release": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				release <- struct{}{}
+				return msg("released")
+			},
+			"later": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				return msg(<-pickedLater)
 			},
 			"manage": invoke("plugin.enable", map[string]string{"name": "x"}),
 			"yes": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {

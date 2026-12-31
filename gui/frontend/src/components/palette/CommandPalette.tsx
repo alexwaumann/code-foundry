@@ -13,6 +13,7 @@ import { RunInPicker } from "./RunInPicker";
 import { FileFinder } from "./FileFinder";
 import { GotoThread } from "./GotoThread";
 import { GotoPullRequest } from "./GotoPullRequest";
+import { PluginPicker } from "./PluginPicker";
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
@@ -426,8 +427,9 @@ export function CommandPalette() {
   }, [open]);
   // A pick (stores/gotoPick) says what is picked and for whom, and that nothing opens.
   const pick = useGotoPickStore((s) => s.pick);
-  const picking = pick !== null && (page === "threads" || page === "pullrequests" || page === "files");
-  const pickTitle = pick ? (pick.caller ? `Pick a ${pick.kind} for ${pick.caller}` : `Pick a ${pick.kind}`) : "";
+  const picking = pick !== null && (page === "threads" || page === "pullrequests" || page === "files" || page === "picker");
+  // A plugin's pick (picker.show) is named by its title, and for the plugin that asks.
+  const pickTitle = !pick ? "" : pick.kind === "item" ? `${pick.purpose ?? ""} for ${pick.caller}` : pick.caller ? `Pick a ${pick.kind} for ${pick.caller}` : `Pick a ${pick.kind}`;
   const title = picking ? pickTitle : page === "projects" ? "New thread" : page === "runin" ? "Run thread in" : page === "prompts" ? "Previous prompts" : page === "files" ? (textMode ? "Search in files" : "Go to file") : page === "search" ? "Search threads" : page === "threads" ? "Go to thread" : page === "pullrequests" ? "Go to pull request" : "Command palette";
   const description = picking
     ? "The row you pick goes to who asked for it; nothing opens"
@@ -484,6 +486,8 @@ export function CommandPalette() {
           <GotoThread />
         ) : page === "pullrequests" ? (
           <GotoPullRequest />
+        ) : page === "picker" ? (
+          <PluginPicker />
         ) : (
           <PaletteBody key={`${query}\u0000${commandName ?? ""}`} initialQuery={query} initialCommand={commandName} initialContext={context} close={close} />
         )}

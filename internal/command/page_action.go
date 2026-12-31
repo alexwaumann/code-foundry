@@ -43,6 +43,10 @@ type PageAction struct {
 	// WaitsForUser: a page's call waits as long as the user takes to answer, with no time of its
 	// own (pageapi.Operation.WaitsForUser).
 	WaitsForUser bool
+	// Sends is how many bytes of JSON a page's call may send as its arguments where that is more
+	// than pageapi.SharedArgs, such as a pick's few hundred rows: at most pageapi.SentArgs, what a
+	// page's bridge passes on of a call (pageapi.Operation.SentLimit).
+	Sends int
 }
 
 // Why a plugin's page does not call an action that an HTML page may (PageAction.HTMLPages).

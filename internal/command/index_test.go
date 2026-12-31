@@ -32,7 +32,7 @@ import (
 //     woken with the answer, so it has no use for the list (request.list).
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
-//   - A plugin's question (dialog.show): a thread asks the user in its conversation.
+//   - A plugin's question and pick (dialog.show, picker.show): a thread asks the user in its conversation.
 var noIndex = []string{
 	"composer.open", "dialog.show",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
@@ -42,7 +42,7 @@ var noIndex = []string{
 	"file.apps", "file.discard", "file.edit", "file.write",
 	"notification.dismiss", "notification.list", "notification.post",
 	"notification.snooze", "notification.withdraw", "page.get", "page.trust",
-	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
+	"pane.focus", "pane.fullscreen", "picker.show", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
 	"terminal.quick", "thread.message.cancel",
 	"thread.shell.stop", "thread.unread"}
 

@@ -1227,6 +1227,15 @@ export interface CommandTypes {
     /** A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1 */
     size: string;
   }, LayoutChange | null];
+  /** Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks. A call waits for the user's answer as long as they take. Changes no watch: the result does not wait. */
+  "picker.show": [{
+    /** What is picked, as the palette's chip says it: one line of at most 80 characters */
+    title: string;
+    /** What the search field says while it is empty, at most 80 characters */
+    placeholder?: string;
+    /** 1 to 500 rows, in order: [{"id":"main","name":"main","icon":"git-branch","detail":"2 days ago","group":"Local"}]; "disabled": "why" greys a row that cannot be picked now */
+    items: PickerItem[];
+  }, PickerShowResult | null];
   /** Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 6 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
   "plugin.enable": [{
     /** Plugin name (code-foundry plugin list) */
@@ -4135,6 +4144,36 @@ export type Direction = "left" | "down" | "up" | "right";
 
 /** PaneMoveEdge is the --edge of pane.move. */
 export type PaneMoveEdge = "left" | "right" | "top" | "bottom";
+
+/**
+ * PickerItem is one row of a pick, in the order given: the rows of a group stay together, under
+ * its name, in the order their groups first come.
+ */
+export interface PickerItem {
+  /** What the answer says when the user picks it: 1 to 128 characters, each id once. */
+  id: string;
+  /** What the row says: one line of at most 120 characters, which the search matches first. */
+  name: string;
+  /** A lucide icon by its kebab name, as a command's icon ("git-branch"); a name it lacks draws a circle. */
+  icon?: string;
+  /** Muted text at the right of the row: one line of at most 120 characters, which the search matches too. */
+  detail?: string;
+  /** The heading the row goes under: one line of at most 60 characters. Rows without one come first, with no heading. */
+  group?: string;
+  /** Why the row cannot be picked now: one line of at most 80 characters, said at the right of the greyed row. */
+  disabled?: string;
+}
+
+/**
+ * PickerShowResult is picker.show's result: the row that the user picked, or that they closed
+ * the palette.
+ */
+export interface PickerShowResult {
+  /** The id of the row that the user picked. */
+  item?: string;
+  /** The user closed the palette without picking a row. */
+  closed?: boolean;
+}
 
 /** PluginDetails is an installed plugin. */
 export interface PluginDetails {

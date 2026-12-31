@@ -43,8 +43,8 @@ func TestNoKeybindingCommands(t *testing.T) {
 		// The window's answers to the save dialog of file.write --save-as and the Add Project dialog
 		// of a page's project.add.
 		"file.picked", "dialog.answered",
-		// A plugin's question, which its backend or its page asks.
-		"dialog.show",
+		// A plugin's question and pick, which its backend or its page asks.
+		"dialog.show", "picker.show",
 		// The Show button in a File tab whose view may not read its file: of that tab alone.
 		"file.show",
 		// The reads that RegisterReads gives a command of their names, the window's own too.

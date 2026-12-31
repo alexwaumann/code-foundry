@@ -4784,6 +4784,33 @@
       "noIndex": true
     },
     {
+      "name": "picker.show",
+      "title": "Have the User Pick",
+      "description": "Have the user pick one of the rows given in the app's palette, as Go to Thread and Go to Pull Request list theirs: a title, a placeholder for the search, and up to 500 rows, each with an id, a name and, if given, an icon, muted text, a group and why it cannot be picked now. The answer is the row picked, or closed when the user closed the palette. It answers the user: a plugin's page calls it from the user's click, and its backend while one of its commands runs for the user, which it closes with. With no window open, or the palette or a dialog open already, it is refused at once, and nothing waits. A pick grants nothing: an action run after it asks what it asks.",
+      "category": "Plugins",
+      "args": [
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "What is picked, as the palette's chip says it: one line of at most 80 characters"
+        },
+        {
+          "name": "placeholder",
+          "type": "ARG_TYPE_STRING",
+          "description": "What the search field says while it is empty, at most 80 characters"
+        },
+        {
+          "name": "items",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "1 to 500 rows, in order: [{\"id\":\"main\",\"name\":\"main\",\"icon\":\"git-branch\",\"detail\":\"2 days ago\",\"group\":\"Local\"}]; \"disabled\": \"why\" greys a row that cannot be picked now"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "project.add",
       "title": "Add Project",
       "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With --ask it opens the Add Project dialog in the app, on the tab that --from names, waits until the user adds something there, and answers with what was added; with --repo too, the GitHub tab shows that repository, and the clone waits for the user's click there. A clone that the user starts there may outlast the call: the call then ends as running, the dialog goes on, and project.list shows the project once it is added.",

@@ -235,6 +235,9 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 	switch {
 	case by.actor != nil:
 		ctx = command.PluginDialogCaller(ctx, by.actor.name, cmp.Or(by.name, m.shownName(by.actor.name)), by.actor.stopCh, by.backend)
+		if done := m.userRun(by.actor.name); by.backend && done != nil {
+			ctx = command.ForUserRun(ctx, done)
+		}
 	case by.ask || by.pick:
 		ctx = command.NamedDialogCaller(ctx, by.name)
 	}

@@ -80,6 +80,9 @@ const threadAckMs = 10_000;
 
 const dialogs = new Map<string, MockAppDialog>();
 
+/** The dialogs that callers wait for, by id: a run's own (picker.show) as well as its command's. */
+const shownDialogs = new Map<string, MockAppDialog>();
+
 /** Gives command `name` its dialog (Command.Dialog). */
 export function appDialog(name: string, d: MockAppDialog): void {
   dialogs.set(name, d);
@@ -220,7 +223,8 @@ async function ackDialog(world: World, name: string, d: MockAppDialog, call: Cal
   throw couldNotShow(d, "declined" in ans ? ans.why : "");
 }
 
-async function waitDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
+/** waitDialog: has the window in front show d, a dialog of command `name` or of its run, and waits for the user there. */
+export async function waitDialog(world: World, name: string, d: MockAppDialog, call: CallContext, params: Record<string, string>): Promise<InvokeOut> {
   let shown = "", shownIn = "";
   let ans: DialogAnswer;
   const caller = call.dialogCaller;
@@ -237,6 +241,7 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
       (id, window) => {
         shown = id;
         shownIn = window;
+        shownDialogs.set(id, d);
         if (d.guarded && caller?.still) guards.set(id, { ...caller, still: caller.still });
         world.emit({ intent: { case: "showView", value: { name: d.view, params: { ...params, id, window } } } });
       },
@@ -264,6 +269,7 @@ async function waitDialog(world: World, name: string, d: MockAppDialog, call: Ca
     }
   } finally {
     guards.delete(shown);
+    shownDialogs.delete(shown);
   }
   if ("refused" in ans) throw ans.refused;
   // The caller hears what the user saw last: still the user's no, with its reason.
@@ -353,7 +359,7 @@ export function dialogAnswered(world: World): CommandEntry {
           return Promise.resolve({ message: "", resultJson: "" });
       }
       const of = open.of;
-      const d = dialogs.get(of);
+      const d = shownDialogs.get(id) ?? dialogs.get(of);
       if (!d?.resolve) throw new CommandError("invalid", `the dialog of ${of} answers with its own run of ${of}`);
       if (!(a.value ?? "").trim()) throw new CommandError("invalid", "done names what the dialog made");
       stillThere(world, d, id, window);
