@@ -733,12 +733,13 @@ function unreadRefusal(s: MockThread): string {
   return "";
 }
 
-/** MarkUnread. */
+/** MarkUnread: held against the view it is made in front of (World.holdUnread), which then does not see it. */
 export function markUnread(w: World, id: string): MockThread {
   const s = w.thread(id);
   const why = unreadRefusal(s);
   if (why) throw precondition(`thread ${s.id} is ${why}; only an idle thread at its prompt can be marked unread`);
   w.setStatus(s, ThreadStatus.NEEDS_ATTENTION, "finished");
+  w.holdUnread(s);
   w.publishThread(s);
   return s;
 }

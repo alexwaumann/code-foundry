@@ -13,7 +13,10 @@ import (
 // (runner.acknowledge, seenStoppedLocked), saved as one is.
 //
 // One thing differs: the thread may be showing when it is marked (it has a viewer and
-// presence is attended), and that view must not see it at once. The mark is held
+// presence is attended), and that view must not see it at once. Showing includes the
+// window's focused thread while presence is attended before its view's stream is up: a
+// click and then cmd+shift+U can reach the daemon ahead of the view's WatchThread, which
+// is then the view the mark was made in front of (showingLocked). The mark is held
 // (streamStatus.held on a runner, record.unreadHold on a stopped thread, carried over
 // by detach) until:
 //
@@ -87,9 +90,9 @@ func (m *Manager) markStopped(id string) (_ Thread, ok bool, _ error) {
 		return rec.s, true, err
 	}
 	rec.s.setStatus(StatusNeedsAttention, "finished", m.opts.Now())
-	// Held only against a view there now: with none, the first one to open sees it, the
-	// focused thread's included (a mark from the CLI with the window closed).
-	rec.unreadHold = m.viewers[id] > 0
+	// Held only against a view there now, or the focused thread's about to open: with
+	// none, the first one to open sees it (a mark from the CLI with the window closed).
+	rec.unreadHold = m.showingLocked(id)
 	m.commitMarkedLocked(rec)
 	m.log.Info("thread marked unread", "thread", id)
 	return rec.s, true, nil
@@ -122,7 +125,7 @@ func (r *runner) onMarkUnread() (Thread, error) {
 		// new one (onViewers).
 		r.viewers = r.m.viewers[r.id]
 		r.st.sd.markUnread()
-		if r.viewers == 0 {
+		if !r.m.showingLocked(r.id) {
 			r.st.sd.held = false // no view to hold against (markStopped)
 		}
 		if r.debounce != nil {
@@ -148,6 +151,15 @@ func (r *runner) onMarkUnread() (Thread, error) {
 	}
 	r.log().info("thread marked unread")
 	return out, nil
+}
+
+// showingLocked reports whether the thread is on screen as it is marked, so the mark is
+// held against that view: it has a viewer, or it is the window's focused thread while
+// presence is attended, whose view's stream may not have reached the daemon yet (its
+// viewer rising then is its own, addViewer). Away, the focus is only where the layout
+// was left. Callers hold m.mu.
+func (m *Manager) showingLocked(id string) bool {
+	return m.viewers[id] > 0 || (m.focused == id && m.attended())
 }
 
 // withRecord runs fn on the thread's record under m.mu; false when there is none.
