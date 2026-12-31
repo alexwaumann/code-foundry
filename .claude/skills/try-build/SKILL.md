@@ -74,7 +74,8 @@ publish or delete; organizations to publish in (acme allows internal, sample has
 publishing "app" there is refused, archive-team is closed); repositories to clone; pull requests
 #147 blocked, #148 whose merge is refused, #149 behind with checks running, #150 stacked on #142;
 a thread with threads under it, one in two projects, one without a project, one that failed, one
-that works on and one asking to run a command; a setup action that fails when a thread starts in
+that works on, Ember's worker that works on (Reset Ember then says Ember is still working) and one
+asking to run a command; a setup action that fails when a thread starts in
 a new worktree of app; Hello (a skill, a secret) and Radar (from a release, not enabled, with an
 update); a theme pair; a second space, memory, a saved page and a terminal that runs.
 
@@ -141,8 +142,9 @@ which steps to try again.
 
 When its pull request is merged, or the user says they are done: `make try-remove NAME=<name>`.
 It stops it by pid, then deletes its folder, the window's web storage, caches, preferences and
-saved state under its bundle id, and its microphone answer. A try keeps plugin secrets in its home
-and makes no login item, so there is nothing in the Keychain or the login items. The last one
+saved state under its bundle id, and its microphone answer. A try keeps plugin secrets in its home,
+puts what the user deletes in a trash of its own (`.try/home/try-trash`, not the Mac's Trash) and
+makes no login item, so there is nothing in the Keychain, the Trash or the login items. The last one
 takes `~/Code Foundry Builds` with it. Never remove a try the user runs or started in the last
 days unless they say so; `make try-list` shows both.
 
@@ -151,7 +153,7 @@ days unless they say so; `make try-list` shows both.
 - The user's app, daemon, `~/.code-foundry`, Keychain and `~/code-foundry-tries` are never touched.
 - A try reaches no GitHub: its pull requests are the stand-in's, and its `gh` answers only from the
   try's folder.
-- Its Add project dialog's Local folder tab lists the user's home folder, as the app does (a project
+- Its Add project dialog's On this Mac tab lists the user's home folder, as the app does (a project
   must be under it): say in the README to add only the try's own folders, so that the try does not
   make worktrees in a real repository.
 - `run.sh` acts only in a try's `.try` folder: it refuses anywhere else, the checkout's
