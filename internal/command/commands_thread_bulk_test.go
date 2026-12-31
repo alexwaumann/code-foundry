@@ -151,27 +151,26 @@ func TestThreadRemoveIDsConfirm(t *testing.T) {
 		wantAsk string
 	}{
 		{name: "one named", args: map[string]string{"thread": named.Id},
-			wantAsk: "Remove thread Fix login? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
+			wantAsk: "Remove “Fix login”?\nIts conversation and terminals are deleted. This cannot be undone."},
 		{name: "several named, one not", args: map[string]string{"thread": named.Id + "," + ids[0] + "," + alsoNamed.Id},
-			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: Fix login, s-000000000001, Docs pass."},
+			wantAsk: "Remove 3 threads?\n“Fix login”, s-000000000001, “Docs pass”. Their conversations and terminals are deleted. This cannot be undone."},
 		{name: "an id the daemon does not list", args: map[string]string{"thread": "s-ffffffffffff"},
-			wantAsk: "Remove thread s-ffffffffffff? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
+			wantAsk: "Remove s-ffffffffffff?\nIts conversation and terminals are deleted. This cannot be undone."},
 		{name: "one id", args: map[string]string{"thread": ids[0]},
-			wantAsk: "Remove thread s-000000000001? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
+			wantAsk: "Remove s-000000000001?\nIts conversation and terminals are deleted. This cannot be undone."},
 		{name: "one entry in ids, not the context thread", ctx: command.Context{ActiveThreadID: ids[5]}, args: map[string]string{"thread": ids[0]},
-			wantAsk: "Remove thread s-000000000001? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
+			wantAsk: "Remove s-000000000001?\nIts conversation and terminals are deleted. This cannot be undone."},
 		{name: "three", args: map[string]string{"thread": strings.Join(ids[:3], ",")},
-			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s-000000000001, s-000000000002, s-000000000003."},
+			wantAsk: "Remove 3 threads?\ns-000000000001, s-000000000002, s-000000000003. Their conversations and terminals are deleted. This cannot be undone."},
 		{name: "twelve list ten and the count of the rest", args: map[string]string{"thread": strings.Join(ids, ",")},
-			wantAsk: "Remove 12 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: " +
-				strings.Join(ids[:10], ", ") + " and 2 more."},
+			wantAsk: "Remove 12 threads?\n" + strings.Join(ids[:10], ", ") + " and 2 more. Their conversations and terminals are deleted. This cannot be undone."},
 		{name: "one in a made worktree", args: map[string]string{"thread": made.Id},
-			wantAsk: "Remove thread s-000000000013? Claude stops if it runs; the thread is deleted with its conversation and terminals. Its clean worktrees are removed; branches stay."},
+			wantAsk: "Remove s-000000000013?\nIts conversation and terminals are deleted. This cannot be undone. Clean worktrees that Code Foundry made are removed; the branches stay."},
 		{name: "created_worktree without a branch says nothing extra", args: map[string]string{"thread": noBranch.Id},
-			wantAsk: "Remove thread s-000000000014? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
+			wantAsk: "Remove s-000000000014?\nIts conversation and terminals are deleted. This cannot be undone."},
 		{name: "several, one in a made worktree", args: map[string]string{"thread": ids[0] + "," + made.Id},
-			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s-000000000001, s-000000000013. " +
-				"Their clean worktrees are removed; branches stay."},
+			wantAsk: "Remove 2 threads?\ns-000000000001, s-000000000013. Their conversations and terminals are deleted. This cannot be undone. " +
+				"Clean worktrees that Code Foundry made are removed; the branches stay."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -181,11 +180,11 @@ func TestThreadRemoveIDsConfirm(t *testing.T) {
 			if !errors.As(err, &ce) {
 				t.Fatalf("err = %v, want a confirmation", err)
 			}
-			if ce.Message != tt.wantAsk {
-				t.Errorf("asked\n%s\nwant\n%s", ce.Message, tt.wantAsk)
+			if ce.Text() != tt.wantAsk {
+				t.Errorf("asked\n%s\nwant\n%s", ce.Text(), tt.wantAsk)
 			}
-			if ce.Label != "Remove" {
-				t.Errorf("label = %q, want Remove", ce.Label)
+			if want := map[bool]string{true: "Remove thread", false: fmt.Sprintf("Remove %d threads", strings.Count(tt.args["thread"], ",")+1)}[!strings.Contains(tt.args["thread"], ",")]; ce.Label != want {
+				t.Errorf("label = %q, want %q", ce.Label, want)
 			}
 			for _, r := range fake.Requests() {
 				if _, ok := r.(commandtest.RemoveThread); ok {

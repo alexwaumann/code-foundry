@@ -390,12 +390,12 @@ func TestEndingTheDaemonNamesUnsavedText(t *testing.T) {
 	u := &commandtest.Update{Current: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE}}
 	reg := newAppRegistry(t, u, &commandtest.Thread{}, command.AppDeps{Unsaved: held, Stop: func() error { return nil }, Restart: func() {}})
 	for name, want := range map[string]string{
-		"app.restart": "The unsaved text of 4 files (~/src/a.go, ~/src/b.go, ~/src/c.go and 1 more) is lost. Restart Code Foundry?",
-		"daemon.stop": "The unsaved text of 4 files (~/src/a.go, ~/src/b.go, ~/src/c.go and 1 more) is lost, unless a window that shows it stays open until the daemon starts again. Stop the daemon?",
+		"app.restart": "Restart Code Foundry?\nThis is cut off or lost:\n- Unsaved text in a.go, b.go, c.go and 1 more",
+		"daemon.stop": "Stop the daemon?\nThis is cut off or lost:\n- Unsaved text in a.go, b.go, c.go and 1 more\n\nA window that shows unsaved text keeps it while it stays open.",
 	} {
 		_, err := reg.Invoke(ctx, command.Context{}, name, nil)
 		var ce *command.ConfirmError
-		if !errors.As(err, &ce) || !strings.HasPrefix(ce.Message, want) {
+		if !errors.As(err, &ce) || !strings.HasPrefix(ce.Text(), want) {
 			t.Errorf("%s asks %v, want %q", name, err, want)
 		}
 	}
@@ -405,14 +405,6 @@ func TestEndingTheDaemonNamesUnsavedText(t *testing.T) {
 		if errors.As(err, &ce) {
 			t.Fatalf("app.restart --window asks %q", ce.Message)
 		}
-	}
-	one := unsaved.New(nil)
-	one.Edit(filepath.Join(home, "x.txt"), "", "x", "")
-	if got := command.UnsavedNote(one.List(), ""); got != "The unsaved text of ~/x.txt is lost. " {
-		t.Errorf("one file: %q", got)
-	}
-	if got := command.UnsavedNote(nil, "unless"); got != "" {
-		t.Errorf("none: %q", got)
 	}
 }
 

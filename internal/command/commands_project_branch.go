@@ -41,15 +41,18 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 		},
 		When:           func(c Context) bool { return hasProject(c) && !notGit(c) },
 		WhyUnavailable: notGit.whyNotGit,
-		Confirm:        "Delete branch {branch} of project {project}?",
-		ConfirmLabel:   "Delete",
-		// The GUI passes the project's id: the question names it.
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-			q := "Delete branch " + a.String("branch") + " of project " + r.projectNamer(ctx)(a.String("project"))
+		Confirm:        "Delete “{branch}”?",
+		ConfirmDetail:  "Its commits that are on no other branch are lost.",
+		ConfirmLabel:   "Delete branch",
+		// Without force only a merged branch goes, whose commits are on the default branch: nothing
+		// is lost, so nothing is asked, and an unmerged one is refused.
+		ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return a.Bool("force") },
+		DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) {
+			q := "Delete " + quoted(a.String("branch"))
 			if a.Bool("remote") {
-				return q + ", and on origin?", ""
+				return q + " here and on origin?", "Its commits that are on no other branch are lost, and open pull requests based on it are closed."
 			}
-			return q + "?", ""
+			return q + "?", "Its commits that are on no other branch are lost."
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id, err := resolveProjectRef(ctx, b, a.String("project"))

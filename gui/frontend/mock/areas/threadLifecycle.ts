@@ -56,24 +56,24 @@ import {
   notifyLine,
   parseSnoozeUntil,
   parseWakeArgs,
-  removedAlongText,
   deletedFilesText,
+  ofThemWorking,
+  quoted,
   removedError,
-  REMOVE_MANY_WHAT,
-  REMOVE_ONE_WHAT,
+  REMOVE_WHAT,
   result,
   setChangeNote,
   snoozeEventsText,
   subtreeConfirmText,
   threadDetail,
   threadLabel,
+  threadsCount,
   threadNameOrId,
   type CreateFacts,
   type InvokeResult,
   type ThreadsResult,
 } from "./lifecycleWords";
 import { trimSpace } from "../goStrings";
-import { splitQuestion } from "../requests";
 
 type Args = Record<string, string>;
 type Ctx = UiContext | undefined;
@@ -571,32 +571,46 @@ function archiveConfirm(w: World, c: Ctx, a: Args): string {
   return archiveTarget(a) ? archiveOneConfirm(w, c, s) : "";
 }
 
-/** removeConfirm. whole names every thread and file, for a card, which lists only some of them otherwise. */
-function removeConfirm(w: World, c: Ctx, a: Args, whole = false): string {
+/** removeConfirm: the question and the text under it. whole names every thread and file, for a card, which lists only some of them otherwise. */
+function removeConfirm(w: World, c: Ctx, a: Args, whole = false): [string, string] {
   let ids: string[];
   try {
     ids = targetThreads(c, a);
   } catch {
-    return "";
+    return ["", ""];
   }
   const made = ids.some((id) => {
     const t = w.threads.get(id);
     return t !== undefined && t.createdWorktree && t.branch !== "";
   });
+  // A name in quotes, an id as it is.
   const nameOf = (id: string) => {
     const t = w.threads.get(id);
-    return t ? t.name || t.id : id;
+    return t?.name ? quoted(t.name) : id;
   };
   const list = whole ? (items: readonly string[]) => items.join(", ") : listSome;
   const names = ids.map(nameOf);
-  let ask: string;
-  if (ids.length === 1) {
-    ask = `Remove thread ${names[0] ?? ""}? ${REMOVE_ONE_WHAT}`;
-    if (made) ask += " Its clean worktrees are removed; branches stay.";
-  } else {
-    ask = `Remove ${String(ids.length)} threads? ${REMOVE_MANY_WHAT}: ${list(names)}.`;
-    if (made) ask += " Their clean worktrees are removed; branches stay.";
+  const { along, working } = removedAlong(w, ids);
+  let question: string;
+  let ask = "";
+  if (ids.length === 1 && along.length === 0) [question, ask] = [`Remove ${names[0] ?? ""}?`, REMOVE_WHAT];
+  else if (ids.length === 1) question = `Remove ${names[0] ?? ""} and ${threadsCount(along.length)} below it?`;
+  else if (along.length > 0) [question, ask] = [`Remove ${String(ids.length)} threads and ${threadsCount(along.length)} below them?`, `${list(names)}. `];
+  else [question, ask] = [`Remove ${String(ids.length)} threads?`, `${list(names)}. `];
+  if (ids.length > 1 || along.length > 0) {
+    ask += "Their conversations and terminals are deleted. This cannot be undone.";
+    if (whole && along.length > 0) ask += ` Below: ${list(along.map(nameOf))}.`;
+    if (working > 0) ask += ` ${ofThemWorking(working)}`;
   }
+  if (made) ask += " Clean worktrees that Code Foundry made are removed; the branches stay.";
+  const files = deletedFilesText(w.artifacts.deletedWith([...ids, ...along]), list);
+  if (files) ask += ` ${files}`;
+  if (along.length > 0) ask += "\n\nTo keep one, fork it first.";
+  return [question, ask];
+}
+
+/** removedAlong: the hidden threads below ids that go with them, each once and not among ids, and how many of those work. */
+function removedAlong(w: World, ids: readonly string[]): { along: string[]; working: number } {
   const seen = new Set(ids);
   const along: string[] = [];
   let working = 0;
@@ -604,13 +618,23 @@ function removeConfirm(w: World, c: Ctx, a: Args, whole = false): string {
     for (const k of w.archiveCascade(id)) {
       if (seen.has(k.id)) continue;
       seen.add(k.id);
-      along.push(nameOf(k.id));
+      along.push(k.id);
       if (midTurn(msg(w, k)) !== "") working++;
     }
   }
-  let alongText = removedAlongText(along.length, working);
-  if (whole && alongText) alongText = alongText.replace(" removed too.", ` removed too: ${list(along)}.`);
-  return [ask, deletedFilesText(w.artifacts.deletedWith([...seen]), list), alongText].filter(Boolean).join(" ");
+  return { along, working };
+}
+
+/** removeLabel: "Remove thread", or "Remove 9 threads" for all that go. */
+function removeLabel(w: World, c: Ctx, a: Args): string {
+  let ids: string[];
+  try {
+    ids = targetThreads(c, a);
+  } catch {
+    return "Remove thread";
+  }
+  const n = ids.length + removedAlong(w, ids).along.length;
+  return n > 1 ? `Remove ${String(n)} threads` : "Remove thread";
 }
 
 /** threadRestartConfirm. */
@@ -904,8 +928,9 @@ export const commands: AreaCommands = (w) => {
         return notSelf(c, a, "removing") === undefined;
       },
       confirm: (c, a) => removeConfirm(w, c, a),
+      confirmLabel: (c, a) => removeLabel(w, c, a),
       // The card names every thread that goes, which the user's question names some of.
-      cardQuestion: (c, a) => splitQuestion(removeConfirm(w, c, a, true)),
+      cardQuestion: (c, a) => removeConfirm(w, c, a, true),
       // A thread that started it, or started one above it, cleans up after its own work.
       callersOwn: (c, a) => {
         const caller = callerThread(c);

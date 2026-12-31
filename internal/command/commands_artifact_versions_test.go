@@ -52,7 +52,7 @@ func TestArtifactSave(t *testing.T) {
 	// Out again: the one no thread links goes, after a question.
 	_, err = reg.Invoke(ctx, command.Context{}, "artifact.save", map[string]string{"path": "/home/notes.md", "saved": "false"})
 	var ask *command.ConfirmError
-	if !errors.As(err, &ask) || !strings.Contains(ask.Message, "No thread links it, so it is deleted, with its file and its one version") || ask.Label != "Delete" {
+	if !errors.As(err, &ask) || ask.Text() != "Delete notes.md?\nNo thread uses it, so taking it out of the library deletes it." || ask.Label != "Delete artifact" {
 		t.Fatalf("err = %v, want the question", err)
 	}
 	if res, err = reg.Invoke(ctx, command.Context{}, "artifact.save", map[string]string{"artifact": adopted, "saved": "false"}, command.Confirmed(true)); err != nil {
@@ -88,7 +88,7 @@ func TestArtifactDelete(t *testing.T) {
 	reg, _ := panelRegistryWith(t, &commandtest.Thread{}, panelDeps{artifacts: arts})
 	_, err := reg.Invoke(context.Background(), command.Context{}, "artifact.delete", map[string]string{"artifact": pageArtifact})
 	var ask *command.ConfirmError
-	if !errors.As(err, &ask) || ask.Message != "Delete Usage, with its file and its 3 versions?" || ask.Label != "Delete" {
+	if !errors.As(err, &ask) || ask.Text() != "Delete “Usage”?\nIts versions are deleted. This cannot be undone." || ask.Label != "Delete artifact" {
 		t.Fatalf("err = %v, want the question", err)
 	}
 	res, err := reg.Invoke(context.Background(), command.Context{}, "artifact.delete", map[string]string{"artifact": pageArtifact}, command.Confirmed(true))

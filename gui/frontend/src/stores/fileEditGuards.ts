@@ -1,10 +1,11 @@
 /**
  * What the user does that would end the unsaved text of a File tab's file for good asks first:
  * archiving or removing a thread (thread.archive, thread.remove from a button, a menu, the palette
- * or a key), removing a space (space.remove: the dialog's removeSpace and the palette or a key),
- * and restarting the app (app.restart; the update dialog's Restart now). Each file whose text the
- * daemon holds (stores/fileRequest.ts heldTabs) and that would end, its tab open or put away, gets
- * the Save, Discard, Keep editing question; Keep editing stops the whole command. Discard keeps
+ * or a key) and removing a space (space.remove: the dialog's removeSpace and the palette or a key).
+ * Each file whose text the daemon holds (stores/fileRequest.ts heldTabs) and that would end, its tab
+ * open or put away, gets the Save, Discard, Keep editing question; Keep editing stops the whole
+ * command. Restarting the app (app.restart) asks one question for all it loses, the daemon's, which
+ * names these files with the threads it cuts off; the update dialog's Restart now asks its own. Discard keeps
  * the text of a file that a tab the command leaves shows. A space's removal ends its threads'
  * files when it archives them, and always the File tabs it closes rather than puts away (unlinked
  * ones, and linked ones with "Closes with thread" off). Snoozing, closing a thread's tab or moving
@@ -12,7 +13,7 @@
  * (app.restart --window) and daemon.stop, which end the window or the daemon and not both: the
  * daemon holds every text, and a window that stays hands the pages' texts in again when it comes
  * back (stores/fileEdit.ts startUnsavedSync). The daemon asks itself about the text it holds
- * before it stops or restarts (command.UnsavedNote). A tab whose page has text typed in it that
+ * before it stops or restarts. A tab whose page has text typed in it that
  * Code Foundry does not hold asks first in each of these that takes it out of its pane, the
  * window's relaunch too; stores/unheldGuards.ts asks for it in a snooze or a move. With nothing
  * unsaved every guard answers true at once. A thread's model or the CLI asks nobody: the text is
@@ -60,19 +61,13 @@ function tabsOfThreads(ids: readonly string[]): (key: string) => boolean {
   return (key) => panels.has(key.slice(0, key.indexOf("\u0000")));
 }
 
-function threadName(id: string): string {
-  const name = useThreadsStore.getState().byId[id]?.name ?? "";
-  return name ? `“${name}”` : "this thread";
-}
-
 /** Asks about the unsaved files of the threads a thread.archive would archive; true when it may run. */
 export function guardArchive(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): Promise<boolean> | true {
   const ids = threadsArchived(args, ctx);
   return unheldFirst(closedWith(ids), () => {
     const held = heldTabs(closedWith(ids), tabsOfThreads(ids));
     if (held.length === 0) return true;
-    const why = ids.length === 1 ? `Archiving ${threadName(ids[0] ?? "")} closes this file for good.` : "Archiving these threads closes this file for good.";
-    return confirmEndHeld(held, why, tabsOfThreads(ids));
+    return confirmEndHeld(held, tabsOfThreads(ids));
   });
 }
 
@@ -92,8 +87,7 @@ export function guardRemove(args: Readonly<Record<string, string>>, ctx: Pick<Ui
   return unheldFirst(closedWith(ids), () => {
     const held = heldTabs(closedWith(ids), tabsOfThreads(ids));
     if (held.length === 0) return true;
-    const why = ids.length === 1 ? `Removing ${threadName(ids[0] ?? "")} closes this file for good.` : "Removing these threads closes this file for good.";
-    return confirmEndHeld(held, why, tabsOfThreads(ids));
+    return confirmEndHeld(held, tabsOfThreads(ids));
   });
 }
 
@@ -143,8 +137,8 @@ function endSpaceText(layout: Pick<LayoutState, "panes" | "tabs">, space: string
   const closedHeld = heldTabs((t) => t.paneId !== undefined && layout.panes[t.paneId]?.spaceId === space && (t.thread === "" || t.stays === true), ends).filter((h) => !threadHeld.some((t) => t.path === h.path));
   if (threadHeld.length === 0 && closedHeld.length === 0) return true;
   return (async () => {
-    if (threadHeld.length > 0 && !(await confirmEndHeld(threadHeld, "Removing this space archives its threads, which closes this file for good.", ends))) return false;
-    return closedHeld.length === 0 || confirmEndHeld(closedHeld, "Removing this space closes this file.", ends);
+    if (threadHeld.length > 0 && !(await confirmEndHeld(threadHeld, ends))) return false;
+    return closedHeld.length === 0 || confirmEndHeld(closedHeld, ends);
   })();
 }
 
@@ -161,20 +155,16 @@ export function guardSpaceRemoveCommand(args: Readonly<Record<string, string>>):
 }
 
 /**
- * Asks about every unsaved file before the app restarts, which ends them all; true when it may.
- * The window's own relaunch (`window`) ends none: the daemon keeps them, so it asks only about
- * what the window or a page has alone, as a quit does (stores/quitFirst.ts). Either way, every
- * call about the texts is answered first, so that the daemon's own question names only what is
- * still held.
+ * Before the app restarts: the text that a page has typed and Code Foundry does not hold is asked
+ * about first (unheldFirst), so that it is held and named in the daemon's question; true when it may.
+ * The unsaved text the daemon holds is not asked about one file at a time: the daemon's own question
+ * names it, with the threads that the restart cuts off, so that one question says all that is lost.
+ * The window's own relaunch (`window`) ends none: the daemon keeps them, so it asks only about what
+ * the window or a page has alone, as a quit does (stores/quitFirst.ts).
  */
 export function guardRestart(args: Readonly<Record<string, string>> = {}): Promise<boolean> | true {
   if (args.window === "true") return hasOwnText() ? beforeQuit(true, () => Promise.resolve(true)) : true;
-  return unheldFirst(() => true, restartEdits);
-}
-
-function restartEdits(): Promise<boolean> | true {
-  const held = heldTabs(() => true, () => true);
-  return held.length === 0 || confirmEndHeld(held, "Restarting Code Foundry closes this file.", () => true, true);
+  return unheldFirst(() => true, () => true);
 }
 
 /**

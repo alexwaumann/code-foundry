@@ -61,11 +61,11 @@ func TestPluginRegistryCommands(t *testing.T) {
 			install: &command.InstallPluginResult{Plugin: hello, Kind: "registry", Source: "https://github.com/o/reg", Version: "0.1.0", Changed: true, Warnings: []string{"unverified"}},
 			wantMsg: []string{"installed hello 0.1.0 from https://github.com/o/reg\nwarning: unverified\ndisabled until you enable it: code-foundry plugin enable hello"}},
 		{name: "install --enable asks, naming the registry", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true"},
-			wantErr: "Install and enable Hello 0.1.1 from https://github.com/o/reg? It can read your files and run programs as you."},
+			wantErr: "Install Hello?\nVersion 0.1.1 from https://github.com/o/reg.\n\nIt can read your files and run programs as you."},
 		{name: "install --enable of a release asks", cmd: "plugin.install", args: map[string]string{"ref": "o/hello", "enable": "true"},
-			wantErr: "Install and enable o/hello from its GitHub releases? It can read your files and run programs as you."},
+			wantErr: "Install o/hello?\nFrom its GitHub releases.\n\nIt can read your files and run programs as you."},
 		{name: "install --enable --force says what it replaces", cmd: "plugin.install", args: map[string]string{"ref": "o/hello", "enable": "true", "force": "true"},
-			wantErr: "Install and enable o/hello from its GitHub releases? It can read your files and run programs as you. If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."},
+			wantErr: "Install o/hello?\nFrom its GitHub releases.\n\nIt can read your files and run programs as you. If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."},
 		{name: "watch is for a folder", cmd: "plugin.install", args: map[string]string{"ref": "hello", "watch": "true"}, confirmed: true, wantErrText: "--watch and --build are for a folder"},
 		{name: "watch runs it", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "false", "watch": "true"}, confirmed: true, wantErrText: "they go with --enable"},
 		{name: "install --enable --yes", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true", "force": "true"}, confirmed: true,
@@ -151,7 +151,7 @@ func TestPluginRegistryCommands(t *testing.T) {
 			}
 			if tt.wantErr != "" {
 				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || !strings.HasPrefix(ce.Message, tt.wantErr) {
+				if !errors.As(err, &ce) || !strings.HasPrefix(ce.Text(), tt.wantErr) {
 					t.Fatalf("err = %v, want confirm %q", err, tt.wantErr)
 				}
 				return

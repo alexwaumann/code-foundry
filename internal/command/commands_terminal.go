@@ -282,18 +282,20 @@ func removeTerminalCommand(d TerminalDeps) Command {
 		Title: "Close Terminal",
 		Description: "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). " +
 			"A terminal that is neither a shell nor an action's run asks first while it runs.",
-		Category: "Terminal",
-		Args:     []ArgSpec{terminalArg(true)},
-		When:     hasTerminal,
-		Confirm:  "Kill terminal {terminal}? Its process is terminated.",
+		Category:      "Terminal",
+		Args:          []ArgSpec{terminalArg(true)},
+		When:          hasTerminal,
+		Confirm:       "End {terminal}?",
+		ConfirmDetail: "Its program is still running in it.",
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
 			t, err := findTerminal(ctx, d.Terminal, a.String("terminal"))
 			return err == nil && t.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED && !closable(d, t)
 		},
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-			return "Kill terminal " + killTerminalName(ctx, d.Terminal, a.String("terminal")) + "? Its process is terminated.", ""
+			name, running := killTerminalName(ctx, d.Terminal, a.String("terminal"))
+			return "End " + name + "?", cmp.Or(running, "Its program") + " is still running in it."
 		},
-		ConfirmLabel: "Kill",
+		ConfirmLabel: "End terminal",
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			id := a.String("terminal")
 			t, err := findTerminal(ctx, d.Terminal, id)
@@ -356,6 +358,18 @@ func closable(d TerminalDeps, t *v1.Terminal) bool {
 		return d.IsShell(t.GetId())
 	}
 	return termlabel.IsPanel(t.GetLabels())
+}
+
+// RunningIn is the command line that runs in terminal t, "" for none: a shell's job (none at its
+// prompt), or the program of a terminal that is no shell, until it ends. isShell says which.
+func RunningIn(t *v1.Terminal, isShell bool) string {
+	switch {
+	case t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED:
+		return ""
+	case isShell:
+		return strings.TrimSpace(t.GetForeground())
+	}
+	return cmp.Or(strings.TrimSpace(t.GetForeground()), strings.Join(t.GetArgv(), " "))
 }
 
 // atPrompt is whether running quick terminal id may be typed into: its shell is at its
@@ -631,20 +645,23 @@ func defaultShell() []string {
 
 // killTerminalName is how terminal.remove's question names terminal id: its title label (a
 // plugin's), its action's name, or the job running in it, quoted; else the id (unknown,
-// idle with none of those, or the list failed). The tab's manual name is the GUI's only.
-func killTerminalName(ctx context.Context, b TerminalBackend, id string) string {
+// idle with none of those, or the list failed). The tab's manual name is the GUI's only. running
+// is the command line that runs in it ("clock --watch"), "" when the list has none.
+func killTerminalName(ctx context.Context, b TerminalBackend, id string) (name, running string) {
 	res, err := b.List(ctx)
 	if err != nil {
-		return id
+		return id, ""
 	}
 	for _, t := range res {
 		if t.GetId() != id {
 			continue
 		}
+		running = cmp.Or(strings.TrimSpace(t.GetForeground()), strings.Join(t.GetArgv(), " "))
 		l := t.GetLabels()
 		if name := cmp.Or(strings.TrimSpace(l[termlabel.Title]), strings.TrimSpace(l[termlabel.ActionName]), strings.TrimSpace(t.GetForeground())); name != "" {
-			return "“" + name + "”"
+			return quoted(name), running
 		}
+		return id, running
 	}
-	return id
+	return id, ""
 }

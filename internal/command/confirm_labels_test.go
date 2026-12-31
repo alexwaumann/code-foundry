@@ -43,13 +43,13 @@ func TestTerminalKillConfirmNamesTheTerminal(t *testing.T) {
 		want     string
 	}{
 		{name: "a plugin's title", terminal: &v1.Terminal{Id: "t9", Foreground: "node x.js", Labels: map[string]string{termlabel.Title: "Dev server"}},
-			want: "Kill terminal “Dev server”? Its process is terminated."},
+			want: "End “Dev server”?\nnode x.js is still running in it."},
 		{name: "an action's name", terminal: &v1.Terminal{Id: "t9", Labels: map[string]string{termlabel.ActionName: "Test"}},
-			want: "Kill terminal “Test”? Its process is terminated."},
+			want: "End “Test”?\nIts program is still running in it."},
 		{name: "the running job", terminal: &v1.Terminal{Id: "t9", Foreground: "npm run dev"},
-			want: "Kill terminal “npm run dev”? Its process is terminated."},
+			want: "End “npm run dev”?\nnpm run dev is still running in it."},
 		{name: "idle: the id", terminal: &v1.Terminal{Id: "t9", Foreground: "  "},
-			want: "Kill terminal t9? Its process is terminated."},
+			want: "End t9?\nIts program is still running in it."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,8 +57,8 @@ func TestTerminalKillConfirmNamesTheTerminal(t *testing.T) {
 			tt.terminal.State = v1.TerminalState_TERMINAL_STATE_RUNNING
 			f.term.Terminals = []*v1.Terminal{tt.terminal}
 			ce := askOf(t, f.reg, command.Context{}, "terminal.remove", map[string]string{"terminal": "t9"})
-			if ce.Message != tt.want || ce.Label != "Kill" {
-				t.Errorf("asked %q (%q), want %q (Kill)", ce.Message, ce.Label, tt.want)
+			if ce.Text() != tt.want || ce.Label != "End terminal" {
+				t.Errorf("asked %q (%q), want %q (End terminal)", ce.Text(), ce.Label, tt.want)
 			}
 		})
 	}

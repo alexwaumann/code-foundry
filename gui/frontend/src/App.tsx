@@ -104,7 +104,7 @@ function startApp(): () => void {
     startFileEditGuards(),
     // Text only a page has asks before a snooze or a move takes its tab out of its pane.
     startUnheldGuards(),
-    // The unsaved text of File tabs, which the daemon holds: handed in again after it restarts.
+    // The unsaved text in File tabs, which the daemon holds: handed in again after it restarts.
     startUnsavedSync(),
     startQuitFirst(),
     startWelcomeSync(),

@@ -10,6 +10,7 @@ import { artifactRecord, kindOf, titleOf, type MockArtifact, type Restored } fro
 import { artifactsKeptFor } from "../artifactsKept";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
+import { tildePath } from "../requests";
 import type { MockFiles } from "../files";
 import { askerOf } from "../emberChatKept";
 import { askingThread, blankArg, byteSize, callerIsUser, confirmedIn, givenArg } from "../invoke";
@@ -178,16 +179,20 @@ function savedArtifact(world: World, ctx: Ctx, a: Args, adopt: boolean): MockArt
 /** Of the record whole (the world's), not of what the caller is shown of it. */
 const goesWhenUnsaved = (rec: MockArtifact) => !!rec.saved && rec.links.length === 0;
 
-/** deletingWhat: after "deleted", what else goes, and in a sentence of its own what stays. */
+/** artifactName: how a question names rec, its title in quotes, else its file's name, else its id. */
+function artifactName(rec: MockArtifact): string {
+  const title = titleOf(rec);
+  if (title) return `“${title}”`;
+  const file = rec.files[0] ?? "";
+  return file ? file.slice(file.lastIndexOf("/") + 1) : rec.id;
+}
+
+/** deletingWhat: what deleting the artifact deletes ("Its versions are deleted.") and what of it stays (" ~/notes/board.html stays."). */
 function deletingWhat(world: World, id: string): [what: string, left: string] {
   let d;
   try { d = world.artifacts.deleting(id); } catch { return ["", ""]; }
-  const parts: string[] = [];
-  if (d.files.length === 1) parts.push(", with its file");
-  else if (d.files.length > 1) parts.push(`, with its ${String(d.files.length)} files`);
-  if (d.versions === 1) parts.push(" and its one version");
-  else if (d.versions > 1) parts.push(` and its ${String(d.versions)} versions`);
-  return [parts.join(""), d.left.length > 0 ? ` ${d.left.join(", ")} stays where it is.` : ""];
+  const what = d.versions > 0 ? "Its versions are deleted." : d.files.length === 1 ? "Its file is deleted." : d.files.length > 1 ? "Its files are deleted." : "";
+  return [what, d.left.length > 0 ? ` ${d.left.map(tildePath).join(", ")} ${d.left.length > 1 ? "stay" : "stays"}.` : ""];
 }
 
 function saveVerb(world: World) {
@@ -202,8 +207,8 @@ function saveVerb(world: World) {
     confirm: (ctx, a) => {
       const rec = tryFind(ctx, a);
       if (!rec) return "";
-      const [what, left] = deletingWhat(world, rec.id);
-      return `Take ${titleOf(rec)} out of the library? No thread links it, so it is deleted${what}.${left}`;
+      const [, left] = deletingWhat(world, rec.id);
+      return [`Delete ${artifactName(rec)}?`, `No thread uses it, so taking it out of the library deletes it.${left}`];
     },
     run: (ctx, a) => {
       const saved = a.saved !== "false";
@@ -228,7 +233,7 @@ function deleteVerb(world: World) {
       try {
         const rec = checked(world, ctx, a.artifact ?? "");
         const [what, left] = deletingWhat(world, rec.id);
-        return `Delete ${titleOf(rec)}${what}?${left}`;
+        return [`Delete ${artifactName(rec)}?`, `${`${what} This cannot be undone.`.trim()}${left}`];
       } catch { return ""; }
     },
     run: (ctx, a) => {

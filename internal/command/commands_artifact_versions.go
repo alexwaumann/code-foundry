@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -136,8 +137,9 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			{Name: "path", Type: Path, Description: "Its file, for a file that is no artifact yet"},
 			{Name: "saved", Type: Bool, Default: "true", Description: "false takes it out of the library. It then goes with the last thread that links it"},
 		},
-		Confirm:      "Take artifact {artifact} out of the library? No thread links it, so it is deleted.",
-		ConfirmLabel: "Delete",
+		Confirm:       "Delete “{artifact}”?",
+		ConfirmDetail: "No thread uses it, so taking it out of the library deletes it.",
+		ConfirmLabel:  "Delete artifact",
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
 			rec, err := savedArtifact(ctx, artifactsFor(ctx, b), a, false)
 			return err == nil && rec != nil && !a.Bool("saved") && goesWhenUnsaved(b, rec)
@@ -148,8 +150,8 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			if err != nil || rec == nil {
 				return "", ""
 			}
-			what, left := deletingWhat(b, rec.ID)
-			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.%s", rec.Title(), what, left), ""
+			_, left := deletingWhat(b, rec.ID)
+			return "Delete " + artifactName(rec) + "?", "No thread uses it, so taking it out of the library deletes it." + left
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			k := artifactsFor(ctx, b)
@@ -187,31 +189,45 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 	}
 }
 
-// deletingWhat says, after "deleted", what else deleting an artifact deletes, and in a sentence of
-// its own what it leaves.
+// artifactName is how a question names rec: its title in quotes, else its file's name, else its id.
+func artifactName(rec *artifact.Artifact) string {
+	switch {
+	case rec.Title() != "":
+		return quoted(rec.Title())
+	case rec.File() != "":
+		return filepath.Base(rec.File())
+	}
+	return rec.ID
+}
+
+// deletingWhat says what deleting artifact id deletes ("Its versions are deleted.", "" when
+// nothing is found) and what of it stays, the files outside the artifacts folder (" ~/notes/board.html
+// stays.").
 func deletingWhat(b ArtifactBackend, id string) (what, left string) {
 	d, err := b.Deleting(id)
 	if err != nil {
 		return "", ""
 	}
-	var parts []string
-	switch n := len(d.Files); {
-	case n == 1:
-		parts = append(parts, ", with its file")
-	case n > 1:
-		parts = append(parts, fmt.Sprintf(", with its %d files", n))
-	}
-	switch d.Versions {
-	case 0:
-	case 1:
-		parts = append(parts, " and its one version")
-	default:
-		parts = append(parts, fmt.Sprintf(" and its %d versions", d.Versions))
+	switch {
+	case d.Versions > 0:
+		what = "Its versions are deleted."
+	case len(d.Files) == 1:
+		what = "Its file is deleted."
+	case len(d.Files) > 1:
+		what = "Its files are deleted."
 	}
 	if len(d.Left) > 0 {
-		left = " " + strings.Join(d.Left, ", ") + " stays where it is."
+		paths := make([]string, len(d.Left))
+		for i, p := range d.Left {
+			paths[i] = tildePath(p)
+		}
+		stay := " stays."
+		if len(paths) > 1 {
+			stay = " stay."
+		}
+		left = " " + strings.Join(paths, ", ") + stay
 	}
-	return strings.Join(parts, ""), left
+	return what, left
 }
 
 // artifactDeleteCommand is artifact.delete.
@@ -222,12 +238,13 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 		NoPalette: true,
 		Title:     "Delete Artifact",
 		Description: "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. " +
-			"A file elsewhere, such as in a checkout, is the user's and stays.",
-		Category:     artifactCategory,
-		NoKeybinding: true,
-		Args:         []ArgSpec{artifactArg},
-		Confirm:      "Delete artifact {artifact}?",
-		ConfirmLabel: "Delete",
+			"A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
+		Category:      artifactCategory,
+		NoKeybinding:  true,
+		Args:          []ArgSpec{artifactArg},
+		Confirm:       "Delete “{artifact}”?",
+		ConfirmDetail: "This cannot be undone.",
+		ConfirmLabel:  "Delete artifact",
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			b := artifactsFor(ctx, b)
 			rec, err := b.Get(a.String("artifact"))
@@ -235,7 +252,7 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 				return "", ""
 			}
 			what, left := deletingWhat(b, rec.ID)
-			return fmt.Sprintf("Delete %s%s?%s", rec.Title(), what, left), ""
+			return "Delete " + artifactName(rec) + "?", strings.TrimSpace(what+" This cannot be undone.") + left
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			d, err := artifactsFor(ctx, b).Delete(ctx, a.String("artifact"))

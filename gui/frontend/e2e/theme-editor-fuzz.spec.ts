@@ -64,7 +64,7 @@ for (const width of [900, 1100, 1200, 1440]) {
     // wide from a 1376px window (48px margins), narrower below. A row still leaves for its theme.
     await expect(page.getByTestId("themes-body")).toHaveAttribute("data-list", width >= 1440 ? "full" : "strip");
     await option(page, "Nord").click();
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Ocean Dusk has changes that are not saved.");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your changes to “Ocean Dusk”?");
     await page.getByTestId("confirm-cancel").click();
     await page.getByTestId("themes-save").click();
     const dialog = page.getByTestId("theme-save-dialog");

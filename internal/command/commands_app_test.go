@@ -246,7 +246,7 @@ func TestAppRestart(t *testing.T) {
 	idle := &v1.Thread{Id: "s3", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE}
 	dead := &v1.Thread{Id: "s4", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
 	asking := &v1.Thread{Id: "s5", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, StatusReason: "question: Which?"}
-	const quiet = "Restart Code Foundry? Threads keep their history; a message starts each again."
+	const quiet = "Restart Code Foundry?\nThreads keep their history; a message starts each again."
 	tests := []struct {
 		name    string
 		threads []*v1.Thread
@@ -267,14 +267,14 @@ func TestAppRestart(t *testing.T) {
 			wantMsg:     "restarting Code Foundry (cuts off 3 threads working or waiting on you); the app relaunches once the daemon has stopped",
 			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 3, Windows: 1},
 			restarts:    1,
-			wantConfirm: "3 threads working or waiting on you will be cut off. Restart Code Foundry anyway?",
+			wantConfirm: "Restart Code Foundry?\nThis is cut off or lost:\n- 3 threads are working or wait for you",
 		},
 		{
 			name: "one busy thread", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
 			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
-			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
+			wantConfirm: "Restart Code Foundry?\nThis is cut off or lost:\n- 1 thread is working or waits for you",
 		},
 		{
 			name: "nothing working", threads: []*v1.Thread{idle, dead}, status: v1.UpdateState_UPDATE_STATE_IDLE, restart: true, windows: 2,
@@ -296,26 +296,26 @@ func TestAppRestart(t *testing.T) {
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
 			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
-			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
+			wantConfirm: "Restart Code Foundry?\nThis is cut off or lost:\n- 1 thread is working or waits for you",
 		},
 		{
 			name: "installs a download first", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true, windows: 1,
 			wantMsg:     "installed v0.2.0; restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
 			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1, Installed: "v0.2.0"},
 			restarts:    1,
-			wantConfirm: "1 thread working or waiting on you will be cut off. Install v0.2.0 and restart Code Foundry anyway?",
+			wantConfirm: "Install v0.2.0 and restart Code Foundry?\nThis is cut off or lost:\n- 1 thread is working or waits for you",
 		},
 		{
 			name: "installs a download, no window", status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true,
 			wantMsg:     "installed v0.2.0; restarting the daemon; no app window is connected (open it with `code-foundry app open`)",
 			wantJSON:    pageapi.AppRestart{Installed: "v0.2.0"},
 			restarts:    1,
-			wantConfirm: "Install v0.2.0 and restart Code Foundry? Threads keep their history; a message starts each again.",
+			wantConfirm: "Install v0.2.0 and restart Code Foundry?\nThreads keep their history; a message starts each again.",
 		},
 		{
 			name: "a failed install restarts nothing", status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true, windows: 1,
 			installErr:  errors.New("installer: exit status 1: error: no staged download"),
-			wantConfirm: "Install v0.2.0 and restart Code Foundry? Threads keep their history; a message starts each again.",
+			wantConfirm: "Install v0.2.0 and restart Code Foundry?\nThreads keep their history; a message starts each again.",
 		},
 		{
 			name: "no restart hook", status: v1.UpdateState_UPDATE_STATE_INSTALLED,
@@ -347,7 +347,7 @@ func TestAppRestart(t *testing.T) {
 			// Unconfirmed: asks first, counting busy threads, and neither notifies nor restarts.
 			_, err := reg.Invoke(ctx, command.Context{}, "app.restart", nil)
 			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || ce.Message != tt.wantConfirm {
+			if !errors.As(err, &ce) || ce.Text() != tt.wantConfirm {
 				t.Fatalf("unconfirmed err = %v, want ConfirmError %q", err, tt.wantConfirm)
 			}
 			if requested(u, commandtest.RequestRestart{}) {
@@ -434,7 +434,7 @@ func TestDaemonStop(t *testing.T) {
 	live := &v1.Thread{Id: "s1", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
 	idle := &v1.Thread{Id: "s3", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE}
 	shell := &v1.Thread{Id: "s4", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundShellsRunning: 1}
-	const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it."
+	const after = "It stays off until you press Start in the app."
 	tests := []struct {
 		name        string
 		thread      *v1.Thread
@@ -444,12 +444,12 @@ func TestDaemonStop(t *testing.T) {
 		wantConfirm string
 	}{
 		{"one working thread", live, true, nil, "stopping the daemon (cuts off 1 thread working or waiting on you); it stays off until `code-foundry daemon start` starts it",
-			"1 thread working or waiting on you will be cut off. Stop the daemon anyway?" + after},
+			"Stop the daemon?\nThis is cut off or lost:\n- 1 thread is working or waits for you\n\n" + after},
 		{"background work is cut off too", shell, true, nil, "stopping the daemon (cuts off 1 background shell); it stays off until `code-foundry daemon start` starts it",
-			"1 background shell will be cut off. Stop the daemon anyway?" + after},
-		{"nothing working", idle, true, nil, "stopping the daemon; it stays off until `code-foundry daemon start` starts it", "Stop the daemon? Threads keep their history." + after},
-		{"the mark cannot be written", idle, true, errors.New("read-only"), "", "Stop the daemon? Threads keep their history." + after},
-		{"no stop hook", live, false, nil, "", "1 thread working or waiting on you will be cut off. Stop the daemon anyway?" + after},
+			"Stop the daemon?\nThis is cut off or lost:\n- 1 background shell is running\n\n" + after},
+		{"nothing working", idle, true, nil, "stopping the daemon; it stays off until `code-foundry daemon start` starts it", "Stop the daemon?\nThreads keep their history. " + after},
+		{"the mark cannot be written", idle, true, errors.New("read-only"), "", "Stop the daemon?\nThreads keep their history. " + after},
+		{"no stop hook", live, false, nil, "", "Stop the daemon?\nThis is cut off or lost:\n- 1 thread is working or waits for you\n\n" + after},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -461,7 +461,7 @@ func TestDaemonStop(t *testing.T) {
 			reg := newAppRegistry(t, &commandtest.Update{}, &commandtest.Thread{Current: tt.thread}, command.AppDeps{Stop: stop})
 			_, err := reg.Invoke(ctx, command.Context{}, "daemon.stop", nil)
 			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || ce.Message != tt.wantConfirm {
+			if !errors.As(err, &ce) || ce.Text() != tt.wantConfirm {
 				t.Fatalf("unconfirmed err = %v, want ConfirmError %q", err, tt.wantConfirm)
 			}
 			if stops != 0 {

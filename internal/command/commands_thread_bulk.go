@@ -149,25 +149,26 @@ func listSome(items []string) string {
 	return strings.Join(items[:confirmListMax], ", ") + fmt.Sprintf(" and %d more", len(items)-confirmListMax)
 }
 
-// removeOneWhat and removeManyWhat say what thread.remove deletes (Manager.Remove): the
-// thread's record with its conversation (its items cascade) and its terminals.
-const (
-	removeOneWhat  = "Claude stops if it runs; the thread is deleted with its conversation and terminals."
-	removeManyWhat = "Claude stops in each that runs; they are deleted with their conversations and terminals"
-)
+// removeWhat says what thread.remove deletes (Manager.Remove): the thread's record with its
+// conversation (its items cascade) and its terminals.
+const removeWhat = "Its conversation and terminals are deleted. This cannot be undone."
 
-// removeConfirm is thread.remove's confirmation: of the one thread, or of several
-// given ids, each named (threadNameOrID; an id the daemon does not list stays an id);
+// quoted is a name as a question has it: “Fix resize race”.
+func quoted(name string) string { return "“" + name + "”" }
+
+// removeConfirm is thread.remove's question and the text under it: of the one thread, or of
+// several given ids, each named (threadNameOrID; an id the daemon does not list stays an id);
 // "" without a target (Run says what is missing). When one of them has worktrees Code
-// Foundry made (madeWorktree), it says the daemon removes the clean ones. It names the hidden
+// Foundry made (madeWorktree), it says the daemon removes the clean ones. It counts the hidden
 // child threads below the removed ones, which go too (removedAlong), and how many of them are
-// still working, and the pages, documents and images that are deleted (deletedWith, nil for none).
+// still working, and names the pages, documents and images that are deleted (deletedWith, nil
+// for none).
 //
 // whole names every thread and file, for a card, which lists only some of them otherwise.
-func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args, whole bool) string {
+func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args, whole bool) (question, detail string) {
 	ids := threadsOf(a)
 	if len(ids) == 0 {
-		return ""
+		return "", ""
 	}
 	byID := map[string]*v1.Thread{}
 	if res, err := b.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{All: true}})); err == nil {
@@ -175,9 +176,10 @@ func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]stri
 			byID[s.GetId()] = s
 		}
 	}
+	// A name in quotes, an id as it is.
 	nameOf := func(id string) string {
-		if s, ok := byID[id]; ok {
-			return threadNameOrID(s)
+		if s, ok := byID[id]; ok && s.GetName() != "" {
+			return quoted(s.GetName())
 		}
 		return id
 	}
@@ -193,35 +195,70 @@ func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]stri
 			made = made || madeWorktree(s)
 		}
 	}
+	along, working := removedAlong(ctx, b, ids)
 	var ask string
-	if len(ids) == 1 {
-		ask = "Remove thread " + names[0] + "? " + removeOneWhat
-		if made {
-			ask += " Its clean worktrees are removed; branches stay."
-		}
-	} else {
-		ask = fmt.Sprintf("Remove %d threads? %s: %s.", len(ids), removeManyWhat, list(names))
-		if made {
-			ask += " Their clean worktrees are removed; branches stay."
+	switch {
+	case len(ids) == 1 && len(along) == 0:
+		question, ask = "Remove "+names[0]+"?", removeWhat
+	case len(ids) == 1:
+		question = fmt.Sprintf("Remove %s and %s below it?", names[0], threadsCount(len(along)))
+	default:
+		question, ask = fmt.Sprintf("Remove %d threads?", len(ids)), list(names)+". "
+		if len(along) > 0 {
+			question = fmt.Sprintf("Remove %d threads and %s below them?", len(ids), threadsCount(len(along)))
 		}
 	}
-	along, working := removedAlong(ctx, b, ids)
+	if len(ids) > 1 || len(along) > 0 {
+		ask += "Their conversations and terminals are deleted. This cannot be undone."
+		if whole && len(along) > 0 {
+			alongNames := make([]string, len(along))
+			for i, id := range along {
+				alongNames[i] = nameOf(id)
+			}
+			ask += " Below: " + list(alongNames) + "."
+		}
+		if working > 0 {
+			ask += " " + ofThemWorking(working)
+		}
+	}
+	if made {
+		ask += " Clean worktrees that Code Foundry made are removed; the branches stay."
+	}
 	if deletedWith != nil {
 		if clause := deletedFilesText(deletedWith(slices.Concat(ids, along)), list); clause != "" {
 			ask += " " + clause
 		}
 	}
-	if clause := removedAlongText(len(along), working); clause != "" {
-		if whole {
-			alongNames := make([]string, len(along))
-			for i, id := range along {
-				alongNames[i] = nameOf(id)
-			}
-			clause = strings.Replace(clause, " removed too.", " removed too: "+list(alongNames)+".", 1)
-		}
-		ask += " " + clause
+	if len(along) > 0 {
+		ask += "\n\nTo keep one, fork it first."
 	}
-	return ask
+	return question, ask
+}
+
+// threadsCount is "1 thread", "8 threads".
+func threadsCount(n int) string {
+	if n == 1 {
+		return "1 thread"
+	}
+	return fmt.Sprintf("%d threads", n)
+}
+
+// ofThemWorking says how many of the threads that go are still working.
+func ofThemWorking(working int) string {
+	if working == 1 {
+		return "1 of them is still working."
+	}
+	return fmt.Sprintf("%d of them are still working.", working)
+}
+
+// removeLabel is thread.remove's button: "Remove thread", or "Remove 9 threads" for all that go.
+func removeLabel(ctx context.Context, b ThreadBackend, a Args) string {
+	ids := threadsOf(a)
+	along, _ := removedAlong(ctx, b, ids)
+	if n := len(ids) + len(along); n > 1 {
+		return fmt.Sprintf("Remove %d threads", n)
+	}
+	return "Remove thread"
 }
 
 // deletedFilesText names files that go with removed threads, and that what a page saved goes too.
@@ -291,33 +328,6 @@ func removedAlong(ctx context.Context, b ThreadBackend, ids []string) (hidden []
 		}
 	}
 	return hidden, working
-}
-
-// removedAlongText is the clause thread.remove adds for the hidden child threads it
-// removes along (hidden, of which working are mid-turn): removal forgets them too, so
-// they are named even when idle, and how to keep one.
-func removedAlongText(hidden, working int) string {
-	if hidden == 0 {
-		return ""
-	}
-	what := fmt.Sprintf("%d hidden child threads below it are", hidden)
-	if hidden == 1 {
-		what = "1 hidden child thread below it is"
-	}
-	switch {
-	case working == 0:
-	case working == hidden && hidden == 1:
-		what += " still working, and is"
-	case working == hidden:
-		what += " still working, and are"
-	default:
-		what += fmt.Sprintf(" (%d still working)", working)
-	}
-	keep := "To keep the work of one, " + forkToKeep
-	if hidden == 1 {
-		keep = "To keep its work, " + forkToKeep
-	}
-	return what + " removed too. " + keep
 }
 
 // removeThreads is thread.remove given ids.

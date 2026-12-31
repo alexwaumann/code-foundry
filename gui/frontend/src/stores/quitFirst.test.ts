@@ -140,7 +140,7 @@ describe("before the window goes", () => {
     try {
       const going = answered(beforeQuit(true), 1);
       await vi.advanceTimersByTimeAsync(1000);
-      await expect(going).resolves.toEqual({ titles: ["Discard the edits in notes.md?", "Discard the edits in todo.md?"], goes: false });
+      await expect(going).resolves.toEqual({ titles: ["Discard your text in notes.md?", "Discard your text in todo.md?"], goes: false });
     } finally {
       vi.useRealTimers();
     }
@@ -191,7 +191,7 @@ describe("before a log out, a restart or a shutdown", () => {
     marks.push(markUnheld("f-1", handIn));
     await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
     expect(daemon.reads).toBe(1);
-    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out" });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (/r/a.md, /r/b.md) is lost.", confirmLabel: "Log out" });
     expect(host.front).toHaveBeenCalledTimes(1);
   });
 
@@ -199,7 +199,7 @@ describe("before a log out, a restart or a shutdown", () => {
     daemon.holds = ["/r/b.md"];
     marks.push(markUnheld("f-1", () => Promise.resolve(false)));
     await expect(answered(beforeEnd("restart"))).resolves.toEqual({ titles: ["Restart the Mac?"], goes: true });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost.", confirmLabel: "Restart" });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (notes.md, /r/b.md) is lost.", confirmLabel: "Restart" });
   });
 
   it.each([
@@ -214,7 +214,7 @@ describe("before a log out, a restart or a shutdown", () => {
     daemon.links = links;
     marks.push(markUnheld("f-1", () => Promise.resolve(false)), markUnheld("f-2", () => Promise.resolve(false)));
     await expect(answered(beforeEnd("logout"), 0)).resolves.toEqual({ titles: ["Log out?"], goes: false });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text of 2 files (notes.md, /r/b.md) is lost." });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text in 2 files (notes.md, /r/b.md) is lost." });
   });
 
   it("writes the composer drafts and asks nothing about them", async () => {
@@ -223,7 +223,7 @@ describe("before a log out, a restart or a shutdown", () => {
     expect(drafts.save).toHaveBeenCalledWith(1000);
     daemon.holds = ["/r/a.md"];
     await expect(answered(beforeEnd("shutdown"))).resolves.toEqual({ titles: ["Shut down the Mac?"], goes: true });
-    expect(asked[0]).toMatchObject({ message: "The unsaved text of /r/a.md is lost.", confirmLabel: "Shut down" });
+    expect(asked[0]).toMatchObject({ message: "The unsaved text in /r/a.md is lost.", confirmLabel: "Shut down" });
   });
 });
 

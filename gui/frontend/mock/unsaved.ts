@@ -113,14 +113,17 @@ export class MockUnsaved {
   }
 }
 
-/** command.UnsavedNote: what ending the daemon does to the unsaved text, as a sentence ending in a space; "" for none. `tildePath` writes home as "~". */
-export function unsavedNote(files: readonly Pick<UnsavedText, "path">[], unless: string, tildePath: (p: string) => string): string {
+/** AppDeps.unsavedRow: the row of a restart's or a stop's question for the unsaved text it loses, "Unsaved text in sidebar.tsx and todo.md"; "" for none. */
+export function unsavedRow(files: readonly Pick<UnsavedText, "path">[]): string {
   if (files.length === 0) return "";
-  let list = files.slice(0, 3).map((f) => tildePath(f.path)).join(", ");
-  if (files.length > 3) list += ` and ${String(files.length - 3)} more`;
-  const tail = unless ? `, ${unless}` : "";
-  if (files.length === 1) return `The unsaved text of ${list} is lost${tail}. `;
-  return `The unsaved text of ${String(files.length)} files (${list}) is lost${tail}. `;
+  const names = files.slice(0, 3).map((f) => f.path.slice(f.path.lastIndexOf("/") + 1));
+  if (files.length > 3) names.push(`${String(files.length - 3)} more`);
+  return `Unsaved text in ${andWords(names)}`;
+}
+
+/** The daemon's andWords: "a", "a and b", "a, b and c". Here rather than imported: the app's tests read this file, and it brings in nothing of the mock. */
+function andWords(w: readonly string[]): string {
+  return w.length < 2 ? w.join("") : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1] ?? ""}`;
 }
 
 /** AppDeps.unsavedCard: what a card says of the unsaved text that ending the daemon loses, each file by its name; "" for none. */

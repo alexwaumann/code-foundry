@@ -30,8 +30,8 @@ it("asks before a thread removes a thread that it did not start, sandboxed or no
   expect((await call(world, "s-4", "thread.remove", { thread: "s-3" }, true)).message).toMatch(/^This waits for the user's yes \(request rq-/);
   expect(world.threads.has("s-3")).toBe(true);
   const [r] = world.requests.list("s-4");
-  expect(r).toMatchObject({ title: "Remove thread Fix resize race?", summary: "Remove thread Fix resize race", allow: "Remove", danger: true, inThread: false, call: { command: "thread.remove", args: { thread: "s-3" } } });
-  expect(r?.note).toMatch(/^Claude stops if it runs/);
+  expect(r).toMatchObject({ title: "Remove “Fix resize race”?", summary: "Remove “Fix resize race”", allow: "Remove thread", danger: true, inThread: false, call: { command: "thread.remove", args: { thread: "s-3" } } });
+  expect(r?.note).toBe("Its conversation and terminals are deleted. This cannot be undone.");
   expect(await allow(world, "s-4")).toContain("it is done");
   expect(world.threads.has("s-3")).toBe(false);
 });

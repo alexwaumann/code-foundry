@@ -59,7 +59,7 @@ func TestPageExport(t *testing.T) {
 	// There now: it asks, and --yes replaces.
 	_, err = reg.Invoke(ctx, cli, "page.export", map[string]string{"path": page, "to": to})
 	var ask *command.ConfirmError
-	if !errors.As(err, &ask) || !strings.HasPrefix(ask.Message, "Replace "+to) {
+	if !errors.As(err, &ask) || !strings.HasPrefix(ask.Text(), "Replace "+filepath.Base(to)+"?\nThere is already a file with this name in ") {
 		t.Fatalf("err = %v, want the question", err)
 	}
 	if res, err = reg.Invoke(ctx, cli, "page.export", map[string]string{"path": page, "to": to}, command.Confirmed(true)); err != nil {

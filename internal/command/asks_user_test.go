@@ -133,10 +133,10 @@ func TestWhatIsAskedForTheUser(t *testing.T) {
 		{"removing a project", "project.remove", map[string]string{"project": "r1"},
 			"Remove project r1 from Code Foundry?", "Its threads lose their worktree.", "Remove", map[string]string{"project": "r1"}},
 		{"removing the user's thread", "thread.remove", map[string]string{"thread": "s-user"},
-			"Remove thread s-user?", "the thread is deleted with its conversation", "Remove", map[string]string{"thread": "s-user"}},
+			"Remove s-user?", "Its conversation and terminals are deleted", "Remove thread", map[string]string{"thread": "s-user"}},
 		{"removing threads of which one is not its own", "thread.remove", map[string]string{"thread": "s-worker,s-user"},
-			"Remove 2 threads?", "", "Remove", map[string]string{"thread": "s-worker,s-user"}},
-		{"stopping the daemon", "daemon.stop", nil, "Stop the daemon?", "It stays off until", "Stop", map[string]string{"asked-unsaved": "[]"}},
+			"Remove 2 threads?", "", "Remove 2 threads", map[string]string{"thread": "s-worker,s-user"}},
+		{"stopping the daemon", "daemon.stop", nil, "Stop the daemon?", "It stays off until", "Stop daemon", map[string]string{"asked-unsaved": "[]"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -221,11 +221,11 @@ func TestUserCardNamesAll(t *testing.T) {
 	if a == nil {
 		t.Fatal("nothing asked")
 	}
-	if card := a.Title + "\n" + a.Note; !strings.HasPrefix(a.Title, "Remove 12 threads?") || !strings.Contains(card, "job 0, job 1") || !strings.Contains(card, "job 10, job 11.") || strings.Contains(card, "more") {
+	if a.Title != "Remove 12 threads?" || !strings.Contains(a.Note, "“job 0”, “job 1”") || !strings.Contains(a.Note, "“job 10”, “job 11”.") || strings.Contains(a.Note, "more") {
 		t.Errorf("the card: %+v", a)
 	}
 	_, err := f.reg.Invoke(t.Context(), command.Context{}, "thread.remove", map[string]string{"thread": strings.Join(ids, ",")})
-	if ce := asked(err); ce == nil || !strings.Contains(ce.Message, "and 2 more") {
+	if ce := asked(err); ce == nil || !strings.Contains(ce.Text(), "and 2 more") {
 		t.Errorf("the user's own question: %v", err)
 	}
 

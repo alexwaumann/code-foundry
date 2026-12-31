@@ -377,27 +377,31 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			},
 		},
 		Command{
-			Name:         "thread.remove",
-			Page:         &PageAction{Changes: []string{"command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"}},
-			JSON:         reflect.TypeFor[pageapi.ThreadBatch](),
-			Title:        "Remove Thread",
-			Description:  "Forget a thread, stopping Claude first if it runs.",
-			Category:     "Thread",
-			Args:         []ArgSpec{threadsArg(), nextThreadArg},
-			When:         hasThreadOrCLI,
-			Confirm:      "Remove thread {thread}? " + removeOneWhat,
-			ConfirmLabel: "Remove",
+			Name:          "thread.remove",
+			Page:          &PageAction{Changes: []string{"command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"}},
+			JSON:          reflect.TypeFor[pageapi.ThreadBatch](),
+			Title:         "Remove Thread",
+			Description:   "Forget a thread, stopping Claude first if it runs.",
+			Category:      "Thread",
+			Args:          []ArgSpec{threadsArg(), nextThreadArg},
+			When:          hasThreadOrCLI,
+			Confirm:       "Remove “{thread}”?",
+			ConfirmDetail: removeWhat,
+			ConfirmLabel:  "Remove thread",
+			DynamicConfirmLabel: func(ctx context.Context, _ Context, a Args) string {
+				return removeLabel(ctx, b, a)
+			},
 			// Without a thread Run says what is missing; given several the message counts them.
 			ConfirmIf: func(_ context.Context, c Context, a Args) bool {
 				_, err := targetThreads(c, a)
 				return err == nil && notSelf(c, a, "removing") == nil
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return removeConfirm(ctx, b, o.deletedWith, a, false), ""
+				return removeConfirm(ctx, b, o.deletedWith, a, false)
 			},
 			// The card names every thread that goes, which the user's question names some of.
 			CardQuestion: func(ctx context.Context, _ Context, a Args) (string, string) {
-				return splitQuestion(removeConfirm(ctx, b, o.deletedWith, a, true))
+				return removeConfirm(ctx, b, o.deletedWith, a, true)
 			},
 			SpeaksForUser: true,
 			// A thread that started it, or started one above it, cleans up after its own work.

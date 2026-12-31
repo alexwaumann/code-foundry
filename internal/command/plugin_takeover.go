@@ -25,13 +25,15 @@ const takeoverNote = " A name that another source's plugin has, or left its data
 	"naming what is deleted; --yes does not answer that question (the command fails as without it), --force does."
 
 // takeoverConfirm is the second-stage confirmation of command name after a takeover was refused:
-// message is the question, or "" for what the takeover deletes.
+// message is the question, or "" for one that says what the takeover deletes.
 func takeoverConfirm(name string, e *TakeoverError, message string) *ConfirmError {
+	var detail string
 	if message == "" {
-		message = fmt.Sprintf("Plugin %s came from %s. The one from %s would take its name and start fresh.\n\n"+
-			"That deletes %s for good. Replace it?", e.Name, e.From, e.To, e.Inherits)
+		message = "Replace " + e.Name + "?"
+		detail = fmt.Sprintf("The one you have came from %s. The new one is from %s.\n\n"+
+			"This deletes what the one you have keeps: %s. This cannot be undone.", e.From, e.To, e.Inherits)
 	}
-	return &ConfirmError{Command: name, Title: "Replace Plugin", Label: "Replace", Message: message, Args: forceArgs()}
+	return &ConfirmError{Command: name, Title: "Replace Plugin", Label: "Replace plugin", Message: message, Detail: detail, Args: forceArgs()}
 }
 
 // takeoverOf is the takeover err refuses, or nil for any other error.

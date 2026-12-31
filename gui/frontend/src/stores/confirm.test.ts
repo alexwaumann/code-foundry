@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "zustand";
-import { answerConfirm, registerOwnDialog, requestChoice, requestConfirm, useConfirmStore, withdrawConfirm } from "./confirm";
+import { answerConfirm, registerOwnDialog, requestChoice, requestConfirm, textBlocks, useConfirmStore, withdrawConfirm } from "./confirm";
 
 const app = { title: "Remove", message: "Remove it?", confirmLabel: "Remove" };
 const guarded = (message: string) => ({ title: "Change", message, confirmLabel: "Change", guarded: true });
@@ -107,5 +107,19 @@ describe("withdrawConfirm", () => {
     expect(heard).not.toHaveBeenCalled();
     expect(shown()).toBe("Remove it?");
     answerConfirm(false);
+  });
+});
+
+describe("textBlocks", () => {
+  it("splits paragraphs at an empty line and keeps the lines that start with - together as rows", () => {
+    expect(textBlocks("This is cut off or lost:\n- 3 threads are working or wait for you\n- Unsaved text in a.go\n\nIt stays off until you press Start in the app.")).toEqual([
+      "This is cut off or lost:",
+      ["3 threads are working or wait for you", "Unsaved text in a.go"],
+      "It stays off until you press Start in the app.",
+    ]);
+  });
+
+  it("keeps a paragraph's own line breaks", () => {
+    expect(textBlocks("One\nTwo")).toEqual(["One\nTwo"]);
   });
 });

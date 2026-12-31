@@ -127,7 +127,7 @@ func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBacken
 		},
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			if !runsFolder(a) {
-				return installConsent(ctx, b, a.String("ref"), a.Bool("force")), ""
+				return installConsent(ctx, b, a.String("ref"), a.Bool("force"))
 			}
 			if dev == nil {
 				return "", ""

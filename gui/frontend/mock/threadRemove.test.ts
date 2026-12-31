@@ -13,7 +13,7 @@ async function asked(world: World, args: Record<string, string>): Promise<string
   try {
     await world.invoke("thread.remove", ctx, args, false, true);
   } catch (err) {
-    if (err instanceof ConfirmNeeded) return err.message;
+    if (err instanceof ConfirmNeeded) return err.text();
     throw err;
   }
   throw new Error("thread.remove asked nothing");

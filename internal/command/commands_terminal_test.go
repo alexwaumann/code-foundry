@@ -293,7 +293,7 @@ func TestTerminalRemove(t *testing.T) {
 			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.remove", tt.args)
 			if tt.asks {
 				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || ce.Label != "Kill" || len(ended(term)) != 0 {
+				if !errors.As(err, &ce) || ce.Label != "End terminal" || len(ended(term)) != 0 {
 					t.Fatalf("err = %v, requests %v; want the question first", err, ended(term))
 				}
 				res, err = reg.Invoke(context.Background(), tt.ctx, "terminal.remove", tt.args, command.Confirmed(true))

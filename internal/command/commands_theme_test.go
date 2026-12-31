@@ -226,7 +226,7 @@ func TestThemeDeleteConfirm(t *testing.T) {
 	}
 	_, err := env.reg.Invoke(context.Background(), command.Context{}, "theme.delete", map[string]string{"theme": "ocean-dusk"})
 	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || ce.Message != "Delete the theme Ocean Dusk? Its file in the themes directory is removed. It is your dark theme; the dark theme becomes Catppuccin Mocha." || ce.Label != "Delete" {
+	if !errors.As(err, &ce) || ce.Text() != "Delete the theme “Ocean Dusk”?\nThis cannot be undone. It is your dark theme; “Catppuccin Mocha” takes its place." || ce.Label != "Delete theme" {
 		t.Fatalf("err = %#v", err)
 	}
 	if _, ok := env.themes.Snapshot().Get("ocean-dusk"); !ok {

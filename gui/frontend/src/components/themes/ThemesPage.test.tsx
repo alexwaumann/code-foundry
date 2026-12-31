@@ -521,7 +521,7 @@ describe("the editor", () => {
     setBase("accent", "#ff00ff");
     const list = screen.getByTestId("themes-list");
     fireEvent.keyDown(list, { key: "Escape" });
-    await confirmShows("Ocean Dusk has changes that are not saved.");
+    await confirmShows("Discard your changes to “Ocean Dusk”?");
     // The question stays (the Escape that asked does not also dismiss it); Cancel keeps the editor.
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(screen.getByTestId("confirm-dialog")).toBeTruthy();
@@ -531,7 +531,7 @@ describe("the editor", () => {
     });
     expect(inspector()).toBeTruthy();
     fireEvent.keyDown(list, { key: "Escape" });
-    await confirmShows("Ocean Dusk has changes that are not saved.");
+    await confirmShows("Discard your changes to “Ocean Dusk”?");
     fireEvent.keyDown(screen.getByTestId("confirm-ok"), { key: "Escape" });
     await waitFor(() => {
       expect(screen.queryByTestId("confirm-dialog")).toBeNull();
@@ -656,7 +656,7 @@ describe("Ask the model", () => {
     await editOceanDusk();
     setBase("accent", "#ff00ff");
     fireEvent.click(screen.getByTestId("themes-ask"));
-    await confirmShows("The model does not see them: asking opens a new thread and leaves the editor.");
+    await confirmShows("They are not saved, and the model does not see them: asking opens a new thread and leaves the editor.");
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     await waitFor(() => {
       expect(screen.queryByTestId("confirm-dialog")).toBeNull();

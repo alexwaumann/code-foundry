@@ -758,7 +758,7 @@
       "kind": "action",
       "category": "Artifacts",
       "confirm": true,
-      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays.",
+      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
       "args": [
         {
           "name": "artifact",

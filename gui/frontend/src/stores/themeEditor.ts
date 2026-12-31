@@ -240,14 +240,14 @@ export function editorDirty(s: Pick<ThemeEditorState, "draft" | "saved"> = useTh
 
 /**
  * Leaves edit mode: at once when nothing changed, else after the confirm dialog. Resolves
- * whether the editor is closed now. `why` replaces the question's second sentence.
+ * whether the editor is closed now. `why` is the question's text, under the question.
  */
-export async function leaveEditor(why = "Leave the editor and discard them?"): Promise<boolean> {
+export async function leaveEditor(why = "They are not saved."): Promise<boolean> {
   const s = useThemeEditorStore.getState();
   if (s.id === null) return true;
   if (editorDirty(s)) {
     const name = s.draft?.name ?? s.id;
-    const yes = await requestConfirm({ title: "Discard changes?", message: `${name} has changes that are not saved. ${why}`, confirmLabel: "Discard" });
+    const yes = await requestConfirm({ title: `Discard your changes to “${name}”?`, message: why, confirmLabel: "Discard", cancelLabel: "Keep editing" });
     if (!yes) return false;
   }
   stopEditing();

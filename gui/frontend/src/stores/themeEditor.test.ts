@@ -165,7 +165,7 @@ describe("the editor", () => {
     startEditing("ocean");
     setBaseColour("accent", "#ff00ff");
     let left = leaveEditor();
-    expect(useConfirmStore.getState().pending?.message).toContain("Ocean has changes that are not saved");
+    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Discard your changes to “Ocean”?", message: "They are not saved.", cancelLabel: "Keep editing" });
     answerConfirm(false);
     expect(await left).toBe(false);
     expect(state().id).toBe("ocean");

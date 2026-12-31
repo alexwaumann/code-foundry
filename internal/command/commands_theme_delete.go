@@ -55,8 +55,9 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 			{Name: "theme", Type: String, Positional: true, Description: "One of your themes' ids (theme list marks them)"},
 			{Name: "file", Type: String, Description: "A file in the themes directory that did not load, by its name (theme list's \"not loaded\")"},
 		},
-		Confirm:      "Delete the theme {theme}? Its file in the themes directory is removed.",
-		ConfirmLabel: "Delete",
+		Confirm:       "Delete the theme “{theme}”?",
+		ConfirmDetail: "This cannot be undone.",
+		ConfirmLabel:  "Delete theme",
 		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
 			_, ok := resolve(a)
 			return ok
@@ -67,15 +68,16 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 			case !ok:
 				return "", ""
 			case t.file != "":
-				return fmt.Sprintf("Delete the file %s from the themes directory? It did not load: %s.", t.file, strings.TrimSuffix(t.why, ".")), ""
+				return "Delete the file " + t.file + " from the themes directory?",
+					fmt.Sprintf("It did not load: %s. This cannot be undone.", strings.TrimSuffix(t.why, "."))
 			}
 			f := t.theme
-			msg := fmt.Sprintf("Delete the theme %s? Its file in the themes directory is removed.", f.Name)
+			detail := "This cannot be undone."
 			if vals, err := values(ctx); err == nil && vals[themeSlotKey[f.Scheme]] == f.ID {
 				next := themeAfterDelete(set(), f)
-				msg += fmt.Sprintf(" It is your %s theme; the %s theme becomes %s.", f.Scheme, f.Scheme, next.Name)
+				detail += fmt.Sprintf(" It is your %s theme; %s takes its place.", f.Scheme, quoted(next.Name))
 			}
-			return msg, ""
+			return "Delete the theme " + quoted(f.Name) + "?", detail
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if themes == nil {

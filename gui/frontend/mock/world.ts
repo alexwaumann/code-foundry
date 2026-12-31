@@ -6,7 +6,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
-import { heldCall, MockRequests, tildePath } from "./requests";
+import { heldCall, MockRequests } from "./requests";
 import { threadNeeds } from "./needs";
 import { operationResult } from "./pageResources";
 import { workOf } from "./prGet";
@@ -60,7 +60,7 @@ import { contextWindow, MockSettings } from "./settings";
 import { MockBackdrops } from "./backdrops";
 import { themeSchemeNote, themeShowing } from "./themeSlots";
 import { MockUpdater, type RestartCost } from "./update";
-import { unsavedNote } from "./unsaved";
+import { unsavedRow } from "./unsaved";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { provisionalName } from "./areas/provisionalName";
 import { trimSpace } from "./goStrings";
@@ -1419,7 +1419,7 @@ export class World {
     () => {
       this.restartDaemon();
     },
-    (unless) => (this.files ? unsavedNote(this.files.unsaved.list(), unless, tildePath) : ""),
+    () => (this.files ? unsavedRow(this.files.unsaved.list()) : ""),
     () => this.files?.unsaved.list() ?? [],
   );
 

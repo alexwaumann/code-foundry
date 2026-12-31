@@ -235,8 +235,9 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 			Rows: []Row{{Args: map[string]string{"all": "true"}, Title: "Clear Search History", NoKeybinding: true,
 				Description: "Forget every search of the history; running agent searches are stopped and their transcripts deleted."}},
-			Confirm:      "Clear the search history? Every agent search's transcript is deleted too.",
-			ConfirmLabel: "Clear history",
+			Confirm:       "Clear the search history?",
+			ConfirmDetail: "Every search and what it found is deleted. This cannot be undone.",
+			ConfirmLabel:  "Clear history",
 			// Only --all alone asks: with a search too, the arguments are refused before anything is asked.
 			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return a.Bool("all") && a.String("search") == "" },
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {

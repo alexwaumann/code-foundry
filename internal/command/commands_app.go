@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -50,13 +51,29 @@ type AppDeps struct {
 	Unsaved UnsavedTexts
 }
 
-// unsavedNote is what ending the daemon does to the user's unsaved text (UnsavedNote), "" with
-// none.
-func (d AppDeps) unsavedNote(unless string) string {
-	if d.Unsaved == nil {
+// unsavedRow is the row of a restart's or a stop's question for the user's unsaved text that it
+// loses: "Unsaved text in sidebar.tsx and todo.md"; "" with none.
+func (d AppDeps) unsavedRow() string {
+	files := d.unsaved()
+	if len(files) == 0 {
 		return ""
 	}
-	return UnsavedNote(d.Unsaved.List(), unless)
+	names := make([]string, 0, 3)
+	for _, f := range files[:min(len(files), 3)] {
+		names = append(names, filepath.Base(f))
+	}
+	if more := len(files) - len(names); more > 0 {
+		names = append(names, fmt.Sprintf("%d more", more))
+	}
+	return "Unsaved text in " + andWords(names)
+}
+
+// andWords is "a", "a and b", "a, b and c".
+func andWords(w []string) string {
+	if len(w) < 2 {
+		return strings.Join(w, "")
+	}
+	return strings.Join(w[:len(w)-1], ", ") + " and " + w[len(w)-1]
 }
 
 // unsaved are the files whose unsaved text ending the daemon loses, sorted.
@@ -286,17 +303,60 @@ func restartCost(ctx context.Context, s ThreadBackend) RestartCost {
 	return RestartCostOf(res.Msg.GetThreads())
 }
 
-// restartConfirm is app.restart's confirmation ("Restart Code Foundry", "Install v0.2.0
-// and restart Code Foundry"), naming what the restart cuts off.
-func restartConfirm(what string, c RestartCost) string {
-	if c.Threads == 0 {
-		return what + "? " + keepHistory
+// Rows are what a restart or a stop cuts off, a row each for the question's list: "3 threads are
+// working or wait for you", "2 background agents and 1 shell are running"; none for nothing.
+func (c RestartCost) Rows() []string {
+	var rows []string
+	if c.MidTurn == 1 {
+		rows = append(rows, "1 thread is working or waits for you")
+	} else if c.MidTurn > 1 {
+		rows = append(rows, fmt.Sprintf("%d threads are working or wait for you", c.MidTurn))
 	}
-	return c.String() + " will be cut off. " + what + " anyway?"
+	if w := backgroundWork(c.Agents, c.Shells); w != "" {
+		if c.Agents+c.Shells == 1 {
+			rows = append(rows, w+" is running")
+		} else {
+			rows = append(rows, w+" are running")
+		}
+	}
+	if c.Waking == 1 {
+		rows = append(rows, "1 thread is about to report finished background work")
+	} else if c.Waking > 1 {
+		rows = append(rows, fmt.Sprintf("%d threads are about to report finished background work", c.Waking))
+	}
+	return rows
+}
+
+// lostList is the question's list of what ending the daemon cuts off or loses ("This is cut off or
+// lost:", then a row each, as "- " lines, which the app draws as a list), "" for nothing.
+func lostList(c RestartCost, unsaved string) string {
+	rows := c.Rows()
+	if unsaved != "" {
+		rows = append(rows, unsaved)
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	return "This is cut off or lost:\n- " + strings.Join(rows, "\n- ")
+}
+
+// restartConfirm is app.restart's question ("Restart Code Foundry?", "Install v0.2.0 and restart
+// Code Foundry?") and under it the list of what the restart cuts off or loses.
+func restartConfirm(what string, c RestartCost, unsaved string) (question, detail string) {
+	if list := lostList(c, unsaved); list != "" {
+		return what + "?", list
+	}
+	return what + "?", keepHistory
 }
 
 // keepHistory is what a restart or a stop leaves of the threads.
 const keepHistory = "Threads keep their history; a message starts each again."
+
+// loses reports whether ending the daemon now cuts something off or loses text: the user's own
+// call asks only then, and a thread's, a page's or a plugin's always (it speaks for the user).
+func (d AppDeps) loses(ctx context.Context, c Context) bool {
+	return !c.ByUser() || restartCost(ctx, d.Thread).Threads > 0 || len(d.unsaved()) > 0
+}
 
 // cutOffNote is what a card says a restart or a stop cuts off.
 func cutOffNote(c RestartCost) string {
@@ -345,16 +405,26 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// stopConfirm is daemon.stop's confirmation, naming what the stop cuts off.
-func stopConfirm(c RestartCost) string {
-	if c.Threads == 0 {
-		return "Stop the daemon? Threads keep their history. " + staysOff
+// stopConfirm is daemon.stop's question and under it the list of what the stop cuts off or loses.
+func stopConfirm(c RestartCost, unsaved string) (question, detail string) {
+	if list := lostList(c, unsaved); list != "" {
+		if unsaved != "" {
+			list += "\n\nA window that shows unsaved text keeps it while it stays open."
+		}
+		return "Stop the daemon?", list + "\n\n" + staysOff
 	}
-	return c.String() + " will be cut off. Stop the daemon anyway? " + staysOff
+	return "Stop the daemon?", "Threads keep their history. " + staysOff
 }
 
+// restartQuestion and stopQuestion are the questions as they read with nothing cut off, for
+// Confirm and ConfirmDetail.
+var (
+	restartQuestion, restartDetail = restartConfirm("Restart Code Foundry", RestartCost{}, "")
+	stopQuestion, stopDetail       = stopConfirm(RestartCost{}, "")
+)
+
 // staysOff is how a stopped daemon starts again.
-const staysOff = "It stays off until `code-foundry daemon start`, or Start in the app, starts it."
+const staysOff = "It stays off until you press Start in the app."
 
 // stopUnless is when the unsaved text that a stop ends is not lost.
 const stopUnless = "unless a window that shows it stays open until the daemon starts again"
@@ -422,12 +492,13 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				}
 				return ""
 			},
-			JSON:         reflect.TypeFor[pageapi.AppRestart](),
-			Confirm:      restartConfirm("Restart Code Foundry", RestartCost{}),
-			ConfirmLabel: "Restart",
+			JSON:          reflect.TypeFor[pageapi.AppRestart](),
+			Confirm:       restartQuestion,
+			ConfirmDetail: restartDetail,
+			ConfirmLabel:  "Restart",
 			// The window alone cuts nothing off, so it asks nothing: the unsaved text it shows is the
-			// daemon's, and stays.
-			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return !a.Bool("window") },
+			// daemon's, and stays. Nor does a restart of the user's that loses nothing.
+			ConfirmIf: func(ctx context.Context, c Context, a Args) bool { return !a.Bool("window") && d.loses(ctx, c) },
 			DynamicConfirmLabel: func(ctx context.Context, _ Context, _ Args) string {
 				if downloadedTarget(updateStatus(d.Update)) != "" {
 					return "Install and restart"
@@ -435,7 +506,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				return ""
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) (string, string) {
-				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(d.Update)), restartCost(ctx, d.Thread)), ""
+				return restartConfirm(restartWhat(updateStatus(d.Update)), restartCost(ctx, d.Thread), d.unsavedRow())
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,
@@ -552,13 +623,16 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Title: "Stop Daemon",
 			Description: "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. " +
 				"Threads keep their history; a turn or background work running is cut off.",
-			Category:     "Daemon",
-			JSON:         reflect.TypeFor[pageapi.DaemonStopped](),
-			Args:         []ArgSpec{askedUnsavedArg},
-			Confirm:      stopConfirm(RestartCost{}),
-			ConfirmLabel: "Stop",
+			Category:      "Daemon",
+			JSON:          reflect.TypeFor[pageapi.DaemonStopped](),
+			Args:          []ArgSpec{askedUnsavedArg},
+			Confirm:       stopQuestion,
+			ConfirmDetail: stopDetail,
+			ConfirmLabel:  "Stop daemon",
+			// A stop of the user's that loses nothing asks nothing.
+			ConfirmIf: func(ctx context.Context, c Context, _ Args) bool { return d.loses(ctx, c) },
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) (string, string) {
-				return d.unsavedNote(stopUnless) + stopConfirm(restartCost(ctx, d.Thread)), ""
+				return stopConfirm(restartCost(ctx, d.Thread), d.unsavedRow())
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,

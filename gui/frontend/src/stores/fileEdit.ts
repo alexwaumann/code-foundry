@@ -1,5 +1,5 @@
 /**
- * The unsaved text of files, as the window knows it. The text itself is typed in the page of a
+ * The unsaved text in files, as the window knows it. The text itself is typed in the page of a
  * File tab (pagelib's useUnsavedText), which hands it in to the daemon, and the daemon holds it in
  * its memory (api/unsaved.ts) so that it outlives this window: a reload, a crash, a close. The
  * window keeps two things about it:

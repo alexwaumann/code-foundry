@@ -209,7 +209,7 @@ describe("UpdateDialog", () => {
     expect(chip()).toBeNull();
   });
 
-  it("an unsaved file asks before Install and restart now; Keep editing restarts nothing and closes the dialog", async () => {
+  it("an unsaved file asks before Install and restart now, in one question that names it; Cancel restarts nothing and closes the dialog", async () => {
     // A File tab whose page typed text the daemon holds.
     const tabs = useLayoutStore.getState().tabs;
     useLayoutStore.setState({ tabs: { ...tabs, "t-env": { id: "t-env", kind: "file", thread: "", paneId: "", params: fileTab({ project: "", base: "/w", path: ".env" }).params } as never } });
@@ -219,7 +219,7 @@ describe("UpdateDialog", () => {
       show(status("downloaded"));
       fireEvent.click(within(dialog()).getByTestId("update-restart"));
       await waitFor(() => {
-        expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "Restarting Code Foundry closes this file. Unsaved edits are lost if you discard them." });
+        expect(useConfirmStore.getState().pending).toMatchObject({ title: "Restart Code Foundry?", message: "The unsaved text in /w/.env is lost.", confirmLabel: "Restart" });
       });
       act(() => {
         answerConfirm(false);

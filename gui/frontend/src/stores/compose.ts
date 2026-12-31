@@ -1161,8 +1161,8 @@ export async function switchDraftTarget(from: ComposeTarget, to: ComposeTarget):
   if (!isDraftEmpty(getDraft(fromKey)) && waiting && !isDraftEmpty(waiting)) {
     const yes = await requestConfirm({
       title: `Replace the draft in ${targetName(to)}?`,
-      message: "It has unsent text or attachments.",
-      confirmLabel: "Replace",
+      message: "What you typed there and did not send is lost.",
+      confirmLabel: "Replace draft",
       centered: true,
     });
     if (!yes) return false;

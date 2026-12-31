@@ -43,10 +43,13 @@ func TestProjectBranchDelete(t *testing.T) {
 			wantMsg: "deleted branch cf/x on origin; GitHub closes #7, #9, based on it"},
 		{name: "the context project", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"branch": "cf/x"}, confirmed: true,
 			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x"}},
-		{name: "asks first, naming the project", args: map[string]string{"project": "r1", "branch": "cf/x"}, wantConfirm: "Delete branch cf/x of project app?"},
-		{name: "asks first about origin", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true"},
-			wantConfirm: "Delete branch cf/x of project app, and on origin?"},
-		{name: "asks first, by name", args: map[string]string{"project": "app", "branch": "cf/x"}, wantConfirm: "Delete branch cf/x of project app?"},
+		// Without force only a merged branch goes, which loses nothing: it asks nothing.
+		{name: "merged: no question", args: map[string]string{"project": "r1", "branch": "cf/x"},
+			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x"}, wantMsg: "deleted branch cf/x locally"},
+		{name: "forced: asks first", args: map[string]string{"project": "r1", "branch": "cf/x", "force": "true"},
+			wantConfirm: "Delete “cf/x”?\nIts commits that are on no other branch are lost."},
+		{name: "forced, with origin: asks first", args: map[string]string{"project": "app", "branch": "cf/x", "force": "true", "remote": "true"},
+			wantConfirm: "Delete “cf/x” here and on origin?\nIts commits that are on no other branch are lost, and open pull requests based on it are closed."},
 		{name: "an unknown project", args: map[string]string{"project": "nope", "branch": "cf/x"}, confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "two projects of that name", args: map[string]string{"project": "twin", "branch": "cf/x"}, confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "no branch", args: map[string]string{"project": "r1"}, confirmed: true, wantErr: command.ErrInvalidArgs},
@@ -62,8 +65,8 @@ func TestProjectBranchDelete(t *testing.T) {
 			var ce *command.ConfirmError
 			switch {
 			case tt.wantConfirm != "":
-				if !errors.As(err, &ce) || ce.Message != tt.wantConfirm || ce.Label != "Delete" {
-					t.Fatalf("err = %#v, want the confirmation %q labelled Delete", err, tt.wantConfirm)
+				if !errors.As(err, &ce) || ce.Text() != tt.wantConfirm || ce.Label != "Delete branch" {
+					t.Fatalf("err = %#v, want the confirmation %q labelled Delete branch", err, tt.wantConfirm)
 				}
 				return
 			case !errors.Is(err, tt.wantErr):

@@ -94,13 +94,13 @@ it("asks first about text that only a page holds in the tab its act closes, its 
   try {
     const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
     const kept = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
     answerConfirm(false);
     expect(await kept).toMatchObject({ ok: false, code: "declined" });
     expect(act).not.toHaveBeenCalled();
     act.mockResolvedValue(did("closed"));
     const closed = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
     answerConfirm(true);
     expect(await closed).toMatchObject({ ok: true });
     expect(act).toHaveBeenCalledOnce();
@@ -118,9 +118,9 @@ it("keeps the question about text that only a page holds when the daemon goes, a
     act.mockReset().mockRejectedValue(new TypeError("Load failed"));
     const close = { ...req, command: "tab.close", argsJson: JSON.stringify({ tab: ["t-v"] }), tabId: "t-v" };
     const action = runFrontendCall(close, new AbortController().signal);
-    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?"); });
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?"); });
     useHealthStore.setState({ status: "error" });
-    expect(useConfirmStore.getState().pending?.title).toBe("Discard the edits in notes.txt?");
+    expect(useConfirmStore.getState().pending?.title).toBe("Discard your text in notes.txt?");
     expect(act).not.toHaveBeenCalled();
     answerConfirm(true);
     await expect(action).rejects.toThrow("Load failed");

@@ -62,12 +62,24 @@ type layoutFixture struct {
 	reg    *command.Registry
 	store  *layouttest.Fake
 	thread *commandtest.Thread
+	// terminals: what runs in them, which closing their tabs asks about (tab.close).
+	terminals *commandtest.Terminal
+}
+
+// fixtureTerminals: a program runs in term-t-t1, term-t-t2 and term-x; term-t-t3 is a shell at its prompt.
+func fixtureTerminals() *commandtest.Terminal {
+	return &commandtest.Terminal{Terminals: []*v1.Terminal{
+		{Id: "term-t-t1", Foreground: "make gui-e2e"},
+		{Id: "term-t-t2", Foreground: "go test ./..."},
+		{Id: "term-t-t3"},
+		{Id: "x", Foreground: "make gui-e2e"},
+	}}
 }
 
 func newLayoutFixture(t *testing.T) layoutFixture {
 	t.Helper()
-	f := layoutFixture{reg: newRegistry(), store: layouttest.New(nil), thread: &commandtest.Thread{}}
-	if err := command.RegisterLayout(f.reg, command.LayoutDeps{Layout: f.store, Thread: f.thread}); err != nil {
+	f := layoutFixture{reg: newRegistry(), store: layouttest.New(nil), thread: &commandtest.Thread{}, terminals: fixtureTerminals()}
+	if err := command.RegisterLayout(f.reg, command.LayoutDeps{Layout: f.store, Thread: f.thread, Terminal: f.terminals}); err != nil {
 		t.Fatal(err)
 	}
 	f.store.Put(seeded())

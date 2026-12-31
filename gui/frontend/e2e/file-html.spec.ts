@@ -110,14 +110,14 @@ test.describe("in the built-in viewer", () => {
       }, [FILE, "@cf/view"] as const);
     };
     const kept = askRendered();
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in page.html?");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your text in page.html?");
     await page.getByTestId("confirm-cancel").click();
     expect(await kept).toMatchObject({ ok: false, code: "declined" });
     await expect(first).toHaveText("<h1>Hello</h1> mine");
     await expect(page.getByTestId("file-html-frame")).toHaveCount(0);
     // The app's page takes the viewer's place, whose frame goes before the answer can come to it.
     const shown = askRendered().catch(() => null);
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in page.html?");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your text in page.html?");
     await page.getByTestId("confirm-ok").click();
     await expect(rendered(page).getByRole("heading", { name: "Hello" })).toBeVisible();
     await shown;

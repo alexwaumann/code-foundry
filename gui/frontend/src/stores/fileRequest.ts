@@ -44,7 +44,8 @@ export function presentFileSave(): boolean {
   return true;
 }
 
-const CLOSE_LOSES = "Unsaved edits are lost if you discard them.";
+/** What every question about a held file says: whatever ends it, the question is the same. */
+const END_LOSES = "This closes the file for good. Unsaved text is lost unless you save it.";
 
 /**
  * Asked before a File tab closes (SurfaceSpec.beforeClose): one whose file has unsaved text in the
@@ -58,7 +59,7 @@ export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boo
   if (!held || shownBy(held.path, (k) => k === key)) return true;
   return (async () => {
     const drops: HeldDrop[] = [];
-    if (!(await askEndHeld(held, { title: tab.title, message: CLOSE_LOSES }, (k) => k === key, drops))) return false;
+    if (!(await askEndHeld(held, { title: tab.title, message: END_LOSES }, (k) => k === key, drops))) return false;
     void dropHeld(drops, false);
     return true;
   })();
@@ -70,12 +71,11 @@ export function confirmCloseFile(panelKey: string, tab: Tab): true | Promise<boo
  * at a time: Save, Discard or Keep editing. `held`: the tabs whose file's text the daemon holds
  * (heldTabs); `ends` says which File tabs the same question ends (by their keys). Resolves true
  * when every one was saved or discarded; false at the first Keep editing or failed save, and then
- * nothing is to happen. `why` says what ends them. What the user discards goes only once every
- * file has its answer, so a later Keep editing keeps it. `now`: it goes before the call resolves
- * (a restart), not once its tab has gone.
+ * nothing is to happen. What the user discards goes only once every file has its answer, so a later
+ * Keep editing keeps it. `now`: it goes before the call resolves, not once its tab has gone.
  */
-export async function confirmEndHeld(held: readonly HeldTab[], why: string, ends: (key: string) => boolean, now = false): Promise<boolean> {
-  const opts = { title: "", message: `${why} Unsaved edits are lost if you discard them.` };
+export async function confirmEndHeld(held: readonly HeldTab[], ends: (key: string) => boolean, now = false): Promise<boolean> {
+  const opts = { title: "", message: END_LOSES };
   const drops: HeldDrop[] = [];
   for (const h of held) {
     if (!(await askEndHeld(h, opts, ends, drops))) return false;

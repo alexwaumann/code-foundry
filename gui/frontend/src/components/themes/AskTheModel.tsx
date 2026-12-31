@@ -17,7 +17,7 @@ export function AskTheModel() {
     setOpening(true);
     try {
       // The composer opens in place of the page, and the model never sees the draft: unsaved edits are asked about first.
-      if (editorDirty() && !(await leaveEditor("The model does not see them: asking opens a new thread and leaves the editor. Drop them?"))) return;
+      if (editorDirty() && !(await leaveEditor("They are not saved, and the model does not see them: asking opens a new thread and leaves the editor."))) return;
       await askForTheme();
     } finally {
       setOpening(false);

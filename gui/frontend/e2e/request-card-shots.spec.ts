@@ -60,7 +60,7 @@ const NEW_THREAD = { prompt: PROMPT, "new-worktree": "true", model: "claude-sonn
  * permission mode. Each with what sets it up and the title of its card.
  */
 const FOR_USER = [
-  { name: "remove-thread", setup: ["sandbox?thread=s-3&on=false"], command: "thread.remove", args: { thread: "s-4" }, reason: "the flaky test is fixed on main", title: "Remove thread Investigate flaky e2e?" },
+  { name: "remove-thread", setup: ["sandbox?thread=s-3&on=false"], command: "thread.remove", args: { thread: "s-4" }, reason: "the flaky test is fixed on main", title: "Remove “Investigate flaky e2e”?" },
   { name: "restart", setup: [UNSAVED], command: "app.restart", args: {}, reason: "to load the plugin I just built", title: "Restart Code Foundry" },
   { name: "stop", setup: [UNSAVED], command: "daemon.stop", args: {}, reason: "to free the port for the old build", title: "Stop the daemon" },
   { name: "setting", setup: [], command: "settings.set", args: { key: "gitops.editor_command", value: "code --wait" }, reason: "so that Open in Editor opens VS Code", title: "Change the editor command?" },

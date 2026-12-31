@@ -250,7 +250,7 @@ test("text typed while another tab's is newer keeps the tab's dot, and the tab a
   const close = async () => {
     await line(page, 2).click();
     await page.keyboard.press("Meta+w");
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your text in config.toml?");
   };
   await close();
   await page.getByTestId("confirm-cancel").click();
@@ -353,7 +353,7 @@ test("such text asks before a snooze puts its tab away, and Keep editing keeps i
     await r.hover();
     await r.getByTestId("row-snooze").click();
     await page.getByTestId("row-snooze-menu").getByTestId("snooze-preset").first().click();
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your text in config.toml?");
   };
   const snoozes = async () => (await invocations()).filter((c) => c.name === "thread.snooze").length;
   await snooze();
@@ -375,7 +375,7 @@ test("such text asks before another thread opens in its thread's place, and Keep
   await expect(viewer(page).locator(".band")).toHaveText(/Another tab has newer unsaved edits/);
   const click = async () => {
     await row(page, "s:s-1").click();
-    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard the edits in config.toml?");
+    await expect(page.getByTestId("confirm-dialog")).toContainText("Discard your text in config.toml?");
   };
   const opens = async () => (await invocations()).filter((c) => c.name === "thread.open" && c.args.thread === "s-1").length;
   await click();
