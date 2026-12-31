@@ -56,11 +56,15 @@ export function addWorkspaceProject(workspaceId: string, projectId: string): Pro
  * workspace.edit --remove-project, by the project's id (an unregistered member too): nothing on disk
  * changes; threads keep their projects. The user's Remove is their yes, so it asks nothing (a thread's
  * or a page's call still asks: the daemon's question). The row goes, and a toast says so with Undo,
- * which adds the project back.
+ * which adds the project back, where new threads start too when they started in it. Its row comes
+ * back in its place by itself: the list is by name.
  */
 export async function removeWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
   const project = useProjectsStore.getState().byId[projectId]?.name ?? projectId;
-  const workspace = useWorkspacesStore.getState().byId[workspaceId]?.name ?? workspaceId;
+  const was = useWorkspacesStore.getState().byId[workspaceId];
+  const workspace = was?.name ?? workspaceId;
+  const undo: Record<string, string> = { "add-project": projectId, workspace: workspaceId };
+  if (was?.defaultPrimary === projectId) undo.primary = projectId;
   const ctx = workspaceContext(workspaceId);
   const res = await runCommandForResult("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, { ctx, inView: true, asked: true });
   if (res === null) return false;
@@ -70,7 +74,7 @@ export async function removeWorkspaceProject(workspaceId: string, projectId: str
     action: {
       label: "Undo",
       onClick: () => {
-        void runCommand("workspace.edit", { "add-project": projectId, workspace: workspaceId }, ctx, { inView: true });
+        void runCommand("workspace.edit", undo, ctx, { inView: true });
       },
     },
   });

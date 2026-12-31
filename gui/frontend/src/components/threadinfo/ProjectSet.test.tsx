@@ -9,7 +9,7 @@ import { ThreadCrumb } from "@/components/thread/ThreadParts";
 import { useThreadsStore } from "@/stores/threads";
 import { card } from "@/test/cardFakes";
 import { daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
-import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, worktree } from "@/test/projectsWorld";
+import { addThreads, addWorkspace, addWorktrees, HOME, status, thread, updateWorkspace, worktree } from "@/test/projectsWorld";
 import { resetCard, selectThread, updateThread } from "@/test/threadInfoWorld";
 import { tooltipText } from "@/test/tooltip";
 import { PlaceGroup } from "./PlaceGroup";
@@ -252,6 +252,33 @@ describe("the card's project set", () => {
       ["repo-sk", false],
       ["repo-cf", false],
     ]);
+  });
+
+  it("Undo puts back what was there: the project, and the workspace the thread followed while its projects are that workspace's", async () => {
+    addWorkspace("login", ["repo-cf", "repo-gp", "repo-sk"], { id: "w-login" });
+    seedMulti(["repo-cf", "repo-gp", "repo-sk"], "repo-gp", "w-login");
+    await renderPlace();
+    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
+    await tick();
+    expect(t().workspaceId).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await tick();
+    expect(invocationsOf("thread.project.add").map((i) => i.args)).toEqual([{ project: "repo-sk" }]);
+    expect(invocationsOf("thread.edit").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ workspace: "w-login" }, ID]]);
+    expect(t().workspaceId).toBe("w-login");
+    act(() => {
+      dismissNotice();
+    });
+
+    // A workspace that changed meanwhile is not followed again: the thread keeps its own set.
+    fireEvent.click(within(runIn(await openProjectMenu(), "repo-sk")).getByTestId("ti-runin-remove"));
+    await tick();
+    updateWorkspace("w-login", (w) => ({ ...w, members: w.members.filter((m) => m.projectId !== "repo-cf") }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await tick();
+    expect(invocationsOf("thread.project.add")).toHaveLength(2);
+    expect(invocationsOf("thread.edit")).toHaveLength(1);
+    expect(t().workspaceId).toBe("");
   });
 
   it("a member whose worktree moved is greyed in Run in with the move in plain words, and still runs there", async () => {
