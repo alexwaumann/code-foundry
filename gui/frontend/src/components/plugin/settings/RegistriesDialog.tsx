@@ -140,12 +140,9 @@ export function RegistriesDialog({ onClose }: { onClose: () => void }) {
           </div>
         </DialogBody>
         {error && <DialogNotice tone="error" data-testid="registry-add-error">{error}</DialogNotice>}
-        <div className="mt-5 flex items-center gap-3">
-          <p className="text-caption">Saved as you change it</p>
-          <DialogButtons className="mt-0 ml-auto">
-            <DialogButton onClick={onClose} data-testid="plugin-registries-close">Close</DialogButton>
-          </DialogButtons>
-        </div>
+        <DialogButtons note="Saved as you change it">
+          <DialogButton onClick={onClose} data-testid="plugin-registries-close">Close</DialogButton>
+        </DialogButtons>
       </DialogContent>
     </Dialog>
   );

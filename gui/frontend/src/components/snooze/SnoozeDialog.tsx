@@ -173,18 +173,13 @@ function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[
           That time has passed: pick a later one.
         </DialogNotice>
       )}
-      {/* The day and time it comes back, at the start of the buttons' row; the row itself holds buttons alone. */}
-      <div className="mt-5 flex items-center gap-3">
-        <span className="min-w-0 truncate text-caption tabular-nums" data-testid="snooze-summary">
-          {untilMs === null ? formatDay(day, now) : `${formatDay(day, now)} at ${formatClock(untilMs)}`}
-        </span>
-        <DialogButtons className="mt-0 ml-auto shrink-0">
-          <DialogButton onClick={closeSnoozeDialog}>Cancel</DialogButton>
-          <DialogButton main disabled={!ready} onClick={submit} data-testid="snooze-submit">
-            Snooze
-          </DialogButton>
-        </DialogButtons>
-      </div>
+      {/* The day and time it comes back. */}
+      <DialogButtons note={untilMs === null ? formatDay(day, now) : `${formatDay(day, now)} at ${formatClock(untilMs)}`}>
+        <DialogButton onClick={closeSnoozeDialog}>Cancel</DialogButton>
+        <DialogButton main disabled={!ready} onClick={submit} data-testid="snooze-submit">
+          Snooze
+        </DialogButton>
+      </DialogButtons>
     </>
   );
 }

@@ -119,6 +119,25 @@ describe("the frame (DialogContent width)", () => {
     );
   }
 
+  it("a note is a muted line at the row's left, before its buttons", () => {
+    render(
+      <Dialog open>
+        <DialogContent width={448} aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>Registries</DialogTitle></DialogHeader>
+          <DialogButtons note="Saved as you change it">
+            <DialogButton main>Close</DialogButton>
+          </DialogButtons>
+        </DialogContent>
+      </Dialog>,
+    );
+    const row = document.querySelector("[data-slot=dialog-buttons]");
+    const note = row?.firstElementChild;
+    expect(note?.getAttribute("data-slot")).toBe("dialog-buttons-note");
+    expect(note?.textContent).toBe("Saved as you change it");
+    expect(note?.className).toContain("text-cf-text-muted");
+    expect(note?.nextElementSibling?.textContent).toBe("Close");
+  });
+
   it("gives the keyboard to its first field when it opens, never a button", () => {
     render(<Form onMain={vi.fn()} />);
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
