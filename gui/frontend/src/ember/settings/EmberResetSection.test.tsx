@@ -73,7 +73,7 @@ describe("Reset Ember", () => {
     expect(rows).toEqual([
       "Memories18", "Requests12", "Tasks24", "Follow-ups6", "Open questions1", "Proposals3", "Messages in your chat39And 2 chats that earlier resets kept. No copy is kept.",
     ]);
-    for (const text of ["Ember forgets everything. This cannot be undone:", "Threads and files are not touched."])
+    for (const text of ["Ember forgets everything, and your chat with Ember is deleted. This cannot be undone:", "Threads and files are not touched."])
       expect(dialog.textContent).toContain(text);
     expect(dialog.textContent).not.toContain("Timers");
     expect(document.activeElement).toBe(input());
@@ -92,6 +92,14 @@ describe("Reset Ember", () => {
     const dialog = await screen.findByRole("dialog", { name: "Reset Ember?" });
     expect(dialog.textContent).toContain("Chats kept by earlier resets1No copy is kept.");
     expect(dialog.textContent).not.toContain("Messages in your chat");
+  });
+
+  it("says in the question that the chat is deleted, also when the list has no row for it", async () => {
+    api.reviewEmberReset.mockResolvedValueOnce({ ...review, requests: 0, followUps: 0, questions: 0, proposals: 0, messages: 0, earlierChats: 0 });
+    open();
+    const dialog = await screen.findByRole("dialog", { name: "Reset Ember?" });
+    expect([...dialog.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Memories18", "Tasks24"]);
+    expect(dialog.textContent).toContain("Ember forgets everything, and your chat with Ember is deleted.");
   });
 
   it("resets on ⌘Enter once the phrase is typed, never on plain Enter, with no × and no icon in a button", async () => {
