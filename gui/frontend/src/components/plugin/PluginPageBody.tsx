@@ -1,5 +1,5 @@
 import { preloadAnswered, preloadFor, takePrimes, type PrimeRead } from "@/components/page/pagePreload";
-import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { bindPageSave } from "@/stores/pageOnSave";
@@ -15,7 +15,6 @@ import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
-import { useWindowDialog } from "./windowDialog";
 import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
 import { opensTab } from "./pageAction";
@@ -58,7 +57,6 @@ import { retitleTab } from "@/shell/host";
 import { tabTitleOf } from "./tabTitle";
 import { BuiltInFailure, type Elsewhere } from "./StateNotice";
 
-const WindowPrompt = lazy(() => import("./WindowPrompt"));
 
 const probeInterval = 3000;
 /** How long a document that another tab left has to come to its new target. One that is still busy
@@ -69,7 +67,7 @@ const enterWait = 500;
 const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:saves", "cf:view:unheld", "cf:view:handedIn", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
 const answers: Readonly<Record<string, "response" | "resource">> = {
-  "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
+  "cf:view:act": "response", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response",
   "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
 
@@ -222,7 +220,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   // The thread the page is of: a pull request's task goes there when it links the pull request.
-  const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, opened);
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
   const [saves, setSaves] = useState<{ port: PageHandle; revision: number }>();
@@ -743,12 +740,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? noCalls : hidden && !background && failed("unavailable", "requests are paused while this tab is hidden"), () => gesture.hold(port.press()))) return;
-    const windowPrompt = msg.type === "cf:view:dialog";
     const backend = msg.type === "cf:view:request";
     const service = msg.type === "cf:view:credentialFetch";
     const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
     const watch = watchEntry in msg && !!listed.current;
-    if (windowPrompt || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || watch) {
+    if (credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || watch) {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const hostRead = watch || msg.type === "cf:view:read";
@@ -773,8 +769,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       let pressed: boolean | undefined;
       const allows = () => (pressed ??= gesture.allows(port.press()));
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      const known = typeof command === "string" && (windowPrompt
-        || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
+      const known = typeof command === "string" && (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command));
       const given = !!args && typeof args === "object" && !Array.isArray(args) ? args : null;
       const handsIn = msg.type === "cf:view:invoke" && command === HANDS_IN;
       const keyed = handsIn && port.keyed();
@@ -876,8 +871,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         let replied: SettledReply | undefined;
         const session = readOnly ? undefined : resources.current?.settleSession();
         const settle = session ? { session, got: (reply: SettledReply | undefined) => { replied = reply; } } : undefined;
-        const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
-          : input?.url
+        const promise: Promise<PageResult<unknown>> = input?.url
           ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
           : credential
           ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
@@ -899,7 +893,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
             if (!readOnly && HOLDS_TEXT.has(command)) pageTextAnswered(tabId, command, given, result);
             const path = result.ok && keyed ? handedIn(result.data) : null;
             if (path !== null) setTyped(now => now?.path === path ? now : { path, held: false });
-            if (result.ok && (windowPrompt || credential)) acts?.agreed();
+            if (result.ok && credential) acts?.agreed();
             if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
               call.done = true;
               // A request to the plugin's backend may have done anything; an action says what it changes.
@@ -1043,7 +1037,6 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           if (missing && missing.length < 20) missing.push(url);
         }}
       />
-      {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" data-page-cover="" />
         : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view" data-page-cover=""><Skeleton className="h-20" /></div>}
     </div>

@@ -287,46 +287,6 @@ export interface PageFetchInit {
   timeout?: number;
   signal?: AbortSignal;
 }
-export interface DialogChoice {
-  id: string;
-  label: string;
-  confirm?: string;
-  hint?: string;
-  placeholder?: string;
-  tone?: "neutral" | "success" | "danger";
-  disabled?: boolean;
-  optionalText?: boolean;
-}
-
-/** A window dialog uses host controls. It never runs plugin code in the shell. */
-export interface WindowDialog {
-  /** Names the dialog among those of the page that keep a draft, so it goes with `draftContext`:
-   * at most 64 letters, digits, dots, dashes and underscores. */
-  id?: string;
-  kind: "confirm" | "compose";
-  title: string;
-  confirm: string;
-  subject?: string;
-  description?: string;
-  note?: string;
-  choices?: readonly DialogChoice[];
-  checkbox?: { label: string; hint?: string; disabled?: boolean };
-  placeholder?: string;
-  /** Keeps unsent text private to this tab, under `id`. A change of context requires acknowledgement. */
-  draftContext?: string;
-  /** Context of a previously submitted value supplied as initial text. */
-  initialContext?: string;
-  markdown?: boolean;
-}
-
-export interface DialogValue { text: string; choice: string; checked: boolean }
-export type DialogResult = PageResult<DialogValue> & { draftSaved?: boolean; discarded?: boolean };
-export interface WindowDialogs {
-  /** Draws it over the window, from a click or a key press, and answers with what the user gave. */
-  open(dialog: WindowDialog, initial?: Partial<DialogValue>, options?: CallOptions): Promise<DialogResult>;
-}
-
-
 export interface TabMenuItem {
   id: string;
   label: string;
@@ -385,8 +345,6 @@ export interface ViewClient {
    * search, from top to bottom. Returns what ends it. With React, `useFind`.
    */
   onFind(element: Element, items: FindItems): () => void;
-  /** Window dialogs are there for installed pages only. */
-  dialogs?: WindowDialogs;
   /** Replace this document's tab actions. Dispose to remove this exact registration. */
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /**

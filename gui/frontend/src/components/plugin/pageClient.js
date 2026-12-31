@@ -182,7 +182,7 @@
     const wrong = common.wrongOptions(options);
     return wrong ? Promise.resolve(wrong) : run();
   }
-  /** @param {"read"|"invoke"|"act"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, pick?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  /** @param {"read"|"invoke"|"act"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, ask?: boolean, pick?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
   function call(type, command, args, signal, { yes, ask, pick, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
@@ -192,8 +192,7 @@
     const connected = () => !!snapshot || (artifact && type === "read");
     const available = () => {
       const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : type === "act" ? snapshot?.actions : snapshot?.commands;
-      return type === "dialog" ? !artifact && !capture
-        : credential ? artifact || !capture
+      return credential ? artifact || !capture
         : !snapshot || allowed?.includes(command);
     };
     // A name that is wrong stays wrong. What needs a page on screen works in another place.
@@ -293,7 +292,7 @@
         // request wait for the watches after that (PageWatches.settled). An action has no limit here:
         // it may wait for the user's answer, which takes as long as they take.
         const ms = type === "credential" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
-        timer = type === "dialog" || type === "invoke" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
+        timer = type === "invoke" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         // What the page does may change what came with the mount: a read changes nothing.
         if (!read && (primed.size || priming.size || primedReads.size)) forgetPrimed();
@@ -794,8 +793,8 @@
   function refusePrefetch(error) {
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
-  // The control that the user's last press or key in the page was on. A window dialog that it
-  // opened gives it the keyboard back as it closes, as a dialog's trigger has it in the app: WebKit
+  // The control that the user's last press or key in the page was on. The app's dialog or picker
+  // that a call with ask or pick opened gives it the keyboard back as it closes, as a dialog's trigger has it in the app: WebKit
   // does not focus a button that is clicked, so the press says which one it was.
   /** @type {HTMLElement | null} */
   let pressedOn = null;
@@ -900,18 +899,6 @@
           if (!at) return;
           dialogWindows.delete(key);
           send("window", { op: "close", key });
-        },
-      }),
-      dialogs: Object.freeze({
-        /** @param {import("../../pagelib/view").WindowDialog} spec @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {import("../../pagelib/view").CallOptions} [options] */
-        open(spec, initial = {}, options) {
-          const { args, failure: wrong } = common.checked("dialogs.open", { spec, initial }, options, limits.invokeArgs);
-          if (wrong) return Promise.resolve(wrong);
-          const opener = pressedOn;
-          return call("dialog", "dialogs.open", args, options?.signal).then((result) => {
-            giveBack(opener);
-            return result;
-          });
         },
       }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
@@ -1027,7 +1014,7 @@
       const { args, failure: wrong } = common.checked(name, given, options, common.invokeArgs(name));
       if (wrong) return Promise.resolve(refused(name, wrong));
       if (options?.ask !== true && options?.pick !== true) return call("invoke", name, args, options?.signal, { yes: options?.yes === true });
-      // With ask or pick the app's dialog or picker has the keyboard while the call waits, and gives it back as for dialogs.open.
+      // With ask or pick the app's dialog or picker has the keyboard while the call waits, and gives it back to what the press was on.
       const opener = pressedOn;
       return call("invoke", name, args, options.signal, { yes: options.yes === true, ask: options.ask === true, pick: options.pick === true }).then((result) => {
         giveBack(opener);

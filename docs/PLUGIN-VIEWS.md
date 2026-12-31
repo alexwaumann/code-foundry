@@ -387,7 +387,8 @@ destructive colour where it destroys; the others are text buttons, with an optio
 or beside the title, no key hints in the text, and no × where there is a button row. A second question comes in the same dialog,
 with Back (`DialogStep`). The colours are the user's theme's; a question that something else asked is drawn in the default theme
 only where the theme in effect would make it unreadable. Nobody is named as the one who asks. The app's own dialogs use the frame
-first. Today's `confirm` and `compose` dialogs of `cfView` go once the built-in views have moved off them.
+first. The `confirm` and `compose` dialogs that `cfView.dialogs` drew are gone: a question is `dialog.show`, a form a dialog of the
+plugin's own.
 
 ## 8. Artifacts and names
 

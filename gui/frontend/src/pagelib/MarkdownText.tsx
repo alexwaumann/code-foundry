@@ -5,7 +5,7 @@ import { markdownBody } from "./parts";
 const { Body } = markdownBody;
 
 /**
- * Markdown without a page around it, for the app's own use too (WindowPrompt): nothing here may
+ * Markdown without a page around it, for the app's own use too (a plugin's question in ConfirmDialog): nothing here may
  * import the page's client, which throws where there is none. `Markdown` gives it the `folder`.
  */
 export function MarkdownText(props: BodyProps) {

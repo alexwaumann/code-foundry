@@ -66,7 +66,7 @@ var (
 	truthBefore = regexp.MustCompile(`(?:\b(?:if|while)\s*\(|!|&&|\|\||\bBoolean\()\s*\(*\s*$`)
 	truthAfter  = regexp.MustCompile(`^\s*(?:\?[^.?]|&&|\|\|)`)
 	namedBefore = regexp.MustCompile(`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$`)
-	goneCall    = regexp.MustCompile(`\bcredentials\??\.connect\(|\bdialogs\??\.register\(|\b(?:cfView|view)\.open\(|[^{\w]cf\.version\b|\b(?:useThreads?|parsePatch|readPullRequestDiff|readPullRequestFile|phraseAtCaret)\(|["'` + "`" + `]open-(?:thread|terminal)["'` + "`" + `]`)
+	goneCall    = regexp.MustCompile(`\bcredentials\??\.connect\(|\bdialogs\??\.(?:register|open)\(|\b(?:cfView|view)\.open\(|[^{\w]cf\.version\b|\b(?:useThreads?|parsePatch|readPullRequestDiff|readPullRequestFile|phraseAtCaret)\(|["'` + "`" + `]open-(?:thread|terminal)["'` + "`" + `]`)
 )
 
 // alwaysTrue finds the results that a page's code takes for a yes or no, each with its line.
@@ -138,8 +138,9 @@ func TestOldPageCallsChecker(t *testing.T) {
 		{`if (!(await act("retry")).ok) fail()`, nil},
 		{`await cfView.remember({ sort }); if (sort) draw()`, nil},
 		{`dialogs.register("x", spec); credentials?.connect(key, origin)`, []string{"1: dialogs.register is gone (earlier-pages.md)", "1: credentials?.connect is gone (earlier-pages.md)"}},
+		{`dialogs.open(spec)`, []string{"1: dialogs.open is gone (earlier-pages.md)"}},
 		{`cfView.open("thread"); actions.includes("open-terminal")`, []string{"1: cfView.open is gone (earlier-pages.md)", "1: open-terminal is gone (earlier-pages.md)"}},
-		{`dialogs.open(spec); window.open(url)`, nil},
+		{`window.open(url)`, nil},
 	} {
 		if got := append(alwaysTrue(tt.text), goneCalls(tt.text)...); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: got %q, want %q", tt.text, got, tt.want)

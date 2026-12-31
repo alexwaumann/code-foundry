@@ -1,4 +1,3 @@
-import type { DialogDraft } from "./windowDialog";
 import { pagePreferences, type PagePreferencesView } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
 import { errorMessage } from "@/api/stream";
@@ -13,7 +12,6 @@ interface TabState {
   /** The app's side of the tab shows in place of the page: its details, or the app's own view. */
   other?: boolean;
   draft?: unknown;
-  dialogs?: Map<string, DialogDraft>;
   scroll?: { x: number; y: number };
 }
 

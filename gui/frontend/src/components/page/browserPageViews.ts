@@ -40,11 +40,10 @@ const GESTURE_MS = 2000;
 /** The key press that a chord the page posts may come within, to run as the user's (pageview_darwin.m). */
 const CHORD_MS = 1000;
 /** The message types that come with the input they followed, and how long a message may be (pageHost.js). */
-const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dialog", "cf:chord",
+const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:chord",
   "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
 function messageLimit(type: string): number {
   if (type === "cf:view:invoke") return 6 * 1024 * 1024 + 16 * 1024;
-  if (type === "cf:view:dialog") return 400 * 1024;
   if (type === "cf:view:draft") return 808 * 1024;
   if (type === "cf:view:fetch") return 8 * 1024 * 1024;
   return 16 * 1024;
