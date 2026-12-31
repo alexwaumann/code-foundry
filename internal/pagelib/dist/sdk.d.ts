@@ -409,6 +409,12 @@ declare module "@cf/ui" {
   function focusFirstField(root: HTMLElement): void;
   /** The frame's keys (DialogContent `width`): ⌘Enter presses the main button that shows, plain Enter nothing. */
   function frameKeys(e: React.KeyboardEvent<HTMLElement>): void;
+  /**
+   * Whether a key is the frame's to handle: one nothing inside took, and also ⌘Enter on a radio (an
+   * action's icon tiles). Radix's radio items take every Enter's default, as the pattern has Enter do
+   * nothing there, so the frame would not see the main button's chord: it is the frame's all the same.
+   */
+  function frameTakes(e: React.KeyboardEvent<HTMLElement>): boolean;
   /** Why a page's dialog closes: the user's Escape, a press outside, its Close; or it went (its page left the screen). */
   export type DialogCloseReason = "escape" | "outside" | "close" | "gone";
   /** A page's dialog (components/ui/page-dialog.tsx) to its content (pagelib/dialog.tsx): whether it is open, and the way to ask. */

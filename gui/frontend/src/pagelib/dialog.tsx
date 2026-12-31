@@ -29,7 +29,7 @@
  */
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArmedContext, DialogRootContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, newDialogFrame, type DialogCloseReason } from "@/lib/dialogFrame";
+import { ArmedContext, DialogRootContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame, type DialogCloseReason } from "@/lib/dialogFrame";
 import { PortalContainerContext } from "@/lib/portalContainer";
 import { useArmed } from "@/lib/useArmed";
 import { cn } from "@/lib/utils";
@@ -220,7 +220,7 @@ export function DialogContent({ width = 448, height, className, children }: {
             data-width={width}
             // Typing in it shows that the user sees it: its main button takes a press from then on.
             onInput={() => { setTypedIn(target); }}
-            onKeyDown={(e) => { if (!e.defaultPrevented) frameKeys(e); }}
+            onKeyDown={(e) => { if (frameTakes(e)) frameKeys(e); }}
             className={cn(
               "fixed top-[14vh] left-1/2 max-h-[calc(86vh-32px)] w-full -translate-x-1/2 overflow-auto overscroll-contain rounded-pane border bg-cf-surface-overlay p-5 text-cf-text shadow-2xl outline-none",
               className,

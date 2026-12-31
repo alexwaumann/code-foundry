@@ -3,7 +3,7 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { buttonVariants } from "@/components/ui/button"
 import { DialogOpenContext } from "@/lib/dialogDrawn"
-import { ArmedContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, newDialogFrame } from "@/lib/dialogFrame"
+import { ArmedContext, dialogStepBack, focusFirstField, FrameContext, frameKeys, frameTakes, newDialogFrame } from "@/lib/dialogFrame"
 import { useArmed } from "@/lib/useArmed"
 import { cn } from "@/lib/utils"
 
@@ -186,7 +186,7 @@ function DialogContent(live: DialogContentProps) {
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e)
-          if (framed && !e.defaultPrevented) frameKeys(e)
+          if (framed && frameTakes(e)) frameKeys(e)
         }}
         ref={setContent}
         {...props}
