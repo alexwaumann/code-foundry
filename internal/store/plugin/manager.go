@@ -429,7 +429,8 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 	if e.bundle != nil && m.isBuiltIn(e.name) {
 		p.BuiltIn = maps.Clone(m.builtIn[e.name])
 	} else if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
-		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)), len(e.skills))
+		q := consentOf(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)), len(e.skills))
+		p.NeedsConsent, p.Consent, p.ConsentParts = true, q.Text(), q
 	}
 	p.Skills = m.skillsLocked(e)
 	p.Issues = slices.Clone(e.warnings)
@@ -772,9 +773,10 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	}
 	asks := r.ConsentedAt.IsZero()
 	if asks {
-		text := ConsentText(mf, r.Origin, len(e.skills))
+		q := consentOf(mf, r.Origin, len(e.skills))
+		text := q.Text()
 		if !consent {
-			return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: text}, nil
+			return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: text, ConsentParts: q}, nil
 		}
 		if shown != "" && command.ConfirmDigest(text) != shown {
 			return EnableResult{}, errConsentChanged(name)
@@ -963,10 +965,11 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 	needs := took != nil || r.ConsentedAt.IsZero()
 	probe := found{dir: real, manifest: mf}
 	readSkills(&probe)
-	text := ConsentText(mf, origin, len(probe.skills))
+	q := consentOf(mf, origin, len(probe.skills))
 	if took != nil {
-		text += takeoverConsent(name, took)
+		q.Takeover = takeoverConsent(name, took)
 	}
+	text := q.Text()
 	if dryRun || (needs && !consent) {
 		p := Plugin{Name: name, Dir: real, Dev: true, DevPath: real, Manifest: mf, Issues: append(slices.Clone(warnings), probe.skillIssues...), State: StateDisabled, NeedsConsent: needs}
 		for _, s := range probe.skills {
@@ -978,7 +981,7 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 		// Whether it watches once it is on, and what it builds with then: the row stays over a
 		// link to another folder. plugin.install's question of a folder shows a sandboxed thread the build.
 		p.DevWatch, p.DevBuild.Command = r.DevWatch, devConfig(real, r.DevBuild, mf).build
-		return EnableResult{Plugin: p, NeedsConsent: needs, Consent: text}, nil
+		return EnableResult{Plugin: p, NeedsConsent: needs, Consent: text, ConsentParts: q}, nil
 	}
 	if needs && shown != "" && command.ConfirmDigest(text) != shown {
 		return EnableResult{}, errConsentChanged(name)

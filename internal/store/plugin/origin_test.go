@@ -181,6 +181,9 @@ func TestTakeoverByADevLink(t *testing.T) {
 		!strings.Contains(res.Consent, "1 secret(s)") {
 		t.Fatalf("forced dry run = %+v, %v", res, err)
 	}
+	if q := res.ConsentParts; q.Text() != res.Consent || !strings.HasPrefix(q.Takeover, "It replaces the plugin hello from the folder") {
+		t.Fatalf("forced dry run's parts = %+v", q)
+	}
 	if v, ok, _ := g.secrets.Get(ctx, "hello", "word"); !ok || v != "swordfish" {
 		t.Fatal("the dry run deleted the secret")
 	}

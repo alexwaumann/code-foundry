@@ -146,6 +146,8 @@ type Plugin struct {
 	// no update, rescan or manifest change asks again.
 	NeedsConsent bool
 	Consent      string
+	// ConsentParts is Consent in parts.
+	ConsentParts Consent
 	State        State
 	// NeedsUpdate is what has to be updated before an incompatible plugin runs; LastError
 	// says it in words.
@@ -221,8 +223,9 @@ func (*Snapshot) isPluginEvent() {}
 type EnableResult struct {
 	Plugin       Plugin
 	NeedsConsent bool
-	// Consent is the text the user consents to (ConsentText).
-	Consent string
+	// Consent is the text the user consents to (ConsentText), ConsentParts its parts.
+	Consent      string
+	ConsentParts Consent
 	// RemovedThreads (Dev with force) are the ids of the threads of the plugin the link
 	// took the name from.
 	RemovedThreads []string
@@ -289,26 +292,62 @@ type Store interface {
 	Environments(name string) ([]Environment, error)
 }
 
-// ConsentText is the one question a plugin is added with: what it is, where it comes from
-// (origin, as in the plugins row; "" when not known), that it can read the user's files
-// and, for an executable, that it runs programs as the user, and how many skills it teaches
-// the user's agents. Installing it is trusting it: from then on it may use the
-// whole plugin API, so there is nothing more to list.
-func ConsentText(m pluginsdk.Manifest, origin string, skills int) string {
-	from := ""
+// Consent is the one question a plugin is added with, in parts: what it is, where it comes
+// from, that it can read the user's files and, for an executable, the program it runs as the
+// user, and how many skills it teaches the user's agents. Installing it is trusting it: from
+// then on it may use the whole plugin API, so there is nothing more to list. Text words it, for
+// the CLI and a thread's card; a window lays out the parts. A yes binds to the words.
+type Consent struct {
+	// Name is what the plugin's author calls it (its display name, else its name).
+	Name, Version string
+	// Source says where its package comes from (originWords); "" when not known.
+	Source string
+	// Program is what it runs as the user (its manifest's exec); nil for a plugin with pages only.
+	Program []string
+	// Skills is how many skills it teaches the user's agents.
+	Skills int
+	// Takeover is what enabling it also deletes when it takes the name of a plugin from another
+	// source (takeoverConsent); "" when it takes none.
+	Takeover string
+}
+
+// consentOf is the question that adds the plugin of manifest m from origin ("" when not
+// known), which teaches skills skills.
+func consentOf(m pluginsdk.Manifest, origin string, skills int) Consent {
+	c := Consent{Name: displayName(m), Version: m.Version, Skills: skills}
 	if origin != "" {
-		from = "comes from " + originWords(origin) + ". It "
+		c.Source = originWords(origin)
 	}
-	what := fmt.Sprintf("can read your files and runs programs as you (%s).", strings.Join(m.Exec, " "))
-	if frontendOnly(m) {
-		what = "adds pages that can read your files and use Code Foundry for you. It runs no program of its own."
+	if !frontendOnly(m) {
+		c.Program = append([]string{}, m.Exec...)
 	}
-	text := fmt.Sprintf("Enable %s %s? It %s%s", displayName(m), m.Version, from, what)
+	return c
+}
+
+// ConsentText words the question that adds the plugin of manifest m (consentOf).
+func ConsentText(m pluginsdk.Manifest, origin string, skills int) string {
+	return consentOf(m, origin, skills).Text()
+}
+
+// Text is the question in words.
+func (c Consent) Text() string {
+	from := ""
+	if c.Source != "" {
+		from = "comes from " + c.Source + ". It "
+	}
+	what := "adds pages that can read your files and use Code Foundry for you. It runs no program of its own."
+	if c.Program != nil {
+		what = fmt.Sprintf("can read your files and runs programs as you (%s).", strings.Join(c.Program, " "))
+	}
+	text := fmt.Sprintf("Enable %s %s? It %s%s", c.Name, c.Version, from, what)
 	switch {
-	case skills == 1:
+	case c.Skills == 1:
 		text += " It also teaches your agents 1 skill."
-	case skills > 1:
-		text += fmt.Sprintf(" It also teaches your agents %d skills.", skills)
+	case c.Skills > 1:
+		text += fmt.Sprintf(" It also teaches your agents %d skills.", c.Skills)
+	}
+	if c.Takeover != "" {
+		text += "\n" + c.Takeover
 	}
 	return text
 }

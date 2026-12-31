@@ -383,7 +383,10 @@ var records = map[string]record{
 		without: map[string]string{"baseDir": "the paths are absolute", "thumbnail": "only cards from before v1.0.0 have one"},
 	},
 	"ThemeItem": {resource: "thread.read", at: "items.theme", as: map[string]string{"theme": "id"}},
-	"Plugin":    {resource: "plugin.list", at: "items", as: map[string]string{"lastError": "error"}},
+	"Plugin": {
+		resource: "plugin.list", at: "items", as: map[string]string{"lastError": "error"},
+		without: map[string]string{"consent": "consentText in parts, for the window's consent dialog: consentText has the same words"},
+	},
 	"PluginSurface": {
 		resource: "plugin.list", at: "items.surfaces",
 		without: map[string]string{

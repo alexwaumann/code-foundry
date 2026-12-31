@@ -525,7 +525,7 @@ function rpcError(err: unknown, command = ""): ConnectError {
   if (err instanceof ConnectError) return err;
   if (err instanceof ConfirmNeeded) {
     return new ConnectError(err.message, Code.FailedPrecondition, undefined, [
-      { desc: ConfirmationRequiredSchema, value: { command: err.command, title: err.title, message: err.message, detail: err.detail, confirmLabel: err.confirmLabel, args: err.args, tone: err.tone, bind: err.bind, declined: err.declined } },
+      { desc: ConfirmationRequiredSchema, value: { command: err.command, title: err.title, message: err.message, detail: err.detail, confirmLabel: err.confirmLabel, args: err.args, tone: err.tone, bind: err.bind, declined: err.declined, ...(err.consent && { consent: err.consent }) } },
     ]);
   }
   if (err instanceof SettingsValidation) {

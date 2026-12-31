@@ -119,13 +119,33 @@ export function originWords(origin: string): string {
   return origin;
 }
 
+/** plugin.Consent: the consent question in parts (PluginConsent's fields). */
+export interface ConsentParts {
+  name: string;
+  version: string;
+  source: string;
+  /** Empty for a plugin with pages only. */
+  program: string[];
+  skills: number;
+  takeover: string;
+}
+
+/** plugin.consentOf. */
+export function consentParts(m: Manifest, origin: string): ConsentParts {
+  return { name: displayName(m), version: m.version, source: origin ? originWords(origin) : "", program: [...m.exec], skills: m.skillList?.length ?? 0, takeover: "" };
+}
+
+/** plugin.Consent.Text: the question in words. */
+export function consentWords(c: ConsentParts): string {
+  const from = c.source ? `comes from ${c.source}. It ` : "";
+  const what = c.program.length === 0 ? "adds pages that can read your files and use Code Foundry for you. It runs no program of its own." : `can read your files and runs programs as you (${c.program.join(" ")}).`;
+  const skills = c.skills === 1 ? " It also teaches your agents 1 skill." : c.skills > 1 ? ` It also teaches your agents ${String(c.skills)} skills.` : "";
+  return `Enable ${c.name} ${c.version}? It ${from}${what}${skills}${c.takeover ? `\n${c.takeover}` : ""}`;
+}
+
 /** plugin.ConsentText. */
 export function consentText(m: Manifest, origin: string): string {
-  const from = origin ? `comes from ${originWords(origin)}. It ` : "";
-  const what = m.exec.length === 0 ? "adds pages that can read your files and use Code Foundry for you. It runs no program of its own." : `can read your files and runs programs as you (${m.exec.join(" ")}).`;
-  const n = m.skillList?.length ?? 0;
-  const skills = n === 1 ? " It also teaches your agents 1 skill." : n > 1 ? ` It also teaches your agents ${String(n)} skills.` : "";
-  return `Enable ${displayName(m)} ${m.version}? It ${from}${what}${skills}`;
+  return consentWords(consentParts(m, origin));
 }
 
 const PLAIN_WORD = /^[A-Za-z0-9._/#:=@%+,-]+$/;

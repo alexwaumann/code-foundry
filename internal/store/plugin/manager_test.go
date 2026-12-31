@@ -193,6 +193,11 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		!strings.HasPrefix(res.Consent, "Enable Test hello 0.1.0? It comes from a package put in ") || !strings.HasSuffix(res.Consent, " by hand. It can read your files and runs programs as you (bin/plugin).") {
 		t.Fatalf("enable without consent: %+v, %v", res, err)
 	}
+	// The parts word the text, for a window that lays them out.
+	if q := res.ConsentParts; q.Text() != res.Consent || p.ConsentParts.Text() != p.Consent || q.Name != "Test hello" || q.Version != "0.1.0" ||
+		!slices.Equal(q.Program, []string{"bin/plugin"}) || !strings.HasPrefix(q.Source, "a package put in ") {
+		t.Fatalf("consent parts %+v, of the plugin %+v", q, p.ConsentParts)
+	}
 	if p, _ := m.Snapshot().Plugin("hello"); p.Enabled {
 		t.Fatal("enabled without consent")
 	}

@@ -63,7 +63,9 @@ import { newer } from "./pluginValidate";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
 import { frontendOnly, PagePreferences, pageView, placeTarget, targetKinds, type PageContext, type TargetDeps } from "./pluginPages";
 import {
+  consentParts,
   consentText,
+  consentWords,
   devFolder,
   displayName,
   HELLO_DEV_PATH,
@@ -72,6 +74,7 @@ import {
   originWords,
   skillName,
   wakeSubscribeLine,
+  type ConsentParts,
   type Manifest,
   type ManifestSurface,
 } from "./pluginManifests";
@@ -735,6 +738,7 @@ export class MockPlugins {
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
       needsConsent: !p.loadErr && this.needs(p),
       consentText: !p.loadErr && this.needs(p) ? consentText(m, row?.origin || this.currentOrigin(p)) : "",
+      ...(!p.loadErr && this.needs(p) ? { consent: consentParts(m, row?.origin || this.currentOrigin(p)) } : {}),
       backgroundTabs: p.enabled && frontendOnly(m) && m.background === true,
       builtIn: Object.keys(builtInOf(p.name)).length > 0,
       pid: p.pid,
@@ -1605,7 +1609,7 @@ export class MockPlugins {
   dev(
     dir: string,
     o: { consent: boolean; dryRun: boolean; force: boolean; shown?: string; watch?: boolean; build?: string },
-  ): { plugin: PluginInit; needsConsent?: boolean; consentText?: string; removedThreadIds?: string[] } {
+  ): { plugin: PluginInit; needsConsent?: boolean; consentText?: string; consent?: ConsentParts; removedThreadIds?: string[] } {
     if (!dir.startsWith("/")) throw invalid(`${q(dir)} is not an absolute path`);
     const { real, m, warnings } = this.devManifest(dir);
     const name = m.name;
@@ -1615,12 +1619,13 @@ export class MockPlugins {
     const took = this.checkOrigin(name, origin, o.force);
     const row = this.rows.get(name);
     const needs = took !== null || !row?.consentedAt;
-    let text = consentText(m, origin);
+    const parts = consentParts(m, origin);
     if (took) {
       const what = took.what.length > 0 ? `deletes ${andList(took.what)}` : "";
       const threads = took.threads > 0 ? `removes ${threadsWords(took.threads)}` : "";
-      text += `\nIt replaces the plugin ${name} from ${originWords(took.from)}: it ${[what, threads].filter(Boolean).join(" and ")}.`;
+      parts.takeover = `It replaces the plugin ${name} from ${originWords(took.from)}: it ${[what, threads].filter(Boolean).join(" and ")}.`;
     }
+    const text = consentWords(parts);
     if (o.dryRun || (needs && !o.consent)) {
       const shown = cur ? this.msg(cur) : undefined;
       return {
@@ -1631,6 +1636,7 @@ export class MockPlugins {
         },
         needsConsent: needs,
         consentText: text,
+        consent: parts,
       };
     }
     if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: it changed since you were asked; review it again`);

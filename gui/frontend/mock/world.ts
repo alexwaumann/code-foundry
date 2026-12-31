@@ -109,6 +109,7 @@ import { MockPages } from "./pages";
 import { fetchOp, gitOpResult } from "./areas/projectGitOps";
 import { branchLinksFor } from "./branchLinks";
 import { createHints, type SetThread } from "./projectSets";
+import type { ConsentParts } from "./pluginManifests";
 
 type TerminalInit = MessageInitShape<typeof TerminalSchema>;
 type AttachEventInit = MessageInitShape<typeof AttachEventSchema>;
@@ -617,6 +618,8 @@ export class ConfirmNeeded extends Error {
     readonly declined?: { message: string; resultJson: string; exitCode?: number; warnings?: string[] },
     /** ConfirmationRequired.detail: the text under the question (the message), "" for none. */
     readonly detail = "",
+    /** ConfirmationRequired.consent: a plugin's consent in parts, when they word the message. */
+    readonly consent?: ConsentParts,
   ) {
     super(message);
   }
@@ -635,7 +638,7 @@ function questionOf(q: string | readonly [question: string, detail: string]): [s
 /** Registry.sealQuestion: the question with what its answer carries back sealed. */
 function sealQuestion(q: ConfirmNeeded, declared: DeclaredCommand | undefined): ConfirmNeeded {
   const bind = Object.fromEntries(Object.entries(q.bind).map(([arg, v]) => [arg, declared?.args?.[arg]?.internal === "question" ? sealed(q.command, arg, v) : v]));
-  return new ConfirmNeeded(q.command, q.title, q.message, q.confirmLabel, q.args, q.tone, bind, q.declined, q.detail);
+  return new ConfirmNeeded(q.command, q.title, q.message, q.confirmLabel, q.args, q.tone, bind, q.declined, q.detail, q.consent);
 }
 
 // In its own module so mock/thread.ts can throw it without importing the world.
@@ -6770,7 +6773,8 @@ export class World {
       const text = detail ? `${message}\n${detail}` : message;
       const bind: Record<string, string> = {};
       if (decl?.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, text) : confirmDigest(text);
-      return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind, undefined, detail);
+      const consent = computed.has("consentParts") ? cmd.consentParts?.(call, values, message) : undefined;
+      return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind, undefined, detail, consent);
     };
     if (ask) return openDialog(this, name, call, args.values);
     if (decl?.speaksForUser && decl.confirm) {

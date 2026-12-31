@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -101,6 +102,38 @@ func TestCommandInvokeSecondStage(t *testing.T) {
 		}
 	}
 	if got == nil || got.GetArgs()["force"] != "true" || got.GetDeclined().GetMessage() != "kept 1" || got.GetDeclined().GetResultJson() != `{"kept":1}` {
+		t.Fatalf("detail = %v", got)
+	}
+}
+
+// A plugin's consent reaches the window in parts beside its words.
+func TestCommandInvokeConsentParts(t *testing.T) {
+	parts := &v1.PluginConsent{Name: "Hello", Version: "0.1.0", Source: "the folder /src/hello", Program: []string{"bin/hello"}, Skills: 2}
+	r := command.NewRegistry()
+	if err := r.Register(command.Command{
+		Name: "x.enable", Title: "Enable", Category: "X",
+		Confirm: "Enable Hello 0.1.0?", ConfirmLabel: "Enable", Consent: true,
+		ConsentParts: func(context.Context, command.Context, command.Args, string) *v1.PluginConsent { return parts },
+		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+			return command.Result{Message: "enabled"}, nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := NewCommand(r).Invoke(context.Background(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "x.enable", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeFailedPrecondition {
+		t.Fatalf("err = %v, want FailedPrecondition", err)
+	}
+	var got *v1.ConfirmationRequired
+	for _, d := range ce.Details() {
+		if m, derr := d.Value(); derr == nil {
+			if cr, ok := m.(*v1.ConfirmationRequired); ok {
+				got = cr
+			}
+		}
+	}
+	if got == nil || got.GetMessage() != "Enable Hello 0.1.0?" || !proto.Equal(got.GetConsent(), parts) {
 		t.Fatalf("detail = %v", got)
 	}
 }

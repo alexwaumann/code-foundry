@@ -6,7 +6,7 @@
  * dialog and the app's own dialogs (registerOwnDialog).
  */
 import { create } from "zustand";
-import type { ConfirmTone } from "@/api/command";
+import type { ConfirmTone, PluginConsentView } from "@/api/command";
 
 /** A question's look: the daemon's tones ("neutral" for a change that loses nothing). */
 export type ConfirmLookTone = ConfirmTone | "neutral";
@@ -31,6 +31,8 @@ export interface ConfirmRequest {
   tone?: ConfirmLookTone;
   /** Centered in the window instead of near the top (questions about the content under it). */
   centered?: boolean;
+  /** A plugin's consent in parts (ConfirmationRequired.consent), for the consent dialog. */
+  consent?: PluginConsentView;
   /** The command being confirmed and its args, when a command asks (runCommand). */
   command?: string;
   args?: Readonly<Record<string, string>>;

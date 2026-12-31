@@ -132,6 +132,8 @@ message Plugin {
   // The text the user consents to: what is added, where it comes from, and whether it
   // runs programs. Set only with needs_consent.
   string consent_text = 17;
+  // consent_text in parts, for a window that lays it out. Set only with needs_consent.
+  PluginConsent consent = 41;
   int32 pid = 18;
   google.protobuf.Timestamp started_at = 19;
   google.protobuf.Timestamp next_restart_at = 20;

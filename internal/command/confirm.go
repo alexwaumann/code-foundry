@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // ErrNeedsConfirmation is wrapped by *ConfirmError. internal/api maps it to
@@ -44,6 +46,9 @@ type ConfirmError struct {
 	// carry, binding the yes to what was shown (Command.BindConfirm). Unlike Args they are
 	// not a second stage: clients still use the command's own presenter.
 	Bind map[string]string
+	// Consent is a plugin's consent question in parts when they word Message
+	// (Command.ConsentParts); nil otherwise.
+	Consent *v1.PluginConsent
 }
 
 // ConfirmDigest is the digest of a confirmation message that Command.BindConfirm

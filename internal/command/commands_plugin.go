@@ -40,7 +40,9 @@ type DevPluginParams struct {
 type DevPluginResult struct {
 	Plugin       *v1.Plugin
 	NeedsConsent bool
-	ConsentText  string
+	// ConsentText is the question the user consents to, Consent its parts.
+	ConsentText string
+	Consent     *v1.PluginConsent
 	// Force took the name from a plugin of another source: the ids of its threads, removed.
 	RemovedThreadIDs []string
 }
@@ -170,6 +172,12 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					return p.GetConsentText(), ""
 				}
 				return "", ""
+			},
+			ConsentParts: func(ctx context.Context, _ Context, a Args, message string) *v1.PluginConsent {
+				if p, ok := pluginByName(ctx, b, a.String("plugin")); ok && p.GetConsentText() == message {
+					return p.GetConsent()
+				}
+				return nil
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("plugin")

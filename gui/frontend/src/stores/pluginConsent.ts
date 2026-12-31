@@ -6,11 +6,14 @@
  * generic one: registered here as their confirm presenter.
  */
 import { create } from "zustand";
+import type { PluginConsentView } from "@/api/command";
 import { registerConfirmPresenter, registerOwnDialog, requestConfirm, type ConfirmRequest } from "./confirm";
 
 export interface ConsentRequest {
-  /** The daemon's consent text (plugin.ConsentText). */
+  /** The daemon's consent text (plugin.ConsentText), shown whole when the parts did not come. */
   text: string;
+  /** The text in parts, as the daemon sends them beside it. */
+  consent?: PluginConsentView;
   caller?: string;
 }
 
@@ -36,7 +39,7 @@ export function answerConsent(yes: boolean): void {
 }
 
 function present(req: ConfirmRequest): Promise<boolean> {
-  return requestConsent({ text: req.message, ...(req.caller ? { caller: req.caller } : {}) });
+  return requestConsent({ text: req.message, ...(req.consent ? { consent: req.consent } : {}), ...(req.caller ? { caller: req.caller } : {}) });
 }
 
 registerConfirmPresenter("plugin.enable", present);

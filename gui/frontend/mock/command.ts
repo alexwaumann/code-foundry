@@ -8,6 +8,7 @@ import { daemonCommand, declaredCommand, enumFollowsState, titleFollowsState, ty
 import type { InvokeOut } from "./gitops";
 import type { CallContext } from "./invoke";
 import type { MockAsk } from "./requests";
+import type { ConsentParts } from "./pluginManifests";
 
 export interface ArgDef {
   name: string;
@@ -84,6 +85,8 @@ export interface CmdDef {
    * question the daemon's Run raises) it makes the command ask, with these words.
    */
   confirm?: (ctx: UiContext | undefined, args: Record<string, string>) => string | readonly [question: string, detail: string];
+  /** Command.ConsentParts: the consent asked (message) in parts, undefined when they do not word it. */
+  consentParts?: (ctx: UiContext | undefined, args: Record<string, string>, message: string) => ConsentParts | undefined;
   /** Command.ConfirmIf: whether this call needs the confirmation at all; unset, always. */
   confirmIf?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
   /**
@@ -210,7 +213,7 @@ export interface CommandEntry {
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
-export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
+export interface VerbBehaviour extends Pick<CmdDef, "dynamicTitle" | "whyUnavailable" | "confirm" | "consentParts" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
   /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */

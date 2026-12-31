@@ -350,6 +350,28 @@ message ConfirmationRequired {
   // deleted. This cannot be undone."), "" for none. A blank line starts a paragraph, and
   // lines that start with "- " are a list.
   string detail = 9;
+  // Set on a plugin's consent (plugin.enable, plugin.install of a folder that it runs) when
+  // these parts word message: the window lays them out. Unset, it shows message whole.
+  PluginConsent consent = 10;
+}
+
+// PluginConsent is the question a plugin is added with, in parts. The consent text words
+// them, for the CLI and a thread's card, and a yes binds to those words.
+message PluginConsent {
+  // What the plugin's author calls it (its display name, else its name), and its version.
+  string name = 1;
+  string version = 2;
+  // Where its package comes from: "the registry https://…", "the folder ~/src/x". Empty
+  // when that is not known.
+  string source = 3;
+  // What it runs as the user: its manifest's exec. Empty for a plugin with pages only,
+  // which runs no program of its own.
+  repeated string program = 4;
+  // How many skills it teaches the user's agents.
+  int32 skills = 5;
+  // What enabling it also deletes, when it takes the name of a plugin from another source,
+  // in words. Empty when it takes none.
+  string takeover = 6;
 }
 
 // CommandFailed is the error detail of an Invoke whose command could not do what it was

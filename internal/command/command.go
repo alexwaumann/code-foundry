@@ -159,6 +159,10 @@ type Command struct {
 	// conversations …"; a detail of "" has none). It sees the effective context and
 	// validated args.
 	DynamicConfirm func(ctx context.Context, uctx Context, args Args) (question, detail string)
+	// ConsentParts, when set with Consent, is the question asked (message) in parts, for a
+	// window that lays it out (ConfirmError.Consent): nil when they do not word message, which
+	// the window then shows whole.
+	ConsentParts func(ctx context.Context, uctx Context, args Args, message string) *v1.PluginConsent
 	// ConfirmLabel, when set with Confirm, is the GUI confirm button's words ("Forget
 	// all"), in sentence case; empty, the GUI uses the title without a "Category: "
 	// prefix. Every built-in command with Confirm sets it (TestConfirmingCommandsHaveLabels).
@@ -563,6 +567,9 @@ func (c *Command) validate() error {
 	}
 	if c.Consent && c.Confirm == "" {
 		return invalid("Consent without Confirm")
+	}
+	if c.ConsentParts != nil && !c.Consent {
+		return invalid("ConsentParts without Consent")
 	}
 	if c.ConfirmLabel != "" && c.Confirm == "" {
 		return invalid("ConfirmLabel without Confirm")

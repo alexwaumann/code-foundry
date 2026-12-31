@@ -54,6 +54,7 @@ import {
 } from "../pluginFormat";
 import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk, updatesOn } from "../pluginAsks";
 import type { MockPage } from "../plugins";
+import type { ConsentParts } from "../pluginManifests";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -391,6 +392,10 @@ export const commands: AreaCommands = (world) => {
       // What the user is asked is the consent, which only turning on needs.
       confirmIf: (_ctx, a) => a.enabled !== "false" && (plugins.pluginMsg(a.plugin ?? "")?.needsConsent ?? false),
       confirm: (_ctx, a) => (a.enabled !== "false" ? plugins.pluginMsg(a.plugin ?? "")?.consentText ?? "" : ""),
+      consentParts: (_ctx, a, message) => {
+        const p = plugins.pluginMsg(a.plugin ?? "");
+        return p?.consentText === message ? (p.consent as ConsentParts | undefined) : undefined;
+      },
       run: (_ctx, a) => {
         const name = a.plugin ?? "";
         if (a.enabled === "false") {
@@ -496,6 +501,15 @@ export const commands: AreaCommands = (world) => {
           return plugins.dev(folderPath(a.ref ?? ""), { consent: false, dryRun: true, force: yes(a, "force") }).consentText ?? "";
         } catch {
           return "";
+        }
+      },
+      consentParts: (_ctx, a, message) => {
+        if (!runsFolder(a)) return undefined; // a registry's plugin is asked in the generic dialog
+        try {
+          const dry = plugins.dev(folderPath(a.ref ?? ""), { consent: false, dryRun: true, force: yes(a, "force") });
+          return dry.consentText === message ? dry.consent : undefined;
+        } catch {
+          return undefined;
         }
       },
       run: async (_ctx, a) => {
