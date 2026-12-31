@@ -145,3 +145,44 @@ func TestAskClosedAfterARefusal(t *testing.T) {
 		t.Fatalf("err = %v, want declined with the refusal", err)
 	}
 }
+
+// A caller's pr.request-review with ask opens the Request a Review dialog for the pull request,
+// the login it gave picked already, and hears whom the user asked there; a withdraw has no dialog.
+func TestRequestReviewDialog(t *testing.T) {
+	t.Run("the user asks two", func(t *testing.T) {
+		reg, shown := newPullRequestDialogs(t, func(reg *command.Registry, _ string, p map[string]string) {
+			// The dialog asks each with a run of its own, then says whom it asked.
+			for _, login := range []string{"ana", "o/platform"} {
+				kind := "user"
+				if strings.Contains(login, "/") {
+					kind = "team"
+				}
+				if _, err := reg.Invoke(context.Background(), theWindow, "pr.request-review", map[string]string{"repo": p["repo"], "number": p["number"], "login": login, "kind": kind}); err != nil {
+					panic(err)
+				}
+			}
+			if _, err := reg.Invoke(context.Background(), theWindow, "dialog.answered", map[string]string{"dialog": p["id"], "window": p["window"], "answer": "done", "value": "ana,o/platform"}); err != nil {
+				panic(err)
+			}
+		})
+		res, err := reg.Invoke(t.Context(), pageClick, "pr.request-review", map[string]string{"repo": "o/r", "number": "142", "login": "ana"}, command.Ask())
+		if err != nil || res.Message != "the user requested reviews from ana and o/platform on #142 in the Request a Review dialog" {
+			t.Fatalf("res = %+v, err = %v", res, err)
+		}
+		if got := <-shown; got.name != command.ViewPullRequestRequestReview || got.params["repo"] != "o/r" || got.params["number"] != "142" || got.params["login"] != "ana" {
+			t.Errorf("ShowView %s %v, want the dialog for o/r#142 with ana picked", got.name, got.params)
+		}
+	})
+	t.Run("a withdraw with ask: refused", func(t *testing.T) {
+		reg, shown := newPullRequestDialogs(t, nil)
+		_, err := reg.Invoke(t.Context(), pageClick, "pr.request-review", map[string]string{"repo": "o/r", "number": "142", "requested": "false"}, command.Ask())
+		if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "withdraw one without ask") {
+			t.Fatalf("err = %v, want the withdraw refused", err)
+		}
+		select {
+		case v := <-shown:
+			t.Fatalf("ShowView %v, want none", v)
+		default:
+		}
+	})
+}

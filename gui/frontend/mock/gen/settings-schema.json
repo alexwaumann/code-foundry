@@ -2047,11 +2047,21 @@
     },
     {
       "key": "keybindings.pr.request-review",
-      "title": "Request Review",
-      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
+      "title": "Request a Review",
+      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false); with ask, the app's Request a Review dialog, where the user picks who.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.request-review",
+      "page": "keybindings",
+      "section": "pull-request"
+    },
+    {
+      "key": "keybindings.pr.request-review.pick",
+      "title": "Request a Review…",
+      "description": "Pick an open pull request, this thread's first, and open the Request a Review dialog for it.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "pr.request-review.pick",
       "page": "keybindings",
       "section": "pull-request"
     },

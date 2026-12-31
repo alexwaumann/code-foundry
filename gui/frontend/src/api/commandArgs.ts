@@ -168,6 +168,7 @@ export interface CommandArgNames {
   "pr.merge.pick": never;
   "pr.open": "browser" | "focus" | "number" | "pane" | "repo" | "thread" | "worktree";
   "pr.request-review": "kind" | "login" | "number" | "repo" | "requested";
+  "pr.request-review.pick": never;
   "pr.revert": "number" | "repo";
   "pr.review": "body" | "dialog" | "head" | "number" | "repo" | "verdict" | "window";
   "pr.review.pick": never;

@@ -1,13 +1,22 @@
 import type { ReactNode } from "react";
 import { MetadataField } from "@cf/ui";
+import type { PullRequestReviewer } from "@cf/view";
 import type { Detail } from "./data.js";
 import { Avatar } from "./images.js";
 import { Time } from "./common.js";
 import type { Links } from "./discussion.js";
 
-export interface MetadataProps { detail: Detail; manage?: ReactNode; links: Links; now: number }
+export interface MetadataProps {
+  detail: Detail;
+  /** Beside Reviewers: what asks for more. */
+  manage?: ReactNode;
+  /** On a review request: what takes it back; undefined when the user cannot. */
+  withdraw?: (reviewer: PullRequestReviewer) => ReactNode;
+  links: Links;
+  now: number;
+}
 
-export function Metadata({ detail, manage, links, now }: MetadataProps) {
+export function Metadata({ detail, manage, withdraw, links, now }: MetadataProps) {
   const { pullRequest: pr, commit } = detail;
   const author = pr.author?.login ?? "";
   const avatar = pr.author?.avatarUrl || detail.comments.items.find(c => c.author?.login === author && c.author.avatarUrl)?.author?.avatarUrl;
@@ -26,6 +35,7 @@ export function Metadata({ detail, manage, links, now }: MetadataProps) {
         return <div key={r.kind + ":" + r.login} className={"identity reviewer text-caption " + tone}>
           <Avatar login={r.login} url={r.avatarUrl} />
           <span><span className="login text-body-sm">{r.login}</span><br />{label}</span>
+          {r.requested && withdraw?.(r)}
         </div>;
       })}
       {!detail.reviewers.items.length && <span className="muted">None requested</span>}

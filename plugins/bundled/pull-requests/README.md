@@ -36,11 +36,12 @@ comment for each pull request too, so Escape loses nothing. Use the
 microphone to dictate at the caret in a dialog. A failed start keeps the question
 available for retry while the dialog remains open.
 
-Use **+** under **Reviewers** to search by name, request a team
-by entering `org/team`, withdraw a pending request or ask again. The
-picker keeps the eight most recent reviewers per repository. When what it
-remembers grows past what a plugin may keep, the reviewers of the
-repositories used longest ago go first.
+Use **+** under **Reviewers** to open the app's Request a Review dialog
+(`pr.request-review` with `ask`): find people by name, a team as
+`org/team`, and ask several at once. The **×** beside a pending request,
+shown on hover and on keyboard focus, withdraws it at once; the toast that
+says so has **Undo** (`notification.post` with `action`), which asks them
+again.
 
 Overview lists check results and merge requirements. Expand **All checks**
 for individual runs. Use **⋯** to convert to draft or close. Depending on your access and the current state,

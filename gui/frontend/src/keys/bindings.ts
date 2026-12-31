@@ -27,8 +27,9 @@ import { presentGotoThread } from "@/stores/gotoThread";
 import { presentGotoPullRequest } from "@/stores/gotoPullRequest";
 import { presentMerge } from "@/stores/mergeDialog";
 import { presentComment } from "@/stores/commentDialog";
-import { pickToComment, pickToMerge, pickToReview, presentPick } from "@/stores/prPick";
+import { pickToComment, pickToMerge, pickToRequestReview, pickToReview, presentPick } from "@/stores/prPick";
 import { presentLink, pickToLink } from "@/stores/prLink";
+import { presentRequestReview } from "@/stores/requestReviewDialog";
 import { presentReview } from "@/stores/reviewDialog";
 import { presentDictationToggle } from "@/stores/dictation";
 import { cancelSetup } from "@/stores/setupActions";
@@ -619,15 +620,16 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // Window-local: the palette's Go to Pull Request page (stores/gotoPullRequest.ts), from any
   // view. The CLI's reaches every window through ShowView.
   "pr.goto": () => presentGotoPullRequest(),
-  // The app's merge, review and comment dialogs for the pull request in front of the user, which
-  // the palette's rows name ("Merge #142 …", "Review #142 …", "Comment on #142 …"); with none,
-  // the palette asks for the arguments.
+  // The app's merge, review, comment and Request a Review dialogs for the pull request in front
+  // of the user, which the palette's rows name ("Merge #142 …", "Review #142 …", "Comment on
+  // #142 …", "Request a Review on #142 …"); with none, the palette asks for the arguments.
   "pr.merge": () => presentMerge(),
   "pr.review": () => presentReview(),
   "pr.comment": () => presentComment(),
-  // Window-local: Merge Pull Request…, Review Pull Request… and Comment on Pull Request…, the
-  // palette's pick of a pull request (stores/prPick.ts), then its dialog. Offered always, after
-  // the row in front.
+  "pr.request-review": () => presentRequestReview(),
+  // Window-local: Merge Pull Request…, Review Pull Request…, Comment on Pull Request… and Request
+  // a Review…, the palette's pick of a pull request (stores/prPick.ts), then its dialog. Offered
+  // always, after the row in front.
   "pr.merge.pick": () => presentPick(pickToMerge),
   "pr.review.pick": () => presentPick(pickToReview),
   "pr.comment.pick": () => presentPick(pickToComment),
@@ -636,6 +638,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // it to (stores/prLink.ts). With none in front, the palette asks for the arguments.
   "thread.pr.link": () => presentLink(),
   "thread.pr.link.pick": () => presentPick(pickToLink),
+  "pr.request-review.pick": () => presentPick(pickToRequestReview),
   // Window-local: dictation into the focused composer, else the one dictating (it stops),
   // else the content pane's (stores/dictation.ts). The CLI's reaches every window through ShowView.
   "dictation.toggle": () => presentDictationToggle(),

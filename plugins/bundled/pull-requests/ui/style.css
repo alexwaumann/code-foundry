@@ -155,11 +155,6 @@ select { max-width: 38%; text-overflow: ellipsis }
 .pr-actions { width: 20rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
 .merge { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
 .merge:hover { filter: brightness(.93) }
-.reviewer-picker { max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); overflow: auto }
-.reviewer-picker [cmdk-list] { max-height: min(320px, calc(var(--radix-popover-content-available-height) - 48px)) }
-.reviewer-picker p { padding: 12px; font-size: 12px }
-.candidate { display: flex; gap: 6px; align-items: center }
-.candidate small { display: block; color: var(--cf-text-muted) }
 .detail-nav { position: sticky; top: 0; z-index: 2; background: var(--cf-surface); padding: 8px 16px; border-bottom: 1px solid var(--cf-divider); gap: 6px }
 .requirement .control {
   border-color: color-mix(in srgb,var(--cf-text) 4%,transparent); background-color: var(--cf-control);
@@ -178,6 +173,9 @@ select { max-width: 38%; text-overflow: ellipsis }
 .metadata .login { color: var(--cf-text) }
 .metadata .avatar { width: 20px; height: 20px }
 .metadata .reviewer .avatar { outline: 1px solid currentColor; outline-offset: 1px }
+/* Withdraw a request: on hover of its row, and when the keyboard reaches it. */
+.metadata .reviewer .withdraw { margin-left: auto; align-self: center; padding: 3px; color: var(--cf-text-muted); opacity: 0 }
+.metadata .reviewer:hover .withdraw, .metadata .reviewer .withdraw:focus-visible { opacity: 1 }
 .metadata .warning .avatar { outline-color: var(--cf-warning) }
 .commits button { display: block; width: 100%; text-align: left; margin-top: 4px }
 .commits button:hover { color: var(--cf-link) }

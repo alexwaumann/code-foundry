@@ -24,6 +24,7 @@ import type {
   PullRequestReviewerView,
   PullRequestView,
   ReviewStateView,
+  ReviewerCandidatesView,
   ReviewThreadView,
   StatsView,
 } from "@/api/gh";
@@ -488,7 +489,7 @@ class PrWorld {
   readonly candidates = new Map<string, Candidate[]>();
   dashboard: DashboardView;
   /** Reads of the dashboard (GetDashboard) and of a detail (GetPullRequestDetail), by key. */
-  readonly reads = { dashboard: 0, dashboardWatch: [] as boolean[], detail: new Map<string, number>() };
+  readonly reads = { dashboard: 0, dashboardWatch: [] as boolean[], detail: new Map<string, number>(), candidates: [] as string[] };
   /** Commands whose next run fails (the mock's POST /__mock/gh/pr-fail?command=…). */
   readonly failNext = new Set<string>();
   private readonly holds = new Map<string, Promise<void>>();
@@ -591,6 +592,20 @@ class PrWorld {
     // getPullRequestDetail words NOT_FOUND this way (api/gh.ts).
     if (!d) throw new Error(`not found: Could not resolve to a PullRequest with the number of ${String(number)}.`);
     return d;
+  }
+
+  /**
+   * ListReviewerCandidates, as the mock's in short (mock/prDetail.ts listCandidates): the pending
+   * requests, then the users whose login or name holds the query, at most 20. Each query is read.
+   */
+  listCandidates(slug: string, number: number, query: string): ReviewerCandidatesView {
+    this.reads.candidates.push(query);
+    const q = query.trim().toLowerCase();
+    const list = this.candidateList(slug, number);
+    const view = (c: Candidate) => ({ kind: c.kind, login: c.login, name: c.name, isRequested: c.isRequested === true });
+    const requested = list.filter((c) => c.isRequested === true);
+    const matches = q === "" ? [] : list.filter((c) => c.kind === "user" && (c.login.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)));
+    return { candidates: [...requested, ...matches.slice(0, 20).filter((c) => c.isRequested !== true)].map(view), more: matches.length > 20 };
   }
 
   private candidateList(slug: string, number: number): Candidate[] {
@@ -866,4 +881,5 @@ export const prGhFakes = {
     return Promise.resolve(toldDashboard(prWorld.dashboard));
   },
   getViewer: () => Promise.resolve({ login: VIEWER, name: "Alex", url: `https://github.com/${VIEWER}` }),
+  listReviewerCandidates: (slug: string, number: number, query: string): Promise<ReviewerCandidatesView> => Promise.resolve(prWorld.listCandidates(slug, number, query)),
 };

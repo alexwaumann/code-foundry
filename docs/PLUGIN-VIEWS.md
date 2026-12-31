@@ -290,7 +290,8 @@ the page went, that work goes on and the call is `running`.
 | `worktree.delete`, `worktree.cleanup` | `ask`: answers with what the action answers. The cleanup dialog shows the worktrees that `worktree` picks, else every one that would go; with none to go it does not open, and the call is `unavailable` |
 | `pr.merge`, `pr.review`, `pr.comment` | `ask`: answers with what the action answers. The merge dialog asks how, and whether the branch goes, and merges now or when ready as the pull request allows. The review dialog keeps each pull request's unsent review: text the user wrote there, and the verdict they picked with it, win over a caller's `body` and `verdict`, which fill an empty box. The comment dialog does the same for an unsent comment, with Write and Preview, and with `ask` its `body` may be left out. Also opened from the palette for the pull request in front |
 | `pr.auto-merge` | None: the merge dialog turns it on, as Merge when ready, and turning it off asks nothing |
-| `pr.request-review`, `action.run` | None: a list to choose from, in a view or a menu |
+| `pr.request-review` | `ask`: the Request a Review dialog, where the user picks several people and teams (`org/team`) and asks them at once; a call's `login` is picked already. It answers with whom the user asked. Withdrawing a request asks nothing, and with `ask` is refused. Also opened from the palette for the pull request in front |
+| `action.run` | None: a list to choose from, in a view or a menu |
 
 A new thread has the composer for this (`composer.open`), which waits for nobody.
 
@@ -308,9 +309,10 @@ that say why, for the palette's Merge and Review; `pickThread` opens Go to Threa
 
 - With a pull request or its diff in front, or in a thread with exactly one open linked pull request, `pr.merge`'s row names it:
   "Merge #142" and its title. Enter goes to its dialog. A second row, "Merge Pull Request…", picks another, and is there with
-  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review and comment have the
-  same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142", `pr.comment.pick`), and so has a link to a
-  thread (`thread.pr.link` as "Link #142 to a Thread", `thread.pr.link.pick`).
+  none in front too. It is `pr.merge.pick`, a command of the window's own and no part of the SDK. Review, comment, asking for a
+  review and a link to a thread have the same two rows (`pr.review`, `pr.review.pick`; `pr.comment` as "Comment on #142",
+  `pr.comment.pick`; `pr.request-review` as "Request a Review on #142", `pr.request-review.pick`; `thread.pr.link` as "Link
+  #142 to a Thread", `thread.pr.link.pick`).
 - A link is two picks and no dialog: the pull request, when none is in front, then Go to Thread, its chip saying "Link #142 to
   a thread". Every thread is there, the space on screen's first, as Go to Thread ranks them. One that links the pull request
   already is dimmed with "Linked"; picking it changes nothing and a toast says so. `thread.pr.link` with `ask` opens the same
@@ -319,7 +321,8 @@ that say why, for the palette's Merge and Review; `pickThread` opens Go to Threa
   pull request is in the first group that fits, a group with none has no title, and outside a thread there is no thread group.
   For a merge: "This thread's", "Ready to merge", then "Other open pull requests". For a review: "Waiting for your review", "This
   thread's", then "Other open pull requests". For a comment: "This thread's", "Other open pull requests", then "Merged and
-  closed", which has only those that the list has already: a comment goes on any of them. Those that cannot be merged or reviewed now are dimmed with the reason, and stay
+  closed", which has only those that the list has already: a comment goes on any of them. For a review request: "This
+  thread's", then "Other open pull requests". Those that cannot be merged or reviewed now are dimmed with the reason, and stay
   pickable: a merge's blocker in the Pull Requests page's words ("Draft", "Conflicts", "Behind base", "CI failing", ...), the
   user's own for a review ("Yours: comment only"). The reason takes the place of the row's status, which it often repeats.
 - The dialog names the pull request in three lines: what it does ("Merge pull request"), the repository and number, and the

@@ -13,7 +13,7 @@ import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
 import { askEnded, handedComment, handedReview, reviewAccess, verdicts } from "./feedback.js";
-import { ReviewerPicker } from "./reviewers.js";
+import { RequestReview, Withdraw } from "./reviewers.js";
 import { refreshOutcome, stillFailed, type FailedRefresh } from "./refresh.js";
 import { LinkToThread } from "./linkThread.js";
 import { Loading, Seeded } from "./seed.js";
@@ -31,7 +31,7 @@ function useLate(on: boolean, ms: number) {
   return on && late;
 }
 
-function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable, missing }: {
+function Description({ detail, prTarget, actions, allowWrites, manage, withdraw, links, now, login, writable, missing }: {
   login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean; missing?: Missing;
 } & MetadataProps) {
   // Ticks not yet in the description; dropped when the description changes, which may also
@@ -46,7 +46,7 @@ function Description({ detail, prTarget, actions, allowWrites, manage, links, no
   const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
   const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
-    <Metadata detail={detail} manage={manage} links={links} now={now} />
+    <Metadata detail={detail} manage={manage} withdraw={withdraw} links={links} now={now} />
     <section className="body">
       <Requirements detail={detail} target={prTarget} links={links} login={login} actions={actions} writable={writable} />
       <h2 className="text-heading"><button className="disclosure" aria-expanded={!hidden} onClick={() => hide(!hidden)}>
@@ -136,7 +136,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),
-    reviewers: snapshot?.commands.includes("pr.request-review") && snapshot.reads.includes("pr.reviewers"),
+    reviewers: snapshot?.commands.includes("pr.request-review"),
   };
   // A task is a line of the description, and whether it can merge depends on the conversations.
   const complete = fresh && !missing;
@@ -250,8 +250,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       {section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
         <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
         <Description detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
-          manage={access?.request && granted.reviewers && <ReviewerPicker key={login}
-            detail={d} target={prTarget} login={login} writable={writable} actions={actions} />} />}
+          manage={access?.request && granted.reviewers && <RequestReview target={prTarget} writable={writable} actions={actions} />}
+          withdraw={access?.request && granted.reviewers ? (r) => <Withdraw reviewer={r} target={prTarget} writable={writable} actions={actions} /> : undefined} />}
     </>}
   </div>;
 }

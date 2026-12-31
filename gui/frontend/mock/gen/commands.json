@@ -5967,8 +5967,8 @@
     },
     {
       "name": "pr.request-review",
-      "title": "Request Review",
-      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
+      "title": "Request a Review",
+      "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false); with ask, the app's Request a Review dialog, where the user picks who.",
       "category": "Pull Request",
       "args": [
         {
@@ -5989,7 +5989,7 @@
           "name": "login",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "User login, or a team as \"org/team\" (or its slug)",
+          "description": "User login, or a team as \"org/team\" (or its slug); with ask, one the dialog has picked already",
           "positional": true
         },
         {
@@ -6009,7 +6009,15 @@
           "defaultValue": "true"
         }
       ],
-      "noPalette": true
+      "dialog": true
+    },
+    {
+      "name": "pr.request-review.pick",
+      "title": "Request a Review…",
+      "description": "Pick an open pull request, this thread's first, and open the Request a Review dialog for it.",
+      "category": "Pull Request",
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "pr.revert",

@@ -30,7 +30,7 @@ var nothing = map[reason]string{
 		file.goto
 		mcp.open notification.toast.answer page.find page.find.next page.find.previous
 		pane.fullscreen
-		plugin.open pr.comment.pick pr.dashboard.open pr.goto pr.merge.pick pr.review.pick
+		plugin.open pr.comment.pick pr.dashboard.open pr.goto pr.merge.pick pr.request-review.pick pr.review.pick
 		terminal.cycle terminal.open
 		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
 		thread.goto thread.info thread.next thread.open thread.pr.link.pick

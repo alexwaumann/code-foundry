@@ -39,7 +39,8 @@ import { openAskedCleanup, useCleanupWorktreesStore } from "./cleanupWorktrees";
 import { presentAskedMerge } from "./mergeDialog";
 import { presentAskedReview } from "./reviewDialog";
 import { presentAskedComment } from "./commentDialog";
-import { pickToComment, pickToMerge, pickToReview, presentPick } from "./prPick";
+import { presentAskedRequestReview } from "./requestReviewDialog";
+import { pickToComment, pickToMerge, pickToRequestReview, pickToReview, presentPick } from "./prPick";
 import { pickThreadToLink, pickToLink } from "./prLink";
 import { prRefOf } from "@/surfaces/pullrequestTarget";
 import { isActingWindow } from "./windowFocus";
@@ -328,6 +329,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // pr.comment with ask: the app's comment dialog for the pull request the call names.
       presentAskedComment(params);
       return true;
+    case "pr.request-review":
+      // pr.request-review with ask: the app's Request a Review dialog for the pull request the call names.
+      presentAskedRequestReview(params);
+      return true;
     case "pr.merge.pick":
       // The window's own, which its presenter shows without a round trip.
       return presentPick(pickToMerge);
@@ -348,6 +353,8 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     }
     case "thread.pr.link.pick":
       return presentPick(pickToLink);
+    case "pr.request-review.pick":
+      return presentPick(pickToRequestReview);
     case "space.remove": {
       // space.remove with ask: the Remove Space dialog, on what the call gave for its threads.
       const spaceId = params?.space ?? "";

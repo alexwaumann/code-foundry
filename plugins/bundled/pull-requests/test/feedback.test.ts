@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
-import type { PullRequestDetail, PullRequestNeed, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
-import { askEnded, ended, handedComment, handedReview, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
+import type { PullRequestDetail, PullRequestNeed, PullRequestReviewer } from "@cf/view";
+import { askEnded, ended, handedComment, handedReview, reviewAccess } from "../src/feedback";
 
 /** needs is what the app says the pull request needs of the user, here that it asks for their review. */
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false, needs: PullRequestNeed[] = [{ kind: "review", reason: "requested" }]) {
@@ -27,34 +27,6 @@ it("knows the user's own review and pull request, whatever the case of the login
   expect(reviewAccess(d, "morgan")).toMatchObject({ mine: "request-changes", own: false });
   expect(reviewAccess(d, "ARIA")).toMatchObject({ mine: null, own: true });
   expect(reviewAccess(detail({ state: "dismissed" }), "morgan").mine).toBeNull();
-});
-
-it("keeps teams distinct, deduplicates by login, and only addresses teams of this repository", () => {
-  expect(teamLogin("Acme/repo", "acme/Dev-tools")).toBe("acme/dev-tools");
-  for (const invalid of ["other/ios", "acme/", "acme/ui/x", "acme/u i", "dev"]) {
-    expect(teamLogin("Acme/repo", invalid)).toBe("");
-  }
-  const candidates = [
-    { login: "Mo", kind: "user", requested: true },
-    { login: "mo", kind: "user", requested: false },
-    { login: "mo", kind: "team", requested: true },
-    { login: "Aria", kind: "user", requested: false },
-  ] as ReviewerCandidate[];
-  const [all, pending] = reviewers("aria", [], candidates, [], "", "");
-  expect(all).toHaveLength(0);
-  expect(pending.map(r => reviewerKey(r.person))).toEqual(["user:mo", "team:mo"]);
-});
-
-it("offers re-requests, limits recents, and excludes unrelated suggestions from a search", () => {
-  const former = [{ kind: "user", login: "jules", requested: false }, { kind: "user", login: "bot", bot: true }] as PullRequestReviewer[];
-  let recent: Reviewer[] = [];
-  for (const login of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "B"]) recent = rememberReviewer(recent, { login, kind: "user" });
-  expect(recent.map(r => r.login)).toEqual(["B", "i", "h", "g", "f", "e", "d", "c"]);
-  const [rows] = reviewers("aria", former, [], recent, "", "");
-  expect(rows.at(-1)).toMatchObject({ label: "Re-request", person: { login: "jules" } });
-  expect(rows).toHaveLength(9);
-  const [team] = reviewers("aria", former, [], recent, "org/ui", "org/ui");
-  expect(team.map(r => reviewerKey(r.person))).toEqual(["team:org/ui"]);
 });
 
 it("takes a closed dialog as an answer and not as an error; with ask, also a wait that ended while the app's dialog goes on", () => {

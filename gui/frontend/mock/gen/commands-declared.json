@@ -1793,6 +1793,9 @@
       }
     },
     "pr.request-review": {
+      "computed": [
+        "title"
+      ],
       "args": {
         "login": {
           "required": true
@@ -1804,6 +1807,9 @@
           "required": true
         }
       }
+    },
+    "pr.request-review.pick": {
+      "internal": "window"
     },
     "pr.revert": {
       "confirm": "Open a pull request that reverts #{number} in {repo}?",

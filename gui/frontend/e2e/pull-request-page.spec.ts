@@ -140,7 +140,7 @@ test("cmd+w in a pull request's page closes its tab, then in the Pull Requests p
   await expect(tabIn(page, "p-1", "t-prs")).toHaveCount(0);
 });
 
-test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay inside the page, and the review dialog fits the window", async ({ page }) => {
+test("at 280px nothing overflows, the ⋯ menu stays inside the page, and the app's dialogs it opens fit the window", async ({ page }) => {
   const frame = await openPrPageBeside(page, 145, 280);
   expect(await problems(frame)).toEqual([]);
   const insidePage = (selector: string) => frame.locator(selector).last().evaluate((el) => {
@@ -154,23 +154,36 @@ test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay insi
   await page.keyboard.press("Escape");
   await expect(frame.getByRole("menu")).toHaveCount(0);
 
-  await frame.getByRole("button", { name: "Manage reviewers" }).click();
-  await expect(frame.getByRole("dialog")).toBeVisible();
-  expect(await insidePage('[role="dialog"]')).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(frame.getByRole("dialog")).toHaveCount(0);
-
-  // The review dialog is the app's, over the window.
-  await frame.getByRole("button", { name: "Review", exact: true }).click();
+  // Request a Review and the review dialog are the app's, over the window.
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  const fits = await dialog.evaluate((el) => {
-    const b = el.getBoundingClientRect();
-    return b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
-  });
-  expect(fits).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  for (const name of ["Request a review", "Review"]) {
+    await frame.getByRole("button", { name, exact: true }).click();
+    await expect(dialog).toBeVisible();
+    const fits = await dialog.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
+    });
+    expect(fits, name).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("a requested reviewer's ×, shown on hover, withdraws at once; the app's toast's Undo, the page's own button, asks them again", async ({ page }) => {
+  const frame = await openPrPageBeside(page, 145);
+  const row = frame.locator(".metadata .reviewer").filter({ hasText: "teammate-ana" });
+  const withdraw = row.getByRole("button", { name: "Withdraw the review request for teammate-ana" });
+  await expect(withdraw).toHaveCSS("opacity", "0");
+  await row.hover();
+  await expect(withdraw).toHaveCSS("opacity", "1");
+  await withdraw.click();
+  await expect(withdraw).toHaveCount(0);
+  const withdrawn = toast(page, "Review request withdrawn");
+  await expect(withdrawn).toContainText("teammate-ana on #145");
+  await withdrawn.getByRole("button", { name: "Undo" }).click();
+  await expect(withdrawn).toHaveCount(0);
+  await expect(withdraw).toHaveCount(1);
+  expect((await invocations()).filter((i) => i.name === "pr.request-review").map((i) => i.args.requested ?? "true")).toEqual(["false", "true"]);
 });
 
 test("long conversations and timelines draw only what is near the window, and reach their ends", async ({ page }) => {

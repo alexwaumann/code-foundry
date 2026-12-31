@@ -27,6 +27,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateDialog } from "@/components/update/UpdateDialog";
 import { MergeDialogHost } from "@/components/pr/MergeDialog";
 import { CommentDialogHost } from "@/components/pr/CommentDialog";
+import { RequestReviewDialogHost } from "@/components/pr/RequestReviewDialog";
 import { ReviewDialogHost } from "@/components/pr/ReviewDialog";
 import { installKeybindings } from "@/keys/bindings";
 import { installJumpHold } from "@/keys/jumpHold";
@@ -170,6 +171,7 @@ export function App() {
         <MergeDialogHost />
         <ReviewDialogHost />
         <CommentDialogHost />
+        <RequestReviewDialogHost />
         <PrThreadDialog />
         <PageDialogs />
         {/* left: the put-away Undo toast's corner (bottom-left); the rest show bottom right. */}
