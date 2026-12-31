@@ -413,12 +413,18 @@ func (s *Store) touched(ctx context.Context, dir string) string {
 	if err != nil {
 		return "cannot be read (" + err.Error() + ")"
 	}
+	repo := false
 	for _, e := range entries {
-		if e.Name() != ".git" {
+		switch {
+		case e.Name() == ".git":
+			repo = e.IsDir()
+		// The Finder writes one where it shows the folder: the user made nothing.
+		case e.Name() == ".DS_Store" && e.Type().IsRegular():
+		default:
 			return "holds " + e.Name()
 		}
 	}
-	if len(entries) == 0 || !entries[0].IsDir() {
+	if !repo {
 		return "has no git repository"
 	}
 	git := func(args ...string) (string, bool) {
