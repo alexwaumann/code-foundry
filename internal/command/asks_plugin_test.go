@@ -173,10 +173,15 @@ func TestPluginsAsk(t *testing.T) {
 			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "diff", "enable": "false", "force": "false"}},
 		}},
 		{"from GitHub, taking a name", "plugin.install", map[string]string{"ref": "ann/pulse@v2.0.0", "force": "true"}, &request.Ask{
-			Title: "Install the plugin ann/pulse@v2.0.0?", Summary: "Install the plugin ann/pulse@v2.0.0", Allow: "Install",
-			Note: "It comes from the GitHub releases of ann/pulse. It can read your files and run programs as you. It stays off until it is enabled, which asks again." +
+			Title: "Install the plugin pulse?", Summary: "Install the plugin ann/pulse@v2.0.0", Allow: "Install",
+			Note: "It comes from the GitHub release v2.0.0 of ann/pulse. It can read your files and run programs as you. It stays off until it is enabled, which asks again." +
 				" If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted.",
 			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "ann/pulse@v2.0.0", "enable": "false", "force": "true"}},
+		}},
+		{"from GitHub, its latest release", "plugin.install", map[string]string{"ref": "ann/pulse"}, &request.Ask{
+			Title: "Install the plugin pulse?", Summary: "Install the plugin ann/pulse", Allow: "Install",
+			Note: "It comes from the GitHub releases of ann/pulse. It can read your files and run programs as you. It stays off until it is enabled, which asks again.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "ann/pulse", "enable": "false", "force": "false"}},
 		}},
 		{"enable, the first time", "plugin.enable", map[string]string{"plugin": "pulse"}, &request.Ask{
 			Title: "Enable the plugin Pulse 1.2.0?", Summary: "Enable the plugin pulse", Allow: "Enable",
@@ -297,7 +302,7 @@ func TestPluginsAsk(t *testing.T) {
 			if got == nil || changed != 0 {
 				t.Fatalf("asked %+v, %d changes", got, changed)
 			}
-			tt.want.Thread, tt.want.Action, tt.want.Reason, tt.want.Deny = "s-1", tt.command, "to try it", "Deny"
+			tt.want.Thread, tt.want.Action, tt.want.Reason, tt.want.Deny = "s-1", tt.command, "To try it.", "Deny"
 			if diff := askDiff(*tt.want, *got); diff != "" {
 				t.Error(diff)
 			}

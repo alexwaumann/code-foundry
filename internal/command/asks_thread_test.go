@@ -107,7 +107,7 @@ func TestLooserModeAsks(t *testing.T) {
 			if f.changed() > 0 {
 				t.Errorf("it ran before the user's yes: %q", f.fake.Calls())
 			}
-			if a.Action != tt.command || a.Title != tt.title || !strings.Contains(a.Note, tt.note) || a.InThread || a.Reason != "a worker for the tests" {
+			if a.Action != tt.command || a.Title != tt.title || !strings.Contains(a.Note, tt.note) || a.InThread || a.Reason != "A worker for the tests." {
 				t.Errorf("asked %+v", a)
 			}
 			if a.Call == nil || a.Call.Command != tt.command || !maps.Equal(a.Call.Args, tt.call) {

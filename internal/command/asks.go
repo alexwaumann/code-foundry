@@ -193,18 +193,35 @@ func pageQuestion(c Command, a *request.Ask) error {
 }
 
 // reasonOf is what the thread says the call is for, as one line that cannot pass for anything
-// else on the card.
+// else on the card, and as a sentence of its own: the card's other lines are sentences, and a
+// thread's "to read the JSON" under the title reads as one ("To read the JSON.").
 func reasonOf(a Args) string {
-	s := strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+	s := asSentence(strings.Join(strings.Fields(strings.Map(func(r rune) rune {
 		if hidden(r) {
 			return -1
 		}
 		return r
-	}, a.String(reasonArg.Name))), " ")
+	}, a.String(reasonArg.Name))), " "))
 	if r := []rune(s); len(r) > maxReason {
 		return string(r[:maxReason-1]) + "…"
 	}
 	return s
+}
+
+// asSentence starts s with a capital and ends it with a stop. A word that is capitalized within
+// ("iOS") keeps its first letter.
+func asSentence(s string) string {
+	r := []rune(s)
+	if len(r) == 0 {
+		return s
+	}
+	if unicode.IsLower(r[0]) && (len(r) == 1 || !unicode.IsUpper(r[1])) {
+		r[0] = unicode.ToUpper(r[0])
+	}
+	if !strings.ContainsRune(".!?…", r[len(r)-1]) {
+		r = append(r, '.')
+	}
+	return string(r)
 }
 
 // hidden reports whether r shows as nothing, or changes how what is around it shows: what the

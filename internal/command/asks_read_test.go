@@ -54,7 +54,7 @@ func TestTerminalReadAsks(t *testing.T) {
 			if a == nil || b.n != 0 {
 				t.Fatalf("asked %+v, %d reads", a, b.n)
 			}
-			if a.Action != request.ReadAction || a.Read == nil || a.Read.Terminal != "t-shell" || a.Thread != tt.thread || a.Reason != "to see why it failed" {
+			if a.Action != request.ReadAction || a.Read == nil || a.Read.Terminal != "t-shell" || a.Thread != tt.thread || a.Reason != "To see why it failed." {
 				t.Errorf("asked %+v", a)
 			}
 			if !strings.Contains(res.Message, "woken with the text if the user allows it") {

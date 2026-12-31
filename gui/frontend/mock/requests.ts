@@ -111,9 +111,21 @@ export function shown(_arg: string, v: string): void {
   }
 }
 
-/** asks.go reasonOf: the thread's reason as one line that cannot pass for anything else on the card. */
+/** asks.go asSentence: a capital first and a stop at the end; a word capitalized within ("iOS") keeps its first letter. */
+function asSentence(s: string): string {
+  const r = Array.from(s);
+  const [first, second] = r;
+  if (first === undefined) return s;
+  const lower = (c: string) => c !== c.toUpperCase() && c === c.toLowerCase();
+  const upper = (c: string) => c !== c.toLowerCase() && c === c.toUpperCase();
+  if (lower(first) && (second === undefined || !upper(second))) r[0] = first.toUpperCase();
+  if (!".!?…".includes(r[r.length - 1] ?? "")) r.push(".");
+  return r.join("");
+}
+
+/** asks.go reasonOf: the thread's reason as one line that cannot pass for anything else on the card, and as a sentence. */
 function reasonOf(s: string): string {
-  const one = Array.from(s).filter((c) => !hidden(c)).join("").split(/\s+/).filter(Boolean).join(" ");
+  const one = asSentence(Array.from(s).filter((c) => !hidden(c)).join("").split(/\s+/).filter(Boolean).join(" "));
   const runes = Array.from(one);
   return runes.length > MAX_REASON ? `${runes.slice(0, MAX_REASON - 1).join("")}…` : one;
 }
