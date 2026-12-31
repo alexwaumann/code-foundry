@@ -1,19 +1,29 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PageHandle } from "@/components/page/NativePage";
+import { useCommandsStore } from "@/stores/commands";
 import { usePageDialogsStore } from "@/stores/pageDialogs";
-import { closePageDialogs, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
+import type { CommandView } from "@/api/command";
+import { closeTabAsked } from "@/shell/closeTab";
+
+vi.mock("@/shell/closeTab", () => ({ closeTabAsked: vi.fn(() => Promise.resolve(null)) }));
+import { ANSWER_MS, closePageDialogs, DRAW_MS, pageDialogMessage, pageDialogSaid } from "./pageDialogHost";
 
 function page(id = "0123456789abcdef0123456789abcdef", origin = "cf-document://" + id) {
   const post = vi.fn<(data: unknown, target: string) => void>();
   const native = vi.fn<(packet: Record<string, unknown>) => void>();
-  const port = { id, origin, post, native } as unknown as PageHandle;
+  const runKey = vi.fn<PageHandle["runKey"]>();
+  const port = { id, origin, post, native, runKey } as unknown as PageHandle;
   const said = () => post.mock.calls.map(([data]) => data);
-  return { port, post, native, said };
+  return { port, post, native, runKey, said };
 }
 const front = { capture: false, hidden: false, inPane: false };
 const open = (port: PageHandle, key = "d1", place = front) => { pageDialogMessage({ type: "cf:view:window", op: "open", key }, port, place); };
 
+beforeEach(() => { vi.useFakeTimers(); });
+
 afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
   usePageDialogsStore.setState({ list: [] });
   document.body.replaceChildren();
 });
@@ -122,7 +132,116 @@ describe("a page's dialog (pageDialogHost.ts)", () => {
     const { port, said } = page();
     open(port);
     usePageDialogsStore.getState().list[0]?.request("escape");
-    expect(said().at(-1)).toEqual({ type: "cf:view:window", key: "d1", op: "request", reason: "escape" });
+    expect(said().at(-1)).toEqual({ type: "cf:view:window", key: "d1", op: "request", reason: "escape", n: expect.any(Number) as number });
     expect(usePageDialogsStore.getState().list).toHaveLength(1);
+  });
+});
+
+describe("a page that hangs does not lock the app (pageDialogHost.ts)", () => {
+  const gone = (said: () => unknown[]) => said().filter((d) => (d as { op: string }).op === "gone");
+  const drawn = (port: PageHandle, key = "d1") => {
+    pageDialogSaid({ type: "dialog-opened", key }, port);
+    pageDialogMessage({ op: "drawn", key }, port, front);
+  };
+
+  it("closes a dialog the page does not draw in time, and the page hears that it went", () => {
+    const { port, native, said } = page();
+    open(port);
+    pageDialogSaid({ type: "dialog-opened", key: "d1" }, port);
+    vi.advanceTimersByTime(DRAW_MS - 1);
+    expect(usePageDialogsStore.getState().list).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(native).toHaveBeenLastCalledWith({ type: "dialog-close", key: "d1" });
+    expect(usePageDialogsStore.getState().list).toEqual([]);
+    expect(gone(said)).toEqual([{ type: "cf:view:window", key: "d1", op: "gone" }]);
+  });
+
+  it("keeps one that was drawn in time", () => {
+    const { port } = page();
+    open(port);
+    drawn(port);
+    vi.advanceTimersByTime(DRAW_MS * 2);
+    expect(usePageDialogsStore.getState().list).toHaveLength(1);
+  });
+
+  it("keeps a dialog whose page refuses to close it, as long as it answers", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    for (const reason of ["escape", "outside"] as const) {
+      usePageDialogsStore.getState().list[0]?.request(reason);
+      const { n } = said().at(-1) as { n: number };
+      vi.advanceTimersByTime(ANSWER_MS - 1);
+      pageDialogMessage({ op: "answer", key: "d1", n }, port, front);
+      vi.advanceTimersByTime(ANSWER_MS);
+    }
+    expect(usePageDialogsStore.getState().list).toHaveLength(1);
+    expect(gone(said)).toEqual([]);
+  });
+
+  it("closes the dialog of a page that does not answer a close the user asked for", () => {
+    const { port, native, said } = page();
+    open(port);
+    drawn(port);
+    usePageDialogsStore.getState().list[0]?.request("escape");
+    // An answer to another question is no answer to this one.
+    pageDialogMessage({ op: "answer", key: "d1", n: -1 }, port, front);
+    vi.advanceTimersByTime(ANSWER_MS);
+    expect(native).toHaveBeenLastCalledWith({ type: "dialog-close", key: "d1" });
+    expect(usePageDialogsStore.getState().list).toEqual([]);
+    expect(gone(said)).toHaveLength(1);
+  });
+
+  it("asks a page that Escape was pressed in its dialog whether it is there, and closes it if not", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    pageDialogSaid({ type: "dialog-escape", key: "d1" }, port);
+    const probe = said().at(-1) as { op: string; n: number };
+    expect(probe).toEqual({ type: "cf:view:window", key: "d1", op: "probe", n: expect.any(Number) as number });
+    pageDialogMessage({ op: "answer", key: "d1", n: probe.n }, port, front);
+    vi.advanceTimersByTime(ANSWER_MS);
+    expect(usePageDialogsStore.getState().list).toHaveLength(1);
+    pageDialogSaid({ type: "dialog-escape", key: "d1" }, port);
+    vi.advanceTimersByTime(ANSWER_MS);
+    expect(usePageDialogsStore.getState().list).toEqual([]);
+    expect(gone(said)).toHaveLength(1);
+  });
+
+  it("forgets its questions once the page closed the dialog itself", () => {
+    const { port, said } = page();
+    open(port);
+    drawn(port);
+    usePageDialogsStore.getState().list[0]?.request("escape");
+    pageDialogMessage({ op: "close", key: "d1" }, port, front);
+    open(port);
+    drawn(port);
+    vi.advanceTimersByTime(ANSWER_MS);
+    expect(usePageDialogsStore.getState().list).toHaveLength(1);
+    expect(gone(said)).toEqual([]);
+  });
+});
+
+// The dialog's document hears no chord of the app's itself: the window passes on what it saw pressed.
+describe("a chord pressed in a page's dialog (pageDialogHost.ts)", () => {
+  const command = (name: string, chord: string) => ({ name, title: name, description: "", category: "X", args: [], keybindings: [chord], available: true }) as CommandView;
+  const press = (key: string, more: { shiftKey?: boolean } = {}) => ({ key, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, ...more });
+
+  it("closes the dialog's own tab, wherever that is now, and runs nothing else behind the dialog", () => {
+    useCommandsStore.setState({ commands: [command("tab.close", "cmd+w"), command("thread.archive", "cmd+shift+a"), command("dictation.toggle", "cmd+shift+d")] });
+    const layer = document.createElement("div");
+    Object.assign(layer.dataset, { slot: "dialog-content", state: "open", pluginDialog: "doc:d1" });
+    document.body.append(layer);
+    const { port, runKey } = page();
+    const tab = { tabId: "t1", paneId: "p1" };
+    pageDialogSaid({ type: "dialog-chord", key: "d1", press: press("A", { shiftKey: true }) }, port, tab);
+    pageDialogSaid({ type: "dialog-chord", key: "d1", press: press("k") }, port, tab);
+    expect(runKey).not.toHaveBeenCalled();
+    expect(closeTabAsked).not.toHaveBeenCalled();
+    pageDialogSaid({ type: "dialog-chord", key: "d1", press: press("w") }, port, tab);
+    expect(closeTabAsked).toHaveBeenCalledExactlyOnceWith("t1");
+    // What runs over any dialog runs as a key pressed in the page.
+    pageDialogSaid({ type: "dialog-chord", key: "d1", press: press("D", { shiftKey: true }) }, port, tab);
+    expect(runKey).toHaveBeenCalledExactlyOnceWith(press("D", { shiftKey: true }), { paneId: "p1", vouched: true });
   });
 });

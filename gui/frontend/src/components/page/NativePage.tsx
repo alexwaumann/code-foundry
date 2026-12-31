@@ -64,7 +64,8 @@ export type PageHandle = {
 };
 
 /** What the window says of a page's dialogs (pageview_darwin.m, browserPageViews.ts). */
-export type DialogPacket = { type: "dialog-opened" | "dialog-closed"; key: string };
+export type DialogPacket = { type: "dialog-opened" | "dialog-closed" | "dialog-escape"; key: string }
+  | { type: "dialog-chord"; key: string; press: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean } };
 
 type Packet = DialogPacket | { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string } | { type: "hold"; cmd: boolean } | { type: "fullscreen"; on: boolean };
 
@@ -500,6 +501,8 @@ export function NativePage(props: ({
           break;
         case "dialog-opened":
         case "dialog-closed":
+        case "dialog-escape":
+        case "dialog-chord":
           current.current.onDialog?.(packet);
           break;
         case "failed":

@@ -568,8 +568,22 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
             }
             [router endHold];
             if (event.type == NSEventTypeKeyDown) {
+                NSEventModifierFlags held = event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
+                                                                   NSEventModifierFlagOption);
                 for (CFPageView *page in router.pages.allValues) {
                     if (page.direct && pageKeyboard(page)) page.lastInput = page.lastKey = event.timestamp;
+                    CFDialogView *dialog = event.ARepeat ? nil : dialogKeyboard(page);
+                    // Escape in a page's dialog goes to its document, which may hang and never see
+                    // it: the shell hears it too and asks the page to answer (pageDialogHost.ts).
+                    if (dialog && event.keyCode == 53 && !held) [router tellShell:page packet:@{@"type":@"dialog-escape", @"key":dialog.key}];
+                    // The app's chords reach the app from a page's own document only, which a dialog's
+                    // is not: the shell hears them from here and runs what runs over the dialog, ⌘W.
+                    // Not the rest of what is typed, which is the page's alone.
+                    else if (dialog && (held & (NSEventModifierFlagCommand | NSEventModifierFlagControl)))
+                        [router tellShell:page packet:@{@"type":@"dialog-chord", @"key":dialog.key, @"press":@{
+                            @"key":event.charactersIgnoringModifiers ?: @"",
+                            @"metaKey":@((held & NSEventModifierFlagCommand) != 0), @"ctrlKey":@((held & NSEventModifierFlagControl) != 0),
+                            @"altKey":@((held & NSEventModifierFlagOption) != 0), @"shiftKey":@((event.modifierFlags & NSEventModifierFlagShift) != 0)}}];
                 }
                 router.tabAt = event.keyCode == 48 && hasKeyboard(router.shell) ? event.timestamp : 0;
                 router.tabBackwards = (event.modifierFlags & NSEventModifierFlagShift) != 0;

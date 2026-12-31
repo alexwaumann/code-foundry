@@ -414,9 +414,16 @@ export function pageModal(modal: Element): boolean {
   return modal.matches('[data-size="sheet"], [data-testid="help-overlay"]');
 }
 
+/**
+ * Commands whose chords also run over a plugin page's dialog (PageDialogs.tsx): a page may refuse to
+ * close its dialog as long as it answers, so cmd+w still closes its tab, with whatever question the
+ * tab asks of unsaved text (stores/pageUnheld.ts).
+ */
+const modalPlugin: ReadonlySet<string> = new Set(["tab.close"]);
+
 /** A native click must respect the same dialog boundary as its key. */
 export function modalAllowsCommand(call: string, modal: Element): boolean {
-  return has(modalAlways, call) || (pageModal(modal) && has(modalPage, call));
+  return has(modalAlways, call) || (pageModal(modal) && has(modalPage, call)) || (modal.matches("[data-plugin-dialog]") && has(modalPlugin, call));
 }
 
 /**

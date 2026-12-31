@@ -54,6 +54,23 @@ describe("a plugin page's dialog windows", () => {
     expect(on.gone).not.toHaveBeenCalled();
   });
 
+  it("answers each question the app asks of its dialog, after its hook ran, even one that threw", async () => {
+    const { api, said, answer } = page();
+    const on = hooks();
+    on.request.mockImplementationOnce(() => { throw new Error("the page's own bug"); });
+    const result = api.open(on);
+    const key = said()[0]?.key;
+    answer({ key, op: "ready", ok: true });
+    await result;
+    expect(() => { answer({ key, op: "request", reason: "escape", n: 4 }); }).toThrow("the page's own bug");
+    answer({ key, op: "probe", n: 5 });
+    expect(on.request).toHaveBeenCalledOnce();
+    expect(said().filter((m) => m.op === "answer")).toEqual([
+      { type: "cf:view:window", op: "answer", key, n: 4 },
+      { type: "cf:view:window", op: "answer", key, n: 5 },
+    ]);
+  });
+
   it("says why the app refused, and opens nothing", async () => {
     const { api, win, said, answer } = page();
     const result = api.open(hooks());

@@ -753,7 +753,7 @@ describe("handleKeyDown precedence", () => {
   });
 
   describe("a modal dialog over the window: nothing behind it acts", () => {
-    type Kind = "plain" | "sheet" | "help";
+    type Kind = "plain" | "sheet" | "help" | "plugin";
     let dialog: HTMLElement;
 
     function open(kind: Kind): void {
@@ -762,6 +762,7 @@ describe("handleKeyDown precedence", () => {
       dialog.setAttribute("data-state", "open");
       if (kind === "sheet") dialog.setAttribute("data-size", "sheet");
       if (kind === "help") dialog.setAttribute("data-testid", "help-overlay");
+      if (kind === "plugin") dialog.setAttribute("data-plugin-dialog", "doc:d1");
       dialog.innerHTML = '<button id="mb"></button><input id="mi" /><textarea id="mt"></textarea><div data-chord-yield><div id="mp" contenteditable="true"></div></div>';
       document.body.append(dialog);
     }
@@ -825,6 +826,15 @@ describe("handleKeyDown precedence", () => {
     ])("cmd+shift+n over a %s dialog steps to the next Needs you popup: %s", (kind, runs) => {
       open(kind);
       expect(press(inDialog("mb"), { key: "N", code: "KeyN", metaKey: true, shiftKey: true }).defaultPrevented).toBe(runs);
+    });
+
+    // A page may keep refusing to close its dialog: its tab still closes, asking what it asks of unsaved text.
+    it("cmd+w over a plugin page's dialog closes its tab, and nothing else behind it runs", () => {
+      open("plugin");
+      // The shell's presenter closes the focused tab (shell/keyPresenters.ts).
+      expect(press(inDialog("mb"), { key: "w", code: "KeyW", metaKey: true }).defaultPrevented).toBe(true);
+      for (const [, init] of blocked.slice(1)) expect(press(inDialog("mb"), init).defaultPrevented).toBe(false);
+      expect(runCommandForResult).not.toHaveBeenCalled();
     });
 
     it("cmd+, toggles Settings from the sheet's search field", () => {

@@ -1006,7 +1006,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         packageSession={!capture && id && !page.packaged ? session : undefined}
         fullscreen
         dialogs={!capture}
-        onDialog={packet => { if (handle.current) pageDialogSaid(packet, handle.current); }}
+        onDialog={packet => { if (handle.current) pageDialogSaid(packet, handle.current, { tabId, paneId }); }}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}
