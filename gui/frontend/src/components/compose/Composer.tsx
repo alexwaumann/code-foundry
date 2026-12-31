@@ -48,7 +48,7 @@ import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { byName, resolveSet, setName, WORKSPACE_PRIMARY, type ResolvedSet } from "@/lib/projectSet";
 import { NO_PROJECT } from "@/lib/threadRow";
-import { formatAttachmentSize, isReferenced } from "@/lib/prompt";
+import { formatAttachmentSize } from "@/lib/prompt";
 import { cn } from "@/lib/utils";
 import {
   addAttachments,
@@ -58,16 +58,14 @@ import {
   isSetEmpty,
   noteLikeSource,
   openPreview,
-  removeAttachment,
+  takeOutAttachment,
   sendDraft,
   setPrimary,
   updateDraft,
   useDraft,
   useDraftAttachmentBytes,
-  type DraftAttachment,
   type DraftPhase,
 } from "@/stores/compose";
-import { requestConfirm } from "@/stores/confirm";
 import { useProjectsStore } from "@/stores/projects";
 import { useModelChoices, useSettingValue } from "@/stores/settings";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
@@ -168,24 +166,6 @@ function useLikePlace(threadId: string): string {
 /** The place box's text while the draft has no set (every project of its workspace taken out). */
 const PICK_A_PROJECT = "Pick a project";
 
-/**
- * Removes an attachment from the draft. Still referenced by a chip in the text: asks
- * first, then removes the attachment and every reference; unreferenced: removes it at once.
- */
-async function removeWithConfirm(key: string, a: DraftAttachment, refocus: () => void): Promise<void> {
-  if (isReferenced(getDraft(key).text, a.id)) {
-    const yes = await requestConfirm({
-      title: `Remove ${a.name} from the message?`,
-      message: "It is referenced in your text; removing it also removes every reference.",
-      confirmLabel: "Remove",
-      centered: true,
-    });
-    if (!yes) return;
-  }
-  removeAttachment(key, a.id);
-  refocus();
-}
-
 /** What the composers' file pickers offer: the accepted types, and any file named .pdf. */
 export const ATTACHMENT_ACCEPT = `image/*,${ATTACHMENT_MIME_TYPES.join(",")},.pdf`;
 
@@ -225,7 +205,8 @@ export function Attachments({ draftKey, disabled, refocus }: { draftKey: string;
             aria-label={`Remove ${a.name}`}
             className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-black/70 text-white opacity-80 hover:opacity-100 focus-visible:opacity-100 disabled:hidden"
             onClick={() => {
-              void removeWithConfirm(draftKey, a, refocus);
+              takeOutAttachment(draftKey, a.id);
+              refocus();
             }}
           >
             <X className="size-3" />

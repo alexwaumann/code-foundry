@@ -230,6 +230,11 @@ export function isReferenced(text: string, id: string): boolean {
   return referencedIds(text).includes(id);
 }
 
+/** How many chips in the prompt reference the attachment. */
+export function referenceCount(text: string, id: string): number {
+  return tokens(text).filter(({ tag }) => tag.tagKind === "image" && tag.id === id).length;
+}
+
 /** The prompt without its image chips: is there prose to put a chip into? */
 export function proseOf(text: string): string {
   let out = "";

@@ -51,7 +51,7 @@ import { hasLiveChoices } from "@/palette/liveArgs";
 import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
-import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
+import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/undoToast";
 import { isSnoozed } from "@/lib/snooze";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
@@ -762,7 +762,7 @@ const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-cont
 const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host]';
 
 /**
- * Whether the put-away Undo toast takes this cmd+z or Escape. Neither under a dialog or the
+ * Whether the Undo toast takes this cmd+z or Escape. Neither under a dialog or the
  * palette. cmd+z: from the untouched composer a put-away leaves, but not once the user has typed
  * in a field since the toast showed (the field's undo is wanted then). Escape: only where
  * nothing else on screen owns it (ESCAPE_LAYER, ESCAPE_OWNER, an inline rename); from a bare
@@ -777,7 +777,7 @@ function undoTakes(chord: string, target: Element | null): boolean {
 
 /**
  * Key precedence:
- *  0. While the put-away Undo toast shows (stores/putAwayUndo.ts): cmd+z runs its Undo and
+ *  0. While the Undo toast shows (stores/undoToast.ts): cmd+z runs its Undo and
  *     Escape closes it, before everything below, a focused prompt or pane included; but not
  *     under a dialog or the palette, not cmd+z once a field was typed in since the toast
  *     showed, nor Escape where a menu, a field, a card or a terminal has a use for it (see

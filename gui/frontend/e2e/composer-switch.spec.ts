@@ -87,7 +87,7 @@ test("the box and the link are Tab stops before the chips; Enter/Space open the 
 
 // "or work without a project" moving the draft and a project row moving it back: unit-tested in src/components/compose/ComposerSets.test.tsx.
 
-test("taking a project out drops its skill tags after a confirm; the rest stays", async ({ page }) => {
+test("taking a project out drops its skill tags at once, and cmd+z puts them back; the rest stays", async ({ page }) => {
   await openApp(page);
   await composeProject(page, 1);
   await page.getByTestId("composer-add-project").click();
@@ -113,11 +113,17 @@ test("taking a project out drops its skill tags after a confirm; the rest stays"
   const USER = "[/commit](cf-skill://~/commit)";
   await expect(prompt(page)).toHaveAttribute("data-value", `${CF} ${SK} ${USER} `);
 
-  // The confirm's wording and Cancel: unit-tested in src/components/compose/ComposerSets.test.tsx.
+  // The toast's words and its Undo: unit-tested in src/stores/compose.test.ts.
   await page.getByRole("button", { name: "Remove code-foundry" }).click();
-  await page.getByTestId("confirm-ok").click();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
+  await expect(page.getByText("Took out a mention of code-foundry", { exact: true })).toBeVisible();
   await expect(page.getByTestId("composer-project-name")).toHaveText("sketches");
   // sketches stays, so its tag stays; the user's skill always does.
   await expect(prompt(page)).toHaveAttribute("data-value", `${SK} ${USER}`);
   await expect(page.getByTestId("prompt-tag")).toHaveText(["/deploy", "/commit"]);
+  // The prompt has the keyboard again, and its cmd+z is the toast's while nothing was typed.
+  await expect(page.getByTestId("composer-input")).toBeFocused();
+  await page.keyboard.press("Meta+z");
+  await expect(prompt(page)).toHaveAttribute("data-value", `${CF} ${SK} ${USER} `);
+  await expect(page.getByRole("button", { name: "Remove code-foundry" })).toBeVisible();
 });

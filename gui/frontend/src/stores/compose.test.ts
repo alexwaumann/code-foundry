@@ -30,6 +30,7 @@ import {
   settlePdf,
   switchDraftTarget,
   toggleDraftProject,
+  takeOutAttachment,
   updateDraft,
   useComposeStore,
   type DraftAttachment,
@@ -40,18 +41,28 @@ import { useSettingsStore } from "./settings";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
+import { dismissUndo, runUndo, undoShowing } from "./undoToast";
 
 // The layout ops a shell compose tab's heading pick writes (retargetComposeTab).
 const applyLayoutOp = vi.hoisted(() => vi.fn());
 vi.mock("@/api/layout", async (orig) => ({ ...(await orig<typeof import("@/api/layout")>()), applyLayoutOp }));
 
+// The toasts it shows: what a change took out of the text says so, with Undo (stores/undoToast.ts).
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
+
 // pdf.js does not run in jsdom: each test says what a PDF turns out to be.
 vi.mock("@/lib/pdf", () => ({ pdfSummary: vi.fn(() => new Promise(() => undefined)) }));
 
 afterEach(() => {
+  dismissUndo();
+  notify.mockClear();
   useComposeStore.setState({ drafts: {}, refs: {}, preview: null });
   useConfirmStore.setState({ pending: null });
 });
+
+/** The title of the last toast. */
+const lastToast = (): unknown => (notify.mock.lastCall as [{ title?: string }] | undefined)?.[0].title;
 
 describe("compose drafts", () => {
   const project = (id: string): ProjectView => ({ id, path: `/src/${id}`, name: id.replace("repo-", ""), defaultBranch: "main", githubSlug: "", remotes: [], git: true, worktrees: [] });
@@ -124,40 +135,50 @@ describe("compose drafts", () => {
     expect(getDraft("repo-cf")).toMatchObject({ projects: ["repo-cf"], primary: null, base: null });
   });
 
-  it("removing a project with tags in the text: after a confirm, its tags go and nothing else", async () => {
+  it("removing a project with tags in the text: its tags go at once and nothing else, and Undo puts them back", async () => {
     const file = tagToken({ tagKind: "file", projectId: "repo-gp", path: "src/a.ts" });
     await toggleDraftProject(cf, "repo-gp");
-    updateDraft("repo-cf", { text: `Use ${sk("repo-gp")} and ${sk("repo-cf")} on ${file} then ${sk("")} ` });
-    const cancelled = toggleDraftProject(cf, "repo-gp");
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title: "Remove gp from the thread?", message: "2 references to gp in your text will be removed." });
-    });
-    answerConfirm(false);
-    await expect(cancelled).resolves.toBe(false);
-    expect(draftSet(cf, getDraft("repo-cf")).projectIds).toEqual(["repo-cf", "repo-gp"]);
-    const removed = toggleDraftProject(cf, "repo-gp");
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).not.toBeNull();
-    });
-    answerConfirm(true);
-    await expect(removed).resolves.toBe(true);
-    expect(getDraft("repo-cf")).toMatchObject({ projects: ["repo-cf"], text: `Use and ${sk("repo-cf")} on then ${sk("")}` });
+    const text = `Use ${sk("repo-gp")} and ${sk("repo-cf")} on ${file} then ${sk("")} `;
+    updateDraft("repo-cf", { text, base: "origin/dev" });
+    await expect(toggleDraftProject(cf, "repo-gp")).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(getDraft("repo-cf")).toMatchObject({ projects: ["repo-cf"], base: null, text: `Use and ${sk("repo-cf")} on then ${sk("")}` });
+    expect(lastToast()).toBe("Took out 2 mentions of gp");
+    expect(runUndo()).toBe(true);
+    expect(getDraft("repo-cf")).toMatchObject({ projects: ["repo-cf", "repo-gp"], base: "origin/dev", text });
   });
 
   it.each([
-    ["toggling a project out", () => toggleDraftProject(cf, "repo-gp"), "Remove gp from the thread?", "Remove"],
-    ["one project as the set", () => setDraftProject(cf, "repo-sk"), "Switch to sk?", "Switch"],
-    ["a workspace as the set", () => pickDraftWorkspace(cf, "w-1"), "Switch to login?", "Switch"],
-    ["clearing the set", () => clearDraftSet(cf), "Clear the projects?", "Clear"],
-  ])("%s with tags in the text: the confirm's button says what it does", async (_, act, title, confirmLabel) => {
+    ["toggling a project out", () => toggleDraftProject(cf, "repo-gp"), "Took out a mention of gp"],
+    ["one project as the set", () => setDraftProject(cf, "repo-sk"), "Took out 2 mentions of cf and gp"],
+    ["a workspace as the set", () => pickDraftWorkspace(cf, "w-1"), "Took out a mention of cf"],
+    ["clearing the set", () => clearDraftSet(cf), "Took out 2 mentions of cf and gp"],
+  ])("%s with tags in the text: asks nothing, says what it took out, and Undo puts the draft back", async (_, act, title) => {
     await toggleDraftProject(cf, "repo-gp");
     updateDraft("repo-cf", { text: `Use ${sk("repo-cf")} and ${sk("repo-gp")} ` });
-    const done = act();
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending).toMatchObject({ title, confirmLabel });
-    });
-    answerConfirm(false);
-    await expect(done).resolves.toBe(false);
+    const before = getDraft("repo-cf");
+    await expect(act()).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(lastToast()).toBe(title);
+    expect(runUndo()).toBe(true);
+    const { text, projects, workspace, base, primary } = before;
+    expect(getDraft("repo-cf")).toMatchObject({ text, projects, workspace, base, primary });
+  });
+
+  it("no tags taken out: no toast; an edit after the change takes its Undo away", async () => {
+    await toggleDraftProject(cf, "repo-gp");
+    await toggleDraftProject(cf, "repo-gp");
+    expect(undoShowing()).toBe(false);
+    await toggleDraftProject(cf, "repo-gp");
+    updateDraft("repo-cf", { text: `Use ${sk("repo-gp")} ` });
+    await toggleDraftProject(cf, "repo-gp");
+    expect(undoShowing()).toBe(true);
+    // The staged bytes of an attachment are no edit; typing is.
+    updateDraft("repo-cf", { notice: "staged" });
+    expect(undoShowing()).toBe(true);
+    updateDraft("repo-cf", { text: "Use it" });
+    expect(undoShowing()).toBe(false);
+    expect(getDraft("repo-cf").text).toBe("Use it");
   });
 
   it("a workspace row: its members become the set and it the reference (its default primary); again: unchanged", async () => {
@@ -412,16 +433,16 @@ describe("switchDraftTarget", () => {
       expect(getDraft("repo-cf").model).toBe("haiku");
     });
 
-    it("cancelled at the tags confirm: nothing moves", async () => {
-      updateDraft("draft:d-1", { text: `use ${tagToken({ tagKind: "skill", name: "deploy", projectId: "repo-cf" })}` });
-      const res = retargetComposeTab("t-c", { ...cf, draft: "d-1" }, gp);
-      await vi.waitFor(() => {
-        expect(useConfirmStore.getState().pending).not.toBeNull();
-      });
-      answerConfirm(false);
-      await expect(res).resolves.toBe(false);
-      expect(applyLayoutOp).not.toHaveBeenCalled();
-      expect(getDraft("draft:d-1").text).toContain("deploy");
+    it("tags taken out: asks nothing, and Undo moves the tab back with its text", async () => {
+      const text = `use ${tagToken({ tagKind: "skill", name: "deploy", projectId: "repo-cf" })}`;
+      updateDraft("draft:d-1", { text });
+      await expect(retargetComposeTab("t-c", { ...cf, draft: "d-1" }, gp)).resolves.toBe(true);
+      expect(useConfirmStore.getState().pending).toBeNull();
+      expect(getDraft("draft:d-1").text).toBe("use");
+      expect(lastToast()).toBe("Took out a mention of cf");
+      expect(runUndo()).toBe(true);
+      expect(getDraft("draft:d-1").text).toBe(text);
+      expect(applyLayoutOp).toHaveBeenLastCalledWith({ op: "set_tab_params", tab: "t-c", params: { project: "repo-cf" } });
     });
   });
 
@@ -461,32 +482,27 @@ describe("switchDraftTarget", () => {
     expect(useComposeStore.getState().drafts["repo-cf"]).toBeUndefined();
   });
 
-  it("tags of projects that leave the draft: removed only after the confirm", async () => {
+  it("tags of projects that leave the draft: taken out at once, and Undo moves the draft back as it was", async () => {
     const sk = (projectId: string) => tagToken({ tagKind: "skill", name: "deploy", projectId });
     const text = `${sk("repo-cf")} and ${sk("repo-cf")} with ${sk("repo-gp")} ${sk("")}`;
-    updateDraft("repo-cf", { text });
-    const cancelled = switchDraftTarget(cf, gp);
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Switch to gp?", message: "2 references to cf in your text will be removed.", confirmLabel: "Switch" });
-    answerConfirm(false);
-    await expect(cancelled).resolves.toBe(false);
-    expect(getDraft("repo-cf").text).toBe(text);
-    expect(useComposeStore.getState().drafts["repo-gp"]).toBeUndefined();
-    expect(useUiStore.getState().selection).toEqual({ kind: "compose", projectId: "repo-cf" });
-
-    const switched = switchDraftTarget(cf, gp);
-    answerConfirm(true);
-    await expect(switched).resolves.toBe(true);
+    updateDraft("repo-cf", { text, projects: ["repo-cf", "repo-gp"] });
+    await expect(switchDraftTarget(cf, gp)).resolves.toBe(true);
+    expect(useConfirmStore.getState().pending).toBeNull();
     expect(getDraft("repo-gp").text).toBe(`and with ${sk("repo-gp")} ${sk("")}`);
     expect(useUiStore.getState().selection).toEqual({ kind: "compose", projectId: "repo-gp" });
+    expect(lastToast()).toBe("Took out 2 mentions of cf");
+
+    expect(runUndo()).toBe(true);
+    expect(getDraft("repo-cf")).toMatchObject({ text, projects: ["repo-cf", "repo-gp"] });
+    expect(useComposeStore.getState().drafts["repo-gp"]).toBeUndefined();
+    expect(useUiStore.getState().selection).toEqual({ kind: "compose", projectId: "repo-cf" });
   });
 
   it("to a workspace: its members' tags stay, the others go", async () => {
     const sk = (projectId: string) => tagToken({ tagKind: "skill", name: "deploy", projectId });
     updateDraft("repo-cf", { text: `${sk("repo-sk")} ${sk("repo-cf")} ${sk("repo-gp")}`, projects: ["repo-cf", "repo-sk", "repo-gp"] });
-    const p = switchDraftTarget(cf, login);
-    expect(useConfirmStore.getState().pending).toMatchObject({ title: "Switch to login?", message: "2 references to sk and cf in your text will be removed." });
-    answerConfirm(true);
-    await expect(p).resolves.toBe(true);
+    await expect(switchDraftTarget(cf, login)).resolves.toBe(true);
+    expect(lastToast()).toBe("Took out 2 mentions of sk and cf");
     expect(getDraft("ws:w-1").text).toBe(sk("repo-gp"));
   });
 
@@ -508,23 +524,19 @@ describe("switchDraftTarget", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "compose", projectId: "repo-gp" });
   });
 
-  it("to no project with project tags: removed only after the confirm, which names No project", async () => {
+  it("to no project with project tags: they go, and the toast says so", async () => {
     const sk = tagToken({ tagKind: "skill", name: "deploy", projectId: "repo-cf" });
     updateDraft("repo-cf", { text: `${sk} now` });
-    const moving = switchDraftTarget(cf, { kind: "home" });
-    await vi.waitFor(() => {
-      expect(useConfirmStore.getState().pending?.title).toBe("Switch to No project?");
-    });
-    answerConfirm(true);
-    await expect(moving).resolves.toBe(true);
+    await expect(switchDraftTarget(cf, { kind: "home" })).resolves.toBe(true);
     expect(getDraft(HOME_KEY).text).toBe("now");
+    expect(lastToast()).toBe("Took out a mention of cf");
   });
 
-  it("no dropped tags: no tag confirm", async () => {
+  it("no dropped tags: no toast", async () => {
     const sk = tagToken({ tagKind: "skill", name: "deploy", projectId: "repo-gp" });
     updateDraft("repo-cf", { text: `${sk} now` });
     await expect(switchDraftTarget(cf, gp)).resolves.toBe(true);
-    expect(useConfirmStore.getState().pending).toBeNull();
+    expect(undoShowing()).toBe(false);
     expect(getDraft("repo-gp").text).toBe(`${sk} now`);
   });
 
@@ -590,6 +602,29 @@ describe("attachments: kinds, PDF pages and the inline cap", () => {
     // The draft keeps the new key; the old one goes.
     expect(getDraft("draft:d-new").attachments.map((a) => a.pages)).toEqual([30]);
     expect(getDraft(KEY).attachments.map((a) => a.pages)).toEqual([30]);
+  });
+
+  it("takes an attachment out with its chips at once, and Undo puts both back where they were", () => {
+    const [a, b] = addAttachments(KEY, [sized("a.png", "image/png", 10), sized("b.png", "image/png", 10)]);
+    if (!a || !b) throw new Error("not added");
+    const text = `see ![a.png](cf-attachment://${a.id}) and ![a.png](cf-attachment://${a.id}) now`;
+    updateDraft(KEY, { text });
+    takeOutAttachment(KEY, a.id);
+    expect(getDraft(KEY).attachments.map((x) => x.id)).toEqual([b.id]);
+    expect(getDraft(KEY).text).toBe("see and now");
+    expect(revoke).toHaveBeenCalledWith("blob:x");
+    expect(lastToast()).toBe("Took out a.png and its 2 mentions");
+    expect(runUndo()).toBe(true);
+    expect(getDraft(KEY).attachments.map((x) => [x.id, x.url])).toEqual([[a.id, "blob:x"], [b.id, "blob:x"]]);
+    expect(getDraft(KEY).text).toBe(text);
+  });
+
+  it("an attachment with no chip in the text goes without a toast", () => {
+    const [a] = addAttachments(KEY, [sized("a.png", "image/png", 10)]);
+    if (!a) throw new Error("not added");
+    takeOutAttachment(KEY, a.id);
+    expect(getDraft(KEY).attachments).toEqual([]);
+    expect(undoShowing()).toBe(false);
   });
 
   it("removes a short PDF, chip and all, that takes the message over the inline cap", () => {

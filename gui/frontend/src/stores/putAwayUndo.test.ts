@@ -20,7 +20,8 @@ const notify = vi.hoisted(() => vi.fn<(n: Notice) => string>(() => "id"));
 const dismissNotice = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice }));
 
-const { dismissUndo, putAwayOf, runUndo, startPutAwayUndo, UNDO_TOAST_ID, undoDescription, undoShowing, undoTitle } = await import("./putAwayUndo");
+const { putAwayOf, startPutAwayUndo, undoDescription, undoTitle } = await import("./putAwayUndo");
+const { dismissUndo, runUndo, UNDO_TOAST_ID, undoShowing } = await import("./undoToast");
 const { archiveThread, saveThreadForLater, snoozeThread, unsnoozeThread } = await import("./threadActions");
 const { archiveThreads, markThreadsUnread, moveThreadsToSpace, removeThreads, saveThreadsForLater, snoozeThreads, unsnoozeThreads } = await import("./bulkThreadActions");
 const { runSpaceDrop } = await import("@/shell/spaceActions");

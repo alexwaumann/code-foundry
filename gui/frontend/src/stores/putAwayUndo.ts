@@ -3,8 +3,8 @@
  * for later) or an archive the user ran from this window, by any path (a row's buttons, a menu,
  * the bulk menu, a key, the palette, a drop on the Snoozed or Archived header), shows one
  * neutral toast in the window's bottom-left corner: what happened, which threads, and Undo
- * (cmd+z while it shows; Escape closes it, keys/bindings.ts). Every one has the same id, so a
- * newer put-away replaces the one showing, and its Undo undoes only that.
+ * (cmd+z while it shows; Escape closes it). It is the app's one undo toast (stores/undoToast.ts),
+ * so a newer put-away replaces the one showing, and its Undo undoes only that.
  *
  * It hears of the put-away through the command runner's watchers (stores/commands.ts
  * watchCommands): what reached runCommandForResult without a `caller`, so never a plugin's, a
@@ -25,7 +25,6 @@ import { AlarmClock, Archive, Bookmark } from "lucide-react";
 import type { UiContextView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { applyLayoutOp } from "@/api/layout";
-import { dismissNotice, notify } from "@/lib/notify";
 import { snoozeUntilPhrase } from "@/lib/snooze";
 import { snoozeEventArgs } from "@/lib/snoozeEvents";
 import { severalThreads, threadTargets } from "@/lib/threadBatch";
@@ -33,17 +32,12 @@ import { focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { createdUnder } from "@/lib/inSidebar";
 import { restoreArchivedDraft } from "@/shell/composerDrafts";
 import { runCommandForResult, watchCommands } from "./commands";
+import { showUndoToast } from "./undoToast";
 import { useLayoutStore, type LayoutState, type TabEntry } from "./layout";
 import { focusedTab } from "./selectionBridge";
 import { useThreadsStore, type ThreadsData } from "./threads";
 import { threadContext } from "./threadActions";
 
-/** The one id every undo toast has: a newer one replaces the one showing. */
-export const UNDO_TOAST_ID = "put-away-undo";
-/** How long it shows (sonner pauses the timer while the pointer is over it). */
-export const UNDO_MS = 5000;
-/** The key that runs its Undo while it shows (keys/bindings.ts). */
-export const UNDO_CHORD = "cmd+z";
 /** How long Undo waits for a woken thread's tab to come back before it focuses it anyway. */
 const BACK_MS = 2000;
 
@@ -144,69 +138,15 @@ export function undoDescription(names: readonly string[], workers = 0): string {
 
 const ICONS = { snooze: AlarmClock, save: Bookmark, archive: Archive } as const;
 
-/** The put-away the toast showing would undo; null while none shows. */
-let showing: PutAway | null = null;
-
-/** A text field was edited while the toast showing shows: cmd+z there is the field's again (keys/bindings.ts). */
-let edited = false;
-
-/** Whether an undo toast shows (keys/bindings.ts gives it cmd+z and Escape then). */
-export function undoShowing(): boolean {
-  return showing !== null;
-}
-
-/** An `input` event in the window (typing, paste, IME): while a toast shows, its cmd+z yields to the field from now on. */
-export function noteFieldEdit(): void {
-  if (showing) edited = true;
-}
-
-/** Whether a field was edited since the toast showing appeared. */
-export function undoFieldEdited(): boolean {
-  return edited;
-}
-
 /** Shows the undo toast for p, in place of one showing. */
 export function showUndo(p: PutAway, now = Date.now()): void {
-  showing = p;
-  edited = false;
-  notify({
-    level: "neutral",
-    id: UNDO_TOAST_ID,
+  showUndoToast({
     position: "bottom-left",
     icon: createElement(ICONS[p.kind]),
     title: p.summary ?? undoTitle(p, now),
     description: createElement("span", { className: "block truncate", "data-undo-names": "" }, undoDescription(p.names, p.workers?.length ?? 0)),
-    action: {
-      label: "Undo",
-      chord: UNDO_CHORD,
-      onClick: () => {
-        runUndo();
-      },
-    },
-    closable: true,
-    duration: UNDO_MS,
-    onClose: () => {
-      if (showing === p) showing = null;
-    },
+    undo: () => void undo(p),
   });
-}
-
-/** Runs the showing toast's Undo and closes it; false when none shows. */
-export function runUndo(): boolean {
-  const p = showing;
-  if (!p) return false;
-  showing = null;
-  dismissNotice(UNDO_TOAST_ID);
-  void undo(p);
-  return true;
-}
-
-/** Closes the showing undo toast; false when none shows. */
-export function dismissUndo(): boolean {
-  if (!showing) return false;
-  showing = null;
-  dismissNotice(UNDO_TOAST_ID);
-  return true;
 }
 
 /** A thread command on the threads (`thread`, a comma list), quiet: what it undoes shows. */
