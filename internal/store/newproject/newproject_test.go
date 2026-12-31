@@ -597,7 +597,7 @@ func TestDelete(t *testing.T) {
 			if r, ok := projects.Snapshot().Project(tt.id); ok {
 				path = r.Path
 			}
-			err = s.Delete(context.Background(), tt.id)
+			err = s.Delete(context.Background(), tt.id, DeleteOptions{})
 			switch {
 			case tt.err != nil && !errors.Is(err, tt.err):
 				t.Fatalf("err = %v, want %v", err, tt.err)
@@ -639,10 +639,110 @@ func TestDeleteWhilePublishing(t *testing.T) {
 	if !s.claim("p") {
 		t.Fatal("claim")
 	}
-	if err := s.Delete(context.Background(), "p"); !errors.Is(err, ErrFailedPrecondition) {
+	if err := s.Delete(context.Background(), "p", DeleteOptions{}); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("err = %v, want ErrFailedPrecondition", err)
 	}
 	if _, err := os.Lstat(p); err != nil {
 		t.Error("folder removed while publishing")
+	}
+}
+
+// TestDeleteUntouched: with Untouched, Delete takes only a folder that holds what Create made,
+// and leaves every other one, and the project, as they were.
+func TestDeleteUntouched(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	content := "[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n"
+	if err := os.WriteFile(cfg, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	git := func(t *testing.T, dir string, args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(t *testing.T, path string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name    string
+		touch   func(t *testing.T, dir string)
+		errText string // "" when it is deleted
+	}{
+		{name: "as Create made it", touch: func(*testing.T, string) {}},
+		{name: "with origin added by a refused publish", touch: func(t *testing.T, dir string) {
+			git(t, dir, "remote", "add", "origin", "https://github.com/someone/demo.git")
+		}},
+		{name: "a file in the folder", errText: "holds notes.md", touch: func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, "notes.md"))
+		}},
+		{name: "a file staged and gone from the folder", errText: "has files staged", touch: func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, "a"))
+			git(t, dir, "add", "a")
+			if err := os.Remove(filepath.Join(dir, "a")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "a commit of its own", errText: "has commits of its own", touch: func(t *testing.T, dir string) {
+			git(t, dir, "commit", "-q", "--allow-empty", "-m", "mine")
+		}},
+		{name: "a branch with a commit", errText: "has commits of its own", touch: func(t *testing.T, dir string) {
+			git(t, dir, "checkout", "-q", "-b", "side")
+			git(t, dir, "commit", "-q", "--allow-empty", "-m", "mine")
+			git(t, dir, "checkout", "-q", "-")
+		}},
+		{name: "no repository", errText: "has no git repository", touch: func(t *testing.T, dir string) {
+			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "a .git file in place of the repository", errText: "has no git repository", touch: func(t *testing.T, dir string) {
+			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(dir, ".git"))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			root := filepath.Join(home, "projects")
+			projects := newFakeProjects()
+			bin := t.TempDir()
+			s, err := New(Options{Root: root, AllowedRoot: resolve(t, home), Projects: projects, Trash: func(p string) (string, error) {
+				went := filepath.Join(bin, filepath.Base(p))
+				return went, os.Rename(p, went)
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := s.Create(context.Background(), "demo")
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.touch(t, r.Path)
+			err = s.Delete(context.Background(), r.ID, DeleteOptions{Untouched: true})
+			_, statErr := os.Lstat(r.Path)
+			if tt.errText == "" {
+				if err != nil || statErr == nil {
+					t.Fatalf("err = %v, folder there = %t: want it in the Trash", err, statErr == nil)
+				}
+				return
+			}
+			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), tt.errText) {
+				t.Fatalf("err = %v, want ErrFailedPrecondition saying %q", err, tt.errText)
+			}
+			if statErr != nil || len(projects.unregistered) != 0 {
+				t.Errorf("folder there = %t, unregistered = %v: want both kept", statErr == nil, projects.unregistered)
+			}
+		})
 	}
 }

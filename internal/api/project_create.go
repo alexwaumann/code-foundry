@@ -72,12 +72,13 @@ func (h *Project) ListPublishOwners(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(res), nil
 }
 
-// Delete unregisters a project made by Create and removes its folder.
-func (h *Project) Delete(ctx context.Context, id string) error {
+// Delete unregisters a project made by Create and moves its folder to the Trash; with untouched
+// only while the folder holds nothing but what Create made.
+func (h *Project) Delete(ctx context.Context, id string, untouched bool) error {
 	if h.newProjects == nil {
 		return errNoNewProjects
 	}
-	if err := h.newProjects.Delete(ctx, id); err != nil {
+	if err := h.newProjects.Delete(ctx, id, newproject.DeleteOptions{Untouched: untouched}); err != nil {
 		return newProjectError(err)
 	}
 	return nil

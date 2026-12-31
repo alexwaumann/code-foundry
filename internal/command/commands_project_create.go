@@ -23,7 +23,9 @@ type PublishProjectParams struct {
 type NewProjectBackend interface {
 	Create(ctx context.Context, name string) (*v1.Project, error)
 	Publish(context.Context, PublishProjectParams) (*v1.Project, error)
-	Delete(ctx context.Context, id string) error
+	// Delete deletes the project, and with untouched only while its folder holds nothing but
+	// what project.new made.
+	Delete(ctx context.Context, id string, untouched bool) error
 }
 
 // HasOriginFunc reports whether the context's project has an "origin" remote. Nil
@@ -170,8 +172,13 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				"Only projects there can be deleted. Where the Trash refuses the folder (its volume has none), nothing is deleted. " +
 				"Its worktrees stay where they are, and a repository on GitHub is not touched.",
 			Category: "Project",
-			Args:     []ArgSpec{{Name: "project", Type: String, Required: true, Positional: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp}},
-			When:     func(c Context) bool { return hasProject(c) && deletable(c) },
+			Args: []ArgSpec{
+				{Name: "project", Type: String, Required: true, Positional: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp},
+				// The Add Project dialog's: it deletes a project whose publish was refused without a question.
+				{Name: "untouched", Type: Bool, Internal: ForWindow,
+					Description: "Only while the folder holds nothing but what project.new made; otherwise it stays and the call is refused"},
+			},
+			When: func(c Context) bool { return hasProject(c) && deletable(c) },
 			WhyUnavailable: func(c Context) string {
 				if hasProject(c) && !deletable(c) {
 					return notDeletableReason
@@ -188,7 +195,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
 				name := r.projectNamer(ctx)(id)
-				if err := b.Delete(ctx, id); err != nil {
+				if err := b.Delete(ctx, id, a.Bool("untouched")); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "deleted " + name + ": its folder is in the Trash"}, nil

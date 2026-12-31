@@ -173,7 +173,7 @@ export interface CommandArgNames {
   "pr.reviewers": "number" | "query" | "repo" | "select" | "watch";
   "pr.task": "clone" | "dialog" | "effort" | "focus" | "kind" | "model" | "new" | "number" | "repo" | "text" | "thread" | "window" | "worktree";
   "project.add": "from" | "path" | "repo";
-  "project.delete": "project" | "reason";
+  "project.delete": "project" | "reason" | "untouched";
   "project.edit": "include-ignored" | "project";
   "project.inspect": "path" | "select";
   "project.list": "project" | "select" | "watch";

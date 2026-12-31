@@ -48,12 +48,13 @@ func (f *NewProjects) Publish(_ context.Context, p command.PublishProjectParams)
 
 // DeleteProject is a call of Project.Delete.
 type DeleteProject struct {
-	ID string
+	ID        string
+	Untouched bool
 }
 
 // Delete records the request.
-func (f *NewProjects) Delete(_ context.Context, id string) error {
-	f.record(DeleteProject{id})
+func (f *NewProjects) Delete(_ context.Context, id string, untouched bool) error {
+	f.record(DeleteProject{id, untouched})
 	if f.Err != nil {
 		return f.Err
 	}

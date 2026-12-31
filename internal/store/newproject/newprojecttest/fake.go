@@ -98,10 +98,14 @@ func (f *Fake) Publish(_ context.Context, o newproject.PublishOptions) (project.
 }
 
 // Delete implements newproject.Service.
-func (f *Fake) Delete(_ context.Context, id string) error {
+func (f *Fake) Delete(_ context.Context, id string, opts newproject.DeleteOptions) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "delete "+id)
+	if opts.Untouched {
+		f.calls = append(f.calls, "delete "+id+" untouched")
+	} else {
+		f.calls = append(f.calls, "delete "+id)
+	}
 	r, ok := f.projects[id]
 	if !ok {
 		return fmt.Errorf("%w: %q", newproject.ErrNotFound, id)

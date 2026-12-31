@@ -1883,6 +1883,9 @@
           "context": "project",
           "required": true,
           "id": "project"
+        },
+        "untouched": {
+          "internal": "window"
         }
       }
     },

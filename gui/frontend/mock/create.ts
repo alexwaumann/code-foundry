@@ -11,7 +11,8 @@
  *   or the name is "taken"; otherwise the project gets origin and the dev/<name> slug.
  * - Delete removes a project directly under ~/.code-foundry/projects (what Create makes)
  *   and refuses any other, one whose folder holds another project or worktree, and one
- *   being published, like the daemon.
+ *   being published, like the daemon. With untouched (the Add Project dialog's), a project
+ *   named "touched" stays: its folder holds notes.md, more than Create made.
  *
  * The commands are mock/areas/projects.ts.
  */
@@ -61,7 +62,12 @@ const publishing = new Set<string>();
  * project.delete. `nested` is the store's nestedIn: another
  * project, or a worktree of one, inside the folder ("" when none).
  */
-export function deleteProject(world: ProjectWorld, projectId: string, nested?: (path: string) => { what: string; path: string } | undefined): void {
+export function deleteProject(
+  world: ProjectWorld,
+  projectId: string,
+  nested?: (path: string) => { what: string; path: string } | undefined,
+  untouched = false,
+): void {
   const project = world.projectInfo(projectId);
   if (!project) throw new ConnectError(`project not found: "${projectId}"`, Code.NotFound);
   if (project.path.slice(0, project.path.lastIndexOf("/")) !== PROJECTS) {
@@ -70,6 +76,9 @@ export function deleteProject(world: ProjectWorld, projectId: string, nested?: (
   const held = nested?.(project.path);
   if (held) throw new ConnectError(`failed precondition: ${project.name} holds ${held.what} at ${held.path}; deleting its folder would delete that too`, Code.FailedPrecondition);
   if (publishing.has(projectId)) throw new ConnectError(`failed precondition: ${project.name} is being published`, Code.FailedPrecondition);
+  if (untouched && project.name.toLowerCase() === "touched") {
+    throw new ConnectError(`failed precondition: ${project.path} holds notes.md, so it stays where it is`, Code.FailedPrecondition);
+  }
   world.removeProject(projectId);
 }
 
