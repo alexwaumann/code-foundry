@@ -82,7 +82,7 @@ describe("CleanupWorktreesDialog", () => {
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     expect(within(dialog).getByTestId("cleanup-title").textContent).toBe("Clean up worktrees");
     expect(within(dialog).getByTestId("cleanup-project").textContent).toBe("code-foundry");
-    expect(within(dialog).getByTestId("cleanup-about").textContent).toBe("their work is already in main");
+    expect(within(dialog).getByTestId("cleanup-about").textContent).toBe("Their work is already in main");
     expect(within(dialog).getByTestId("cleanup-body").textContent).toBe("The folders are deleted. The branches stay.");
     const rows = within(dialog).getAllByTestId("cleanup-row");
     expect(rows.map((r) => [within(r).getByTestId("cleanup-branch").textContent, within(r).getByTestId("cleanup-kind").textContent, r.hasAttribute("data-picked")])).toEqual([
@@ -152,7 +152,7 @@ describe("CleanupWorktreesDialog", () => {
     fakeCleanup(preview.rows);
     const { done } = await start();
     const dialog = screen.getByTestId("cleanup-dialog");
-    expect(within(dialog).getByTestId("cleanup-about").textContent).toBe("its work is already in main");
+    expect(within(dialog).getByTestId("cleanup-about").textContent).toBe("Its work is already in main");
     expect(within(dialog).getByTestId("cleanup-body").textContent).toBe("Its folder is deleted. The branch stays.");
     expect(within(dialog).getByTestId("cleanup-ok").textContent).toBe("Remove 1 worktree");
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
