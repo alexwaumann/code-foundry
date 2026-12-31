@@ -35,7 +35,6 @@ func TestThreadProjectSet(t *testing.T) {
 		wantMsg   string
 		wantReq   any
 		wantErr   error
-		wantAsk   string
 		yes       bool
 	}{
 		{name: "add to a stopped thread", cmd: "thread.project.add", ctx: command.Context{ActiveThreadID: "s-c"}, args: map[string]string{"project": "api"},
@@ -48,10 +47,11 @@ func TestThreadProjectSet(t *testing.T) {
 		{name: "remove a clean member", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "lib"},
 			current: stopped, checkouts: dirty, wantMsg: "removed lib from thread fix (s-c) (1 project); its checkout stays on disk",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "lib"}},
-		{name: "remove a dirty member asks", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "api"},
-			current: stopped, checkouts: dirty,
-			wantAsk: "api's checkout at /w/api has uncommitted work: 2 modified, 1 untracked.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove api from the thread?"},
-		{name: "remove a dirty member with --yes", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "r-api"}, yes: true,
+		// Its work stays on disk, and adding the project back finds the same checkout: nothing to ask.
+		{name: "remove a dirty member asks nothing", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "api"},
+			current: stopped, checkouts: dirty, wantMsg: "removed api from thread fix (s-c) (1 project); its checkout stays on disk",
+			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "api"}},
+		{name: "remove a member of a workspace", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "r-api"},
 			current: inWS, checkouts: inPlatform,
 			wantMsg: "removed r-api from thread fix (s-c) (1 project); its checkout stays on disk; it no longer follows workspace platform (w-plat) " +
 				"(thread edit --workspace has it follow one again); Claude restarts for it once idle, resuming the conversation",
@@ -66,13 +66,6 @@ func TestThreadProjectSet(t *testing.T) {
 			}
 			b.CheckoutsResp = tt.checkouts
 			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args, command.Confirmed(tt.yes))
-			if tt.wantAsk != "" {
-				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
-					t.Fatalf("err = %v, want the confirmation %q", err, tt.wantAsk)
-				}
-				return
-			}
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)

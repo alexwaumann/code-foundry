@@ -2888,11 +2888,7 @@
       }
     },
     "thread.project.remove": {
-      "confirm": "Remove {project} from the thread?",
-      "confirmLabel": "Remove",
       "computed": [
-        "confirm",
-        "confirmIf",
         "when"
       ],
       "args": {

@@ -11,6 +11,7 @@ import type { WorkspaceView } from "@/api/workspace";
 import { createdThreadId } from "@/lib/compose";
 import { WORKSPACE_PRIMARY } from "@/lib/projectSet";
 import { editInstructionsPrompt, instructionsStep, workspaceFolder } from "@/lib/workspaceCard";
+import { notify } from "@/lib/notify";
 import { projectRef } from "@/lib/projects";
 import { newTerminalWith } from "@/shell/terminalActions";
 import { answerAsked, askedArgs, onAskedClose, type AskedDialog } from "./askedDialog";
@@ -51,10 +52,29 @@ export function addWorkspaceProject(workspaceId: string, projectId: string): Pro
   return runCommand("workspace.edit", { "add-project": projectId, workspace: workspaceId }, workspaceContext(workspaceId), { inView: true });
 }
 
-/** workspace.edit --remove-project, by the project's id (an unregistered member too): nothing on disk changes; threads keep their projects. */
-export function removeWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
-  // A member row's Remove: the row goes, so no success toast.
-  return runCommand("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, workspaceContext(workspaceId), { inView: true });
+/**
+ * workspace.edit --remove-project, by the project's id (an unregistered member too): nothing on disk
+ * changes; threads keep their projects. The user's Remove is their yes, so it asks nothing (a thread's
+ * or a page's call still asks: the daemon's question). The row goes, and a toast says so with Undo,
+ * which adds the project back.
+ */
+export async function removeWorkspaceProject(workspaceId: string, projectId: string): Promise<boolean> {
+  const project = useProjectsStore.getState().byId[projectId]?.name ?? projectId;
+  const workspace = useWorkspacesStore.getState().byId[workspaceId]?.name ?? workspaceId;
+  const ctx = workspaceContext(workspaceId);
+  const res = await runCommandForResult("workspace.edit", { "remove-project": projectId, workspace: workspaceId }, { ctx, inView: true, asked: true });
+  if (res === null) return false;
+  notify({
+    level: "success",
+    title: `${project} is out of “${workspace}”`,
+    action: {
+      label: "Undo",
+      onClick: () => {
+        void runCommand("workspace.edit", { "add-project": projectId, workspace: workspaceId }, ctx, { inView: true });
+      },
+    },
+  });
+  return true;
 }
 
 /** workspace.remove (the daemon confirms: a synthetic workspace's instructions and skills go too). Named by name, which reads better in the prompt. */

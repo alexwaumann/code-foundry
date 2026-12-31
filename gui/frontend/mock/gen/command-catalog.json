@@ -15074,7 +15074,6 @@
       "title": "Remove Project from Thread",
       "kind": "action",
       "category": "Thread",
-      "confirm": true,
       "description": "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
       "args": [
         {

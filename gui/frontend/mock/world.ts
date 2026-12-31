@@ -3074,13 +3074,6 @@ export class World {
     return s;
   }
 
-  /** The member `ref` of `s` when its checkout has uncommitted changes (thread.project.remove's confirmation). */
-  dirtyMember(s: MockThread, ref: string): MockCheckout | undefined {
-    const c = this.checkoutsOf(s).find((x) => !x.primary && (x.projectId === ref || x.projectName === ref));
-    const wt = c ? this.projects.get(c.projectId)?.worktrees.find((w) => w.path === c.path) : undefined;
-    return wt?.status.dirty ? c : undefined;
-  }
-
   refuseSetChange(s: MockThread): void {
     if (s.archivedAt !== null) throw new CommandError("unavailable", `thread ${s.id} is archived; unarchive it first`);
     if (this.projectIdsOf(s).length === 0 && !s.workspaceId) throw new CommandError("unavailable", `thread ${s.id} has no project; start a thread in the project instead`);

@@ -343,7 +343,7 @@ describe("the workspace's Projects card", () => {
     expect(body(rooted.id).querySelector('[data-testid="workspace-member"][data-default]')).toBeNull();
   });
 
-  it("Add project lists the registered projects not in it; Remove asks first (nothing on disk goes), then takes one out", async () => {
+  it("Add project lists the registered projects not in it; Remove takes one out at once, with a toast and Undo", async () => {
     const { shop } = twoWorkspaces();
     daemon.handlers.set("workspace.edit", (inv) => {
       if (inv.args["remove-project"] && !inv.confirmed) throw needsConfirm({ command: "workspace.edit", message: "Remove ghostty-playground from workspace shop? Nothing on disk is deleted, and its threads keep their checkouts." });
@@ -363,15 +363,21 @@ describe("the workspace's Projects card", () => {
     expect(texts(body(shop), "member-name")).toEqual(["code-foundry", "ghostty-playground", "writing"]);
     expect(screen.getByTestId("workspace-meta").textContent).toBe("3 projects");
 
+    // The user's Remove is their yes: the daemon's question (for threads and pages) is not shown.
     const remove = by(member(shop, "repo-gp"), "member-remove");
     expect(remove.textContent).toBe("Remove");
+    notify.mockClear();
     fireEvent.click(remove);
-    const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain("Remove ghostty-playground from workspace shop? Nothing on disk is deleted");
-    fireEvent.click(screen.getByTestId("confirm-ok"));
     await settle();
-    expect(edits("remove-project").map((i) => i.confirmed)).toEqual([false, true]);
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(edits("remove-project").map((i) => i.confirmed)).toEqual([true]);
     expect(lastInvocation("workspace.edit")?.args).toEqual({ "remove-project": "repo-gp", workspace: shop });
+    const toast = notify.mock.calls.at(-1)?.[0] as { title: string; action?: { label: string; onClick: () => void } } | undefined;
+    expect(toast?.title).toBe("ghostty-playground is out of “shop”");
+    expect(toast?.action?.label).toBe("Undo");
+    toast?.action?.onClick();
+    await settle();
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ "add-project": "repo-gp", workspace: shop });
     // Once the folder starts threads (the mock's fallback; the daemon picks the first member left), a synthetic workspace's folder row shows.
     updateWorkspace(shop, (w) => ({ ...w, members: w.members.filter((m) => m.projectId !== "repo-gp"), defaultPrimary: "workspace" }));
     expect(texts(body(shop), "member-name")).toEqual(["code-foundry", "writing"]);

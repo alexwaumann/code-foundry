@@ -86,8 +86,8 @@ function WorkspaceRow({ threadId }: { threadId: string }) {
 /**
  * One "Run in" item: the member's name, a tick on the cwd, its branch when it differs from
  * the cwd's. Every other member has a × (on hover, and Delete or Backspace while it is
- * highlighted) that takes it out of the thread: thread.project.remove, which asks first
- * when its checkout has uncommitted changes. A member whose worktree moved off the
+ * highlighted) that takes it out of the thread at once: thread.project.remove, with a toast
+ * and Undo; its checkout stays on disk. A member whose worktree moved off the
  * thread's branch is greyed with the daemon's refusal as its tooltip (api/placement.ts:
  * a new thread on the branch would be refused there); it can still be run in.
  */
@@ -325,7 +325,7 @@ function ProjectRow({ threadId }: { threadId: string }) {
   );
   const remove = (projectId: string) => {
     setOpen(false);
-    void removeThreadProject(threadId, projectId);
+    void removeThreadProject(threadId, projectId, paths[projectId] ?? "");
   };
   return (
     <div className="relative flex flex-col">
