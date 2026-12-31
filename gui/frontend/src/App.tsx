@@ -54,6 +54,7 @@ import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startNextThread } from "@/stores/nextThread";
 import { startSidebarReport } from "@/stores/sidebarReport";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
+import { startWayBack } from "@/stores/wayBack";
 import { startKeyboardFollowsOpen } from "@/shell/keyboardFollowsOpen";
 import { startWelcomeSync } from "@/stores/welcome";
 import { startArrivals } from "@/stores/arrivals";
@@ -96,6 +97,8 @@ function startApp(): () => void {
     startArchiveCleanup(),
     startEmberResetSync(),
     startPutAwayUndo(),
+    // What a command that no longer asks did, with the way back.
+    startWayBack(),
     // A tab the user's command brought to the front takes the keyboard, a page's too.
     startKeyboardFollowsOpen(),
     startNextThread(),

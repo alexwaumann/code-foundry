@@ -3399,7 +3399,7 @@ declare module "@cf/view" {
           },
           Settings | null
       ];
-      /** Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs. The result waits for the page's watches of dictation.status, ember.status, settings.get, theme.list. */
+      /** Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks a page, a plugin or a thread first when it would close or move tabs. The result waits for the page's watches of dictation.status, ember.status, settings.get, theme.list. */
       "settings.set": [
           {
               /** Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command; with value, repeat both for more */
@@ -4152,7 +4152,7 @@ declare module "@cf/view" {
               timers?: boolean;
               /** Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it */
               all?: boolean;
-              /** With all: also stop the thread's background shells (it asks first, naming them) */
+              /** With all: also stop the thread's background shells (another caller than the user is asked first, naming them) */
               shells?: boolean;
           },
           UnsubscribeResult | null

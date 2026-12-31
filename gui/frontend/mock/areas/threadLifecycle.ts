@@ -74,6 +74,7 @@ import {
   type ThreadsResult,
 } from "./lifecycleWords";
 import { trimSpace } from "../goStrings";
+import { othersAsked } from "../othersAsked";
 
 type Args = Record<string, string>;
 type Ctx = UiContext | undefined;
@@ -959,7 +960,7 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.archive", {
       when: hasThreadOrCLI,
-      confirmIf: (c, a) => notSelf(c, a, "archiving") === undefined && archiveConfirm(w, c, a) !== "",
+      confirmIf: othersAsked((c, a) => notSelf(c, a, "archiving") === undefined && archiveConfirm(w, c, a) !== ""),
       confirm: (c, a) => archiveConfirm(w, c, a),
       run: (c, a) => {
         const refused = notSelf(c, a, "archiving");
@@ -1078,7 +1079,7 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.restart", {
       when: hasThread,
-      confirmIf: (_c, a) => restartConfirm(w, a) !== "",
+      confirmIf: othersAsked((_c, a) => restartConfirm(w, a) !== ""),
       confirm: (_c, a) => restartConfirm(w, a),
       // The setup's actions run again on a retry: an agent's call says so.
       callDetail: (_c, a) => {

@@ -34,6 +34,7 @@ import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { prGet, prList } from "../prGet";
 import { linkedPullRequestMsg } from "../world";
 import type { AreaCommands, AreaService } from "./area";
+import { othersAsked } from "../othersAsked";
 
 type Args = Record<string, string>;
 
@@ -180,6 +181,8 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.revert", {
+      // It only opens a pull request: the user's own call is not asked.
+      confirmIf: othersAsked(),
       run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         await wait(d.threadDelayMs);
@@ -236,7 +239,7 @@ export const commands: AreaCommands = (world) => {
     }),
     // --closed=false opens it again, without a question, as GitHub's button does: only closing asks.
     verb("pr.close", {
-      confirmIf: (_ctx, a) => a.closed !== "false" && argsOk(a),
+      confirmIf: othersAsked((_ctx, a) => a.closed !== "false" && argsOk(a)),
       confirm: (_ctx, a) => (argsOk(a) ? d.closeConfirm(a.repo ?? "", Number(a.number)) : ""),
       run: (_ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
@@ -253,7 +256,7 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("pr.auto-merge", {
       // Only a request it would send asks: on with a method, valid args and head.
-      confirmIf: (ctx, a) => methodNames[a.method ?? ""] !== undefined && a.on !== "false" && argsOk(a) && !headRefused(ctx, a),
+      confirmIf: othersAsked((ctx, a) => methodNames[a.method ?? ""] !== undefined && a.on !== "false" && argsOk(a) && !headRefused(ctx, a)),
       confirm: (_ctx, a) => autoMergeConfirm(a),
       run: (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);

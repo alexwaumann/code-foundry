@@ -59,11 +59,11 @@ func TestThreadPutsItselfAway(t *testing.T) {
 			wantAsk: "background shell is running"},
 		{name: "snooze after the turn does not ask about background work", verb: "thread.snooze", ctx: self, args: snooze, current: background,
 			wantMsg: "snoozed thread drv (s5) until", wantBy: "s5"},
-		// Another thread's archive cuts the turn off, and the GUI's: both still ask. Their
-		// snoozes do not.
+		// Another thread's archive cuts the turn off, and still asks; the GUI's is undone from its
+		// message, and does not. Their snoozes do not ask.
 		{name: "another thread archiving asks", verb: "thread.archive", ctx: other, args: archive, current: busy, wantAsk: "archiving ends the turn"},
 		{name: "another thread snoozing does not ask", verb: "thread.snooze", ctx: other, args: snooze, current: busy, wantMsg: "snoozed thread drv (s5) until", wantBy: "s9"},
-		{name: "the GUI archiving asks", verb: "thread.archive", ctx: gui, args: archive, current: busy, wantAsk: "archiving ends the turn"},
+		{name: "the GUI archiving does not ask", verb: "thread.archive", ctx: gui, args: archive, current: busy, wantMsg: "archived thread drv (s5)"},
 		{name: "the GUI snoozing does not ask", verb: "thread.snooze", ctx: gui, args: snooze, current: busy, wantMsg: "snoozed thread drv (s5) until"},
 	}
 	for _, tt := range tests {

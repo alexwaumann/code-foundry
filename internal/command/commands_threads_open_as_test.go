@@ -14,8 +14,9 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// settings.set asks before it switches layout.threads_open_as when that closes or moves tabs,
-// with what it would close and move; without the yes it changes nothing.
+// settings.set asks a page before it switches layout.threads_open_as when that closes or moves
+// tabs, with what it would close and move; without the yes it changes nothing. The window's own
+// switch is not asked: the setting is the way back.
 func TestThreadsOpenAsQuestion(t *testing.T) {
 	tests := []struct {
 		to    string
@@ -34,7 +35,7 @@ func TestThreadsOpenAsQuestion(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := f.store.Snapshot().Rev
-			_, err := f.run(t, inWindow, "settings.set", map[string]string{"key": "layout.threads_open_as", "value": tt.to})
+			_, err := f.run(t, fromPage, "settings.set", map[string]string{"key": "layout.threads_open_as", "value": tt.to})
 			ce, asked := errors.AsType[*command.ConfirmError](err)
 			if (tt.label != "") != asked {
 				t.Fatalf("err %v, want a question: %v", err, tt.label != "")
@@ -47,6 +48,9 @@ func TestThreadsOpenAsQuestion(t *testing.T) {
 			}
 			if f.store.Snapshot().Rev != before || settings.updated != nil {
 				t.Error("the question changed something")
+			}
+			if _, err := f.run(t, inWindow, "settings.set", map[string]string{"key": "layout.threads_open_as", "value": tt.to}); err != nil || settings.updated == nil {
+				t.Errorf("the window's own switch: %v, wrote %v", err, settings.updated)
 			}
 		})
 	}

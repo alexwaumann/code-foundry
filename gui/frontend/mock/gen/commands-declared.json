@@ -1796,6 +1796,9 @@
     "pr.revert": {
       "confirm": "Open a pull request that reverts #{number} in {repo}?",
       "confirmLabel": "Revert",
+      "computed": [
+        "confirmIf"
+      ],
       "args": {
         "number": {
           "required": true

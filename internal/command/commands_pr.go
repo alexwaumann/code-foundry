@@ -207,6 +207,8 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			Args:         []ArgSpec{slug, number},
 			Confirm:      "Open a pull request that reverts #{number} in {repo}?",
 			ConfirmLabel: "Revert",
+			// It only opens a pull request: the user's own call is not asked.
+			ConfirmIf: othersAsked(nil),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
 					return Result{}, err

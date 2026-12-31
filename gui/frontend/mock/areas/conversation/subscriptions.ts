@@ -77,6 +77,7 @@ import {
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ActionRunState } from "../../../src/gen/codefoundry/v1/action_pb";
 import { fields, trimSpace } from "../../goStrings";
+import { othersAsked } from "../../othersAsked";
 
 type ShellInit = MessageInitShape<typeof BackgroundShellSchema>;
 type PrChangedInit = MessageInitShape<typeof GhEvent_PullRequestChangedSchema>;
@@ -1635,7 +1636,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           },
         },
       },
-      confirmIf: (_ctx, a) => stopping(world, a).length > 0,
+      confirmIf: othersAsked((_ctx, a) => stopping(world, a).length > 0),
       confirm: (_ctx, a) => stopWaitingConfirm(stopping(world, a)),
       confirmBind: (_ctx, a, asked) => {
         const now = stopping(world, a);

@@ -75,9 +75,10 @@ func threadRestartCmd(b ThreadBackend) Command {
 		},
 		Confirm:      "Restart Claude for {thread}? The conversation continues; the current turn is interrupted.",
 		ConfirmLabel: "Restart",
-		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
+		// The conversation stays: the user's own restart does what its button says, unasked.
+		ConfirmIf: othersAsked(func(ctx context.Context, _ Context, a Args) bool {
 			return threadRestartConfirm(ctx, b, a) != ""
-		},
+		}),
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) (string, string) {
 			return threadRestartConfirm(ctx, b, a), ""
 		},

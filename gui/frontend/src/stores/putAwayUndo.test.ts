@@ -159,6 +159,19 @@ describe("putAwayOf", () => {
   });
 });
 
+describe("an archive of a thread that works", () => {
+  it("is not asked about, and its toast says that Claude stopped", async () => {
+    useThreadsStore.setState({ byId: { "s-1": { ...thread("s-1", "Refactor sidebar tree"), status: "busy" } }, order: ["s-1"] });
+    expect(await archiveThread("s-1", true)).toBe(true);
+    expect(lastUndo()).toMatchObject({ title: "Archived, Claude stopped", description: { props: { children: "Refactor sidebar tree" } } });
+  });
+
+  it("says nothing of Claude for an idle one", async () => {
+    expect(await archiveThread("s-1", true)).toBe(true);
+    expect(lastUndo()).toMatchObject({ title: "Archived" });
+  });
+});
+
 describe("the toast's words", () => {
   it.each([
     { name: "a snooze until tomorrow", p: { kind: "snooze", ids: ["a"], untilMs: TOMORROW_9 }, want: "Snoozed until tomorrow, 9:00 AM" },
@@ -169,6 +182,7 @@ describe("the toast's words", () => {
     { name: "save two for later", p: { kind: "save", ids: ["a", "b"], untilMs: null }, want: "Saved 2 threads for later" },
     { name: "an archive", p: { kind: "archive", ids: ["a"], untilMs: null }, want: "Archived" },
     { name: "an archive of three", p: { kind: "archive", ids: ["a", "b", "c"], untilMs: null }, want: "Archived 3 threads" },
+    { name: "an archive that stopped Claude", p: { kind: "archive", ids: ["a"], untilMs: null, stopped: true }, want: "Archived, Claude stopped" },
   ] as const)("title: $name", ({ p, want }) => {
     expect(undoTitle({ ...p, ids: [...p.ids] }, NOW)).toBe(want);
   });

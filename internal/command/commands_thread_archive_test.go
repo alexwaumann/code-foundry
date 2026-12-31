@@ -45,7 +45,7 @@ func TestThreadArchive(t *testing.T) {
 		// archived is true when left out: the command sets, never toggles.
 		{name: "an idle thread archives without asking", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
-			wantMsg: "archived thread drv (s5)", wantReqs: []any{get, cascade, archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []any{archive}},
 		{name: "a finished turn archives without asking", args: map[string]string{"thread": "s5", "archived": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"),
 			wantMsg: "archived thread drv (s5)", wantReqs: []any{get, cascade, archive}},
@@ -58,8 +58,9 @@ func TestThreadArchive(t *testing.T) {
 		{name: "a closing thread archives without asking", args: map[string]string{"thread": "s5", "archived": "true"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_CLOSING, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 			wantMsg: "archived thread drv (s5)"},
-		{name: "a working thread asks", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, current: busy,
-			wantAsk: working, wantReqs: []any{get, cascade, get, cascade}},
+		// The window's own archive is undone from its message: it does not ask.
+		{name: "the window archives a working thread without asking", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, current: busy,
+			wantMsg: "archived thread drv (s5)"},
 		{name: "a starting thread asks", args: map[string]string{"thread": "s5", "archived": "true"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_STARTING}, wantAsk: working},
 		// Nothing of Claude's to end: the setup is cancelled, and a retry brings it back.

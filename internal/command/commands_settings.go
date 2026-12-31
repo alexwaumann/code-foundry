@@ -221,7 +221,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 			Title:     "Change Setting",
 			Description: "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is " +
 				"checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused " +
-				"from a page, a plugin or a thread. " + asksSettingsHelp + " Switching layout.threads_open_as asks first when it would close or move tabs.",
+				"from a page, a plugin or a thread. " + asksSettingsHelp + " Switching layout.threads_open_as asks a page, a plugin or a thread first when it would close or move tabs.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{
@@ -237,10 +237,12 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 			Confirm:      "Switch how threads open?",
 			ConfirmLabel: "Switch",
 			ConfirmTone:  ConfirmToneNeutral,
-			ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+			// The setting is the way back, and its own text says nothing is lost: the user's own
+			// switch is not asked.
+			ConfirmIf: othersAsked(func(_ context.Context, _ Context, a Args) bool {
 				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
 				return msg != ""
-			},
+			}),
 			DynamicConfirm: func(_ context.Context, _ Context, a Args) (string, string) {
 				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
 				return msg, ""

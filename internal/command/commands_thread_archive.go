@@ -46,9 +46,10 @@ func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 		When:         hasThreadOrCLI,
 		Confirm:      "Archive thread {thread}? Claude is still working; archiving ends the turn.",
 		ConfirmLabel: "Archive",
-		ConfirmIf: func(ctx context.Context, c Context, a Args) bool {
+		// The user's own archive is undone from the app's message, which says that Claude stopped.
+		ConfirmIf: othersAsked(func(ctx context.Context, c Context, a Args) bool {
 			return notSelf(c, a, "archiving") == nil && archiveConfirm(ctx, b, c, a) != ""
-		},
+		}),
 		DynamicConfirm: func(ctx context.Context, c Context, a Args) (string, string) {
 			return archiveConfirm(ctx, b, c, a), ""
 		},

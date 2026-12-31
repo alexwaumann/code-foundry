@@ -158,17 +158,12 @@ test("the list follows the thread's stream: a row removed, a status changed, a w
   await mockPost("thread/wake-fire?sub=sub-pr");
   await expect(page.locator('[data-wake="sub-pr"]')).toHaveCount(0);
 
+  // Stop waiting does what it says, unasked, and the toast names the shell it stopped.
   await page.getByTestId("waiting-stop-all").click();
-  const dialog = page.getByTestId("confirm-dialog");
-  await expect(dialog).toContainText("npm run dev");
-  await expect(dialog).toContainText("child threads keep working");
-  await expect(dialog.getByTestId("confirm-ok")).toHaveText("Stop waiting");
-  await dialog.getByTestId("confirm-ok").click();
+  await expect(page.getByText("Stopped npm run dev")).toBeVisible();
+  await expect(page.getByTestId("confirm-dialog")).toHaveCount(0);
   await expect(page.getByTestId("waiting-sentence")).toHaveText("Waiting on 1 subagent");
   await expect(page.getByTestId("waiting-stop")).toHaveCount(0);
-  // The panel closes as the dialog does (a moment after the confirm): open it again once it has.
-  await expect(page.getByTestId("waiting-panel")).toHaveCount(0);
-  await page.getByTestId("pill-waiting").click();
   await expect.poll(() => kinds(page)).toEqual(["subagent"]);
   await expect(page.getByTestId("waiting-stop-all")).toHaveCount(0);
 });
